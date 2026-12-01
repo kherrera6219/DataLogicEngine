@@ -1,8 +1,15 @@
 """Only the local owner may inspect verified unfinished model attempts."""
 
 from pathlib import Path
+import sys
+from types import SimpleNamespace
 
 from backend.security.audit_logger import AuditLogger
+
+
+def _gateway_api_module(app):
+    view = app.view_functions["gateway_admin.get_pending_egress_audit_attempts"]
+    return sys.modules[view.__module__]
 
 
 def _enable_audit(app, tmp_path, monkeypatch):
@@ -32,7 +39,20 @@ def test_pending_endpoint_rejects_non_owner(
     app, authenticated_client, tmp_path, monkeypatch
 ):
     _enable_audit(app, tmp_path, monkeypatch)
-    monkeypatch.setattr("backend.llm_gateway.api.current_user_is_owner", lambda: False)
+    monkeypatch.setattr(_gateway_api_module(app), "current_user_is_owner", lambda: False)
+    response = authenticated_client.get("/api/v1/admin/gateway/egress-audit/pending")
+    assert response.status_code == 403
+
+
+def test_pending_endpoint_rejects_non_owner_after_package_attribute_drift(
+    app, authenticated_client, tmp_path, monkeypatch
+):
+    _enable_audit(app, tmp_path, monkeypatch)
+    monkeypatch.setattr(
+        "backend.llm_gateway.api",
+        SimpleNamespace(current_user_is_owner=lambda: True),
+    )
+    monkeypatch.setattr(_gateway_api_module(app), "current_user_is_owner", lambda: False)
     response = authenticated_client.get("/api/v1/admin/gateway/egress-audit/pending")
     assert response.status_code == 403
 
@@ -41,7 +61,7 @@ def test_pending_endpoint_reports_unavailable_when_disabled(
     app, authenticated_client, monkeypatch
 ):
     monkeypatch.setitem(app.config, "DLE_EXPERIMENTAL_EGRESS_AUDIT", False)
-    monkeypatch.setattr("backend.llm_gateway.api.current_user_is_owner", lambda: True)
+    monkeypatch.setattr(_gateway_api_module(app), "current_user_is_owner", lambda: True)
     response = authenticated_client.get("/api/v1/admin/gateway/egress-audit/pending")
     assert response.status_code == 503
 
@@ -50,7 +70,7 @@ def test_owner_sees_verified_pending_then_completion(
     app, authenticated_client, tmp_path, monkeypatch
 ):
     logger = _enable_audit(app, tmp_path, monkeypatch)
-    monkeypatch.setattr("backend.llm_gateway.api.current_user_is_owner", lambda: True)
+    monkeypatch.setattr(_gateway_api_module(app), "current_user_is_owner", lambda: True)
     attempt = logger.log_egress_start(
         destination_host="127.0.0.1", request_id="request-123"
     )
@@ -76,7 +96,7 @@ def test_pending_endpoint_fails_closed_on_tampered_chain(
     app, authenticated_client, tmp_path, monkeypatch
 ):
     logger = _enable_audit(app, tmp_path, monkeypatch)
-    monkeypatch.setattr("backend.llm_gateway.api.current_user_is_owner", lambda: True)
+    monkeypatch.setattr(_gateway_api_module(app), "current_user_is_owner", lambda: True)
     logger.log_egress_start(destination_host="127.0.0.1", request_id="request-123")
     path = Path(logger._immutable_log_file_path())
     path.write_bytes(path.read_bytes().replace(b"request-123", b"request-456"))
