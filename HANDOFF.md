@@ -28,6 +28,54 @@
 
 ## November 25 restart point
 
+### November 30 Phase B continuation
+
+The Linux failure at `71dcd9e5` remains unexplained. Bounded diagnostics were
+added without changing its policy assertion. The same test passed in isolation
+on Linux and Windows, and the diagnostic-only revision `ae06f1b6` passed its
+complete hosted CI/CD and security workflows: 3,799 Linux tests and 3,806
+Windows tests passed, with 26 and 19 skips respectively; the combined coverage
+gate, Windows packaging and Docker passed. A passing rerun does not identify the
+cause of the earlier failure.
+
+An intervening restricted local Windows run had 3,772 passed, 39 failed and
+19 skipped, with no reported setup or collection errors. Visible failures
+included connector ACL-inheritance refusals, but the failure report was
+truncated, so their full causes remain unknown. A preceding interrupted run
+also hit a 268-character sandbox temporary path; its first affected ingestion
+test passed with a shorter temporary path. Neither result is replaced by the
+hosted run. Two test-created `.pytest-phase-b-*20261125` directories remain in
+that Windows checkout and must be inspected for reparse points before cleanup.
+
+CR-B3 source work now records a model-origin policy rejection before either
+provider SDK client is created, when the opt-in audit has a usable request
+context and host. It preserves explicit failure when auditing cannot be safely
+written. A separate correction preserves Flask and correlation context for
+internal model calls bridged to a worker thread. A real local mock-model test
+reproduced the missing-context failure before the correction and then passed
+with a correlated, content-free audit event. Cooperative async cancellation
+tests cover interruption while sending and while consuming a response; abrupt
+process termination and abandoned streams remain unqualified.
+
+The recreated CR-B5 Windows observer prototype passed its first disposable
+hosted-runner feasibility check: two synthetic loopback connections, including
+one child process, were observed and the result was uploaded. See
+[observer run](https://github.com/kherrera6219/DataLogicEngine/actions/runs/46567209890).
+This is not a product egress observation or an attestation. A local Linux
+selection of 71 audit, provider, guard, and observer tests passed. The
+standalone SDK passed 53 tests and its built wheel imported without the app;
+the backend/core direct HTTP-client import scan found no matches outside the
+guard. These are partial evidence, not completion of CR-B2 through CR-B5.
+
+Hosted CI on the current PR head must be checked separately. CR-B2 connector
+isolation and non-atomic Windows ACL updates, CR-B3 all-path audit and process
+interruption, CR-B4 whole-product air-gap proof, CR-B5 actual product
+observation/attestation, and CR-B6 runtime endpoint and CLI remain open.
+Phase A disposition and production release remain NO-GO. The earlier Windows
+checkout contains uncommitted work from a restricted session, including its
+observer prototype and diagnostic/handoff changes. Do not overwrite those
+files when synchronizing this branch; inspect and reconcile them first.
+
 Work in `C:\software\DataLogicEngine` on `remediation/phase-b`. Read the
 [production plan](PRODUCTION_COMPLETION_PLAN_2026.md), [open-work ledger](TODO.md),
 this section, and the [Phase B work orders](docs/compliance/REMEDIATION_PLAN.md#phase-b--prove-the-egress-claim).

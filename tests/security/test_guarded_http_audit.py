@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -257,6 +258,96 @@ async def test_async_denied_attempt_is_recorded(tmp_path):
     events = _events(logger)
     assert len(events) == 1
     assert events[0]["status"] == "deny"
+
+
+@pytest.mark.asyncio
+async def test_cancelled_async_attempt_is_recorded_once(tmp_path, monkeypatch):
+    logger = _logger(tmp_path)
+    entered = asyncio.Event()
+    blocked = asyncio.Event()
+    prompt = b"private prompt"
+
+    async def wait_for_cancellation(_transport, request):
+        assert b"".join([chunk async for chunk in request.stream]) == prompt
+        entered.set()
+        await blocked.wait()
+        raise AssertionError("request unexpectedly resumed")
+
+    monkeypatch.setattr(
+        httpx.AsyncHTTPTransport, "handle_async_request", wait_for_cancellation
+    )
+    async with httpx.AsyncClient(
+        transport=GuardedAsyncHTTPTransport(
+            EgressPolicy.for_endpoint("https://models.example"),
+            audit_sink=logger.log_egress_event,
+            request_id="request-123",
+        ),
+        trust_env=False,
+    ) as client:
+        task = asyncio.create_task(client.post("https://models.example", content=prompt))
+        await asyncio.wait_for(entered.wait(), timeout=5)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+    events = _events(logger)
+    assert len(events) == 1
+    assert events[0]["status"] == "allow"
+    assert events[0]["request_id"] == "request-123"
+    assert events[0]["details"] == {
+        "destination_host": "models.example",
+        "bytes_out": len(prompt),
+        "bytes_in": 0,
+    }
+    assert prompt not in Path(logger._immutable_log_file_path()).read_bytes()
+
+
+@pytest.mark.asyncio
+async def test_cancelled_async_response_records_consumed_bytes_once(tmp_path, monkeypatch):
+    logger = _logger(tmp_path)
+    entered = asyncio.Event()
+    blocked = asyncio.Event()
+
+    class InterruptedStream(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            yield b"part"
+            entered.set()
+            await blocked.wait()
+            yield b"unread"
+
+    async def respond(_transport, request):
+        _ = [chunk async for chunk in request.stream]
+        return httpx.Response(200, stream=InterruptedStream())
+
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", respond)
+    async with httpx.AsyncClient(
+        transport=GuardedAsyncHTTPTransport(
+            EgressPolicy.for_endpoint("https://models.example"),
+            audit_sink=logger.log_egress_event,
+            request_id="request-456",
+        ),
+        trust_env=False,
+    ) as client:
+        async def read_response():
+            async with client.stream(
+                "POST", "https://models.example", content=b"private prompt"
+            ) as response:
+                return b"".join([chunk async for chunk in response.aiter_raw()])
+
+        task = asyncio.create_task(read_response())
+        await asyncio.wait_for(entered.wait(), timeout=5)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+    events = _events(logger)
+    assert len(events) == 1
+    assert events[0]["status"] == "allow"
+    assert events[0]["request_id"] == "request-456"
+    assert events[0]["details"] == {
+        "destination_host": "models.example",
+        "bytes_out": len(b"private prompt"),
+        "bytes_in": len(b"part"),
+    }
+    assert b"private prompt" not in Path(logger._immutable_log_file_path()).read_bytes()
 
 
 @pytest.mark.asyncio
