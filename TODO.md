@@ -29,6 +29,13 @@ conditions, and exit gates remain authoritative in the active root plan.
 
 ## Phase B restart
 
+- [ ] Investigate the Linux persona/confidence failure at `21e6f97e` and
+      verify the latest PR head on both platforms, combined coverage and Docker.
+      See the [December 1 restart](HANDOFF.md#december-1-restart-saved-phase-b-checkpoint).
+- [ ] Qualify the model egress write-ahead audit, owner-only pending-attempt
+      endpoint, crash recovery and all other transport paths. A pending start
+      does not prove that a request was sent or establish its byte counts.
+
 - [ ] Diagnose the Linux governed-execution failure on draft
       [PR #116](https://github.com/kherrera6219/DataLogicEngine/pull/116).
       Preserve the assertion and verify both platform suites and the 80%

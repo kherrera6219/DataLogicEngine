@@ -28,6 +28,51 @@
 
 ## November 25 restart point
 
+### December 1 restart: saved Phase B checkpoint
+
+Continue on `remediation/phase-b` and check the live head and all current-head
+checks on [draft PR #116](https://github.com/kherrera6219/DataLogicEngine/pull/116)
+before editing. Do not treat the earlier green `219b40d8` checks as validation
+of later changes. The Windows checkout referenced below has separate
+uncommitted files; inspect and reconcile them before updating that checkout.
+
+The durability implementation at `21e6f97e` added a verified, fsynced start
+record before the experimental model HTTP transport can send. Completion
+records reference the unique start; the reconciliation method lists verified
+starts without completions. A pending start may still be active, or may have
+been interrupted before or after sending. It does not prove bytes were sent.
+Linux loopback tests killed synchronous and asynchronous clients after the
+server received their requests and found the verified pending record. This is
+not yet proof for non-model transports, the installed product or power loss.
+
+At `21e6f97e`, [Windows CI](https://github.com/kherrera6219/DataLogicEngine/actions/runs/46574706708)
+passed 3,831 tests with 19 skipped, and security and Windows packaging passed.
+Linux failed `test_cp19f_persona_output_changes_prompt_and_single_candidate`:
+the first result was `internal_failure` and reported that the governed
+confidence formula produced no measurement. The run had 3,823 passes and 26
+skips. The cause is unconfirmed; combined coverage and Docker were skipped.
+The same test passed in isolation on the separate Linux checkout; this does not
+establish the full-suite cause. Preserve the failure and investigate it without
+changing the assertion.
+
+The follow-up checkpoint adds an owner-session-only read endpoint at
+`GET /api/v1/admin/gateway/egress-audit/pending` and a cancellation test for
+the journaled model path. The endpoint returns only verified pending metadata,
+fails closed when unavailable or verification fails, and identifies its limited
+scope. It is not the CR-B6 effective-configuration endpoint or CLI. Check the
+current-head CI before considering the follow-up qualified. The combined local
+audit, guard, endpoint, air-gap-policy and observer selection passed 112 tests;
+documentation reference validation and targeted lint also passed on Linux.
+
+Resume in this order: (1) inspect the current PR checks and diagnose the Linux
+persona/confidence failure; (2) complete CR-B3 audit coverage for remaining
+transports and validate recovery under Windows and installed operation;
+(3) resolve CR-B2 connector isolation and the non-atomic ACL race before using
+customer files; (4) prove CR-B4 and CR-B5 with actual product-wide network
+observation and a dated attestation; (5) implement CR-B6 effective runtime
+configuration endpoint and CLI. Phase B, Phase A disposition and release
+remain open; production/public release is NO-GO.
+
 ### December 1 model-audit durability work
 
 The experimental OpenAI/Google HTTP audit now fsyncs a metadata-only

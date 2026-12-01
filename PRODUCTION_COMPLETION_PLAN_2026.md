@@ -19,6 +19,13 @@
 
 ### Current execution checkpoint
 
+December 1 restart: Phase B remains open on draft PR #116. The experimental
+model HTTP audit now journals pending attempts before sending; its latest
+Windows suite passed, while Linux failed a persona/confidence test and the
+combined coverage and Docker checks were skipped. An owner-only pending-attempt
+view is in the follow-up work. Read the [saved restart point](HANDOFF.md#december-1-restart-saved-phase-b-checkpoint)
+and verify current-head checks before continuing. No release gate is waived.
+
 As of November 25, the Windows connector and CI repairs and the experimental
 loopback model restriction are merged at `ce5255e0`. The post-merge CI and
 security runs passed. Phase B remains open. Draft PR #116 contains experimental
