@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import asyncio
 import os
 from pathlib import Path
 import subprocess
@@ -309,3 +310,41 @@ def test_unclosed_response_is_visible_as_pending_until_closed(tmp_path, monkeypa
     assert events[1]["details"]["attempt_id"] == events[0]["id"]
     assert events[1]["details"]["bytes_in"] == 0
     assert b"private prompt" not in Path(logger._immutable_log_file_path()).read_bytes()
+
+
+@pytest.mark.asyncio
+async def test_cancelled_journaled_request_is_completed_and_reconciled(
+    tmp_path, monkeypatch
+):
+    logger = _logger(tmp_path)
+    entered = asyncio.Event()
+    blocked = asyncio.Event()
+
+    async def wait_for_cancellation(_transport, request):
+        _ = [chunk async for chunk in request.stream]
+        entered.set()
+        await blocked.wait()
+
+    monkeypatch.setattr(
+        httpx.AsyncHTTPTransport, "handle_async_request", wait_for_cancellation
+    )
+    async with httpx.AsyncClient(
+        transport=GuardedAsyncHTTPTransport(
+            EgressPolicy.for_endpoint("https://example.com"),
+            audit_resolver=lambda: _binding(logger),
+        ),
+        trust_env=False,
+    ) as client:
+        task = asyncio.create_task(
+            client.post("https://example.com", content=b"private prompt")
+        )
+        await asyncio.wait_for(entered.wait(), timeout=5)
+        assert len(logger.pending_egress_attempts()) == 1
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+    assert logger.pending_egress_attempts() == []
+    events = _records(logger)
+    assert len(events) == 2
+    assert events[1]["details"]["attempt_id"] == events[0]["id"]
+    assert events[1]["details"]["bytes_out"] == len(b"private prompt")
