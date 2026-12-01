@@ -28,6 +28,25 @@
 
 ## November 25 restart point
 
+### December 1 model-audit durability work
+
+The experimental OpenAI/Google HTTP audit now fsyncs a metadata-only
+`egress_start` record before a policy-approved transport sends. A completion
+record references the unique start ID and retains the observed body-byte
+counts. Pending starts mean an attempt was admitted but may still be active,
+abandoned, interrupted before sending, or interrupted after sending; they do
+not prove a connection or an exact byte count. A verified reconciliation
+method checks the daily chains and matches completions across files.
+
+Local loopback tests killed synchronous and asynchronous client processes
+after the server received the request; both left a verified pending record.
+Tests also cover failure before sending, unclosed streams, same-request
+distinct identities, rotation and tampering. This applies only to the
+experimental guarded model HTTP path. Direct audit sinks without a durable
+start, other outbound paths, installed operation and whole-product observation
+remain unqualified. A full hosted Windows/Linux run is required on this commit;
+do not close CR-B3 or Phase B based on the focused Linux result.
+
 ### November 30 Phase B continuation
 
 The Linux failure at `71dcd9e5` remains unexplained. Bounded diagnostics were

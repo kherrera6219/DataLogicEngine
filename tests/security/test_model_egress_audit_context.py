@@ -136,6 +136,18 @@ def _app(tmp_path: Path, *, replica_enabled: bool = True):
     return app, logger
 
 
+def _assert_journaled_attempt(events, request_id):
+    assert len(events) == 2
+    start, final = events
+    assert start["event_type"] == "egress_start"
+    assert start["status"] == "pending"
+    assert start["request_id"] == final["request_id"] == request_id
+    assert final["event_type"] == "egress"
+    assert final["details"]["attempt_id"] == start["id"]
+    assert start["details"]["destination_host"] == final["details"]["destination_host"]
+    return final
+
+
 def test_app_security_setup_enables_owned_replica(tmp_path, monkeypatch):
     from app import _configure_owned_security_services
 
@@ -175,12 +187,11 @@ async def test_real_model_request_writes_correlated_metadata(
         json.loads(line)["event"]
         for line in path.read_text(encoding="utf-8").splitlines()
     ]
-    assert len(entries) == 1
-    assert entries[0]["request_id"] == "request-123"
-    assert entries[0]["status"] == "allow"
-    assert entries[0]["details"]["destination_host"] == "127.0.0.1"
-    assert entries[0]["details"]["bytes_out"] > 0
-    assert entries[0]["details"]["bytes_in"] > 0
+    event = _assert_journaled_attempt(entries, "request-123")
+    assert event["status"] == "allow"
+    assert event["details"]["destination_host"] == "127.0.0.1"
+    assert event["details"]["bytes_out"] > 0
+    assert event["details"]["bytes_in"] > 0
     contents = path.read_bytes()
     assert (
         b"private prompt" not in contents and b"private model response" not in contents
@@ -213,9 +224,9 @@ async def test_google_model_request_writes_correlated_metadata(
         json.loads(line)["event"]
         for line in path.read_text(encoding="utf-8").splitlines()
     ]
-    assert len(events) == 1 and events[0]["request_id"] == "request-google"
+    event = _assert_journaled_attempt(events, "request-google")
     assert (
-        events[0]["details"]["bytes_out"] > 0 and events[0]["details"]["bytes_in"] > 0
+        event["details"]["bytes_out"] > 0 and event["details"]["bytes_in"] > 0
     )
     contents = path.read_bytes()
     assert (
@@ -266,8 +277,8 @@ async def test_governed_request_records_model_attempt(
         json.loads(line)["event"]
         for line in path.read_text(encoding="utf-8").splitlines()
     ]
-    assert len(events) == 1 and events[0]["request_id"] == "governed-123"
-    assert events[0]["status"] == "allow"
+    event = _assert_journaled_attempt(events, "governed-123")
+    assert event["status"] == "allow"
     assert b"private prompt" not in path.read_bytes()
 
 
@@ -520,9 +531,8 @@ async def test_optional_model_call_preserves_audit_context_in_worker_thread(
     assert requests == ["/v1/responses"]
     path = Path(logger._immutable_log_file_path())
     events = [json.loads(line)["event"] for line in path.read_text().splitlines()]
-    assert len(events) == 1
-    assert events[0]["request_id"] == "worker-request-123"
-    assert events[0]["status"] == "allow"
+    event = _assert_journaled_attempt(events, "worker-request-123")
+    assert event["status"] == "allow"
     assert b"private prompt" not in path.read_bytes()
 
 

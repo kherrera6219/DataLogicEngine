@@ -8,6 +8,7 @@ import ipaddress
 import os
 import re
 import threading
+import uuid
 from typing import Any, Callable, NoReturn
 from urllib.parse import unquote, urlsplit
 
@@ -17,6 +18,10 @@ from requests import exceptions
 
 GuardedHTTPError = httpx.HTTPError
 requests_exceptions = exceptions
+AuditBinding = (
+    tuple[Callable[..., object], str]
+    | tuple[Callable[..., object], str, Callable[..., object]]
+)
 
 
 class EgressDenied(RuntimeError):
@@ -35,6 +40,10 @@ class EgressAuditStateError(RuntimeError):
 
 class EgressAuditEndpointError(EgressDenied):
     """A rejected model endpoint lacks a host suitable for an audit event."""
+
+
+class EgressAuditStartError(EgressDenied):
+    """The required durable start did not provide a valid attempt identity."""
 
 
 class _DisabledPasswordBreachHTTP:
@@ -203,7 +212,7 @@ class EgressPolicy:
 def model_endpoint_policy(
     endpoint: str,
     *,
-    audit_resolver: Callable[[], tuple[Callable[..., object], str] | None],
+    audit_resolver: Callable[[], AuditBinding | None],
 ) -> EgressPolicy:
     """Record a model-origin policy refusal before constructing its SDK client."""
     try:
@@ -221,7 +230,7 @@ def model_endpoint_policy(
                 raise EgressAuditEndpointError(
                     "Cannot audit a rejected model endpoint without a valid host"
                 )
-            sink, request_id = binding
+            sink, request_id = binding[:2]
             sink(
                 destination_host=host,
                 bytes_out=0,
@@ -236,11 +245,17 @@ class _AuditAttempt:
     """Track body bytes and emit one metadata-only event for an HTTP attempt."""
 
     def __init__(
-        self, sink: Callable[..., object], request: httpx.Request, request_id: str
+        self,
+        sink: Callable[..., object],
+        request: httpx.Request,
+        request_id: str,
+        start_sink: Callable[..., object] | None = None,
     ) -> None:
         self.sink = sink
         self.host = request.url.raw_host.decode("ascii")
         self.request_id = request_id
+        self.start_sink = start_sink
+        self.attempt_id: str | None = None
         self.bytes_out = 0
         self.bytes_in = 0
         self.emitted = False
@@ -248,6 +263,24 @@ class _AuditAttempt:
         self._completed = threading.Condition(self._lock)
         self._writing = False
         self._failure: BaseException | None = None
+
+    def start(self) -> None:
+        if self.start_sink is None:
+            return
+        attempt_id = self.start_sink(
+            destination_host=self.host, request_id=self.request_id
+        )
+        try:
+            if (
+                not isinstance(attempt_id, str)
+                or str(uuid.UUID(attempt_id)) != attempt_id
+            ):
+                raise ValueError("noncanonical")
+        except (ValueError, TypeError, AttributeError) as exc:
+            raise EgressAuditStartError(
+                "Audit start returned an invalid attempt ID"
+            ) from exc
+        self.attempt_id = attempt_id
 
     def count(self, *, outgoing: bool, size: int) -> None:
         with self._lock:
@@ -274,13 +307,16 @@ class _AuditAttempt:
             self._writing = True
             bytes_out, bytes_in = self.bytes_out, self.bytes_in
         try:
-            self.sink(
+            metadata: dict[str, object] = dict(
                 destination_host=self.host,
                 bytes_out=bytes_out,
                 bytes_in=bytes_in,
                 result=result,
                 request_id=self.request_id,
             )
+            if self.attempt_id is not None:
+                metadata["attempt_id"] = self.attempt_id
+            self.sink(**metadata)
         except BaseException as exc:
             with self._completed:
                 self._failure = exc
@@ -365,8 +401,7 @@ class GuardedHTTPTransport(httpx.HTTPTransport):
         limits: httpx.Limits | None = None,
         audit_sink: Callable[..., object] | None = None,
         request_id: str | None = None,
-        audit_resolver: Callable[[], tuple[Callable[..., object], str] | None]
-        | None = None,
+        audit_resolver: Callable[[], AuditBinding | None] | None = None,
     ) -> None:
         if limits is None:
             super().__init__(trust_env=False)
@@ -391,13 +426,16 @@ class GuardedHTTPTransport(httpx.HTTPTransport):
         if binding is None:
             self.policy.check(request)
             return super().handle_request(request)
-        sink, request_id = binding
-        audit = _AuditAttempt(sink, request, request_id)
+        sink, request_id = binding[:2]
+        audit = _AuditAttempt(
+            sink, request, request_id, binding[2] if len(binding) == 3 else None
+        )
         try:
             self.policy.check(request)
         except EgressDenied:
             audit.emit("deny")
             raise
+        audit.start()
         request.stream = _CountingSyncRequest(request.stream, audit)
         try:
             response = super().handle_request(request)
@@ -421,8 +459,7 @@ class GuardedAsyncHTTPTransport(httpx.AsyncHTTPTransport):
         *,
         audit_sink: Callable[..., object] | None = None,
         request_id: str | None = None,
-        audit_resolver: Callable[[], tuple[Callable[..., object], str] | None]
-        | None = None,
+        audit_resolver: Callable[[], AuditBinding | None] | None = None,
     ) -> None:
         super().__init__(trust_env=False)
         self.policy = policy
@@ -444,13 +481,16 @@ class GuardedAsyncHTTPTransport(httpx.AsyncHTTPTransport):
         if binding is None:
             self.policy.check(request)
             return await super().handle_async_request(request)
-        sink, request_id = binding
-        audit = _AuditAttempt(sink, request, request_id)
+        sink, request_id = binding[:2]
+        audit = _AuditAttempt(
+            sink, request, request_id, binding[2] if len(binding) == 3 else None
+        )
         try:
             self.policy.check(request)
         except EgressDenied:
             await asyncio.to_thread(audit.emit, "deny")
             raise
+        await asyncio.to_thread(audit.start)
         request.stream = _CountingAsyncRequest(request.stream, audit)
         try:
             response = await super().handle_async_request(request)
@@ -615,8 +655,7 @@ def model_async_client(
     policy: EgressPolicy,
     *,
     timeout: float,
-    audit_resolver: Callable[[], tuple[Callable[..., object], str] | None]
-    | None = None,
+    audit_resolver: Callable[[], AuditBinding | None] | None = None,
 ) -> httpx.AsyncClient:
     return httpx.AsyncClient(
         transport=GuardedAsyncHTTPTransport(policy, audit_resolver=audit_resolver),

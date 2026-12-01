@@ -24,7 +24,9 @@ def experimental_egress_audit_enabled() -> bool:
     raise EgressAuditConfigurationError("Invalid DLE_EXPERIMENTAL_EGRESS_AUDIT setting")
 
 
-def resolve_model_egress_audit() -> tuple[Callable[..., object], str] | None:
+def resolve_model_egress_audit() -> (
+    tuple[Callable[..., object], str, Callable[..., object]] | None
+):
     """Return the app-owned writer and request correlation ID when enabled."""
     if not has_app_context():
         if experimental_egress_audit_enabled():
@@ -42,7 +44,11 @@ def resolve_model_egress_audit() -> tuple[Callable[..., object], str] | None:
             )
         return None
     audit = current_app.extensions.get("dle_audit_logger")
-    if audit is None or not callable(getattr(audit, "log_egress_event", None)):
+    if (
+        audit is None
+        or not callable(getattr(audit, "log_egress_event", None))
+        or not callable(getattr(audit, "log_egress_start", None))
+    ):
         raise EgressAuditConfigurationError("Egress audit writer is unavailable")
     if not getattr(audit, "immutable_replica_enabled", False):
         raise EgressAuditConfigurationError("Egress audit replica is disabled")
@@ -51,4 +57,4 @@ def resolve_model_egress_audit() -> tuple[Callable[..., object], str] | None:
         raise EgressAuditConfigurationError(
             "Egress audit requires a request correlation ID"
         )
-    return audit.log_egress_event, correlation_id
+    return audit.log_egress_event, correlation_id, audit.log_egress_start

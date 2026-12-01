@@ -283,16 +283,22 @@ class AuditLogger:
                 raise AuditReplicaError("audit_replica_write_failed") from exc
             self._immutable_last_hash = replica_hash
 
-    def log_egress_event(
-        self,
-        *,
-        destination_host: str,
-        bytes_out: int,
-        bytes_in: int,
-        result: str,
-        request_id: str,
-    ) -> str:
-        """Write a metadata-only event to the verified replica or fail visibly."""
+    def log_egress_start(self, *, destination_host: str, request_id: str) -> str:
+        """Durably record an approved attempt before the transport can send."""
+        self._validate_egress_identity(destination_host, request_id)
+        event: Dict[str, Any] = {
+            "id": str(uuid.uuid4()),
+            "timestamp": datetime.now(UTC).isoformat(),
+            "event_type": "egress_start",
+            "status": "pending",
+            "request_id": request_id,
+            "details": {"destination_host": destination_host},
+        }
+        event["hash"] = self._hash_json(event)
+        self._append_immutable_replica(event, required=True)
+        return event["id"]
+
+    def _validate_egress_identity(self, destination_host: str, request_id: str) -> None:
         if not self.immutable_replica_enabled:
             raise AuditReplicaError("egress_audit_replica_disabled")
         if not isinstance(destination_host, str) or not destination_host or len(destination_host) > 253:
@@ -304,6 +310,25 @@ class AuditLogger:
                 raise AuditReplicaError("egress_audit_invalid_host") from None
         if not isinstance(request_id, str) or not re.fullmatch(r"[A-Za-z0-9._:-]{1,128}", request_id):
             raise AuditReplicaError("egress_audit_invalid_request_id")
+
+    def log_egress_event(
+        self,
+        *,
+        destination_host: str,
+        bytes_out: int,
+        bytes_in: int,
+        result: str,
+        request_id: str,
+        attempt_id: str | None = None,
+    ) -> str:
+        """Write a metadata-only event to the verified replica or fail visibly."""
+        self._validate_egress_identity(destination_host, request_id)
+        if attempt_id is not None:
+            try:
+                if str(uuid.UUID(attempt_id)) != attempt_id:
+                    raise ValueError("noncanonical")
+            except (ValueError, TypeError, AttributeError):
+                raise AuditReplicaError("egress_audit_invalid_attempt_id") from None
         if not isinstance(result, str) or result not in {"allow", "deny"}:
             raise AuditReplicaError("egress_audit_invalid_result")
         if any(type(count) is not int or count < 0 for count in (bytes_out, bytes_in)):
@@ -320,9 +345,65 @@ class AuditLogger:
                 "bytes_in": bytes_in,
             },
         }
+        if attempt_id is not None:
+            event["details"]["attempt_id"] = attempt_id
         event["hash"] = self._hash_json(event)
         self._append_immutable_replica(event, required=True)
         return event["id"]
+
+    def pending_egress_attempts(self) -> list[Dict[str, Any]]:
+        """Return verified starts without a completion; they may still be active."""
+        if not self.immutable_replica_enabled:
+            raise AuditReplicaError("egress_audit_replica_disabled")
+        pending: dict[str, Dict[str, Any]] = {}
+        completed: set[str] = set()
+        try:
+            with _replica_guard(self.immutable_replica_dir):
+                paths = sorted(Path(self.immutable_replica_dir).glob("audit_immutable_*.jsonl"))
+                # Check every file first, so no output is returned from a partial chain.
+                for path in paths:
+                    if path.is_symlink() or not path.is_file():
+                        raise AuditReplicaError("egress_audit_invalid_replica_file")
+                    self._verified_replica_tail(path)
+                for path in paths:
+                    with path.open("r", encoding="utf-8") as stream:
+                        for line in stream:
+                            event = json.loads(line)["event"]
+                            if event.get("event_type") == "egress_start":
+                                attempt_id = event.get("id")
+                                if (
+                                    not isinstance(attempt_id, str)
+                                    or str(uuid.UUID(attempt_id)) != attempt_id
+                                    or event.get("status") != "pending"
+                                    or attempt_id in pending
+                                    or attempt_id in completed
+                                ):
+                                    raise AuditReplicaError("egress_audit_invalid_attempt_chain")
+                                self._validate_egress_identity(
+                                    event["details"]["destination_host"], event["request_id"]
+                                )
+                                pending[attempt_id] = {
+                                    "attempt_id": attempt_id,
+                                    "request_id": event["request_id"],
+                                    "destination_host": event["details"]["destination_host"],
+                                    "timestamp": event["timestamp"],
+                                }
+                            elif event.get("event_type") == "egress":
+                                details = event.get("details", {})
+                                attempt_id = details.get("attempt_id")
+                                if attempt_id is None:
+                                    continue  # Pre-journal or denied event.
+                                start = pending.pop(attempt_id, None)
+                                if (
+                                    start is None
+                                    or event.get("request_id") != start["request_id"]
+                                    or details.get("destination_host") != start["destination_host"]
+                                ):
+                                    raise AuditReplicaError("egress_audit_invalid_attempt_chain")
+                                completed.add(attempt_id)
+        except (OSError, UnicodeError, ValueError, TypeError, KeyError, AttributeError) as exc:
+            raise AuditReplicaError("egress_audit_reconciliation_failed") from exc
+        return list(pending.values())
 
     def log_audit_event(self, 
                          event_type: str,
