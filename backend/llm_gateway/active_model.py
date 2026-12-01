@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import asyncio
 import concurrent.futures
+import contextvars
 import logging
 import os
 from typing import Optional
@@ -152,8 +153,9 @@ def _run_coro_sync(coro):
     except RuntimeError:
         loop = None
     if loop is not None and loop.is_running():
+        context = contextvars.copy_context()
         with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
-            return pool.submit(lambda: asyncio.run(coro)).result()
+            return pool.submit(context.run, asyncio.run, coro).result()
     return asyncio.run(coro)
 
 
