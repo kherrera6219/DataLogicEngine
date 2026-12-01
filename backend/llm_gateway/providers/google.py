@@ -14,7 +14,7 @@ from backend.llm_gateway.provider_manifest import validate_provider_model
 from backend.llm_gateway.providers.base import LLMProvider, LLMResponse
 from backend.security.egress_audit_context import resolve_model_egress_audit
 from core.security.egress_guard import (
-    EgressPolicy,
+    model_endpoint_policy,
     GuardedAsyncHTTPTransport,
     GuardedHTTPTransport,
 )
@@ -37,7 +37,9 @@ class GoogleProvider(LLMProvider):
             base_url or os.environ.get("GOOGLE_GEMINI_BASE_URL")
             or "https://generativelanguage.googleapis.com/"
         )
-        self.egress_policy = EgressPolicy.for_endpoint(endpoint)
+        self.egress_policy = model_endpoint_policy(
+            endpoint, audit_resolver=resolve_model_egress_audit
+        )
         self.client = genai.Client(
             api_key=resolved_key,
             vertexai=False,

@@ -399,6 +399,107 @@ async def test_denied_model_attempt_is_audited_without_connecting(
     assert len(events) == 1 and events[0]["status"] == "deny"
 
 
+@pytest.mark.parametrize("provider_name", ["openai", "google"])
+def test_rejected_model_origin_is_audited_before_sdk_client_creation(
+    tmp_path, monkeypatch, provider_name
+):
+    from backend.llm_gateway.providers.google import GoogleProvider
+    from backend.llm_gateway.providers.openai import OpenAIProvider
+
+    monkeypatch.setenv("DLE_EXPERIMENTAL_EGRESS_AUDIT", "true")
+    monkeypatch.setenv("DLE_EXPERIMENTAL_AIR_GAP", "true")
+    app, logger = _app(tmp_path)
+    client = MagicMock()
+    if provider_name == "openai":
+        monkeypatch.setattr("openai.AsyncOpenAI", client)
+        provider = OpenAIProvider
+    else:
+        monkeypatch.setattr("google.genai.Client", client)
+        provider = GoogleProvider
+    with app.app_context(), bound_observation_context("request-123"):
+        with pytest.raises(EgressDenied):
+            provider(api_key="private-key", base_url="https://example.com/private-path")
+    client.assert_not_called()
+    events = [
+        json.loads(line)["event"]
+        for line in Path(logger._immutable_log_file_path())
+        .read_text(encoding="utf-8")
+        .splitlines()
+    ]
+    assert len(events) == 1
+    assert events[0]["status"] == "deny"
+    assert events[0]["request_id"] == "request-123"
+    assert events[0]["details"] == {
+        "destination_host": "example.com", "bytes_out": 0, "bytes_in": 0
+    }
+    assert "private" not in json.dumps(events)
+
+
+def test_rejected_model_origin_audit_failure_is_visible(tmp_path, monkeypatch):
+    from backend.llm_gateway.providers.openai import OpenAIProvider
+
+    monkeypatch.setenv("DLE_EXPERIMENTAL_EGRESS_AUDIT", "true")
+    monkeypatch.setenv("DLE_EXPERIMENTAL_AIR_GAP", "true")
+    app, logger = _app(tmp_path)
+    client = MagicMock()
+    monkeypatch.setattr("openai.AsyncOpenAI", client)
+
+    def fail(**_kwargs):
+        raise AuditReplicaError("audit write failed")
+
+    monkeypatch.setattr(logger, "log_egress_event", fail)
+    with app.app_context(), bound_observation_context("request-123"):
+        with pytest.raises(AuditReplicaError, match="audit write failed"):
+            OpenAIProvider(api_key="test-key", base_url="https://example.com/v1")
+    client.assert_not_called()
+
+
+def test_rejected_model_origin_without_correlation_fails_before_client_creation(
+    tmp_path, monkeypatch
+):
+    from backend.llm_gateway.providers.openai import OpenAIProvider
+
+    monkeypatch.setenv("DLE_EXPERIMENTAL_EGRESS_AUDIT", "true")
+    monkeypatch.setenv("DLE_EXPERIMENTAL_AIR_GAP", "true")
+    app, logger = _app(tmp_path)
+    client = MagicMock()
+    monkeypatch.setattr("openai.AsyncOpenAI", client)
+    with app.app_context():
+        with pytest.raises(EgressAuditConfigurationError, match="correlation"):
+            OpenAIProvider(api_key="test-key", base_url="https://example.com/v1")
+    client.assert_not_called()
+    assert not Path(logger._immutable_log_file_path()).exists()
+
+
+def test_rejected_model_origin_when_audit_disabled_preserves_policy_denial(monkeypatch):
+    from backend.llm_gateway.providers.openai import OpenAIProvider
+
+    monkeypatch.setenv("DLE_EXPERIMENTAL_EGRESS_AUDIT", "false")
+    monkeypatch.setenv("DLE_EXPERIMENTAL_AIR_GAP", "true")
+    client = MagicMock()
+    monkeypatch.setattr("openai.AsyncOpenAI", client)
+    with pytest.raises(EgressDenied, match="Air-gap mode"):
+        OpenAIProvider(api_key="test-key", base_url="https://example.com/v1")
+    client.assert_not_called()
+
+
+def test_rejected_endpoint_without_a_host_fails_without_fabricating_audit_host(
+    tmp_path, monkeypatch
+):
+    from backend.llm_gateway.providers.openai import OpenAIProvider
+    from core.security.egress_guard import EgressAuditEndpointError
+
+    monkeypatch.setenv("DLE_EXPERIMENTAL_EGRESS_AUDIT", "true")
+    app, logger = _app(tmp_path)
+    client = MagicMock()
+    monkeypatch.setattr("openai.AsyncOpenAI", client)
+    with app.app_context(), bound_observation_context("request-123"):
+        with pytest.raises(EgressAuditEndpointError, match="valid host"):
+            OpenAIProvider(api_key="test-key", base_url="https:///private-path")
+    client.assert_not_called()
+    assert not Path(logger._immutable_log_file_path()).exists()
+
+
 def test_enabled_without_app_context_fails_closed(monkeypatch):
     from backend.security.egress_audit_context import resolve_model_egress_audit
 

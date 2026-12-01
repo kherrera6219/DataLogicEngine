@@ -33,6 +33,10 @@ class EgressAuditStateError(RuntimeError):
     """An HTTP body cannot continue after its audit record was finalized."""
 
 
+class EgressAuditEndpointError(EgressDenied):
+    """A rejected model endpoint lacks a host suitable for an audit event."""
+
+
 class _DisabledPasswordBreachHTTP:
     """Reject the legacy external breach service under the installed policy."""
 
@@ -194,6 +198,38 @@ class EgressPolicy:
             str(httpx.URL(scheme=scheme, host=host.decode("ascii"), port=port))
             for scheme, host, port in sorted(self.allowed_origins)
         )
+
+
+def model_endpoint_policy(
+    endpoint: str,
+    *,
+    audit_resolver: Callable[[], tuple[Callable[..., object], str] | None],
+) -> EgressPolicy:
+    """Record a model-origin policy refusal before constructing its SDK client."""
+    try:
+        return EgressPolicy.for_endpoint(endpoint)
+    except EgressDenied:
+        binding = audit_resolver()
+        if binding is not None:
+            try:
+                host = httpx.URL(endpoint).raw_host.decode("ascii")
+            except (httpx.InvalidURL, UnicodeError) as exc:
+                raise EgressAuditEndpointError(
+                    "Cannot audit a rejected model endpoint without a valid host"
+                ) from exc
+            if not host:
+                raise EgressAuditEndpointError(
+                    "Cannot audit a rejected model endpoint without a valid host"
+                )
+            sink, request_id = binding
+            sink(
+                destination_host=host,
+                bytes_out=0,
+                bytes_in=0,
+                result="deny",
+                request_id=request_id,
+            )
+        raise
 
 
 class _AuditAttempt:
