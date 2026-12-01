@@ -24,10 +24,13 @@ WAIT_OBJECT_0 = 0x00000000
 WAIT_TIMEOUT = 0x00000102
 INVALID_HANDLE_VALUE = ctypes.c_void_p(-1).value
 
+_FILE_READ_DATA = 0x0001
 _FILE_READ_ATTRIBUTES = 0x0080
 _READ_CONTROL = 0x00020000
 _WRITE_DAC = 0x00040000
+_FILE_SHARE_NO_DELETE = 0x00000003
 _FILE_SHARE_ALL = 0x00000007
+_MAX_CONNECTOR_TREE_OBJECTS = 4096
 _OPEN_EXISTING = 3
 _FILE_FLAG_BACKUP_SEMANTICS = 0x02000000
 _FILE_FLAG_OPEN_REPARSE_POINT = 0x00200000
@@ -183,8 +186,8 @@ def _windows_acl_change(
     advapi.SetSecurityInfo.restype = wintypes.DWORD
     handle = kernel.CreateFileW(
         str(path),
-        _READ_CONTROL | _WRITE_DAC | _FILE_READ_ATTRIBUTES,
-        _FILE_SHARE_ALL,
+        _READ_CONTROL | _WRITE_DAC | _FILE_READ_ATTRIBUTES | _FILE_READ_DATA,
+        _FILE_SHARE_ALL if revoke is None else _FILE_SHARE_NO_DELETE,
         None,
         _OPEN_EXISTING,
         _FILE_FLAG_BACKUP_SEMANTICS | _FILE_FLAG_OPEN_REPARSE_POINT,
@@ -241,14 +244,12 @@ def _windows_acl_change(
             raise ConnectorPermissionsIncompatible(
                 "Connector path has incompatible permission inheritance"
             )
-        if info.attributes & 0x10:
-            _require_compatible_acl_tree(path)
+        is_directory = bool(info.attributes & 0x10)
         trustee = _Trustee(None, 0, 0, 0, sid.value)
         entries = []
         if revoke:
             entries.append(_ExplicitAccess(0, _REVOKE_ACCESS, 0, trustee))
         else:
-            is_directory = bool(info.attributes & 0x10)
             if is_directory:
                 entries.append(
                     _ExplicitAccess(
@@ -277,17 +278,32 @@ def _windows_acl_change(
         )
         if result:
             raise ctypes.WinError(result)
-        result = advapi.SetSecurityInfo(
-            handle,
-            _SE_FILE_OBJECT,
-            _DACL_SECURITY_INFORMATION,
-            None,
-            None,
-            new_acl,
-            None,
-        )
-        if result:
-            raise ctypes.WinError(result)
+        if is_directory:
+            with _pin_compatible_acl_tree(path) as pinned:
+                result = advapi.SetSecurityInfo(
+                    handle,
+                    _SE_FILE_OBJECT,
+                    _DACL_SECURITY_INFORMATION,
+                    None,
+                    None,
+                    new_acl,
+                    None,
+                )
+                if result:
+                    raise ctypes.WinError(result)
+                _verify_pinned_acl_tree_post_update(pinned)
+        else:
+            result = advapi.SetSecurityInfo(
+                handle,
+                _SE_FILE_OBJECT,
+                _DACL_SECURITY_INFORMATION,
+                None,
+                None,
+                new_acl,
+                None,
+            )
+            if result:
+                raise ctypes.WinError(result)
         return file_id
     finally:
         for allocation in (new_acl, security, sid):
@@ -296,10 +312,7 @@ def _windows_acl_change(
         kernel.CloseHandle(handle)
 
 
-def _inspect_connector_acl(
-    path: Path, sid_string: str | None
-) -> tuple[bool, bool, bool, bool]:
-    """Inspect an object's DACL without following its final reparse point."""
+def _win32_acl_apis():
     kernel = ctypes.WinDLL("kernel32", use_last_error=True)
     advapi = ctypes.WinDLL("advapi32", use_last_error=True)
     kernel.CreateFileW.argtypes = [
@@ -356,19 +369,14 @@ def _inspect_connector_acl(
     advapi.GetAce.restype = wintypes.BOOL
     advapi.EqualSid.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
     advapi.EqualSid.restype = wintypes.BOOL
-    handle = kernel.CreateFileW(
-        str(path),
-        _READ_CONTROL | _FILE_READ_ATTRIBUTES,
-        _FILE_SHARE_ALL,
-        None,
-        _OPEN_EXISTING,
-        _FILE_FLAG_BACKUP_SEMANTICS | _FILE_FLAG_OPEN_REPARSE_POINT,
-        None,
-    )
-    if not handle or handle == INVALID_HANDLE_VALUE:
-        raise ConnectorIsolationError(
-            "Cannot verify connector access cleanup"
-        ) from ctypes.WinError(ctypes.get_last_error())
+    return kernel, advapi
+
+
+def _inspect_connector_handle(
+    handle: int, sid_string: str | None
+) -> tuple[tuple[int, int, int], bool, bool, bool, bool]:
+    """Inspect an already-opened handle's identity, reparse state, and DACL."""
+    kernel, advapi = _win32_acl_apis()
     sid = ctypes.c_void_p()
     security = ctypes.c_void_p()
     acl = ctypes.c_void_p()
@@ -376,6 +384,11 @@ def _inspect_connector_acl(
         info = _FileInformation()
         if not kernel.GetFileInformationByHandle(handle, ctypes.byref(info)):
             raise ctypes.WinError(ctypes.get_last_error())
+        file_id = (
+            int(info.volume_serial),
+            int(info.file_index_high),
+            int(info.file_index_low),
+        )
         if sid_string is not None and not advapi.ConvertStringSidToSidW(
             sid_string, ctypes.byref(sid)
         ):
@@ -419,6 +432,7 @@ def _inspect_connector_acl(
                     found = True
                     break
         return (
+            file_id,
             found,
             bool(info.attributes & 0x10),
             bool(info.attributes & _FILE_ATTRIBUTE_REPARSE_POINT),
@@ -428,7 +442,144 @@ def _inspect_connector_acl(
         for allocation in (security, sid):
             if allocation.value:
                 kernel.LocalFree(allocation)
+
+
+def _inspect_connector_acl(
+    path: Path, sid_string: str | None
+) -> tuple[bool, bool, bool, bool]:
+    """Inspect an object's DACL without following its final reparse point."""
+    kernel, _advapi = _win32_acl_apis()
+    handle = kernel.CreateFileW(
+        str(path),
+        _READ_CONTROL | _FILE_READ_ATTRIBUTES,
+        _FILE_SHARE_ALL,
+        None,
+        _OPEN_EXISTING,
+        _FILE_FLAG_BACKUP_SEMANTICS | _FILE_FLAG_OPEN_REPARSE_POINT,
+        None,
+    )
+    if not handle or handle == INVALID_HANDLE_VALUE:
+        raise ConnectorIsolationError(
+            "Cannot verify connector access cleanup"
+        ) from ctypes.WinError(ctypes.get_last_error())
+    try:
+        _file_id, found, is_directory, is_reparse, compatible = (
+            _inspect_connector_handle(handle, sid_string)
+        )
+        return found, is_directory, is_reparse, compatible
+    finally:
         kernel.CloseHandle(handle)
+
+
+def _open_pinned_connector_handle(path: Path) -> tuple[int, tuple[int, int, int], bool]:
+    """Open one object without delete sharing and verify it is safe to update."""
+    kernel, _advapi = _win32_acl_apis()
+    handle = kernel.CreateFileW(
+        str(path),
+        _READ_CONTROL | _FILE_READ_ATTRIBUTES | _FILE_READ_DATA,
+        _FILE_SHARE_NO_DELETE,
+        None,
+        _OPEN_EXISTING,
+        _FILE_FLAG_BACKUP_SEMANTICS | _FILE_FLAG_OPEN_REPARSE_POINT,
+        None,
+    )
+    if not handle or handle == INVALID_HANDLE_VALUE:
+        raise ConnectorIsolationError(
+            "Cannot pin approved connector path during ACL update"
+        ) from ctypes.WinError(ctypes.get_last_error())
+    try:
+        file_id, _found, is_directory, is_reparse, compatible = (
+            _inspect_connector_handle(handle, None)
+        )
+        if is_reparse:
+            raise ConnectorIsolationError(
+                "Connector paths cannot contain reparse points"
+            )
+        if not compatible:
+            raise ConnectorPermissionsIncompatible(
+                "Connector path has incompatible permission inheritance"
+            )
+        return int(handle), file_id, is_directory
+    except BaseException:
+        kernel.CloseHandle(handle)
+        raise
+
+
+@contextmanager
+def _pin_compatible_acl_tree(root: Path):
+    """Hold non-delete handles across an approved tree during ACL propagation."""
+    kernel, _advapi = _win32_acl_apis()
+    pinned: list[tuple[Path, int, tuple[int, int, int], bool]] = []
+    pending = [root]
+    try:
+        while pending:
+            if len(pinned) >= _MAX_CONNECTOR_TREE_OBJECTS:
+                raise ConnectorIsolationError(
+                    "Connector path exceeds bounded object limit"
+                )
+            current = pending.pop()
+            handle, file_id, is_directory = _open_pinned_connector_handle(current)
+            pinned.append((current, handle, file_id, is_directory))
+            if is_directory:
+                try:
+                    with os.scandir(current) as entries:
+                        pending.extend(Path(entry.path) for entry in entries)
+                except OSError as exc:
+                    raise ConnectorIsolationError(
+                        "Cannot verify connector path permissions"
+                    ) from exc
+        yield pinned
+    finally:
+        for _path, handle, _file_id, _is_directory in reversed(pinned):
+            kernel.CloseHandle(handle)
+
+
+def _verify_pinned_acl_tree_post_update(
+    pinned: list[tuple[Path, int, tuple[int, int, int], bool]],
+) -> None:
+    """Confirm held handles and any newly created entries kept compatible ACLs."""
+    kernel, _advapi = _win32_acl_apis()
+    known_paths = {os.path.normcase(os.fspath(path)) for path, *_ in pinned}
+    directory_paths = [path for path, _h, _fid, is_dir in pinned if is_dir]
+    for _path, handle, expected_id, _is_directory in pinned:
+        file_id, _found, _is_dir, is_reparse, compatible = _inspect_connector_handle(
+            handle, None
+        )
+        if file_id != expected_id:
+            raise ConnectorIsolationError("Approved connector path identity changed")
+        if is_reparse:
+            raise ConnectorIsolationError(
+                "Connector paths cannot contain reparse points"
+            )
+        if not compatible:
+            raise ConnectorPermissionsIncompatible(
+                "Connector path has incompatible permission inheritance"
+            )
+    pending_dirs = list(directory_paths)
+    inspected_new = 0
+    while pending_dirs:
+        current = pending_dirs.pop()
+        try:
+            with os.scandir(current) as entries:
+                children = [Path(entry.path) for entry in entries]
+        except OSError as exc:
+            raise ConnectorIsolationError(
+                "Cannot verify connector path permissions"
+            ) from exc
+        for child in children:
+            norm = os.path.normcase(os.fspath(child))
+            if norm in known_paths:
+                continue
+            known_paths.add(norm)
+            inspected_new += 1
+            if len(pinned) + inspected_new > _MAX_CONNECTOR_TREE_OBJECTS:
+                raise ConnectorIsolationError(
+                    "Connector path exceeds bounded object limit"
+                )
+            handle, _fid, is_dir = _open_pinned_connector_handle(child)
+            kernel.CloseHandle(handle)
+            if is_dir:
+                pending_dirs.append(child)
 
 
 def _require_compatible_acl_tree(root: Path) -> None:

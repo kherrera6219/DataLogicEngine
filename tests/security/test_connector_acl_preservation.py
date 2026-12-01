@@ -265,3 +265,72 @@ def test_incompatible_cleanup_retains_journal_without_rewriting_acl(tmp_path):
     finally:
         prepare_compatible_acl(root)
         lease.close()
+
+
+def test_pinned_acl_tree_blocks_concurrent_rename_during_acl_update(
+    tmp_path, monkeypatch
+):
+    if os.name != "nt":
+        with pytest.raises(ConnectorIsolationError, match="Windows"):
+            ConnectorAccessLease.create(tmp_path / "journal", [(tmp_path, False)])
+        return
+
+    root = tmp_path / "approved"
+    subdir = root / "nested"
+    subdir.mkdir(parents=True)
+    child = subdir / "existing.txt"
+    child.write_text("test fixture", encoding="utf-8")
+    prepare_compatible_acl(root)
+
+    original_verify = containment._verify_pinned_acl_tree_post_update
+    rename_errors: list[type[BaseException]] = []
+
+    def check_rename_blocked(pinned):
+        for target, dest in (
+            (child, tmp_path / "moved-file.txt"),
+            (subdir, tmp_path / "moved-dir"),
+        ):
+            try:
+                os.rename(target, dest)
+            except PermissionError as exc:
+                rename_errors.append(type(exc))
+            else:
+                raise AssertionError(f"Expected rename of {target} to be blocked")
+        return original_verify(pinned)
+
+    monkeypatch.setattr(
+        containment, "_verify_pinned_acl_tree_post_update", check_rename_blocked
+    )
+    lease = ConnectorAccessLease.create(tmp_path / "journal", [(root, True)])
+    try:
+        assert len(rename_errors) == 2
+    finally:
+        lease.close()
+
+    moved_file = tmp_path / "moved-file.txt"
+    os.rename(child, moved_file)
+    assert moved_file.read_text(encoding="utf-8") == "test fixture"
+    moved_dir = tmp_path / "moved-dir"
+    os.rename(subdir, moved_dir)
+    assert moved_dir.is_dir()
+
+
+def test_oversized_connector_tree_is_rejected_without_changes(tmp_path, monkeypatch):
+    if os.name != "nt":
+        with pytest.raises(ConnectorIsolationError, match="Windows"):
+            ConnectorAccessLease.create(tmp_path / "journal", [(tmp_path, False)])
+        return
+
+    root = tmp_path / "approved"
+    root.mkdir()
+    for idx in range(4):
+        (root / f"file-{idx}.txt").write_text("fixture", encoding="utf-8")
+    prepare_compatible_acl(root)
+    root_before = _saved_acl(root, tmp_path / "root-before.acl")
+    monkeypatch.setattr(containment, "_MAX_CONNECTOR_TREE_OBJECTS", 3)
+
+    with pytest.raises(ConnectorIsolationError, match="bounded object limit"):
+        ConnectorAccessLease.create(tmp_path / "journal", [(root, True)])
+
+    assert _saved_acl(root, tmp_path / "root-after.acl") == root_before
+    assert not list((tmp_path / "journal").glob("*.json"))
