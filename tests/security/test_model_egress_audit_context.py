@@ -500,6 +500,32 @@ def test_rejected_endpoint_without_a_host_fails_without_fabricating_audit_host(
     assert not Path(logger._immutable_log_file_path()).exists()
 
 
+@pytest.mark.asyncio
+async def test_optional_model_call_preserves_audit_context_in_worker_thread(
+    tmp_path, model_server, monkeypatch
+):
+    from backend.llm_gateway import active_model
+
+    monkeypatch.setenv("DLE_EXPERIMENTAL_EGRESS_AUDIT", "true")
+    endpoint, requests = model_server
+    app, logger = _app(tmp_path)
+    monkeypatch.setattr(
+        active_model,
+        "_resolve_active_cloud_configuration",
+        lambda: ("openai", "test-key", "gpt-6-sol", endpoint),
+    )
+    with app.app_context(), bound_observation_context("worker-request-123"):
+        answer = active_model.generate_with_active_model("private prompt")
+    assert answer == "private model response"
+    assert requests == ["/v1/responses"]
+    path = Path(logger._immutable_log_file_path())
+    events = [json.loads(line)["event"] for line in path.read_text().splitlines()]
+    assert len(events) == 1
+    assert events[0]["request_id"] == "worker-request-123"
+    assert events[0]["status"] == "allow"
+    assert b"private prompt" not in path.read_bytes()
+
+
 def test_enabled_without_app_context_fails_closed(monkeypatch):
     from backend.security.egress_audit_context import resolve_model_egress_audit
 
