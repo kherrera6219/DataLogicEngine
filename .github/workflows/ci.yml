@@ -132,7 +132,7 @@ jobs:
         python -m venv "$RUNNER_TEMP/dle-isolated-tests"
         "$RUNNER_TEMP/dle-isolated-tests/bin/python" -m pip install --require-hashes -r requirements.lock -r requirements-test-chroma.lock
         "$RUNNER_TEMP/dle-isolated-tests/bin/python" -m pip check
-        "$RUNNER_TEMP/dle-isolated-tests/bin/python" -m pytest tests/ --cov=backend --cov=core --cov-report=json:coverage-python.json
+        "$RUNNER_TEMP/dle-isolated-tests/bin/python" -m pytest tests/ -p scripts.gateway_failure_diagnostics --cov=backend --cov=core --cov-report=json:coverage-python.json
       env:
         PYTHONPATH: "."
         DATABASE_URL: "sqlite:///:memory:"
