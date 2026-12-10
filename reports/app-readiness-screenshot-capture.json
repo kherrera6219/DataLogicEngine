@@ -1,49 +1,45 @@
 {
   "base": "http://127.0.0.1:3104",
   "viewport": "1440x900",
+  "mocked_api": true,
+  "captured_at": "2026-12-10T06:18:41.446Z",
   "routes": [
     {
       "slug": "dashboard",
       "route": "/dashboard",
       "label": "Dashboard overview",
-      "file": "/screenshots/dashboard-1440x900.png",
-      "url": "http://127.0.0.1:3104/dashboard"
+      "file": "/screenshots/dashboard-1440x900.png"
     },
     {
       "slug": "chat",
       "route": "/chat",
       "label": "AI chat workspace",
-      "file": "/screenshots/chat-1440x900.png",
-      "url": "http://127.0.0.1:3104/chat"
+      "file": "/screenshots/chat-1440x900.png"
     },
     {
       "slug": "settings-privacy",
       "route": "/settings/privacy",
       "label": "Privacy controls",
-      "file": "/screenshots/settings-privacy-1440x900.png",
-      "url": "http://127.0.0.1:3104/settings/privacy"
+      "file": "/screenshots/settings-privacy-1440x900.png"
     },
     {
       "slug": "cloud-services",
       "route": "/about/cloud-services",
       "label": "Cloud services disclosure",
-      "file": "/screenshots/cloud-services-1440x900.png",
-      "url": "http://127.0.0.1:3104/about/cloud-services"
+      "file": "/screenshots/cloud-services-1440x900.png"
     },
     {
       "slug": "knowledge-graph",
       "route": "/graph",
       "label": "Knowledge graph view",
-      "file": "/screenshots/knowledge-graph-1440x900.png",
-      "url": "http://127.0.0.1:3104/graph"
+      "file": "/screenshots/knowledge-graph-1440x900.png"
     },
     {
       "slug": "provider-settings",
       "route": "/settings",
-      "label": "Provider and model settings",
-      "file": "/screenshots/provider-settings-1440x900.png",
-      "url": "http://127.0.0.1:3104/settings"
+      "label": "Settings",
+      "file": "/screenshots/provider-settings-1440x900.png"
     }
   ],
-  "consoleMessages": []
+  "console_errors": 4
 }

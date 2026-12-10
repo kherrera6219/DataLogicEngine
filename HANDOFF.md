@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-006 |
 | Title | Current checkpoint and next action |
-| Document version | v1.22.16 |
+| Document version | v1.22.17 |
 | Product version | 4.4.6 |
 | Status | active |
 | Audience | Product owner, maintainers, release reviewers, and the next execution session |
@@ -14,17 +14,58 @@
 | Approver | Kevin Herrera, Product Owner |
 | Source of authority | `PRODUCTION_COMPLETION_PLAN_2026.md`, `TODO.md`, and validated evidence |
 | Confidentiality | Public |
-| Last reviewed | 2026-11-25 |
+| Last reviewed | 2026-12-10 |
 | Next-review trigger | Every checkpoint, handoff, blocker, or release-decision change |
 | Requirements and evidence | Active plan, open-work ledger, and `reports/production-readiness/2026/` |
-| Active plan | `PRODUCTION_COMPLETION_PLAN_2026.md` v1.83.8 (release program) |
+| Active plan | `PRODUCTION_COMPLETION_PLAN_2026.md` v1.83.9 (release program) |
 | Supporting compliance program | `docs/compliance/REMEDIATION_PLAN.md` (CR-A0 … CR-G12). Phase A remains open; owner authorized Phase B to proceed before its disposition on 2026-11-16. CR-E1/CR-E4 already satisfied. Agent entry point: `AGENTS.md`. |
 | Supporting update plan | `docs/audits/DataLogicEngine_Consolidated_Update_Plan_2026-08-18.md` (CU-2 4.4.3 exact-source portable engineering rebuild is complete while fresh-installed/provider/signing proof remains open; CU-3 decision-gated; CU-4 copy-only scope owner-approved and deferred until after CU-2; CU-5 source/publication partial) |
 | Supporting installed-chat repair plan | `docs/audits/INSTALLED_GOVERNED_CHAT_REPAIR_PLAN_2026-08-26.md` (source work through CHAT-QC-05 and the 4.4.6 clean-commit engineering rebuild are complete; installed CHAT-QC-06 acceptance remains open) |
 | Completed phase | Phase 18 closed incomplete with unresolved integration transferred without waiver |
-| Current phase | Phase 19 release program and Phase B compliance remediation. Main is at `ce5255e0`; audit PR #116 is open. Installed acceptance, signing, lifecycle, Phase A and CP19-M remain open. |
+| Current phase | Phase 19 release program and Phase B compliance remediation. Main is at `a1e27513` (PRs #116 and #117 merged); PR #118 adds CR-B6, the CR-B3 gate file and the full Ruff gate. Installed acceptance, signing, lifecycle, Phase A and CP19-M remain open. |
 | Release verdict | Production/public release: **NO-GO** |
 | Historical handoff | `docs/archive/session-history/HANDOFF_through_2026-07-12.md` |
+
+## December 10 restart point
+
+Main is at `a1e27513` with [PR #116](https://github.com/kherrera6219/DataLogicEngine/pull/116)
+(Phase B audit chain) and [PR #117](https://github.com/kherrera6219/DataLogicEngine/pull/117)
+(dependency fixes) merged; GitHub reports zero open dependency alerts. The
+post-merge Linux suite on main failed one test,
+`test_evidence_dsqp_and_ka_are_causal_and_trace_matches_execution` (3,833
+passed, 26 skipped); Windows, packaging, lint, governance and security passed.
+Its cause is not established and the assertion must be preserved.
+
+[PR #118](https://github.com/kherrera6219/DataLogicEngine/pull/118) adds:
+
+- **CR-B6 (source).** Owner-only `GET /api/v1/admin/gateway/egress-configuration`
+  and the `--print-egress-configuration` backend option report allowed model
+  origins, configured endpoints, and air-gap and egress-audit states without
+  keys or raw endpoint text. The CLI needs a reachable local database and exits
+  with status 2 otherwise; on the dev machine it currently exits 2 because the
+  data plane is not running. See `docs/ADMINISTRATOR_OPERATIONS_GUIDE.md`.
+- **CR-B3 (gate file).** `tests/security/test_egress_audit.py` proves one event
+  per allowed attempt, one deny event per refused attempt, and no content or key
+  text in any audit file. Owner-delegated decision: loopback-only clients for
+  app-owned local services are not egress and are not audited per attempt.
+- **Lint.** All 61 full-Ruff findings cleared without suppressions; CI and the
+  pre-commit check now run `ruff check .` with the rule set pinned in
+  `pyproject.toml` (Ruff 0.16 widened its defaults).
+- **README screenshots** recaptured from the development frontend with a mocked
+  API (`frontend/scripts/capture-readme-screenshots.mjs`).
+
+Local Windows suite on the PR branch: 3,870 passed, 18 skipped, zero setup
+errors, two failures that also fail on unmodified main because the local
+`.venv` has PyJWT 2.13.0 (lock: 2.15.1) and no test-only `chromadb`. `mypy` is
+not installed in any local environment.
+
+Resume in this order: (1) investigate the main Linux governed-execution
+failure without weakening it; (2) CR-B4/CR-B5 whole-product air-gap proof and
+a dated egress attestation from real network observation; (3) decide whether
+model egress auditing becomes the default and qualify installed recovery for
+CR-B3; (4) hosted and installed verification of CR-B6; (5) formatting debt and
+a locked `mypy` environment. Phase A disposition, signing, installed acceptance
+and CP19-M remain open; production/public release is NO-GO.
 
 ## November 25 restart point
 

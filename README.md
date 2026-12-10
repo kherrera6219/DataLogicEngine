@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-001 |
 | Title | Product entry point |
-| Document version | v1.13.16 |
+| Document version | v1.13.17 |
 | Product version | 4.4.6 |
 | Status | release_blocked |
 | Audience | Users, evaluators, integrators, and professional reviewers |
@@ -14,7 +14,7 @@
 | Approver | Kevin Herrera, Product Owner |
 | Source of authority | `PRODUCTION_COMPLETION_PLAN_2026.md`, `config/product-versions.json`, and release evidence |
 | Confidentiality | Public |
-| Last reviewed | 2026-11-25 |
+| Last reviewed | 2026-12-10 |
 | Next-review trigger | Product scope, supported workflow, packaging, or release-status change |
 | Requirements and evidence | Root plan, `TODO.md`, and `reports/production-readiness/2026/` |
 
@@ -50,11 +50,16 @@ update check, crash-reporting egress, or phone-home.
 > installed-system, accessibility, provider, recovery, independent-review,
 > pilot, and soak acceptance remain release gates.
 
-The Windows connector and CI repairs and the experimental loopback model
-restriction are merged into main. Phase B still requires whole-product
-air-gap evidence and outbound network observation. Experimental model auditing
-is under review in draft PR #116. The current commits, test results, and
-restart steps are in the [project handoff](HANDOFF.md#november-25-restart-point).
+**December 10 progress.** The Phase B egress audit chain (PR #116) and the
+dependency fixes (PR #117) are merged; GitHub reports zero open dependency
+alerts. PR #118 adds an owner-only, read-only view of the effective egress
+configuration (`GET /api/v1/admin/gateway/egress-configuration` and the
+`--print-egress-configuration` backend option), the CR-B3 egress-audit
+exit-gate tests, and a clean full Ruff check that CI now enforces. Phase B
+still requires whole-product air-gap evidence, outbound network observation and
+a dated egress attestation; model egress auditing remains opt-in. The current
+commits, test results, and restart steps are in the
+[project handoff](HANDOFF.md#december-10-restart-point).
 
 An owner-requested chat/provider source update adds an
 opt-in desktop fallback between configured providers and clearer recorded-model,
@@ -66,7 +71,7 @@ Live-provider and full installed acceptance remain
 open. After a post-merge scan reported `CVE-2026-49272` in `oauthlib` 4.0.0,
 the source lock was updated to 4.0.1 and the local and GitHub security audits
 passed; the full Windows source suite passed 3,546 tests with 19 skipped.
-Repository-wide lint/type debt also remains. See the [chat provider checkpoint](docs/audits/CHAT_PROVIDER_EXPERIENCE_2026-11-02.md)
+Repository-wide formatting and type-check debt also remains (the full Ruff lint check is clean as of December 10). See the [chat provider checkpoint](docs/audits/CHAT_PROVIDER_EXPERIENCE_2026-11-02.md)
 for the exact results and remaining gates.
 
 The post-merge Windows suite at `7351b3d5` reported one intermittent
@@ -193,6 +198,20 @@ integrated 4.4.6 source, and is not the next acceptance target. Fresh-installed
 Google chat, provider,
 accessibility, recovery, independent-review, pilot, and soak acceptance remain
 open.
+
+## Screenshots
+
+Captured from the development frontend on December 10, 2026 with a mocked local
+API (`frontend/scripts/capture-readme-screenshots.mjs`). They illustrate the
+interface only and are not installed-product or live-provider evidence.
+
+| Dashboard | Governed chat |
+|---|---|
+| ![Dashboard overview](frontend/public/screenshots/dashboard-1440x900.png) | ![Governed chat workspace with trace panel](frontend/public/screenshots/chat-1440x900.png) |
+| **Privacy and data management** | **Cloud services disclosure** |
+| ![Privacy and data management](frontend/public/screenshots/settings-privacy-1440x900.png) | ![Cloud services and residency disclosure](frontend/public/screenshots/cloud-services-1440x900.png) |
+| **Knowledge graph** | **Settings** |
+| ![Knowledge graph explorer](frontend/public/screenshots/knowledge-graph-1440x900.png) | ![Settings](frontend/public/screenshots/provider-settings-1440x900.png) |
 
 ## Repository guide
 

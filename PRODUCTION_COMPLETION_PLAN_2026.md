@@ -4,7 +4,7 @@
 
 | Field | Value |
 |---|---|
-| Document version | v1.83.8 |
+| Document version | v1.83.9 |
 | Plan date | 2026-07-12 |
 | Status | Active production completion program |
 | Product target | Local-first Windows 11 x64 governed LLM middleware with a desktop control, administration, audit, and validation application |
@@ -18,6 +18,14 @@
 | Release authority | `docs/RELEASE_READINESS_RECORD.md` and `docs/VERIFICATION_VALIDATION_REPORT.md` |
 
 ### Current execution checkpoint
+
+December 10: PRs #116 (Phase B audit chain) and #117 (dependency fixes) are
+merged at `a1e27513`. PR #118 adds the CR-B6 effective egress configuration
+endpoint and CLI, the CR-B3 egress-audit exit-gate tests, and an enforced full
+Ruff check. The post-merge Linux suite on main has one unexplained
+governed-execution failure. CR-B3 through CR-B6 and Phase B remain open. Read
+the [December 10 restart point](HANDOFF.md#december-10-restart-point). No
+release gate is waived.
 
 December 1 restart: Phase B remains open on draft PR #116. The experimental
 model HTTP audit now journals pending attempts before sending; its latest
