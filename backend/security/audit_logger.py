@@ -31,6 +31,21 @@ class AuditReplicaError(EgressDenied):
     """The audit replica could not be safely verified or written."""
 
 
+class AuditChainError(RuntimeError):
+    """A stored audit record failed verification; names the first broken link (CR-C3)."""
+
+    def __init__(self, *, file: str, line: int | None, event_id: str | None, reason: str) -> None:
+        self.file = file
+        self.line = line
+        self.event_id = event_id
+        self.reason = reason
+        location = f"line {line}" if line is not None else "file"
+        super().__init__(
+            f"Audit chain verification failed in {Path(file).name} at {location} "
+            f"(event {event_id or 'unknown'}): {reason}"
+        )
+
+
 _replica_registry_lock = threading.Lock()
 _replica_thread_locks: dict[str, threading.Lock] = {}
 
@@ -249,6 +264,66 @@ class AuditLogger:
         except OSError as exc:
             raise AuditReplicaError("audit_replica_read_failed") from exc
         return previous
+
+    def verify_replica_chain(self, replica_file: Optional[str] = None) -> Dict[str, str]:
+        """Verify a daily replica's hash chain and raise at the first broken link.
+
+        Returns a mapping of verified event hash to event id. Raises
+        ``AuditChainError`` naming the file, line, event and reason for an
+        altered entry (``event_hash_mismatch`` / ``replica_hash_mismatch``), a
+        removed or reordered entry (``previous_hash_mismatch``), a truncated
+        record (``incomplete_record``) or an unreadable record
+        (``invalid_record``).
+        """
+        path = replica_file or self._immutable_log_file_path()
+        verified: Dict[str, str] = {}
+        previous = ""
+        try:
+            stream = open(path, "r", encoding="utf-8")
+        except OSError as exc:
+            raise AuditChainError(
+                file=path, line=None, event_id=None, reason="replica_unreadable"
+            ) from exc
+        with stream:
+            for number, line in enumerate(stream, start=1):
+                if not line.strip():
+                    continue
+                event_id: Optional[str] = None
+                if not line.endswith("\n"):
+                    raise AuditChainError(
+                        file=path, line=number, event_id=None, reason="incomplete_record"
+                    )
+                try:
+                    entry = json.loads(line)
+                    event_id = entry.get("event_id")
+                    event = dict(entry["event"])
+                    event.pop("hash", None)
+                    stored_event_hash = str(entry["event_hash"])
+                    stored_previous = str(entry["previous_replica_hash"])
+                    stored_replica_hash = str(entry["replica_hash"])
+                    replica_timestamp = str(entry["replica_timestamp"])
+                except (ValueError, TypeError, KeyError, AttributeError) as exc:
+                    raise AuditChainError(
+                        file=path, line=number, event_id=event_id, reason="invalid_record"
+                    ) from exc
+                if self._hash_json(event) != stored_event_hash:
+                    raise AuditChainError(
+                        file=path, line=number, event_id=event_id, reason="event_hash_mismatch"
+                    )
+                if stored_previous != previous:
+                    raise AuditChainError(
+                        file=path, line=number, event_id=event_id, reason="previous_hash_mismatch"
+                    )
+                expected = self._compute_immutable_replica_hash(
+                    stored_event_hash, previous, replica_timestamp
+                )
+                if stored_replica_hash != expected:
+                    raise AuditChainError(
+                        file=path, line=number, event_id=event_id, reason="replica_hash_mismatch"
+                    )
+                previous = expected
+                verified[stored_event_hash] = str(event_id or "")
+        return verified
 
     def _append_immutable_replica(self, audit_event: Dict[str, Any], *, required: bool = False) -> None:
         if not self.immutable_replica_enabled:
@@ -656,88 +731,89 @@ class AuditLogger:
                         action: Optional[str] = None,
                         status: Optional[str] = None,
                         limit: int = 100) -> List[Dict[str, Any]]:
+        """Return audit events matching the filters, verified on read (CR-C3).
+
+        Every returned record's own hash is recomputed. When the immutable
+        replica is enabled, each day's replica chain is verified first and every
+        ordinary record must appear in that verified chain, so an altered,
+        removed or injected record is detected. Verification failures raise
+        ``AuditChainError`` naming the broken link; read errors propagate. A
+        failure is never reported as an empty result.
+
+        Without the replica, records carry only their own hash: alteration is
+        detected, but a removed record is not.
         """
-        Get audit events filtered by criteria.
-        
-        Args:
-            start_time: Filter events after this time
-            end_time: Filter events before this time
-            event_type: Filter by event type
-            user_id: Filter by user ID
-            resource_id: Filter by resource ID
-            action: Filter by action
-            status: Filter by status
-            limit: Maximum number of events to return
-            
-        Returns:
-            List of matching audit events
-        """
-        events = []
-        
-        try:
-            # Determine which log files to search based on date range
-            log_files = []
-            
-            if start_time and end_time:
-                current_date = start_time.date()
-                end_date = end_time.date()
-                
-                while current_date <= end_date:
-                    date_str = current_date.strftime("%Y%m%d")
-                    log_file = f"logs/audit/audit_{date_str}.jsonl"
-                    
-                    if os.path.exists(log_file):
-                        log_files.append(log_file)
-                        
-                    current_date = current_date + timedelta(days=1)
-            else:
-                # Use the current log file if no date range specified
-                if os.path.exists(self.current_log_file):
-                    log_files.append(self.current_log_file)
-            
-            # Search through the log files
-            for log_file in log_files:
-                with open(log_file, 'r') as f:
-                    for line in f:
-                        if line.strip():
-                            event = json.loads(line)
-                            
-                            # Apply filters
-                            if start_time and datetime.fromisoformat(event["timestamp"]) < start_time:
-                                continue
-                                
-                            if end_time and datetime.fromisoformat(event["timestamp"]) > end_time:
-                                continue
-                                
-                            if event_type and event.get("event_type") != event_type:
-                                continue
-                                
-                            if user_id and event.get("user_id") != user_id:
-                                continue
-                                
-                            if resource_id and event.get("resource_id") != resource_id:
-                                continue
-                                
-                            if action and event.get("action") != action:
-                                continue
-                                
-                            if status and event.get("status") != status:
-                                continue
-                                
-                            events.append(event)
-                            
-                            if len(events) >= limit:
-                                break
-                                
-                    if len(events) >= limit:
-                        break
-            
-            return events
-            
-        except Exception as e:
-            logger.error(f"Error retrieving audit events: {str(e)}")
+        if start_time and end_time:
+            days = []
+            current_date = start_time.date()
+            while current_date <= end_time.date():
+                days.append(current_date.strftime("%Y%m%d"))
+                current_date = current_date + timedelta(days=1)
+        else:
+            days = [self.current_date]
+
+        events: List[Dict[str, Any]] = []
+        for day in days:
+            for event in self._verified_day_events(day):
+                if start_time and datetime.fromisoformat(event["timestamp"]) < start_time:
+                    continue
+                if end_time and datetime.fromisoformat(event["timestamp"]) > end_time:
+                    continue
+                if event_type and event.get("event_type") != event_type:
+                    continue
+                if user_id and event.get("user_id") != user_id:
+                    continue
+                if resource_id and event.get("resource_id") != resource_id:
+                    continue
+                if action and event.get("action") != action:
+                    continue
+                if status and event.get("status") != status:
+                    continue
+                if len(events) < limit:
+                    events.append(event)
+        return events
+
+    def _verified_day_events(self, day: str) -> List[Dict[str, Any]]:
+        """Read one day's ordinary records after verifying them (see get_audit_events)."""
+        log_file = os.path.join(self.log_dir, f"audit_{day}.jsonl")
+        if not os.path.exists(log_file):
             return []
-    
+        verified_hashes: Optional[Dict[str, str]] = None
+        if self.immutable_replica_enabled:
+            replica_file = os.path.join(self.immutable_replica_dir, f"audit_immutable_{day}.jsonl")
+            verified_hashes = (
+                self.verify_replica_chain(replica_file) if os.path.exists(replica_file) else {}
+            )
+        events: List[Dict[str, Any]] = []
+        with open(log_file, "r", encoding="utf-8") as stream:
+            for number, line in enumerate(stream, start=1):
+                if not line.strip():
+                    continue
+                try:
+                    event = json.loads(line)
+                    stored_hash = event.get("hash")
+                    body = {key: value for key, value in event.items() if key != "hash"}
+                except (ValueError, AttributeError) as exc:
+                    raise AuditChainError(
+                        file=log_file, line=number, event_id=None, reason="invalid_record"
+                    ) from exc
+                if not stored_hash:
+                    raise AuditChainError(
+                        file=log_file, line=number, event_id=event.get("id"), reason="missing_hash"
+                    )
+                if stored_hash != self._hash_json(body):
+                    raise AuditChainError(
+                        file=log_file, line=number, event_id=event.get("id"),
+                        reason="event_hash_mismatch",
+                    )
+                if verified_hashes is not None and stored_hash not in verified_hashes:
+                    raise AuditChainError(
+                        file=log_file, line=number, event_id=event.get("id"),
+                        reason="event_not_in_verified_chain",
+                    )
+                events.append(event)
+        return events
+
     def verify_audit_log_integrity(self, log_file: Optional[str] = None) -> Dict[str, Any]:
         """
         Verify the integrity of audit log entries.
@@ -810,6 +886,40 @@ class AuditLogger:
             results["verified"] = False
             results["error"] = "Audit log verification failed"
             return results
+
+    def verify_all(self) -> Dict[str, Any]:
+        """Verify every stored day: replica chains and ordinary records (CR-C3).
+
+        Raises ``AuditChainError`` at the first broken link. Returns a summary
+        of the files and records verified.
+        """
+        summary: Dict[str, Any] = {
+            "replica_enabled": self.immutable_replica_enabled,
+            "days": [],
+            "records_verified": 0,
+            "replica_entries_verified": 0,
+        }
+        days = sorted(
+            name[len("audit_"):-len(".jsonl")]
+            for name in os.listdir(self.log_dir)
+            if re.fullmatch(r"audit_\d{8}\.jsonl", name)
+        )
+        if self.immutable_replica_enabled and os.path.isdir(self.immutable_replica_dir):
+            replica_days = {
+                name[len("audit_immutable_"):-len(".jsonl")]
+                for name in os.listdir(self.immutable_replica_dir)
+                if re.fullmatch(r"audit_immutable_\d{8}\.jsonl", name)
+            }
+            days = sorted(set(days) | replica_days)
+        for day in days:
+            if self.immutable_replica_enabled:
+                replica_file = os.path.join(self.immutable_replica_dir, f"audit_immutable_{day}.jsonl")
+                if os.path.exists(replica_file):
+                    summary["replica_entries_verified"] += len(self.verify_replica_chain(replica_file))
+            summary["records_verified"] += len(self._verified_day_events(day))
+            summary["days"].append(day)
+        summary["verified"] = True
+        return summary
 
     def verify_immutable_replica_integrity(self, replica_file: Optional[str] = None) -> Dict[str, Any]:
         """

@@ -24,6 +24,10 @@ if __name__ == "__main__":
         from backend.egress_configuration_cli import run as print_egress_configuration
 
         sys.exit(print_egress_configuration(sys.argv[1:]))
+    if sys.argv[1:2] == ["--verify-audit-log"]:
+        from backend.security.audit_verify_cli import run as verify_audit_log
+
+        sys.exit(verify_audit_log(sys.argv[1:]))
     app = create_app(start_runtime=True)
     # Register signal handlers for clean shutdown
     signal.signal(signal.SIGINT, signal_handler)

@@ -598,6 +598,32 @@ python -m pytest tests/security/test_audit_chain_verification.py --no-cov -q
 
 Tests must prove: a valid chain verifies; a chain with an altered entry fails verification with a specific error naming the broken link; a chain with a removed entry fails; verification runs on the production read path.
 
+**Status, 2026-12-10 (premise differs from the plan).** No SHA-512 chain
+exists. The security audit log has two integrity layers: a per-record SHA-256
+`hash`, and the optional immutable replica, an HMAC-SHA-256 chain that is
+enabled only with `DLE_EXPERIMENTAL_EGRESS_AUDIT`. Before this task the read
+path (`AuditLogger.get_audit_events`, which backs the compliance CSV export)
+read a hardcoded `logs/audit` path, verified nothing, and returned `[]` on any
+error. It now reads the configured log directory, verifies the day's replica
+chain when the replica is enabled, recomputes every record hash, and requires
+every record to appear in the verified chain. Any failure raises
+`AuditChainError`, which names the file, line, event ID, and reason. A customer
+can run `DataLogic_Backend.exe --verify-audit-log` (exit 0 verified, 1 broken with
+the broken link printed as JSON, 2 unavailable). The gate,
+`tests/security/test_audit_chain_verification.py`, has 13 tests. One existing
+test, `test_get_audit_events_handles_read_error`, asserted the old silent `[]`
+fallback; it now asserts the loud `AuditChainError`. The CLI module
+(`backend/security/audit_verify_cli.py`) and its `main.py` dispatch sit outside
+the listed allowed paths because the task requires a customer-runnable command.
+Finding, not fixed (a new security defect, needs Kevin): the separate
+TruthMemory reasoning chain (`backend/truth_engine/truth_memory/audit.py`, SHA-256)
+logs and drops database persistence failures, falls back to an in-memory chain
+when the database read fails, and is not verified when `TruthMemoryManager`
+reads a trail. Verifying it on read needs a check that database-stored
+timestamps hash the same as written ones. `backend/security_api.py`, which has an
+`/audit/verify` route accepting a caller-supplied file path, is not registered
+and is dead code.
+
 ---
 
 ### CR-C4 · Least-privilege runtime check

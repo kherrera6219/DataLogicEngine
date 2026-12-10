@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-USER-003 |
 | Title | Administrator and operations guide |
-| Document version | v1.3.4 |
+| Document version | v1.3.5 |
 | Product version | 4.4.6 |
 | Status | qualification_only |
 | Audience | Single owner/operator, Windows administrators, support engineers, and release reviewers |
@@ -193,6 +193,22 @@ inventory and fingerprint, generate locally, confirm the SHA-256 sidecar, and
 encrypt before approved sharing. The app does not upload a bundle. External
 telemetry and crash-reporting egress are not approved product behavior and
 must remain disabled; a DSN or other setting does not authorize egress.
+
+### Verifying the audit log
+
+Run `DataLogic_Backend.exe --verify-audit-log` from the installed backend
+folder (in development,
+`python main.py --verify-audit-log`). It reads every audit day under the
+configured log directory, recomputes each record's SHA-256 hash, and, when the
+immutable replica is enabled, verifies the replica's HMAC-SHA-256 chain and
+checks that every record appears in it. Exit code 0 means verified and prints a
+JSON summary. Exit code 1 means a broken link and prints the file, line, event
+ID, and reason, such as `event_hash_mismatch` or `previous_hash_mismatch`.
+Exit code 2 means the log could not be opened. The same verification runs
+whenever the app reads audit events, including the compliance CSV export, so
+a tampered log produces an error, never a silently shortened result. Treat
+exit code 1 as a security incident and preserve the log directory before any
+other action.
 
 ## Client Gateway
 
