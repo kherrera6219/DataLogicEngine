@@ -17,9 +17,7 @@ from typing import Any
 
 from sqlalchemy import text
 
-ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app import create_app
 from backend.runtime.podman_data_plane import APP_SERVICE_KEYS
@@ -35,6 +33,8 @@ from backend.storage.outbox import CrossStoreOutbox
 from backend.storage.retention import DeletionSubject
 from backend.storage.user_deletion import run_user_deletion
 from extensions import db
+
+ROOT = Path(__file__).resolve().parents[1]
 
 DEFAULT_LOCK = ROOT / "deploy" / "internal-data-plane.candidate-lock.json"
 DEFAULT_REPORT = (

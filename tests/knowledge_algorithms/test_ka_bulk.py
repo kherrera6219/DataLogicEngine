@@ -9,6 +9,7 @@ from typing import Any
 from unittest.mock import MagicMock, patch
 
 import pytest
+from pydantic import BaseModel
 
 # Ensure backend and root are in path
 # Current file: backend/tests/test_ka_bulk.py
@@ -16,8 +17,6 @@ import pytest
 project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 if project_root not in sys.path:
     sys.path.insert(0, project_root)
-
-from pydantic import BaseModel
 
 # We expect to find 'core' package in project_root
 # We expect to find 'backend' package in project_root (so 'backend.knowledge_algorithms' works)

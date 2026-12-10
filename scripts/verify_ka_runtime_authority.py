@@ -10,9 +10,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from backend.knowledge_algorithms.manifest import load_manifest
 from scripts.build_ka_runtime_manifest import (
@@ -23,6 +21,8 @@ from scripts.build_ka_runtime_manifest import (
     json_text,
     typescript_text,
 )
+
+ROOT = Path(__file__).resolve().parents[1]
 
 DEFAULT_EVIDENCE_PATH = (
     ROOT

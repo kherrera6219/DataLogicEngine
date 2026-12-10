@@ -13,9 +13,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from backend.knowledge_algorithms.ka_05_query_classification import (
     KA005QueryClassification,
@@ -23,6 +21,8 @@ from backend.knowledge_algorithms.ka_05_query_classification import (
 from backend.knowledge_algorithms.ka_136_threat_model_agent import (
     KA136ThreatModelAgent,
 )
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 class VerificationFailure(RuntimeError):

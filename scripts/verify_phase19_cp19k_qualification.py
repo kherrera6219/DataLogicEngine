@@ -10,9 +10,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from scripts.build_ka_qualification_matrix import (
     DEFAULT_CSV_PATH,
@@ -24,6 +22,8 @@ from scripts.build_ka_qualification_matrix import (
     json_text,
     markdown_text,
 )
+
+ROOT = Path(__file__).resolve().parents[1]
 
 DEFAULT_EVIDENCE_PATH = OUTPUT_DIR / "cp19-k-qualification-verification.json"
 

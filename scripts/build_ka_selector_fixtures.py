@@ -10,11 +10,11 @@ import sys
 from pathlib import Path
 from typing import Any
 
-ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from backend.knowledge_algorithms.manifest import load_manifest
+
+ROOT = Path(__file__).resolve().parents[1]
 
 OUTPUT_DIR = ROOT / "tests" / "knowledge_algorithms" / "phase19"
 
