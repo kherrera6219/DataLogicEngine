@@ -538,6 +538,22 @@ python -m pytest tests/security/test_bind_address.py --no-cov -q
 
 Tests must prove: default config binds loopback only; the non-loopback path requires the explicit flag; the warning is emitted.
 
+**Status, 2026-12-10 (premise differs from the plan).** The packaged listener
+is stricter than this task asks. `resolve_loopback_listener_host` refuses every
+non-loopback host and the `private_windows_gateway` profile outright; there is
+no opt-in flag, so there is no warning path to emit. Every `.run(host=...)` in
+`main.py`, `app.py`, `wsgi.py`, and `scripts/run_ukg_server.py` goes through
+that policy. `tests/security/test_bind_address.py` (14 tests) proves the
+loopback default, fail-closed refusal of `0.0.0.0`, routable and unknown
+profiles, and that `backend.spec` packages `main.py`. The data plane's
+127.0.0.1-only publishing is covered by `tests/unit/test_podman_data_plane.py`.
+Adding a non-loopback opt-in would widen the product boundary, so it was not
+added. Finding, not fixed (outside the packaged path): legacy files still bind
+`0.0.0.0` through gunicorn or Flask: `Dockerfile.cloud`, `backend/Dockerfile`,
+`deploy/azure/startup.sh`, `scripts/*.sh`, `scripts/run_ukg.py`, and
+`scripts/demos/`. They are not shipped by the installer; retiring them is a
+Kevin decision.
+
 ---
 
 ### CR-C2 · Authenticate every request, including from localhost
