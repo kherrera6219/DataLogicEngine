@@ -635,6 +635,19 @@ Confirm the product does not require local administrator at runtime. Document th
 
 **Exit gate:** documented privilege requirements in planned output docs/DEPLOYMENT_HARDENING.md; startup check tested.
 
+**Status, 2026-12-10.** Confirmed: the product needs local administrator only
+to install (the NSIS installer is per-machine) and to set up WSL and Podman.
+At runtime the backend runs as the signed-in user, writes only under that
+user's `%APPDATA%\DataLogicEngine Desktop` folder, binds loopback only, and
+uses rootless containers. There is no Windows service or service account.
+`docs/DEPLOYMENT_HARDENING.md` records the exact rights. It is registered as a
+supporting review input, because the canonical-document cap is full at 30.
+`backend/security/privilege_check.py` runs from `main.py` before the runtime
+starts. It logs a `SECURITY WARNING` when the token is elevated (Windows
+`IsUserAnAdmin`, or effective UID 0 elsewhere) or when elevation cannot be
+determined; it warns rather than refuses. `tests/security/test_privilege_check.py`
+has 10 tests.
+
 **PHASE C EXIT GATE.** All local-API security tests green on Windows CI; loopback default proven; audit chain verified on read.
 
 ---

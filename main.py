@@ -28,6 +28,9 @@ if __name__ == "__main__":
         from backend.security.audit_verify_cli import run as verify_audit_log
 
         sys.exit(verify_audit_log(sys.argv[1:]))
+    from backend.security.privilege_check import check_runtime_privilege
+
+    check_runtime_privilege()
     app = create_app(start_runtime=True)
     # Register signal handlers for clean shutdown
     signal.signal(signal.SIGINT, signal_handler)
