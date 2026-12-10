@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-005 |
 | Title | Open production work and release blockers |
-| Document version | v1.20.16 |
+| Document version | v1.20.17 |
 | Product version | 4.4.6 |
 | Status | release_blocked |
 | Audience | Product owner, engineering, assurance, and release reviewers |
@@ -14,18 +14,37 @@
 | Approver | Kevin Herrera, Product Owner |
 | Source of authority | `PRODUCTION_COMPLETION_PLAN_2026.md` and validated phase evidence |
 | Confidentiality | Public |
-| Last reviewed | 2026-11-25 |
+| Last reviewed | 2026-12-10 |
 | Next-review trigger | Phase checkpoint, blocker disposition, or release-decision change |
 | Requirements and evidence | Active plan and `reports/production-readiness/2026/` |
-| Active plan | `PRODUCTION_COMPLETION_PLAN_2026.md` v1.83.8 |
+| Active plan | `PRODUCTION_COMPLETION_PLAN_2026.md` v1.83.9 |
 | Supporting compliance program | `docs/compliance/REMEDIATION_PLAN.md` (CR-A0 … CR-G12); agent entry point `AGENTS.md` |
 | Completed phase | Phase 18 closed incomplete with all unresolved integration transferred without waiver |
-| Current phase | Phase 19 release program and Phase B compliance remediation. Main CI and security passed at `ce5255e0`. Audit PR #116 remains open after a Linux test failure. Installed acceptance, signing, Phase A and CP19-M remain open. |
+| Current phase | Phase 19 release program and Phase B compliance remediation. PRs #116 and #117 merged at `a1e27513`; PR #118 adds CR-B6, the CR-B3 gate file and the full Ruff gate. Installed acceptance, signing, Phase A and CP19-M remain open. |
 | Release decision | Production/public release: **NO-GO** |
 | Historical backlog | `docs/archive/session-history/TODO_through_2026-07-12.md` |
 
 This file contains current open work only. Detailed requirements, stop
 conditions, and exit gates remain authoritative in the active root plan.
+
+## December 10 Phase B checkpoint
+
+See the [December 10 restart point](HANDOFF.md#december-10-restart-point).
+
+- [x] Merge the Phase B audit chain (PR #116) and dependency fixes (PR #117);
+      GitHub reports zero open dependency alerts.
+- [ ] Investigate the post-merge Linux failure on main `a1e27513`:
+      `test_evidence_dsqp_and_ka_are_causal_and_trace_matches_execution`.
+      Preserve the assertion.
+- [ ] CR-B6: hosted CI and installed verification of the effective egress
+      configuration endpoint and `--print-egress-configuration` (PR #118).
+- [ ] CR-B3: decide default-on model egress auditing and qualify installed
+      recovery; the exit-gate file `tests/security/test_egress_audit.py` passes
+      locally (PR #118).
+- [ ] CR-B4/CR-B5: whole-product air-gap proof and a dated egress attestation
+      from real network observation.
+- [ ] Synchronize the local `.venv` with `requirements.lock` (PyJWT 2.15.1,
+      test-only `chromadb`) and add a locked `mypy` environment.
 
 ## Phase B restart
 
@@ -78,7 +97,10 @@ conditions, and exit gates remain authoritative in the active root plan.
   warnings and zero failures or setup/collection errors; 533 frontend tests,
   frontend lint and type checking also passed.
 - [ ] Resolve the existing repository-wide lint/format and mypy gate failures;
-  they are not fixed by a targeted check of changed files.
+  they are not fixed by a targeted check of changed files. On December 10 the
+  full Ruff check reached zero findings without suppressions, and CI and the
+  pre-commit check now run it unrestricted (PR #118). The format check and
+  `mypy` (not installed in any local environment) remain open.
 - [ ] Isolate the DMRF test tracking path by default. A Windows suite run
   appended test records to the installed application's tracking log; the
   current workaround sets `MLFLOW_TRACKING_URI` to a temporary directory.
@@ -313,8 +335,9 @@ refreshed source/lock; this does not independently isolate its original cause.
       local Python/NPM audits report zero findings without exceptions. Retain
       replacement GitHub and rebuilt-artifact evidence before release.
 - [ ] Track existing repository-wide lint debt through the compliance
-      remediation program: the full Ruff check currently reports 58 errors
-      and the format check would change 862 files. The CI-scoped Ruff rule set
+      remediation program: the full Ruff check reported 58 errors and the
+      format check would change 862 files. The Ruff findings were cleared on
+      December 10 (PR #118); formatting remains open. The CI-scoped Ruff rule set
       passes; this dependency merge does not weaken either full gate.
 - [ ] Repeat installed acceptance using the new exact-source 4.4.6 engineering
       installer. The preceding 4.4.5 artifact does not contain this repair.

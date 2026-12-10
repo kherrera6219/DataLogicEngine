@@ -11,9 +11,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from scripts.build_ka_integration_authority import (
     DEFAULT_JSON_PATH as INTEGRATION_AUTHORITY_PATH,
@@ -21,6 +19,8 @@ from scripts.build_ka_integration_authority import (
 from scripts.build_ka_integration_authority import (
     build_authority as build_integration_authority,
 )  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[1]
 
 CROSSWALK_PATH = (
     ROOT

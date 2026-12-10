@@ -394,6 +394,24 @@ python -m pytest tests/security/test_egress_audit.py --no-cov -q
 
 Tests must prove: an allowed call produces exactly one audit event; a denied call produces exactly one audit event with `result=deny`; no prompt or response body appears in any audit record.
 
+**Scope decision, 2026-12-10 (owner-delegated).** Loopback-only clients
+for the application's own local services (database, object store, vector
+store, tracking) are not egress and are not audited per attempt: they cannot
+leave the host, and the guard already refuses any non-loopback target for them
+with `EgressDenied`. Auditing them would bury real egress in local traffic.
+Egress audit covers clients that can reach a non-loopback origin, which today
+are the model HTTP clients. An allowed attempt is one `egress` event that
+references its `egress_start` journal record; a denied attempt is one `egress`
+event with `status=deny` and no start record.
+
+**Status, 2026-12-10.** `tests/security/test_egress_audit.py` now exists and
+passes locally on Windows: real OpenAI and Google adapters against a local mock
+model, an air-gap policy rejection, and a request outside the allowlist, with
+every file the audit logger wrote scanned for prompt, response and API-key
+text. Auditing remains opt-in (`DLE_EXPERIMENTAL_EGRESS_AUDIT`); making it the
+default, abrupt-termination recovery on the installed product, and hosted CI on
+this commit remain open, so CR-B3 is not closed.
+
 ---
 
 ### CR-B4 · Air-gap mode
@@ -478,6 +496,18 @@ test -f reports/egress/README.md
 Expose a read-only endpoint and CLI command that print the effective allowlist, air-gap state, and configured model endpoint. A customer's assessor must be able to verify the product's boundary claim on a running instance without reading source or trusting documentation.
 
 **Exit gate:** endpoint returns the effective configuration; test asserts it reflects a runtime config change; no secrets (API keys, tokens) appear in the output.
+
+**Status, 2026-12-10.** Source implementation added:
+`GET /api/v1/admin/gateway/egress-configuration` (owner only) and the
+`--print-egress-configuration` backend option report allowed model origins,
+configured model endpoints, and the air-gap and egress-audit states.
+`tests/security/test_egress_configuration.py` covers owner-only access, a
+runtime configuration change, secret-free output including credential-bearing
+endpoint URLs, fail-closed database errors, and agreement with the policy the
+real provider adapters construct. The CLI needs a reachable local database and
+fails with status 2 otherwise. Scope is model HTTP clients; MCP connectors and
+loopback services are not represented. Hosted Windows CI and installed
+verification remain open, so CR-B6 is not closed.
 
 **PHASE B EXIT GATE.** CI egress job green and producing a dated attestation artifact; air-gap mode proven end-to-end; egress events in the audit chain; zero unguarded HTTP clients in first-party code.
 

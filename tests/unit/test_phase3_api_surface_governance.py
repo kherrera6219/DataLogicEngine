@@ -6,13 +6,11 @@ Deprecation-header tests build a temporary app with legacy mirrors enabled.
 
 from __future__ import annotations
 
-import os
-from pathlib import Path
 
 import pytest
 
 from app import _legacy_api_successor_path, create_app
-from tests._helpers import authenticate_client_session, TEST_DATABASE_URL
+from tests._helpers import authenticate_client_session
 
 
 def test_legacy_successor_path_maps_known_prefixes():

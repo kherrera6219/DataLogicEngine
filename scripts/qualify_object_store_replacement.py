@@ -31,9 +31,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
-if str(REPO_ROOT) not in sys.path:
-    sys.path.insert(0, str(REPO_ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from backend.storage.object_snapshot import (
     SnapshotIntegrityError,
@@ -43,6 +41,8 @@ from backend.storage.object_snapshot import (
     verify_snapshot,
 )
 from backend.storage.object_store import LocalFileBackend, S3Backend
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
 
 DEFAULT_LOCK = REPO_ROOT / "deploy" / "internal-data-plane.candidate-lock.json"
 DEFAULT_REPORT = (

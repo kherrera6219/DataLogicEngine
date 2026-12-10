@@ -8,11 +8,11 @@ import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from backend.storage.migration_inventory import build_migration_inventory
+
+ROOT = Path(__file__).resolve().parents[1]
 
 DEFAULT_JSON = (
     ROOT / "reports/production-readiness/2026/phase-04/cp4-b-migration-inventory.json"

@@ -2363,6 +2363,39 @@ def get_pending_egress_audit_attempts():
     })
 
 
+@admin_bp.route('/egress-configuration', methods=['GET'])
+@admin_required
+def get_effective_egress_configuration():
+    """Show the local owner the effective model egress boundary (CR-B6).
+
+    Read-only. Reports permitted model origins, air-gap state and configured
+    model endpoints without API keys or raw endpoint text.
+    """
+    from sqlalchemy.exc import SQLAlchemyError
+
+    from backend.llm_gateway.egress_configuration import (
+        build_effective_egress_configuration,
+    )
+
+    audit_enabled = current_app.config.get('DLE_EXPERIMENTAL_EGRESS_AUDIT', False)
+    if not isinstance(audit_enabled, bool):
+        return jsonify({'error': 'Egress configuration is unavailable'}), 503
+    try:
+        records = (
+            LLMProvider.query.filter_by(is_active=True)
+            .order_by(LLMProvider.priority)
+            .all()
+        )
+    except SQLAlchemyError:
+        logger.exception('Effective egress configuration could not read providers')
+        return jsonify({'error': 'Egress configuration is unavailable'}), 503
+    report = build_effective_egress_configuration(
+        records, egress_audit_enabled=audit_enabled
+    )
+    report['source'] = 'running_instance'
+    return jsonify(report)
+
+
 @admin_bp.route('/providers', methods=['GET'])
 @api_session_login_required
 def list_providers():

@@ -15,22 +15,32 @@ class DB:
     def get_node_by_uid(self, uid): return self.nodes.get(uid)
     def get_edge_by_uid(self, uid): return self.edges.get(uid)
     def create_node(self, data):
-        if "create_node" in self.fail: return None
-        self.nodes[data["uid"]] = dict(data); return self.nodes[data["uid"]]
+        if "create_node" in self.fail:
+            return None
+        self.nodes[data["uid"]] = dict(data)
+        return self.nodes[data["uid"]]
     def update_node(self, uid, updates):
-        if "update_node" in self.fail or uid not in self.nodes: return None
-        self.nodes[uid] = {**self.nodes[uid], **updates}; return self.nodes[uid]
+        if "update_node" in self.fail or uid not in self.nodes:
+            return None
+        self.nodes[uid] = {**self.nodes[uid], **updates}
+        return self.nodes[uid]
     def delete_node(self, uid):
-        if "delete_node" in self.fail: return False
+        if "delete_node" in self.fail:
+            return False
         return self.nodes.pop(uid, None) is not None
     def create_edge(self, data):
-        if "create_edge" in self.fail: return None
-        self.edges[data["uid"]] = dict(data); return self.edges[data["uid"]]
+        if "create_edge" in self.fail:
+            return None
+        self.edges[data["uid"]] = dict(data)
+        return self.edges[data["uid"]]
     def update_edge(self, uid, updates):
-        if "update_edge" in self.fail or uid not in self.edges: return None
-        self.edges[uid] = {**self.edges[uid], **updates}; return self.edges[uid]
+        if "update_edge" in self.fail or uid not in self.edges:
+            return None
+        self.edges[uid] = {**self.edges[uid], **updates}
+        return self.edges[uid]
     def delete_edge(self, uid):
-        if "delete_edge" in self.fail: return False
+        if "delete_edge" in self.fail:
+            return False
         return self.edges.pop(uid, None) is not None
     def get_nodes_by_type(self, node_type, limit, offset):
         return [n for n in self.nodes.values() if n.get("node_type") == node_type][offset:offset + limit]
@@ -92,12 +102,18 @@ def test_database_failures_return_bounded_results():
     manager.set_db_manager(db)
     for operation in ("create_node", "update_node", "delete_node", "create_edge", "update_edge", "delete_edge"):
         db.fail = {operation}
-        if operation == "create_node": assert manager.create_node("x", "x", uid="x") is None
-        elif operation == "update_node": assert manager.update_node("a", {}) is None
-        elif operation == "delete_node": assert not manager.delete_node("a")
-        elif operation == "create_edge": assert manager.create_edge("x", "a", "b", uid="x") is None
-        elif operation == "update_edge": assert manager.update_edge("e", {}) is None
-        else: assert not manager.delete_edge("e")
+        if operation == "create_node":
+            assert manager.create_node("x", "x", uid="x") is None
+        elif operation == "update_node":
+            assert manager.update_node("a", {}) is None
+        elif operation == "delete_node":
+            assert not manager.delete_node("a")
+        elif operation == "create_edge":
+            assert manager.create_edge("x", "a", "b", uid="x") is None
+        elif operation == "update_edge":
+            assert manager.update_edge("e", {}) is None
+        else:
+            assert not manager.delete_edge("e")
 
 
 def test_cache_only_mode_updates_queries_and_deletes_locally():

@@ -11,7 +11,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 NPM_BIN = shutil.which("npm") or shutil.which("npm.cmd") or "npm"
-CI_RUFF_RULES = "E9,F63,F7"
 
 
 def _run(command: list[str], label: str) -> int:
@@ -44,8 +43,6 @@ def main(argv: list[str] | None = None) -> int:
                     "ruff",
                     "check",
                     ".",
-                    "--select",
-                    CI_RUFF_RULES,
                 ],
                 "Python lint (ruff)",
             )

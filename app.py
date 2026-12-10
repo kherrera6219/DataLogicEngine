@@ -672,10 +672,6 @@ def _register_application_routes(app: Flask) -> None:
             logger.warning(f"Could not register Replit Auth blueprint: {e}")
 
     # Swagger UI only when a real swagger/openapi asset is present (avoid dead /api/docs).
-    swagger_candidates = [
-        Path(app.root_path) / "static" / "swagger.json",
-        Path(app.root_path) / "docs" / "openapi.yaml",
-    ]
     swagger_url = None
     if (Path(app.root_path) / "static" / "swagger.json").is_file():
         swagger_url = "/static/swagger.json"

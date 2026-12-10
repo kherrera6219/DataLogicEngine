@@ -18,8 +18,6 @@ def test_precommit_python_lint_matches_ci_policy(monkeypatch):
             "ruff",
             "check",
             ".",
-            "--select",
-            "E9,F63,F7",
         ],
         "Python lint (ruff)",
     )

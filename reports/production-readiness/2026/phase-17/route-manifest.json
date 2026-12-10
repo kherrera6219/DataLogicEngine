@@ -1,6 +1,6 @@
 {
   "schema_version": "1.1.0",
-  "generated_at": "2026-10-29T04:04:42.118593+00:00",
+  "generated_at": "2026-12-10T06:22:43.582368+00:00",
   "source": "live Flask app.url_map",
   "allowed_classifications": [
     "authenticated-mutation",
@@ -13,10 +13,10 @@
     "public-health"
   ],
   "summary": {
-    "routes": 354,
+    "routes": 356,
     "classifications": {
       "authenticated-mutation": 88,
-      "authenticated-read": 175,
+      "authenticated-read": 177,
       "desktop-only": 13,
       "external-client-governed-execution": 6,
       "external-client-read": 8,
@@ -541,6 +541,38 @@
     {
       "path": "/api/v1/admin/gateway/api-keys/audit",
       "endpoint": "gateway_admin.list_client_key_audit",
+      "methods": [
+        "GET"
+      ],
+      "classification": "authenticated-read",
+      "required_principal": "authenticated-read",
+      "auth_evidence": [
+        "backend.llm_gateway.api:api_session_login_required_wrapper",
+        "owner-session-or-desktop"
+      ],
+      "source_module": "backend.llm_gateway.api",
+      "blueprint": "gateway_admin",
+      "mutation_without_auth_evidence": false
+    },
+    {
+      "path": "/api/v1/admin/gateway/egress-audit/pending",
+      "endpoint": "gateway_admin.get_pending_egress_audit_attempts",
+      "methods": [
+        "GET"
+      ],
+      "classification": "authenticated-read",
+      "required_principal": "authenticated-read",
+      "auth_evidence": [
+        "backend.llm_gateway.api:api_session_login_required_wrapper",
+        "owner-session-or-desktop"
+      ],
+      "source_module": "backend.llm_gateway.api",
+      "blueprint": "gateway_admin",
+      "mutation_without_auth_evidence": false
+    },
+    {
+      "path": "/api/v1/admin/gateway/egress-configuration",
+      "endpoint": "gateway_admin.get_effective_egress_configuration",
       "methods": [
         "GET"
       ],

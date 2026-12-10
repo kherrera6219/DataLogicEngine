@@ -1,6 +1,5 @@
 """Location resolution, hierarchy, filtering, and rule application contracts."""
 
-from types import SimpleNamespace
 
 from core.simulation.location_context_engine import LocationContextEngine
 

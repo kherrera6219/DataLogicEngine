@@ -13,12 +13,12 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from backend.knowledge_algorithms.manifest import load_manifest
 from scripts.build_ka_integration_authority import build_authority
+
+ROOT = Path(__file__).resolve().parents[1]
 
 OUTPUT_DIR = ROOT / "reports" / "production-readiness" / "2026" / "phase-19"
 DEFAULT_JSON_PATH = OUTPUT_DIR / "ka-qualification-matrix.json"
