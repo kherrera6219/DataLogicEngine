@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-USER-003 |
 | Title | Administrator and operations guide |
-| Document version | v1.3.3 |
+| Document version | v1.3.4 |
 | Product version | 4.4.6 |
 | Status | qualification_only |
 | Audience | Single owner/operator, Windows administrators, support engineers, and release reviewers |
@@ -14,7 +14,7 @@
 | Approver | Kevin Herrera, Product Owner |
 | Source of authority | Implemented runtime supervision, data lifecycle, gateway, diagnostics, and operational controls |
 | Confidentiality | Public |
-| Last reviewed | 2026-10-26 |
+| Last reviewed | 2026-12-10 |
 | Next-review trigger | Service, readiness, migration, backup, recovery, gateway, connector, diagnostics, or incident-control change |
 | Requirements and evidence | Product requirements, architecture, runbook sources, tests, and installed qualification evidence |
 
@@ -111,6 +111,30 @@ Before enabling provider-backed use:
 
 Unknown price remains unknown. The application does not centrally manage the
 owner's provider bill.
+
+### Reading the effective egress configuration
+
+The owner can read which model origins the egress guard permits without reading
+source. Both forms are read-only, make no network request, and never include API
+keys or raw endpoint text:
+
+- `GET /api/v1/admin/gateway/egress-configuration` on a running instance, with
+  an owner session. It reflects that process's environment and active provider
+  records at the time of the request.
+- `--print-egress-configuration` on the backend executable, or
+  `python -m backend.egress_configuration_cli` from source. It reads the same
+  provider records without starting the runtime, so the local database must be
+  reachable; otherwise it exits with status 2 and prints no report. It reflects
+  the command's own environment, which may differ from the running instance.
+
+The report lists `allowed_model_origins` (scheme, host and port only), each
+configured model endpoint with whether the guard permits it and a fixed denial
+reason when it does not, the `DLE_EXPERIMENTAL_AIR_GAP` state, and the
+`DLE_EXPERIMENTAL_EGRESS_AUDIT` state. The default policy is deny: an empty
+origin list means no model egress. Both settings are experimental. The report
+covers model HTTP clients only; loopback-only application services and MCP
+connector processes have separate controls. It describes configuration; it is
+not observation of network traffic or an egress attestation (CR-B5).
 
 ## Backup
 

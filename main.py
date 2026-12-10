@@ -20,6 +20,10 @@ def signal_handler(sig, frame):
     sys.exit(0)
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--print-egress-configuration"]:
+        from backend.egress_configuration_cli import run as print_egress_configuration
+
+        sys.exit(print_egress_configuration(sys.argv[1:]))
     app = create_app(start_runtime=True)
     # Register signal handlers for clean shutdown
     signal.signal(signal.SIGINT, signal_handler)

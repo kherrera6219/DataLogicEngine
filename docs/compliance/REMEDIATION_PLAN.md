@@ -479,6 +479,18 @@ Expose a read-only endpoint and CLI command that print the effective allowlist, 
 
 **Exit gate:** endpoint returns the effective configuration; test asserts it reflects a runtime config change; no secrets (API keys, tokens) appear in the output.
 
+**Status, 2026-12-10.** Source implementation added:
+`GET /api/v1/admin/gateway/egress-configuration` (owner only) and the
+`--print-egress-configuration` backend option report allowed model origins,
+configured model endpoints, and the air-gap and egress-audit states.
+`tests/security/test_egress_configuration.py` covers owner-only access, a
+runtime configuration change, secret-free output including credential-bearing
+endpoint URLs, fail-closed database errors, and agreement with the policy the
+real provider adapters construct. The CLI needs a reachable local database and
+fails with status 2 otherwise. Scope is model HTTP clients; MCP connectors and
+loopback services are not represented. Hosted Windows CI and installed
+verification remain open, so CR-B6 is not closed.
+
 **PHASE B EXIT GATE.** CI egress job green and producing a dated attestation artifact; air-gap mode proven end-to-end; egress events in the audit chain; zero unguarded HTTP clients in first-party code.
 
 ---
