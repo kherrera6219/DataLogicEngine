@@ -19,7 +19,7 @@ jobs:
     - name: Install Ruff
       run: pip install ruff==0.15.0
     - name: Run Ruff
-      run: ruff check . --select E9,F63,F7
+      run: ruff check .
 
   # Windows is the shipping platform. Keep this isolated from packaging: the
   # additional Chroma dependency is approved for synthetic tests only.

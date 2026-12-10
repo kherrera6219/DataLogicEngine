@@ -78,7 +78,10 @@ conditions, and exit gates remain authoritative in the active root plan.
   warnings and zero failures or setup/collection errors; 533 frontend tests,
   frontend lint and type checking also passed.
 - [ ] Resolve the existing repository-wide lint/format and mypy gate failures;
-  they are not fixed by a targeted check of changed files.
+  they are not fixed by a targeted check of changed files. On December 10 the
+  full Ruff check reached zero findings without suppressions, and CI and the
+  pre-commit check now run it unrestricted (PR #118). The format check and
+  `mypy` (not installed in any local environment) remain open.
 - [ ] Isolate the DMRF test tracking path by default. A Windows suite run
   appended test records to the installed application's tracking log; the
   current workaround sets `MLFLOW_TRACKING_URI` to a temporary directory.
@@ -313,8 +316,9 @@ refreshed source/lock; this does not independently isolate its original cause.
       local Python/NPM audits report zero findings without exceptions. Retain
       replacement GitHub and rebuilt-artifact evidence before release.
 - [ ] Track existing repository-wide lint debt through the compliance
-      remediation program: the full Ruff check currently reports 58 errors
-      and the format check would change 862 files. The CI-scoped Ruff rule set
+      remediation program: the full Ruff check reported 58 errors and the
+      format check would change 862 files. The Ruff findings were cleared on
+      December 10 (PR #118); formatting remains open. The CI-scoped Ruff rule set
       passes; this dependency merge does not weaken either full gate.
 - [ ] Repeat installed acceptance using the new exact-source 4.4.6 engineering
       installer. The preceding 4.4.5 artifact does not contain this repair.
