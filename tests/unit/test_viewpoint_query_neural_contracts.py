@@ -33,10 +33,13 @@ class Execution:
 
 
 class Loader:
-    def __init__(self, fail=False): self.calls = []; self.fail = fail
+    def __init__(self, fail=False):
+        self.calls = []
+        self.fail = fail
     def execute_typed(self, **kwargs):
         self.calls.append(kwargs)
-        if self.fail: raise RuntimeError("KA failed")
+        if self.fail:
+            raise RuntimeError("KA failed")
         return Execution({
             "confidence": 0.7,
             "extracted_entities": [{"text": "DataLogic"}, {}],

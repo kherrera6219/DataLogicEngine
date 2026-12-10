@@ -63,7 +63,8 @@ def test_profiles_are_versioned_and_provisioning_preserves_legacy_collections():
 
 @pytest.mark.parametrize("tamper",["model","metric"])
 def test_wrong_model_or_metric_is_rejected_before_any_deletion(tamper):
-    profile=_profile(); client=Client()
+    profile=_profile()
+    client=Client()
     provision_profile_collections(client,profile)
     collection=client.collections[profile.collection_name("knowledge_nodes")]
     if tamper == "model":
@@ -77,7 +78,8 @@ def test_wrong_model_or_metric_is_rejected_before_any_deletion(tamper):
 
 
 def test_unknown_collection_and_unproven_vector_writes_fail_closed():
-    profile=_profile(); client=Client()
+    profile=_profile()
+    client=Client()
     provision_profile_collections(client,profile)
     backend=ProfiledChromaBackend(client,profile)
     with pytest.raises(SemanticProfileError):
@@ -89,7 +91,8 @@ def test_unknown_collection_and_unproven_vector_writes_fail_closed():
 
 
 def test_wrong_vector_dimensions_and_unapproved_collection_deletion_are_rejected():
-    profile=_profile(); client=Client()
+    profile=_profile()
+    client=Client()
     provision_profile_collections(client,profile)
     backend=ProfiledChromaBackend(client,profile)
     with pytest.raises(SemanticProfileError):

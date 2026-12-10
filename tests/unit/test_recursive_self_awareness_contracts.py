@@ -2,7 +2,6 @@
 
 import random
 
-import pytest
 
 from core.simulation.layer9_recursive_agi import RecursiveAGICore
 from core.simulation.layer10_self_awareness import SelfAwarenessEngine

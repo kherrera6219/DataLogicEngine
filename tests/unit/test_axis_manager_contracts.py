@@ -110,6 +110,7 @@ def test_sector_registration_mapping_hierarchy_and_related_contracts():
     assert manager.get_sector_by_code("unknown", "1")["status"] == "error"
     assert manager.get_sector_by_code("naics", "none")["status"] == "not_found"
     assert manager.get_sector_by_code("NAICS", "51")["sector"] == first
+    assert manager.get_sector_by_code("sic", "7372")["sector"] == sic
 
     hierarchy = manager.establish_sector_hierarchy(first["uid"], child["uid"])
     assert hierarchy["status"] == "success"

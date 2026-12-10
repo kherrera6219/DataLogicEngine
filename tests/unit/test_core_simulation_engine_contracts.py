@@ -2,7 +2,6 @@
 
 from types import SimpleNamespace
 
-import pytest
 
 from core.simulation.simulation_engine import SimulationEngine
 
