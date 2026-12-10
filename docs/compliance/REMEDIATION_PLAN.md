@@ -576,6 +576,17 @@ python -m pytest tests/security/test_phase1_anonymous_mutations.py \
   tests/security/test_phase1_public_error_sentinels.py --no-cov -q
 ```
 
+**Status, 2026-12-10.** The exit gate passes on Windows (27 tests) with no
+source change: every mutation route refuses anonymous callers, CSRF and
+untrusted-origin checks hold, and public errors are normalized. The gate did
+not cover reads, so `tests/security/test_anonymous_read_allowlist.py` now
+requests every live GET route without a session. Only seven endpoints answer:
+`/live`, `/health`, `/ready`, `/api/v1/health`, `/api/v1/ka/health`,
+`/api/v1/auth/check`, and `/api/v1/auth/csrf-token`. Each is a probe or a
+sign-in prerequisite with its reason recorded, and none discloses secrets,
+tracebacks, or paths. Any new public read route now fails that test until it
+is added to the allowlist deliberately.
+
 ---
 
 ### CR-C3 · Verify the audit chain on read, not just on write
