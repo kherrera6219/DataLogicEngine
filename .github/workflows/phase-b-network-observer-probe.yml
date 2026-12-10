@@ -1,0 +1,41 @@
+name: Windows Network Observer Feasibility
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/phase-b-network-observer-probe.yml'
+      - 'tests/security/windows_connection_probe.py'
+      - 'tests/security/probe_windows_connection_audit.ps1'
+      - 'tests/security/test_windows_connection_probe.py'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/phase-b-network-observer-probe.yml'
+      - 'tests/security/windows_connection_probe.py'
+      - 'tests/security/probe_windows_connection_audit.ps1'
+      - 'tests/security/test_windows_connection_probe.py'
+
+permissions:
+  contents: read
+
+jobs:
+  synthetic-connection-observation:
+    name: Observe Synthetic Parent and Child Connections
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.11'
+      - name: Check local Windows connection observation
+        shell: pwsh
+        run: |
+          ./tests/security/probe_windows_connection_audit.ps1 -ResultPath "$env:RUNNER_TEMP/dle-network-observer-feasibility.json"
+      - name: Upload synthetic feasibility result
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: windows-network-observer-feasibility-${{ github.sha }}
+          path: ${{ runner.temp }}/dle-network-observer-feasibility.json
+          if-no-files-found: error

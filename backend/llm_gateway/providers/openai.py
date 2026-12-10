@@ -12,7 +12,8 @@ from backend.llm_gateway.completion import (
 )
 from backend.llm_gateway.provider_manifest import provider_model_definition
 from backend.llm_gateway.providers.base import LLMProvider, LLMResponse
-from core.security.egress_guard import EgressDenied, EgressPolicy, model_async_client
+from backend.security.egress_audit_context import resolve_model_egress_audit
+from core.security.egress_guard import EgressDenied, model_async_client, model_endpoint_policy
 
 
 class OpenAIProvider(LLMProvider):
@@ -33,11 +34,16 @@ class OpenAIProvider(LLMProvider):
         endpoint = (
             base_url or os.environ.get("OPENAI_BASE_URL") or "https://api.openai.com/v1"
         )
-        self.egress_policy = EgressPolicy.for_endpoint(endpoint)
+        self.egress_policy = model_endpoint_policy(
+            endpoint, audit_resolver=resolve_model_egress_audit
+        )
         self.client = AsyncOpenAI(
             api_key=resolved_key,
             base_url=endpoint,
-            http_client=model_async_client(self.egress_policy, timeout=timeout_seconds),
+            http_client=model_async_client(
+                self.egress_policy, timeout=timeout_seconds,
+                audit_resolver=resolve_model_egress_audit,
+            ),
             timeout=timeout_seconds,
             max_retries=0,
         )

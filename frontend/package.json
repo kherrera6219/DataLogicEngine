@@ -117,9 +117,14 @@
     "js-yaml": "^4.3.2",
     "postcss": "^8.5.18",
     "sharp": "^0.35.5",
-    "tar": "^7.5.18",
+    "tar": "^8.0.2",
     "tmp": "^0.2.7",
     "shell-quote": "^1.12.0",
-    "socket.io-parser": "^4.2.7"
+    "socket.io-parser": "^4.2.7",
+    "cross-spawn": "^7.1.1",
+    "ws": "^8.23.2",
+    "webpack-bundle-analyzer": {
+      "ws": "^7.5.15"
+    }
   }
 }

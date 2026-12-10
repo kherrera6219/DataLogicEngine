@@ -1,5 +1,7 @@
 # This lock is maintained with uv. The Soup Sieve and dnspython pins and hashes
 # were updated from PyPI release metadata for CVE-2026-126190 and CVE-2026-128089.
+# The filelock pin and hashes were updated from PyPI release metadata (4.2.4 -> 4.3.0)
+# for the December 2026 filelock advisories reported by pip-audit.
 # Regenerate with:
 #    uv pip compile requirements.txt --output-file requirements.lock --generate-hashes --universal --python-version 3.11.5
 # source-sha256: 9d2a51cd730487c8049308abb856e3dfa3c24d70ca0fc169afa68e3a8eb737af
@@ -1575,9 +1577,9 @@ eth-utils==6.0.0 \
     #   py-ecc
     #   rlp
     #   web3
-filelock==4.2.4 \
-    --hash=sha256:301241438c57936ef93f4243a94f2559022268bfcf9b375a9a72eb0f8db8358e \
-    --hash=sha256:c6d8663535e1650ee430507b4ffbac7b464dd64b7647ea0112a9f406499d163d
+filelock==4.3.0 \
+    --hash=sha256:143407310acf479e82d88068e3b9a6486f45fb410c0ed8729fe7359eaabeb6f1 \
+    --hash=sha256:f933f39f7e01249a4a49b9abab30edc6d4b874624c3de5dd0b0d137aa8adb979
     # via
     #   cachecontrol
     #   huggingface-hub

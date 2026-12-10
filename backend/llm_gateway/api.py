@@ -2339,6 +2339,30 @@ def admin_required(f):
     return decorated
 
 
+@admin_bp.route('/egress-audit/pending', methods=['GET'])
+@admin_required
+def get_pending_egress_audit_attempts():
+    """Show verified unfinished model attempts to the local owner."""
+    from backend.security.audit_logger import AuditReplicaError
+
+    audit = current_app.extensions.get('dle_audit_logger')
+    if (
+        current_app.config.get('DLE_EXPERIMENTAL_EGRESS_AUDIT') is not True
+        or audit is None
+        or not callable(getattr(audit, 'pending_egress_attempts', None))
+    ):
+        return jsonify({'error': 'Egress audit is unavailable'}), 503
+    try:
+        pending = audit.pending_egress_attempts()
+    except AuditReplicaError:
+        return jsonify({'error': 'Egress audit verification failed'}), 503
+    return jsonify({
+        'pending_attempts': pending,
+        'notice': 'Pending attempts may be active or interrupted; sending is not established.',
+        'scope': 'experimental_model_http',
+    })
+
+
 @admin_bp.route('/providers', methods=['GET'])
 @api_session_login_required
 def list_providers():
