@@ -5,7 +5,7 @@ Real document processing using pypdf, pytesseract, and python-docx.
 """
 import logging
 import io
-from typing import Dict, Any
+from typing import Dict, Any, cast
 from datetime import datetime
 from flask import current_app, has_app_context
 from werkzeug.local import LocalProxy
@@ -205,4 +205,5 @@ def get_document_processor() -> DocumentProcessor:
     return _fallback_document_processor
 
 
-document_processor = LocalProxy(get_document_processor)
+# The cast only tells mypy which object the proxy forwards to.
+document_processor = cast("DocumentProcessor", LocalProxy(get_document_processor))

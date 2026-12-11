@@ -2646,8 +2646,8 @@ class MCPServer(Model):
             'requested_scopes', 'limits',
         }
         safe = {key: config.get(key) for key in safe_keys if key in config}
-        env = config.get('env') if isinstance(config.get('env'), dict) else {}
-        credential_env = config.get('credential_env') if isinstance(config.get('credential_env'), dict) else {}
+        env = _raw_value if isinstance(_raw_value := config.get('env'), dict) else {}
+        credential_env = _raw_value if isinstance(_raw_value := config.get('credential_env'), dict) else {}
         safe['env_keys'] = sorted(env)
         safe['credential_keys'] = sorted(credential_env)
         return safe

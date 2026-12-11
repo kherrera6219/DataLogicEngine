@@ -208,14 +208,14 @@ def build_refinement_messages(
 
 
 def _persona_summary(dsqp: dict[str, Any]) -> dict[str, Any]:
-    profiles = dsqp.get("profiles") if isinstance(dsqp.get("profiles"), dict) else {}
+    profiles = _raw_value if isinstance(_raw_value := dsqp.get("profiles"), dict) else {}
     summary: dict[str, Any] = {}
     for axis, profile in profiles.items():
         if not isinstance(profile, dict):
             continue
         components = (
-            profile.get("components")
-            if isinstance(profile.get("components"), dict)
+            _raw_value
+            if isinstance(_raw_value := profile.get("components"), dict)
             else {}
         )
         summary[str(axis)] = {
@@ -250,23 +250,23 @@ def _workflow_summary(truthcore: dict[str, Any]) -> list[dict[str, Any]]:
 
 def _persona_ka_summary(dsqp: dict[str, Any]) -> dict[str, Any]:
     analysis = (
-        dsqp.get("persona_analysis")
-        if isinstance(dsqp.get("persona_analysis"), dict)
+        _raw_value
+        if isinstance(_raw_value := dsqp.get("persona_analysis"), dict)
         else {}
     )
     synthesis = (
-        dsqp.get("persona_synthesis")
-        if isinstance(dsqp.get("persona_synthesis"), dict)
+        _raw_value
+        if isinstance(_raw_value := dsqp.get("persona_synthesis"), dict)
         else {}
     )
     weighting = (
-        synthesis.get("weighting")
-        if isinstance(synthesis.get("weighting"), dict)
+        _raw_value
+        if isinstance(_raw_value := synthesis.get("weighting"), dict)
         else {}
     )
     conflict_resolution = (
-        synthesis.get("conflict_resolution")
-        if isinstance(synthesis.get("conflict_resolution"), dict)
+        _raw_value
+        if isinstance(_raw_value := synthesis.get("conflict_resolution"), dict)
         else {}
     )
     return {

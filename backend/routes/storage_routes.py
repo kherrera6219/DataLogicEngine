@@ -359,10 +359,10 @@ def run_desktop_backup():
         return capability_error
     try:
         data = request.get_json(silent=True) or {}
-        target_dir = data.get("target_dir") if isinstance(data.get("target_dir"), str) else None
+        target_dir = _raw_value if isinstance(_raw_value := data.get("target_dir"), str) else None
         recovery_secret = (
-            data.get("recovery_secret")
-            if isinstance(data.get("recovery_secret"), str)
+            _raw_value
+            if isinstance(_raw_value := data.get("recovery_secret"), str)
             else None
         )
         with get_application_runtime().exclusive_operation("backup"):

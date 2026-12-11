@@ -290,8 +290,8 @@ class LocalJsonMemoryMigrationAdapter:
             if not isinstance(vertex, dict):
                 continue
             metadata = (
-                vertex.get("metadata")
-                if isinstance(vertex.get("metadata"), dict)
+                _raw_value
+                if isinstance(_raw_value := vertex.get("metadata"), dict)
                 else {}
             )
             metadata.setdefault("validation_state", "working")

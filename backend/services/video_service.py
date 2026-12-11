@@ -8,7 +8,7 @@ import logging
 import os
 import sys
 import tempfile
-from typing import Dict, Any, List
+from typing import Dict, Any, List, cast
 import base64
 from flask import current_app, has_app_context
 from werkzeug.local import LocalProxy
@@ -191,4 +191,5 @@ def get_video_service() -> VideoService:
     return _fallback_video_service
 
 
-video_service = LocalProxy(get_video_service)
+# The cast only tells mypy which object the proxy forwards to.
+video_service = cast("VideoService", LocalProxy(get_video_service))

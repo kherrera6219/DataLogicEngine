@@ -263,8 +263,8 @@ class GovernedTenLayerStages:
 
     async def l4(self, context: GovernedContext) -> LayerExecution:
         profiles = (
-            context.dsqp.get("profiles")
-            if isinstance(context.dsqp.get("profiles"), dict)
+            _raw_value
+            if isinstance(_raw_value := context.dsqp.get("profiles"), dict)
             else {}
         )
         context.reasoning.dsqp_profiles = dict(profiles)
@@ -1551,8 +1551,8 @@ class GovernedTenLayerStages:
             if not isinstance(profile, dict):
                 continue
             validation = (
-                profile.get("validation")
-                if isinstance(profile.get("validation"), dict)
+                _raw_value
+                if isinstance(_raw_value := profile.get("validation"), dict)
                 else {}
             )
             score = validation.get("coverage_score")

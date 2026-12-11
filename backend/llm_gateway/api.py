@@ -219,10 +219,10 @@ def _provider_failure_class(response) -> Optional[str]:
     failure = getattr(response, "failure", None)
     if not isinstance(failure, dict):
         return None
-    details = failure.get("details") if isinstance(failure.get("details"), dict) else {}
+    details = _raw_value if isinstance(_raw_value := failure.get("details"), dict) else {}
     provider_failure = (
-        details.get("provider_failure")
-        if isinstance(details.get("provider_failure"), dict)
+        _raw_value
+        if isinstance(_raw_value := details.get("provider_failure"), dict)
         else {}
     )
     classified = str(provider_failure.get("class") or "").strip().lower()
@@ -268,7 +268,7 @@ def _trace_summary_for_response(response) -> Optional[dict]:
             "status": status,
             "durationMs": item.get("duration_ms"),
             "percentage": 100 if status == "completed" else 0,
-            "details": item.get("output") if isinstance(item.get("output"), dict) else {},
+            "details": _raw_value if isinstance(_raw_value := item.get("output"), dict) else {},
             "timestamp": item.get("end_time") or item.get("start_time") or datetime.now(UTC).isoformat(),
         })
 
@@ -470,10 +470,10 @@ def _gateway_failure_http_status(response) -> tuple[int, str]:
     failure = getattr(response, 'failure', None)
     if not isinstance(failure, dict):
         return 500, 'GATEWAY_INTERNAL_ERROR'
-    details = failure.get('details') if isinstance(failure.get('details'), dict) else {}
+    details = _raw_value if isinstance(_raw_value := failure.get('details'), dict) else {}
     provider_failure = (
-        details.get('provider_failure')
-        if isinstance(details.get('provider_failure'), dict)
+        _raw_value
+        if isinstance(_raw_value := details.get('provider_failure'), dict)
         else {}
     )
     failure_class = str(provider_failure.get('class') or '').strip().lower()
@@ -1181,7 +1181,7 @@ async def openai_compatible_chat_completions():
             run_id=native_payload.get('run_id'),
             failed=native_status >= 500,
         )
-    usage = native_payload.get('usage') if isinstance(native_payload.get('usage'), dict) else {}
+    usage = _raw_value if isinstance(_raw_value := native_payload.get('usage'), dict) else {}
     prompt_tokens = int(usage.get('prompt_tokens') or usage.get('tokens_in') or 0)
     completion_tokens = int(usage.get('completion_tokens') or usage.get('tokens_out') or 0)
     result = jsonify({
@@ -1786,7 +1786,7 @@ def add_offline_queue_item():
         return jsonify({'error': 'Offline queue is disabled'}), 409
 
     raw_data = request.get_json(silent=True) or {}
-    payload = raw_data.get("payload") if isinstance(raw_data.get("payload"), dict) else raw_data
+    payload = _raw_value if isinstance(_raw_value := raw_data.get("payload"), dict) else raw_data
     if not isinstance(payload, dict) or not payload.get("messages"):
         return jsonify({'error': 'payload.messages required'}), 400
 
@@ -1835,7 +1835,7 @@ async def replay_offline_queue():
     gateway = LLMGateway(db_session=db.session)
 
     for item in pending:
-        payload = item.get("payload") if isinstance(item.get("payload"), dict) else {}
+        payload = _raw_value if isinstance(_raw_value := item.get("payload"), dict) else {}
         mark_item(str(item.get("id")), "pending")
         gateway_request = GovernedRequest(
             messages=payload.get("messages", []),
@@ -2443,7 +2443,7 @@ def create_provider():
         timeout_seconds=data.get('timeout_seconds', 30),
         max_retries=min(2, max(1, int(data.get('max_retries', 2)))),
         config={
-            **(data.get('config') if isinstance(data.get('config'), dict) else {}),
+            **(_raw_value if isinstance(_raw_value := data.get('config'), dict) else {}),
             'availability_status': 'stored' if data.get('api_key') else 'not_configured',
         },
         created_by=actor.id,
@@ -2703,7 +2703,7 @@ def create_prompt_template():
         version=version,
         template_body=template_body,
         description=data.get('description'),
-        template_metadata=data.get('metadata') if isinstance(data.get('metadata'), dict) else {},
+        template_metadata=_raw_value if isinstance(_raw_value := data.get('metadata'), dict) else {},
         is_active=bool(data.get('is_active', True)),
         created_by=actor.id,
     )

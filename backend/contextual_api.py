@@ -6,6 +6,7 @@ This module implements API endpoints for Axis 11 (Context Experts),
 enabling access to the context expert personas and their expertise models.
 """
 
+from typing import cast
 import logging
 from datetime import datetime
 from flask import Blueprint, current_app, has_app_context, jsonify, request
@@ -35,7 +36,8 @@ def get_axis_system() -> AxisSystem:
     return _fallback_axis_system
 
 
-axis_system = LocalProxy(get_axis_system)
+# The cast only tells mypy which object the proxy forwards to.
+axis_system = cast("AxisSystem", LocalProxy(get_axis_system))
 
 @contextual_bp.route('/experts', methods=['GET'])
 def get_all_experts():

@@ -183,8 +183,8 @@ class IngestionJobRunner:
                     tenant_id=tenant_id,
                     source_label=source_label,
                     metadata=(
-                        request_options.get("_request_metadata")
-                        if isinstance(request_options.get("_request_metadata"), dict)
+                        _raw_value
+                        if isinstance(_raw_value := request_options.get("_request_metadata"), dict)
                         else None
                     ),
                     ingestion_id=job_id,

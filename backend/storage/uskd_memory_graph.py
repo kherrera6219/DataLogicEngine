@@ -284,7 +284,7 @@ class UskdMemoryGraph:
             if axis_number is not None and attrs.get("axis_number") not in (None, axis_number):
                 continue
             if needle:
-                data = attrs.get("data") if isinstance(attrs.get("data"), dict) else {}
+                data = _raw_value if isinstance(_raw_value := attrs.get("data"), dict) else {}
                 haystack = " ".join(
                     str(value or "")
                     for value in (

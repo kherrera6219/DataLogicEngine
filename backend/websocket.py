@@ -12,7 +12,7 @@ import logging
 from flask import Flask, current_app, has_app_context, request
 from flask_socketio import SocketIO, emit, join_room, leave_room
 from werkzeug.local import LocalProxy
-from typing import Optional
+from typing import Optional, cast
 
 logger = logging.getLogger(__name__)
 
@@ -32,7 +32,8 @@ def get_socketio() -> SocketIO:
     return _fallback_socketio
 
 
-socketio = LocalProxy(get_socketio)
+# The cast only tells mypy which object the proxy forwards to.
+socketio = cast("SocketIO", LocalProxy(get_socketio))
 
 
 def init_socketio(app: Flask) -> SocketIO:

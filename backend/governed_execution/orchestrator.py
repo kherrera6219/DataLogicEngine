@@ -365,8 +365,8 @@ class GovernedExecutionOrchestrator:
         request.metadata["dmrf_tier"] = dmrf_result.tier
         request.metadata["axis_vector"] = context.routing.get("axis_vector", {})
         gate_result = (
-            context.routing.get("gate_result")
-            if isinstance(context.routing.get("gate_result"), dict)
+            _raw_value
+            if isinstance(_raw_value := context.routing.get("gate_result"), dict)
             else {}
         )
         context.policy_decisions.append(
@@ -1232,8 +1232,8 @@ class GovernedExecutionOrchestrator:
             "KA-022": {
                 "recommendation": context.query or request.query_text(),
                 "impact_scores": dict(
-                    request.metadata.get("impact_scores")
-                    if isinstance(request.metadata.get("impact_scores"), dict)
+                    _raw_value
+                    if isinstance(_raw_value := request.metadata.get("impact_scores"), dict)
                     else {}
                 ),
             },
@@ -1243,8 +1243,8 @@ class GovernedExecutionOrchestrator:
                         "candidate_id": request.request_id,
                         "risk_level": risk_level,
                         "hazard_ids": list(
-                            request.metadata.get("hazard_ids")
-                            if isinstance(request.metadata.get("hazard_ids"), list)
+                            _raw_value
+                            if isinstance(_raw_value := request.metadata.get("hazard_ids"), list)
                             else []
                         ),
                         "required_safeguard_ids": list(
@@ -2170,8 +2170,8 @@ class GovernedExecutionOrchestrator:
                 if provider_output.get("ok"):
                     circuit.record_success()
                     usage = (
-                        provider_output.get("usage")
-                        if isinstance(provider_output.get("usage"), dict)
+                        _raw_value
+                        if isinstance(_raw_value := provider_output.get("usage"), dict)
                         else {}
                     )
                     tokens_in = int(usage.get("prompt_tokens", 0) or 0)

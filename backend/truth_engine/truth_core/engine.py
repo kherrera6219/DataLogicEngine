@@ -655,8 +655,8 @@ class TruthCoreEngine:
         queries: list[tuple[int, str]] = []
         active_axes = coordinate_vector.get("active_axes")
         axes = (
-            coordinate_vector.get("axes")
-            if isinstance(coordinate_vector.get("axes"), dict)
+            _raw_value
+            if isinstance(_raw_value := coordinate_vector.get("axes"), dict)
             else coordinate_vector
         )
         candidates = active_axes if isinstance(active_axes, list) else list(axes.keys())
@@ -689,7 +689,7 @@ class TruthCoreEngine:
         seen = set()
         deduped = []
         for node in nodes:
-            props = node.get("props") if isinstance(node.get("props"), dict) else node
+            props = _raw_value if isinstance(_raw_value := node.get("props"), dict) else node
             key = (
                 props.get("uid")
                 or props.get("node_id")

@@ -21,7 +21,7 @@ class PRMBuilder:
             trace_data = {}
 
         query = PrivacyRedactor.redact_text(str(trace_data.get("query") or ""))
-        stages = trace_data.get("stages") if isinstance(trace_data.get("stages"), list) else []
+        stages = _raw_value if isinstance(_raw_value := trace_data.get("stages"), list) else []
 
         completions: list[str] = []
         labels: list[float] = []

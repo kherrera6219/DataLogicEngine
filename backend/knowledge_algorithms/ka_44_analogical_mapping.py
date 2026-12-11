@@ -114,8 +114,8 @@ class KA044AnalogicalMapping(KnowledgeAlgorithm):
                 value.get("name") or value.get("label") or value.get("id") or value
             )
             attrs = (
-                value.get("attributes")
-                if isinstance(value.get("attributes"), dict)
+                _raw_value
+                if isinstance(_raw_value := value.get("attributes"), dict)
                 else {
                     key: item
                     for key, item in value.items()

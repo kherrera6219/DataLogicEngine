@@ -343,7 +343,7 @@ class TrustValidationGateway:
     def _domain_from_snapshot(snapshot: dict[str, Any]) -> str:
         if not isinstance(snapshot, dict):
             return "standard"
-        risk = snapshot.get("risk") if isinstance(snapshot.get("risk"), dict) else {}
+        risk = _raw_value if isinstance(_raw_value := snapshot.get("risk"), dict) else {}
         value = (
             snapshot.get("risk_domain")
             or snapshot.get("domain")
