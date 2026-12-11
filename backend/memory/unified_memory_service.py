@@ -392,7 +392,7 @@ class UnifiedMemoryService:
 
     def review(self, *, include_working: bool = False) -> list[dict[str, Any]]:
         """Return bounded memory records for owner review without embeddings."""
-        records = []
+        records: list[dict[str, Any]] = []
         for vertex in sorted(
             self.graph.vertices.values(), key=lambda item: item.timestamp, reverse=True
         ):

@@ -66,7 +66,7 @@ class KA180EncryptionManager(KnowledgeAlgorithm):
         self.ka_id = "KA-180"
 
     def _run_logic(self, input_data: KA180Input) -> dict[str, Any]:
-        plans = []
+        plans: list[dict[str, Any]] = []
         for item in sorted(input_data.requests, key=lambda row: row.request_id):
             blockers = []
             if not item.caller_authorized:

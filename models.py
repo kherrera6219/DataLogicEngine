@@ -17,6 +17,7 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from sqlalchemy import Index, JSON, UUID, LargeBinary
 from sqlalchemy import JSON as JSONB
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Mapped
 from cryptography.fernet import Fernet
 from flask import current_app
 from flask_login import UserMixin
@@ -47,13 +48,13 @@ class User(Model, UserMixin):
         {'extend_existing': True}
     )
 
-    id: int = db.Column(db.Integer, primary_key=True)
+    id: Mapped[int] = db.Column(db.Integer, primary_key=True)
 
     # Basic fields
-    username: str = db.Column(db.String(64), unique=True, nullable=False)
-    _email: str = db.Column('email', db.String(255), unique=True, nullable=False)
-    password_hash: Optional[str] = db.Column(db.String(256))
-    sid: Optional[str] = db.Column(db.String(255), unique=True, nullable=True)  # Windows SID
+    username: Mapped[str] = db.Column(db.String(64), unique=True, nullable=False)
+    _email: Mapped[str] = db.Column('email', db.String(255), unique=True, nullable=False)
+    password_hash: Mapped[Optional[str]] = db.Column(db.String(256))
+    sid: Mapped[Optional[str]] = db.Column(db.String(255), unique=True, nullable=True)  # Windows SID
 
     @property
     def email(self) -> Optional[str]:
@@ -78,14 +79,14 @@ class User(Model, UserMixin):
         from extensions import encryption_manager
         self._email = encryption_manager.encrypt(value, field_name='email')
 
-    active: bool = db.Column(db.Boolean, default=True)
-    created_at: datetime = db.Column(db.DateTime, default=lambda: datetime.now(UTC))
+    active: Mapped[bool] = db.Column(db.Boolean, default=True)
+    created_at: Mapped[datetime] = db.Column(db.DateTime, default=lambda: datetime.now(UTC))
 
     # Account security fields
-    failed_login_attempts: int = db.Column(db.Integer, default=0)
-    locked_until: Optional[datetime] = db.Column(db.DateTime)
-    last_successful_login: Optional[datetime] = db.Column(db.DateTime)
-    last_password_change: datetime = db.Column(db.DateTime, default=lambda: datetime.now(UTC))
+    failed_login_attempts: Mapped[int] = db.Column(db.Integer, default=0)
+    locked_until: Mapped[Optional[datetime]] = db.Column(db.DateTime)
+    last_successful_login: Mapped[Optional[datetime]] = db.Column(db.DateTime)
+    last_password_change: Mapped[datetime] = db.Column(db.DateTime, default=lambda: datetime.now(UTC))
 
     def set_password(self, password: str) -> None:
         """
@@ -301,11 +302,11 @@ class SimulationSession(Model):
         {'extend_existing': True}
     )
 
-    id: int = db.Column(db.Integer, primary_key=True)
-    session_id: str = db.Column(db.String(36), unique=True, nullable=False)
-    user_id: int = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
-    _name: Optional[str] = db.Column('name', db.String(100))
-    _description: Optional[str] = db.Column('description', db.Text)
+    id: Mapped[int] = db.Column(db.Integer, primary_key=True)
+    session_id: Mapped[str] = db.Column(db.String(36), unique=True, nullable=False)
+    user_id: Mapped[int] = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    _name: Mapped[Optional[str]] = db.Column('name', db.String(100))
+    _description: Mapped[Optional[str]] = db.Column('description', db.Text)
 
     @property
     def name(self) -> Optional[str]:
@@ -347,31 +348,31 @@ class SimulationSession(Model):
         from extensions import encryption_manager
         self._description = encryption_manager.encrypt(value, field_name='sim_desc')
 
-    parameters: Optional[Dict] = db.Column(JSON)
-    status: Optional[str] = db.Column(db.String(20))
-    current_step: Optional[int] = db.Column(db.Integer)
-    total_steps: Optional[int] = db.Column(db.Integer)
-    created_at: datetime = db.Column(db.DateTime, default=lambda: datetime.now(UTC))
-    started_at: Optional[datetime] = db.Column(db.DateTime)
-    completed_at: Optional[datetime] = db.Column(db.DateTime)
-    results: Optional[Dict] = db.Column(JSON)
-    contract_version: str = db.Column(db.String(32), nullable=False, default='dle-simulation.v1')
-    engine_id: str = db.Column(db.String(64), nullable=False, default='multi-agent-debate')
-    engine_version: str = db.Column(db.String(32), nullable=False, default='3.0.0')
-    scenario_revision: Optional[str] = db.Column(db.String(64))
-    seed: int = db.Column(db.Integer, nullable=False, default=0)
-    plan: Optional[Dict] = db.Column(JSON)
-    budget: Optional[Dict] = db.Column(JSON)
-    provider_call_count: int = db.Column(db.Integer, nullable=False, default=0)
-    tool_call_count: int = db.Column(db.Integer, nullable=False, default=0)
-    checkpoint_sequence: int = db.Column(db.Integer, nullable=False, default=0)
-    revision: int = db.Column(db.Integer, nullable=False, default=1)
-    trace_id: Optional[str] = db.Column(db.String(36))
-    last_error_code: Optional[str] = db.Column(db.String(100))
-    last_error_message: Optional[str] = db.Column(db.String(500))
-    pause_requested_at: Optional[datetime] = db.Column(db.DateTime)
-    cancellation_requested_at: Optional[datetime] = db.Column(db.DateTime)
-    artifact_state: str = db.Column(db.String(32), nullable=False, default='pending')
+    parameters: Mapped[Optional[Dict]] = db.Column(JSON)
+    status: Mapped[Optional[str]] = db.Column(db.String(20))
+    current_step: Mapped[Optional[int]] = db.Column(db.Integer)
+    total_steps: Mapped[Optional[int]] = db.Column(db.Integer)
+    created_at: Mapped[datetime] = db.Column(db.DateTime, default=lambda: datetime.now(UTC))
+    started_at: Mapped[Optional[datetime]] = db.Column(db.DateTime)
+    completed_at: Mapped[Optional[datetime]] = db.Column(db.DateTime)
+    results: Mapped[Optional[Dict]] = db.Column(JSON)
+    contract_version: Mapped[str] = db.Column(db.String(32), nullable=False, default='dle-simulation.v1')
+    engine_id: Mapped[str] = db.Column(db.String(64), nullable=False, default='multi-agent-debate')
+    engine_version: Mapped[str] = db.Column(db.String(32), nullable=False, default='3.0.0')
+    scenario_revision: Mapped[Optional[str]] = db.Column(db.String(64))
+    seed: Mapped[int] = db.Column(db.Integer, nullable=False, default=0)
+    plan: Mapped[Optional[Dict]] = db.Column(JSON)
+    budget: Mapped[Optional[Dict]] = db.Column(JSON)
+    provider_call_count: Mapped[int] = db.Column(db.Integer, nullable=False, default=0)
+    tool_call_count: Mapped[int] = db.Column(db.Integer, nullable=False, default=0)
+    checkpoint_sequence: Mapped[int] = db.Column(db.Integer, nullable=False, default=0)
+    revision: Mapped[int] = db.Column(db.Integer, nullable=False, default=1)
+    trace_id: Mapped[Optional[str]] = db.Column(db.String(36))
+    last_error_code: Mapped[Optional[str]] = db.Column(db.String(100))
+    last_error_message: Mapped[Optional[str]] = db.Column(db.String(500))
+    pause_requested_at: Mapped[Optional[datetime]] = db.Column(db.DateTime)
+    cancellation_requested_at: Mapped[Optional[datetime]] = db.Column(db.DateTime)
+    artifact_state: Mapped[str] = db.Column(db.String(32), nullable=False, default='pending')
 
     user = db.relationship('User', backref=db.backref('simulations', lazy='dynamic'))
 
@@ -571,27 +572,27 @@ class KnowledgeGraphNode(Model):
         {'extend_existing': True}
     )
 
-    id: int = db.Column(db.Integer, primary_key=True)
+    id: Mapped[int] = db.Column(db.Integer, primary_key=True)
     # Graph identity fields
-    node_id: str = db.Column(db.String(50), unique=True, nullable=True)
-    node_type: Optional[str] = db.Column(db.String(50))
-    label: Optional[str] = db.Column(db.String(100))
-    description: Optional[str] = db.Column(db.Text)
-    axis_number: Optional[int] = db.Column(db.Integer)
-    data: Optional[Dict] = db.Column(JSON)
+    node_id: Mapped[str] = db.Column(db.String(50), unique=True, nullable=True)
+    node_type: Mapped[Optional[str]] = db.Column(db.String(50))
+    label: Mapped[Optional[str]] = db.Column(db.String(100))
+    description: Mapped[Optional[str]] = db.Column(db.Text)
+    axis_number: Mapped[Optional[int]] = db.Column(db.Integer)
+    data: Mapped[Optional[Dict]] = db.Column(JSON)
     # Knowledge content fields
-    uid: Optional[str] = db.Column(db.String(255), unique=True, nullable=True)
-    title: Optional[str] = db.Column(db.String(255), nullable=True)
-    content: Optional[str] = db.Column(db.Text, nullable=True)
-    content_type: Optional[str] = db.Column(db.String(50), nullable=True)
-    pillar_level_id: Optional[int] = db.Column(db.Integer, db.ForeignKey('ukg_pillar_levels.id'), nullable=True)
-    domain_id: Optional[int] = db.Column(db.Integer, db.ForeignKey('ukg_domains.id'), nullable=True)
-    location_id: Optional[int] = db.Column(db.Integer, db.ForeignKey('ukg_locations.id'), nullable=True)
-    time_context_id: Optional[int] = db.Column(db.Integer, db.ForeignKey('ukg_time_contexts.id'), nullable=True)
-    node_metadata: Optional[Dict] = db.Column(JSON, nullable=True)
-    tenant_id: Optional[str] = db.Column(db.String(64), nullable=True)
-    created_at: Optional[datetime] = db.Column(db.DateTime, default=lambda: datetime.now(UTC))
-    updated_at: Optional[datetime] = db.Column(db.DateTime, default=lambda: datetime.now(UTC), onupdate=lambda: datetime.now(UTC))
+    uid: Mapped[Optional[str]] = db.Column(db.String(255), unique=True, nullable=True)
+    title: Mapped[Optional[str]] = db.Column(db.String(255), nullable=True)
+    content: Mapped[Optional[str]] = db.Column(db.Text, nullable=True)
+    content_type: Mapped[Optional[str]] = db.Column(db.String(50), nullable=True)
+    pillar_level_id: Mapped[Optional[int]] = db.Column(db.Integer, db.ForeignKey('ukg_pillar_levels.id'), nullable=True)
+    domain_id: Mapped[Optional[int]] = db.Column(db.Integer, db.ForeignKey('ukg_domains.id'), nullable=True)
+    location_id: Mapped[Optional[int]] = db.Column(db.Integer, db.ForeignKey('ukg_locations.id'), nullable=True)
+    time_context_id: Mapped[Optional[int]] = db.Column(db.Integer, db.ForeignKey('ukg_time_contexts.id'), nullable=True)
+    node_metadata: Mapped[Optional[Dict]] = db.Column(JSON, nullable=True)
+    tenant_id: Mapped[Optional[str]] = db.Column(db.String(64), nullable=True)
+    created_at: Mapped[Optional[datetime]] = db.Column(db.DateTime, default=lambda: datetime.now(UTC))
+    updated_at: Mapped[Optional[datetime]] = db.Column(db.DateTime, default=lambda: datetime.now(UTC), onupdate=lambda: datetime.now(UTC))
 
     # Relationships
     integrated_views = db.relationship("IntegratedView", back_populates="knowledge_node", cascade="all, delete-orphan")
@@ -661,13 +662,13 @@ class KnowledgeGraphEdge(Model):
         {'extend_existing': True}
     )
 
-    id: int = db.Column(db.Integer, primary_key=True)
-    edge_id: str = db.Column(db.String(50), unique=True, nullable=False)
-    source_node_id: str = db.Column(db.String(50), db.ForeignKey('ukg_knowledge_nodes.node_id'), nullable=False)
-    target_node_id: str = db.Column(db.String(50), db.ForeignKey('ukg_knowledge_nodes.node_id'), nullable=False)
-    edge_type: Optional[str] = db.Column(db.String(50))
-    weight: Optional[float] = db.Column(db.Float)
-    data: Optional[Dict] = db.Column(JSON)
+    id: Mapped[int] = db.Column(db.Integer, primary_key=True)
+    edge_id: Mapped[str] = db.Column(db.String(50), unique=True, nullable=False)
+    source_node_id: Mapped[str] = db.Column(db.String(50), db.ForeignKey('ukg_knowledge_nodes.node_id'), nullable=False)
+    target_node_id: Mapped[str] = db.Column(db.String(50), db.ForeignKey('ukg_knowledge_nodes.node_id'), nullable=False)
+    edge_type: Mapped[Optional[str]] = db.Column(db.String(50))
+    weight: Mapped[Optional[float]] = db.Column(db.Float)
+    data: Mapped[Optional[Dict]] = db.Column(JSON)
 
     source = db.relationship('KnowledgeGraphNode', foreign_keys=[source_node_id], backref=db.backref('out_edges', lazy='dynamic'))
     target = db.relationship('KnowledgeGraphNode', foreign_keys=[target_node_id], backref=db.backref('in_edges', lazy='dynamic'))

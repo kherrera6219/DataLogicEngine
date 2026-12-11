@@ -148,7 +148,7 @@ class KnowledgeExpertAxis:
         Returns:
             Component data
         """
-        component_data = {
+        component_data: dict[str, Any] = {
             "type": component,
             "domain": domain,
             "expertise_level": expertise_level

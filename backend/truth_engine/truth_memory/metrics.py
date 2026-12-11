@@ -151,7 +151,7 @@ class MetricsTracker:
 
     def get_summary(self) -> Dict[str, Any]:
         """Get summary of all tracked metrics."""
-        summary = {
+        summary: dict[str, Any] = {
             'metrics_tracked': list(self.METRIC_DEFINITIONS.keys()),
             'aggregates': {}
         }

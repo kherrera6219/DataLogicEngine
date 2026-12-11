@@ -227,7 +227,7 @@ Provide your expert analysis from your specialized perspective."""
                 results = await asyncio.gather(*tasks, return_exceptions=True)
                 
                 # Process results and handle exceptions
-                output = {}
+                output: dict[str, Any] = {}
                 perspectives = {}
                 errors = []
                 successful_personas = []

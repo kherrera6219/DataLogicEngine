@@ -123,7 +123,7 @@ class MCPMessage:
 
     def to_dict(self) -> Dict[str, Any]:
         """Convert message to dictionary"""
-        msg = {"jsonrpc": self.jsonrpc}
+        msg: dict[str, Any] = {"jsonrpc": self.jsonrpc}
         if self.id is not None:
             msg["id"] = self.id
         if self.method is not None:

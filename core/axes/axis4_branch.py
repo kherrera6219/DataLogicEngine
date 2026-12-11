@@ -445,7 +445,7 @@ class BranchManager:
             
             # Get outgoing relations
             outgoing_edges = self.db_manager.get_outgoing_edges(concept_uid, relation_types)
-            outgoing_relations = []
+            outgoing_relations: list[dict[str, Any]] = []
             
             for edge in outgoing_edges:
                 target_node = self.db_manager.get_node(edge['target_id'])
@@ -458,7 +458,7 @@ class BranchManager:
             
             # Get incoming relations
             incoming_edges = self.db_manager.get_incoming_edges(concept_uid, relation_types)
-            incoming_relations = []
+            incoming_relations: list[dict[str, Any]] = []
             
             for edge in incoming_edges:
                 source_node = self.db_manager.get_node(edge['source_id'])
@@ -561,7 +561,7 @@ class BranchManager:
                 
                 if node_uid == target_uid:
                     # Found a path
-                    formatted_path = []
+                    formatted_path: list[dict[str, Any]] = []
                     for i, (node_id, edge, parent_id) in enumerate(path):
                         node = self.db_manager.get_node(node_id)
                         if i > 0:  # Skip edge for the first node

@@ -49,6 +49,9 @@ class DSQPOrchestrator:
             key = str(axis_number)
             if isinstance(result, Exception):
                 failures[key] = str(result)
+            elif isinstance(result, BaseException):
+                # Cancellation and other non-Exception signals propagate.
+                raise result
             else:
                 persona, validation = result
                 try:

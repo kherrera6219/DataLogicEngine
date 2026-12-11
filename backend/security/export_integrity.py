@@ -90,7 +90,7 @@ def build_trace_export_document(
 
     payload_plaintext = canonical_json(bundle).encode("utf-8")
     encrypted_payload = Fernet(encryption_key.encode("utf-8")).encrypt(payload_plaintext).decode("utf-8")
-    envelope = {
+    envelope: dict[str, Any] = {
         "manifest": {
             **manifest,
             "encrypted": True,

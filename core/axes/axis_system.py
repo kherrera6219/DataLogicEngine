@@ -222,7 +222,7 @@ class AxisSystem:
         """
         self.logging.info(f"[{datetime.now()}] Resolving multi-axis context")
 
-        resolved_context = {
+        resolved_context: dict[str, Any] = {
             'axes': {},
             'confidence': {},
             'cross_axis_relationships': [],

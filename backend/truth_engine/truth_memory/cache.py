@@ -7,7 +7,7 @@ High-performance caching for personas, sessions, and citations.
 import logging
 import time
 import json
-from typing import Dict, Any, Optional
+from typing import Callable, Dict, Any, Optional
 from collections import OrderedDict
 from backend.storage.runtime_endpoints import runtime_redis_url
 from core.security.egress_guard import loopback_service_url
@@ -170,7 +170,7 @@ class TruthCache:
             self._evict(key)
         return len(keys_to_delete)
 
-    def get_or_set(self, key: str, factory: callable, ttl: Optional[int] = None) -> Any:
+    def get_or_set(self, key: str, factory: Callable[[], Any], ttl: Optional[int] = None) -> Any:
         """Get value or compute and cache it."""
         value = self.get(key)
         if value is not None:

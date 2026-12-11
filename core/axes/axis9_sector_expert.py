@@ -111,7 +111,7 @@ class SectorExpertAxis:
 
         years_range = experience_map.get(expertise_level, (10, 20))
 
-        profile = {
+        profile: dict[str, Any] = {
             "sector": sector,
             "expertise_level": expertise_level,
             "years_experience_range": years_range,
@@ -133,7 +133,7 @@ class SectorExpertAxis:
         expertise_level: str
     ) -> Dict[str, Any]:
         """Build a specific component of the expert profile."""
-        component_data = {
+        component_data: dict[str, Any] = {
             "type": component,
             "sector": sector,
             "expertise_level": expertise_level

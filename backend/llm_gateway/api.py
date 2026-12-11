@@ -1830,7 +1830,7 @@ async def replay_offline_queue():
     """Replay pending desktop chat requests through the normal gateway path."""
     queue = list_queue(include_payload=True)
     pending = [item for item in queue["items"] if item.get("status") == "pending"]
-    results = []
+    results: list[dict[str, Any]] = []
     # DB-bound so replayed requests are governance-audited (A3-5).
     gateway = LLMGateway(db_session=db.session)
 
@@ -2173,7 +2173,7 @@ def dsqp_persona_profiles():
             active_axes=[8, 9, 10, 11],
             context={"query": query, "risk_domain": risk_domain, "dsqp_mode": True},
         )
-        compact_profiles = []
+        compact_profiles: list[dict[str, Any]] = []
         for axis, profile in sorted(result.get("profiles", {}).items()):
             components = profile.get("components", {})
             compact_profiles.append(
@@ -2910,7 +2910,7 @@ def list_client_key_audit():
     events = AuditLog.query.filter(
         AuditLog.action.like('gateway_client_key_%')
     ).order_by(AuditLog.timestamp.desc()).limit(limit).all()
-    result = []
+    result: list[dict[str, Any]] = []
     for event in events:
         try:
             details = json.loads(event.details or '{}')

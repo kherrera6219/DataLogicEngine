@@ -8,8 +8,9 @@ import sys
 import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from functools import partial
 from threading import Lock, Thread
-from typing import cast
+from typing import Any, cast
 from urllib.parse import urlparse
 
 from dotenv import load_dotenv
@@ -1663,7 +1664,9 @@ def _configure_application(
     if app.config.get("DLE_DESKTOP_MODE") and trust_proxy_headers:
         raise RuntimeError("Proxy-provided Host/protocol headers are disabled for the desktop listener")
     if trust_proxy_headers:
-        app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
+        # Flask's documented middleware pattern. wsgi_app is declared as a
+        # method, so it is replaced through setattr to keep it type-checked.
+        setattr(app, "wsgi_app", ProxyFix(app.wsgi_app, x_proto=1, x_host=1))
 
 
 def _rate_limit_storage_uri(app: Flask, redis_url: str, *, use_redis: bool) -> str:
@@ -1804,6 +1807,11 @@ def _runtime_encryption_key_root(runtime_root: Path) -> Path:
     return runtime_root / "security" / "keys"
 
 
+def _stop_managed_database(manager: Any, service: str) -> bool:
+    """Stop the managed databases and report whether ``service`` stopped."""
+    return manager.stop_all().get(service, False)
+
+
 def _configure_runtime_services(app: Flask, runtime: ApplicationRuntime) -> None:
     """Register every process-life service with the one runtime supervisor."""
     driver = str(app.config.get("DLE_DATA_PLANE_DRIVER", "legacy")).strip().lower()
@@ -1870,8 +1878,8 @@ def _configure_runtime_services(app: Flask, runtime: ApplicationRuntime) -> None
                 service,
                 required=service in required_services,
                 start=supervised_podman_start,
-                stop=lambda manager=manager, service=service: manager.stop_service(service),
-                probe=lambda manager=manager, service=service: manager.probe_service(service),
+                stop=partial(manager.stop_service, service),
+                probe=partial(manager.probe_service, service),
                 endpoint=manager.endpoint(service),
                 expected_identity=manager.expected_identity(service),
                 installed=True,
@@ -1904,24 +1912,24 @@ def _configure_runtime_services(app: Flask, runtime: ApplicationRuntime) -> None
     database_root = runtime.runtime_root / "databases"
     start_timeout = float(app.config.get("DLE_SERVICE_START_TIMEOUT_SECONDS", 30.0))
     stop_timeout = float(app.config.get("DLE_SERVICE_STOP_TIMEOUT_SECONDS", 15.0))
-    manager = DatabaseLifecycleManager(
+    db_manager = DatabaseLifecycleManager(
         base_dir=str(database_root),
         stop_timeout_seconds=stop_timeout,
         product_version=str(app.config.get("APP_VERSION", PRODUCT_VERSION)),
     )
-    app.extensions["dle_database_manager"] = manager
+    app.extensions["dle_database_manager"] = db_manager
 
     start_callbacks = {
-        "postgresql": manager.start_postgres,
-        "redis": manager.start_redis,
-        "neo4j": manager.start_neo4j,
+        "postgresql": db_manager.start_postgres,
+        "redis": db_manager.start_redis,
+        "neo4j": db_manager.start_neo4j,
     }
     for service, start_callback in start_callbacks.items():
         def supervised_start(service=service, start_callback=start_callback):
             success = start_callback()
             if success:
                 return True
-            reason = manager.last_failure_reasons.get(service, "start_failed")
+            reason = db_manager.last_failure_reasons.get(service, "start_failed")
             state = (
                 ServiceState.BLOCKED
                 if reason == "foreign_listener_on_configured_port"
@@ -1934,14 +1942,14 @@ def _configure_runtime_services(app: Flask, runtime: ApplicationRuntime) -> None
             service,
             required=service in required_services,
             start=supervised_start,
-            stop=lambda manager=manager, service=service: manager.stop_all().get(service, False),
-            probe=lambda service=service: manager.probe_service(service),
+            stop=partial(_stop_managed_database, db_manager, service),
+            probe=partial(db_manager.probe_service, service),
             endpoint={
-                "postgresql": f"127.0.0.1:{manager.pg_port}",
-                "redis": f"127.0.0.1:{manager.redis_port}",
-                "neo4j": f"127.0.0.1:{manager.neo4j_port}",
+                "postgresql": f"127.0.0.1:{db_manager.pg_port}",
+                "redis": f"127.0.0.1:{db_manager.redis_port}",
+                "neo4j": f"127.0.0.1:{db_manager.neo4j_port}",
             }[service],
-            expected_identity=manager.expected_identity(service),
+            expected_identity=db_manager.expected_identity(service),
             installed=service_dir.exists(),
             start_timeout_seconds=start_timeout,
             stop_timeout_seconds=stop_timeout,

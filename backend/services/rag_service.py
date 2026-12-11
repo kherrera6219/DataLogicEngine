@@ -310,7 +310,7 @@ class RAGService:
             ids = []
             texts = []
             embeddings = []
-            chunk_metadata = []
+            chunk_metadata: list[dict[str, Any]] = []
 
             for i, chunk_text in enumerate(chunks):
                 chunk_id = f"{doc_id}_chunk_{i}"

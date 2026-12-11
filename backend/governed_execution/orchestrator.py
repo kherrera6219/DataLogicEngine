@@ -1228,7 +1228,7 @@ class GovernedExecutionOrchestrator:
         risk_level = str(request.metadata.get("safety_risk_level") or "low").lower()
         if risk_level not in {"low", "medium", "high", "critical"}:
             risk_level = "critical"
-        inputs = {
+        inputs: dict[str, dict[str, Any]] = {
             "KA-022": {
                 "recommendation": context.query or request.query_text(),
                 "impact_scores": dict(
@@ -1248,17 +1248,13 @@ class GovernedExecutionOrchestrator:
                             else []
                         ),
                         "required_safeguard_ids": list(
-                            request.metadata.get("required_safeguard_ids")
-                            if isinstance(
-                                request.metadata.get("required_safeguard_ids"), list
-                            )
+                            _raw_value
+                            if isinstance(_raw_value := request.metadata.get("required_safeguard_ids"), list)
                             else []
                         ),
                         "verified_safeguard_ids": list(
-                            request.metadata.get("verified_safeguard_ids")
-                            if isinstance(
-                                request.metadata.get("verified_safeguard_ids"), list
-                            )
+                            _raw_value
+                            if isinstance(_raw_value := request.metadata.get("verified_safeguard_ids"), list)
                             else []
                         ),
                         "human_reviewed": bool(request.metadata.get("human_reviewed")),
@@ -1592,7 +1588,7 @@ class GovernedExecutionOrchestrator:
             ],
             "edges": [],
         }
-        provenance_nodes = [
+        provenance_nodes: list[dict[str, Any]] = [
             {
                 "node_id": f"source-{index}",
                 "node_type": "source",
@@ -1633,7 +1629,7 @@ class GovernedExecutionOrchestrator:
         ]
         candidate = str(context.reasoning.candidate or proposal.content)
         trust_source = evidence_inputs[0] if evidence_inputs else {}
-        inputs = {
+        inputs: dict[str, dict[str, Any]] = {
             "KA-004": {"query": context.query},
             "KA-005": {"query": context.query},
             "KA-018": {

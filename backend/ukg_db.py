@@ -246,7 +246,7 @@ class UkgDatabaseManager:
             nodes = query.offset(offset).limit(limit).all()
             
             # Convert to dictionaries
-            results = []
+            results: list[dict[str, Any]] = []
             for node in nodes:
                 results.append({
                     'uid': node.uid,
@@ -481,7 +481,7 @@ class UkgDatabaseManager:
             edges = query.offset(offset).limit(limit).all()
             
             # Convert to dictionaries
-            results = []
+            results: list[dict[str, Any]] = []
             for edge in edges:
                 # Get source and target node UIDs
                 source_node = self.db.session.query(self.Node).filter(self.Node.id == edge.source_id).first()
@@ -535,7 +535,7 @@ class UkgDatabaseManager:
             edges = edge_query.all()
             
             # Convert to dictionaries
-            results = []
+            results: list[dict[str, Any]] = []
             for edge in edges:
                 # Get target node
                 target_node = self.db.session.query(self.Node).filter(self.Node.id == edge.target_id).first()
@@ -586,7 +586,7 @@ class UkgDatabaseManager:
             edges = edge_query.all()
             
             # Convert to dictionaries
-            results = []
+            results: list[dict[str, Any]] = []
             for edge in edges:
                 # Get source node
                 source_node = self.db.session.query(self.Node).filter(self.Node.id == edge.source_id).first()

@@ -12,7 +12,7 @@ import logging
 import os
 import re
 from pathlib import Path, PurePosixPath
-from typing import List, Dict, Optional, BinaryIO, Union
+from typing import Any, List, Dict, Optional, BinaryIO, Union
 from dataclasses import dataclass
 from datetime import datetime
 from abc import ABC, abstractmethod
@@ -381,7 +381,7 @@ class S3Backend(ObjectBackend):
     ) -> str:
         """Upload object to S3."""
         try:
-            extra_args = {}
+            extra_args: dict[str, Any] = {}
             if content_type:
                 extra_args['ContentType'] = content_type
             if metadata:

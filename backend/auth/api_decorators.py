@@ -1,6 +1,7 @@
 from functools import wraps
 import logging
 import os
+from typing import Any
 
 from flask import current_app, jsonify, request, g
 from flask_login import current_user
@@ -33,6 +34,7 @@ def _desktop_header_present() -> bool:
 def _parse_origin_list(raw_origins) -> set[str]:
     if not raw_origins:
         return set()
+    values: list[Any] | tuple[Any, ...] | set[Any]
     if isinstance(raw_origins, str):
         values = raw_origins.split(",")
     elif isinstance(raw_origins, (list, tuple, set)):

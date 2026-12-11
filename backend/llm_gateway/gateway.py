@@ -1073,7 +1073,7 @@ class LLMGateway:
 
             provider_uuid = _parse_uuid(provider_id)
 
-            usage_payload = {
+            usage_payload: dict[str, Any] = {
                 "provider_id": provider_uuid,
                 "provider_type": provider_type,
                 "user_id": user_id,

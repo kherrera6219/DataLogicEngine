@@ -126,7 +126,7 @@ def _minio_handler(event: CrossStoreOutboxEvent) -> str:
                 if session is not None
                 else None
             )
-            if source_file is None:
+            if session is None or source_file is None:
                 raise MaterializationDeliveryError("ingestion_file_source_missing")
             if event.entity_type == "ingestion_file_normalized":
                 source_file.normalized_object_status = "deleted"
@@ -197,7 +197,7 @@ def _minio_handler(event: CrossStoreOutboxEvent) -> str:
             if session is not None
             else None
         )
-        if audit_event is None:
+        if session is None or audit_event is None:
             raise MaterializationDeliveryError("truth_audit_event_missing")
         audit_event.object_store_bucket = bucket
         audit_event.object_store_key = key
@@ -216,7 +216,7 @@ def _minio_handler(event: CrossStoreOutboxEvent) -> str:
             if session is not None
             else None
         )
-        if source_file is None:
+        if session is None or source_file is None:
             raise MaterializationDeliveryError("ingestion_file_source_missing")
         if event.entity_type == "ingestion_file_normalized":
             source_file.normalized_object_bucket = bucket
@@ -241,7 +241,7 @@ def _minio_handler(event: CrossStoreOutboxEvent) -> str:
             if session is not None
             else None
         )
-        if artifact is None:
+        if session is None or artifact is None:
             raise MaterializationDeliveryError("simulation_artifact_missing")
         if (
             artifact.sha256 != expected_body_hash

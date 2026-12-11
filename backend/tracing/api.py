@@ -229,7 +229,7 @@ def _build_trace_analytics(
     refinements = [_trace_refinement(run) for run in matched]
     refinement_counts = Counter(item["status"] for item in refinements)
     recorded_refinements = sum(item["status"] != "not_recorded" for item in refinements)
-    runs = []
+    runs: list[dict[str, Any]] = []
     for run in matched[:limit]:
         refinement = _trace_refinement(run)
         provider_used = _trace_run_provider(run)

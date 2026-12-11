@@ -837,7 +837,7 @@ class CrosswalkTraversal:
                 cache_key_prefix="subgraph",
                 timeout=300,
             )
-            live_connections = []
+            live_connections: list[dict[str, Any]] = []
             for row in rows:
                 props = row.get("props") or {}
                 live_connections.append({

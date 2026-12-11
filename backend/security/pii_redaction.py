@@ -86,7 +86,7 @@ class PIIRedactor:
         """
         Recursively redact PII from dictionary values.
         """
-        redacted_data = {}
+        redacted_data: dict[str, Any] = {}
         for key, value in data.items():
             if isinstance(value, str):
                 redacted_data[key], _ = self.redact_text(value)

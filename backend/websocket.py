@@ -74,13 +74,13 @@ def init_socketio(app: Flask) -> SocketIO:
 
 
 # Connection events
-def handle_connect():
+def handle_connect(auth=None):
     """Handle client connection."""
     logger.info(f"Client connected: {request.sid}")
     emit('connected', {'status': 'connected', 'sid': request.sid})
 
 
-def handle_disconnect():
+def handle_disconnect(reason=None):
     """Handle client disconnection."""
     logger.info(f"Client disconnected: {request.sid}")
 
@@ -138,7 +138,7 @@ def emit_simulation_progress(simulation_id: str, progress: dict):
     get_socketio().emit('simulation_progress', {
         'simulation_id': simulation_id,
         **progress
-    }, room=room)
+    }, to=room)
 
 
 def emit_simulation_complete(simulation_id: str, results: dict):
@@ -147,7 +147,7 @@ def emit_simulation_complete(simulation_id: str, results: dict):
     get_socketio().emit('simulation_complete', {
         'simulation_id': simulation_id,
         'results': results
-    }, room=room)
+    }, to=room)
 
 
 def emit_trace_stage_update(run_id: str, stage: dict):
@@ -156,14 +156,14 @@ def emit_trace_stage_update(run_id: str, stage: dict):
     get_socketio().emit('trace_stage_update', {
         'run_id': str(run_id),
         **stage,
-    }, room=room)
+    }, to=room)
 
 
 # Notification events
 def emit_notification(user_id: str, notification: dict):
     """Emit notification to a specific user."""
     room = f"user_{user_id}"
-    get_socketio().emit('notification', notification, room=room)
+    get_socketio().emit('notification', notification, to=room)
 
 
 def emit_broadcast(event: str, data: dict):
@@ -197,4 +197,4 @@ def emit_chat_response(session_id: str, response: str, personas: Optional[list] 
         'session_id': session_id,
         'response': response,
         'personas': personas or []
-    }, room=room)
+    }, to=room)

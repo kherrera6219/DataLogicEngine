@@ -9,7 +9,7 @@ orchestrator-owned provider rewrite.
 from __future__ import annotations
 
 import time
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import asdict, dataclass, field
 from enum import StrEnum
 from hashlib import sha256
@@ -234,7 +234,7 @@ class CanonicalRefinementWorkflow:
         prior_constraints: list[str],
     ) -> RefinementStepRecord:
         step_id = str(spec["step_id"])
-        handlers = {
+        handlers: dict[str, Callable[..., Awaitable[RefinementStepRecord]]] = {
             "structured_decomposition": self._structured_decomposition,
             "alternative_branches": self._alternative_branches,
             "missing_information": self._missing_information,
@@ -587,9 +587,9 @@ class CanonicalRefinementWorkflow:
         )
         persona = context.dsqp.get("persona_synthesis")
         conflict = (
-            persona.get("conflict_resolution")
+            _raw_value
             if isinstance(persona, dict)
-            and isinstance(persona.get("conflict_resolution"), dict)
+            and isinstance(_raw_value := persona.get("conflict_resolution"), dict)
             else {}
         )
         record.reused_ka_ids = sorted(

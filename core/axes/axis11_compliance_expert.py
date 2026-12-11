@@ -120,7 +120,7 @@ class ComplianceExpertAxis:
 
         years_range = experience_map.get(expertise_level, (10, 20))
 
-        profile = {
+        profile: dict[str, Any] = {
             "compliance_area": compliance_area,
             "organization_size": organization_size,
             "expertise_level": expertise_level,
@@ -144,7 +144,7 @@ class ComplianceExpertAxis:
         expertise_level: str
     ) -> Dict[str, Any]:
         """Build a specific component of the expert profile."""
-        component_data = {
+        component_data: dict[str, Any] = {
             "type": component,
             "compliance_area": compliance_area,
             "organization_size": organization_size,

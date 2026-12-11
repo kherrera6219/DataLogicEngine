@@ -15,6 +15,7 @@ import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import unquote, urlparse
+from typing import Any
 
 from flask import Blueprint, current_app, jsonify, request
 from backend.utils.flask_app import current_flask_app
@@ -215,32 +216,33 @@ def _create_backup(
     staging_dir = backup_root / f"datalogic_backup_{timestamp}"
     staging_dir.mkdir(parents=True, exist_ok=False)
 
-    manifest = {
+    components: dict[str, dict[str, Any]] = {}
+    manifest: dict[str, Any] = {
         "created_at": datetime.now(UTC).isoformat(),
         "runtime_root": str(root),
-        "components": {},
+        "components": components,
     }
 
     db_path = _sqlite_path_from_database_url()
     if db_path and db_path.exists():
         sqlite_target = staging_dir / "ukg_database.db"
-        with sqlite3.connect(db_path) as source, sqlite3.connect(sqlite_target) as target:
-            source.backup(target)
-        manifest["components"]["sqlite"] = {"path": str(db_path), "included": True}
+        with sqlite3.connect(db_path) as source_db, sqlite3.connect(sqlite_target) as target_db:
+            source_db.backup(target_db)
+        components["sqlite"] = {"path": str(db_path), "included": True}
     else:
-        manifest["components"]["sqlite"] = {"path": str(db_path) if db_path else None, "included": False}
+        components["sqlite"] = {"path": str(db_path) if db_path else None, "included": False}
 
     for name, relative_path in {
         "chroma": "databases/chroma",
         "objects": "databases/objects",
         "memory": "databases/memory",
     }.items():
-        source = (root / relative_path).resolve()
-        if source.exists():
-            shutil.copytree(source, staging_dir / name, dirs_exist_ok=True)
-            manifest["components"][name] = {"path": str(source), "included": True}
+        source_path = (root / relative_path).resolve()
+        if source_path.exists():
+            shutil.copytree(source_path, staging_dir / name, dirs_exist_ok=True)
+            components[name] = {"path": str(source_path), "included": True}
         else:
-            manifest["components"][name] = {"path": str(source), "included": False}
+            components[name] = {"path": str(source_path), "included": False}
 
     manifest["metrics"] = _build_desktop_metrics()
     manifest_path = staging_dir / "manifest.json"
