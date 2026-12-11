@@ -626,12 +626,22 @@ test, `test_get_audit_events_handles_read_error`, asserted the old silent `[]`
 fallback; it now asserts the loud `AuditChainError`. The CLI module
 (`backend/security/audit_verify_cli.py`) and its `main.py` dispatch sit outside
 the listed allowed paths because the task requires a customer-runnable command.
-Finding, not fixed (a new security defect, needs Kevin): the separate
-TruthMemory reasoning chain (`backend/truth_engine/truth_memory/audit.py`, SHA-256)
-logs and drops database persistence failures, falls back to an in-memory chain
-when the database read fails, and is not verified when `TruthMemoryManager`
-reads a trail. Verifying it on read needs a check that database-stored
-timestamps hash the same as written ones. `backend/security_api.py`, which has an
+Follow-up fixed 2026-12-11 (approved by Kevin): the separate TruthMemory
+reasoning chain (`backend/truth_engine/truth_memory/audit.py`, SHA-256) used to
+log and drop database persistence failures, fall back to an in-memory chain
+when the database read failed, and return trails unverified. It now raises
+`TruthAuditPersistenceError` on a failed write, lets read failures propagate,
+and `get_trail` (the `TruthMemoryManager` explainability read path) verifies
+the chain and raises `TruthAuditChainError` naming the broken link. Stored
+timestamps are normalized to the UTC form hashed at write time, and the test
+proves a database round trip verifies. The compliance processing-integrity
+check ordered by a nonexistent `created_at` column and logged the error at
+debug level, so it never ran; it now orders by `id` and reports an
+unverifiable chain as an issue. `tests/security/test_truth_memory_chain_verification.py`
+has 7 tests. Residual: events written with no session (`session_id` NULL, as
+the commit service and DMRF adapter do) each link to the genesis hash and are
+not grouped into a verifiable chain.
+`backend/security_api.py`, which has an
 `/audit/verify` route accepting a caller-supplied file path, is not registered
 and is dead code.
 
