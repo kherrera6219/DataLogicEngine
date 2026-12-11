@@ -115,8 +115,8 @@ class StructuredMemoryGraph:
     def memory_access(
         self,
         query_vec: np.ndarray,
-        context: Dict[str, Any] = None,
-        t: float = None,
+        context: Optional[Dict[str, Any]] = None,
+        t: Optional[float] = None,
     ) -> List[MemoryVertex]:
         """Memory Access Function MA(q, c, t)."""
         results = []
@@ -144,8 +144,8 @@ class StructuredMemoryGraph:
     def structured_recall(
         self,
         query_vec: np.ndarray,
-        context: Dict[str, Any] = None,
-        t: float = None,
+        context: Optional[Dict[str, Any]] = None,
+        t: Optional[float] = None,
     ) -> Tuple[np.ndarray, List[MemoryVertex]]:
         """Structured Recall Algorithm SR(q, c, t)."""
         accessed_memories = self.memory_access(query_vec, context, t)
@@ -183,7 +183,7 @@ class StructuredMemoryGraph:
 
         return np.dot(query_vec, memory.embedding) / (norm_q * norm_m)
 
-    def _temporal_importance(self, memory: MemoryVertex, t: float = None) -> float:
+    def _temporal_importance(self, memory: MemoryVertex, t: Optional[float] = None) -> float:
         """T(m, t): Temporal importance function with decay."""
         if t is None:
             age_days = (datetime.now(UTC) - memory.timestamp).days

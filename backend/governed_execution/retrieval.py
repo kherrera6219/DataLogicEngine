@@ -141,8 +141,10 @@ def retrieve_evidence(
             continue
         text = str(item.get("text") or "").strip()
         score = float(item.get("score", 0.0) or 0.0)
-        metadata = item.get("metadata") if isinstance(item.get("metadata"), dict) else {}
-        citation = item.get("citation") if isinstance(item.get("citation"), dict) else {}
+        raw_metadata = item.get("metadata")
+        metadata = raw_metadata if isinstance(raw_metadata, dict) else {}
+        raw_citation = item.get("citation")
+        citation: dict[str, Any] = raw_citation if isinstance(raw_citation, dict) else {}
         content_hash = str(
             citation.get("content_hash")
             or metadata.get("content_hash")
@@ -233,6 +235,8 @@ def retrieve_evidence(
             transformation_chain = []
         source_type = str(citation.get("source_type") or metadata.get("source_type") or source_kind)
         title = citation.get("source_title") or metadata.get("title") or metadata.get("filename")
+        raw_locator = citation.get("locator")
+        locator: dict[str, Any] = raw_locator if isinstance(raw_locator, dict) else {}
         evidence.append(
             EvidenceRecord(
                 source_id=source_id,
@@ -242,7 +246,7 @@ def retrieve_evidence(
                 title=title,
                 score=score,
                 content_hash=content_hash,
-                locator=citation.get("locator") if isinstance(citation.get("locator"), dict) else {},
+                locator=locator,
                 metadata={
                     "source_path": origin,
                     "ingestion_id": citation.get("ingestion_id"),
@@ -342,6 +346,8 @@ def _validate_ingestion_authority(
                      "source_parent_sha256", "vector_chunk_index", "vector_parent_id")
         is_span = any(key in metadata for key in span_keys)
         parent_id = metadata.get("vector_parent_id") if is_span else source_id
+        span_start = 0
+        span_end = 0
         if is_span:
             start = metadata.get("source_span_start")
             end = metadata.get("source_span_end")
@@ -351,6 +357,7 @@ def _validate_ingestion_authority(
                 or type(index) is not int or index < 0 or start < 0 or end <= start
                 or source_id != (parent_id if index == 0 else f"{parent_id}:chunk:{index}")):
                 return {}, "source_span_invalid"
+            span_start, span_end = int(start), int(end)
         candidates = IngestionChunk.query.filter_by(node_uid=parent_id).all()
         for chunk in candidates:
             if chunk.source_revision != vector_revision:
@@ -384,7 +391,7 @@ def _validate_ingestion_authority(
                 if (parent_hash != chunk.chunk_sha256
                     or metadata.get("source_parent_sha256") != parent_hash):
                     return {}, "content_hash_mismatch"
-                if (end > len(parent_text) or parent_text[start:end] != text
+                if (span_end > len(parent_text) or parent_text[span_start:span_end] != text
                     or metadata.get("source_span_sha256") != sha256(text.encode("utf-8")).hexdigest()):
                     return {}, "source_span_mismatch"
             elif sha256(text.encode("utf-8")).hexdigest() != chunk.chunk_sha256:
@@ -409,7 +416,7 @@ def _validate_ingestion_authority(
                     "tenant_id": job.tenant_id,
                 },
             }
-            if is_span:
+            if is_span and node is not None:
                 authority["_authority_content_hash"] = chunk.content_sha256
                 authority["_authority_source_path"] = source_file.relative_path
                 authority["_authority_title"] = node.title or node.label or source_file.relative_path
@@ -420,8 +427,8 @@ def _validate_ingestion_authority(
                     "node_id": node.node_id,
                     "uid": node.uid,
                     "parent_source_id": parent_id,
-                    "source_span_start": start,
-                    "source_span_end": end,
+                    "source_span_start": span_start,
+                    "source_span_end": span_end,
                 }
             return authority, None
         return {}, "postgresql_revision_not_eligible"

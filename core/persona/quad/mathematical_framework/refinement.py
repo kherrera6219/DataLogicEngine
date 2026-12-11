@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import logging
 import math
-from typing import Any, Dict, List, Tuple
+from typing import Optional, Any, Dict, List, Tuple
 
 import numpy as np
 
@@ -42,7 +42,7 @@ class DeepRecursiveLearning:
         self.iteration_history = []
 
     def recursive_processing(
-        self, x: np.ndarray, d: int, refinement_fn: callable = None
+        self, x: np.ndarray, d: int, refinement_fn: Optional[callable] = None
     ) -> np.ndarray:
         """Recursive Processing Function RPF(x, d)."""
         if d == 0:
@@ -75,7 +75,7 @@ class DeepRecursiveLearning:
         self,
         x: np.ndarray,
         context: Dict[str, Any],
-        refinement_fns: List[callable] = None,
+        refinement_fns: Optional[List[callable]] = None,
     ) -> Tuple[np.ndarray, int, float]:
         """Deep Recursive Learning Algorithm DRL(x, c, D)."""
         refinement_fns = refinement_fns or [self._default_refinement] * self.max_depth

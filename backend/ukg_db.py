@@ -1057,7 +1057,7 @@ class UkgDatabaseManager:
                 WHERE (label ILIKE :query OR description ILIKE :query)
             """
             
-            params = {'query': f'%{query}%'}
+            params: Dict[str, Any] = {'query': f'%{query}%'}
             
             if self.tenant_id:
                 sql_query += " AND tenant_id = :tenant_id"

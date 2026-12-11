@@ -14,7 +14,7 @@ import time
 import uuid
 from datetime import UTC, datetime
 from functools import partial
-from typing import Any
+from typing import Optional, Any
 
 from backend.knowledge_algorithms.consumer import (
     execute_required_ka,
@@ -453,10 +453,10 @@ class TruthCoreEngine:
     async def create_session(
         self,
         query: str,
-        user_id: int = None,
-        tenant_id: str = None,
-        context: dict[str, Any] = None,
-        tier: str = None,
+        user_id: Optional[int] = None,
+        tenant_id: Optional[str] = None,
+        context: Optional[dict[str, Any]] = None,
+        tier: Optional[str] = None,
     ) -> dict[str, Any]:
         """Create a new TruthCore processing session."""
         session_id = str(uuid.uuid4())
@@ -1375,7 +1375,7 @@ class TruthCoreEngine:
             return {"error": "Session not found"}
         return self.active_sessions[session_id]
 
-    def get_tier_info(self, tier: str = None) -> dict[str, Any]:
+    def get_tier_info(self, tier: Optional[str] = None) -> dict[str, Any]:
         """Get information about processing tiers."""
         if tier:
             return self.TIERS.get(tier, {})

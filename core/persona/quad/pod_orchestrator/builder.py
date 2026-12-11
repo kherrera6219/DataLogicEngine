@@ -30,7 +30,7 @@ class PersonaBuilder:
         cls,
         pod_type: PodType,
         subsystem_id: str,
-        context: Dict[str, Any] = None,
+        context: Optional[Dict[str, Any]] = None,
     ) -> Optional[ExpandedPersona]:
         """Build an expanded persona for a specific subsystem."""
         registry = cls.PROFILE_REGISTRIES.get(pod_type, {})
@@ -88,7 +88,7 @@ class PersonaBuilder:
         cls,
         pod_type: PodType,
         index: int,
-        context: Dict[str, Any] = None,
+        context: Optional[Dict[str, Any]] = None,
     ) -> ExpandedPersona:
         """Build a default expanded persona when no specific subsystem is detected."""
         default_names = {

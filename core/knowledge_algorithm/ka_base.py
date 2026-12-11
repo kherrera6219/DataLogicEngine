@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from typing import Dict, Any, List, Optional, Type, Union
+from typing import Dict, Any, Generic, List, Optional, Type, TypeVar, Union, cast
 import logging
 import time
 from datetime import datetime, UTC
@@ -33,7 +33,10 @@ class KAResult(BaseModel):
     errors: List[KAErrorInfo] = Field(default_factory=list)
     trace_id: Optional[str] = None
 
-class KnowledgeAlgorithm(ABC):
+InputT = TypeVar("InputT", bound=BaseModel)
+
+
+class KnowledgeAlgorithm(ABC, Generic[InputT]):
     """
     Enterprise-grade base class for all Knowledge Algorithms (KAs).
     
@@ -56,14 +59,14 @@ class KnowledgeAlgorithm(ABC):
         self.logger = logging.getLogger(f"ka.{self.ka_id}")
 
     @abstractmethod
-    def _run_logic(self, input_data: BaseModel) -> Dict[str, Any]:
+    def _run_logic(self, input_data: InputT) -> Dict[str, Any]:
         """
         Core implementation logic for the KA. 
         Must be implemented by subclasses.
         """
         pass
 
-    def _fallback_logic(self, input_data: BaseModel, error: Exception) -> Dict[str, Any]:
+    def _fallback_logic(self, input_data: InputT, error: Exception) -> Dict[str, Any]:
         """
         Optional hook for graceful degradation. 
         Should return a safe 'fallback' result dictionary.
@@ -120,11 +123,13 @@ class KnowledgeAlgorithm(ABC):
             self._record_telemetry(final_result)
             return final_result.model_dump()
 
-    def _validate_input(self, input_data: Union[Dict[str, Any], BaseModel]) -> BaseModel:
+    def _validate_input(self, input_data: Union[Dict[str, Any], BaseModel]) -> InputT:
         """Enforces the input_schema validation."""
+        # input_schema is the runtime class for InputT; mypy cannot link a
+        # class attribute to the type parameter, hence the casts.
         if isinstance(input_data, self.input_schema):
-            return input_data
-        return self.input_schema(**input_data)
+            return cast(InputT, input_data)
+        return cast(InputT, self.input_schema(**input_data))
 
     def _record_telemetry(self, result: KAResult):
         """Place holder for OpenTelemetry / Sentry reporting."""
@@ -135,7 +140,7 @@ class KnowledgeAlgorithm(ABC):
             # Trigger Sentry alert if integrated
             pass
 
-    def log_execution_step(self, step_name: str, details: Dict[str, Any] = None):
+    def log_execution_step(self, step_name: str, details: Optional[Dict[str, Any]] = None):
         """Standardized step logging with UTC timestamp."""
         log_msg = f"[{datetime.now(UTC).isoformat()}] {self.ka_id} | {step_name}"
         if details:

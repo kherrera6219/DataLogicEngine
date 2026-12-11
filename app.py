@@ -9,6 +9,7 @@ import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from threading import Lock, Thread
+from typing import cast
 from urllib.parse import urlparse
 
 from dotenv import load_dotenv
@@ -2279,7 +2280,7 @@ def _get_default_app() -> Flask:
 
 # Compatibility only. Importing app.py no longer constructs an application; new
 # code and every process entry point must call create_app explicitly.
-app = LocalProxy(_get_default_app)
+app = cast(Flask, LocalProxy(_get_default_app))
 celery = LocalProxy(lambda: _get_default_app().extensions["dle_celery"])
 
 

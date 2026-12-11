@@ -33,7 +33,7 @@ class TruthCache:
     
     MAX_SIZE = 10000
 
-    def __init__(self, backend: str = 'memory', max_size: int = None, redis_client=None):
+    def __init__(self, backend: str = 'memory', max_size: Optional[int] = None, redis_client=None):
         """Initialize cache with backend."""
         self.backend = backend
         self.max_size = max_size or self.MAX_SIZE
@@ -86,7 +86,7 @@ class TruthCache:
         self.misses += 1
         return None
 
-    def set(self, key: str, value: Any, ttl: int = None) -> bool:
+    def set(self, key: str, value: Any, ttl: Optional[int] = None) -> bool:
         """Set value in cache with optional TTL."""
         if ttl is None:
             key_type = key.split(':')[0] if ':' in key else 'session'
@@ -170,7 +170,7 @@ class TruthCache:
             self._evict(key)
         return len(keys_to_delete)
 
-    def get_or_set(self, key: str, factory: callable, ttl: int = None) -> Any:
+    def get_or_set(self, key: str, factory: callable, ttl: Optional[int] = None) -> Any:
         """Get value or compute and cache it."""
         value = self.get(key)
         if value is not None:

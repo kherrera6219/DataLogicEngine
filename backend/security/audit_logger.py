@@ -7,6 +7,7 @@ supporting SOC 2 Type 2 compliance requirements.
 """
 
 import os
+import sys
 import logging
 import logging.handlers
 import json
@@ -73,7 +74,7 @@ def _replica_guard(directory: str):
         while not locked:
             try:
                 stream.seek(0)
-                if os.name == "nt":
+                if sys.platform == "win32":
                     import msvcrt
                     msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
                 else:
@@ -91,7 +92,7 @@ def _replica_guard(directory: str):
                 try:
                     if locked:
                         stream.seek(0)
-                        if os.name == "nt":
+                        if sys.platform == "win32":
                             import msvcrt
                             msvcrt.locking(stream.fileno(), msvcrt.LK_UNLCK, 1)
                         else:

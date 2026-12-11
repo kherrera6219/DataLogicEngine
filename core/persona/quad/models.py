@@ -15,7 +15,7 @@ models. The two share no classes; the filename overlap is coincidental.
 import logging
 import uuid
 from datetime import datetime, UTC
-from typing import Dict, Any
+from typing import Optional, Dict, Any
 
 logger = logging.getLogger(__name__)
 
@@ -26,7 +26,7 @@ class PersonaProfile:
     job_role, education, certifications, skills, training, career_path, related_jobs
     """
     
-    def __init__(self, persona_id: str, axis_number: int, persona_type: str, name: str, description: str = None):
+    def __init__(self, persona_id: str, axis_number: int, persona_type: str, name: str, description: Optional[str] = None):
         """Initialize a persona profile."""
         self.persona_id = persona_id
         self.axis_number = axis_number  # 8, 9, 10, or 11
@@ -135,7 +135,7 @@ class PersonaProfile:
 class QueryState:
     """Represents the state of a query being processed by the Quad Persona Engine."""
     
-    def __init__(self, query_id: str, query_text: str, context: Dict = None):
+    def __init__(self, query_id: str, query_text: str, context: Optional[Dict] = None):
         """Initialize a query state."""
         self.query_id = query_id
         self.query_text = query_text

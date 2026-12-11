@@ -46,7 +46,7 @@ class Validator:
             self._add_error(f"{self._current_field} is required")
         return self
 
-    def string(self, min_length: int = None, max_length: int = None) -> 'Validator':
+    def string(self, min_length: Optional[int] = None, max_length: Optional[int] = None) -> 'Validator':
         """Validate as string with optional length constraints."""
         if self._should_skip():
             return self
@@ -62,7 +62,7 @@ class Validator:
 
         return self
 
-    def integer(self, min_value: int = None, max_value: int = None) -> 'Validator':
+    def integer(self, min_value: Optional[int] = None, max_value: Optional[int] = None) -> 'Validator':
         """Validate as integer with optional range constraints."""
         if self._should_skip():
             return self
@@ -116,7 +116,7 @@ class Validator:
 
         return self
 
-    def matches(self, pattern: str, message: str = None) -> 'Validator':
+    def matches(self, pattern: str, message: Optional[str] = None) -> 'Validator':
         """Validate string matches regex pattern."""
         if self._should_skip():
             return self
@@ -172,7 +172,7 @@ class Validator:
         return self.data
 
 
-def validate_json_body(required_fields: List[str] = None) -> Callable:
+def validate_json_body(required_fields: Optional[List[str]] = None) -> Callable:
     """
     Decorator to validate JSON request body exists and has required fields.
 
@@ -224,8 +224,8 @@ def validate_json_body(required_fields: List[str] = None) -> Callable:
 
 
 def validate_query_params(
-    allowed: Dict[str, type] = None,
-    required: List[str] = None
+    allowed: Optional[Dict[str, type]] = None,
+    required: Optional[List[str]] = None
 ) -> Callable:
     """
     Decorator to validate query parameters.

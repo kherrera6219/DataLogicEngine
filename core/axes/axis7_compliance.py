@@ -1223,7 +1223,7 @@ class ComplianceManager:
                 'timestamp': datetime.now().isoformat()
             }
     
-    def get_compliance_hierarchy(self, standard_type: str = None) -> Dict[str, Any]:
+    def get_compliance_hierarchy(self, standard_type: Optional[str] = None) -> Dict[str, Any]:
         """
         Get the compliance standard hierarchy, optionally filtered by standard type.
         

@@ -7,7 +7,7 @@ MLflow-style metrics tracking for performance monitoring.
 import logging
 import uuid
 from datetime import datetime, timedelta, UTC
-from typing import Dict, Any, List
+from typing import Optional, Dict, Any, List
 from collections import defaultdict
 
 logger = logging.getLogger(__name__)
@@ -44,9 +44,9 @@ class MetricsTracker:
         self.aggregates = defaultdict(lambda: {'sum': 0, 'count': 0, 'min': float('inf'), 'max': float('-inf')})
         logger.info("MetricsTracker initialized")
 
-    def record(self, metric_name: str, value: float, session_id: str = None,
-               tier: str = None, llm_model: str = None, 
-               labels: Dict[str, str] = None) -> Dict[str, Any]:
+    def record(self, metric_name: str, value: float, session_id: Optional[str] = None,
+               tier: Optional[str] = None, llm_model: Optional[str] = None, 
+               labels: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
         """Record a metric value."""
         metric_id = str(uuid.uuid4())
         timestamp = datetime.now(UTC)
@@ -101,8 +101,8 @@ class MetricsTracker:
         return metric_record
 
     def get_metric(self, metric_name: str, 
-                   time_range: timedelta = None,
-                   tier: str = None) -> List[Dict[str, Any]]:
+                   time_range: Optional[timedelta] = None,
+                   tier: Optional[str] = None) -> List[Dict[str, Any]]:
         """Get metric values with optional filters."""
         if not self.db_session:
             metrics = self.in_memory_metrics.get(metric_name, [])

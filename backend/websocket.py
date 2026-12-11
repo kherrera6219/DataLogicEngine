@@ -12,6 +12,7 @@ import logging
 from flask import Flask, current_app, has_app_context, request
 from flask_socketio import SocketIO, emit, join_room, leave_room
 from werkzeug.local import LocalProxy
+from typing import Optional
 
 logger = logging.getLogger(__name__)
 
@@ -188,7 +189,7 @@ def handle_chat_message(data):
         emit('chat_typing', {'session_id': session_id}, room=room)
 
 
-def emit_chat_response(session_id: str, response: str, personas: list = None):
+def emit_chat_response(session_id: str, response: str, personas: Optional[list] = None):
     """Emit chat response to session."""
     room = f"chat_{session_id}"
     get_socketio().emit('chat_response', {

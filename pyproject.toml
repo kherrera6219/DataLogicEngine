@@ -18,6 +18,9 @@ select = ["E4", "E7", "E9", "F"]
 # these packages with the pinned version in requirements-typecheck.lock and
 # fails if any file's error count rises above config/mypy-baseline.json.
 python_version = "3.11"
+# Windows is the shipping platform, so platform-specific code is checked
+# against the Windows standard library even when CI runs on Linux.
+platform = "win32"
 files = ["backend", "sdk"]
 
 # Third-party packages that ship neither inline types nor a stub package, or

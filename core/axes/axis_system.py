@@ -26,7 +26,7 @@ The 17-Axis system is structured as follows:
 
 import logging
 from datetime import datetime
-from typing import Dict, List, Any
+from typing import Optional, Dict, List, Any
 
 # Import Axis Managers.
 from core.axes.axis1_knowledge import KnowledgeAxis as PillarManager
@@ -321,7 +321,7 @@ class AxisSystem:
         return self.coordinate_system.resolve(coord)
     
     def traverse_from_coordinate(self, coord: UnifiedCoordinate, 
-                                 query_context: Dict[str, Any] = None) -> List[UnifiedCoordinate]:
+                                 query_context: Optional[Dict[str, Any]] = None) -> List[UnifiedCoordinate]:
         """
         Traverse the knowledge graph from a coordinate using crosswalk systems.
         

@@ -45,7 +45,7 @@ def _node_props(node: KnowledgeGraphNode) -> dict[str, Any]:
     }
 
 
-def sync(limit: int | None = None) -> dict[str, int]:
+def sync(limit: int | None = None) -> dict[str, int | str]:
     store = get_graph_store()
     store.connect()
     if not store.driver:

@@ -732,7 +732,7 @@ class LLMGateway:
     async def _get_eligible_providers(
         self,
         preferred_name: Optional[str] = None,
-        meta: dict = None,
+        meta: Optional[dict] = None,
         allowed_provider_types: Optional[set[str]] = None,
         allowed_models: Optional[set[str]] = None,
     ) -> list[LLMProvider]:

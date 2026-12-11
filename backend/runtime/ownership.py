@@ -5,6 +5,7 @@ from __future__ import annotations
 import getpass
 import json
 import os
+import sys
 import platform
 import time
 import uuid
@@ -18,7 +19,7 @@ class RuntimeOwnershipError(RuntimeError):
 
 
 def _windows_session_id() -> str:
-    if os.name != "nt":
+    if sys.platform != "win32":
         return str(os.getsid(0)) if hasattr(os, "getsid") else "unknown"
     try:
         import ctypes
@@ -70,7 +71,7 @@ class InstallationIdentity:
         try:
             temporary.write_text(json.dumps(asdict(self), sort_keys=True), encoding="utf-8")
             os.replace(temporary, path)
-            if os.name != "nt":
+            if sys.platform != "win32":
                 path.chmod(0o600)
             else:
                 from backend.security.windows_acl import ensure_restricted_user_acl
@@ -113,7 +114,7 @@ class RuntimeLock:
             lock_file.flush()
         lock_file.seek(0)
         try:
-            if os.name == "nt":
+            if sys.platform == "win32":
                 import msvcrt
 
                 msvcrt.locking(lock_file.fileno(), msvcrt.LK_NBLCK, 1)
@@ -128,7 +129,7 @@ class RuntimeLock:
             raise RuntimeOwnershipError(f"runtime_already_owned:pid={detail}") from exc
 
         self._file = lock_file
-        if os.name == "nt":
+        if sys.platform == "win32":
             from backend.security.windows_acl import ensure_restricted_user_acl
 
             ensure_restricted_user_acl(self.path, required=True)
@@ -148,7 +149,7 @@ class RuntimeLock:
             return
         try:
             lock_file.seek(0)
-            if os.name == "nt":
+            if sys.platform == "win32":
                 import msvcrt
 
                 msvcrt.locking(lock_file.fileno(), msvcrt.LK_UNLCK, 1)
@@ -175,7 +176,7 @@ class RuntimeLock:
         temporary = metadata_path.with_suffix(".tmp")
         temporary.write_text(json.dumps(payload, sort_keys=True), encoding="utf-8")
         os.replace(temporary, metadata_path)
-        if os.name != "nt":
+        if sys.platform != "win32":
             metadata_path.chmod(0o600)
         else:
             from backend.security.windows_acl import ensure_restricted_user_acl
@@ -241,7 +242,7 @@ class RuntimeOwnership:
                 encoding="utf-8",
             )
             os.replace(temporary, self.identity_path)
-            if os.name != "nt":
+            if sys.platform != "win32":
                 self.identity_path.chmod(0o600)
             else:
                 from backend.security.windows_acl import ensure_restricted_user_acl

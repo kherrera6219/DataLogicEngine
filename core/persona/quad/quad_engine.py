@@ -26,7 +26,7 @@ async LLM-routing version (mode="quad"). The two coexist intentionally.
 
 import logging
 import uuid
-from typing import Dict
+from typing import Optional, Dict
 
 from core.persona.quad.models import PersonaProfile, QueryState
 
@@ -367,7 +367,7 @@ class QuadPersonaEngine:
         }
         logger.info("Quad Persona Engine initialized")
     
-    def process_query(self, query_text: str, context: Dict = None) -> Dict:
+    def process_query(self, query_text: str, context: Optional[Dict] = None) -> Dict:
         """
         Process a query through all personas.
         
@@ -462,7 +462,7 @@ class QuadPersonaEngine:
         return combined_result
 
 
-def create_quad_persona_engine(config_path: str = None) -> QuadPersonaEngine:
+def create_quad_persona_engine(config_path: Optional[str] = None) -> QuadPersonaEngine:
     """Create and initialize a Quad Persona Engine.
 
     The engine takes no constructor arguments; ``config_path`` is accepted for

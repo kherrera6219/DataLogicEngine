@@ -106,7 +106,7 @@ class TierManager:
         )
     }
 
-    def __init__(self, custom_configs: Dict[str, TierConfig] = None):
+    def __init__(self, custom_configs: Optional[Dict[str, TierConfig]] = None):
         """Initialize with optional custom configurations."""
         self.configs = {**self.DEFAULT_CONFIGS}
         if custom_configs:
@@ -116,8 +116,8 @@ class TierManager:
         """Get configuration for a specific tier."""
         return self.configs.get(tier)
 
-    def select_tier(self, query: str, context: Dict[str, Any] = None, 
-                    budget_remaining: float = None) -> str:
+    def select_tier(self, query: str, context: Optional[Dict[str, Any]] = None, 
+                    budget_remaining: Optional[float] = None) -> str:
         """
         Select appropriate tier based on query and constraints.
         

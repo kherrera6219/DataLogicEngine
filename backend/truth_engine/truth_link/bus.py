@@ -64,8 +64,8 @@ class TruthLinkBus:
         logger.info("TruthLinkBus initialized")
 
     def publish(self, source_module: str, message_type: str, 
-                payload: Dict[str, Any], target_module: str = None,
-                priority: int = 1, session_id: str = None) -> Dict[str, Any]:
+                payload: Dict[str, Any], target_module: Optional[str] = None,
+                priority: int = 1, session_id: Optional[str] = None) -> Dict[str, Any]:
         """Publish a message to the bus."""
         message_id = str(uuid.uuid4())
         timestamp = datetime.now(UTC)
@@ -185,7 +185,7 @@ class TruthLinkBus:
             return None
 
     def subscribe(self, message_type: str, handler: Callable[[Dict[str, Any]], None],
-                  target_module: str = None) -> str:
+                  target_module: Optional[str] = None) -> str:
         """Subscribe to a message type."""
         subscription_id = str(uuid.uuid4())
         
@@ -243,7 +243,7 @@ class TruthLinkBus:
         except Exception as e:
             logger.warning(f"SSE broadcast failed: {e}")
 
-    def get_pending_messages(self, target_module: str = None) -> List[Dict[str, Any]]:
+    def get_pending_messages(self, target_module: Optional[str] = None) -> List[Dict[str, Any]]:
         """Get pending messages for a module."""
         messages = [m for m in self.message_queue if m['status'] == 'pending']
         
