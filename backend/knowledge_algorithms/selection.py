@@ -775,6 +775,22 @@ class ManifestKASelector:
         return max(cost.values(), default=0)
 
 
+# A KA's ``performance_budget_ms`` is a planning estimate (it feeds the
+# critical-path check in ``_validate_budget``), not a hard wall-clock limit.
+# Using the raw estimate as the per-node timeout made any scheduler pause,
+# thread-pool queueing, or antivirus stall of a few hundred milliseconds fail
+# the whole governed request even though the KA itself runs in single-digit
+# milliseconds. The hard limit keeps headroom over the estimate and is still
+# bounded by the plan deadline, so a runaway KA is stopped.
+NODE_TIMEOUT_HEADROOM_FACTOR = 10
+NODE_TIMEOUT_FLOOR_MS = 5_000
+
+
+def node_hard_timeout_ms(estimated_ms: int) -> int:
+    """Per-node wall-clock limit for a KA with the given budget estimate."""
+    return max(int(estimated_ms) * NODE_TIMEOUT_HEADROOM_FACTOR, NODE_TIMEOUT_FLOOR_MS)
+
+
 class KAPlanExecutor:
     """Execute an admitted plan with bounded structured concurrency."""
 
@@ -1101,7 +1117,7 @@ class KAPlanExecutor:
             mode=request.mode,
         )
         timeout_seconds = min(
-            entry.estimated_ms / 1000,
+            node_hard_timeout_ms(entry.estimated_ms) / 1000,
             max(
                 (deadline_at - datetime.now(UTC)).total_seconds(),
                 0.001,
