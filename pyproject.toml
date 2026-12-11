@@ -13,6 +13,13 @@ dependencies = []
 # with the installed Ruff version (Ruff 0.16 widened its default selection).
 select = ["E4", "E7", "E9", "F"]
 
+[tool.mypy]
+# The type-check gate (scripts/dev/check_mypy_baseline.py) runs mypy over
+# these packages with the pinned version in requirements-typecheck.lock and
+# fails if any file's error count rises above config/mypy-baseline.json.
+python_version = "3.11"
+files = ["backend", "sdk"]
+
 [tool.pytest.ini_options]
 asyncio_default_fixture_loop_scope = "function"
 asyncio_mode = "auto"

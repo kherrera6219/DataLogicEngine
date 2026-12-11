@@ -1,0 +1,5 @@
+# Type-check tooling only; never install into the release or installer build
+# environment. Install together with requirements.lock so mypy can resolve the
+# runtime imports. The mypy version is pinned because the per-file baseline in
+# config/mypy-baseline.json is only meaningful for one mypy release.
+mypy==2.4.1
