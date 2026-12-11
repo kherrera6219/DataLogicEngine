@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import os
 import platform
-import sys
 import threading
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
@@ -305,11 +304,11 @@ def _windows_process_measurements() -> dict[str, int | None]:
 
 
 def _proc_process_measurements(proc_root: Path) -> dict[str, int | None]:
-    if sys.platform == "win32":
-        raise RuntimeError("/proc measurements are not available on Windows")
     process_id = os.getpid()
     statm = (proc_root / "self" / "statm").read_text(encoding="ascii").split()
-    rss_bytes = int(statm[1]) * int(os.sysconf("SC_PAGE_SIZE"))
+    # os.sysconf is POSIX-only; typeshed omits it when checking as Windows.
+    page_size = getattr(os, "sysconf")("SC_PAGE_SIZE")
+    rss_bytes = int(statm[1]) * int(page_size)
     status_lines = (proc_root / "self" / "status").read_text(encoding="ascii").splitlines()
     thread_count = next(
         int(line.split(":", 1)[1].strip())
