@@ -62,7 +62,7 @@ class ComplianceEnforcer:
         """
         Evaluate local technical controls without claiming legal compliance.
         """
-        result = {
+        result: dict[str, Any] = {
             'schema_version': 'dle.truth-control-evidence.v1',
             'report_classification': 'self_assessment_evidence',
             'framework_map': ['EU_AI_ACT', 'GDPR', 'NIS2'],

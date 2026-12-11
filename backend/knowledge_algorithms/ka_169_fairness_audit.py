@@ -71,7 +71,7 @@ class KA169FairnessAudit(KnowledgeAlgorithm):
         self.ka_id = "KA-169"
 
     def _run_logic(self, input_data: KA169Input) -> dict[str, Any]:
-        rates = []
+        rates: list[dict[str, Any]] = []
         for item in sorted(input_data.groups, key=lambda row: row.group_id):
             rates.append(
                 {

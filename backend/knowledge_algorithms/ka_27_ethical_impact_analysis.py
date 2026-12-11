@@ -56,7 +56,7 @@ class KA027EthicalImpactAnalysis(KnowledgeAlgorithm):
         self.ka_id = "KA-027"
 
     def _run_logic(self, input_data: KA027Input) -> dict[str, Any]:
-        findings = []
+        findings: list[dict[str, Any]] = []
         for item in sorted(input_data.risk_factors, key=lambda row: row.factor_id):
             findings.append(
                 {

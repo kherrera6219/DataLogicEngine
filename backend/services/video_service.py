@@ -92,7 +92,7 @@ class VideoService:
             logger.warning("Video frame extraction requested but OpenCV is not available")
             return []
 
-        frames_bytes = []
+        frames_bytes: list[bytes] = []
         
         # CV2 needs a file path, so we use a temp file
         with tempfile.NamedTemporaryFile(suffix=".mp4", delete=False) as tfile:

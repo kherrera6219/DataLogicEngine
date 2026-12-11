@@ -13,7 +13,8 @@ import logging
 import uuid
 from datetime import UTC
 
-from flask import Blueprint, current_app, g, jsonify, request
+from flask import Blueprint, g, jsonify, request
+from backend.utils.flask_app import current_flask_app
 from flask_login import current_user
 
 from backend.auth.api_decorators import api_login_required
@@ -193,7 +194,7 @@ def get_simulation(session_id):
         return error_response(f"Simulation {session_id} not found", 404)
     from backend.simulation.jobs import get_simulation_job_runner
 
-    runner = get_simulation_job_runner(current_app._get_current_object())
+    runner = get_simulation_job_runner(current_flask_app())
     runner.reconcile_artifacts(simulation)
     data = simulation.to_dict()
     live_state = runner.live_state(session_id)
@@ -275,7 +276,7 @@ def run_simulation_step(session_id):
     db.session.commit()
     from backend.simulation.jobs import get_simulation_job_runner
 
-    get_simulation_job_runner(current_app._get_current_object()).submit(session_id)
+    get_simulation_job_runner(current_flask_app()).submit(session_id)
     return success_response(simulation.to_dict(), "Simulation queued", 202)
 
 
@@ -322,7 +323,7 @@ def _control_simulation(session_id: str, action: str):
         return error_response(f"Simulation {session_id} not found", 404)
     from backend.simulation.jobs import get_simulation_job_runner
 
-    runner = get_simulation_job_runner(current_app._get_current_object())
+    runner = get_simulation_job_runner(current_flask_app())
     if action == "pause":
         if simulation.status not in {"queued", "running"}:
             return error_response("Simulation is not pausable", 409)

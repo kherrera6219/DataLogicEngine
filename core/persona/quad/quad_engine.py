@@ -26,7 +26,7 @@ async LLM-routing version (mode="quad"). The two coexist intentionally.
 
 import logging
 import uuid
-from typing import Optional, Dict
+from typing import Any, Optional, Dict
 
 from core.persona.quad.models import PersonaProfile, QueryState
 
@@ -54,7 +54,7 @@ class QuadPersona:
         self.persona_type = persona_type
         self.name = name
         self.description = description
-        self.specialties = []
+        self.specialties: list[Any] = []
     
     def process_query(self, query_state: QueryState) -> Dict:
         """

@@ -17,6 +17,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlparse
 
 from flask import Blueprint, current_app, jsonify, request
+from backend.utils.flask_app import current_flask_app
 from backend.auth.api_decorators import api_session_login_required
 from backend.runtime import get_application_runtime
 from backend.security.desktop_ipc import require_desktop_ipc_capability
@@ -205,7 +206,7 @@ def _create_backup(
 
         runtime = get_application_runtime()
         target = target_dir or str(runtime.runtime_root / "backups")
-        return create_managed_backup(current_app._get_current_object(), runtime, target, recovery_secret)
+        return create_managed_backup(current_flask_app(), runtime, target, recovery_secret)
     root = _runtime_root()
     backup_root = Path(target_dir).expanduser().resolve() if target_dir else root / "backups"
     backup_root.mkdir(parents=True, exist_ok=True)

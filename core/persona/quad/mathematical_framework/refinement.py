@@ -39,7 +39,7 @@ class DeepRecursiveLearning:
         self.epsilon = epsilon
         self.lambda_param = lambda_param
         self.theta_d = theta_d
-        self.iteration_history = []
+        self.iteration_history: list[Any] = []
 
     def recursive_processing(
         self, x: np.ndarray, d: int, refinement_fn: Optional[callable] = None

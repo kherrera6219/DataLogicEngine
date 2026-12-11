@@ -84,7 +84,7 @@ class PolicyEvaluator:
         """Evaluate all policies against request."""
         context = context or {}
         
-        result = {
+        result: dict[str, Any] = {
             'allowed': True,
             'policies_evaluated': [],
             'actions_triggered': [],

@@ -551,7 +551,7 @@ class BranchManager:
                     }
             
             # Breadth-first search for paths
-            paths = []
+            paths: list[Any] = []
             visited = set([source_uid])
             queue = [[(source_uid, None, None)]]  # (node_uid, edge_from_parent, parent_uid)
             

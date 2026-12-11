@@ -92,7 +92,7 @@ class QuadPersonaMathematicalSystem:
         )
         self.integration = IntegrationFunction(self.weight_functions)
 
-        self.processing_history = []
+        self.processing_history: list[Any] = []
 
     def process_full(
         self,

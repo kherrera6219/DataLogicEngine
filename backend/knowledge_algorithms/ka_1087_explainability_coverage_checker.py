@@ -92,7 +92,7 @@ class KA1087ExplainabilityCoverageChecker(KnowledgeAlgorithm):
         self.ka_id = "KA-1087"
 
     def _run_logic(self, input_data: KA1087Input) -> dict[str, Any]:
-        results = []
+        results: list[dict[str, Any]] = []
         for step in input_data.critical_steps:
             segments = [
                 item

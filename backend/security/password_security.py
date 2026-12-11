@@ -10,7 +10,7 @@ Provides enhanced password security features including:
 
 import hashlib
 from datetime import datetime, timedelta, UTC
-from typing import List, Tuple, Optional
+from typing import Any, List, Tuple, Optional
 import logging
 
 from core.security.egress_guard import (
@@ -103,7 +103,7 @@ class PasswordSecurity:
 
             # Query the API with the prefix
             url = f"https://api.pwnedpasswords.com/range/{prefix}"
-            response = breach_http.get(url, timeout=timeout)
+            response: Any = breach_http.get(url, timeout=timeout)
 
             if response.status_code == 200:
                 # Parse the response

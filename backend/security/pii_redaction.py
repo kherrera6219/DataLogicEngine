@@ -25,7 +25,7 @@ class PIIRedactor:
             'ip_address': r'\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b',
         }
         
-        self.redaction_map = {}  # Store original -> redacted mapping
+        self.redaction_map: dict[str, str] = {}  # Store original -> redacted mapping
         self.max_text_length = max_text_length
         self.redaction_count = 0
         logger.info(f"PIIRedactor initialized (max text length: {max_text_length})")

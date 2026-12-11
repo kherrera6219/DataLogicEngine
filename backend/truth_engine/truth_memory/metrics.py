@@ -163,7 +163,7 @@ class MetricsTracker:
 
     def get_tier_breakdown(self, metric_name: str) -> Dict[str, Dict[str, float]]:
         """Get metric breakdown by tier."""
-        tier_data = defaultdict(lambda: {'sum': 0, 'count': 0})
+        tier_data: defaultdict[str, dict[str, float]] = defaultdict(lambda: {'sum': 0, 'count': 0})
         
         for record in self.in_memory_metrics.get(metric_name, []):
             tier = record.get('tier', 'unknown')

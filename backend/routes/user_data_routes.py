@@ -9,7 +9,8 @@ import json
 from datetime import datetime, UTC
 from typing import Tuple, Dict, Any
 
-from flask import Blueprint, Response, current_app, request
+from flask import Blueprint, Response, request
+from backend.utils.flask_app import current_flask_app
 from sqlalchemy.exc import SQLAlchemyError
 import logging
 
@@ -162,7 +163,7 @@ def delete_user_profile() -> Tuple[Response, int]:
         from backend.storage.user_deletion import run_user_deletion
 
         tombstone = run_user_deletion(
-            current_app._get_current_object(),
+            current_flask_app(),
             DeletionSubject(
                 "user",
                 str(user_id),

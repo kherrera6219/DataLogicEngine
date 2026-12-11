@@ -37,8 +37,8 @@ class TruthCache:
         """Initialize cache with backend."""
         self.backend = backend
         self.max_size = max_size or self.MAX_SIZE
-        self.cache = OrderedDict()
-        self.ttls = {}
+        self.cache: OrderedDict[str, Any] = OrderedDict()
+        self.ttls: dict[str, Any] = {}
         self.hits = 0
         self.misses = 0
         self.redis_client = redis_client

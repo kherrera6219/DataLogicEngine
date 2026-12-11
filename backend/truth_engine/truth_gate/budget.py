@@ -36,7 +36,7 @@ class BudgetManager:
         """Initialize budget manager."""
         self.db_session = db_session
         self.default_budget = default_budget
-        self.in_memory_budgets = {}
+        self.in_memory_budgets: dict[str, Any] = {}
         logger.info("BudgetManager initialized")
 
     def get_budget(self, tenant_id: str) -> Dict[str, Any]:

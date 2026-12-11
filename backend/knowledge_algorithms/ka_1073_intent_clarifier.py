@@ -68,7 +68,7 @@ class KA1073IntentClarifier(KnowledgeAlgorithm):
 
     def _run_logic(self, input_data: KA1073Input) -> dict[str, Any]:
         utterance_tokens = normalized_tokens(input_data.utterance)
-        ranked = []
+        ranked: list[dict[str, Any]] = []
         for candidate in input_data.candidate_intents:
             candidate_tokens = normalized_tokens(
                 " ".join([candidate.description, *candidate.keywords])
@@ -98,7 +98,7 @@ class KA1073IntentClarifier(KnowledgeAlgorithm):
             if slot not in input_data.provided_slots
         )
         resolved = distinct and not missing_slots
-        questions = []
+        questions: list[dict[str, Any]] = []
         if not distinct:
             questions.append(
                 {

@@ -205,9 +205,9 @@ class NetworkState:
             return types
 
         try:
-            from flask import current_app as _cur_app
+            from backend.utils.flask_app import current_flask_app
             try:
-                app = _cur_app._get_current_object()
+                app = current_flask_app()
             except RuntimeError:
                 app = None
             if app is not None:
@@ -301,9 +301,9 @@ class LLMGateway:
             return False
 
         try:
-            from flask import current_app as _cur_app
+            from backend.utils.flask_app import current_flask_app
             try:
-                app = _cur_app._get_current_object()
+                app = current_flask_app()
             except RuntimeError:
                 app = None
             if app is not None:
@@ -771,10 +771,10 @@ class LLMGateway:
                 return None
 
         try:
-            from flask import current_app as _current_app
+            from backend.utils.flask_app import current_flask_app
 
             try:
-                app = _current_app._get_current_object()
+                app = current_flask_app()
             except RuntimeError:
                 app = None
 

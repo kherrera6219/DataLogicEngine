@@ -46,9 +46,9 @@ class TruthLinkBus:
     def __init__(self, db_session=None, redis_client=None, enable_redis_streams: bool | None = None):
         """Initialize event bus."""
         self.db_session = db_session
-        self.subscribers = defaultdict(list)
-        self.message_queue = []
-        self.dead_letter_queue = []
+        self.subscribers: defaultdict[str, list[Any]] = defaultdict(list)
+        self.message_queue: list[Any] = []
+        self.dead_letter_queue: list[Any] = []
         self.processed_count = 0
         self.failed_count = 0
         self.redis_client = (

@@ -61,7 +61,7 @@ class KA1077KnowledgeImportanceScorer(KnowledgeAlgorithm):
         self.ka_id = "KA-1077"
 
     def _run_logic(self, input_data: KA1077Input) -> dict[str, Any]:
-        scores = []
+        scores: list[dict[str, Any]] = []
         for item in input_data.candidates:
             reuse = min(item.reuse_count / 100, 1)
             dependencies = min(item.dependent_count / 20, 1)

@@ -113,7 +113,7 @@ class MultiAgentSimulationEngine:
     def __init__(self, llm_gateway=None, max_concurrent_simulations: int = 100):
         self.logger = logging.getLogger(__name__)
         self.llm_gateway = llm_gateway
-        self.active_simulations = {}
+        self.active_simulations: dict[str, Any] = {}
         self.max_concurrent_simulations = max_concurrent_simulations
         self.simulation_count = 0
         self.logger.info(

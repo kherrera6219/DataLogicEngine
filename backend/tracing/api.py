@@ -4,6 +4,7 @@ Tracing API Endpoints
 REST API for accessing trace data with RBAC-aware filtering.
 """
 
+from typing import Any
 import json
 import logging
 import re
@@ -379,7 +380,7 @@ def _serialize_layer_progress(run: TraceRun) -> dict:
 
 
 def _idle_progress_payload(error: str | None = None) -> dict:
-    payload = {
+    payload: dict[str, Any] = {
         "active_run_id": None,
         "status": "idle",
         "current_layer": None,

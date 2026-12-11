@@ -159,7 +159,7 @@ class DataRetentionService:
             return {"status": "skipped", "reason": "Policy disabled"}
 
         cutoff = self.get_cutoff_date(RetentionCategory.SESSIONS)
-        result = {
+        result: dict[str, Any] = {
             "category": "sessions",
             "cutoff_date": cutoff.isoformat(),
             "dry_run": dry_run,
@@ -280,7 +280,7 @@ class DataRetentionService:
         """
         logger.info(f"Starting retention cleanup (dry_run={dry_run})")
 
-        results = {
+        results: dict[str, Any] = {
             "started_at": datetime.now(UTC).isoformat(),
             "dry_run": dry_run,
             "cleanups": [],

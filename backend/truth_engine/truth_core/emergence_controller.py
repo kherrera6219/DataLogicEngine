@@ -127,7 +127,7 @@ class EmergenceDetectionController:
         Final release authority gate (Lane A + Lane B triggers).
         """
         start_time = time.time()
-        kas_invoked = []
+        kas_invoked: list[Any] = []
 
         if input_data is None:
             return self._create_failure_result(None, "Input data is None", 0.0)
@@ -585,7 +585,7 @@ class EmergenceDetectionController:
         kas_invoked: list[str],
     ) -> tuple[L10Decision, str | None, list[ContainmentAction]]:
         """Decision tree mapping signals to containment actions."""
-        actions = []
+        actions: list[Any] = []
         final_answer = input_data.l9_result.get("epistemic_report", {}).get(
             "current_output", ""
         )

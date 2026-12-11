@@ -66,7 +66,7 @@ class KA1086KnowledgeUsageAnalytics(KnowledgeAlgorithm):
         grouped: dict[str, list[UsageEvent]] = defaultdict(list)
         for event in input_data.events:
             grouped[event.knowledge_id].append(event)
-        analytics = []
+        analytics: list[dict[str, Any]] = []
         for knowledge_id in sorted(grouped):
             events = grouped[knowledge_id]
             action_counts = {

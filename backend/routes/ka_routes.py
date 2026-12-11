@@ -12,6 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 
 from flask import Blueprint, current_app, g, jsonify, request
+from backend.utils.flask_app import current_flask_app
 
 from backend.auth.api_decorators import api_login_required, get_authenticated_principal
 from backend.knowledge_algorithms.contracts import (
@@ -619,7 +620,7 @@ def execute_product_run(run_id):
             confirmation_token=data.get("confirmation_token"),
         )
         get_ka_product_runner(
-            current_app._get_current_object()
+            current_flask_app()
         ).submit(str(run.id))
         response = jsonify({
             "success": True,
@@ -654,7 +655,7 @@ def cancel_product_run(run_id):
         }), 409
     from extensions import db
 
-    runner = get_ka_product_runner(current_app._get_current_object())
+    runner = get_ka_product_runner(current_flask_app())
     runner.cancel(run)
     if run.status in {"planned", "queued"}:
         run.status = "cancelled"

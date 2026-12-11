@@ -23,7 +23,7 @@ class DynamicWeightFunctions:
             "regulatory": 1.0,
             "compliance": 1.0,
         }
-        self.weight_history = []
+        self.weight_history: list[Any] = []
 
     def alpha(self, t: float, component_idx: int = 0) -> float:
         """Time-dependent weight for Knowledge Expert."""
@@ -172,7 +172,7 @@ class KnowledgeSpaceMapper:
         best_pillar = None
         best_score = -float("inf")
 
-        pillar_groups = {}
+        pillar_groups: dict[Any, Any] = {}
         for point, metadata in self.knowledge_points:
             pillar_id = int(point.pillar)
             if pillar_id not in pillar_groups:

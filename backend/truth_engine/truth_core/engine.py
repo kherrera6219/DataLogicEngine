@@ -465,7 +465,7 @@ class TruthCoreEngine:
         tenant = tenant_id or f"tenant_{user_id or 'default'}"
         input_embedding = serialize_embedding(query)
 
-        session = {
+        session: dict[str, Any] = {
             "session_id": session_id,
             "user_id": user_id,
             "tenant_id": tenant,
@@ -825,7 +825,7 @@ class TruthCoreEngine:
                 )
             except Exception as exc:
                 logger.debug("TruthCore query memory consolidation skipped: %s", exc)
-        personas_used = set()
+        personas_used: set[str] = set()
 
         for step in steps:
             layer = self._layer_for_step(step)

@@ -828,7 +828,7 @@ class AuditLogger:
         if not log_file:
             log_file = self.current_log_file
             
-        results = {
+        results: dict[str, Any] = {
             "log_file": log_file,
             "verified": True,
             "total_entries": 0,
@@ -929,7 +929,7 @@ class AuditLogger:
         if not replica_file:
             replica_file = self._immutable_log_file_path()
 
-        results = {
+        results: dict[str, Any] = {
             "replica_file": replica_file,
             "verified": True,
             "total_entries": 0,
@@ -1038,7 +1038,7 @@ class AuditLogger:
             return 0
             
         # Determine all possible fields from the events
-        fieldnames = set()
+        fieldnames: set[str] = set()
         for event in events:
             fieldnames.update(event.keys())
             if "details" in event and isinstance(event["details"], dict):

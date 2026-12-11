@@ -492,7 +492,7 @@ class CoordinateResolver:
         Returns:
             Dictionary with resolved context for all specified axes
         """
-        result = {
+        result: dict[str, Any] = {
             'node_id': coord.node_id,
             'coordinate_string': coord.to_coordinate_string(),
             'dimension_count': coord.get_dimension_count(),
@@ -669,7 +669,7 @@ class CrosswalkTraversal:
     def __init__(self, resolver: Optional[CoordinateResolver] = None):
         """Initialize the traversal system."""
         self.resolver = resolver or CoordinateResolver()
-        self.traversal_log = []
+        self.traversal_log: list[Any] = []
     
     def traverse_honeycomb(self, coord: UnifiedCoordinate, 
                            depth: int = 1) -> List[UnifiedCoordinate]:

@@ -319,7 +319,7 @@ class PersonaPod:
     def __init__(self, lane: str, specialists: list[dict[str, Any]]):
         self.lane = lane
         self.specialists = specialists
-        self.results = []
+        self.results: list[Any] = []
 
     async def execute(self, query: str, context: dict[str, Any], engine_instance: Any):
         """Executes reasoning for all specialists in the pod in parallel."""

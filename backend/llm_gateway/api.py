@@ -10,13 +10,14 @@ import asyncio
 from datetime import datetime, timedelta, UTC
 from functools import wraps
 from flask import Blueprint, request, jsonify, Response, stream_with_context, g, current_app
+from backend.utils.flask_app import current_flask_app
 from flask_login import current_user
 import hashlib
 import json
 import logging
 import os
 import uuid
-from typing import Optional
+from typing import Any, Optional
 
 from models import (
     LLMProvider,
@@ -248,7 +249,7 @@ def _trace_summary_for_response(response) -> Optional[dict]:
     if not isinstance(trace, list) or not trace:
         return None
 
-    steps = []
+    steps: list[Any] = []
     for index, item in enumerate(trace):
         if not isinstance(item, dict):
             continue
@@ -1547,7 +1548,7 @@ def create_gateway_run():
     )
     db.session.add(job)
     db.session.commit()
-    get_gateway_job_runner(current_app._get_current_object()).submit(str(job.id))
+    get_gateway_job_runner(current_flask_app()).submit(str(job.id))
     response = jsonify(_gateway_job_envelope(job))
     response.headers['Location'] = f'/api/v1/gateway/runs/{job.id}'
     response.headers['Retry-After'] = '1'
@@ -1655,7 +1656,7 @@ def cancel_gateway_run(job_id: str):
             'code': 'GATEWAY_JOB_TERMINAL',
             'job': _gateway_job_envelope(job),
         }), 409
-    runner = get_gateway_job_runner(current_app._get_current_object())
+    runner = get_gateway_job_runner(current_flask_app())
     runner.cancel(job)
     if job.status == 'queued':
         job.status = 'cancelled'
@@ -1676,7 +1677,7 @@ def get_gateway_trace(run_id: str):
         return jsonify({'error': 'Gateway trace not found'}), 404
 
     api_key = getattr(g, 'api_key', None)
-    scopes = frozenset()
+    scopes: frozenset[str] = frozenset()
     if api_key:
         scopes = normalize_client_scopes(api_key.permissions or {})
         if not scope_allows(scopes, 'trace:read'):

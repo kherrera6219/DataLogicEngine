@@ -37,7 +37,7 @@ class PersonaProfile:
         self.updated_at = datetime.now(UTC)
         
         # The 7 core components of each persona
-        self.components = {
+        self.components: dict[str, Any] = {
             "job_role": {},
             "education": {},
             "certifications": {},
@@ -48,14 +48,14 @@ class PersonaProfile:
         }
         
         # Additional metadata specific to this persona
-        self.metadata = {}
+        self.metadata: dict[str, Any] = {}
         
         # Axis-specific attributes
         if axis_number == 10:  # Regulatory Expert (Octopus Node)
-            self.octopus_connections = []  # Connections to different regulatory frameworks
+            self.octopus_connections: list[Any] = []  # Connections to different regulatory frameworks
         
         if axis_number == 11:  # Compliance Expert (Spiderweb Node)
-            self.spiderweb_connections = []  # Cross-standard compliance connections
+            self.spiderweb_connections: list[Any] = []  # Cross-standard compliance connections
     
     def set_component(self, component_type: str, data: Dict[str, Any]) -> bool:
         """Set data for a specific component of the persona."""
@@ -140,8 +140,8 @@ class QueryState:
         self.query_id = query_id
         self.query_text = query_text
         self.context = context or {}
-        self.persona_results = {}
-        self.refinement_history = []
+        self.persona_results: dict[str, Any] = {}
+        self.refinement_history: list[Any] = []
         self.confidence = 0.0
         self.final_result = None
     

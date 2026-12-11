@@ -89,7 +89,7 @@ class SubsystemDetector:
         """Detect subsystems in query and return matching profiles by pod type."""
         query_lower = query.lower()
 
-        detected = {
+        detected: dict[str, Any] = {
             "knowledge": [],
             "sector": [],
             "regulatory": [],

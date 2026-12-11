@@ -45,7 +45,7 @@ class KA019KnowledgeSynthesis(KnowledgeAlgorithm):
         dependencies = input_data.dependency_results
         self.log_execution_step("Synthesizing Results", {"findingsCount": len(findings)})
         
-        unified_state = {cat: [] for cat in self.config.get("categories", ["FACT", "ASSUMPTION"])}
+        unified_state: dict[str, list[Any]] = {cat: [] for cat in self.config.get("categories", ["FACT", "ASSUMPTION"])}
         for index, f in enumerate(findings):
             cat = f.get("category", "FACT").upper()
             if cat in unified_state:

@@ -786,7 +786,7 @@ class LegacyComplianceManager:
             if include_controls:
                 # Get edges connecting to controls
                 control_edges = self.db_manager.get_outgoing_edges(standard_uid, ['has_control'])
-                controls = []
+                controls: list[dict[str, Any]] = []
                 
                 for edge in control_edges:
                     control = self.db_manager.get_node(edge['target_id'])
@@ -803,7 +803,7 @@ class LegacyComplianceManager:
             if include_assessments:
                 # Get edges connecting to assessments
                 assessment_edges = self.db_manager.get_outgoing_edges(standard_uid, ['has_assessment'])
-                assessments = []
+                assessments: list[dict[str, Any]] = []
                 
                 for edge in assessment_edges:
                     assessment = self.db_manager.get_node(edge['target_id'])
@@ -817,7 +817,7 @@ class LegacyComplianceManager:
                 result['assessment_count'] = len(assessments)
             
             # Get related regulatory frameworks
-            related_frameworks = []
+            related_frameworks: list[dict[str, Any]] = []
             
             # Check for incoming edges from regulatory frameworks
             incoming_edges = self.db_manager.get_incoming_edges(standard_uid, ['implemented_by_standard'])
@@ -882,12 +882,12 @@ class LegacyComplianceManager:
                 'equivalent_to', 'similar_to', 'subset_of', 'superset_of'
             ]
             
-            equivalent_controls = []
+            equivalent_controls: list[dict[str, Any]] = []
             visited = set([control_uid])
             current_level = [{'node_uid': control_uid, 'distance': 0, 'path': []}]
             
             for distance in range(1, max_distance + 1):
-                next_level = []
+                next_level: list[dict[str, Any]] = []
                 
                 for item in current_level:
                     node_uid = item['node_uid']
@@ -1465,7 +1465,7 @@ class ComplianceManager:
             sector_uid = sector_node.get('uid')
             
             # Find compliance standards
-            compliance_standards = []
+            compliance_standards: list[dict[str, Any]] = []
             
             # Method 1: Direct connections from sector to compliance
             direct_edges = self.db_manager.get_outgoing_edges(sector_uid, ['applies_to_sector', 'complies_with'])
@@ -1516,7 +1516,7 @@ class ComplianceManager:
             # This would be a more advanced implementation leveraging the classification codes
             
             # Remove duplicates (same standard might appear multiple times via different paths)
-            unique_standards = {}
+            unique_standards: dict[str, Any] = {}
             for cs in compliance_standards:
                 standard_uid = cs['standard'].get('uid')
                 if standard_uid not in unique_standards or cs['confidence'] > unique_standards[standard_uid]['confidence']:

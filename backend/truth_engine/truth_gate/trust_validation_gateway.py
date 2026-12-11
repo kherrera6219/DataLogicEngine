@@ -173,7 +173,7 @@ class TrustValidationGateway:
             L8GateResult with gate decision and audit artifacts
         """
         start_time = time.perf_counter()
-        kas_invoked = []
+        kas_invoked: list[Any] = []
 
         try:
             # Determine threshold based on risk domain
@@ -700,7 +700,7 @@ class TrustValidationGateway:
 
     def _run_self_critique(self, input_data: L8Input, kas_invoked: list[str]) -> list[str]:
         """Attack the solution for flaws."""
-        warnings = []
+        warnings: list[Any] = []
 
         # KA-008: Self-Critique & Reflection
         if self.ka_controller:
