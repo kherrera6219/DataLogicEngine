@@ -27,7 +27,7 @@ _W_KA = 0.30
 _W_PERSONA = 0.20
 _W_GATE = 0.15
 
-_GATE_SCORES = {
+_GATE_SCORES: dict[str | None, float] = {
     "allow": 1.0,
     "escalate": 0.6,
     "hitl": 0.4,
@@ -144,4 +144,4 @@ class ConfidenceCalculator:
     def _gate_factor(gate_decision: Optional[str]) -> float:
         """TruthGate outcome mapped to a confidence multiplier."""
         key = (gate_decision or "").lower().strip() or None
-        return _GATE_SCORES.get(key, _GATE_SCORES.get(None))
+        return _GATE_SCORES.get(key, _GATE_SCORES[None])

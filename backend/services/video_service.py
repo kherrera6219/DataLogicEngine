@@ -139,7 +139,7 @@ class VideoService:
         logger.info(f"Analyzing {len(frames_bytes)} frames with Vision LLM via Gateway...")
         
         # Format content for Vision API (OpenAI style)
-        content = [
+        content: list[dict[str, Any]] = [
             {"type": "text", "text": "Analyze these sequence of frames from a video. Describe the key actions, objects, and any text visible. Focus on compliance and security risks if any."}
         ]
         
@@ -153,11 +153,12 @@ class VideoService:
             })
 
         from backend.governed_execution import GovernedRequest
+        from backend.governed_execution.contracts import GovernedMode
         from backend.llm_gateway.model_defaults import OPENAI_LATEST_MODEL
         request = GovernedRequest(
             messages=[{"role": "user", "content": content}],
             model=OPENAI_LATEST_MODEL,  # current OpenAI model (gpt-6-sol; multimodal/vision-capable)
-            mode="standard",
+            mode=GovernedMode.STANDARD,
             metadata={"task": "video_analysis", "priority": "high"},
             source="video_analysis",
             principal_kind="desktop",

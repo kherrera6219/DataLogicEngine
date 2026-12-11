@@ -191,7 +191,7 @@ class KA043CausalInference(KnowledgeAlgorithm):
 
     @staticmethod
     def _explain(signals: Dict[str, float]) -> str:
-        strongest = max(signals, key=signals.get)
+        strongest = max(signals, key=lambda name: signals[name])
         labels = {
             "explicit_score": "provided statistical score",
             "temporal_precedence": "temporal precedence",

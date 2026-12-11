@@ -160,7 +160,7 @@ class QuadPersonaMathematicalSystem:
         self,
         query: str,
         context: Dict[str, Any],
-        t: float,
+        t: Optional[float],
         relevant_points: List,
     ) -> Dict[str, str]:
         """Process query through each persona function."""

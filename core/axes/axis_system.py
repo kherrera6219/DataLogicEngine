@@ -231,8 +231,8 @@ class AxisSystem:
 
         try:
             # Process each axis in the query context
-            for axis_num, axis_data in query_context.items():
-                axis_num = int(axis_num) if isinstance(axis_num, str) and axis_num.isdigit() else axis_num
+            for raw_axis_num, axis_data in query_context.items():
+                axis_num = int(raw_axis_num) if isinstance(raw_axis_num, str) and raw_axis_num.isdigit() else raw_axis_num
 
                 if isinstance(axis_num, int) and 1 <= axis_num <= self.TOTAL_AXES:
                     # If we have a manager for this axis, use it to resolve

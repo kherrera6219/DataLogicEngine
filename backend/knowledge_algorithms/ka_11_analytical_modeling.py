@@ -8,7 +8,7 @@ import json
 import os
 import statistics
 from collections import Counter
-from typing import Dict, Any, List
+from typing import Dict, Any, List, Optional
 from core.knowledge_algorithm.ka_base import KnowledgeAlgorithm
 
 from pydantic import BaseModel, Field
@@ -20,7 +20,7 @@ class KA011Input(BaseModel):
     data: List[Any] = Field(
         default_factory=list, description="The data points to model"
     )
-    model_type: str = Field(
+    model_type: Optional[str] = Field(
         None, description="The type of modeling to perform (e.g., statistical)"
     )
 

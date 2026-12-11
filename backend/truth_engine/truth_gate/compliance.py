@@ -98,7 +98,7 @@ class ComplianceEnforcer:
         
         return result
 
-    def _enforce_article_53(self, request: Dict[str, Any], session_id: str) -> Dict[str, Any]:
+    def _enforce_article_53(self, request: Dict[str, Any], session_id: Optional[str]) -> Dict[str, Any]:
         """
         Enforce Article 53: Decision logging.
         
@@ -180,7 +180,7 @@ class ComplianceEnforcer:
             'retention_years': self.retention_years
         }
 
-    def _enforce_article_13(self, request: Dict[str, Any], session_id: str) -> Dict[str, Any]:
+    def _enforce_article_13(self, request: Dict[str, Any], session_id: Optional[str]) -> Dict[str, Any]:
         """
         Enforce Article 13: User explainability.
         

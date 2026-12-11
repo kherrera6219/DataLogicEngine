@@ -211,7 +211,7 @@ class GovernedTenLayerStages:
         )
 
     def l2(self, context: GovernedContext) -> LayerExecution:
-        evidence_ids = [item.evidence_id for item in context.evidence]
+        evidence_ids = [item.bind_to_trace(context.trace_id) for item in context.evidence]
         context.reasoning.evidence_ids = evidence_ids
         return LayerExecution(
             ok=True,
@@ -970,10 +970,13 @@ class GovernedTenLayerStages:
         max_iterations: int,
         requires_evidence: bool,
     ) -> tuple[LayerExecution, ConvergenceDecision]:
+        confidence_measurement = context.confidence_measurement
+        if confidence_measurement is None:
+            raise RuntimeError("L9 convergence requires the L8 confidence measurement")
         convergence = decide_convergence(
             context.claims,
             context.validators,
-            context.confidence_measurement,
+            confidence_measurement,
             mode=context.request.mode,
             tier=tier,
             iteration=iteration,

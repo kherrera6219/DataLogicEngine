@@ -7,7 +7,7 @@ Implements GDPR Article 17 (Right to Erasure) and Article 20 (Data Portability).
 
 import json
 from datetime import datetime, UTC
-from typing import Tuple, Dict, Any
+from typing import Tuple, Dict, Any, Union
 
 from flask import Blueprint, Response, request
 from backend.utils.flask_app import current_flask_app
@@ -29,7 +29,7 @@ user_data_bp = Blueprint('user_data', __name__, url_prefix='/api/v1/user/data')
 @user_data_bp.route('/export', methods=['GET'])
 @api_session_login_required
 @limiter.limit("5 per hour")  # Rate limit exports to prevent abuse
-def export_user_data() -> Tuple[Response, int]:
+def export_user_data() -> Union[Response, Tuple[Response, int]]:
     """
     Export all data associated with the current user in JSON format.
 

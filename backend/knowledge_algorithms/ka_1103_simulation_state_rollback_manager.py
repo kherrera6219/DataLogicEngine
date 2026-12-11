@@ -85,7 +85,7 @@ class KA1103SimulationStateRollbackManager(KnowledgeAlgorithm):
     def _run_logic(self, input_data: KA1103Input) -> dict[str, Any]:
         checkpoints = {item.checkpoint_id: item for item in input_data.checkpoints}
         path = []
-        cursor = input_data.current_checkpoint_id
+        cursor: str | None = input_data.current_checkpoint_id
         seen = set()
         while cursor and cursor not in seen:
             seen.add(cursor)

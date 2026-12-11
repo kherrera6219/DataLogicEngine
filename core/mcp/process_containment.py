@@ -10,6 +10,7 @@ import json
 import os
 from pathlib import Path
 import re
+from collections.abc import Sequence
 from typing import Any
 import uuid
 
@@ -426,9 +427,10 @@ def _inspect_connector_handle(
                 ace = ctypes.c_void_p()
                 if not advapi.GetAce(acl, index, ctypes.byref(ace)):
                     raise ctypes.WinError(ctypes.get_last_error())
+                ace_address = _require_pointer(ace)
                 if ctypes.c_ubyte.from_address(
-                    ace.value
-                ).value == 0 and advapi.EqualSid(sid, ace.value + 8):
+                    ace_address
+                ).value == 0 and advapi.EqualSid(sid, ace_address + 8):
                     found = True
                     break
         return (
@@ -711,7 +713,7 @@ def _create_appcontainer_profile(name: str) -> str:
     try:
         if not advapi.ConvertSidToStringSidW(sid, ctypes.byref(sid_text)):
             raise ctypes.WinError(ctypes.get_last_error())
-        value = ctypes.wstring_at(sid_text.value)
+        value = ctypes.wstring_at(_require_pointer(sid_text))
         if not _APP_CONTAINER_SID.fullmatch(value):
             raise ConnectorIsolationError("Unexpected connector identity")
         return value
@@ -763,12 +765,20 @@ def _profile_sid(name: str) -> str:
     try:
         if not advapi.ConvertSidToStringSidW(sid, ctypes.byref(sid_text)):
             raise ctypes.WinError(ctypes.get_last_error())
-        return ctypes.wstring_at(sid_text.value)
+        return ctypes.wstring_at(_require_pointer(sid_text))
     finally:
         if sid_text.value:
             kernel.LocalFree(sid_text)
         if sid.value:
             advapi.FreeSid(sid)
+
+
+def _require_pointer(pointer: ctypes.c_void_p) -> int:
+    """Return the address a successful Windows call wrote, refusing NULL."""
+    address = pointer.value
+    if not address:
+        raise ConnectorIsolationError("Windows returned a null pointer")
+    return address
 
 
 def _appcontainer_folder(sid: str) -> Path:
@@ -789,7 +799,7 @@ def _appcontainer_folder(sid: str) -> Path:
             f"Cannot locate connector profile: {result & 0xFFFFFFFF:#x}"
         )
     try:
-        return Path(ctypes.wstring_at(result_path.value))
+        return Path(ctypes.wstring_at(_require_pointer(result_path)))
     finally:
         if result_path.value:
             ole.CoTaskMemFree(result_path)
@@ -937,7 +947,7 @@ class ConnectorAccessLease:
 
     @classmethod
     def create(
-        cls, directory: Path, paths: list[ConnectorPathGrant | tuple[Path, bool]]
+        cls, directory: Path, paths: Sequence[ConnectorPathGrant | tuple[Path, bool]]
     ) -> ConnectorAccessLease:
         if os.name != "nt":
             raise ConnectorIsolationError("Windows connector isolation is required")

@@ -129,8 +129,7 @@ class KA040HypothesisGeneration(KnowledgeAlgorithm):
             if isinstance(value, (int, float, str, bool)):
                 variables.append(str(key))
         variables.extend(sorted(cls._tokens(observation))[:5])
-        seen = set()
-        return [item for item in variables if not (item in seen or seen.add(item))]
+        return list(dict.fromkeys(variables))
 
     @staticmethod
     def _tokens(text: str) -> set[str]:

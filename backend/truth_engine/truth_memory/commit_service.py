@@ -12,7 +12,7 @@ import hashlib
 import asyncio
 import json
 import logging
-from typing import Optional
+from typing import Any, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -214,7 +214,7 @@ class TruthMemoryCommitService:
         object_ref: Optional[dict] = None,
         merkle_root: Optional[str] = None,
         anchor: Optional[dict] = None,
-    ) -> str:
+    ) -> dict[str, Any]:
         from backend.truth_engine.truth_memory.audit import TruthAuditRecorder
 
         audit = TruthAuditRecorder(db_session=db_session)

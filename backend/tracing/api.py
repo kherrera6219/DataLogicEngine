@@ -10,6 +10,7 @@ import logging
 import re
 import uuid
 from collections import Counter
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 
 from flask import Blueprint, Response, abort, jsonify, request
@@ -172,7 +173,7 @@ def _trace_refinement(run: TraceRun) -> dict:
     }
 
 
-def _measurement_summary(values: list[float | int]) -> dict:
+def _measurement_summary(values: Sequence[float]) -> dict:
     if not values:
         return {"average": None, "measured_runs": 0, "status": "not_measured"}
     return {

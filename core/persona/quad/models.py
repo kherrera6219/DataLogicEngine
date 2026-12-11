@@ -143,7 +143,7 @@ class QueryState:
         self.persona_results: dict[str, Any] = {}
         self.refinement_history: list[Any] = []
         self.confidence = 0.0
-        self.final_result = None
+        self.final_result: Optional[Dict] = None
     
     def add_persona_result(self, persona_id: str, result: Dict):
         """Add a result from a persona."""

@@ -7,7 +7,7 @@ Provides consistent pagination handling across all list endpoints.
 from typing import Any, Dict, Optional, TypeVar
 from flask import request
 from flask_sqlalchemy.pagination import Pagination
-from sqlalchemy.orm import Query
+from flask_sqlalchemy.query import Query
 
 from backend.config.settings import settings
 

@@ -32,7 +32,7 @@ class LLMProvider(ABC):
     ) -> LLMResponse: ...
 
     @abstractmethod
-    async def stream(
+    def stream(
         self,
         *,
         messages: list[dict[str, Any]],

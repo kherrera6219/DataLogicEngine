@@ -88,7 +88,7 @@ class KA1085AnomalyDetectionEngine(KnowledgeAlgorithm):
             input_data.observations,
             key=lambda item: item.observation_id,
         ):
-            deviations = [
+            deviations: list[dict[str, Any]] = [
                 {
                     "feature": feature,
                     "value": value,

@@ -754,6 +754,8 @@ class KAProductRunRunner:
                 interval = max(5, self._coordination_lease_seconds // 3)
                 while not lease_stop.wait(interval):
                     try:
+                        if self._coordinator is None:
+                            raise GatewayJobCoordinatorUnavailable("KA product run coordinator is unavailable")
                         renewed = self._coordinator.renew(
                             run_id,
                             worker_id=worker_id,

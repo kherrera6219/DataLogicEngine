@@ -40,8 +40,11 @@ class FederatedSyncEngine:
             # 2. Create ZKP Stub (In reality, this would use a library like Circom/ZoKrates)
             zkp_proof = f"zkp_proof_{uuid.uuid4().hex[:8]}"
             
+            claim_id = claim_node.get('uid')
+            if not isinstance(claim_id, str):
+                raise ValueError("claim uid must be a string")
             claim = FederatedClaim(
-                claim_id=claim_node.get('uid'),
+                claim_id=claim_id,
                 source_tenant=claim_node.get('tenant_id', 'unknown'),
                 content_hash=str(hash(str(claim_node.get('description')))), 
                 evidence_zkp=zkp_proof,

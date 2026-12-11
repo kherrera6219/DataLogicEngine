@@ -26,7 +26,7 @@ class PriorityQueueManager:
     - P5: HITL (SLA 30s)
     """
     
-    PRIORITY_CONFIG = {
+    PRIORITY_CONFIG: Dict[str, Dict[str, Any]] = {
         'p0': {'name': 'Trivial', 'sla_ms': 1000, 'max_queue': 1000},
         'p1': {'name': 'Moderate', 'sla_ms': 3000, 'max_queue': 500},
         'p2': {'name': 'High-Stakes', 'sla_ms': 10000, 'max_queue': 200},

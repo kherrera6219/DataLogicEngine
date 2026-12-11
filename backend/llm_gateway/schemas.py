@@ -130,21 +130,24 @@ class OpenAIChatCompletionRequest(BaseModel):
             raise ValueError("Use only one output-token limit field")
         return self
 
+APIKeyScope = Literal[
+    "chat",
+    "stream",
+    "run:create",
+    "run:read",
+    "run:cancel",
+    "trace:read",
+    "evidence:read",
+    "models:read",
+    "routing:override",
+]
+
+
 class APIKeyCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: str = Field(..., min_length=1, max_length=100)
-    scopes: List[Literal[
-        "chat",
-        "stream",
-        "run:create",
-        "run:read",
-        "run:cancel",
-        "trace:read",
-        "evidence:read",
-        "models:read",
-        "routing:override",
-    ]] = Field(default_factory=lambda: ["chat"])
+    scopes: List[APIKeyScope] = Field(default_factory=lambda: list[APIKeyScope](["chat"]))
     allowed_providers: Optional[List[str]] = None
     allowed_models: Optional[List[str]] = None
     expires_in_days: Optional[int] = Field(None, ge=1)

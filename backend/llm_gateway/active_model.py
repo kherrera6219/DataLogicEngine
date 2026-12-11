@@ -179,6 +179,7 @@ def generate_with_active_model(
     try:
         from backend.llm_gateway.providers import GoogleProvider, OpenAIProvider
 
+        provider: GoogleProvider | OpenAIProvider
         if provider_type == "google":
             provider = GoogleProvider(api_key=api_key, base_url=endpoint)
         else:

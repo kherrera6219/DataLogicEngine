@@ -64,7 +64,10 @@ class PodOrchestrator:
             return state
 
         try:
-            pods = self._spawn_pods(scaling_decision.expansion_plan, context)
+            expansion_plan = scaling_decision.expansion_plan
+            if expansion_plan is None:
+                raise ValueError("scaling decision requested expansion without an expansion plan")
+            pods = self._spawn_pods(expansion_plan, context)
             for pod in pods:
                 state.add_pod(pod)
 
@@ -207,7 +210,7 @@ class PodOrchestrator:
 
         return min(0.99, max(0.5, base_confidence + variation))
 
-    def _calculate_base_confidence(self, base_results: Dict[str, Dict[str, Any]]) -> float:
+    def _calculate_base_confidence(self, base_results: Optional[Dict[str, Dict[str, Any]]]) -> float:
         """Calculate confidence from base quad results."""
         if not base_results:
             return 0.5

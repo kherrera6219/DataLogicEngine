@@ -46,13 +46,16 @@ def _bounded_binary_document_worker(
     try:
         file_path = Path(path)
         if mime_type == "application/pdf":
+            pdf_reader_cls: Any
             try:
                 from pypdf import PdfReader
-            except ImportError:
-                import PyPDF2  # type: ignore
 
-                PdfReader = PyPDF2.PdfReader
-            reader = PdfReader(str(file_path))
+                pdf_reader_cls = PdfReader
+            except ImportError:
+                import PyPDF2
+
+                pdf_reader_cls = PyPDF2.PdfReader
+            reader = pdf_reader_cls(str(file_path))
             if reader.is_encrypted:
                 output.put(("error", "encrypted_document_not_allowed"))
                 return

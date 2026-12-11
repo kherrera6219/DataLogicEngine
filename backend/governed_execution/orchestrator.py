@@ -996,6 +996,9 @@ class GovernedExecutionOrchestrator:
             context.memory_proposal.content = result_answer
         await self._qualify_and_commit_memory(context)
 
+        confidence_measurement = context.confidence_measurement
+        if confidence_measurement is None:
+            raise RuntimeError("governed success requires a confidence measurement")
         result = GovernedResult(
             trace_id=context.trace_id,
             ok=True,
@@ -1006,7 +1009,7 @@ class GovernedExecutionOrchestrator:
             model_used=provider_result.get("model_used"),
             usage=provider_result.get("usage", {}),
             completion=provider_completion,
-            confidence=context.confidence_measurement.value,
+            confidence=confidence_measurement.value,
             coordinate=context.routing.get("axis_vector"),
             tier=context.routing.get("tier"),
             stages=context.stages,

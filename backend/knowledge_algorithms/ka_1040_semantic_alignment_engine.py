@@ -82,9 +82,8 @@ class KA1040Input(BaseModel):
                 or metric.right_concept_id not in known
             ):
                 raise ValueError("semantic similarity references an unknown concept")
-            pairs.append(
-                tuple(sorted((metric.left_concept_id, metric.right_concept_id)))
-            )
+            first, second = sorted((metric.left_concept_id, metric.right_concept_id))
+            pairs.append((first, second))
         if len(pairs) != len(set(pairs)):
             raise ValueError("semantic similarity pairs must be unique")
         return self

@@ -164,7 +164,7 @@ class KnowledgeSpaceMapper:
         query_vec: np.ndarray,
         context: Optional[Dict[str, Any]] = None,
         dimension_weights: Optional[np.ndarray] = None,
-    ) -> Tuple[int, float]:
+    ) -> Tuple[Optional[int], float]:
         """Pillar Selection Function PS(q, c)."""
         if dimension_weights is None:
             dimension_weights = np.ones(13) / 13

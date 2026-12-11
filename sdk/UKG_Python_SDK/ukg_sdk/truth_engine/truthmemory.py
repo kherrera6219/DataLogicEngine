@@ -60,6 +60,7 @@ class TruthMemory:
     """High‑level memory manager that delegates to a backend adapter."""
 
     def __init__(self, adapter: str = "inmemory") -> None:
+        self._adapter: InMemoryMemoryAdapter
         if adapter.lower() == "postgres":
             self._adapter = PostgresMemoryAdapter()
         elif adapter.lower() == "redis":

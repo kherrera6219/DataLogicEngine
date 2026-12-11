@@ -52,6 +52,8 @@ def _windows_is_elevated() -> bool:
 
 
 def _posix_is_elevated() -> bool:
+    if sys.platform == "win32":
+        raise RuntimeError("POSIX elevation probe is not available on Windows")
     return os.geteuid() == 0
 
 

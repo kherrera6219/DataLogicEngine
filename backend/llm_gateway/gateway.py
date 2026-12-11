@@ -12,11 +12,14 @@ import os
 import uuid
 from datetime import datetime, UTC, timedelta
 from pathlib import Path
-from typing import Any, AsyncIterator, Optional
+from typing import TYPE_CHECKING, Any, AsyncIterator, Optional
 from dataclasses import dataclass, field
 from sqlalchemy.exc import SQLAlchemyError
 
 from models import LLMProvider, LLMProviderUsage, ChatSession, ChatMessage
+
+if TYPE_CHECKING:
+    from backend.governed_execution.contracts import GovernedRequest
 from backend.llm_gateway.completion import (
     CompletionDisposition,
     ProviderCompletion,
@@ -486,14 +489,16 @@ class LLMGateway:
         governed_request = request if isinstance(request, GovernedRequest) else GovernedRequest.from_gateway(request)
         return await GovernedExecutionOrchestrator(self).execute(governed_request)
 
-    async def process(self, request: GatewayRequest) -> GatewayResponse:
+    async def process(self, request: "GatewayRequest | GovernedRequest") -> GatewayResponse:
         """Compatibility adapter into the canonical governed contract."""
 
         governed = await self.execute(request)
         return self._gateway_response_from_governed(governed, request)
 
     @staticmethod
-    def _gateway_response_from_governed(governed, request: GatewayRequest) -> GatewayResponse:
+    def _gateway_response_from_governed(
+        governed, request: "GatewayRequest | GovernedRequest"
+    ) -> GatewayResponse:
         usage = dict(governed.usage or {})
         usage.setdefault("tokens_in", usage.get("prompt_tokens", 0))
         usage.setdefault("tokens_out", usage.get("completion_tokens", 0))

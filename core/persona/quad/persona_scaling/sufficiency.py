@@ -291,7 +291,7 @@ class PersonaSufficiencyTool:
         if not persona_results:
             return 0.0
 
-        conflicts = 0
+        conflicts: float = 0
         total_pairs = 0
         persona_types = list(persona_results.keys())
 

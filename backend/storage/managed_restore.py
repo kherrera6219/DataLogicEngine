@@ -5,7 +5,10 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 import json
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from backend.runtime.podman_data_plane import PodmanDataPlaneManager
 
 from backend.runtime.ownership import InstallationIdentity, RuntimeLock
 from backend.storage.coordinated_backup import (
@@ -42,7 +45,7 @@ class ManagedRestoreEnvironment:
         self.profile = str(profile)
         self.runtime_binary = str(runtime_binary)
         self.isolated_root: Path | None = None
-        self.manager = None
+        self.manager: PodmanDataPlaneManager | None = None
         self.resources = ManagedBackupResources()
         self.adapters: dict[str, Any] = {}
         self.started = False

@@ -13,7 +13,7 @@ import os
 import re
 from pathlib import Path, PurePosixPath
 from typing import Any, List, Dict, Optional, BinaryIO, Union
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from abc import ABC, abstractmethod
 
@@ -52,7 +52,7 @@ class ObjectInfo:
     content_type: str
     last_modified: datetime
     etag: Optional[str] = None
-    metadata: Dict[str, str] = None
+    metadata: Dict[str, str] = field(default_factory=dict)
     
     def __post_init__(self):
         if self.metadata is None:

@@ -6,6 +6,7 @@ import ast
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from backend.product_version import SUPPORTED_UPGRADE_SOURCES
 
@@ -104,6 +105,7 @@ def _assignment_value(tree: ast.Module, name: str) -> object:
         if not isinstance(node, (ast.Assign, ast.AnnAssign)):
             continue
         targets: Iterable[ast.expr]
+        value_node: ast.expr | None
         if isinstance(node, ast.Assign):
             targets = node.targets
             value_node = node.value
@@ -113,6 +115,8 @@ def _assignment_value(tree: ast.Module, name: str) -> object:
         if any(
             isinstance(target, ast.Name) and target.id == name for target in targets
         ):
+            if value_node is None:
+                raise ValueError(f"migration_assignment_missing:{name}")
             return ast.literal_eval(value_node)
     raise ValueError(f"migration_assignment_missing:{name}")
 
@@ -133,7 +137,7 @@ def inventory_alembic_revisions(versions_dir: str | Path) -> dict[str, object]:
     """Parse the Alembic graph without importing or executing migration code."""
 
     directory = Path(versions_dir).resolve()
-    revisions: dict[str, dict[str, object]] = {}
+    revisions: dict[str, dict[str, Any]] = {}
     errors: list[str] = []
     for path in sorted(directory.glob("*.py")):
         try:

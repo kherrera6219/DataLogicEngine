@@ -10,10 +10,13 @@ import os
 import json
 import time
 import uuid
-from typing import List, Dict, Any, Optional
+from typing import TYPE_CHECKING, List, Dict, Any, Optional
 from dataclasses import dataclass
 from backend.services.text_chunking import CHUNKING_REVISION, split_text
 from core.security.egress_guard import loopback_service_url
+
+if TYPE_CHECKING:
+    from backend.services.local_sentence_embedding import LocalSentenceEmbedding
 
 logger = logging.getLogger(__name__)
 
@@ -83,11 +86,12 @@ class RAGService:
                 else "configured-embedding-provider-v1"
             )
         )
-        if self._uses_local_model():
+        local_model = self._local_model()
+        if local_model is not None:
             from backend.services.model_text_chunking import CHUNKING_REVISION
 
             self.embedding_revision = str(embedding_revision or
-                f"local-minilm:{self._embedding_provider.expected_manifest_sha256}:{CHUNKING_REVISION}")
+                f"local-minilm:{local_model.expected_manifest_sha256}:{CHUNKING_REVISION}")
         self.embedding_dimensions = max(1, int(embedding_dimensions))
         self._initialized = False
         
@@ -187,28 +191,35 @@ class RAGService:
         """Set the embedding provider function."""
         self._embedding_provider = provider
 
-    def _uses_local_model(self) -> bool:
+    def _local_model(self) -> "LocalSentenceEmbedding | None":
         from backend.services.local_sentence_embedding import LocalSentenceEmbedding
 
-        return isinstance(self._embedding_provider, LocalSentenceEmbedding)
+        provider = self._embedding_provider
+        return provider if isinstance(provider, LocalSentenceEmbedding) else None
+
+    def _uses_local_model(self) -> bool:
+        return self._local_model() is not None
 
     def _store_local_item(self, collection, item_id, text, metadata) -> int:
         """Replace a complete model-sized family while preserving authority metadata."""
         store = self._get_vector_store()
         if store is None:
             raise RetrievalError("vector_store_unavailable")
-        spans = self._embedding_provider.chunk_spans(text, max_tokens=512)
+        local_model = self._local_model()
+        if local_model is None:
+            raise RetrievalError("vector_local_model_unavailable")
+        spans = local_model.chunk_spans(text, max_tokens=512)
         chunks = [chunk for chunk, _, _ in spans]
         if not chunks:
             raise RetrievalError("vector_item_text_empty")
         parent_id = str(item_id)
         ids = [parent_id if i == 0 else f"{parent_id}:chunk:{i}" for i in range(len(chunks))]
-        vectors = [self._embedding_provider(chunk) for chunk in chunks]
+        vectors = [local_model(chunk) for chunk in chunks]
         from backend.services.model_text_chunking import CHUNKING_REVISION
-        proof = {"dle_embedding_manifest":self._embedding_provider.expected_manifest_sha256,
+        proof = {"dle_embedding_manifest":local_model.expected_manifest_sha256,
                  "embedding_revision":self.embedding_revision,
-                 "dle_embedding_weights":self._embedding_provider.expected_weights_sha256,
-                 "dle_embedding_dimensions":self._embedding_provider.dimensions,
+                 "dle_embedding_weights":local_model.expected_weights_sha256,
+                 "dle_embedding_dimensions":local_model.dimensions,
                  "dle_chunking_revision":CHUNKING_REVISION}
         metas = []
         for i, (chunk, start, end) in enumerate(spans):

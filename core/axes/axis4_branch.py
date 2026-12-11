@@ -553,7 +553,7 @@ class BranchManager:
             # Breadth-first search for paths
             paths: list[Any] = []
             visited = set([source_uid])
-            queue = [[(source_uid, None, None)]]  # (node_uid, edge_from_parent, parent_uid)
+            queue: list[list[tuple[str, Any, Any]]] = [[(source_uid, None, None)]]  # (node_uid, edge_from_parent, parent_uid)
             
             while queue and len(paths) < 10:  # Limit to 10 paths
                 path = queue.pop(0)
@@ -564,6 +564,8 @@ class BranchManager:
                     formatted_path: list[dict[str, Any]] = []
                     for i, (node_id, edge, parent_id) in enumerate(path):
                         node = self.db_manager.get_node(node_id)
+                        if node is None:
+                            raise LookupError(f"Node {node_id} not found")
                         if i > 0:  # Skip edge for the first node
                             formatted_path.append({
                                 'edge_type': edge.get('edge_type'),
@@ -700,7 +702,7 @@ class BranchManager:
             }
     
     def _build_taxonomy_tree(self, concept_uid: str, relation_type: str, direction: str,
-                          current_depth: int, max_depth: int, visited: Set[str]) -> Dict[str, Any]:
+                          current_depth: int, max_depth: int, visited: Set[str]) -> Optional[Dict[str, Any]]:
         """
         Recursively build a taxonomy tree.
         

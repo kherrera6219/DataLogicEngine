@@ -69,7 +69,7 @@ class MCPSamplingService:
         return "\n".join(part for part in parts if part).strip()
 
     async def _call_provider(self, prompt: str, *, model: str, params: dict[str, Any]) -> str:
-        if hasattr(self.provider, "complete"):
+        if self.provider is not None and hasattr(self.provider, "complete"):
             result = self.provider.complete(prompt=prompt, model=model, **params)
             if hasattr(result, "__await__"):
                 result = await result

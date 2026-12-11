@@ -110,7 +110,7 @@ def _safe_archive_member(member: zipfile.ZipInfo) -> bool:
     return unix_mode != 0o120000
 
 
-def _encrypt_file(source: Path, destination: Path, recovery_secret: str) -> dict[str, str]:
+def _encrypt_file(source: Path, destination: Path, recovery_secret: str) -> dict[str, object]:
     salt = secrets.token_bytes(16)
     nonce = secrets.token_bytes(12)
     encryption_key, _ = _derive_keys(recovery_secret, salt)

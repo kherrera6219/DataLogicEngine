@@ -728,7 +728,7 @@ class TruthCoreEngine:
         axis_number: int, working_context: dict[str, Any]
     ) -> str:
         coordinate_vector = working_context.get("coordinate_vector") or {}
-        axes = (
+        axes: Any = (
             coordinate_vector.get("axes")
             if isinstance(coordinate_vector, dict)
             and isinstance(coordinate_vector.get("axes"), dict)

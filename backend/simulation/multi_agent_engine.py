@@ -67,7 +67,7 @@ class SimulationResult:
         self.confidence_score: Optional[float] = None
         self.validation = {"status": "not_measured", "validators": []}
         self.budget: Dict[str, Any] = {}
-        self.metadata = {
+        self.metadata: Dict[str, Any] = {
             "contract_version": SIMULATION_CONTRACT_VERSION,
             "engine": SIMULATION_ENGINE_ID,
             "engine_version": SIMULATION_ENGINE_VERSION,

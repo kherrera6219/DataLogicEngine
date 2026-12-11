@@ -180,7 +180,7 @@ class TruthMemoryManager:
             'generated_at': datetime.now(UTC).isoformat()
         }
 
-    def _extract_reasoning_trace(self, session: Dict[str, Any]) -> list:
+    def _extract_reasoning_trace(self, session: Optional[Dict[str, Any]]) -> list:
         """Extract reasoning trace from session."""
         if not session:
             return []
@@ -195,7 +195,7 @@ class TruthMemoryManager:
             for step in workflow_steps
         ]
 
-    def _extract_confidence_breakdown(self, session: Dict[str, Any]) -> Dict[str, float]:
+    def _extract_confidence_breakdown(self, session: Optional[Dict[str, Any]]) -> Dict[str, float]:
         """Extract confidence breakdown from session."""
         if not session:
             return {}

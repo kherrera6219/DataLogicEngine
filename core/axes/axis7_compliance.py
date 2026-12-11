@@ -884,7 +884,7 @@ class LegacyComplianceManager:
             
             equivalent_controls: list[dict[str, Any]] = []
             visited = set([control_uid])
-            current_level = [{'node_uid': control_uid, 'distance': 0, 'path': []}]
+            current_level: list[dict[str, Any]] = [{'node_uid': control_uid, 'distance': 0, 'path': []}]
             
             for distance in range(1, max_distance + 1):
                 next_level: list[dict[str, Any]] = []

@@ -30,7 +30,7 @@ class PersonaEnhancer:
     - Synthesizer: Integration and synthesis
     """
     
-    TRUTH_PERSONAS = {
+    TRUTH_PERSONAS: dict[str, dict[str, Any]] = {
         'knowledge_expert': {
             'role': 'Knowledge Expert',
             'focus': 'Scholar / Domain Expert',

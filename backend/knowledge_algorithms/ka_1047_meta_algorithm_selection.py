@@ -68,7 +68,7 @@ class KA1047Input(BaseModel):
     )
     minimum_quality_score: float = Field(default=0.5, ge=0, le=1)
     allowed_risk_classes: list[RiskClass] = Field(
-        default_factory=lambda: ["low", "medium"],
+        default_factory=lambda: list[RiskClass](["low", "medium"]),
         min_length=1,
         max_length=4,
     )

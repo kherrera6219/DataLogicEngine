@@ -40,6 +40,7 @@ module = [
     "graphene.*",
     "pandas.*",
     "pyarrow.*",
+    "PyPDF2.*",
     "pytesseract.*",
     "replit_auth.*",
 ]

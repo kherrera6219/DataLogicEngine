@@ -143,9 +143,12 @@ class Validator:
 
     def _add_error(self, message: str):
         """Add an error for the current field."""
-        if self._current_field not in self.errors:
-            self.errors[self._current_field] = []
-        self.errors[self._current_field].append(message)
+        field = self._current_field
+        if field is None:
+            raise RuntimeError("Validator.field() must be called before adding errors")
+        if field not in self.errors:
+            self.errors[field] = []
+        self.errors[field].append(message)
 
     def validate(self) -> Tuple[bool, Dict[str, List[str]]]:
         """

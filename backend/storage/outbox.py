@@ -9,7 +9,7 @@ import re
 from typing import Any
 
 from sqlalchemy import or_
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, scoped_session
 
 from backend.storage.data_contracts import CrossStoreRecord
 from models import CrossStoreMaterializationState, CrossStoreOutboxEvent
@@ -49,7 +49,7 @@ def _safe_reason(value: object) -> str:
 class CrossStoreOutbox:
     """Enqueue and reconcile required materializations in the caller's SQL tx."""
 
-    def __init__(self, session: Session):
+    def __init__(self, session: Session | scoped_session[Any]):
         self.session = session
 
     def enqueue(

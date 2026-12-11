@@ -38,6 +38,7 @@ from models import (
 )
 from backend.llm_gateway.gateway import LLMGateway, NetworkState
 from backend.governed_execution import GovernedRequest
+from backend.governed_execution.contracts import GovernedMode
 from backend.llm_gateway.model_defaults import SUPPORTED_PROVIDER_TYPES, default_model_for_provider
 from backend.llm_gateway.provider_manifest import normalize_provider_type, provider_model_definition, validate_provider_model
 from backend.llm_gateway.provider_errors import (
@@ -523,7 +524,7 @@ def _governed_request_from_payload(
         request_id=data['request_id'],
         provider=data.get('provider'),
         model=data.get('model'),
-        mode=data.get('mode') or 'standard',
+        mode=GovernedMode.normalize(data.get('mode') or 'standard'),
         constraints=data.get('constraints', {}),
         temperature=data.get('temperature', 0.7),
         max_tokens=data.get('max_tokens') or 1024,

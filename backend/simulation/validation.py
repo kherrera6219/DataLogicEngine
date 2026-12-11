@@ -24,7 +24,7 @@ def validate_simulation_result(
     required_agents = set(scenario.plan.participants)
     usage = result.get("budget") or {}
     provider_calls = int(usage.get("provider_calls_used") or 0)
-    validators = [
+    validators: list[dict[str, Any]] = [
         {
             "id": "required_participant_coverage",
             "status": "passed" if required_agents <= observed_agents else "failed",

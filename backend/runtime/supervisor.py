@@ -63,7 +63,7 @@ class ServiceSupervisor:
             if status.state == ServiceState.READY:
                 return LifecycleResult(name, "start", True, status.state, "already_ready")
             if status.state == ServiceState.NOT_INSTALLED:
-                reason = "service_not_installed"
+                reason: str | None = "service_not_installed"
                 status.update(ServiceState.BLOCKED, safe_reason=reason)
                 return LifecycleResult(name, "start", False, status.state, reason)
             blocked_dependencies = [

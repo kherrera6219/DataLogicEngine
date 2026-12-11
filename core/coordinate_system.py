@@ -951,6 +951,7 @@ class UnifiedCoordinateSystem:
         }
         
         for key, value in axis_values.items():
+            axis_num: int | None
             if isinstance(key, int):
                 axis_num = key
             elif key.startswith('axis'):

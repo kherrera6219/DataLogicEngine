@@ -53,7 +53,7 @@ class ProviderBudgetPolicy:
             if desktop_fallback or str(getattr(mode, "value", mode)) == "enhanced"
             else 1
         )
-        requested = constraints.get("max_provider_calls")
+        requested: Any = constraints.get("max_provider_calls")
         try:
             requested_limit = int(requested)
         except (TypeError, ValueError):

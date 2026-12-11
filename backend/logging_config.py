@@ -104,7 +104,7 @@ class CustomJsonFormatter(logging.Formatter):
 
                 # Redact PII from request path if present
                 if log_record.get('path'):
-                    log_record['path'] = _redact_text_for_logging(log_record['path'])
+                    log_record['path'] = _redact_text_for_logging(str(log_record['path']))
         except Exception:
             # Formatter errors should never break request handling, but capture
             # a minimal signal for operator visibility.
@@ -218,7 +218,7 @@ def configure_structured_logging(app: Flask) -> None:
         maxBytes=10 * 1024 * 1024,
         backupCount=10
     )
-    security_handler._dle_managed_handler = True
+    setattr(security_handler, "_dle_managed_handler", True)
     security_handler.setFormatter(formatter)
     security_logger.addHandler(security_handler)
     
@@ -233,7 +233,7 @@ def configure_structured_logging(app: Flask) -> None:
         maxBytes=10 * 1024 * 1024,
         backupCount=30  # Keep more audit logs
     )
-    audit_handler._dle_managed_handler = True
+    setattr(audit_handler, "_dle_managed_handler", True)
     audit_handler.setFormatter(formatter)
     audit_logger.addHandler(audit_handler)
     
