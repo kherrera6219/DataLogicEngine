@@ -599,15 +599,18 @@ class TestErrorHandling:
         # Note: This tests the fallback mechanism
 
     def test_get_audit_events_handles_read_error(self, audit_logger):
-        """Test event retrieval handles read errors"""
-        # Create corrupted log file
+        """A corrupted record is a loud verification error, never an empty result.
+
+        CR-C3 replaced the earlier silent ``[]`` fallback: an unreadable audit
+        record must be distinguishable from "no events".
+        """
+        from backend.security.audit_logger import AuditChainError
+
         with open(audit_logger.current_log_file, 'w') as f:
             f.write("invalid json\n")
 
-        # Should return empty list, not crash
-        events = audit_logger.get_audit_events()
-
-        assert isinstance(events, list)
+        with pytest.raises(AuditChainError, match="invalid_record"):
+            audit_logger.get_audit_events()
 
     def test_verify_log_integrity_handles_malformed_json(self, audit_logger):
         """Test integrity verification handles malformed JSON"""

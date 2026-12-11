@@ -538,6 +538,22 @@ python -m pytest tests/security/test_bind_address.py --no-cov -q
 
 Tests must prove: default config binds loopback only; the non-loopback path requires the explicit flag; the warning is emitted.
 
+**Status, 2026-12-10 (premise differs from the plan).** The packaged listener
+is stricter than this task asks. `resolve_loopback_listener_host` refuses every
+non-loopback host and the `private_windows_gateway` profile outright; there is
+no opt-in flag, so there is no warning path to emit. Every `.run(host=...)` in
+`main.py`, `app.py`, `wsgi.py`, and `scripts/run_ukg_server.py` goes through
+that policy. `tests/security/test_bind_address.py` (14 tests) proves the
+loopback default, fail-closed refusal of `0.0.0.0`, routable and unknown
+profiles, and that `backend.spec` packages `main.py`. The data plane's
+127.0.0.1-only publishing is covered by `tests/unit/test_podman_data_plane.py`.
+Adding a non-loopback opt-in would widen the product boundary, so it was not
+added. Finding, not fixed (outside the packaged path): legacy files still bind
+`0.0.0.0` through gunicorn or Flask: `Dockerfile.cloud`, `backend/Dockerfile`,
+`deploy/azure/startup.sh`, `scripts/*.sh`, `scripts/run_ukg.py`, and
+`scripts/demos/`. They are not shipped by the installer; retiring them is a
+Kevin decision.
+
 ---
 
 ### CR-C2 · Authenticate every request, including from localhost
@@ -559,6 +575,17 @@ python -m pytest tests/security/test_phase1_anonymous_mutations.py \
   tests/security/test_session_security.py \
   tests/security/test_phase1_public_error_sentinels.py --no-cov -q
 ```
+
+**Status, 2026-12-10.** The exit gate passes on Windows (27 tests) with no
+source change: every mutation route refuses anonymous callers, CSRF and
+untrusted-origin checks hold, and public errors are normalized. The gate did
+not cover reads, so `tests/security/test_anonymous_read_allowlist.py` now
+requests every live GET route without a session. Only seven endpoints answer:
+`/live`, `/health`, `/ready`, `/api/v1/health`, `/api/v1/ka/health`,
+`/api/v1/auth/check`, and `/api/v1/auth/csrf-token`. Each is a probe or a
+sign-in prerequisite with its reason recorded, and none discloses secrets,
+tracebacks, or paths. Any new public read route now fails that test until it
+is added to the allowlist deliberately.
 
 ---
 
@@ -582,6 +609,42 @@ python -m pytest tests/security/test_audit_chain_verification.py --no-cov -q
 
 Tests must prove: a valid chain verifies; a chain with an altered entry fails verification with a specific error naming the broken link; a chain with a removed entry fails; verification runs on the production read path.
 
+**Status, 2026-12-10 (premise differs from the plan).** No SHA-512 chain
+exists. The security audit log has two integrity layers: a per-record SHA-256
+`hash`, and the optional immutable replica, an HMAC-SHA-256 chain that is
+enabled only with `DLE_EXPERIMENTAL_EGRESS_AUDIT`. Before this task the read
+path (`AuditLogger.get_audit_events`, which backs the compliance CSV export)
+read a hardcoded `logs/audit` path, verified nothing, and returned `[]` on any
+error. It now reads the configured log directory, verifies the day's replica
+chain when the replica is enabled, recomputes every record hash, and requires
+every record to appear in the verified chain. Any failure raises
+`AuditChainError`, which names the file, line, event ID, and reason. A customer
+can run `DataLogic_Backend.exe --verify-audit-log` (exit 0 verified, 1 broken with
+the broken link printed as JSON, 2 unavailable). The gate,
+`tests/security/test_audit_chain_verification.py`, has 13 tests. One existing
+test, `test_get_audit_events_handles_read_error`, asserted the old silent `[]`
+fallback; it now asserts the loud `AuditChainError`. The CLI module
+(`backend/security/audit_verify_cli.py`) and its `main.py` dispatch sit outside
+the listed allowed paths because the task requires a customer-runnable command.
+Follow-up fixed 2026-12-11 (approved by Kevin): the separate TruthMemory
+reasoning chain (`backend/truth_engine/truth_memory/audit.py`, SHA-256) used to
+log and drop database persistence failures, fall back to an in-memory chain
+when the database read failed, and return trails unverified. It now raises
+`TruthAuditPersistenceError` on a failed write, lets read failures propagate,
+and `get_trail` (the `TruthMemoryManager` explainability read path) verifies
+the chain and raises `TruthAuditChainError` naming the broken link. Stored
+timestamps are normalized to the UTC form hashed at write time, and the test
+proves a database round trip verifies. The compliance processing-integrity
+check ordered by a nonexistent `created_at` column and logged the error at
+debug level, so it never ran; it now orders by `id` and reports an
+unverifiable chain as an issue. `tests/security/test_truth_memory_chain_verification.py`
+has 7 tests. Residual: events written with no session (`session_id` NULL, as
+the commit service and DMRF adapter do) each link to the genesis hash and are
+not grouped into a verifiable chain.
+`backend/security_api.py`, which has an
+`/audit/verify` route accepting a caller-supplied file path, is not registered
+and is dead code.
+
 ---
 
 ### CR-C4 · Least-privilege runtime check
@@ -592,6 +655,19 @@ Tests must prove: a valid chain verifies; a chain with an altered entry fails ve
 Confirm the product does not require local administrator at runtime. Document the exact rights the service account needs. Add a startup check that warns when running with more privilege than required.
 
 **Exit gate:** documented privilege requirements in planned output docs/DEPLOYMENT_HARDENING.md; startup check tested.
+
+**Status, 2026-12-10.** Confirmed: the product needs local administrator only
+to install (the NSIS installer is per-machine) and to set up WSL and Podman.
+At runtime the backend runs as the signed-in user, writes only under that
+user's `%APPDATA%\DataLogicEngine Desktop` folder, binds loopback only, and
+uses rootless containers. There is no Windows service or service account.
+`docs/DEPLOYMENT_HARDENING.md` records the exact rights. It is registered as a
+supporting review input, because the canonical-document cap is full at 30.
+`backend/security/privilege_check.py` runs from `main.py` before the runtime
+starts. It logs a `SECURITY WARNING` when the token is elevated (Windows
+`IsUserAnAdmin`, or effective UID 0 elsewhere) or when elevation cannot be
+determined; it warns rather than refuses. `tests/security/test_privilege_check.py`
+has 10 tests.
 
 **PHASE C EXIT GATE.** All local-API security tests green on Windows CI; loopback default proven; audit chain verified on read.
 

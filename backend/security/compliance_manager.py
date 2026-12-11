@@ -332,7 +332,7 @@ class SOC2ComplianceManager:
 
             latest = (
                 db.session.query(TruthAuditEvent)
-                .order_by(TruthAuditEvent.created_at.desc())
+                .order_by(TruthAuditEvent.id.desc())
                 .first()
             )
             if latest is not None:
@@ -344,8 +344,13 @@ class SOC2ComplianceManager:
                         f"{result.get('broken_at')} in session {latest.session_id}"
                     )
         except Exception as exc:
-            # No DB context or no events — degrade gracefully, do not fail
-            logger.debug("Hash chain verification skipped: %s", exc)
+            # The check used to order by a nonexistent ``created_at`` column and
+            # log the resulting error at debug level, so it never ran. An
+            # unverifiable chain is now reported as an issue, not skipped.
+            logger.warning("Hash chain verification could not run: %s", type(exc).__name__)
+            issues.append(
+                f"Audit hash chain could not be verified ({type(exc).__name__})"
+            )
 
         self._apply_check_result(
             "processing_integrity", issues, "Processing integrity check passed"
