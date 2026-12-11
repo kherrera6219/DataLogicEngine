@@ -64,9 +64,9 @@ tokenizers==0.22.2
 starlette==1.3.1  # direct patched ASGI utility pin; Python FastAPI server is not shipped
 sentence-transformers==5.6.0
 transformers==5.13.0
-langchain==1.3.9
-langgraph==1.2.14
-langsmith==0.8.18  # transitive via langchain-core; selected patched release for GHSA-f4xh-w4cj-qxq8
+langchain==1.6.0
+langgraph==1.3.2
+langsmith==0.16.12  # transitive via langchain-core; GHSA-f4xh-w4cj-qxq8 patched; uses meteorjson instead of orjson (orjson PYSEC-2026-4403..4406 unpatched)
 
 # Runtime helpers
 python-dotenv==1.2.2
