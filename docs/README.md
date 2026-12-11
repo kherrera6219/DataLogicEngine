@@ -93,6 +93,7 @@ supersede the root production plan, TODO, or handoff:
 - `docs/AUTH_SURFACE_MATRIX.md`
 - `docs/CI_QUALITY_POLICY.md`
 - `docs/DATASET_EXPORT_HANDOFF.md`
+- `docs/DEPLOYMENT_HARDENING.md`
 - `docs/DESKTOP_CSP.md`
 - `docs/DMRF_TRUTH_BOUNDARY.md`
 - `docs/MEMORY_AUTHORITY.md`

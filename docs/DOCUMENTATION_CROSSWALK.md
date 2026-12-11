@@ -160,6 +160,7 @@ The 72-route controlled archive is authorized only by the passing CP16-F closure
 | `docs/compliance/STANDARDS_BLUEPRINT.md` | `supporting_review` | supporting review input | `PRODUCTION_COMPLETION_PLAN_2026.md` | current findings or work queue; does not supersede canonical phase authority |
 | `docs/DATA_ARCHITECTURE.md` | `engineering_maintenance` | authoritative input | `docs/DATA_ARCHITECTURE.md` | selected canonical document |
 | `docs/DATASET_EXPORT_HANDOFF.md` | `supporting_review` | supporting review input | `PRODUCTION_COMPLETION_PLAN_2026.md` | current findings or work queue; does not supersede canonical phase authority |
+| `docs/DEPLOYMENT_HARDENING.md` | `supporting_review` | supporting review input | `PRODUCTION_COMPLETION_PLAN_2026.md` | current findings or work queue; does not supersede canonical phase authority |
 | `docs/DESKTOP_CSP.md` | `supporting_review` | supporting review input | `PRODUCTION_COMPLETION_PLAN_2026.md` | current findings or work queue; does not supersede canonical phase authority |
 | `docs/DEVELOPER_GUIDE.md` | `engineering_maintenance` | authoritative input | `docs/DEVELOPER_GUIDE.md` | selected canonical document |
 | `docs/DMRF_TRUTH_BOUNDARY.md` | `supporting_review` | supporting review input | `PRODUCTION_COMPLETION_PLAN_2026.md` | current findings or work queue; does not supersede canonical phase authority |
