@@ -23,7 +23,9 @@ _METRICS_LOCK = Lock()
 _CONNECTOR_METRICS: Dict[str, Dict[str, Any]] = {}
 
 
-def infer_connector_id(tool_name: str, declared_connector: Optional[str] = None) -> Optional[str]:
+def infer_connector_id(
+    tool_name: str, declared_connector: Optional[str] = None
+) -> Optional[str]:
     connector = (declared_connector or "").strip().lower()
     if connector:
         return connector
@@ -58,7 +60,9 @@ def record_connector_execution(
     connector_id: Optional[str] = None,
 ) -> None:
     """Record connector call metrics for observability dashboards and /metrics."""
-    normalized_connector = infer_connector_id(tool_name, declared_connector=connector_id)
+    normalized_connector = infer_connector_id(
+        tool_name, declared_connector=connector_id
+    )
     if not normalized_connector:
         return
 
@@ -90,7 +94,9 @@ def connector_metrics_snapshot() -> Dict[str, Dict[str, float]]:
             calls = int(state["calls"])
             errors = int(state["errors"])
             latencies = list(state["latencies_ms"])
-            avg_latency = (float(state["total_latency_ms"]) / calls) if calls > 0 else 0.0
+            avg_latency = (
+                (float(state["total_latency_ms"]) / calls) if calls > 0 else 0.0
+            )
             snapshot[connector_id] = {
                 "calls": float(calls),
                 "errors": float(errors),
@@ -134,8 +140,16 @@ def connector_metrics_prometheus_lines(prefix: str = "datalogicengine") -> list[
         labels = f'{{connector="{connector_id}"}}'
         lines.append(f"{prefix}_connector_requests_total{labels} {int(data['calls'])}")
         lines.append(f"{prefix}_connector_errors_total{labels} {int(data['errors'])}")
-        lines.append(f"{prefix}_connector_latency_ms_avg{labels} {data['avg_latency_ms']:.3f}")
-        lines.append(f"{prefix}_connector_latency_ms_p95{labels} {data['p95_latency_ms']:.3f}")
-        lines.append(f"{prefix}_connector_latency_ms_p99{labels} {data['p99_latency_ms']:.3f}")
-        lines.append(f"{prefix}_connector_latency_ms_max{labels} {data['max_latency_ms']:.3f}")
+        lines.append(
+            f"{prefix}_connector_latency_ms_avg{labels} {data['avg_latency_ms']:.3f}"
+        )
+        lines.append(
+            f"{prefix}_connector_latency_ms_p95{labels} {data['p95_latency_ms']:.3f}"
+        )
+        lines.append(
+            f"{prefix}_connector_latency_ms_p99{labels} {data['p99_latency_ms']:.3f}"
+        )
+        lines.append(
+            f"{prefix}_connector_latency_ms_max{labels} {data['max_latency_ms']:.3f}"
+        )
     return lines

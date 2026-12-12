@@ -32,7 +32,6 @@ _skip_on_sqlite = pytest.mark.skipif(
 )
 
 
-
 @_skip_on_sqlite
 class TestFailedLoginConcurrency:
     """Test concurrent failed login attempts"""
@@ -41,10 +40,7 @@ class TestFailedLoginConcurrency:
         """Test that failed login increments are atomic"""
         with app.app_context():
             # Create test user
-            user = User(
-                username="testuser",
-                email="test@example.com"
-            )
+            user = User(username="testuser", email="test@example.com")
             user.set_password("Tr0ub4dor&3xtra!")
             db.session.add(user)
             db.session.commit()
@@ -71,10 +67,7 @@ class TestFailedLoginConcurrency:
         """Test that concurrent failed logins are all counted correctly"""
         with app.app_context():
             # Create test user
-            user = User(
-                username="concurrenttest",
-                email="concurrent@example.com"
-            )
+            user = User(username="concurrenttest", email="concurrent@example.com")
             user.set_password("Tr0ub4dor&3xtra!")
             db.session.add(user)
             db.session.commit()
@@ -126,10 +119,7 @@ class TestFailedLoginConcurrency:
         """Test that account locks at threshold during concurrent attempts"""
         with app.app_context():
             # Create test user
-            user = User(
-                username="lockouttest",
-                email="lockout@example.com"
-            )
+            user = User(username="lockouttest", email="lockout@example.com")
             user.set_password("Tr0ub4dor&3xtra!")
             db.session.add(user)
             db.session.commit()
@@ -137,7 +127,8 @@ class TestFailedLoginConcurrency:
 
             # Get lockout threshold from settings
             from backend.config.settings import settings
-            threshold = getattr(settings, 'MAX_FAILED_LOGIN_ATTEMPTS', 5)
+
+            threshold = getattr(settings, "MAX_FAILED_LOGIN_ATTEMPTS", 5)
 
             # Attempt threshold + 2 failed logins concurrently
             num_attempts = threshold + 2
@@ -179,17 +170,15 @@ class TestFailedLoginConcurrency:
         """Test that race conditions can't bypass lockout"""
         with app.app_context():
             # Create user
-            user = User(
-                username="racetest",
-                email="race@example.com"
-            )
+            user = User(username="racetest", email="race@example.com")
             user.set_password("Tr0ub4dor&3xtra!")
             db.session.add(user)
             db.session.commit()
             user_id = user.id
 
             from backend.config.settings import settings
-            threshold = getattr(settings, 'MAX_FAILED_LOGIN_ATTEMPTS', 5)
+
+            threshold = getattr(settings, "MAX_FAILED_LOGIN_ATTEMPTS", 5)
 
             # Set user to threshold - 1
             user.failed_login_attempts = threshold - 1
@@ -232,10 +221,7 @@ class TestSuccessfulLoginConcurrency:
         """Test successful login resets failed attempts"""
         with app.app_context():
             # Create user with failed attempts
-            user = User(
-                username="resettest",
-                email="reset@example.com"
-            )
+            user = User(username="resettest", email="reset@example.com")
             user.set_password("Tr0ub4dor&3xtra!")
             user.failed_login_attempts = 3
             db.session.add(user)
@@ -262,10 +248,7 @@ class TestSuccessfulLoginConcurrency:
         """Test handling concurrent successful and failed logins"""
         with app.app_context():
             # Create user
-            user = User(
-                username="mixedtest",
-                email="mixed@example.com"
-            )
+            user = User(username="mixedtest", email="mixed@example.com")
             user.set_password("Tr0ub4dor&3xtra!")
             db.session.add(user)
             db.session.commit()
@@ -317,10 +300,7 @@ class TestAccountLockoutConcurrency:
         """Test is_account_locked is thread-safe"""
         with app.app_context():
             # Create locked user
-            user = User(
-                username="lockeduser",
-                email="locked@example.com"
-            )
+            user = User(username="lockeduser", email="locked@example.com")
             user.set_password("Tr0ub4dor&3xtra!")
             user.locked_until = datetime.utcnow() + timedelta(minutes=15)
             db.session.add(user)
@@ -355,10 +335,7 @@ class TestAccountLockoutConcurrency:
         """Test lockout expiration boundary condition"""
         with app.app_context():
             # Create user locked until very soon
-            user = User(
-                username="expiringuser",
-                email="expiring@example.com"
-            )
+            user = User(username="expiringuser", email="expiring@example.com")
             user.set_password("Tr0ub4dor&3xtra!")
             # Lock expires in 100ms
             user.locked_until = datetime.utcnow() + timedelta(milliseconds=100)
@@ -393,10 +370,7 @@ class TestDatabaseIsolation:
         """Test concurrent reads see consistent data"""
         with app.app_context():
             # Create user
-            user = User(
-                username="isolationtest",
-                email="isolation@example.com"
-            )
+            user = User(username="isolationtest", email="isolation@example.com")
             user.set_password("Tr0ub4dor&3xtra!")
             db.session.add(user)
             db.session.commit()
@@ -431,10 +405,7 @@ class TestDatabaseIsolation:
         """Test that writes are immediately visible after commit"""
         with app.app_context():
             # Create user
-            user = User(
-                username="consistencytest",
-                email="consistency@example.com"
-            )
+            user = User(username="consistencytest", email="consistency@example.com")
             user.set_password("Tr0ub4dor&3xtra!")
             db.session.add(user)
             db.session.commit()
@@ -463,17 +434,14 @@ class TestErrorHandling:
         """Test that database errors are handled properly"""
         with app.app_context():
             # Create user
-            user = User(
-                username="errortest",
-                email="error@example.com"
-            )
+            user = User(username="errortest", email="error@example.com")
             user.set_password("Tr0ub4dor&3xtra!")
             db.session.add(user)
             db.session.commit()
             user_id = user.id
 
             # Mock database error
-            with patch('models.db.session.execute') as mock_execute:
+            with patch("models.db.session.execute") as mock_execute:
                 mock_execute.side_effect = SQLAlchemyError("Database error")
 
                 # Should raise error
@@ -488,10 +456,7 @@ class TestErrorHandling:
         """Test system recovers from concurrent errors"""
         with app.app_context():
             # Create user
-            user = User(
-                username="recoverytest",
-                email="recovery@example.com"
-            )
+            user = User(username="recoverytest", email="recovery@example.com")
             user.set_password("Tr0ub4dor&3xtra!")
             db.session.add(user)
             db.session.commit()
@@ -515,8 +480,10 @@ class TestErrorHandling:
             # Mix of successful and failed attempts
             threads = []
             for i in range(10):
-                should_error = (i % 3 == 0)  # Error every 3rd attempt
-                thread = threading.Thread(target=attempt_with_potential_error, args=(should_error,))
+                should_error = i % 3 == 0  # Error every 3rd attempt
+                thread = threading.Thread(
+                    target=attempt_with_potential_error, args=(should_error,)
+                )
                 threads.append(thread)
                 thread.start()
 
@@ -546,10 +513,7 @@ class TestEdgeCases:
         """Test rapid sequential failed login attempts"""
         with app.app_context():
             # Create user
-            user = User(
-                username="rapidtest",
-                email="rapid@example.com"
-            )
+            user = User(username="rapidtest", email="rapid@example.com")
             user.set_password("Tr0ub4dor&3xtra!")
             db.session.add(user)
             db.session.commit()
@@ -573,17 +537,15 @@ class TestEdgeCases:
         """Test locking, unlocking, and locking again"""
         with app.app_context():
             # Create user
-            user = User(
-                username="cycletest",
-                email="cycle@example.com"
-            )
+            user = User(username="cycletest", email="cycle@example.com")
             user.set_password("Tr0ub4dor&3xtra!")
             db.session.add(user)
             db.session.commit()
             user_id = user.id
 
             from backend.config.settings import settings
-            threshold = getattr(settings, 'MAX_FAILED_LOGIN_ATTEMPTS', 5)
+
+            threshold = getattr(settings, "MAX_FAILED_LOGIN_ATTEMPTS", 5)
 
             # Lock account
             for _ in range(threshold):
@@ -620,17 +582,15 @@ class TestEdgeCases:
         """Test exact boundary at max attempts"""
         with app.app_context():
             # Create user
-            user = User(
-                username="boundarytest",
-                email="boundary@example.com"
-            )
+            user = User(username="boundarytest", email="boundary@example.com")
             user.set_password("Tr0ub4dor&3xtra!")
             db.session.add(user)
             db.session.commit()
             user_id = user.id
 
             from backend.config.settings import settings
-            threshold = getattr(settings, 'MAX_FAILED_LOGIN_ATTEMPTS', 5)
+
+            threshold = getattr(settings, "MAX_FAILED_LOGIN_ATTEMPTS", 5)
 
             # Go to threshold - 1
             for _ in range(threshold - 1):
@@ -663,10 +623,7 @@ class TestPerformance:
         """Test that many concurrent attempts complete in reasonable time"""
         with app.app_context():
             # Create user
-            user = User(
-                username="perftest",
-                email="perf@example.com"
-            )
+            user = User(username="perftest", email="perf@example.com")
             user.set_password("Tr0ub4dor&3xtra!")
             db.session.add(user)
             db.session.commit()

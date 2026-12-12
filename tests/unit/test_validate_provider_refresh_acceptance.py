@@ -47,7 +47,9 @@ def test_openai_case_records_high_reasoning_without_content_or_key(monkeypatch):
     assert adapter.closed is True
 
 
-def test_credential_lookup_reports_presence_without_returning_it_in_metadata(monkeypatch):
+def test_credential_lookup_reports_presence_without_returning_it_in_metadata(
+    monkeypatch,
+):
     monkeypatch.setenv("GOOGLE_API_KEY", "google-secret")
     monkeypatch.setenv("OPENAI_API_KEY", "openai-secret")
 

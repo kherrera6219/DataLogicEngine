@@ -77,9 +77,7 @@ class KA090ModelQuantization(KnowledgeAlgorithm):
             "source_bit_depth": input_data.source_bit_depth,
             "target_bit_depth": input_data.target_bit_depth,
             "target_format": input_data.target_format,
-            "calibration_profile_sha256": (
-                input_data.calibration_profile_sha256
-            ),
+            "calibration_profile_sha256": (input_data.calibration_profile_sha256),
         }
         plan_sha256 = hashlib.sha256(
             json.dumps(

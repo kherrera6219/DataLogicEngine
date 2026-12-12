@@ -65,9 +65,7 @@ class KA091Visualization(KnowledgeAlgorithm):
             "title": input_data.title,
             "theme": self.config.get("theme", "standard"),
             "data": input_data.data,
-            "interaction_enabled": bool(
-                self.config.get("interaction_enabled", True)
-            ),
+            "interaction_enabled": bool(self.config.get("interaction_enabled", True)),
         }
         return {
             "success": True,

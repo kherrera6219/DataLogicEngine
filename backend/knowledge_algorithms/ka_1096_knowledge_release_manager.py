@@ -71,9 +71,10 @@ class KA1096KnowledgeReleaseManager(KnowledgeAlgorithm):
         self.ka_id = "KA-1096"
 
     def _run_logic(self, input_data: KA1096Input) -> dict[str, Any]:
-        promotion_approved = input_data.dependency_results.get("KA-1079", {}).get(
-            "decision", "approve"
-        ) == "approve"
+        promotion_approved = (
+            input_data.dependency_results.get("KA-1079", {}).get("decision", "approve")
+            == "approve"
+        )
         plans = []
         for item in sorted(input_data.candidates, key=lambda row: row.release_id):
             blockers = []

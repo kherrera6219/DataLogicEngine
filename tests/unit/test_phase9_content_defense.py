@@ -19,4 +19,6 @@ def test_content_defense_rejects_unsanitizable_obfuscated_payload():
 
     assert result.disposition == "rejected"
     assert result.safe_for_retrieval is False
-    assert "obfuscated_content" in result.categories or "obfuscated" in result.categories
+    assert (
+        "obfuscated_content" in result.categories or "obfuscated" in result.categories
+    )

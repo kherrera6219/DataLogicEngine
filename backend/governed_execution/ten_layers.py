@@ -211,7 +211,9 @@ class GovernedTenLayerStages:
         )
 
     def l2(self, context: GovernedContext) -> LayerExecution:
-        evidence_ids = [item.bind_to_trace(context.trace_id) for item in context.evidence]
+        evidence_ids = [
+            item.bind_to_trace(context.trace_id) for item in context.evidence
+        ]
         context.reasoning.evidence_ids = evidence_ids
         return LayerExecution(
             ok=True,
@@ -877,9 +879,9 @@ class GovernedTenLayerStages:
                 "risk_domain": self._risk_domain(context),
             },
         )
-        screening_block = screening.get("action") == "block" or screening.get(
-            "allowed"
-        ) is False
+        screening_block = (
+            screening.get("action") == "block" or screening.get("allowed") is False
+        )
 
         measured_confidence = (
             float(context.confidence_measurement.value)
@@ -1138,24 +1140,16 @@ class GovernedTenLayerStages:
         context.convergence_decisions.append(convergence)
         context.reasoning.convergence = convergence.to_dict()
         readiness_result = (
-            _found.output
-            if (_found := report.results.get("L9-KA-006"))
-            else {}
+            _found.output if (_found := report.results.get("L9-KA-006")) else {}
         )
         persona_result = (
-            _found.output
-            if (_found := report.results.get("L9-KA-003"))
-            else {}
+            _found.output if (_found := report.results.get("L9-KA-003")) else {}
         )
         drift_result = (
-            _found.output
-            if (_found := report.results.get("L9-KA-002"))
-            else {}
+            _found.output if (_found := report.results.get("L9-KA-002")) else {}
         )
         trace_result = (
-            _found.output
-            if (_found := report.results.get("L9-KA-001"))
-            else {}
+            _found.output if (_found := report.results.get("L9-KA-001")) else {}
         )
         ok = convergence.action != "block"
         return (
@@ -1265,14 +1259,10 @@ class GovernedTenLayerStages:
         executed_ids = self._executed_ids(report)
         ka_results = self._committed_results(report, executed_ids)
         containment = (
-            _found.output
-            if (_found := report.results.get("L10-KA-005"))
-            else {}
+            _found.output if (_found := report.results.get("L10-KA-005")) else {}
         )
         redaction = (
-            _found.output
-            if (_found := report.results.get("L10-KA-003"))
-            else {}
+            _found.output if (_found := report.results.get("L10-KA-003")) else {}
         )
         complete = report.status is KAPlanExecutionStatus.SUCCEEDED and set(
             executed_ids

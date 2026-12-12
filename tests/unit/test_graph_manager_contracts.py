@@ -9,47 +9,79 @@ class DB:
             "a": {"uid": "a", "node_type": "concept", "label": "A"},
             "b": {"uid": "b", "node_type": "concept", "label": "B"},
         }
-        self.edges = {"e": {"uid": "e", "edge_type": "related", "source_uid": "a", "target_uid": "b"}}
+        self.edges = {
+            "e": {
+                "uid": "e",
+                "edge_type": "related",
+                "source_uid": "a",
+                "target_uid": "b",
+            }
+        }
         self.fail = set()
 
-    def get_node_by_uid(self, uid): return self.nodes.get(uid)
-    def get_edge_by_uid(self, uid): return self.edges.get(uid)
+    def get_node_by_uid(self, uid):
+        return self.nodes.get(uid)
+
+    def get_edge_by_uid(self, uid):
+        return self.edges.get(uid)
+
     def create_node(self, data):
         if "create_node" in self.fail:
             return None
         self.nodes[data["uid"]] = dict(data)
         return self.nodes[data["uid"]]
+
     def update_node(self, uid, updates):
         if "update_node" in self.fail or uid not in self.nodes:
             return None
         self.nodes[uid] = {**self.nodes[uid], **updates}
         return self.nodes[uid]
+
     def delete_node(self, uid):
         if "delete_node" in self.fail:
             return False
         return self.nodes.pop(uid, None) is not None
+
     def create_edge(self, data):
         if "create_edge" in self.fail:
             return None
         self.edges[data["uid"]] = dict(data)
         return self.edges[data["uid"]]
+
     def update_edge(self, uid, updates):
         if "update_edge" in self.fail or uid not in self.edges:
             return None
         self.edges[uid] = {**self.edges[uid], **updates}
         return self.edges[uid]
+
     def delete_edge(self, uid):
         if "delete_edge" in self.fail:
             return False
         return self.edges.pop(uid, None) is not None
+
     def get_nodes_by_type(self, node_type, limit, offset):
-        return [n for n in self.nodes.values() if n.get("node_type") == node_type][offset:offset + limit]
+        return [n for n in self.nodes.values() if n.get("node_type") == node_type][
+            offset : offset + limit
+        ]
+
     def get_edges_by_type(self, edge_type, limit, offset):
-        return [e for e in self.edges.values() if e.get("edge_type") == edge_type][offset:offset + limit]
-    def get_outgoing_edges(self, uid): return [e for e in self.edges.values() if e.get("source_uid") == uid]
-    def get_incoming_edges(self, uid): return [e for e in self.edges.values() if e.get("target_uid") == uid]
+        return [e for e in self.edges.values() if e.get("edge_type") == edge_type][
+            offset : offset + limit
+        ]
+
+    def get_outgoing_edges(self, uid):
+        return [e for e in self.edges.values() if e.get("source_uid") == uid]
+
+    def get_incoming_edges(self, uid):
+        return [e for e in self.edges.values() if e.get("target_uid") == uid]
+
     def search_nodes(self, query, node_types, axis_numbers, limit):
-        return [n for n in self.nodes.values() if query.lower() in n.get("label", "").lower()][:limit]
+        return [
+            n
+            for n in self.nodes.values()
+            if query.lower() in n.get("label", "").lower()
+        ][:limit]
+
     def get_neighbors(self, uid, edge_types, direction, max_depth):
         return {"nodes": list(self.nodes.values()), "edges": list(self.edges.values())}
 
@@ -65,10 +97,20 @@ def test_database_backed_node_and_edge_lifecycle_and_indexes():
     assert manager.get_edge_by_uid("e")["uid"] == "e"
     assert manager.get_edge_by_uid("missing") is None
 
-    node = manager.create_node("sector", "Technology", "desc", {"code": "51"}, uid="sector", axis_number=2, level=1)
+    node = manager.create_node(
+        "sector",
+        "Technology",
+        "desc",
+        {"code": "51"},
+        uid="sector",
+        axis_number=2,
+        level=1,
+    )
     assert node["attributes"]["code"] == "51"
     assert manager.update_node("sector", {"label": "Tech"})["label"] == "Tech"
-    edge = manager.create_edge("maps", "a", "b", "mapping", 0.8, {"confidence": 1}, uid="map")
+    edge = manager.create_edge(
+        "maps", "a", "b", "mapping", 0.8, {"confidence": 1}, uid="map"
+    )
     assert edge["weight"] == 0.8
     assert manager.create_edge("maps", "missing", "b") is None
     assert manager.create_edge("maps", "a", "missing") is None
@@ -100,7 +142,14 @@ def test_database_failures_return_bounded_results():
     db = DB()
     manager = GraphManager()
     manager.set_db_manager(db)
-    for operation in ("create_node", "update_node", "delete_node", "create_edge", "update_edge", "delete_edge"):
+    for operation in (
+        "create_node",
+        "update_node",
+        "delete_node",
+        "create_edge",
+        "update_edge",
+        "delete_edge",
+    ):
         db.fail = {operation}
         if operation == "create_node":
             assert manager.create_node("x", "x", uid="x") is None

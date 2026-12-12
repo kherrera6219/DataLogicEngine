@@ -7,7 +7,9 @@ from scripts.verify_installer_integrity import verify_installers
 def _write_authority(tmp_path, version="1.2.0"):
     authority = tmp_path / "config" / "product-versions.json"
     authority.parent.mkdir(parents=True)
-    authority.write_text(json.dumps({"product": {"version": version}}), encoding="utf-8")
+    authority.write_text(
+        json.dumps({"product": {"version": version}}), encoding="utf-8"
+    )
 
 
 def _write_installer(tmp_path, name):

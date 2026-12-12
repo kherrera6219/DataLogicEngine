@@ -67,9 +67,7 @@ class KA089ModelPruning(KnowledgeAlgorithm):
         self.ka_id = "KA-089"
 
     def _run_logic(self, input_data: KA089PruningInput) -> dict[str, Any]:
-        planned_removal = int(
-            input_data.parameter_count * input_data.target_sparsity
-        )
+        planned_removal = int(input_data.parameter_count * input_data.target_sparsity)
         request = {
             "artifact_name": input_data.artifact_name,
             "artifact_sha256": input_data.artifact_sha256,

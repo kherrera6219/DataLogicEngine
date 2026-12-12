@@ -30,17 +30,25 @@ def _runtime_app(runtime_root: Path, **overrides):
     return create_app("testing", config)
 
 
-@pytest.mark.parametrize("phase", [phase.value for phase in RuntimePhase if phase in {
-    RuntimePhase.CONFIGURATION,
-    RuntimePhase.PATHS_AND_ACL,
-    RuntimePhase.RUNTIME_LOCK,
-    RuntimePhase.SERVICE_SUPERVISOR,
-    RuntimePhase.SERVICE_VERIFICATION,
-    RuntimePhase.MIGRATIONS,
-    RuntimePhase.STORES,
-    RuntimePhase.ROUTES_AND_WORKERS,
-    RuntimePhase.READINESS,
-}])
+@pytest.mark.parametrize(
+    "phase",
+    [
+        phase.value
+        for phase in RuntimePhase
+        if phase
+        in {
+            RuntimePhase.CONFIGURATION,
+            RuntimePhase.PATHS_AND_ACL,
+            RuntimePhase.RUNTIME_LOCK,
+            RuntimePhase.SERVICE_SUPERVISOR,
+            RuntimePhase.SERVICE_VERIFICATION,
+            RuntimePhase.MIGRATIONS,
+            RuntimePhase.STORES,
+            RuntimePhase.ROUTES_AND_WORKERS,
+            RuntimePhase.READINESS,
+        }
+    ],
+)
 def test_every_startup_phase_has_deterministic_failure_injection(tmp_path, phase):
     app = _runtime_app(tmp_path / phase, DLE_FAIL_STARTUP_PHASE=phase)
     runtime = app.extensions["dle_runtime"]
@@ -100,7 +108,9 @@ def test_startup_recovers_stale_connector_access_before_readiness(tmp_path):
             lease.close()
 
 
-@pytest.mark.parametrize("contending_role", ["renderer", "backend", "installer", "updater"])
+@pytest.mark.parametrize(
+    "contending_role", ["renderer", "backend", "installer", "updater"]
+)
 def test_second_runtime_owner_is_rejected_then_can_recover(tmp_path, contending_role):
     root = tmp_path / "exclusive"
     first = _runtime_app(root)
@@ -179,7 +189,9 @@ def test_terminal_windows_events_force_bounded_cleanup(tmp_path, event):
     assert runtime.ownership.lock and not runtime.ownership.lock.acquired
 
 
-def test_corrupt_or_cross_user_installation_identity_fails_closed(tmp_path, monkeypatch):
+def test_corrupt_or_cross_user_installation_identity_fails_closed(
+    tmp_path, monkeypatch
+):
     identity_path = tmp_path / "installation.json"
     identity_path.write_text("not-json", encoding="utf-8")
     with pytest.raises(RuntimeOwnershipError, match="installation_identity_invalid"):
@@ -187,8 +199,12 @@ def test_corrupt_or_cross_user_installation_identity_fails_closed(tmp_path, monk
 
     identity_path.unlink()
     identity = InstallationIdentity.load_or_create(identity_path, version="0.1.1")
-    monkeypatch.setattr("backend.runtime.ownership.getpass.getuser", lambda: f"{identity.owner}-other")
-    with pytest.raises(RuntimeOwnershipError, match="installation_identity_owner_mismatch"):
+    monkeypatch.setattr(
+        "backend.runtime.ownership.getpass.getuser", lambda: f"{identity.owner}-other"
+    )
+    with pytest.raises(
+        RuntimeOwnershipError, match="installation_identity_owner_mismatch"
+    ):
         InstallationIdentity.load_or_create(identity_path, version="0.1.1")
 
 
@@ -225,7 +241,9 @@ def test_process_crash_releases_runtime_lock_for_stale_owner_recovery(tmp_path):
     )
     assert result.returncode == 0
 
-    identity = InstallationIdentity.load_or_create(root / "installation.json", version="0.1.1")
+    identity = InstallationIdentity.load_or_create(
+        root / "installation.json", version="0.1.1"
+    )
     from backend.runtime.ownership import RuntimeLock
 
     recovered_lock = RuntimeLock(root / "runtime.lock", identity)
@@ -239,7 +257,9 @@ def test_production_profile_refuses_sqlite_fallback(tmp_path, monkeypatch):
     monkeypatch.setenv("SESSION_SECRET", "phase2-production-session-secret")
     monkeypatch.setenv("CORS_ORIGINS", "app://-")
     monkeypatch.setenv("ALLOW_PLAINTEXT_PROD_SECRETS", "true")
-    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{(tmp_path / 'fallback.sqlite').as_posix()}")
+    monkeypatch.setenv(
+        "DATABASE_URL", f"sqlite:///{(tmp_path / 'fallback.sqlite').as_posix()}"
+    )
 
     with pytest.raises(RuntimeError, match="SQLite fallback is disabled"):
         create_app(
@@ -259,7 +279,9 @@ def test_runtime_rejects_installation_version_mismatch(tmp_path):
     with pytest.raises(RuntimeError, match="startup_failed:runtime_lock"):
         app.extensions["dle_runtime"].start()
     assert app.extensions["dle_runtime"].failure_reason == "startup_failed:runtime_lock"
-    assert app.extensions["dle_runtime"].failure_detail == "installation_version_mismatch"
+    assert (
+        app.extensions["dle_runtime"].failure_detail == "installation_version_mismatch"
+    )
 
 
 def test_runtime_advances_supported_candidate_version_only_after_migration(

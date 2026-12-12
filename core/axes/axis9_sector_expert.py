@@ -36,15 +36,26 @@ class SectorExpertAxis:
             "skills",
             "training",
             "career_path",
-            "related_jobs"
+            "related_jobs",
         ]
 
         # Industry sectors
         self.sectors = [
-            "healthcare", "finance", "technology", "manufacturing",
-            "retail", "education", "government", "energy",
-            "telecommunications", "transportation", "real_estate",
-            "media", "hospitality", "agriculture", "construction"
+            "healthcare",
+            "finance",
+            "technology",
+            "manufacturing",
+            "retail",
+            "education",
+            "government",
+            "energy",
+            "telecommunications",
+            "transportation",
+            "real_estate",
+            "media",
+            "hospitality",
+            "agriculture",
+            "construction",
         ]
 
     def navigate(self, **kwargs) -> Dict[str, Any]:
@@ -61,16 +72,15 @@ class SectorExpertAxis:
         Returns:
         - Dict containing the navigation results
         """
-        sector = kwargs.get('sector', 'technology')
-        query = kwargs.get('query')
-        expertise_level = kwargs.get('expertise_level', 'expert')
-        include_market_analysis = kwargs.get('include_market_analysis', False)
-        include_trends = kwargs.get('include_trends', True)
+        sector = kwargs.get("sector", "technology")
+        query = kwargs.get("query")
+        expertise_level = kwargs.get("expertise_level", "expert")
+        include_market_analysis = kwargs.get("include_market_analysis", False)
+        include_trends = kwargs.get("include_trends", True)
 
         # Build sector expert profile
         expert_profile = self._build_expert_profile(
-            sector=sector,
-            expertise_level=expertise_level
+            sector=sector, expertise_level=expertise_level
         )
 
         # Process query if provided
@@ -80,7 +90,7 @@ class SectorExpertAxis:
                 query=query,
                 expert_profile=expert_profile,
                 include_market_analysis=include_market_analysis,
-                include_trends=include_trends
+                include_trends=include_trends,
             )
 
         result_data = {
@@ -88,7 +98,7 @@ class SectorExpertAxis:
             "name": self.axis_name,
             "persona_type": "sector_expert",
             "expert_profile": expert_profile,
-            "timestamp": datetime.now(UTC).isoformat()
+            "timestamp": datetime.now(UTC).isoformat(),
         }
 
         if response:
@@ -97,16 +107,14 @@ class SectorExpertAxis:
         return result_data
 
     def _build_expert_profile(
-        self,
-        sector: str,
-        expertise_level: str
+        self, sector: str, expertise_level: str
     ) -> Dict[str, Any]:
         """Build a sector expert profile."""
         experience_map = {
             "junior": (1, 3),
             "mid": (3, 7),
             "senior": (7, 12),
-            "expert": (12, 25)
+            "expert": (12, 25),
         }
 
         years_range = experience_map.get(expertise_level, (10, 20))
@@ -115,7 +123,7 @@ class SectorExpertAxis:
             "sector": sector,
             "expertise_level": expertise_level,
             "years_experience_range": years_range,
-            "components": {}
+            "components": {},
         }
 
         # Build components
@@ -127,40 +135,55 @@ class SectorExpertAxis:
         return profile
 
     def _build_component(
-        self,
-        component: str,
-        sector: str,
-        expertise_level: str
+        self, component: str, sector: str, expertise_level: str
     ) -> Dict[str, Any]:
         """Build a specific component of the expert profile."""
         component_data: dict[str, Any] = {
             "type": component,
             "sector": sector,
-            "expertise_level": expertise_level
+            "expertise_level": expertise_level,
         }
 
         if component == "job_role":
-            component_data["value"] = f"{expertise_level.capitalize()} {sector.replace('_', ' ').title()} Industry Analyst"
+            component_data["value"] = (
+                f"{expertise_level.capitalize()} {sector.replace('_', ' ').title()} Industry Analyst"
+            )
 
         elif component == "education":
             if expertise_level in ["expert", "senior"]:
-                component_data["value"] = f"MBA with {sector.replace('_', ' ').title()} specialization"
+                component_data["value"] = (
+                    f"MBA with {sector.replace('_', ' ').title()} specialization"
+                )
             else:
-                component_data["value"] = f"Business degree with {sector.replace('_', ' ')} focus"
+                component_data["value"] = (
+                    f"Business degree with {sector.replace('_', ' ')} focus"
+                )
 
         elif component == "certifications":
-            component_data["value"] = f"Industry certifications in {sector.replace('_', ' ')}"
-            component_data["count"] = {"junior": 1, "mid": 3, "senior": 5, "expert": 8}[expertise_level]
+            component_data["value"] = (
+                f"Industry certifications in {sector.replace('_', ' ')}"
+            )
+            component_data["count"] = {"junior": 1, "mid": 3, "senior": 5, "expert": 8}[
+                expertise_level
+            ]
 
         elif component == "skills":
-            component_data["value"] = f"{sector.replace('_', ' ').title()} industry expertise"
-            component_data["areas"] = ["market analysis", "competitive intelligence", "strategic planning"]
+            component_data["value"] = (
+                f"{sector.replace('_', ' ').title()} industry expertise"
+            )
+            component_data["areas"] = [
+                "market analysis",
+                "competitive intelligence",
+                "strategic planning",
+            ]
 
         elif component == "training":
             component_data["value"] = f"Specialized {sector} industry training"
 
         elif component == "career_path":
-            component_data["value"] = f"{expertise_level.capitalize()} professional in {sector} sector"
+            component_data["value"] = (
+                f"{expertise_level.capitalize()} professional in {sector} sector"
+            )
 
         elif component == "related_jobs":
             component_data["value"] = f"Cross-functional roles in {sector}"
@@ -172,7 +195,7 @@ class SectorExpertAxis:
         query: str,
         expert_profile: Dict[str, Any],
         include_market_analysis: bool,
-        include_trends: bool
+        include_trends: bool,
     ) -> Dict[str, Any]:
         """Query the sector expert persona."""
         response = {
@@ -181,31 +204,35 @@ class SectorExpertAxis:
             "sector": expert_profile["sector"],
             "confidence": 0.0,
             "answer": "",
-            "market_context": {}
+            "market_context": {},
         }
 
         # Use persona engine if available
         if self.persona_engine:
             try:
                 persona_response = self.persona_engine.query_persona(
-                    persona_type="sector",
-                    query=query,
-                    context=expert_profile
+                    persona_type="sector", query=query, context=expert_profile
                 )
                 response.update(persona_response)
             except Exception as e:
                 logger.error(f"Error querying sector expert persona: {e}")
                 response["error"] = str(e)
         else:
-            response["answer"] = f"As a {expert_profile['expertise_level']} sector expert in {expert_profile['sector']}, I analyze this from an industry perspective."
+            response["answer"] = (
+                f"As a {expert_profile['expertise_level']} sector expert in {expert_profile['sector']}, I analyze this from an industry perspective."
+            )
             response["confidence"] = 0.80
 
         if include_market_analysis:
             response["market_analysis"] = {
                 "sector": expert_profile["sector"],
                 "growth_outlook": "positive",
-                "key_drivers": ["innovation", "market demand", "regulatory environment"],
-                "competitive_landscape": "evolving"
+                "key_drivers": [
+                    "innovation",
+                    "market demand",
+                    "regulatory environment",
+                ],
+                "competitive_landscape": "evolving",
             }
 
         if include_trends:
@@ -213,16 +240,13 @@ class SectorExpertAxis:
                 f"Digital transformation in {expert_profile['sector']}",
                 "Sustainability initiatives",
                 "Market consolidation",
-                "Emerging technologies adoption"
+                "Emerging technologies adoption",
             ]
 
         return response
 
     def create_persona(
-        self,
-        sector: str,
-        expertise_level: str = "expert",
-        **kwargs
+        self, sector: str, expertise_level: str = "expert", **kwargs
     ) -> Dict[str, Any]:
         """Create a new sector expert persona."""
         persona_id = str(uuid.uuid4())
@@ -234,11 +258,10 @@ class SectorExpertAxis:
             "sector": sector,
             "expertise_level": expertise_level,
             "profile": self._build_expert_profile(
-                sector=sector,
-                expertise_level=expertise_level
+                sector=sector, expertise_level=expertise_level
             ),
             "created_at": datetime.now(UTC).isoformat(),
-            "metadata": kwargs
+            "metadata": kwargs,
         }
 
         return persona
@@ -251,5 +274,5 @@ class SectorExpertAxis:
             "description": self.description,
             "persona_type": "sector_expert",
             "components": self.components,
-            "available_sectors": self.sectors
+            "available_sectors": self.sectors,
         }

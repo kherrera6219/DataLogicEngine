@@ -88,13 +88,15 @@ def test_layer2_live_graph_retrieval_failure_and_live_memory_links():
     nodes = live._expand_along_axes({2: 0.9}, {})
     assert nodes[2]["nodes"] == [{"node_id": "live-2", "axis": 2}]
     links = live._find_cross_domain_links(
-        {"primary_pillar": "technology", "matched_pillars": [{"pillar": "technology"}]}, {}
+        {"primary_pillar": "technology", "matched_pillars": [{"pillar": "technology"}]},
+        {},
     )
     assert links[0]["mapping_key"].startswith("uskd:")
     assert links[0]["concepts"] == ["Related concept"]
 
     failing = Layer2KnowledgeEngine(
-        graph_manager=GraphManager(fail=True), memory_graph_getter=lambda: (_ for _ in ()).throw(RuntimeError("down"))
+        graph_manager=GraphManager(fail=True),
+        memory_graph_getter=lambda: (_ for _ in ()).throw(RuntimeError("down")),
     )
     assert failing._retrieve_axis_nodes(1, 0.5) == []
     assert failing._find_live_graph_links("", []) == []
@@ -111,7 +113,10 @@ class PersonaEngine:
             raise RuntimeError("persona down")
         return {
             "persona_responses": {
-                "knowledge": {"confidence": 0.9, "recommendations": [f"Review {query}"]},
+                "knowledge": {
+                    "confidence": 0.9,
+                    "recommendations": [f"Review {query}"],
+                },
                 "sector": {"recommendations": []},
             }
         }
@@ -121,11 +126,18 @@ def test_layer3_expert_full_analysis_and_conflict_edges():
     engine = Layer3ExpertEngine(persona_engine=PersonaEngine())
     query = "Federal defense procurement DFARS GDPR privacy audit documentation access control"
     result = engine.process(
-        {"query": query, "pillar_context": {"primary_pillar": "defense"}, "expert_roles": []}
+        {
+            "query": query,
+            "pillar_context": {"primary_pillar": "defense"},
+            "expert_roles": [],
+        }
     )
 
     assert set(result["layer3_expert"]["experts_activated"]) == {"knowledge", "sector"}
-    assert {item["framework_id"] for item in result["regulatory_constraints"]} >= {"DFARS", "GDPR"}
+    assert {item["framework_id"] for item in result["regulatory_constraints"]} >= {
+        "DFARS",
+        "GDPR",
+    }
     assert result["compliance_requirements"]
     assert result["expert_analysis"]["recommendations"]
     assert 0.3 <= result["layer3_expert"]["layer_confidence"] <= 0.95
@@ -160,7 +172,9 @@ def test_layer3_persona_fallback_and_default_compliance():
         {"constraints": [], "confidence": 0.5},
         {"requirements": [], "confidence": 0.5},
     )
-    assert integrated["recommendations"] == [{"source": "knowledge", "recommendation": "one"}]
+    assert integrated["recommendations"] == [
+        {"source": "knowledge", "recommendation": "one"}
+    ]
     assert integrated["average_confidence"] == 0.5
 
 

@@ -69,13 +69,9 @@ class KA098Profiling(KnowledgeAlgorithm):
                 "min": min(duration_values),
                 "max": max(duration_values),
             },
-            "cpu_percent_mean": (
-                round(fmean(cpu_values), 6) if cpu_values else None
-            ),
+            "cpu_percent_mean": (round(fmean(cpu_values), 6) if cpu_values else None),
             "memory_mb_peak": max(memory_values) if memory_values else None,
-            "calls_total": sum(
-                sample.calls or 0 for sample in input_data.samples
-            ),
+            "calls_total": sum(sample.calls or 0 for sample in input_data.samples),
             "hot_spots": [
                 {"name": name, "sample_count": count}
                 for name, count in sorted(

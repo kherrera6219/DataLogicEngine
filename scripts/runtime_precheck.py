@@ -5,6 +5,7 @@ This script surfaces blocking issues that prevent the backend (Flask) and fronte
 from starting and communicating locally. It focuses on developer default ports (backend 5000,
 frontend 3000), required configuration files, and bootstrap dependency manifests.
 """
+
 import argparse
 import json
 import os
@@ -42,15 +43,26 @@ def check_python() -> list[CheckResult]:
     major, minor = sys.version_info[:2]
     print(f"Detected Python: {major}.{minor}")
     if major < 3 or (major == 3 and minor < 11):
-        results.append(CheckResult("BLOCKER", "Python 3.11+ required for parity with dependencies."))
+        results.append(
+            CheckResult(
+                "BLOCKER", "Python 3.11+ required for parity with dependencies."
+            )
+        )
     else:
-        results.append(CheckResult("OK", "Python version meets minimum requirement (3.11+)."))
+        results.append(
+            CheckResult("OK", "Python version meets minimum requirement (3.11+).")
+        )
 
     venv = os.environ.get("VIRTUAL_ENV")
     if venv:
         results.append(CheckResult("OK", f"Using virtualenv: {venv}"))
     else:
-        results.append(CheckResult("WARN", "Not running inside a virtual environment; recreate per README to avoid dependency conflicts."))
+        results.append(
+            CheckResult(
+                "WARN",
+                "Not running inside a virtual environment; recreate per README to avoid dependency conflicts.",
+            )
+        )
 
     for item in results:
         print(f"[{item.level}] {item.message}")
@@ -64,20 +76,31 @@ def check_node() -> list[CheckResult]:
     node_path = shutil.which("node")
     npm_path = shutil.which("npm")
     if not node_path:
-        results.append(CheckResult("BLOCKER", "Node.js not found. Install Node 20.x to run the frontend."))
+        results.append(
+            CheckResult(
+                "BLOCKER", "Node.js not found. Install Node 20.x to run the frontend."
+            )
+        )
         for item in results:
             print(f"[{item.level}] {item.message}")
         return results
 
     results.append(CheckResult("OK", f"node found at {node_path}"))
     if not npm_path:
-        results.append(CheckResult("BLOCKER", "npm not found. Install Node.js with npm included."))
+        results.append(
+            CheckResult("BLOCKER", "npm not found. Install Node.js with npm included.")
+        )
     else:
         results.append(CheckResult("OK", f"npm found at {npm_path}"))
 
     frontend_dir = ROOT / "frontend" / "node_modules"
     if not frontend_dir.exists():
-        results.append(CheckResult("ACTION", "Run `cd frontend && npm install` to install frontend dependencies."))
+        results.append(
+            CheckResult(
+                "ACTION",
+                "Run `cd frontend && npm install` to install frontend dependencies.",
+            )
+        )
     else:
         results.append(CheckResult("OK", "Frontend dependencies directory detected."))
 
@@ -100,7 +123,12 @@ def check_env_files(*, allow_env_from_process: bool = False) -> list[CheckResult
                 )
             )
         else:
-            results.append(CheckResult("BLOCKER", "Missing .env or config.env. Copy .env.template to .env and adjust secrets."))
+            results.append(
+                CheckResult(
+                    "BLOCKER",
+                    "Missing .env or config.env. Copy .env.template to .env and adjust secrets.",
+                )
+            )
     else:
         for path in existing:
             results.append(CheckResult("OK", f"Found {path.name} at {path}"))
@@ -113,9 +141,16 @@ def check_env_files(*, allow_env_from_process: bool = False) -> list[CheckResult
     database_url = str(env_values.get("DATABASE_URL") or "").strip()
     sqlite_path = _sqlite_database_path(database_url)
     if database_url in {"sqlite://", "sqlite:///:memory:"}:
-        results.append(CheckResult("OK", "SQLite in-memory database configured for disposable CI/test runtime."))
+        results.append(
+            CheckResult(
+                "OK",
+                "SQLite in-memory database configured for disposable CI/test runtime.",
+            )
+        )
     elif sqlite_path and sqlite_path.exists():
-        results.append(CheckResult("OK", f"SQLite database file present at {sqlite_path}"))
+        results.append(
+            CheckResult("OK", f"SQLite database file present at {sqlite_path}")
+        )
     else:
         if database_url and not database_url.startswith("sqlite"):
             results.append(
@@ -136,7 +171,11 @@ def check_env_files(*, allow_env_from_process: bool = False) -> list[CheckResult
     missing_keys = [key for key in required_keys if not env_values.get(key)]
     if missing_keys:
         missing_display = ", ".join(missing_keys)
-        missing_level = "BLOCKER" if (env_values.get("FLASK_ENV") or "").strip().lower() == "production" else "ACTION"
+        missing_level = (
+            "BLOCKER"
+            if (env_values.get("FLASK_ENV") or "").strip().lower() == "production"
+            else "ACTION"
+        )
         results.append(
             CheckResult(
                 missing_level,
@@ -145,7 +184,11 @@ def check_env_files(*, allow_env_from_process: bool = False) -> list[CheckResult
         )
 
     if not env_values.get("DATABASE_URL"):
-        level = "BLOCKER" if (env_values.get("FLASK_ENV") or "").strip().lower() == "production" else "ACTION"
+        level = (
+            "BLOCKER"
+            if (env_values.get("FLASK_ENV") or "").strip().lower() == "production"
+            else "ACTION"
+        )
         results.append(
             CheckResult(
                 level,
@@ -167,7 +210,9 @@ def check_env_files(*, allow_env_from_process: bool = False) -> list[CheckResult
         )
 
     flask_env = (env_values.get("FLASK_ENV") or "").strip().lower()
-    auto_create_schema = str(env_values.get("AUTO_CREATE_SCHEMA") or "").strip().lower() == "true"
+    auto_create_schema = (
+        str(env_values.get("AUTO_CREATE_SCHEMA") or "").strip().lower() == "true"
+    )
     if flask_env == "production":
         results.append(
             CheckResult(
@@ -210,7 +255,12 @@ def check_ports() -> list[CheckResult]:
             sock.settimeout(0.5)
             result = sock.connect_ex(("127.0.0.1", port))
             if result == 0:
-                results.append(CheckResult("BLOCKER", f"{label} port {port} is already in use. Stop the process or choose a different port."))
+                results.append(
+                    CheckResult(
+                        "BLOCKER",
+                        f"{label} port {port} is already in use. Stop the process or choose a different port.",
+                    )
+                )
             else:
                 results.append(CheckResult("OK", f"{label} port {port} is free."))
 
@@ -225,7 +275,9 @@ def check_templates_and_static() -> list[CheckResult]:
     templates_dir = ROOT / "templates"
     static_dir = ROOT / "static"
     if templates_dir.exists():
-        results.append(CheckResult("OK", f"Templates directory located at {templates_dir}"))
+        results.append(
+            CheckResult("OK", f"Templates directory located at {templates_dir}")
+        )
     else:
         results.append(
             CheckResult(
@@ -235,9 +287,13 @@ def check_templates_and_static() -> list[CheckResult]:
         )
 
     if static_dir.exists():
-        results.append(CheckResult("OK", f"Static assets directory located at {static_dir}"))
+        results.append(
+            CheckResult("OK", f"Static assets directory located at {static_dir}")
+        )
     else:
-        results.append(CheckResult("WARN", "static/ directory missing; some assets may not load."))
+        results.append(
+            CheckResult("WARN", "static/ directory missing; some assets may not load.")
+        )
 
     for item in results:
         print(f"[{item.level}] {item.message}")
@@ -254,27 +310,63 @@ def check_backend_dependencies() -> list[CheckResult]:
     if req_file.exists():
         results.append(CheckResult("OK", f"requirements.txt found at {req_file}"))
         if req_lock.exists():
-            results.append(CheckResult("OK", f"Hash-locked release dependencies found at {req_lock}."))
-            results.append(CheckResult("INFO", "Install release dependencies with `pip install --require-hashes -r requirements.lock`."))
+            results.append(
+                CheckResult(
+                    "OK", f"Hash-locked release dependencies found at {req_lock}."
+                )
+            )
+            results.append(
+                CheckResult(
+                    "INFO",
+                    "Install release dependencies with `pip install --require-hashes -r requirements.lock`.",
+                )
+            )
         else:
-            results.append(CheckResult("ERROR", "requirements.lock is missing; regenerate the release dependency lock."))
+            results.append(
+                CheckResult(
+                    "ERROR",
+                    "requirements.lock is missing; regenerate the release dependency lock.",
+                )
+            )
     elif pyproject_file.exists():
-        results.append(CheckResult("ERROR", "requirements.txt is missing; pyproject.toml is metadata-only."))
+        results.append(
+            CheckResult(
+                "ERROR", "requirements.txt is missing; pyproject.toml is metadata-only."
+            )
+        )
     else:
-        results.append(CheckResult("BLOCKER", "No dependency manifest found (requirements.txt or pyproject.toml)."))
+        results.append(
+            CheckResult(
+                "BLOCKER",
+                "No dependency manifest found (requirements.txt or pyproject.toml).",
+            )
+        )
 
     if pyproject_file.exists():
         pyproject_name = _read_pyproject_name(pyproject_file)
         if not pyproject_name:
-            results.append(CheckResult("ERROR", "pyproject.toml is missing project.name metadata."))
+            results.append(
+                CheckResult("ERROR", "pyproject.toml is missing project.name metadata.")
+            )
         else:
-            results.append(CheckResult("OK", f"Python workspace metadata present (project.name={pyproject_name})."))
+            results.append(
+                CheckResult(
+                    "OK",
+                    f"Python workspace metadata present (project.name={pyproject_name}).",
+                )
+            )
 
     venv_dir = ROOT / ".venv"
     if venv_dir.exists():
-        results.append(CheckResult("OK", "Virtual environment directory detected at .venv."))
+        results.append(
+            CheckResult("OK", "Virtual environment directory detected at .venv.")
+        )
     else:
-        results.append(CheckResult("WARN", "No .venv folder detected; create one to isolate dependencies."))
+        results.append(
+            CheckResult(
+                "WARN", "No .venv folder detected; create one to isolate dependencies."
+            )
+        )
 
     for item in results:
         print(f"[{item.level}] {item.message}")
@@ -293,7 +385,7 @@ def _sqlite_database_path(database_url: str) -> Path | None:
     if not database_url.startswith(prefix):
         return None
 
-    raw_path = database_url[len(prefix):]
+    raw_path = database_url[len(prefix) :]
     if not raw_path:
         return None
 
@@ -328,7 +420,9 @@ def _read_uv_virtual_package_name(path: Path) -> str | None:
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Runtime environment precheck for DataLogicEngine.")
+    parser = argparse.ArgumentParser(
+        description="Runtime environment precheck for DataLogicEngine."
+    )
     parser.add_argument(
         "--strict",
         action="store_true",
@@ -366,7 +460,9 @@ def _failure_levels(strict: bool, fail_on_warn: bool) -> set[str]:
     return levels
 
 
-def _write_json_report(path: Path, results: list[CheckResult], *, strict: bool, fail_on_warn: bool) -> None:
+def _write_json_report(
+    path: Path, results: list[CheckResult], *, strict: bool, fail_on_warn: bool
+) -> None:
     payload = {
         "generated_at": datetime.now(UTC).isoformat(),
         "strict": strict,
@@ -420,11 +516,18 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Fail levels: {', '.join(sorted(failing_levels))}")
 
     if args.json_report:
-        _write_json_report(args.json_report, results, strict=args.strict, fail_on_warn=args.fail_on_warn)
+        _write_json_report(
+            args.json_report,
+            results,
+            strict=args.strict,
+            fail_on_warn=args.fail_on_warn,
+        )
         print(f"JSON report written: {args.json_report}")
 
     if failing_items:
-        print("\nPrecheck failed: resolve required findings above before starting the stack.")
+        print(
+            "\nPrecheck failed: resolve required findings above before starting the stack."
+        )
         return 1
 
     print("\nPrecheck passed: required findings clear.")

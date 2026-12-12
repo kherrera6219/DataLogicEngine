@@ -13,11 +13,27 @@ from urllib.parse import urlparse
 
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_OUTPUT = ROOT / "reports/production-readiness/2026/phase-00/runtime/runtime-surfaces.json"
+DEFAULT_OUTPUT = (
+    ROOT / "reports/production-readiness/2026/phase-00/runtime/runtime-surfaces.json"
+)
 SKIP_PARTS = {
-    ".git", ".venv", "node_modules", ".next", "dist", "dist-electron",
-    "dist-smoke", "build", "docs", "reports", "tests", "test-results",
-    "out", "storybook-static", "htmlcov", "logs", "__pycache__",
+    ".git",
+    ".venv",
+    "node_modules",
+    ".next",
+    "dist",
+    "dist-electron",
+    "dist-smoke",
+    "build",
+    "docs",
+    "reports",
+    "tests",
+    "test-results",
+    "out",
+    "storybook-static",
+    "htmlcov",
+    "logs",
+    "__pycache__",
 }
 SOURCE_ROOTS = [ROOT / "backend", ROOT / "core", ROOT / "frontend", ROOT / "sdk"]
 ROOT_FILES = [ROOT / "app.py", ROOT / "main.py", ROOT / "wsgi.py"]
@@ -54,17 +70,32 @@ def route_inventory() -> list[dict[str, object]]:
                 stripped = following.strip()
                 if stripped.startswith("@"):
                     decorator_block.append(stripped)
-                function_match = re.match(r"(?:async\s+)?def\s+([A-Za-z_][A-Za-z0-9_]*)", stripped)
+                function_match = re.match(
+                    r"(?:async\s+)?def\s+([A-Za-z_][A-Za-z0-9_]*)", stripped
+                )
                 if function_match:
                     function_name = function_match.group(1)
                     break
             joined = " ".join(lines[index : index + 4])
             methods_match = re.search(r"methods\s*=\s*\[([^]]+)]", joined)
-            methods = re.findall(r"['\"]([A-Z]+)['\"]", methods_match.group(1)) if methods_match else ["GET"]
-            auth = [item for item in decorator_block if any(token in item.lower() for token in ("auth", "login", "admin", "key", "desktop"))]
+            methods = (
+                re.findall(r"['\"]([A-Z]+)['\"]", methods_match.group(1))
+                if methods_match
+                else ["GET"]
+            )
+            auth = [
+                item
+                for item in decorator_block
+                if any(
+                    token in item.lower()
+                    for token in ("auth", "login", "admin", "key", "desktop")
+                )
+            ]
             route_path = match.group(2)
             lowered_file = str(path.relative_to(ROOT)).lower()
-            if "admin" in lowered_file or route_path.startswith(("/api/admin", "/api/v1/admin")):
+            if "admin" in lowered_file or route_path.startswith(
+                ("/api/admin", "/api/v1/admin")
+            ):
                 classification = "administration"
             elif route_path.startswith(("/api/v1", "/v1")):
                 classification = "client-gateway"
@@ -72,20 +103,26 @@ def route_inventory() -> list[dict[str, object]]:
                 classification = "internal-service"
             else:
                 classification = "desktop-only"
-            routes.append({
-                "file": str(path.relative_to(ROOT)),
-                "line": index + 1,
-                "function": function_name,
-                "path": route_path,
-                "methods": methods,
-                "auth_decorators": auth,
-                "classification": classification,
-                "authorization_boundary": "decorator-present" if auth else "review-required",
-            })
+            routes.append(
+                {
+                    "file": str(path.relative_to(ROOT)),
+                    "line": index + 1,
+                    "function": function_name,
+                    "path": route_path,
+                    "methods": methods,
+                    "auth_decorators": auth,
+                    "classification": classification,
+                    "authorization_boundary": "decorator-present"
+                    if auth
+                    else "review-required",
+                }
+            )
     return routes
 
 
-def regex_inventory(pattern: str, suffixes: set[str], kind: str) -> list[dict[str, object]]:
+def regex_inventory(
+    pattern: str, suffixes: set[str], kind: str
+) -> list[dict[str, object]]:
     output: list[dict[str, object]] = []
     compiled = re.compile(pattern)
     for path in source_files(suffixes):
@@ -95,7 +132,14 @@ def regex_inventory(pattern: str, suffixes: set[str], kind: str) -> list[dict[st
             continue
         for number, line in enumerate(lines, 1):
             for match in compiled.finditer(line):
-                output.append({"kind": kind, "file": str(path.relative_to(ROOT)), "line": number, "value": match.group(1)})
+                output.append(
+                    {
+                        "kind": kind,
+                        "file": str(path.relative_to(ROOT)),
+                        "line": number,
+                        "value": match.group(1),
+                    }
+                )
     return output
 
 
@@ -109,7 +153,9 @@ def summarize_urls(items: list[dict[str, object]]) -> list[dict[str, object]]:
             continue
         if not domain:
             continue
-        record = domains.setdefault(domain, {"domain": domain, "matches": 0, "samples": []})
+        record = domains.setdefault(
+            domain, {"domain": domain, "matches": 0, "samples": []}
+        )
         record["matches"] = int(record["matches"]) + 1
         samples = record["samples"]
         if isinstance(samples, list) and len(samples) < 5:
@@ -122,7 +168,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     args = parser.parse_args(argv)
     routes = route_inventory()
-    ipc = regex_inventory(r"ipcMain\.(?:handle|on)\(\s*['\"]([^'\"]+)", {".ts", ".js"}, "electron-ipc")
+    ipc = regex_inventory(
+        r"ipcMain\.(?:handle|on)\(\s*['\"]([^'\"]+)", {".ts", ".js"}, "electron-ipc"
+    )
     for item in ipc:
         item["classification"] = "desktop-only"
         item["authorization_boundary"] = "electron-preload-ipc"
@@ -166,7 +214,9 @@ def main(argv: list[str] | None = None) -> int:
     for item in local_files:
         item["classification"] = "desktop-only"
         item["authorization_boundary"] = "file-capability-review-required"
-    url_matches = regex_inventory(r"(https?://[^\s'\"`)]+)", {".py", ".ts", ".tsx", ".js"}, "external-url")
+    url_matches = regex_inventory(
+        r"(https?://[^\s'\"`)]+)", {".py", ".ts", ".tsx", ".js"}, "external-url"
+    )
     urls = summarize_urls(url_matches)
     for item in urls:
         item["classification"] = "external-network"

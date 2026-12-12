@@ -45,16 +45,13 @@ class MCPManager:
             "clients_created": 0,
             "total_requests": 0,
             "successful_requests": 0,
-            "failed_requests": 0
+            "failed_requests": 0,
         }
 
         logger.info("MCP Manager initialized")
 
     def create_server(
-        self,
-        name: str,
-        version: str = "1.0.0",
-        description: Optional[str] = None
+        self, name: str, version: str = "1.0.0", description: Optional[str] = None
     ) -> MCPServer:
         """Create and register a new MCP server"""
         server = MCPServer(name=name, version=version, description=description)
@@ -80,9 +77,7 @@ class MCPManager:
         return [server.get_server_info() for server in self.servers.values()]
 
     def create_client(
-        self,
-        name: str = "DataLogicEngine",
-        version: str = "1.0.0"
+        self, name: str = "DataLogicEngine", version: str = "1.0.0"
     ) -> MCPClient:
         """Create and register a new MCP client"""
         client = MCPClient(name=name, version=version, journal_dir=self.journal_dir)
@@ -101,18 +96,20 @@ class MCPManager:
         return [client.get_client_info() for client in self.clients.values()]
 
     async def connect_client_to_server(
-        self,
-        client_id: str,
-        server_id: str
+        self, client_id: str, server_id: str
     ) -> Dict[str, Any]:
         """Connect a client to a server"""
         client = self.get_client(client_id)
         server = self.get_server(server_id)
 
         if not client:
-            raise MCPError(MCPErrorCode.INTERNAL_ERROR, f"Client not found: {client_id}")
+            raise MCPError(
+                MCPErrorCode.INTERNAL_ERROR, f"Client not found: {client_id}"
+            )
         if not server:
-            raise MCPError(MCPErrorCode.INTERNAL_ERROR, f"Server not found: {server_id}")
+            raise MCPError(
+                MCPErrorCode.INTERNAL_ERROR, f"Server not found: {server_id}"
+            )
 
         server.register_client_callback(client.handle_request)
         result = await client.initialize(server)
@@ -135,8 +132,7 @@ class MCPManager:
         if server_id in self.servers:
             # Disconnect all clients connected to this server
             clients_to_disconnect = [
-                cid for cid, sid in self.client_connections.items()
-                if sid == server_id
+                cid for cid, sid in self.client_connections.items() if sid == server_id
             ]
             for client_id in clients_to_disconnect:
                 self.disconnect_client(client_id)
@@ -200,7 +196,12 @@ class MCPManager:
             self.external_configs[server_key] = dict(definition)
             self.client_connections[client.client_id] = f"external-{server_key}"
 
-            discovery: Dict[str, Any] = {"tools": [], "resources": [], "prompts": [], "errors": []}
+            discovery: Dict[str, Any] = {
+                "tools": [],
+                "resources": [],
+                "prompts": [],
+                "errors": [],
+            }
             capabilities: dict[str, Any] = client.server_capabilities or {}
             for capability, operation in (
                 ("tools", client.list_tools),
@@ -232,9 +233,13 @@ class MCPManager:
         resolved_env: Dict[str, str],
         approved_scopes: Optional[List[str]] = None,
     ) -> Dict[str, Any]:
-        timeout = (float(definition.get("limits", {}).get("request_timeout_seconds", 30)) * 4) + 5
+        timeout = (
+            float(definition.get("limits", {}).get("request_timeout_seconds", 30)) * 4
+        ) + 5
         return self.runtime_loop.submit(
-            self._start_external_server(server_key, definition, resolved_env, approved_scopes or []),
+            self._start_external_server(
+                server_key, definition, resolved_env, approved_scopes or []
+            ),
             timeout=timeout,
         )
 
@@ -248,7 +253,9 @@ class MCPManager:
         return True
 
     def stop_external_server_sync(self, server_key: str) -> bool:
-        return bool(self.runtime_loop.submit(self._stop_external_server(server_key), timeout=10))
+        return bool(
+            self.runtime_loop.submit(self._stop_external_server(server_key), timeout=10)
+        )
 
     def restart_external_server_sync(
         self,
@@ -331,7 +338,7 @@ class MCPManager:
             **self.stats,
             "active_servers": len(self.servers),
             "active_clients": len(self.clients),
-            "active_connections": len(self.client_connections)
+            "active_connections": len(self.client_connections),
         }
 
     # Integration with DataLogicEngine components

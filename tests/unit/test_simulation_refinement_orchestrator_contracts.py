@@ -35,7 +35,10 @@ def _qpe_output():
                 "status": "success",
                 "confidence": 0.9,
                 "answer": long_answer,
-                "persona_model": {"name": "Knowledge", "knowledge_focus": "architecture"},
+                "persona_model": {
+                    "name": "Knowledge",
+                    "knowledge_focus": "architecture",
+                },
             },
             "regulatory": {
                 "status": "success",
@@ -109,14 +112,25 @@ def test_simulation_refinement_validation_top_level_error_and_step_fallbacks():
 def test_simulation_refinement_helpers_and_weighted_confidence_fallback():
     orchestrator = _orchestrator()
     personas = _qpe_output()["personas_output"]
-    assert orchestrator._identify_commonalities(personas)[0]["type"] == "shared_perspective"
-    assert {item["persona"] for item in orchestrator._identify_differences(personas)} == {
+    assert (
+        orchestrator._identify_commonalities(personas)[0]["type"]
+        == "shared_perspective"
+    )
+    assert {
+        item["persona"] for item in orchestrator._identify_differences(personas)
+    } == {
         "knowledge",
         "regulatory",
     }
-    assert orchestrator._get_term_context("Before GDPR after", "gdpr") == "Before GDPR after"
+    assert (
+        orchestrator._get_term_context("Before GDPR after", "gdpr")
+        == "Before GDPR after"
+    )
     assert orchestrator._get_term_context("text", "missing") == ""
-    assert {item["id"] for item in orchestrator._get_applicable_regulations([])} == {"GDPR", "CCPA"}
+    assert {item["id"] for item in orchestrator._get_applicable_regulations([])} == {
+        "GDPR",
+        "CCPA",
+    }
 
     confidence = orchestrator._calculate_final_confidence(
         {
@@ -129,6 +143,9 @@ def test_simulation_refinement_helpers_and_weighted_confidence_fallback():
         }
     )
     assert 0 < confidence <= 0.95
-    assert orchestrator._calculate_final_confidence(
-        {"refinement_steps_log": {}, "step_confidence_scores": {}}
-    ) == 0
+    assert (
+        orchestrator._calculate_final_confidence(
+            {"refinement_steps_log": {}, "step_confidence_scores": {}}
+        )
+        == 0
+    )

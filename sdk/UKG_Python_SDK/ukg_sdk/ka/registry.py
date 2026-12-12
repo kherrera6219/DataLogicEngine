@@ -26,18 +26,36 @@ def load_registry_from_json(path: str | Path) -> KARegistry:
         norm.setdefault("ka_id", ka_id)
         norm.setdefault("name", norm.get("KA_Name") or norm.get("ka_name") or ka_id)
         norm.setdefault("short_name", norm.get("Short_Name") or norm.get("shortName"))
-        norm.setdefault("primary_layers", _split_layers(norm.get("Primary_Layers") or norm.get("primary_layers")))
-        norm.setdefault("allowed_layers", _split_layers(norm.get("Allowed_Layers") or norm.get("allowed_layers")))
+        norm.setdefault(
+            "primary_layers",
+            _split_layers(norm.get("Primary_Layers") or norm.get("primary_layers")),
+        )
+        norm.setdefault(
+            "allowed_layers",
+            _split_layers(norm.get("Allowed_Layers") or norm.get("allowed_layers")),
+        )
         norm.setdefault("inputs", _split_list(norm.get("Inputs") or norm.get("inputs")))
-        norm.setdefault("outputs", _split_list(norm.get("Outputs") or norm.get("outputs")))
+        norm.setdefault(
+            "outputs", _split_list(norm.get("Outputs") or norm.get("outputs"))
+        )
         norm.setdefault("reads_memory", _bool(norm.get("Reads_Memory")))
         norm.setdefault("writes_memory", _bool(norm.get("Writes_Memory")))
         norm.setdefault("can_invoke_chaos", _bool(norm.get("Can_Invoke_Chaos")))
-        norm.setdefault("can_invoke_external_research", _bool(norm.get("Can_Invoke_External_Research")))
-        norm.setdefault("can_trigger_recursion", _bool(norm.get("Can_Trigger_Recursion")))
+        norm.setdefault(
+            "can_invoke_external_research",
+            _bool(norm.get("Can_Invoke_External_Research")),
+        )
+        norm.setdefault(
+            "can_trigger_recursion", _bool(norm.get("Can_Trigger_Recursion"))
+        )
         norm.setdefault("can_veto", _bool(norm.get("Can_Veto")))
-        norm.setdefault("dependencies", _split_list(norm.get("Dependencies") or norm.get("dependencies")))
-        items[ka_id] = KAInfo(**{k: v for k, v in norm.items() if k in KAInfo.model_fields})
+        norm.setdefault(
+            "dependencies",
+            _split_list(norm.get("Dependencies") or norm.get("dependencies")),
+        )
+        items[ka_id] = KAInfo(
+            **{k: v for k, v in norm.items() if k in KAInfo.model_fields}
+        )
     return KARegistry(items=items)
 
 
@@ -78,11 +96,9 @@ def load_registry_from_manifest(path: str | Path) -> KARegistry:
             outputs=contract.get("outputs", []),
             reads_memory=bool(contract.get("reads_memory")),
             writes_memory=bool(contract.get("writes_memory")),
-            can_invoke_chaos="may_invoke_chaos"
-            in contract.get("triggers", []),
+            can_invoke_chaos="may_invoke_chaos" in contract.get("triggers", []),
             can_invoke_external_research=(
-                "may_invoke_external_research"
-                in contract.get("triggers", [])
+                "may_invoke_external_research" in contract.get("triggers", [])
             ),
             can_trigger_recursion=(
                 "may_trigger_recursion" in contract.get("triggers", [])

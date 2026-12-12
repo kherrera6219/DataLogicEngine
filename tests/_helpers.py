@@ -29,7 +29,9 @@ TEST_DB_PATH = _ROOT_DIR / "test_suite.sqlite3"
 # The test database URI. Defaults to a local SQLite file (the desktop default);
 # set ``TEST_DATABASE_URL`` to point the suite at the app's local internal
 # PostgreSQL for dual-engine coverage (e.g. after `start_local_stack.ps1`).
-TEST_DATABASE_URL = os.getenv("TEST_DATABASE_URL") or f"sqlite:///{TEST_DB_PATH.as_posix()}"
+TEST_DATABASE_URL = (
+    os.getenv("TEST_DATABASE_URL") or f"sqlite:///{TEST_DB_PATH.as_posix()}"
+)
 
 
 def is_sqlite_test_db() -> bool:

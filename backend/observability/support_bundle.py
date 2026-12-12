@@ -133,7 +133,9 @@ class SupportBundleBuilder:
                 mode="w",
                 compression=zipfile.ZIP_DEFLATED,
             ) as bundle_zip:
-                for file_path in sorted(path for path in bundle_root.rglob("*") if path.is_file()):
+                for file_path in sorted(
+                    path for path in bundle_root.rglob("*") if path.is_file()
+                ):
                     bundle_zip.write(file_path, file_path.relative_to(bundle_root))
 
         final_path = archive_path
@@ -193,7 +195,9 @@ class SupportBundleBuilder:
         return {
             "schema_version": SUPPORT_BUNDLE_SCHEMA,
             "generated_at": datetime.now(UTC).isoformat(),
-            "device_id_hash": hashlib.sha256(socket.gethostname().encode("utf-8")).hexdigest()[:16],
+            "device_id_hash": hashlib.sha256(
+                socket.gethostname().encode("utf-8")
+            ).hexdigest()[:16],
             "product_version": PRODUCT_VERSION,
             "content_policy": "redacted_diagnostics_only",
             "user_content_included": False,
@@ -202,9 +206,13 @@ class SupportBundleBuilder:
 
     def _source_snapshot(self) -> dict[str, Any]:
         commit = run_command(["git", "rev-parse", "HEAD"], cwd=self.root).strip()
-        dirty_probe = run_command(["git", "status", "--porcelain"], cwd=self.root).strip()
+        dirty_probe = run_command(
+            ["git", "status", "--porcelain"], cwd=self.root
+        ).strip()
         return {
-            "commit": commit if re.fullmatch(r"[0-9a-f]{40}", commit) else "unavailable",
+            "commit": commit
+            if re.fullmatch(r"[0-9a-f]{40}", commit)
+            else "unavailable",
             "working_tree_dirty": dirty_probe not in {"", "<no output>"},
         }
 
@@ -238,7 +246,9 @@ def safe_environment() -> dict[str, Any]:
             safe_env[key] = value
     safe_env["provider_keys_configured"] = {
         "openai": bool(os.environ.get("OPENAI_API_KEY")),
-        "google": bool(os.environ.get("GOOGLE_API_KEY") or os.environ.get("GEMINI_API_KEY")),
+        "google": bool(
+            os.environ.get("GOOGLE_API_KEY") or os.environ.get("GEMINI_API_KEY")
+        ),
     }
     return safe_env
 
@@ -295,7 +305,9 @@ def resource_snapshot(root: Path) -> dict[str, Any]:
 def http_probe_snapshot() -> dict[str, Any]:
     return {
         "timestamp": datetime.now(UTC).isoformat(),
-        "endpoints": {name: probe_http_endpoint(url) for name, url in DEFAULT_ENDPOINTS},
+        "endpoints": {
+            name: probe_http_endpoint(url) for name, url in DEFAULT_ENDPOINTS
+        },
     }
 
 
@@ -390,7 +402,9 @@ def write_file_inventory(bundle_root: Path) -> list[dict[str, Any]]:
             "sha256": sha256_file(file_path),
             "classification": "redacted_diagnostics",
         }
-        for file_path in sorted(path for path in bundle_root.rglob("*") if path.is_file())
+        for file_path in sorted(
+            path for path in bundle_root.rglob("*") if path.is_file()
+        )
     ]
     write_json(bundle_root / "files.json", entries)
     return entries
@@ -411,9 +425,7 @@ def purge_support_directory(
     max_total_bytes: int = 100 * 1024 * 1024,
 ) -> None:
     """Bound app-owned support artifacts without touching unrelated files."""
-    archive_pattern = re.compile(
-        r"^support_bundle_\d{8}_\d{6}_\d{6}Z\.zip(?:\.enc)?$"
-    )
+    archive_pattern = re.compile(r"^support_bundle_\d{8}_\d{6}_\d{6}Z\.zip(?:\.enc)?$")
     archives = sorted(
         (
             path
@@ -441,7 +453,9 @@ def encrypt_archive(archive_path: Path, passphrase: str) -> Path:
 
     salt = os.urandom(16)
     nonce = os.urandom(12)
-    kdf = PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=salt, iterations=600_000)
+    kdf = PBKDF2HMAC(
+        algorithm=hashes.SHA256(), length=32, salt=salt, iterations=600_000
+    )
     key = kdf.derive(passphrase.encode("utf-8"))
     envelope = {
         "schema_version": "dle.support-bundle.encrypted.v1",
@@ -454,7 +468,9 @@ def encrypt_archive(archive_path: Path, passphrase: str) -> Path:
     header = json.dumps(envelope, sort_keys=True, separators=(",", ":")).encode("ascii")
     ciphertext = AESGCM(key).encrypt(nonce, archive_path.read_bytes(), header)
     encrypted_path = archive_path.with_suffix(f"{archive_path.suffix}.enc")
-    encrypted_path.write_bytes(b"DLE-SUPPORT-BUNDLE-ENC-V1\n" + header + b"\n" + ciphertext)
+    encrypted_path.write_bytes(
+        b"DLE-SUPPORT-BUNDLE-ENC-V1\n" + header + b"\n" + ciphertext
+    )
     archive_path.unlink()
     return encrypted_path
 
@@ -474,7 +490,9 @@ def run_command(
             check=False,
             timeout=20,
         )
-        output = (completed.stdout or "") + (("\n" + completed.stderr) if completed.stderr else "")
+        output = (completed.stdout or "") + (
+            ("\n" + completed.stderr) if completed.stderr else ""
+        )
         output = output.strip() or "<no output>"
         return output[:max_chars] + ("\n<truncated>" if len(output) > max_chars else "")
     except Exception as exc:  # noqa: BLE001

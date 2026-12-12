@@ -13,20 +13,25 @@ from datetime import datetime, UTC
 
 class L9Decision(str, Enum):
     """Gate decision outcomes from Layer 9."""
+
     FINALIZE = "FINALIZE"
     REFINE = "REFINE"
 
 
 class RefinementSeverity(str, Enum):
     """Severity of refinement needed."""
+
     MINOR = "minor"
     MAJOR = "major"
 
 
 class BeliefDriftReport(BaseModel):
     """Report on belief drift between query and solution."""
+
     drift_detected: bool = False
-    drift_score: float = Field(default=0.0, ge=0.0, le=1.0, description="0=aligned, 1=drifted")
+    drift_score: float = Field(
+        default=0.0, ge=0.0, le=1.0, description="0=aligned, 1=drifted"
+    )
     drift_type: Optional[str] = None  # "semantic", "numerical", "scope"
     original_intent: Optional[str] = None
     current_output: Optional[str] = None
@@ -36,6 +41,7 @@ class BeliefDriftReport(BaseModel):
 
 class PersonaAgreementItem(BaseModel):
     """Single cell in persona agreement matrix."""
+
     persona: str
     component: str
     score: float = Field(ge=0.0, le=1.0)
@@ -44,6 +50,7 @@ class PersonaAgreementItem(BaseModel):
 
 class PersonaAgreementMatrix(BaseModel):
     """Persona agreement audit result."""
+
     matrix: List[PersonaAgreementItem] = Field(default_factory=list)
     min_score: float = Field(default=1.0)
     threshold_required: float = Field(default=0.95)
@@ -53,6 +60,7 @@ class PersonaAgreementMatrix(BaseModel):
 
 class TraceIntegrityReport(BaseModel):
     """Report on reasoning trace integrity."""
+
     integrity_score: float = Field(default=1.0, ge=0.0, le=1.0)
     layers_reviewed: List[int] = Field(default_factory=list)
     issues_found: List[Dict[str, Any]] = Field(default_factory=list)
@@ -62,6 +70,7 @@ class TraceIntegrityReport(BaseModel):
 
 class MetaEvaluationReport(BaseModel):
     """Result of meta-cognitive self-evaluation."""
+
     evaluation_score: float = Field(default=0.9, ge=0.0, le=1.0)
     weakness_hotspots: List[Dict[str, Any]] = Field(default_factory=list)
     failure_modes: List[Dict[str, Any]] = Field(default_factory=list)
@@ -70,6 +79,7 @@ class MetaEvaluationReport(BaseModel):
 
 class RefinementDirective(BaseModel):
     """Instruction for refinement loop."""
+
     focus: str
     required_changes: List[str] = Field(default_factory=list)
     success_criteria: str = ""
@@ -78,6 +88,7 @@ class RefinementDirective(BaseModel):
 
 class RefinementPlan(BaseModel):
     """Plan for recursive refinement."""
+
     target_layer: int = Field(ge=2, le=8, description="Layer to recurse to")
     preserve_layers: List[int] = Field(default_factory=list)
     rerun_layers: List[int] = Field(default_factory=list)
@@ -89,6 +100,7 @@ class RefinementPlan(BaseModel):
 
 class EpistemicReport(BaseModel):
     """Epistemic review report for audit trail (Axis 15)."""
+
     review_conducted: str = "full_meta_analysis"
     issues_found: int = 0
     approval_authority: str = "Layer9_MetaReasoning"
@@ -101,58 +113,64 @@ class EpistemicReport(BaseModel):
 
 class L9Input(BaseModel):
     """Input schema for Layer 9 MetaReasoningController."""
+
     simulation_id: str
-    
+
     # From Layer 8
     l8_gate_result: Dict[str, Any]  # L8GateResult as dict
-    
+
     # Complete reasoning trace L1-L8
     reasoning_trace: Dict[str, Any] = Field(default_factory=dict)
-    
+
     # Original problem specification
     problem_spec: Dict[str, Any] = Field(default_factory=dict)
-    
+
     # Iteration state
-    iteration_state: Dict[str, Any] = Field(default_factory=lambda: {
-        "current_iteration": 1,
-        "max_iterations": 5,
-        "prior_fixes_attempted": [],
-        "previous_readiness_scores": []
-    })
-    
+    iteration_state: Dict[str, Any] = Field(
+        default_factory=lambda: {
+            "current_iteration": 1,
+            "max_iterations": 5,
+            "prior_fixes_attempted": [],
+            "previous_readiness_scores": [],
+        }
+    )
+
     # Risk classification
     risk_domain: str = Field(default="standard")
 
 
 class L9Result(BaseModel):
     """Output schema for Layer 9 gate decision."""
+
     simulation_id: str
     timestamp: datetime = Field(default_factory=lambda: datetime.now(UTC))
-    
+
     # Gate decision
     decision: L9Decision
     severity: Optional[RefinementSeverity] = None
-    
+
     # Readiness metrics
     readiness_score: float = Field(ge=0.0, le=1.0)
     readiness_components: Dict[str, float] = Field(default_factory=dict)
-    
+
     # Analysis reports
     trace_report: TraceIntegrityReport = Field(default_factory=TraceIntegrityReport)
     drift_report: BeliefDriftReport = Field(default_factory=BeliefDriftReport)
-    persona_report: PersonaAgreementMatrix = Field(default_factory=PersonaAgreementMatrix)
+    persona_report: PersonaAgreementMatrix = Field(
+        default_factory=PersonaAgreementMatrix
+    )
     meta_report: MetaEvaluationReport = Field(default_factory=MetaEvaluationReport)
-    
+
     # For REFINE path
     refinement_plan: Optional[RefinementPlan] = None
-    
+
     # For FINALIZE path
     epistemic_report: Optional[EpistemicReport] = None
-    
+
     # Governance
     requires_human_review: bool = False
     disclosure_flags: List[str] = Field(default_factory=list)
-    
+
     # Audit
     kas_invoked: List[str] = Field(default_factory=list)
     processing_time_ms: float = Field(default=0.0)

@@ -25,7 +25,9 @@ class ComplianceExpertAxis:
         """
         self.axis_number = 11
         self.axis_name = "Compliance Expert Persona"
-        self.description = "Compliance implementation expert simulation with 7 components"
+        self.description = (
+            "Compliance implementation expert simulation with 7 components"
+        )
         self.persona_engine = persona_engine
 
         # 7 components of a compliance expert persona
@@ -36,7 +38,7 @@ class ComplianceExpertAxis:
             "skills",
             "training",
             "career_path",
-            "related_jobs"
+            "related_jobs",
         ]
 
         # Compliance areas
@@ -49,7 +51,7 @@ class ComplianceExpertAxis:
             "workplace_safety",
             "anti_money_laundering",
             "export_control",
-            "consumer_protection"
+            "consumer_protection",
         ]
 
     def navigate(self, **kwargs) -> Dict[str, Any]:
@@ -67,18 +69,18 @@ class ComplianceExpertAxis:
         Returns:
         - Dict containing the navigation results
         """
-        compliance_area = kwargs.get('compliance_area', 'information_security')
-        organization_size = kwargs.get('organization_size', 'enterprise')
-        query = kwargs.get('query')
-        expertise_level = kwargs.get('expertise_level', 'expert')
-        include_implementation = kwargs.get('include_implementation', True)
-        include_monitoring = kwargs.get('include_monitoring', True)
+        compliance_area = kwargs.get("compliance_area", "information_security")
+        organization_size = kwargs.get("organization_size", "enterprise")
+        query = kwargs.get("query")
+        expertise_level = kwargs.get("expertise_level", "expert")
+        include_implementation = kwargs.get("include_implementation", True)
+        include_monitoring = kwargs.get("include_monitoring", True)
 
         # Build compliance expert profile
         expert_profile = self._build_expert_profile(
             compliance_area=compliance_area,
             organization_size=organization_size,
-            expertise_level=expertise_level
+            expertise_level=expertise_level,
         )
 
         # Process query if provided
@@ -88,7 +90,7 @@ class ComplianceExpertAxis:
                 query=query,
                 expert_profile=expert_profile,
                 include_implementation=include_implementation,
-                include_monitoring=include_monitoring
+                include_monitoring=include_monitoring,
             )
 
         result_data = {
@@ -96,7 +98,7 @@ class ComplianceExpertAxis:
             "name": self.axis_name,
             "persona_type": "compliance_expert",
             "expert_profile": expert_profile,
-            "timestamp": datetime.now(UTC).isoformat()
+            "timestamp": datetime.now(UTC).isoformat(),
         }
 
         if response:
@@ -105,17 +107,14 @@ class ComplianceExpertAxis:
         return result_data
 
     def _build_expert_profile(
-        self,
-        compliance_area: str,
-        organization_size: str,
-        expertise_level: str
+        self, compliance_area: str, organization_size: str, expertise_level: str
     ) -> Dict[str, Any]:
         """Build a compliance expert profile."""
         experience_map = {
             "junior": (2, 4),
             "mid": (4, 8),
             "senior": (8, 15),
-            "expert": (15, 30)
+            "expert": (15, 30),
         }
 
         years_range = experience_map.get(expertise_level, (10, 20))
@@ -125,7 +124,7 @@ class ComplianceExpertAxis:
             "organization_size": organization_size,
             "expertise_level": expertise_level,
             "years_experience_range": years_range,
-            "components": {}
+            "components": {},
         }
 
         # Build components
@@ -141,31 +140,37 @@ class ComplianceExpertAxis:
         component: str,
         compliance_area: str,
         organization_size: str,
-        expertise_level: str
+        expertise_level: str,
     ) -> Dict[str, Any]:
         """Build a specific component of the expert profile."""
         component_data: dict[str, Any] = {
             "type": component,
             "compliance_area": compliance_area,
             "organization_size": organization_size,
-            "expertise_level": expertise_level
+            "expertise_level": expertise_level,
         }
 
         if component == "job_role":
-            component_data["value"] = f"{expertise_level.capitalize()} {compliance_area.replace('_', ' ').title()} Compliance Specialist"
+            component_data["value"] = (
+                f"{expertise_level.capitalize()} {compliance_area.replace('_', ' ').title()} Compliance Specialist"
+            )
 
         elif component == "education":
             if expertise_level in ["expert", "senior"]:
-                component_data["value"] = "Master's in Compliance Management or related field"
+                component_data["value"] = (
+                    "Master's in Compliance Management or related field"
+                )
             else:
-                component_data["value"] = "Bachelor's in Business Administration or Compliance"
+                component_data["value"] = (
+                    "Bachelor's in Business Administration or Compliance"
+                )
 
         elif component == "certifications":
             component_data["value"] = "Professional compliance certifications"
             component_data["certifications"] = [
                 "Certified Compliance & Ethics Professional (CCEP)",
                 "Certified Regulatory Compliance Manager (CRCM)",
-                "Compliance Certification Board (CCB) Certification"
+                "Compliance Certification Board (CCB) Certification",
             ]
 
         elif component == "skills":
@@ -175,14 +180,18 @@ class ComplianceExpertAxis:
                 "process implementation",
                 "compliance monitoring",
                 "training delivery",
-                "risk management"
+                "risk management",
             ]
 
         elif component == "training":
-            component_data["value"] = f"Specialized {compliance_area.replace('_', ' ')} compliance training"
+            component_data["value"] = (
+                f"Specialized {compliance_area.replace('_', ' ')} compliance training"
+            )
 
         elif component == "career_path":
-            component_data["value"] = f"{expertise_level.capitalize()} compliance professional in {organization_size} organizations"
+            component_data["value"] = (
+                f"{expertise_level.capitalize()} compliance professional in {organization_size} organizations"
+            )
 
         elif component == "related_jobs":
             component_data["value"] = "Compliance and governance roles"
@@ -194,7 +203,7 @@ class ComplianceExpertAxis:
         query: str,
         expert_profile: Dict[str, Any],
         include_implementation: bool,
-        include_monitoring: bool
+        include_monitoring: bool,
     ) -> Dict[str, Any]:
         """Query the compliance expert persona."""
         response = {
@@ -204,23 +213,23 @@ class ComplianceExpertAxis:
             "organization_size": expert_profile["organization_size"],
             "confidence": 0.0,
             "answer": "",
-            "implementation_guidance": {}
+            "implementation_guidance": {},
         }
 
         # Use persona engine if available
         if self.persona_engine:
             try:
                 persona_response = self.persona_engine.query_persona(
-                    persona_type="compliance",
-                    query=query,
-                    context=expert_profile
+                    persona_type="compliance", query=query, context=expert_profile
                 )
                 response.update(persona_response)
             except Exception as e:
                 logger.error(f"Error querying compliance expert persona: {e}")
                 response["error"] = str(e)
         else:
-            response["answer"] = f"As a {expert_profile['expertise_level']} compliance expert in {expert_profile['compliance_area']}, I provide practical implementation guidance."
+            response["answer"] = (
+                f"As a {expert_profile['expertise_level']} compliance expert in {expert_profile['compliance_area']}, I provide practical implementation guidance."
+            )
             response["confidence"] = 0.82
 
         if include_implementation:
@@ -232,40 +241,40 @@ class ComplianceExpertAxis:
                         "activities": [
                             "Gap analysis",
                             "Current state evaluation",
-                            "Risk identification"
-                        ]
+                            "Risk identification",
+                        ],
                     },
                     {
                         "phase": "Planning",
                         "activities": [
                             "Policy development",
                             "Procedure documentation",
-                            "Resource allocation"
-                        ]
+                            "Resource allocation",
+                        ],
                     },
                     {
                         "phase": "Implementation",
                         "activities": [
                             "Process rollout",
                             "Staff training",
-                            "Control deployment"
-                        ]
+                            "Control deployment",
+                        ],
                     },
                     {
                         "phase": "Monitoring",
                         "activities": [
                             "Compliance tracking",
                             "Performance metrics",
-                            "Continuous improvement"
-                        ]
-                    }
+                            "Continuous improvement",
+                        ],
+                    },
                 ],
                 "success_factors": [
                     "Executive support",
                     "Clear communication",
                     "Resource commitment",
-                    "Cultural alignment"
-                ]
+                    "Cultural alignment",
+                ],
             }
 
         if include_monitoring:
@@ -274,20 +283,20 @@ class ComplianceExpertAxis:
                     "Compliance rate",
                     "Incident frequency",
                     "Training completion",
-                    "Audit findings"
+                    "Audit findings",
                 ],
                 "monitoring_methods": [
                     "Regular audits",
                     "Automated compliance checks",
                     "Employee surveys",
-                    "Performance dashboards"
+                    "Performance dashboards",
                 ],
                 "reporting_frequency": {
                     "operational": "weekly",
                     "management": "monthly",
                     "executive": "quarterly",
-                    "board": "annually"
-                }
+                    "board": "annually",
+                },
             }
 
         return response
@@ -297,7 +306,7 @@ class ComplianceExpertAxis:
         compliance_area: str,
         organization_size: str = "enterprise",
         expertise_level: str = "expert",
-        **kwargs
+        **kwargs,
     ) -> Dict[str, Any]:
         """Create a new compliance expert persona."""
         persona_id = str(uuid.uuid4())
@@ -312,10 +321,10 @@ class ComplianceExpertAxis:
             "profile": self._build_expert_profile(
                 compliance_area=compliance_area,
                 organization_size=organization_size,
-                expertise_level=expertise_level
+                expertise_level=expertise_level,
             ),
             "created_at": datetime.now(UTC).isoformat(),
-            "metadata": kwargs
+            "metadata": kwargs,
         }
 
         return persona
@@ -328,5 +337,5 @@ class ComplianceExpertAxis:
             "description": self.description,
             "persona_type": "compliance_expert",
             "components": self.components,
-            "compliance_areas": self.compliance_areas
+            "compliance_areas": self.compliance_areas,
         }

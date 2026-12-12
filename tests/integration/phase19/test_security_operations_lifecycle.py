@@ -329,9 +329,11 @@ def _apply_result_records(app, *, execution_id: str):
         )
         record.ka_lifecycle = {"result_records": application}
         db.session.commit()
-        return validation, application, AuditLog.query.filter_by(
-            action="mcp_tool_result"
-        ).one()
+        return (
+            validation,
+            application,
+            AuditLog.query.filter_by(action="mcp_tool_result").one(),
+        )
 
 
 def test_ka_096_owning_path(app):
@@ -419,15 +421,11 @@ def test_ka_184_owning_path(app):
             coordinator=ExtendedSubsystemCoordinator(),
         )
         record.ka_lifecycle = {
-            "recovery": ExtendedSubsystemCoordinator.lifecycle_evidence(
-                execution
-            ),
+            "recovery": ExtendedSubsystemCoordinator.lifecycle_evidence(execution),
             "recovery_plan": applied,
         }
         db.session.commit()
-        persisted = MCPExecutionRecord.query.filter_by(
-            execution_id="mcp-ka-184"
-        ).one()
+        persisted = MCPExecutionRecord.query.filter_by(execution_id="mcp-ka-184").one()
 
         assert applied["incident_id"] == "mcp:mcp-ka-184"
         assert applied["incident_decision"] == "activate_plan"

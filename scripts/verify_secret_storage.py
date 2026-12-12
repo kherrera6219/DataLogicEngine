@@ -17,11 +17,15 @@ CHECKS = {
         ("include_key=True", False, "provider API key returned by an API response"),
     ),
     "models.py": (
-        ('dpapi:v1:', True, "DPAPI-protected provider credentials"),
+        ("dpapi:v1:", True, "DPAPI-protected provider credentials"),
         ("'default-secret'", False, "default provider credential encryption secret"),
     ),
     "backend/storage/runtime_settings.py": (
-        ("PROTECTED_CLOUD_SETTING_KEYS", True, "protected internal-service credential fields"),
+        (
+            "PROTECTED_CLOUD_SETTING_KEYS",
+            True,
+            "protected internal-service credential fields",
+        ),
         ("DPAPI_SETTING_PREFIX", True, "DPAPI marker for protected storage settings"),
         ("ensure_restricted_user_acl", True, "settings-file ACL enforcement"),
     ),
@@ -29,12 +33,20 @@ CHECKS = {
         ("desktop_install_secret.txt", False, "plaintext desktop install-secret file"),
         ("write_text(generated", False, "plaintext desktop install-secret write"),
         ("ensure_restricted_user_acl", True, "desktop install-secret ACL enforcement"),
-        ("DESKTOP_INSTALL_SECRET_ROTATION_DAYS", True, "desktop install-secret rotation policy"),
+        (
+            "DESKTOP_INSTALL_SECRET_ROTATION_DAYS",
+            True,
+            "desktop install-secret rotation policy",
+        ),
     ),
     "frontend/electron/main.ts": (
         ("loadOrCreatePlainSecretFile", False, "plaintext Electron secret-file helper"),
         ("safeStorage.encryptString", True, "Electron Windows protected storage"),
-        ("migrateAndLoadPackagedDotenvSecrets", True, "packaged plaintext dotenv migration"),
+        (
+            "migrateAndLoadPackagedDotenvSecrets",
+            True,
+            "packaged plaintext dotenv migration",
+        ),
         ("secureWindowsAclBestEffort", True, "Electron per-user ACL enforcement"),
     ),
     "backend/security/encryption_manager.py": (

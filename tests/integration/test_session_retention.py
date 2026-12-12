@@ -88,7 +88,9 @@ def test_archive_required_blocks_deletion_and_dry_run_is_read_only(app, monkeypa
         def unexpected_index():
             raise AssertionError("retention should not contact the index")
 
-        monkeypatch.setattr("backend.services.rag_service.get_rag_service", unexpected_index)
+        monkeypatch.setattr(
+            "backend.services.rag_service.get_rag_service", unexpected_index
+        )
         service = DataRetentionService()
         dry = service.cleanup_sessions(dry_run=True)
         assert dry["status"] == "success"
@@ -104,12 +106,20 @@ def test_session_cleanup_reports_remaining_batch(app, monkeypatch):
         session_id = _session(app)
         owner = db.session.get(ChatSession, session_id).user_id
         second_id = uuid.uuid4()
-        db.session.add(ChatSession(id=second_id, user_id=owner, mode="chat",
-                                   created_at=datetime.now(UTC) - timedelta(days=99)))
+        db.session.add(
+            ChatSession(
+                id=second_id,
+                user_id=owner,
+                mode="chat",
+                created_at=datetime.now(UTC) - timedelta(days=99),
+            )
+        )
         db.session.commit()
         monkeypatch.setattr("backend.retention_service.SESSION_CLEANUP_BATCH_SIZE", 1)
-        monkeypatch.setattr("backend.services.rag_service.get_rag_service",
-                            lambda: SimpleNamespace(delete_chat_session=lambda _: None))
+        monkeypatch.setattr(
+            "backend.services.rag_service.get_rag_service",
+            lambda: SimpleNamespace(delete_chat_session=lambda _: None),
+        )
         result = _service().cleanup_sessions()
         assert result["status"] == "partial"
         assert result["eligible_count"] == 2

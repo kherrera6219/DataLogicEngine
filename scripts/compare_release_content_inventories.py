@@ -10,7 +10,9 @@ from pathlib import Path
 from typing import Any
 
 
-def compare_inventories(first: dict[str, Any], second: dict[str, Any]) -> dict[str, Any]:
+def compare_inventories(
+    first: dict[str, Any], second: dict[str, Any]
+) -> dict[str, Any]:
     first_rows = {item["label"]: item for item in first.get("inventories", [])}
     second_rows = {item["label"]: item for item in second.get("inventories", [])}
     labels = sorted(set(first_rows) | set(second_rows))
@@ -34,7 +36,9 @@ def compare_inventories(first: dict[str, Any], second: dict[str, Any]) -> dict[s
     return {
         "schema_version": "dle.release-reproducibility-comparison.v1",
         "generated_at": datetime.now(UTC).isoformat(),
-        "status": "pass" if comparisons and all(row["matched"] for row in comparisons) else "fail",
+        "status": "pass"
+        if comparisons and all(row["matched"] for row in comparisons)
+        else "fail",
         "comparisons": comparisons,
     }
 

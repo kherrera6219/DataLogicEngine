@@ -245,7 +245,9 @@ class DSQPChain:
         domain = str(context.get("risk_domain") or context.get("domain") or "standard")
         merged = dict(answer)
         if component_key == "job_role":
-            merged.setdefault("level", context.get("experience_level", "Senior Specialist"))
+            merged.setdefault(
+                "level", context.get("experience_level", "Senior Specialist")
+            )
             merged.setdefault("focus_area", label)
             merged["query_mission"] = query[:240]
         elif component_key == "education":
@@ -261,7 +263,9 @@ class DSQPChain:
         return merged
 
     @staticmethod
-    def _keywords(query: str, coordinate_path: str, context: dict[str, Any]) -> list[str]:
+    def _keywords(
+        query: str, coordinate_path: str, context: dict[str, Any]
+    ) -> list[str]:
         tokens = re.findall(r"[A-Za-z][A-Za-z0-9_-]{2,}", f"{query} {coordinate_path}")
         ignored = {"the", "and", "for", "with", "from", "that", "this", "into", "about"}
         keywords = []
@@ -304,7 +308,10 @@ class DSQPChain:
             return {"degree": degree, "focus": label, "domain": domain}
         if component_key == "certifications":
             certs = {
-                "knowledge": ["UKG-Certified Scholar", "Evidence Synthesis Practitioner"],
+                "knowledge": [
+                    "UKG-Certified Scholar",
+                    "Evidence Synthesis Practitioner",
+                ],
                 "sector": ["Six Sigma Black Belt", "Industry Operations Lead"],
                 "regulatory": ["Regulatory Affairs Certified", "Policy Analysis Lead"],
                 "compliance": ["CAMS", "Enterprise Risk Management Professional"],
@@ -312,7 +319,9 @@ class DSQPChain:
             return {"list": certs, "required_for": domain}
         if component_key == "skills":
             return {
-                "items": sorted(set(skill_terms + ["Analysis", "Verification", "Risk Review"])),
+                "items": sorted(
+                    set(skill_terms + ["Analysis", "Verification", "Risk Review"])
+                ),
                 "domain_focus": label,
                 "constraints": context.get("constraints", []),
             }
@@ -348,6 +357,8 @@ class DSQPChain:
         populated = 0
         for key in COMPONENT_KEYS:
             value = components.get(key)
-            if isinstance(value, dict) and any(v not in (None, "", [], {}) for v in value.values()):
+            if isinstance(value, dict) and any(
+                v not in (None, "", [], {}) for v in value.values()
+            ):
                 populated += 1
         return round(populated / len(COMPONENT_KEYS), 4)

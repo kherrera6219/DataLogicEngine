@@ -37,14 +37,31 @@ _AXIS1_KEYWORDS: List[tuple[List[str], str]] = [
     (["compliance", "regulatory", "regulation", "audit", "far", "cfr"], "compliance"),
     (["patient", "clinical", "hospital", "ehr", "healthcare", "hipaa"], "healthcare"),
     (["finance", "financial", "accounting", "budget", "fiscal", "revenue"], "finance"),
-    (["security", "cyber", "vulnerability", "threat", "intrusion", "exploit"], "security"),
+    (
+        ["security", "cyber", "vulnerability", "threat", "intrusion", "exploit"],
+        "security",
+    ),
     (["research", "analysis", "study", "investigation", "survey"], "research"),
 ]
 
 _AXIS2_KEYWORDS: List[tuple[List[str], str]] = [
-    (["far", "dfars", "solicitation", "acquisition", "procurement", "federal", "government"], "government_acquisition"),
+    (
+        [
+            "far",
+            "dfars",
+            "solicitation",
+            "acquisition",
+            "procurement",
+            "federal",
+            "government",
+        ],
+        "government_acquisition",
+    ),
     (["patient", "hipaa", "healthcare", "clinical", "hospital"], "healthcare"),
-    (["finance", "financial", "banking", "investment", "accounting"], "financial_services"),
+    (
+        ["finance", "financial", "banking", "investment", "accounting"],
+        "financial_services",
+    ),
     (["cyber", "security", "infosec", "vulnerability"], "cybersecurity"),
 ]
 
@@ -59,7 +76,19 @@ _AXIS14_KEYWORDS: List[tuple[List[str], str]] = [
 
 # Axis 15 — Risk level (encoded as a score string matching the test assertion)
 _AXIS15_KEYWORDS: List[tuple[List[str], float]] = [
-    (["risk", "compliance", "security", "audit", "threat", "vulnerability", "critical", "patient"], 0.70),
+    (
+        [
+            "risk",
+            "compliance",
+            "security",
+            "audit",
+            "threat",
+            "vulnerability",
+            "critical",
+            "patient",
+        ],
+        0.70,
+    ),
     (["moderate", "medium"], 0.50),
     (["low", "minimal", "routine"], 0.20),
 ]
@@ -73,7 +102,19 @@ _AXIS16_KEYWORDS: List[tuple[List[str], str]] = [
 
 # Axis 17 — FROST mode
 _AXIS17_KEYWORDS: List[tuple[List[str], str]] = [
-    (["risk", "compliance", "audit", "security", "patient", "healthcare", "critical", "regulated"], "high_stakes"),
+    (
+        [
+            "risk",
+            "compliance",
+            "audit",
+            "security",
+            "patient",
+            "healthcare",
+            "critical",
+            "regulated",
+        ],
+        "high_stakes",
+    ),
     (["research", "analysis", "study"], "analytical"),
     (["routine", "standard", "normal"], "standard"),
 ]
@@ -91,12 +132,14 @@ def _first_match(tokens: List[str], table: List[tuple]) -> Any:
 def _tokenize(text: str) -> List[str]:
     """Lower-case and split on whitespace/punctuation for keyword matching."""
     import re
+
     return re.findall(r"[a-z0-9]+", text.lower())
 
 
 # ---------------------------------------------------------------------------
 # Dataclass
 # ---------------------------------------------------------------------------
+
 
 @dataclass
 class Coordinate17:
@@ -191,6 +234,7 @@ class Coordinate17:
 # Resolver
 # ---------------------------------------------------------------------------
 
+
 class CoordinateResolver17:
     """Resolve a query string or query+meta dict into a Coordinate17.
 
@@ -220,14 +264,18 @@ class CoordinateResolver17:
 
         if axis2_json:
             try:
-                self._axis2_catalog = json.loads(Path(axis2_json).read_text(encoding="utf-8"))
+                self._axis2_catalog = json.loads(
+                    Path(axis2_json).read_text(encoding="utf-8")
+                )
             except Exception:  # noqa: BLE001
                 pass
 
         if pillar_json:
             try:
                 raw = json.loads(Path(pillar_json).read_text(encoding="utf-8"))
-                self._pillar_catalog = raw if isinstance(raw, list) else raw.get("pillars", [])
+                self._pillar_catalog = (
+                    raw if isinstance(raw, list) else raw.get("pillars", [])
+                )
             except Exception:  # noqa: BLE001
                 pass
 
@@ -268,7 +316,11 @@ class CoordinateResolver17:
             for key, val in self._axis2_catalog.items():
                 if sector_hint in key.lower() or key.lower() in sector_hint:
                     coord.axis_2 = key
-                    coord.sector = str(val.get("label", key)) if isinstance(val, dict) else str(val)
+                    coord.sector = (
+                        str(val.get("label", key))
+                        if isinstance(val, dict)
+                        else str(val)
+                    )
                     active.append(2)
                     break
 
@@ -316,14 +368,29 @@ class CoordinateResolver17:
 
         # --- Direct overrides from context dict (takes precedence over keyword matching) ---
         for attr in (
-            "axis_1", "axis_2", "axis_3", "axis_4", "axis_5",
-            "axis_6", "axis_8", "axis_9", "axis_10",
-            "axis_11", "axis_12", "axis_13", "axis_14",
-            "axis_15", "axis_16", "axis_17",
-            "pillar", "sector",
+            "axis_1",
+            "axis_2",
+            "axis_3",
+            "axis_4",
+            "axis_5",
+            "axis_6",
+            "axis_8",
+            "axis_9",
+            "axis_10",
+            "axis_11",
+            "axis_12",
+            "axis_13",
+            "axis_14",
+            "axis_15",
+            "axis_16",
+            "axis_17",
+            "pillar",
+            "sector",
         ):
             if attr in ctx and ctx[attr]:
-                axis_num = int(attr.replace("axis_", "")) if attr.startswith("axis_") else None
+                axis_num = (
+                    int(attr.replace("axis_", "")) if attr.startswith("axis_") else None
+                )
                 setattr(coord, attr, ctx[attr])
                 if axis_num and axis_num not in active:
                     active.append(axis_num)

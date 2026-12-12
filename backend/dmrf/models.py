@@ -105,4 +105,3 @@ class DMRFResult:
             "warnings": self.warnings,
             "created_at": self.created_at,
         }
-

@@ -54,16 +54,15 @@ def test_empty_database_upgrades_from_frozen_baseline(tmp_path):
         inspector = inspect(db.engine)
         tables = set(inspector.get_table_names())
         ka_run_columns = {
-            column["name"]
-            for column in inspector.get_columns("ka_product_runs")
+            column["name"] for column in inspector.get_columns("ka_product_runs")
         }
         ka_run_constraints = {
             constraint["name"]
-            for constraint in inspector.get_unique_constraints(
-                "ka_product_runs"
-            )
+            for constraint in inspector.get_unique_constraints("ka_product_runs")
         }
-        current = db.session.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
+        current = db.session.execute(
+            text("SELECT version_num FROM alembic_version")
+        ).scalar_one()
 
     assert set(models.db.metadata.tables) <= tables
     assert {
@@ -88,35 +87,47 @@ def test_provider_default_migration_updates_only_known_retired_models(tmp_path):
 
     with app.app_context():
         upgrade(directory=str(ROOT / "migrations"), revision="0a1b2c3d4e5f")
-        db.session.execute(text("""
+        db.session.execute(
+            text("""
             INSERT INTO llm_providers (id, name, provider_type, model_id)
             VALUES
               ('11111111-1111-1111-1111-111111111111', 'OpenAI', 'openai', 'gpt-5.5'),
               ('22222222-2222-2222-2222-222222222222', 'Google', 'google', 'gemini-3.1-pro-preview'),
               ('33333333-3333-3333-3333-333333333333', 'Custom', 'openai', 'owner-pinned-model')
-        """))
-        db.session.execute(text("""
+        """)
+        )
+        db.session.execute(
+            text("""
             INSERT INTO users (id, username, email)
             VALUES
               (1, 'openai-owner', 'openai-owner@example.test'),
               (2, 'google-owner', 'google-owner@example.test')
-        """))
-        db.session.execute(text("""
+        """)
+        )
+        db.session.execute(
+            text("""
             INSERT INTO user_ai_preferences
               (id, user_id, preferred_provider, preferred_model, ai_processing_enabled, store_chat_history)
             VALUES
               (1, 1, 'openai', 'gpt-5.5', true, true),
               (2, 2, 'google', 'gemini-3.1-pro-preview', true, true)
-        """))
+        """)
+        )
         db.session.commit()
 
         upgrade(directory=str(ROOT / "migrations"), revision="head")
-        provider_models = dict(db.session.execute(text(
-            "SELECT name, model_id FROM llm_providers ORDER BY name"
-        )).all())
-        preference_models = dict(db.session.execute(text(
-            "SELECT preferred_provider, preferred_model FROM user_ai_preferences"
-        )).all())
+        provider_models = dict(
+            db.session.execute(
+                text("SELECT name, model_id FROM llm_providers ORDER BY name")
+            ).all()
+        )
+        preference_models = dict(
+            db.session.execute(
+                text(
+                    "SELECT preferred_provider, preferred_model FROM user_ai_preferences"
+                )
+            ).all()
+        )
 
     assert provider_models == {
         "Custom": "owner-pinned-model",

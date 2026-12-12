@@ -40,7 +40,9 @@ def test_unified_coordinate_round_trip_matching_and_validation():
     assert "A2:54.7" in coordinate.to_short_string()
     payload = coordinate.to_dict()
     restored = UnifiedCoordinate.from_dict(payload)
-    assert restored.matches_partial(UnifiedCoordinate.from_dict({"coordinates": [payload["coordinates"][0]]}))
+    assert restored.matches_partial(
+        UnifiedCoordinate.from_dict({"coordinates": [payload["coordinates"][0]]})
+    )
     mismatch = UnifiedCoordinate()
     mismatch.set_axis(2, "99")
     assert not coordinate.matches_partial(mismatch)
@@ -65,12 +67,19 @@ def test_parser_accepts_meta_axis_colon_pipe_and_partial_errors():
     with pytest.raises(ValueError):
         CoordinateParser.parse_axis_coordinate("unknown")
     assert CoordinateParser.parse_full_coordinate("").get_dimension_count() == 0
-    assert CoordinateParser.parse_full_coordinate("FAR.1.2 | NAICS.54 | bad").get_dimension_count() == 2
+    assert (
+        CoordinateParser.parse_full_coordinate(
+            "FAR.1.2 | NAICS.54 | bad"
+        ).get_dimension_count()
+        == 2
+    )
     colon = CoordinateParser.parse_full_coordinate("1.2:2.54:*:4.3")
     assert colon.get_dimension_count() == 3
     assert CoordinateParser.parse_full_coordinate("1.32").get_axis(1).value == "32"
     long_value = ":".join("1" for _ in range(19))
-    assert CoordinateParser.parse_full_coordinate(long_value).get_dimension_count() == 17
+    assert (
+        CoordinateParser.parse_full_coordinate(long_value).get_dimension_count() == 17
+    )
 
 
 def test_resolver_covers_all_axis_context_types_and_risk_bands():
@@ -106,7 +115,10 @@ def test_resolver_covers_all_axis_context_types_and_risk_bands():
     assert resolved["axes"][8]["role_context"]["role_type"] == "knowledge_role"
     assert resolved["axes"][12]["location_context"]["jurisdiction_level"] == 3
     assert resolved["axes"][13]["temporal_context"]["version"] == 1
-    assert resolved["axes"][14]["acquisition_lifecycle_context"]["lifecycle_stage"] == "award"
+    assert (
+        resolved["axes"][14]["acquisition_lifecycle_context"]["lifecycle_stage"]
+        == "award"
+    )
     assert resolved["axes"][15]["risk_threat_context"]["risk_band"] == "critical"
     assert resolved["axes"][16]["ethics_trust_context"]["requires_human_review"]
     assert resolved["axes"][17]["frost_mode_context"]["tier"] == "autonomous"

@@ -46,8 +46,12 @@ def test_collect_static_files_copies_build_tree_without_shell(tmp_path, monkeypa
     monkeypatch.setattr(deploy.subprocess, "run", fail_if_called)
 
     assert deploy.collect_static_files() is True
-    assert (tmp_path / "static" / "index.html").read_text(encoding="utf-8") == "<html></html>"
-    assert (tmp_path / "static" / "assets" / "app.js").read_text(encoding="utf-8") == "console.log('ok')"
+    assert (tmp_path / "static" / "index.html").read_text(
+        encoding="utf-8"
+    ) == "<html></html>"
+    assert (tmp_path / "static" / "assets" / "app.js").read_text(
+        encoding="utf-8"
+    ) == "console.log('ok')"
 
 
 def test_collect_static_files_returns_false_when_build_missing(tmp_path, monkeypatch):

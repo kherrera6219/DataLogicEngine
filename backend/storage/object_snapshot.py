@@ -178,7 +178,9 @@ def verify_snapshot(snapshot_root: str | Path) -> SnapshotSummary:
         expected_size = item.get("size")
         if not key or key in seen_keys:
             raise SnapshotIntegrityError("snapshot_object_key_invalid")
-        if len(digest) != 64 or any(character not in "0123456789abcdef" for character in digest):
+        if len(digest) != 64 or any(
+            character not in "0123456789abcdef" for character in digest
+        ):
             raise SnapshotIntegrityError("snapshot_object_hash_invalid")
         if not isinstance(expected_size, int) or expected_size < 0:
             raise SnapshotIntegrityError("snapshot_object_size_invalid")
@@ -240,7 +242,9 @@ def restore_bucket(
     expected_keys = {item["key"] for item in manifest["objects"]}
     if restored_keys != expected_keys:
         raise SnapshotIntegrityError("restored_bucket_key_mismatch")
-    return SnapshotSummary(bucket, summary.object_count, summary.total_bytes, manifest_digest)
+    return SnapshotSummary(
+        bucket, summary.object_count, summary.total_bytes, manifest_digest
+    )
 
 
 def migrate_bucket(
@@ -253,6 +257,9 @@ def migrate_bucket(
 
     summary = export_bucket(source, bucket, working_root)
     restored = restore_bucket(target, working_root, target_bucket=bucket)
-    if restored.object_count != summary.object_count or restored.total_bytes != summary.total_bytes:
+    if (
+        restored.object_count != summary.object_count
+        or restored.total_bytes != summary.total_bytes
+    ):
         raise SnapshotIntegrityError("migration_summary_mismatch")
     return restored

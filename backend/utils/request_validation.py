@@ -24,5 +24,7 @@ def validate_pydantic_payload(
         for err in exc.errors():
             loc = err.get("loc", ())
             field = ".".join(str(part) for part in loc) or "body"
-            field_errors.setdefault(field, []).append(str(err.get("msg", "Invalid value")))
+            field_errors.setdefault(field, []).append(
+                str(err.get("msg", "Invalid value"))
+            )
         return None, validation_error(field_errors)

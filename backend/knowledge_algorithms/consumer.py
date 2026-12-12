@@ -30,9 +30,7 @@ def execute_required_ka(
     """Execute one required KA and reject legacy/failed result shapes."""
     execute_typed = getattr(controller, "execute_typed", None)
     if not callable(execute_typed):
-        raise TypeError(
-            f"{type(controller).__name__} does not implement execute_typed"
-        )
+        raise TypeError(f"{type(controller).__name__} does not implement execute_typed")
     result = (
         execute_typed(
             ka_id,

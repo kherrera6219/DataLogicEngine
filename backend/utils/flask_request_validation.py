@@ -40,4 +40,3 @@ def get_validated_payload(schema: Type[TModel]) -> Optional[TModel]:
     if isinstance(payload, schema):
         return payload
     return None
-

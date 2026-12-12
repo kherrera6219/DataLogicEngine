@@ -32,10 +32,14 @@ def protect_connector_credentials(
     for ref in sorted(required_refs):
         value = supplied.get(ref)
         if not isinstance(value, str) or not value or len(value) > 16_384:
-            raise MCPPolicyError("MCP_CREDENTIALS_INVALID", "Credential value is invalid")
+            raise MCPPolicyError(
+                "MCP_CREDENTIALS_INVALID", "Credential value is invalid"
+            )
         blob = encrypt_data(value)
         if not blob:
-            raise MCPPolicyError("MCP_DPAPI_REQUIRED", "DPAPI credential protection is required")
+            raise MCPPolicyError(
+                "MCP_DPAPI_REQUIRED", "DPAPI credential protection is required"
+            )
         protected[ref] = f"{DPAPI_PREFIX}{blob}"
     return protected
 
@@ -48,14 +52,21 @@ def resolve_connector_credentials(
 
     blobs = credential_blobs or {}
     if not isinstance(blobs, Mapping):
-        raise MCPPolicyError("MCP_CREDENTIAL_STORE_INVALID", "Credential store is invalid")
+        raise MCPPolicyError(
+            "MCP_CREDENTIAL_STORE_INVALID", "Credential store is invalid"
+        )
     resolved: dict[str, str] = {}
     for env_name, ref in credential_env.items():
         protected = blobs.get(ref)
         if not isinstance(protected, str) or not protected.startswith(DPAPI_PREFIX):
-            raise MCPPolicyError("MCP_CREDENTIAL_MISSING", "A protected credential is missing")
+            raise MCPPolicyError(
+                "MCP_CREDENTIAL_MISSING", "A protected credential is missing"
+            )
         value = decrypt_data(protected.removeprefix(DPAPI_PREFIX))
         if not value:
-            raise MCPPolicyError("MCP_CREDENTIAL_DECRYPT_FAILED", "A protected credential could not be decrypted")
+            raise MCPPolicyError(
+                "MCP_CREDENTIAL_DECRYPT_FAILED",
+                "A protected credential could not be decrypted",
+            )
         resolved[str(env_name)] = value
     return resolved

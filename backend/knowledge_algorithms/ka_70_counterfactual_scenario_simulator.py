@@ -2,6 +2,7 @@
 KA-070: Counterfactual Scenario Simulator
 Purpose: Simulate what-if scenarios by perturbing knowledge nodes and observing downstream ripple effects.
 """
+
 import json
 import logging
 import os
@@ -15,7 +16,9 @@ logger = logging.getLogger(__name__)
 
 class KA070ScenarioInput(BaseModel):
     model_config = ConfigDict(extra="allow")
-    hypotheticals: List[Dict[str, Any]] = Field(default_factory=list, description="Hypothetical changes to knowledge nodes")
+    hypotheticals: List[Dict[str, Any]] = Field(
+        default_factory=list, description="Hypothetical changes to knowledge nodes"
+    )
     graph: Dict[str, Any] = Field(default_factory=dict)
     dependency_results: Dict[str, Dict[str, Any]] = Field(default_factory=dict)
 
@@ -24,6 +27,7 @@ class KA070CounterfactualScenarioSimulator(KnowledgeAlgorithm):
     """
     KA-070: What-if simulation and divergence analysis engine for downstream impact prediction.
     """
+
     input_schema = KA070ScenarioInput
 
     def __init__(self, context: Dict[str, Any]):
@@ -33,7 +37,9 @@ class KA070CounterfactualScenarioSimulator(KnowledgeAlgorithm):
 
     def _load_config(self) -> Dict[str, Any]:
         try:
-            config_path = os.path.join(os.path.dirname(__file__), "config", "ka_70_config.json")
+            config_path = os.path.join(
+                os.path.dirname(__file__), "config", "ka_70_config.json"
+            )
             if os.path.exists(config_path):
                 with open(config_path, "r") as f:
                     return json.load(f)
@@ -53,13 +59,23 @@ class KA070CounterfactualScenarioSimulator(KnowledgeAlgorithm):
                 for impact in local_projection.get("impacts", [])
                 if impact.get("changed") and impact.get("field")
             ]
-        self.log_execution_step("Simulating Counterfactual Scenarios", {"change_count": len(hypothetical_changes)})
+        self.log_execution_step(
+            "Simulating Counterfactual Scenarios",
+            {"change_count": len(hypothetical_changes)},
+        )
 
         graph = input_data.graph or {}
         depth = self._safe_int(self.config.get("simulation_depth", 3), 3)
         threshold = float(self.config.get("divergence_threshold", 0.4))
-        outcomes = [self._simulate_change(change, graph, depth, threshold) for change in hypothetical_changes]
-        graph_divergence = sum(item["aggregate_divergence"] for item in outcomes) / len(outcomes) if outcomes else 0.0
+        outcomes = [
+            self._simulate_change(change, graph, depth, threshold)
+            for change in hypothetical_changes
+        ]
+        graph_divergence = (
+            sum(item["aggregate_divergence"] for item in outcomes) / len(outcomes)
+            if outcomes
+            else 0.0
+        )
         local_divergence = float(local_projection.get("divergence_score") or 0)
         aggregate = max(graph_divergence, local_divergence)
         return {
@@ -67,13 +83,28 @@ class KA070CounterfactualScenarioSimulator(KnowledgeAlgorithm):
             "simulated_outcomes": outcomes,
             "divergence_threshold_applied": threshold,
             "aggregate_divergence": round(aggregate, 4),
-            "risk_level": "high" if aggregate >= threshold else "medium" if aggregate >= threshold / 2 else "low",
+            "risk_level": "high"
+            if aggregate >= threshold
+            else "medium"
+            if aggregate >= threshold / 2
+            else "low",
             "local_projection_consumed": bool(local_projection),
             "local_projection_divergence": local_divergence,
         }
 
-    def _simulate_change(self, change: Dict[str, Any], graph: Dict[str, Any], depth: int, threshold: float) -> Dict[str, Any]:
-        node_id = str(change.get("node_id") or change.get("id") or change.get("field") or "unknown")
+    def _simulate_change(
+        self,
+        change: Dict[str, Any],
+        graph: Dict[str, Any],
+        depth: int,
+        threshold: float,
+    ) -> Dict[str, Any]:
+        node_id = str(
+            change.get("node_id")
+            or change.get("id")
+            or change.get("field")
+            or "unknown"
+        )
         new_value = change.get("new_value", change.get("value"))
         visited = {node_id}
         frontier = [(node_id, 1.0)]
@@ -86,7 +117,13 @@ class KA070CounterfactualScenarioSimulator(KnowledgeAlgorithm):
                         continue
                     visited.add(target)
                     divergence = round(strength * weight, 4)
-                    impacts.append({"node": target, "depth": level, "observed_divergence": divergence})
+                    impacts.append(
+                        {
+                            "node": target,
+                            "depth": level,
+                            "observed_divergence": divergence,
+                        }
+                    )
                     if divergence >= threshold / 2:
                         next_frontier.append((target, divergence))
             frontier = next_frontier
@@ -96,14 +133,22 @@ class KA070CounterfactualScenarioSimulator(KnowledgeAlgorithm):
             "hypothetical_value": new_value,
             "downstream_impacts": impacts,
             "aggregate_divergence": round(aggregate, 4),
-            "stability_risk": "high" if aggregate >= threshold else "medium" if aggregate > 0 else "low",
+            "stability_risk": "high"
+            if aggregate >= threshold
+            else "medium"
+            if aggregate > 0
+            else "low",
         }
 
     @staticmethod
     def _neighbors(node_id: str, graph: Dict[str, Any]) -> Dict[str, float]:
         raw = graph.get(node_id, {}) if isinstance(graph, dict) else {}
         if isinstance(raw, dict):
-            return {str(target): float(weight) for target, weight in raw.items() if isinstance(weight, (int, float))}
+            return {
+                str(target): float(weight)
+                for target, weight in raw.items()
+                if isinstance(weight, (int, float))
+            }
         if isinstance(raw, list):
             return {str(target): 0.5 for target in raw}
         return {}

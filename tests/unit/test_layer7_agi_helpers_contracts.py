@@ -24,7 +24,11 @@ def test_confidence_drift_decay_patterns_and_history():
     assert monitor.recursive_confidence_decay([1.0, 0.8, 0.7], 20) > 0
     assert monitor._is_oscillating([0.1, 0.4, 0.1, 0.4])
     assert monitor._is_diverging([0.1, 0.2, 0.3, 0.4])
-    assert monitor.get_historical_drift_pattern()["trend"] in {"increasing", "decreasing", "stable"}
+    assert monitor.get_historical_drift_pattern()["trend"] in {
+        "increasing",
+        "decreasing",
+        "stable",
+    }
 
 
 def test_layer_links_feedback_escalation_thresholds_and_history():
@@ -79,10 +83,19 @@ def test_multi_role_coordination_default_selected_skip_and_resolution_variants()
         "goal_content": "qualify coverage",
         "belief_content": "tests pass",
     }
-    results = coordinator.coordinate_roles([conflict, {**conflict, "id": "skip", "resolved": False}], {})
+    results = coordinator.coordinate_roles(
+        [conflict, {**conflict, "id": "skip", "resolved": False}], {}
+    )
     assert results[0]["success"]
-    assert set(results[0]["roles_involved"]) == {"knowledge", "sector", "regulatory", "compliance"}
-    selected = coordinator.coordinate_roles([conflict], {"persona_results": {"knowledge": {}, "sector": {}}})
+    assert set(results[0]["roles_involved"]) == {
+        "knowledge",
+        "sector",
+        "regulatory",
+        "compliance",
+    }
+    selected = coordinator.coordinate_roles(
+        [conflict], {"persona_results": {"knowledge": {}, "sector": {}}}
+    )
     assert selected[0]["roles_involved"] == ["knowledge", "sector"]
     generic = coordinator._generate_role_resolution("other", conflict, {})
     assert not generic["success"]
@@ -97,13 +110,15 @@ def test_pov_expansion_real_missing_failing_and_simulated_paths():
     assert simulated["pov_expanded_content"] == "query"
 
     class Real:
-        def process(self, context): return {**context, "real": True}
+        def process(self, context):
+            return {**context, "real": True}
 
     assert module.expand_context(Real(), {"x": 1})["real"]
     assert module.expand_context(object(), {"x": 1})["pov_expanded"]
 
     class Failing:
-        def process(self, _context): raise RuntimeError("failed")
+        def process(self, _context):
+            raise RuntimeError("failed")
 
     assert module.expand_context(Failing(), {})["pov_expanded"]
     for _ in range(55):
@@ -116,9 +131,34 @@ def test_memory_patch_engine_initializes_applies_limits_and_tracks_history():
     context = {"query": "q"}
     assert engine.apply_patches(context, []) is context
     patches = [
-        {"type": "add_key_goals", "content": [{"id": "g1", "content": "goal", "probability": 0.8}] * 25},
-        {"type": "add_conflict_resolutions", "content": [{"id": "c1", "goal_content": "g", "belief_content": "b", "resolution": "r"}] * 25},
-        {"type": "update_beliefs", "content": [{"content": "belief", "original_confidence": 0.4, "confidence": 0.8, "source": "test"}] * 25},
+        {
+            "type": "add_key_goals",
+            "content": [{"id": "g1", "content": "goal", "probability": 0.8}] * 25,
+        },
+        {
+            "type": "add_conflict_resolutions",
+            "content": [
+                {
+                    "id": "c1",
+                    "goal_content": "g",
+                    "belief_content": "b",
+                    "resolution": "r",
+                }
+            ]
+            * 25,
+        },
+        {
+            "type": "update_beliefs",
+            "content": [
+                {
+                    "content": "belief",
+                    "original_confidence": 0.4,
+                    "confidence": 0.8,
+                    "source": "test",
+                }
+            ]
+            * 25,
+        },
         {"type": "ignored", "content": [1]},
         {"type": "add_key_goals", "content": []},
     ]

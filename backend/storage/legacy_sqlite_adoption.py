@@ -17,7 +17,20 @@ from datetime import UTC, date, datetime
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from sqlalchemy import Boolean, Date, DateTime, JSON, MetaData, String, Table, Uuid, func, inspect, select, text
+from sqlalchemy import (
+    Boolean,
+    Date,
+    DateTime,
+    JSON,
+    MetaData,
+    String,
+    Table,
+    Uuid,
+    func,
+    inspect,
+    select,
+    text,
+)
 from sqlalchemy.engine import Engine
 
 from backend.security.windows_acl import ensure_restricted_user_acl
@@ -82,7 +95,9 @@ def _open_source(path: Path) -> sqlite3.Connection:
     return connection
 
 
-def create_verified_sqlite_recovery_copy(source: Path, destination: Path) -> dict[str, Any]:
+def create_verified_sqlite_recovery_copy(
+    source: Path, destination: Path
+) -> dict[str, Any]:
     """Use SQLite's online backup API and verify the independent recovery copy."""
     source = source.resolve()
     destination = destination.resolve()
@@ -145,7 +160,9 @@ def build_sqlite_adoption_plan(source: Path, target_engine: Engine) -> dict[str,
                 continue
             if name not in target_names:
                 blockers.append(f"target_table_missing:{name}")
-                tables.append({"table": name, "source_rows": row_count, "action": "blocked"})
+                tables.append(
+                    {"table": name, "source_rows": row_count, "action": "blocked"}
+                )
                 continue
             source_columns = {
                 str(row[1])
@@ -168,7 +185,9 @@ def build_sqlite_adoption_plan(source: Path, target_engine: Engine) -> dict[str,
                 and str(column["name"]) not in RETAINED_COLUMN_DEFAULTS.get(name, {})
             )
             if required_missing:
-                blockers.append(f"required_target_columns_missing:{name}:{','.join(required_missing)}")
+                blockers.append(
+                    f"required_target_columns_missing:{name}:{','.join(required_missing)}"
+                )
             tables.append(
                 {
                     "table": name,
@@ -177,9 +196,13 @@ def build_sqlite_adoption_plan(source: Path, target_engine: Engine) -> dict[str,
                     "source_column_types": {
                         column: source_column_types[column] for column in common
                     },
-                    "source_only_columns": sorted(source_columns - target_names_for_table),
+                    "source_only_columns": sorted(
+                        source_columns - target_names_for_table
+                    ),
                     "required_target_columns_missing": required_missing,
-                    "action": "import" if common and not required_missing else "blocked",
+                    "action": "import"
+                    if common and not required_missing
+                    else "blocked",
                 }
             )
         return {
@@ -190,7 +213,8 @@ def build_sqlite_adoption_plan(source: Path, target_engine: Engine) -> dict[str,
             "tables": tables,
             "source_row_count": sum(int(item["source_rows"]) for item in tables),
             "blockers": sorted(blockers),
-            "ready": not blockers and all(item["action"] == "import" for item in tables),
+            "ready": not blockers
+            and all(item["action"] == "import" for item in tables),
         }
     finally:
         source_connection.close()
@@ -255,7 +279,9 @@ def _transform_retained_row(table_name: str, row: dict[str, Any]) -> dict[str, A
     return row
 
 
-def _prepare_row(table: Table, item: dict[str, Any], row: sqlite3.Row) -> dict[str, Any]:
+def _prepare_row(
+    table: Table, item: dict[str, Any], row: sqlite3.Row
+) -> dict[str, Any]:
     source_types = item.get("source_column_types", {})
     values = {
         column: _coerce_value(
@@ -273,8 +299,7 @@ def _prepare_row(table: Table, item: dict[str, Any], row: sqlite3.Row) -> dict[s
 
 def _fingerprint_values(rows: list[tuple[Any, ...]]) -> str:
     normalized = sorted(
-        json.dumps([str(value) for value in row], separators=(",", ":"))
-        for row in rows
+        json.dumps([str(value) for value in row], separators=(",", ":")) for row in rows
     )
     return hashlib.sha256("\n".join(normalized).encode("utf-8")).hexdigest()
 
@@ -305,7 +330,9 @@ def _primary_key_fingerprints(
             f'SELECT {selected} FROM "{escaped_table}"'  # nosec B608 -- reflected identifiers are quoted
         )
     ]
-    target_rows = [tuple(row) for row in target_connection.execute(select(*primary_keys))]
+    target_rows = [
+        tuple(row) for row in target_connection.execute(select(*primary_keys))
+    ]
     return _fingerprint_values(source_rows), _fingerprint_values(target_rows)
 
 
@@ -347,7 +374,9 @@ def import_sqlite_rows(
                 for table in tables:
                     expected = int(planned[table.name]["source_rows"])
                     if existing_counts[table.name] != expected:
-                        raise LegacyAdoptionError(f"retained_target_not_empty:{table.name}")
+                        raise LegacyAdoptionError(
+                            f"retained_target_not_empty:{table.name}"
+                        )
                     source_fingerprint, target_fingerprint = _primary_key_fingerprints(
                         source_connection,
                         target,
@@ -386,7 +415,9 @@ def import_sqlite_rows(
                     target.execute(select(func.count()).select_from(table)).scalar_one()
                 )
                 if actual != imported[table.name]:
-                    raise LegacyAdoptionError(f"retained_target_count_mismatch:{table.name}")
+                    raise LegacyAdoptionError(
+                        f"retained_target_count_mismatch:{table.name}"
+                    )
     finally:
         source_connection.close()
     return imported
@@ -465,7 +496,8 @@ def import_legacy_objects(source_root: Path, object_store: Any) -> dict[str, Any
             bucket,
             key,
             payload,
-            content_type=mimetypes.guess_type(path.name)[0] or "application/octet-stream",
+            content_type=mimetypes.guess_type(path.name)[0]
+            or "application/octet-stream",
             metadata={"sha256": digest, "adopted-from": SOURCE_PRODUCT_VERSION},
         )
         if hashlib.sha256(object_store.get(bucket, key)).hexdigest() != digest:
@@ -497,7 +529,9 @@ def write_adoption_receipt(path: Path, payload: dict[str, Any]) -> None:
     }
     temporary = path.with_suffix(path.suffix + ".tmp")
     try:
-        temporary.write_text(json.dumps(receipt, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        temporary.write_text(
+            json.dumps(receipt, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+        )
         os.replace(temporary, path)
         ensure_restricted_user_acl(path, required=os.name == "nt")
     finally:

@@ -17,17 +17,25 @@ def test_federated_sync_prepares_receives_and_broadcasts_claims():
     database = Database()
     engine = FederatedSyncEngine(database)
     assert engine.prepare_for_sharing({"uid": "low", "level": 4}) is None
-    claim = engine.prepare_for_sharing({
-        "uid": "claim-1", "level": 5, "tenant_id": "tenant-a",
-        "description": "Validated knowledge", "confidence": 0.9,
-        "attributes": {"domain": "testing"},
-    })
+    claim = engine.prepare_for_sharing(
+        {
+            "uid": "claim-1",
+            "level": 5,
+            "tenant_id": "tenant-a",
+            "description": "Validated knowledge",
+            "confidence": 0.9,
+            "attributes": {"domain": "testing"},
+        }
+    )
     assert claim is not None and claim.evidence_zkp.startswith("zkp_proof_")
     assert engine.receive_federated_claim(claim) is True
     assert database.nodes[0]["uid"] == "fed_claim-1"
     invalid = FederatedClaim(
-        claim_id="bad", source_tenant="tenant", content_hash="hash",
-        evidence_zkp="invalid", confidence=0.5,
+        claim_id="bad",
+        source_tenant="tenant",
+        content_hash="hash",
+        evidence_zkp="invalid",
+        confidence=0.5,
     )
     assert engine.receive_federated_claim(invalid) is False
     assert engine.broadcast_outbox() == 1
@@ -37,11 +45,16 @@ def test_federated_sync_prepares_receives_and_broadcasts_claims():
 def test_federated_sync_handles_invalid_claim_and_database_failure():
     from backend.truth_engine.federated_sync import FederatedClaim, FederatedSyncEngine
 
-    engine = FederatedSyncEngine(type("Database", (), {"create_node": lambda *_args: None})())
+    engine = FederatedSyncEngine(
+        type("Database", (), {"create_node": lambda *_args: None})()
+    )
     assert engine.prepare_for_sharing({"uid": None, "level": 5}) is None
     claim = FederatedClaim(
-        claim_id="claim", source_tenant="tenant", content_hash="hash",
-        evidence_zkp="zkp_proof_valid", confidence=0.8,
+        claim_id="claim",
+        source_tenant="tenant",
+        content_hash="hash",
+        evidence_zkp="zkp_proof_valid",
+        confidence=0.8,
     )
     assert engine.receive_federated_claim(claim) is False
 

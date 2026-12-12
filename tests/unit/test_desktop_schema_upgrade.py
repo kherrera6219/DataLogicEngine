@@ -9,7 +9,9 @@ from backend.desktop.schema_upgrade import (
 def test_desktop_sqlite_upgrade_adds_missing_trace_columns(tmp_path):
     engine = create_engine(f"sqlite:///{tmp_path / 'desktop.db'}")
     with engine.begin() as connection:
-        connection.execute(text("CREATE TABLE trace_runs (run_id VARCHAR(36) PRIMARY KEY)"))
+        connection.execute(
+            text("CREATE TABLE trace_runs (run_id VARCHAR(36) PRIMARY KEY)")
+        )
 
     added = apply_desktop_sqlite_upgrades(engine)
 

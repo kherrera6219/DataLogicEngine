@@ -1530,9 +1530,7 @@ class LocalKnowledgeIngestionService:
         """Acquire into durable app staging, then queue without path authority."""
         ingestion_id = str(uuid4())
         source = Path(os.path.abspath(Path(source_path).expanduser()))
-        app = flask_app or (
-            current_flask_app() if has_app_context() else None
-        )
+        app = flask_app or (current_flask_app() if has_app_context() else None)
         if app is None:
             raise RuntimeError("ingestion_application_context_required")
         from backend.ingestion.jobs import get_ingestion_job_runner

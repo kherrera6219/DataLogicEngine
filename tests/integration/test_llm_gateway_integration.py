@@ -11,6 +11,7 @@ from backend.llm_gateway.gateway import CircuitBreaker, GatewayRequest, LLMGatew
 def mock_db():
     return MagicMock()
 
+
 @pytest.fixture
 def gateway(mock_db):
     LLMGateway._circuit_breakers.clear()
@@ -18,10 +19,11 @@ def gateway(mock_db):
     yield instance
     LLMGateway._circuit_breakers.clear()
 
+
 @pytest.mark.asyncio
 async def test_gateway_does_not_cross_provider_failover(gateway, mock_db):
     """A standard request may not silently spend against a second provider."""
-    
+
     # Mock eligible providers
     provider1 = MagicMock()
     provider1.id = uuid.uuid4()
@@ -31,39 +33,48 @@ async def test_gateway_does_not_cross_provider_failover(gateway, mock_db):
     provider1.model_id = "gpt-6-sol"
     provider1.max_retries = 3
     provider1.timeout_seconds = 30
-    
+
     provider2 = MagicMock()
     provider2.id = uuid.uuid4()
     provider2.name = "Secondary"
     provider2.provider_type = "google"
     provider2.priority = 2
     provider2.model_id = "gemini-3.8-flash"
-    
-    with patch.object(gateway, '_get_eligible_providers', AsyncMock(return_value=[provider1, provider2])), \
-         patch.object(gateway, '_create_sdk_provider') as mock_create_sdk, \
-         patch.object(gateway, '_record_usage', AsyncMock()), \
-         patch.object(gateway, '_save_chat_message', AsyncMock()):
-        
+
+    with (
+        patch.object(
+            gateway,
+            "_get_eligible_providers",
+            AsyncMock(return_value=[provider1, provider2]),
+        ),
+        patch.object(gateway, "_create_sdk_provider") as mock_create_sdk,
+        patch.object(gateway, "_record_usage", AsyncMock()),
+        patch.object(gateway, "_save_chat_message", AsyncMock()),
+    ):
         mock_sdk1 = AsyncMock()
         mock_sdk1.complete.side_effect = ConnectionError("network down")
-        
+
         # Provider 2 succeeds
         mock_sdk2 = AsyncMock()
-        mock_sdk2.complete.return_value = MagicMock(text="Secondary Response", usage={"prompt_tokens": 10, "completion_tokens": 20})
-        
+        mock_sdk2.complete.return_value = MagicMock(
+            text="Secondary Response",
+            usage={"prompt_tokens": 10, "completion_tokens": 20},
+        )
+
         mock_create_sdk.side_effect = [mock_sdk1, mock_sdk1, mock_sdk1, mock_sdk2]
-        
+
         request = GatewayRequest(
             messages=[{"role": "user", "content": "Hello"}],
-            run_ukg_pipeline=False # Direct call for simplicity
+            run_ukg_pipeline=False,  # Direct call for simplicity
         )
-        
+
         response = await gateway.process(request)
-        
+
         assert response.ok is False
         assert response.provider_used == "openai"
         assert mock_create_sdk.call_count == 1
         assert mock_sdk2.complete.await_count == 0
+
 
 @pytest.mark.asyncio
 async def test_legacy_ollama_request_is_not_silently_rewritten(gateway, monkeypatch):
@@ -93,95 +104,117 @@ async def test_legacy_ollama_request_is_not_silently_rewritten(gateway, monkeypa
 
     assert providers == []
 
+
 @pytest.mark.asyncio
 async def test_circuit_breaker_logic():
     """Test standalone circuit breaker logic."""
     cb = CircuitBreaker("test_provider", failure_threshold=2, recovery_timeout=1)
-    
+
     assert cb.can_execute() is True
-    
+
     # First failure
     cb.record_failure()
     assert cb.state == "CLOSED"
     assert cb.can_execute() is True
-    
+
     # Second failure -> OPEN
     cb.record_failure()
     assert cb.state == "OPEN"
     assert cb.can_execute() is False
-    
+
     # Wait for recovery
     await asyncio.sleep(1.1)
     assert cb.can_execute() is True
     assert cb.state == "HALF_OPEN"
-    
+
     # Success -> CLOSED
     cb.record_success()
     assert cb.state == "CLOSED"
     assert cb.failures == 0
 
+
 @pytest.mark.asyncio
 async def test_gateway_circuit_breaker_integration(gateway, mock_db):
     """Test that gateway respects an open circuit breaker."""
-    
-    provider1 = MagicMock(id=uuid.uuid4(), name="Primary", provider_type="openai", priority=1)
+
+    provider1 = MagicMock(
+        id=uuid.uuid4(), name="Primary", provider_type="openai", priority=1
+    )
     provider1.model_id = "gpt-6-sol"
     provider1.max_retries = 1
     provider1.timeout_seconds = 30
-    
+
     # Manually open circuit for provider 1
     cb1 = gateway._get_circuit_breaker("openai:gpt-6-sol")
     cb1.record_failure()
     cb1.record_failure()
     cb1.record_failure()
     cb1.record_failure()
-    cb1.record_failure() # Threshold is 5 by default
+    cb1.record_failure()  # Threshold is 5 by default
     assert cb1.state == "OPEN"
-    
-    with patch.object(gateway, '_get_eligible_providers', AsyncMock(return_value=[provider1])), \
-         patch.object(gateway, '_create_sdk_provider') as mock_create_sdk, \
-         patch.object(gateway, '_record_usage', AsyncMock()), \
-         patch.object(gateway, '_save_chat_message', AsyncMock()):
-        
+
+    with (
+        patch.object(
+            gateway, "_get_eligible_providers", AsyncMock(return_value=[provider1])
+        ),
+        patch.object(gateway, "_create_sdk_provider") as mock_create_sdk,
+        patch.object(gateway, "_record_usage", AsyncMock()),
+        patch.object(gateway, "_save_chat_message", AsyncMock()),
+    ):
         mock_sdk2 = AsyncMock()
-        mock_sdk2.complete.return_value = MagicMock(text="Secondary Response", usage={"prompt_tokens": 5, "completion_tokens": 5})
+        mock_sdk2.complete.return_value = MagicMock(
+            text="Secondary Response",
+            usage={"prompt_tokens": 5, "completion_tokens": 5},
+        )
         mock_create_sdk.return_value = mock_sdk2
-        
-        request = GatewayRequest(messages=[{"role": "user", "content": "Hello"}], run_ukg_pipeline=False)
+
+        request = GatewayRequest(
+            messages=[{"role": "user", "content": "Hello"}], run_ukg_pipeline=False
+        )
         response = await gateway.process(request)
-        
+
         assert response.ok is False
         assert response.provider_used == "none"
         mock_create_sdk.assert_not_called()
 
+
 @pytest.mark.asyncio
 async def test_gateway_usage_tracking(gateway, mock_db):
     """Test that gateway records usage information."""
-    
-    provider = MagicMock(id=uuid.uuid4(), name="Primary", provider_type="openai", priority=1)
+
+    provider = MagicMock(
+        id=uuid.uuid4(), name="Primary", provider_type="openai", priority=1
+    )
     provider.model_id = "gpt-6-sol"
     provider.max_retries = 1
     provider.timeout_seconds = 30
-    
-    with patch.object(gateway, '_get_eligible_providers', AsyncMock(return_value=[provider])), \
-         patch.object(gateway, '_create_sdk_provider') as mock_create_sdk, \
-         patch.object(gateway, '_record_usage', AsyncMock()) as mock_usage, \
-         patch.object(gateway, '_save_chat_message', AsyncMock()):
-        
+
+    with (
+        patch.object(
+            gateway, "_get_eligible_providers", AsyncMock(return_value=[provider])
+        ),
+        patch.object(gateway, "_create_sdk_provider") as mock_create_sdk,
+        patch.object(gateway, "_record_usage", AsyncMock()) as mock_usage,
+        patch.object(gateway, "_save_chat_message", AsyncMock()),
+    ):
         mock_sdk = AsyncMock()
-        mock_sdk.complete.return_value = MagicMock(text="Hi", usage={"prompt_tokens": 50, "completion_tokens": 100})
+        mock_sdk.complete.return_value = MagicMock(
+            text="Hi", usage={"prompt_tokens": 50, "completion_tokens": 100}
+        )
         mock_create_sdk.return_value = mock_sdk
-        
-        request = GatewayRequest(messages=[{"role": "user", "content": "Test Usage"}], run_ukg_pipeline=False)
+
+        request = GatewayRequest(
+            messages=[{"role": "user", "content": "Test Usage"}], run_ukg_pipeline=False
+        )
         await gateway.process(request)
-        
+
         mock_usage.assert_called_once()
         args = mock_usage.call_args[0]
         # order includes provider type, session, and full ledger metadata.
         assert args[0] == provider.id
-        assert args[7] == 50 # tokens_in
-        assert args[8] == 100 # tokens_out
-        assert args[10] is True # success
+        assert args[7] == 50  # tokens_in
+        assert args[8] == 100  # tokens_out
+        assert args[10] is True  # success
 
 
 @pytest.mark.asyncio
@@ -195,11 +228,14 @@ async def test_gateway_respects_provider_retry_configuration(gateway, mock_db):
     provider.max_retries = 2
     provider.timeout_seconds = 30
 
-    with patch.object(gateway, '_get_eligible_providers', AsyncMock(return_value=[provider])), \
-         patch.object(gateway, '_create_sdk_provider') as mock_create_sdk, \
-         patch.object(gateway, '_record_usage', AsyncMock()), \
-         patch.object(gateway, '_save_chat_message', AsyncMock()):
-
+    with (
+        patch.object(
+            gateway, "_get_eligible_providers", AsyncMock(return_value=[provider])
+        ),
+        patch.object(gateway, "_create_sdk_provider") as mock_create_sdk,
+        patch.object(gateway, "_record_usage", AsyncMock()),
+        patch.object(gateway, "_save_chat_message", AsyncMock()),
+    ):
         failing_sdk = AsyncMock()
         failing_sdk.complete.side_effect = ConnectionError("network down")
         mock_create_sdk.return_value = failing_sdk
@@ -228,13 +264,18 @@ async def test_gateway_enforces_provider_timeout(gateway, mock_db):
 
     async def slow_complete(*args, **kwargs):
         await asyncio.sleep(2)
-        return MagicMock(text="slow", usage={"prompt_tokens": 1, "completion_tokens": 1})
+        return MagicMock(
+            text="slow", usage={"prompt_tokens": 1, "completion_tokens": 1}
+        )
 
-    with patch.object(gateway, '_get_eligible_providers', AsyncMock(return_value=[provider])), \
-         patch.object(gateway, '_create_sdk_provider') as mock_create_sdk, \
-         patch.object(gateway, '_record_usage', AsyncMock()) as mock_usage, \
-         patch.object(gateway, '_save_chat_message', AsyncMock()):
-
+    with (
+        patch.object(
+            gateway, "_get_eligible_providers", AsyncMock(return_value=[provider])
+        ),
+        patch.object(gateway, "_create_sdk_provider") as mock_create_sdk,
+        patch.object(gateway, "_record_usage", AsyncMock()) as mock_usage,
+        patch.object(gateway, "_save_chat_message", AsyncMock()),
+    ):
         slow_sdk = AsyncMock()
         slow_sdk.complete.side_effect = slow_complete
         mock_create_sdk.return_value = slow_sdk
@@ -251,14 +292,15 @@ async def test_gateway_enforces_provider_timeout(gateway, mock_db):
         assert mock_usage.call_args[0][10] is False
 
 
-
 @pytest.mark.asyncio
-async def test_gateway_persists_full_governed_trace_when_legacy_bypass_is_requested(app, monkeypatch):
+async def test_gateway_persists_full_governed_trace_when_legacy_bypass_is_requested(
+    app, monkeypatch
+):
     from extensions import db
     from models import TraceRun, TraceStage
+
     monkeypatch.delenv("LLM_DEFAULT_PROVIDER", raising=False)
     monkeypatch.delenv("AI_PROVIDER", raising=False)
-
 
     with app.app_context():
         gateway = LLMGateway(db_session=db.session)
@@ -270,10 +312,14 @@ async def test_gateway_persists_full_governed_trace_when_legacy_bypass_is_reques
         provider.max_retries = 1
         provider.timeout_seconds = 30
 
-        with patch.object(gateway, "_get_eligible_providers", AsyncMock(return_value=[provider])), \
-             patch.object(gateway, "_create_sdk_provider") as mock_create_sdk, \
-             patch.object(gateway, "_record_usage", AsyncMock()), \
-             patch.object(gateway, "_save_chat_message", AsyncMock()):
+        with (
+            patch.object(
+                gateway, "_get_eligible_providers", AsyncMock(return_value=[provider])
+            ),
+            patch.object(gateway, "_create_sdk_provider") as mock_create_sdk,
+            patch.object(gateway, "_record_usage", AsyncMock()),
+            patch.object(gateway, "_save_chat_message", AsyncMock()),
+        ):
             mock_sdk = AsyncMock()
             mock_sdk.complete.return_value = MagicMock(
                 text="Direct trace response",
@@ -329,7 +375,13 @@ async def test_create_trace_run_accepts_anonymous_dmrf_metadata(app):
             {
                 "ok": True,
                 "answer": "DMRF enriched answer",
-                "trace": [{"ka_id": "dmrf-route", "status": "pass", "output": {"tier": "high_stakes"}}],
+                "trace": [
+                    {
+                        "ka_id": "dmrf-route",
+                        "status": "pass",
+                        "output": {"tier": "high_stakes"},
+                    }
+                ],
                 "metadata": {
                     "provider_used": "google",
                     "dmrf": {
@@ -352,7 +404,7 @@ async def test_create_trace_run_accepts_anonymous_dmrf_metadata(app):
                                 "snapshot_id": "snapshot-1",
                             }
                         ],
-                    }
+                    },
                 },
             },
             "Assess finance compliance",
@@ -434,7 +486,6 @@ async def test_create_trace_run_persists_dsqp_personas(app):
         assert persona.to_dict()["profile_coverage"] == 1.0
 
 
-
 @pytest.mark.asyncio
 async def test_gateway_persists_failed_trace_run_for_provider_exhaustion(app):
     from extensions import db
@@ -442,7 +493,9 @@ async def test_gateway_persists_failed_trace_run_for_provider_exhaustion(app):
 
     with app.app_context():
         gateway = LLMGateway(db_session=db.session)
-        with patch.object(gateway, "_get_eligible_providers", AsyncMock(return_value=[])):
+        with patch.object(
+            gateway, "_get_eligible_providers", AsyncMock(return_value=[])
+        ):
             response = await gateway.process(
                 GatewayRequest(
                     messages=[{"role": "user", "content": "Persist failed trace"}],

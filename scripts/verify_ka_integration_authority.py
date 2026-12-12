@@ -40,9 +40,7 @@ DEFAULT_EVIDENCE_PATH = (
 )
 
 
-def _check_generated(
-    path: Path, expected: str, errors: list[str]
-) -> None:
+def _check_generated(path: Path, expected: str, errors: list[str]) -> None:
     relative = path.relative_to(ROOT).as_posix()
     if not path.is_file():
         errors.append(f"{relative}: generated output missing")
@@ -59,9 +57,7 @@ def verify() -> dict[str, Any]:
 
     rows = authority["canonical_capabilities"]
     ids = [row["canonical_id"] for row in rows]
-    implementation_owners = [
-        row["implementation_owner"] for row in rows
-    ]
+    implementation_owners = [row["implementation_owner"] for row in rows]
     owner_counts = Counter({owner: 0 for owner in OWNER_DEFINITIONS})
     owner_counts.update(row["primary_owner"] for row in rows)
 
@@ -106,20 +102,14 @@ def verify() -> dict[str, Any]:
     }
     for row in rows:
         canonical_id = row["canonical_id"]
-        missing = sorted(
-            field for field in required_fields if not row.get(field)
-        )
+        missing = sorted(field for field in required_fields if not row.get(field))
         if missing:
             errors.append(
                 f"{canonical_id}: missing authority fields {','.join(missing)}"
             )
-        effectful = (
-            row["effect_class"] == "effect_oriented_review_required"
-        )
+        effectful = row["effect_class"] == "effect_oriented_review_required"
         if effectful != bool(row.get("effect_port")):
-            errors.append(
-                f"{canonical_id}: effect class/port ownership mismatch"
-            )
+            errors.append(f"{canonical_id}: effect class/port ownership mismatch")
         if len(row["consumer_paths"]) != len(set(row["consumer_paths"])):
             errors.append(f"{canonical_id}: duplicate consumer paths")
         expected_gates = {
@@ -132,9 +122,7 @@ def verify() -> dict[str, Any]:
         }
         for key, expected in expected_gates.items():
             if row["qualification"].get(key) != expected:
-                errors.append(
-                    f"{canonical_id}: qualification {key} is not {expected}"
-                )
+                errors.append(f"{canonical_id}: qualification {key} is not {expected}")
 
     workflow_rows = authority["workflow_dispositions"]
     workflow_paths = [row["path"] for row in workflow_rows]
@@ -161,9 +149,7 @@ def verify() -> dict[str, Any]:
     ):
         errors.append("runtime manifest integration authority version drift")
     for canonical_id, definition in manifest.entries.items():
-        expected = next(
-            row for row in rows if row["canonical_id"] == canonical_id
-        )
+        expected = next(row for row in rows if row["canonical_id"] == canonical_id)
         if definition.integration.primary_owner != expected["primary_owner"]:
             errors.append(f"{canonical_id}: runtime primary owner drift")
         if definition.integration.consumer_paths != expected["consumer_paths"]:

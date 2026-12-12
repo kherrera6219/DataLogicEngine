@@ -66,7 +66,9 @@ def chat_index_guard(
                 except OSError:
                     remaining = deadline - time.monotonic()
                     if remaining <= 0:
-                        raise ChatIndexLockError("chat_index_lock_unavailable") from None
+                        raise ChatIndexLockError(
+                            "chat_index_lock_unavailable"
+                        ) from None
                     time.sleep(min(0.05, remaining))
         except OSError as exc:
             raise ChatIndexLockError("chat_index_lock_unavailable") from exc

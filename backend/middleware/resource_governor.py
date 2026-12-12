@@ -45,7 +45,9 @@ class ResourceGovernor:
             return f"api_key:{api_key[:12]}"
 
         if getattr(current_user, "is_authenticated", False):
-            user_id = getattr(current_user, "id", None) or getattr(current_user, "username", "user")
+            user_id = getattr(current_user, "id", None) or getattr(
+                current_user, "username", "user"
+            )
             return f"user:{user_id}"
 
         return f"ip:{request.remote_addr or 'unknown'}"
@@ -62,7 +64,9 @@ class ResourceGovernor:
         if request.method == "OPTIONS":
             return None
 
-        if not (request.path.startswith("/api/") or request.path.startswith("/graphql")):
+        if not (
+            request.path.startswith("/api/") or request.path.startswith("/graphql")
+        ):
             return None
 
         request_key = self._request_key()
@@ -110,7 +114,9 @@ def configure_resource_governor(app) -> ResourceGovernor:
 
     governor = ResourceGovernor(
         enabled=enabled,
-        default_limit=int(os.environ.get("RESOURCE_GOVERNOR_DEFAULT_CONCURRENCY", "40")),
+        default_limit=int(
+            os.environ.get("RESOURCE_GOVERNOR_DEFAULT_CONCURRENCY", "40")
+        ),
         admin_limit=int(os.environ.get("RESOURCE_GOVERNOR_ADMIN_CONCURRENCY", "10")),
     )
 
@@ -124,4 +130,3 @@ def configure_resource_governor(app) -> ResourceGovernor:
         return response
 
     return governor
-

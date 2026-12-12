@@ -67,7 +67,7 @@ class TestAuditLoggerInitialization:
 
     def test_audit_logger_initializes_with_config(self):
         """Test logger accepts configuration"""
-        config = {'retention_days': 90}
+        config = {"retention_days": 90}
         logger = AuditLogger(config=config)
         logger.stop_log_rotation()
 
@@ -99,7 +99,7 @@ class TestBasicEventLogging:
             event_type="test_event",
             user_id="user123",
             action="test_action",
-            status="success"
+            status="success",
         )
 
         assert event_id is not None
@@ -107,24 +107,22 @@ class TestBasicEventLogging:
 
     def test_log_audit_event_returns_event_id(self, audit_logger):
         """Test logging returns valid event ID"""
-        event_id = audit_logger.log_audit_event(
-            event_type="test_event"
-        )
+        event_id = audit_logger.log_audit_event(event_type="test_event")
 
         # Should be a valid UUID
         assert len(event_id) > 0
-        assert '-' in event_id
+        assert "-" in event_id
 
     def test_log_audit_event_includes_timestamp(self, audit_logger):
         """Test audit event includes timestamp"""
         audit_logger.log_audit_event(event_type="test_event")
 
-        with open(audit_logger.current_log_file, 'r') as f:
+        with open(audit_logger.current_log_file, "r") as f:
             event = json.loads(f.readline())
 
-        assert 'timestamp' in event
+        assert "timestamp" in event
         # Verify timestamp is recent
-        event_time = datetime.fromisoformat(event['timestamp'])
+        event_time = datetime.fromisoformat(event["timestamp"])
         assert datetime.now(UTC) - event_time < timedelta(seconds=5)
 
     def test_log_audit_event_includes_all_fields(self, audit_logger):
@@ -137,45 +135,42 @@ class TestBasicEventLogging:
             status="success",
             details={"key": "value"},
             request_id="req789",
-            ip_address="192.168.1.1"
+            ip_address="192.168.1.1",
         )
 
-        with open(audit_logger.current_log_file, 'r') as f:
+        with open(audit_logger.current_log_file, "r") as f:
             event = json.loads(f.readline())
 
-        assert event['event_type'] == "test_event"
-        assert event['user_id'] == "user123"
-        assert event['resource_id'] == "resource456"
-        assert event['action'] == "read"
-        assert event['status'] == "success"
-        assert event['details'] == {"key": "value"}
-        assert event['request_id'] == "req789"
-        assert event['ip_address'] == "192.168.1.1"
+        assert event["event_type"] == "test_event"
+        assert event["user_id"] == "user123"
+        assert event["resource_id"] == "resource456"
+        assert event["action"] == "read"
+        assert event["status"] == "success"
+        assert event["details"] == {"key": "value"}
+        assert event["request_id"] == "req789"
+        assert event["ip_address"] == "192.168.1.1"
 
     def test_log_audit_event_with_minimal_fields(self, audit_logger):
         """Test logging with only required fields"""
         audit_logger.log_audit_event(event_type="minimal_event")
 
-        with open(audit_logger.current_log_file, 'r') as f:
+        with open(audit_logger.current_log_file, "r") as f:
             event = json.loads(f.readline())
 
-        assert 'id' in event
-        assert 'timestamp' in event
-        assert event['event_type'] == "minimal_event"
-        assert event['status'] == "success"  # Default status
+        assert "id" in event
+        assert "timestamp" in event
+        assert event["event_type"] == "minimal_event"
+        assert event["status"] == "success"  # Default status
 
     def test_log_audit_event_generates_hash(self, audit_logger):
         """Test audit event includes integrity hash"""
-        audit_logger.log_audit_event(
-            event_type="hash_test",
-            user_id="user123"
-        )
+        audit_logger.log_audit_event(event_type="hash_test", user_id="user123")
 
-        with open(audit_logger.current_log_file, 'r') as f:
+        with open(audit_logger.current_log_file, "r") as f:
             event = json.loads(f.readline())
 
-        assert 'hash' in event
-        assert len(event['hash']) == 64  # SHA-256 hex length
+        assert "hash" in event
+        assert len(event["hash"]) == 64  # SHA-256 hex length
 
 
 class TestSpecializedLoggingMethods:
@@ -184,33 +179,29 @@ class TestSpecializedLoggingMethods:
     def test_log_authentication_success(self, audit_logger):
         """Test logging successful authentication"""
         event_id = audit_logger.log_authentication(
-            user_id="user123",
-            status="success",
-            ip_address="192.168.1.1"
+            user_id="user123", status="success", ip_address="192.168.1.1"
         )
 
         assert event_id is not None
 
-        with open(audit_logger.current_log_file, 'r') as f:
+        with open(audit_logger.current_log_file, "r") as f:
             event = json.loads(f.readline())
 
-        assert event['event_type'] == "authentication"
-        assert event['action'] == "login"
-        assert event['status'] == "success"
+        assert event["event_type"] == "authentication"
+        assert event["action"] == "login"
+        assert event["status"] == "success"
 
     def test_log_authentication_failure(self, audit_logger):
         """Test logging failed authentication"""
         audit_logger.log_authentication(
-            user_id="user123",
-            status="failure",
-            details={"reason": "invalid_password"}
+            user_id="user123", status="failure", details={"reason": "invalid_password"}
         )
 
-        with open(audit_logger.current_log_file, 'r') as f:
+        with open(audit_logger.current_log_file, "r") as f:
             event = json.loads(f.readline())
 
-        assert event['status'] == "failure"
-        assert event['details']['reason'] == "invalid_password"
+        assert event["status"] == "failure"
+        assert event["details"]["reason"] == "invalid_password"
 
     def test_log_authorization(self, audit_logger):
         """Test logging authorization check"""
@@ -218,15 +209,15 @@ class TestSpecializedLoggingMethods:
             user_id="user123",
             resource_id="resource456",
             action="delete",
-            status="success"
+            status="success",
         )
 
-        with open(audit_logger.current_log_file, 'r') as f:
+        with open(audit_logger.current_log_file, "r") as f:
             event = json.loads(f.readline())
 
-        assert event['event_type'] == "authorization"
-        assert event['action'] == "delete"
-        assert event['resource_id'] == "resource456"
+        assert event["event_type"] == "authorization"
+        assert event["action"] == "delete"
+        assert event["resource_id"] == "resource456"
 
     def test_log_data_access(self, audit_logger):
         """Test logging data access"""
@@ -234,15 +225,15 @@ class TestSpecializedLoggingMethods:
             user_id="user123",
             resource_id="data789",
             action="read",
-            details={"fields": ["name", "email"]}
+            details={"fields": ["name", "email"]},
         )
 
-        with open(audit_logger.current_log_file, 'r') as f:
+        with open(audit_logger.current_log_file, "r") as f:
             event = json.loads(f.readline())
 
-        assert event['event_type'] == "data_access"
-        assert event['action'] == "read"
-        assert event['status'] == "success"  # Default for data access
+        assert event["event_type"] == "data_access"
+        assert event["action"] == "read"
+        assert event["status"] == "success"  # Default for data access
 
     def test_log_api_request_success(self, audit_logger):
         """Test logging successful API request"""
@@ -252,15 +243,15 @@ class TestSpecializedLoggingMethods:
             endpoint="/api/v1/users",
             method="GET",
             status_code=200,
-            ip_address="192.168.1.1"
+            ip_address="192.168.1.1",
         )
 
-        with open(audit_logger.current_log_file, 'r') as f:
+        with open(audit_logger.current_log_file, "r") as f:
             event = json.loads(f.readline())
 
-        assert event['event_type'] == "api_request"
-        assert event['status'] == "success"
-        assert event['details']['status_code'] == 200
+        assert event["event_type"] == "api_request"
+        assert event["status"] == "success"
+        assert event["details"]["status_code"] == 200
 
     def test_log_api_request_failure(self, audit_logger):
         """Test logging failed API request"""
@@ -269,13 +260,13 @@ class TestSpecializedLoggingMethods:
             user_id="user456",
             endpoint="/api/v1/secret",
             method="GET",
-            status_code=403
+            status_code=403,
         )
 
-        with open(audit_logger.current_log_file, 'r') as f:
+        with open(audit_logger.current_log_file, "r") as f:
             event = json.loads(f.readline())
 
-        assert event['status'] == "failure"  # >= 400
+        assert event["status"] == "failure"  # >= 400
 
     def test_log_system_event(self, audit_logger):
         """Test logging system event"""
@@ -283,14 +274,14 @@ class TestSpecializedLoggingMethods:
             event_type="startup",
             action="initialize",
             status="success",
-            details={"version": "1.0.0"}
+            details={"version": "1.0.0"},
         )
 
-        with open(audit_logger.current_log_file, 'r') as f:
+        with open(audit_logger.current_log_file, "r") as f:
             event = json.loads(f.readline())
 
-        assert event['event_type'] == "system_startup"
-        assert event['action'] == "initialize"
+        assert event["event_type"] == "system_startup"
+        assert event["action"] == "initialize"
 
 
 class TestLogIntegrity:
@@ -304,10 +295,10 @@ class TestLogIntegrity:
 
         result = audit_logger.verify_audit_log_integrity()
 
-        assert result['verified'] is True
-        assert result['total_entries'] == 2
-        assert result['valid_entries'] == 2
-        assert result['invalid_entries'] == 0
+        assert result["verified"] is True
+        assert result["total_entries"] == 2
+        assert result["valid_entries"] == 2
+        assert result["invalid_entries"] == 0
 
     def test_verify_log_integrity_detects_tampering(self, audit_logger):
         """Test integrity verification detects tampered logs"""
@@ -315,19 +306,19 @@ class TestLogIntegrity:
         audit_logger.log_audit_event(event_type="test")
 
         # Tamper with the log file
-        with open(audit_logger.current_log_file, 'r') as f:
+        with open(audit_logger.current_log_file, "r") as f:
             event = json.loads(f.readline())
 
         # Modify event but keep hash
-        event['user_id'] = "tampered_user"
+        event["user_id"] = "tampered_user"
 
-        with open(audit_logger.current_log_file, 'w') as f:
-            f.write(json.dumps(event) + '\n')
+        with open(audit_logger.current_log_file, "w") as f:
+            f.write(json.dumps(event) + "\n")
 
         result = audit_logger.verify_audit_log_integrity()
 
-        assert result['verified'] is False
-        assert result['invalid_entries'] > 0
+        assert result["verified"] is False
+        assert result["invalid_entries"] > 0
 
     def test_verify_log_integrity_nonexistent_file(self, audit_logger):
         """Test integrity verification for nonexistent file"""
@@ -335,56 +326,57 @@ class TestLogIntegrity:
             log_file="nonexistent_file.jsonl"
         )
 
-        assert result['verified'] is False
-        assert 'error' in result
+        assert result["verified"] is False
+        assert "error" in result
 
     def test_verify_log_integrity_hides_exception_details(self, audit_logger):
         """Internal file errors are logged without entering API result data."""
         sentinel = "secret-audit-log-path"
 
-        with patch(
-            "backend.security.audit_logger.os.path.exists",
-            return_value=True,
-        ), patch("builtins.open", side_effect=RuntimeError(sentinel)):
+        with (
+            patch(
+                "backend.security.audit_logger.os.path.exists",
+                return_value=True,
+            ),
+            patch("builtins.open", side_effect=RuntimeError(sentinel)),
+        ):
             result = audit_logger.verify_audit_log_integrity("audit.jsonl")
 
-        assert result['verified'] is False
-        assert result['error'] == "Audit log verification failed"
+        assert result["verified"] is False
+        assert result["error"] == "Audit log verification failed"
         assert sentinel not in repr(result)
 
     def test_verify_log_integrity_handles_entries_without_hash(self, audit_logger):
         """Test integrity verification handles old entries without hash"""
         # Manually write entry without hash
         event = {
-            'id': '123',
-            'timestamp': datetime.now().isoformat(),
-            'event_type': 'old_event'
+            "id": "123",
+            "timestamp": datetime.now().isoformat(),
+            "event_type": "old_event",
         }
 
-        with open(audit_logger.current_log_file, 'w') as f:
-            f.write(json.dumps(event) + '\n')
+        with open(audit_logger.current_log_file, "w") as f:
+            f.write(json.dumps(event) + "\n")
 
         result = audit_logger.verify_audit_log_integrity()
 
         # Should accept entries without hash
-        assert result['valid_entries'] == 1
-        assert result['invalid_entries'] == 0
+        assert result["valid_entries"] == 1
+        assert result["invalid_entries"] == 0
 
     def test_event_hash_consistency(self, audit_logger):
         """Test event hash is consistent and correct"""
         audit_logger.log_audit_event(
-            event_type="test",
-            user_id="user123",
-            action="test_action"
+            event_type="test", user_id="user123", action="test_action"
         )
 
-        with open(audit_logger.current_log_file, 'r') as f:
+        with open(audit_logger.current_log_file, "r") as f:
             event = json.loads(f.readline())
 
         # Recalculate hash
-        stored_hash = event['hash']
+        stored_hash = event["hash"]
         event_copy = event.copy()
-        del event_copy['hash']
+        del event_copy["hash"]
 
         event_data = json.dumps(event_copy, sort_keys=True)
         calculated_hash = hashlib.sha256(event_data.encode()).hexdigest()
@@ -441,7 +433,7 @@ class TestEventQuerying:
         events = audit_logger.get_audit_events(event_type="authentication")
 
         assert len(events) == 2
-        assert all(e['event_type'] == "authentication" for e in events)
+        assert all(e["event_type"] == "authentication" for e in events)
 
     def test_get_audit_events_filter_by_user_id(self, audit_logger):
         """Test filtering events by user ID"""
@@ -452,7 +444,7 @@ class TestEventQuerying:
         events = audit_logger.get_audit_events(user_id="user1")
 
         assert len(events) == 2
-        assert all(e['user_id'] == "user1" for e in events)
+        assert all(e["user_id"] == "user1" for e in events)
 
     def test_get_audit_events_filter_by_status(self, audit_logger):
         """Test filtering events by status"""
@@ -463,7 +455,7 @@ class TestEventQuerying:
         events = audit_logger.get_audit_events(status="success")
 
         assert len(events) == 2
-        assert all(e['status'] == "success" for e in events)
+        assert all(e["status"] == "success" for e in events)
 
     def test_get_audit_events_filter_by_action(self, audit_logger):
         """Test filtering events by action"""
@@ -474,7 +466,7 @@ class TestEventQuerying:
         events = audit_logger.get_audit_events(action="read")
 
         assert len(events) == 2
-        assert all(e['action'] == "read" for e in events)
+        assert all(e["action"] == "read" for e in events)
 
     def test_get_audit_events_filter_by_resource_id(self, audit_logger):
         """Test filtering events by resource ID"""
@@ -536,13 +528,13 @@ class TestCSVExport:
         output_file = os.path.join(temp_audit_dir, "audit_export.csv")
         audit_logger.export_to_csv(output_file)
 
-        with open(output_file, 'r') as f:
+        with open(output_file, "r") as f:
             reader = csv.DictReader(f)
             headers = reader.fieldnames
 
-        assert 'timestamp' in headers
-        assert 'event_type' in headers
-        assert 'status' in headers
+        assert "timestamp" in headers
+        assert "event_type" in headers
+        assert "status" in headers
 
     def test_export_to_csv_readable_format(self, audit_logger, temp_audit_dir):
         """Test CSV export is in readable format"""
@@ -551,12 +543,12 @@ class TestCSVExport:
         output_file = os.path.join(temp_audit_dir, "audit_export.csv")
         audit_logger.export_to_csv(output_file)
 
-        with open(output_file, 'r') as f:
+        with open(output_file, "r") as f:
             reader = csv.DictReader(f)
             row = next(reader)
 
-        assert row['event_type'] == "authentication"
-        assert row['user_id'] == "user123"
+        assert row["event_type"] == "authentication"
+        assert row["user_id"] == "user123"
 
     def test_export_to_csv_empty_log(self, audit_logger, temp_audit_dir):
         """Test CSV export with no events"""
@@ -571,6 +563,7 @@ class TestErrorHandling:
 
     def test_log_audit_event_handles_write_error(self, audit_logger, monkeypatch):
         """Test logging handles file write errors"""
+
         def mock_open_error(*args, **kwargs):
             raise IOError("Permission denied")
 
@@ -606,7 +599,7 @@ class TestErrorHandling:
         """
         from backend.security.audit_logger import AuditChainError
 
-        with open(audit_logger.current_log_file, 'w') as f:
+        with open(audit_logger.current_log_file, "w") as f:
             f.write("invalid json\n")
 
         with pytest.raises(AuditChainError, match="invalid_record"):
@@ -614,18 +607,18 @@ class TestErrorHandling:
 
     def test_verify_log_integrity_handles_malformed_json(self, audit_logger):
         """Test integrity verification handles malformed JSON"""
-        with open(audit_logger.current_log_file, 'w') as f:
+        with open(audit_logger.current_log_file, "w") as f:
             f.write("not valid json\n")
 
         result = audit_logger.verify_audit_log_integrity()
 
-        assert result['invalid_entries'] > 0
+        assert result["invalid_entries"] > 0
 
 
 class TestSyslogForwarding:
     """Test Syslog forwarding functionality"""
 
-    @patch('backend.security.audit_logger.logging.handlers.SysLogHandler')
+    @patch("backend.security.audit_logger.logging.handlers.SysLogHandler")
     def test_enable_syslog_forwarding_success(self, mock_handler, audit_logger):
         """Test enabling Syslog forwarding"""
         result = audit_logger.enable_syslog_forwarding("localhost", 514)
@@ -634,7 +627,7 @@ class TestSyslogForwarding:
         mock_handler.assert_called_once()
         assert mock_handler.call_args.kwargs["address"] == ("127.0.0.1", 514)
 
-    @patch('backend.security.audit_logger.logging.handlers.SysLogHandler')
+    @patch("backend.security.audit_logger.logging.handlers.SysLogHandler")
     def test_enable_syslog_forwarding_failure(self, mock_handler, audit_logger):
         """Test handling Syslog forwarding failure"""
         mock_handler.side_effect = Exception("Connection refused")
@@ -655,7 +648,7 @@ class TestConcurrency:
             for i in range(10):
                 audit_logger.log_audit_event(
                     event_type="concurrent_test",
-                    user_id=f"user_{threading.current_thread().name}"
+                    user_id=f"user_{threading.current_thread().name}",
                 )
 
         threads = []
@@ -688,21 +681,21 @@ class TestCompliance:
 
         # Verify initial integrity
         result1 = audit_logger.verify_audit_log_integrity()
-        assert result1['verified'] is True
+        assert result1["verified"] is True
 
         # Attempt to modify
-        with open(audit_logger.current_log_file, 'r') as f:
+        with open(audit_logger.current_log_file, "r") as f:
             lines = f.readlines()
 
         event = json.loads(lines[0])
-        event['user_id'] = "modified_user"
+        event["user_id"] = "modified_user"
 
-        with open(audit_logger.current_log_file, 'w') as f:
-            f.write(json.dumps(event) + '\n')
+        with open(audit_logger.current_log_file, "w") as f:
+            f.write(json.dumps(event) + "\n")
 
         # Verify tampering is detected
         result2 = audit_logger.verify_audit_log_integrity()
-        assert result2['verified'] is False
+        assert result2["verified"] is False
 
     def test_audit_completeness(self, audit_logger):
         """Test all critical fields are logged"""
@@ -712,15 +705,23 @@ class TestCompliance:
             resource_id="res456",
             action="access",
             status="success",
-            ip_address="192.168.1.1"
+            ip_address="192.168.1.1",
         )
 
-        with open(audit_logger.current_log_file, 'r') as f:
+        with open(audit_logger.current_log_file, "r") as f:
             event = json.loads(f.readline())
 
         # Critical fields for compliance
-        required_fields = ['id', 'timestamp', 'event_type', 'user_id',
-                          'action', 'status', 'ip_address', 'hash']
+        required_fields = [
+            "id",
+            "timestamp",
+            "event_type",
+            "user_id",
+            "action",
+            "status",
+            "ip_address",
+            "hash",
+        ]
 
         for field in required_fields:
             assert field in event
@@ -732,7 +733,7 @@ class TestCompliance:
             user_id="user456",
             endpoint="/api/v1/data",
             method="GET",
-            status_code=200
+            status_code=200,
         )
 
         # Should be able to find event by various criteria
@@ -754,8 +755,8 @@ class TestIntegration:
 
         # Verify integrity
         integrity_result = audit_logger.verify_audit_log_integrity()
-        assert integrity_result['verified'] is True
-        assert integrity_result['total_entries'] == 4
+        assert integrity_result["verified"] is True
+        assert integrity_result["total_entries"] == 4
 
         # Query events
         all_events = audit_logger.get_audit_events()
@@ -772,7 +773,9 @@ class TestIntegration:
 
     def test_audit_workflow_with_failures(self, audit_logger):
         """Test audit logging with mixed success/failure events"""
-        audit_logger.log_authentication("user1", "failure", details={"reason": "invalid_password"})
+        audit_logger.log_authentication(
+            "user1", "failure", details={"reason": "invalid_password"}
+        )
         audit_logger.log_authentication("user1", "success")
         audit_logger.log_authorization("user1", "secret_data", "access", "failure")
 

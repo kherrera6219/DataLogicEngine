@@ -42,9 +42,7 @@ def test_evaluate_is_thin_canonical_service_call():
 def test_failure_is_not_converted_to_a_local_answer():
     failure = {"code": "POLICY_BLOCK", "message": "blocked"}
     engine = TruthEngine(
-        client=FakeClient(
-            {"status": "blocked", "run_id": "run-2", "failure": failure}
-        )
+        client=FakeClient({"status": "blocked", "run_id": "run-2", "failure": failure})
     )
 
     result = engine.evaluate("blocked input")

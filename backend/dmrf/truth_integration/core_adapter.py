@@ -69,15 +69,11 @@ class TruthCoreDMRFAdapter:
 
         requested_ids = ["KA-004", "KA-061"]
         normalized_tier = str(tier).strip().lower()
-        normalized_risk = str(
-            context.get("risk_domain") or "standard"
-        ).strip().lower()
+        normalized_risk = str(context.get("risk_domain") or "standard").strip().lower()
         if (
             mode == "enhanced"
-            or normalized_tier
-            in {"high", "high_stakes", "extreme", "autonomous"}
-            or normalized_risk
-            not in {"", "standard", "low", "routine"}
+            or normalized_tier in {"high", "high_stakes", "extreme", "autonomous"}
+            or normalized_risk not in {"", "standard", "low", "routine"}
         ):
             requested_ids.append("KA-001")
         deadline_ms = max(
@@ -100,12 +96,8 @@ class TruthCoreDMRFAdapter:
                 tier=tier,
                 layer="L1",
                 policy_decisions={
-                    "denied_ka_ids": list(
-                        context.get("denied_ka_ids") or []
-                    ),
-                    "allowed_ka_ids": list(
-                        context.get("allowed_ka_ids") or []
-                    ),
+                    "denied_ka_ids": list(context.get("denied_ka_ids") or []),
+                    "allowed_ka_ids": list(context.get("allowed_ka_ids") or []),
                 },
                 budget=KABudget(
                     deadline_ms=deadline_ms,
@@ -165,9 +157,7 @@ class TruthCoreDMRFAdapter:
                     {
                         "step": plan.entries[canonical_id].stage,
                         "ka_id": result.canonical_id,
-                        "status": (
-                            "completed" if result.success else "failed"
-                        ),
+                        "status": ("completed" if result.success else "failed"),
                         "input": dict(selection_request.shared_input),
                         "output": result.output,
                         "trace_id": result.trace_id,
@@ -175,18 +165,13 @@ class TruthCoreDMRFAdapter:
                         "completed_at": result.completed_at.isoformat(),
                         "duration_ms": result.duration_ms,
                         "outcome_type": result.outcome_type.value,
-                        "error": (
-                            result.error.message if result.error else None
-                        ),
+                        "error": (result.error.message if result.error else None),
                     }
                 )
         ok = (
             report.status == KAPlanExecutionStatus.SUCCEEDED
             and len(steps_executed) == len(plan.selected_ids)
-            and all(
-                item["status"] == "completed"
-                for item in steps_executed
-            )
+            and all(item["status"] == "completed" for item in steps_executed)
         )
         return {
             "contract_version": "truthcore-layer-plan.v1",

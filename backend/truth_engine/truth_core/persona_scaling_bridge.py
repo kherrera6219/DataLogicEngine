@@ -4,14 +4,24 @@ from __future__ import annotations
 
 from typing import Any
 
-from core.persona.quad.pod_models import ExpansionPlan, ScalingDecision, SufficiencySignals
+from core.persona.quad.pod_models import (
+    ExpansionPlan,
+    ScalingDecision,
+    SufficiencySignals,
+)
 
 
 def scaling_decision_from_sufficiency(sufficiency: dict[str, Any]) -> ScalingDecision:
     """Convert PersonaSufficiencyTool output into PodOrchestrator input."""
-    spawn = _raw_value if isinstance(_raw_value := sufficiency.get("spawn"), dict) else {}
-    scores = _raw_value if isinstance(_raw_value := sufficiency.get("scores"), dict) else {}
-    reasons = _raw_value if isinstance(_raw_value := sufficiency.get("reasons"), list) else []
+    spawn = (
+        _raw_value if isinstance(_raw_value := sufficiency.get("spawn"), dict) else {}
+    )
+    scores = (
+        _raw_value if isinstance(_raw_value := sufficiency.get("scores"), dict) else {}
+    )
+    reasons = (
+        _raw_value if isinstance(_raw_value := sufficiency.get("reasons"), list) else []
+    )
 
     expansion_plan = ExpansionPlan(
         spawn_counts={

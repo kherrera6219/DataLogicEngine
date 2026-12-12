@@ -74,9 +74,7 @@ class KA165TopicModeling(KnowledgeAlgorithm):
                 {
                     "topic_id": topic_id,
                     "document_ids": members[topic_id],
-                    "terms": [
-                        {"term": term, "count": count} for term, count in ranked
-                    ],
+                    "terms": [{"term": term, "count": count} for term, count in ranked],
                 }
             )
         return {

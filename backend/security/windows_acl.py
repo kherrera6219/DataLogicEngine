@@ -35,7 +35,9 @@ def _current_user_sid() -> str:
     return rows[0][1].strip()
 
 
-def ensure_restricted_user_acl(target: str | os.PathLike[str], *, required: bool = False) -> bool:
+def ensure_restricted_user_acl(
+    target: str | os.PathLike[str], *, required: bool = False
+) -> bool:
     """Restrict a file/directory to the current user and LocalSystem.
 
     On non-Windows development hosts, owner-only POSIX permissions are applied.
@@ -69,7 +71,9 @@ def ensure_restricted_user_acl(target: str | os.PathLike[str], *, required: bool
         return True
     except Exception as exc:
         if required:
-            raise RuntimeError(f"Unable to apply a restrictive Windows ACL to {path.name}") from exc
+            raise RuntimeError(
+                f"Unable to apply a restrictive Windows ACL to {path.name}"
+            ) from exc
         return False
 
 
@@ -79,13 +83,17 @@ def verify_restricted_user_acl(target: str | os.PathLike[str]) -> bool:
     if platform.system() != "Windows":
         return False
     try:
-        user = subprocess.run(
-            ["whoami"],
-            check=True,
-            capture_output=True,
-            text=True,
-            timeout=10,
-        ).stdout.strip().lower()
+        user = (
+            subprocess.run(
+                ["whoami"],
+                check=True,
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+            .stdout.strip()
+            .lower()
+        )
         user_sid = _current_user_sid().lower()
         result = subprocess.run(
             ["icacls", str(path)],

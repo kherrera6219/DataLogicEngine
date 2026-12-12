@@ -6,13 +6,16 @@ from unittest.mock import MagicMock, patch, AsyncMock
 from flask import Flask, jsonify
 from flask_login import LoginManager, UserMixin
 
+
 # Mock models
 class MockUser(UserMixin):
     def __init__(self, id=1, is_admin=False):
         self.id = id
         self.is_admin = is_admin
 
+
 import sys
+
 
 @pytest.fixture
 def app_client():
@@ -20,7 +23,7 @@ def app_client():
     mock_db = MagicMock()
     mock_cache = MagicMock()
     mock_models = MagicMock()
-    mock_gateway_cls = MagicMock() # Mock class
+    mock_gateway_cls = MagicMock()  # Mock class
 
     class IdentityLimiter:
         @staticmethod
@@ -39,63 +42,73 @@ def app_client():
     mock_models.LLMProviderUsage = MockUsage
     mock_models.ChatSession = MockChatSession
     mock_models.ChatMessage = MockChatMessage
-    
-    mock_cache.get.return_value = 0 # Default no usage
-    
+
+    mock_cache.get.return_value = 0  # Default no usage
+
     # Mock JWT
     mock_jwt = MagicMock()
     mock_fje = MagicMock()
     mock_fje.JWTManager = MagicMock()
 
-    with patch.dict(sys.modules, {
-        'extensions': MagicMock(db=mock_db, cache=mock_cache, limiter=IdentityLimiter()),
-        'models': mock_models,
-        'jwt': mock_jwt,
-        'flask_jwt_extended': mock_fje,
-        'backend.llm_gateway.gateway': MagicMock(LLMGateway=mock_gateway_cls, GatewayRequest=MagicMock()),
-        'backend.utils.responses': MagicMock(api_response=lambda x: (jsonify(x), 200))
-    }):
+    with patch.dict(
+        sys.modules,
+        {
+            "extensions": MagicMock(
+                db=mock_db, cache=mock_cache, limiter=IdentityLimiter()
+            ),
+            "models": mock_models,
+            "jwt": mock_jwt,
+            "flask_jwt_extended": mock_fje,
+            "backend.llm_gateway.gateway": MagicMock(
+                LLMGateway=mock_gateway_cls, GatewayRequest=MagicMock()
+            ),
+            "backend.utils.responses": MagicMock(
+                api_response=lambda x: (jsonify(x), 200)
+            ),
+        },
+    ):
         # Now import the blueprints
         # FORCE RELOAD to ensure they pick up the patched sys.modules
-        if 'backend.llm_gateway.api' in sys.modules:
-            del sys.modules['backend.llm_gateway.api']
+        if "backend.llm_gateway.api" in sys.modules:
+            del sys.modules["backend.llm_gateway.api"]
 
         from backend.llm_gateway.api import gateway_bp, admin_bp
-        
+
         app = Flask(__name__)
-        app.config['TESTING'] = True
-        app.config['SECRET_KEY'] = 'test_key'
-        app.config['LOGIN_DISABLED'] = True 
-        
+        app.config["TESTING"] = True
+        app.config["SECRET_KEY"] = "test_key"
+        app.config["LOGIN_DISABLED"] = True
+
         login_manager = LoginManager()
         login_manager.init_app(app)
-        
+
         app.register_blueprint(gateway_bp)
         app.register_blueprint(admin_bp)
-        
+
         # We yield client inside the patch context to keep mocks active during request handling?
         # Actually, blueprints are registered. The request handler imports are already done (if top level)
         # or done at runtime.
         # But wait, api_key_required usage of ExternalAPIKey is at runtime.
-        
+
         # IMPORTANT: The MockAPIKey etc must be accessible to tests.
         # We can attach them to app or return them.
         app.mocks = {
-            'APIKey': MockAPIKey,
-            'Provider': MockProvider,
-            'Gateway': mock_gateway_cls,
-            'DB': mock_db,
-            'Cache': mock_cache
+            "APIKey": MockAPIKey,
+            "Provider": MockProvider,
+            "Gateway": mock_gateway_cls,
+            "DB": mock_db,
+            "Cache": mock_cache,
         }
-        
+
         yield app.test_client()
+
 
 # Update tests to usage app_client.application.mocks
 def test_api_key_auth_header(app_client):
     mocks = app_client.application.mocks
-    MockAPIKey = mocks['APIKey']
-    mock_gateway_cls = mocks['Gateway']
-    
+    MockAPIKey = mocks["APIKey"]
+    mock_gateway_cls = mocks["Gateway"]
+
     # Test valid API key
     mock_key = MagicMock()
     mock_key.id = "key1"
@@ -104,7 +117,7 @@ def test_api_key_auth_header(app_client):
     mock_key.permissions = {"scopes": ["chat", "routing:override"]}
     mock_key.allowed_models = ["gpt-4"]
     MockAPIKey.verify_key.return_value = mock_key
-    
+
     # Mock Gateway process
     mock_resp = MagicMock()
     mock_resp.content = "Response"
@@ -128,53 +141,63 @@ def test_api_key_auth_header(app_client):
 
     # We must patch ExternalAPIKey.verify_key inside the module logic if imported
     # Note: verify_key is called on the class imported in api.py
-    
-    resp = app_client.post('/api/v1/gateway/chat', 
-                           headers={'X-API-Key': 'ukg_valid'},
-                           json={'model': 'gpt-4', 'messages': [{'role': 'user', 'content': 'Hi'}]})
-    
+
+    resp = app_client.post(
+        "/api/v1/gateway/chat",
+        headers={"X-API-Key": "ukg_valid"},
+        json={"model": "gpt-4", "messages": [{"role": "user", "content": "Hi"}]},
+    )
+
     assert resp.status_code == 200
-    assert resp.json['response'] == "Response"
-    assert resp.json['audit_trail']['complete_trace_url'] == "/api/v1/trace/runs/run1/bundle"
-    assert resp.json['audit_trail']['download_url'] == "/api/v1/trace/runs/run1/export"
-    assert resp.json['confidence_score'] == 0.91
-    assert resp.json['trace_summary']['steps'][0]['status'] == "completed"
-    assert resp.json['gateway_contract_version'] == "dle-gateway.v1"
-    assert resp.json['virtual_model'] == "dle-standard"
+    assert resp.json["response"] == "Response"
+    assert (
+        resp.json["audit_trail"]["complete_trace_url"]
+        == "/api/v1/trace/runs/run1/bundle"
+    )
+    assert resp.json["audit_trail"]["download_url"] == "/api/v1/trace/runs/run1/export"
+    assert resp.json["confidence_score"] == 0.91
+    assert resp.json["trace_summary"]["steps"][0]["status"] == "completed"
+    assert resp.json["gateway_contract_version"] == "dle-gateway.v1"
+    assert resp.json["virtual_model"] == "dle-standard"
     governed_request = mock_gw_instance.process.await_args.args[0]
     assert governed_request.principal_kind == "external_client"
     assert governed_request.principal_id == "key1"
-    assert governed_request.constraints['max_provider_calls'] == 1
-    assert governed_request.metadata['gateway_contract_version'] == "dle-gateway.v1"
-    assert governed_request.metadata['virtual_model'] == "dle-standard"
-    assert governed_request.metadata['client_scopes'] == ['chat', 'routing:override']
-    MockAPIKey.verify_key.assert_called_with('ukg_valid')
+    assert governed_request.constraints["max_provider_calls"] == 1
+    assert governed_request.metadata["gateway_contract_version"] == "dle-gateway.v1"
+    assert governed_request.metadata["virtual_model"] == "dle-standard"
+    assert governed_request.metadata["client_scopes"] == ["chat", "routing:override"]
+    MockAPIKey.verify_key.assert_called_with("ukg_valid")
+
 
 def test_api_key_invalid(app_client):
     mocks = app_client.application.mocks
-    MockAPIKey = mocks['APIKey']
-    
+    MockAPIKey = mocks["APIKey"]
+
     MockAPIKey.verify_key.return_value = None
-    resp = app_client.post('/api/v1/gateway/chat', 
-                           headers={'X-API-Key': 'ukg_invalid'},
-                           json={'messages': [{'role': 'user', 'content': 'Hi'}]})
+    resp = app_client.post(
+        "/api/v1/gateway/chat",
+        headers={"X-API-Key": "ukg_invalid"},
+        json={"messages": [{"role": "user", "content": "Hi"}]},
+    )
     assert resp.status_code == 401
+
 
 # --- Chat Tests ---
 
+
 def test_gateway_chat_endpoint(app_client):
     mocks = app_client.application.mocks
-    MockAPIKey = mocks['APIKey']
-    mock_gateway_cls = mocks['Gateway']
+    MockAPIKey = mocks["APIKey"]
+    mock_gateway_cls = mocks["Gateway"]
 
     mock_key = MagicMock()
     mock_key.id = "key1"
     mock_key.user_id = 99
-    mock_key.rate_limit_rpm = 100 # Fix type error
+    mock_key.rate_limit_rpm = 100  # Fix type error
     mock_key.permissions = {"scopes": ["chat", "routing:override"]}
     mock_key.allowed_models = ["gpt-4"]
     MockAPIKey.verify_key.return_value = mock_key
-    
+
     # Mock Gateway process
     mock_resp = MagicMock()
     mock_resp.content = "Response"
@@ -193,73 +216,87 @@ def test_gateway_chat_endpoint(app_client):
     mock_gw_instance = mock_gateway_cls.return_value
     mock_gw_instance.process = AsyncMock(return_value=mock_resp)
 
-    resp = app_client.post('/api/v1/gateway/chat',
-                           headers={'X-API-Key': 'ukg_valid'},
-                           json={
-                               'model': 'gpt-4',
-                               'mode': 'chat',
-                               'messages': [{'role': 'user', 'content': 'Hi'}],
-                           })
-    
+    resp = app_client.post(
+        "/api/v1/gateway/chat",
+        headers={"X-API-Key": "ukg_valid"},
+        json={
+            "model": "gpt-4",
+            "mode": "chat",
+            "messages": [{"role": "user", "content": "Hi"}],
+        },
+    )
+
     assert resp.status_code == 200
-    assert resp.json['response'] == "Response"
-    assert resp.json['audit_trail']['decision_path'] == "/api/v1/trace/runs/run1"
+    assert resp.json["response"] == "Response"
+    assert resp.json["audit_trail"]["decision_path"] == "/api/v1/trace/runs/run1"
     assert mock_gw_instance.process.await_args.args[0].mode.value == "standard"
 
 
-@patch('flask_login.utils._get_user')
-def test_desktop_chat_passes_gemini_output_cap_to_governed_request(mock_curr_user, app_client):
+@patch("flask_login.utils._get_user")
+def test_desktop_chat_passes_gemini_output_cap_to_governed_request(
+    mock_curr_user, app_client
+):
     mock_curr_user.return_value = MockUser()
-    sys.modules['backend.llm_gateway.api'].UserAIPreferences.query.filter_by.return_value.first.return_value = None
-    gateway = app_client.application.mocks['Gateway'].return_value
-    gateway._get_eligible_providers = AsyncMock(return_value=[
-        SimpleNamespace(provider_type='google', model_id='gemini-3.8-flash')
-    ])
+    sys.modules[
+        "backend.llm_gateway.api"
+    ].UserAIPreferences.query.filter_by.return_value.first.return_value = None
+    gateway = app_client.application.mocks["Gateway"].return_value
+    gateway._get_eligible_providers = AsyncMock(
+        return_value=[
+            SimpleNamespace(provider_type="google", model_id="gemini-3.8-flash")
+        ]
+    )
     response = MagicMock()
-    response.content = 'Complete answer'
-    response.run_id = 'run-gemini'
-    response.provider_used = 'google'
-    response.model_used = 'gemini-3.8-flash'
+    response.content = "Complete answer"
+    response.run_id = "run-gemini"
+    response.provider_used = "google"
+    response.model_used = "gemini-3.8-flash"
     response.usage = {}
     response.trace = []
     response.ok = True
     response.coordinate = None
     response.warnings = []
-    response.contract_version = 'governed.v1'
-    response.status = 'completed'
+    response.contract_version = "governed.v1"
+    response.status = "completed"
     response.failure = None
     response.completion = None
-    response.mode = 'standard'
+    response.mode = "standard"
     response.confidence_display = None
     response.provider_call_budget = None
     response.meta = {}
     gateway.process = AsyncMock(return_value=response)
 
-    result = app_client.post('/api/v1/gateway/chat', json={
-        'messages': [{'role': 'user', 'content': 'Explain the ion engine in detail'}],
-    })
+    result = app_client.post(
+        "/api/v1/gateway/chat",
+        json={
+            "messages": [
+                {"role": "user", "content": "Explain the ion engine in detail"}
+            ],
+        },
+    )
 
     assert result.status_code == 200
     assert gateway.process.await_args.args[0].max_tokens == 65_536
 
+
 def test_gateway_chat_no_messages(app_client):
     mocks = app_client.application.mocks
-    MockAPIKey = mocks['APIKey']
-    
+    MockAPIKey = mocks["APIKey"]
+
     mock_key = MagicMock()
-    mock_key.rate_limit_rpm = 100 # Fix type error
+    mock_key.rate_limit_rpm = 100  # Fix type error
     MockAPIKey.verify_key.return_value = mock_key
-    
-    resp = app_client.post('/api/v1/gateway/chat', 
-                           headers={'X-API-Key': 'ukg_valid'},
-                           json={})
+
+    resp = app_client.post(
+        "/api/v1/gateway/chat", headers={"X-API-Key": "ukg_valid"}, json={}
+    )
     assert resp.status_code == 400
 
 
 def test_gateway_chat_provider_failure_returns_503(app_client):
     mocks = app_client.application.mocks
-    MockAPIKey = mocks['APIKey']
-    mock_gateway_cls = mocks['Gateway']
+    MockAPIKey = mocks["APIKey"]
+    mock_gateway_cls = mocks["Gateway"]
 
     mock_key = MagicMock()
     mock_key.id = "key1"
@@ -286,20 +323,20 @@ def test_gateway_chat_provider_failure_returns_503(app_client):
     mock_gw_instance = mock_gateway_cls.return_value
     mock_gw_instance.process = AsyncMock(return_value=mock_resp)
 
-    with patch('backend.llm_gateway.api.get_offline_queue_enabled', return_value=False):
+    with patch("backend.llm_gateway.api.get_offline_queue_enabled", return_value=False):
         resp = app_client.post(
-            '/api/v1/gateway/chat',
-            headers={'X-API-Key': 'ukg_valid'},
-            json={'model': 'gpt-4', 'messages': [{'role': 'user', 'content': 'Hi'}]},
+            "/api/v1/gateway/chat",
+            headers={"X-API-Key": "ukg_valid"},
+            json={"model": "gpt-4", "messages": [{"role": "user", "content": "Hi"}]},
         )
     assert resp.status_code == 503
-    assert resp.json['error'] == "Gateway failed to generate a response"
-    assert resp.json['code'] == "PROVIDER_OUTAGE"
+    assert resp.json["error"] == "Gateway failed to generate a response"
+    assert resp.json["code"] == "PROVIDER_OUTAGE"
 
 
 def test_gateway_chat_rejects_disallowed_provider_policy(app_client):
     mocks = app_client.application.mocks
-    MockAPIKey = mocks['APIKey']
+    MockAPIKey = mocks["APIKey"]
 
     mock_key = MagicMock()
     mock_key.id = "key1"
@@ -312,22 +349,22 @@ def test_gateway_chat_rejects_disallowed_provider_policy(app_client):
     MockAPIKey.verify_key.return_value = mock_key
 
     resp = app_client.post(
-        '/api/v1/gateway/chat',
-        headers={'X-API-Key': 'ukg_valid'},
+        "/api/v1/gateway/chat",
+        headers={"X-API-Key": "ukg_valid"},
         json={
-            'provider': 'openai',
-            'model': 'gpt-4',
-            'messages': [{'role': 'user', 'content': 'Hi'}],
+            "provider": "openai",
+            "model": "gpt-4",
+            "messages": [{"role": "user", "content": "Hi"}],
         },
     )
 
     assert resp.status_code == 403
-    assert "not allowed" in resp.json['error']
+    assert "not allowed" in resp.json["error"]
 
 
 def test_gateway_chat_rejects_disallowed_model_policy(app_client):
     mocks = app_client.application.mocks
-    MockAPIKey = mocks['APIKey']
+    MockAPIKey = mocks["APIKey"]
 
     mock_key = MagicMock()
     mock_key.id = "key1"
@@ -340,18 +377,18 @@ def test_gateway_chat_rejects_disallowed_model_policy(app_client):
     MockAPIKey.verify_key.return_value = mock_key
 
     resp = app_client.post(
-        '/api/v1/gateway/chat',
-        headers={'X-API-Key': 'ukg_valid'},
-        json={'model': 'gpt-4', 'messages': [{'role': 'user', 'content': 'Hi'}]},
+        "/api/v1/gateway/chat",
+        headers={"X-API-Key": "ukg_valid"},
+        json={"model": "gpt-4", "messages": [{"role": "user", "content": "Hi"}]},
     )
 
     assert resp.status_code == 403
-    assert "not allowed" in resp.json['error']
+    assert "not allowed" in resp.json["error"]
 
 
 def test_gateway_chat_rejects_max_tokens_policy(app_client):
     mocks = app_client.application.mocks
-    MockAPIKey = mocks['APIKey']
+    MockAPIKey = mocks["APIKey"]
 
     mock_key = MagicMock()
     mock_key.id = "key1"
@@ -364,22 +401,22 @@ def test_gateway_chat_rejects_max_tokens_policy(app_client):
     MockAPIKey.verify_key.return_value = mock_key
 
     resp = app_client.post(
-        '/api/v1/gateway/chat',
-        headers={'X-API-Key': 'ukg_valid'},
+        "/api/v1/gateway/chat",
+        headers={"X-API-Key": "ukg_valid"},
         json={
-            'model': 'gpt-4',
-            'max_tokens': 512,
-            'messages': [{'role': 'user', 'content': 'Hi'}],
+            "model": "gpt-4",
+            "max_tokens": 512,
+            "messages": [{"role": "user", "content": "Hi"}],
         },
     )
 
     assert resp.status_code == 400
-    assert "max_tokens" in resp.json['error']
+    assert "max_tokens" in resp.json["error"]
 
 
 def test_gateway_chat_rejects_permission_denied_policy(app_client):
     mocks = app_client.application.mocks
-    MockAPIKey = mocks['APIKey']
+    MockAPIKey = mocks["APIKey"]
 
     mock_key = MagicMock()
     mock_key.id = "key1"
@@ -392,19 +429,19 @@ def test_gateway_chat_rejects_permission_denied_policy(app_client):
     MockAPIKey.verify_key.return_value = mock_key
 
     resp = app_client.post(
-        '/api/v1/gateway/chat',
-        headers={'X-API-Key': 'ukg_valid'},
-        json={'model': 'gpt-4', 'messages': [{'role': 'user', 'content': 'Hi'}]},
+        "/api/v1/gateway/chat",
+        headers={"X-API-Key": "ukg_valid"},
+        json={"model": "gpt-4", "messages": [{"role": "user", "content": "Hi"}]},
     )
 
     assert resp.status_code == 403
-    assert resp.json['code'] == "INSUFFICIENT_SCOPE"
+    assert resp.json["code"] == "INSUFFICIENT_SCOPE"
 
 
 def test_gateway_chat_enforces_daily_rate_limit(app_client):
     mocks = app_client.application.mocks
-    MockAPIKey = mocks['APIKey']
-    mock_cache = mocks['Cache']
+    MockAPIKey = mocks["APIKey"]
+    mock_cache = mocks["Cache"]
 
     mock_key = MagicMock()
     mock_key.id = "key1"
@@ -419,151 +456,167 @@ def test_gateway_chat_enforces_daily_rate_limit(app_client):
 
     mock_cache.get.return_value = 1
     resp = app_client.post(
-        '/api/v1/gateway/chat',
-        headers={'X-API-Key': 'ukg_valid'},
-        json={'model': 'gpt-4', 'messages': [{'role': 'user', 'content': 'Hi'}]},
+        "/api/v1/gateway/chat",
+        headers={"X-API-Key": "ukg_valid"},
+        json={"model": "gpt-4", "messages": [{"role": "user", "content": "Hi"}]},
     )
 
     assert resp.status_code == 429
-    assert "Daily rate limit" in resp.json['error']
+    assert "Daily rate limit" in resp.json["error"]
+
 
 # --- Provider Admin Tests ---
 
-@patch('flask_login.utils._get_user')
+
+@patch("flask_login.utils._get_user")
 def test_save_provider_key_rejects_unsupported_provider(mock_curr_user, app_client):
     mocks = app_client.application.mocks
-    MockProvider = mocks['Provider']
+    MockProvider = mocks["Provider"]
 
     mock_curr_user.return_value = MockUser(is_admin=True)
 
-    resp = app_client.post('/api/v1/gateway/keys', json={
-        'provider': 'ollama',
-        'key': 'local-key',
-        'model': 'llama-local',
-    })
+    resp = app_client.post(
+        "/api/v1/gateway/keys",
+        json={
+            "provider": "ollama",
+            "key": "local-key",
+            "model": "llama-local",
+        },
+    )
 
     assert resp.status_code == 400
-    assert resp.json['error'] == 'Unsupported provider selection'
-    assert 'openai' in resp.json['supported_providers']
+    assert resp.json["error"] == "Unsupported provider selection"
+    assert "openai" in resp.json["supported_providers"]
     MockProvider.query.filter_by.assert_not_called()
 
 
-@patch('flask_login.utils._get_user')
-def test_save_provider_key_normalizes_provider_key_and_model(mock_curr_user, app_client):
+@patch("flask_login.utils._get_user")
+def test_save_provider_key_normalizes_provider_key_and_model(
+    mock_curr_user, app_client
+):
     mocks = app_client.application.mocks
-    mock_db = mocks['DB']
-    MockProvider = mocks['Provider']
+    mock_db = mocks["DB"]
+    MockProvider = mocks["Provider"]
 
     mock_curr_user.return_value = MockUser(id=7, is_admin=True)
     MockProvider.query.filter_by.return_value.order_by.return_value.first.return_value = None
 
     mock_new_provider = MagicMock()
-    mock_new_provider.id = 'provider-google-id'
-    mock_new_provider.provider_type = 'google'
+    mock_new_provider.id = "provider-google-id"
+    mock_new_provider.provider_type = "google"
     mock_new_provider.model_id = None
     mock_new_provider.to_dict.return_value = {
-        'id': 'provider-google-id',
-        'provider_type': 'google',
-        'model_id': 'gemini-3.8-flash',
+        "id": "provider-google-id",
+        "provider_type": "google",
+        "model_id": "gemini-3.8-flash",
     }
     MockProvider.return_value = mock_new_provider
 
-    resp = app_client.post('/api/v1/gateway/keys', json={
-        'provider': ' Google ',
-        'key': '  test-google-key  ',
-        'model': ' gemini-3.8-flash ',
-    })
+    resp = app_client.post(
+        "/api/v1/gateway/keys",
+        json={
+            "provider": " Google ",
+            "key": "  test-google-key  ",
+            "model": " gemini-3.8-flash ",
+        },
+    )
 
     assert resp.status_code == 200
-    assert resp.json['success'] is True
+    assert resp.json["success"] is True
     MockProvider.assert_called_once()
     _, kwargs = MockProvider.call_args
-    assert kwargs['provider_type'] == 'google'
-    assert kwargs['name'] == 'Google'
-    assert kwargs['created_by'] == 7
-    assert mock_new_provider.model_id == 'gemini-3.8-flash'
-    mock_new_provider.set_api_key.assert_called_once_with('test-google-key')
+    assert kwargs["provider_type"] == "google"
+    assert kwargs["name"] == "Google"
+    assert kwargs["created_by"] == 7
+    assert mock_new_provider.model_id == "gemini-3.8-flash"
+    mock_new_provider.set_api_key.assert_called_once_with("test-google-key")
     mock_db.session.add.assert_called_once_with(mock_new_provider)
     mock_db.session.commit.assert_called()
 
 
-@patch('flask_login.utils._get_user')
+@patch("flask_login.utils._get_user")
 def test_create_provider(mock_curr_user, app_client):
     mocks = app_client.application.mocks
-    mock_db = mocks['DB']
-    MockProvider = mocks['Provider']
+    mock_db = mocks["DB"]
+    MockProvider = mocks["Provider"]
 
     # Mock admin user
     user = MockUser(is_admin=True)
     mock_curr_user.return_value = user
-    
+
     # Init new provider mock
     mock_new_provider = MagicMock()
-    mock_new_provider.to_dict.return_value = {'id': 1, 'name': 'New Provider', 'provider_type': 'openai'}
+    mock_new_provider.to_dict.return_value = {
+        "id": 1,
+        "name": "New Provider",
+        "provider_type": "openai",
+    }
     MockProvider.return_value = mock_new_provider
-    
-    resp = app_client.post('/api/v1/admin/gateway/providers', json={
-        'name': 'New Provider',
-        'provider_type': 'openai'
-    })
-    
+
+    resp = app_client.post(
+        "/api/v1/admin/gateway/providers",
+        json={"name": "New Provider", "provider_type": "openai"},
+    )
+
     assert resp.status_code == 201
     mock_db.session.add.assert_called()
     mock_db.session.commit.assert_called()
 
-@patch('flask_login.utils._get_user')
+
+@patch("flask_login.utils._get_user")
 def test_list_api_keys_admin(mock_curr_user, app_client):
     mocks = app_client.application.mocks
-    MockAPIKey = mocks['APIKey']
+    MockAPIKey = mocks["APIKey"]
 
     user = MockUser(is_admin=True)
     mock_curr_user.return_value = user
-    
+
     MockAPIKey.query.order_by.return_value.all.return_value = []
-    
-    resp = app_client.get('/api/v1/admin/gateway/api-keys')
+
+    resp = app_client.get("/api/v1/admin/gateway/api-keys")
     assert resp.status_code == 200
 
-@patch('flask_login.utils._get_user')
+
+@patch("flask_login.utils._get_user")
 def test_create_api_key(mock_curr_user, app_client):
     mocks = app_client.application.mocks
-    MockAPIKey = mocks['APIKey']
-    mock_db = mocks['DB']
+    MockAPIKey = mocks["APIKey"]
+    mock_db = mocks["DB"]
 
     user = MockUser(is_admin=True)
     mock_curr_user.return_value = user
-    
+
     MockAPIKey.generate_key.return_value = ("full_key", "prefix", "hash")
-    
+
     # Mock new key instance
     mock_key_instance = MagicMock()
-    mock_key_instance.to_dict.return_value = {'id': 1, 'name': 'Test Key'}
+    mock_key_instance.to_dict.return_value = {"id": 1, "name": "Test Key"}
     MockAPIKey.return_value = mock_key_instance
-    
-    resp = app_client.post('/api/v1/admin/gateway/api-keys', json={'name': 'Test Key'})
-    
+
+    resp = app_client.post("/api/v1/admin/gateway/api-keys", json={"name": "Test Key"})
+
     assert resp.status_code == 201
-    assert resp.json['api_key'] == "full_key"
+    assert resp.json["api_key"] == "full_key"
     mock_db.session.add.assert_called()
 
+
 # --- Health Check ---
-@patch('flask_login.utils._get_user')
+@patch("flask_login.utils._get_user")
 def test_health_check(mock_curr_user, app_client):
     mocks = app_client.application.mocks
-    MockProvider = mocks['Provider']
+    MockProvider = mocks["Provider"]
 
     mock_curr_user.return_value = MockUser(is_admin=True)
     MockProvider.query.filter_by.return_value.count.return_value = 1
-    resp = app_client.get('/api/v1/gateway/health')
+    resp = app_client.get("/api/v1/gateway/health")
     assert resp.status_code == 200
-    assert resp.json['status'] == 'healthy'
-
+    assert resp.json["status"] == "healthy"
 
 
 def test_gateway_chat_failure_includes_audit_trail(app_client):
     mocks = app_client.application.mocks
-    MockAPIKey = mocks['APIKey']
-    mock_gateway_cls = mocks['Gateway']
+    MockAPIKey = mocks["APIKey"]
+    mock_gateway_cls = mocks["Gateway"]
 
     mock_key = MagicMock()
     mock_key.id = "key1"
@@ -589,22 +642,25 @@ def test_gateway_chat_failure_includes_audit_trail(app_client):
 
     mock_gateway_cls.return_value.process = AsyncMock(return_value=mock_resp)
 
-    with patch('backend.llm_gateway.api.get_offline_queue_enabled', return_value=False):
+    with patch("backend.llm_gateway.api.get_offline_queue_enabled", return_value=False):
         resp = app_client.post(
-            '/api/v1/gateway/chat',
-            headers={'X-API-Key': 'ukg_valid'},
-            json={'model': 'gpt-4', 'messages': [{'role': 'user', 'content': 'Hi'}]},
+            "/api/v1/gateway/chat",
+            headers={"X-API-Key": "ukg_valid"},
+            json={"model": "gpt-4", "messages": [{"role": "user", "content": "Hi"}]},
         )
 
     assert resp.status_code == 503
-    assert resp.json['audit_trail']['decision_path'] == "/api/v1/trace/runs/run-failed"
-    assert resp.json['audit_trail']['complete_trace_url'] == "/api/v1/trace/runs/run-failed/bundle"
+    assert resp.json["audit_trail"]["decision_path"] == "/api/v1/trace/runs/run-failed"
+    assert (
+        resp.json["audit_trail"]["complete_trace_url"]
+        == "/api/v1/trace/runs/run-failed/bundle"
+    )
 
 
 def test_gateway_stream_done_event_includes_audit_trail(app_client):
     mocks = app_client.application.mocks
-    MockAPIKey = mocks['APIKey']
-    mock_gateway_cls = mocks['Gateway']
+    MockAPIKey = mocks["APIKey"]
+    mock_gateway_cls = mocks["Gateway"]
 
     mock_key = MagicMock()
     mock_key.id = "key1"
@@ -615,14 +671,19 @@ def test_gateway_stream_done_event_includes_audit_trail(app_client):
     MockAPIKey.verify_key.return_value = mock_key
 
     async def fake_stream(_request):
-        yield {"type": "done", "run_id": "run-stream", "provider_used": "openai", "model_used": "gpt-4"}
+        yield {
+            "type": "done",
+            "run_id": "run-stream",
+            "provider_used": "openai",
+            "model_used": "gpt-4",
+        }
 
     mock_gateway_cls.return_value.process_stream = fake_stream
 
     resp = app_client.post(
-        '/api/v1/gateway/chat/stream',
-        headers={'X-API-Key': 'ukg_valid'},
-        json={'model': 'gpt-4', 'messages': [{'role': 'user', 'content': 'Hi'}]},
+        "/api/v1/gateway/chat/stream",
+        headers={"X-API-Key": "ukg_valid"},
+        json={"model": "gpt-4", "messages": [{"role": "user", "content": "Hi"}]},
     )
 
     assert resp.status_code == 200
@@ -633,7 +694,9 @@ def test_gateway_stream_done_event_includes_audit_trail(app_client):
     assert '"virtual_model": "dle-standard"' in body
 
 
-def test_phase8_stream_idempotency_is_explicitly_unavailable_until_resume_exists(app_client):
+def test_phase8_stream_idempotency_is_explicitly_unavailable_until_resume_exists(
+    app_client,
+):
     mocks = app_client.application.mocks
     mock_key = MagicMock()
     mock_key.id = "key-stream"
@@ -642,20 +705,20 @@ def test_phase8_stream_idempotency_is_explicitly_unavailable_until_resume_exists
     mock_key.rate_limit_daily = None
     mock_key.max_concurrent_requests = None
     mock_key.permissions = {"scopes": ["stream"]}
-    mocks['APIKey'].verify_key.return_value = mock_key
+    mocks["APIKey"].verify_key.return_value = mock_key
 
     response = app_client.post(
-        '/api/v1/gateway/chat/stream',
-        headers={'X-API-Key': 'ukg_stream'},
+        "/api/v1/gateway/chat/stream",
+        headers={"X-API-Key": "ukg_stream"},
         json={
-            'idempotency_key': 'stream-retry-123',
-            'messages': [{'role': 'user', 'content': 'Hi'}],
+            "idempotency_key": "stream-retry-123",
+            "messages": [{"role": "user", "content": "Hi"}],
         },
     )
 
     assert response.status_code == 422
-    assert response.json['code'] == 'STREAM_IDEMPOTENCY_UNAVAILABLE'
-    mocks['Gateway'].return_value.process_stream.assert_not_called()
+    assert response.json["code"] == "STREAM_IDEMPOTENCY_UNAVAILABLE"
+    mocks["Gateway"].return_value.process_stream.assert_not_called()
 
 
 def test_phase8_read_only_key_cannot_invoke_model(app_client):
@@ -669,18 +732,18 @@ def test_phase8_read_only_key_cannot_invoke_model(app_client):
     mock_key.allowed_providers = None
     mock_key.allowed_models = None
     mock_key.max_tokens_per_request = None
-    mocks['APIKey'].verify_key.return_value = mock_key
+    mocks["APIKey"].verify_key.return_value = mock_key
 
     response = app_client.post(
-        '/api/v1/gateway/chat',
-        headers={'X-API-Key': 'ukg_read_only'},
-        json={'messages': [{'role': 'user', 'content': 'Hi'}]},
+        "/api/v1/gateway/chat",
+        headers={"X-API-Key": "ukg_read_only"},
+        json={"messages": [{"role": "user", "content": "Hi"}]},
     )
 
     assert response.status_code == 403
-    assert response.json['code'] == 'INSUFFICIENT_SCOPE'
-    assert response.json['required_scope'] == 'chat'
-    mocks['Gateway'].return_value.process.assert_not_called()
+    assert response.json["code"] == "INSUFFICIENT_SCOPE"
+    assert response.json["required_scope"] == "chat"
+    mocks["Gateway"].return_value.process.assert_not_called()
 
 
 def test_phase8_direct_model_override_requires_scope_and_server_allowlist(app_client):
@@ -694,26 +757,26 @@ def test_phase8_direct_model_override_requires_scope_and_server_allowlist(app_cl
     mock_key.allowed_providers = None
     mock_key.allowed_models = ["gpt-4"]
     mock_key.max_tokens_per_request = None
-    mocks['APIKey'].verify_key.return_value = mock_key
+    mocks["APIKey"].verify_key.return_value = mock_key
 
     missing_scope = app_client.post(
-        '/api/v1/gateway/chat',
-        headers={'X-API-Key': 'ukg_chat'},
-        json={'model': 'gpt-4', 'messages': [{'role': 'user', 'content': 'Hi'}]},
+        "/api/v1/gateway/chat",
+        headers={"X-API-Key": "ukg_chat"},
+        json={"model": "gpt-4", "messages": [{"role": "user", "content": "Hi"}]},
     )
     assert missing_scope.status_code == 403
-    assert missing_scope.json['required_scope'] == 'routing:override'
+    assert missing_scope.json["required_scope"] == "routing:override"
 
     mock_key.permissions = {"scopes": ["chat", "routing:override"]}
     mock_key.allowed_models = None
     missing_allowlist = app_client.post(
-        '/api/v1/gateway/chat',
-        headers={'X-API-Key': 'ukg_chat'},
-        json={'model': 'gpt-4', 'messages': [{'role': 'user', 'content': 'Hi'}]},
+        "/api/v1/gateway/chat",
+        headers={"X-API-Key": "ukg_chat"},
+        json={"model": "gpt-4", "messages": [{"role": "user", "content": "Hi"}]},
     )
     assert missing_allowlist.status_code == 403
-    assert 'not allowed' in missing_allowlist.json['error']
-    mocks['Gateway'].return_value.process.assert_not_called()
+    assert "not allowed" in missing_allowlist.json["error"]
+    mocks["Gateway"].return_value.process.assert_not_called()
 
 
 def test_phase8_unknown_request_field_fails_closed(app_client):
@@ -724,20 +787,20 @@ def test_phase8_unknown_request_field_fails_closed(app_client):
     mock_key.rate_limit_rpm = None
     mock_key.rate_limit_daily = None
     mock_key.permissions = {"scopes": ["chat"]}
-    mocks['APIKey'].verify_key.return_value = mock_key
+    mocks["APIKey"].verify_key.return_value = mock_key
 
     response = app_client.post(
-        '/api/v1/gateway/chat',
-        headers={'X-API-Key': 'ukg_chat'},
+        "/api/v1/gateway/chat",
+        headers={"X-API-Key": "ukg_chat"},
         json={
-            'messages': [{'role': 'user', 'content': 'Hi'}],
-            'unapproved_override': True,
+            "messages": [{"role": "user", "content": "Hi"}],
+            "unapproved_override": True,
         },
     )
 
     assert response.status_code == 422
-    assert response.json['error']['code'] == 'VALIDATION_ERROR'
-    mocks['Gateway'].return_value.process.assert_not_called()
+    assert response.json["error"]["code"] == "VALIDATION_ERROR"
+    mocks["Gateway"].return_value.process.assert_not_called()
 
 
 def test_phase8_oversized_request_is_rejected_before_validation_or_work(app_client):
@@ -749,19 +812,19 @@ def test_phase8_oversized_request_is_rejected_before_validation_or_work(app_clie
     mock_key.rate_limit_daily = None
     mock_key.max_concurrent_requests = None
     mock_key.permissions = {"scopes": ["chat"]}
-    mocks['APIKey'].verify_key.return_value = mock_key
+    mocks["APIKey"].verify_key.return_value = mock_key
 
     response = app_client.post(
-        '/api/v1/gateway/chat',
-        headers={'X-API-Key': 'ukg_chat'},
+        "/api/v1/gateway/chat",
+        headers={"X-API-Key": "ukg_chat"},
         json={
-            'messages': [{'role': 'user', 'content': 'x' * 1_100_000}],
+            "messages": [{"role": "user", "content": "x" * 1_100_000}],
         },
     )
 
     assert response.status_code == 413
-    assert response.json['code'] == 'REQUEST_BODY_TOO_LARGE'
-    mocks['Gateway'].return_value.process.assert_not_called()
+    assert response.json["code"] == "REQUEST_BODY_TOO_LARGE"
+    mocks["Gateway"].return_value.process.assert_not_called()
 
 
 def test_phase8_capability_discovery_is_content_free_and_scope_filtered(app_client):
@@ -772,21 +835,23 @@ def test_phase8_capability_discovery_is_content_free_and_scope_filtered(app_clie
     mock_key.rate_limit_rpm = None
     mock_key.rate_limit_daily = None
     mock_key.permissions = {"scopes": ["models:read", "chat"]}
-    mocks['APIKey'].verify_key.return_value = mock_key
+    mocks["APIKey"].verify_key.return_value = mock_key
 
     response = app_client.get(
-        '/api/v1/gateway/capabilities',
-        headers={'Authorization': 'Bearer ukg_discovery'},
+        "/api/v1/gateway/capabilities",
+        headers={"Authorization": "Bearer ukg_discovery"},
     )
 
     assert response.status_code == 200
-    assert response.json['contract_version'] == 'dle-gateway.v1'
-    assert response.json['profile'] == 'desktop_loopback'
-    assert set(response.json['virtual_models']) == {
-        'dle-standard', 'dle-enhanced', 'dle-local-review'
+    assert response.json["contract_version"] == "dle-gateway.v1"
+    assert response.json["profile"] == "desktop_loopback"
+    assert set(response.json["virtual_models"]) == {
+        "dle-standard",
+        "dle-enhanced",
+        "dle-local-review",
     }
-    assert response.json['scopes'] == ['chat', 'models:read']
-    assert 'api_key' not in response.get_data(as_text=True).lower()
+    assert response.json["scopes"] == ["chat", "models:read"]
+    assert "api_key" not in response.get_data(as_text=True).lower()
 
 
 @pytest.mark.parametrize(
@@ -805,12 +870,12 @@ def test_phase8_external_clients_cannot_enter_desktop_control_plane(app_client, 
     mock_key.rate_limit_rpm = None
     mock_key.rate_limit_daily = None
     mock_key.permissions = {"scopes": ["models:read", "run:read"]}
-    mocks['APIKey'].verify_key.return_value = mock_key
+    mocks["APIKey"].verify_key.return_value = mock_key
 
-    response = app_client.get(path, headers={'X-API-Key': 'ukg_client'})
+    response = app_client.get(path, headers={"X-API-Key": "ukg_client"})
 
     assert response.status_code == 403
-    assert response.json['code'] == 'OWNER_CONTROL_PLANE_ONLY'
+    assert response.json["code"] == "OWNER_CONTROL_PLANE_ONLY"
 
 
 def test_phase8_production_admission_fails_closed_when_redis_is_unavailable(app_client):
@@ -823,22 +888,22 @@ def test_phase8_production_admission_fails_closed_when_redis_is_unavailable(app_
     mock_key.rate_limit_rpm = 10
     mock_key.rate_limit_daily = None
     mock_key.permissions = {"scopes": ["chat"]}
-    mocks['APIKey'].verify_key.return_value = mock_key
-    app_client.application.config['DLE_PRODUCTION_MODE'] = True
+    mocks["APIKey"].verify_key.return_value = mock_key
+    app_client.application.config["DLE_PRODUCTION_MODE"] = True
 
     with patch(
-        'backend.llm_gateway.api.AtomicGatewayLimiter.from_url',
+        "backend.llm_gateway.api.AtomicGatewayLimiter.from_url",
         side_effect=GatewayLimiterUnavailable("redis unavailable"),
     ):
         response = app_client.post(
-            '/api/v1/gateway/chat',
-            headers={'X-API-Key': 'ukg_client'},
-            json={'messages': [{'role': 'user', 'content': 'Hi'}]},
+            "/api/v1/gateway/chat",
+            headers={"X-API-Key": "ukg_client"},
+            json={"messages": [{"role": "user", "content": "Hi"}]},
         )
 
     assert response.status_code == 503
-    assert response.json['code'] == 'GATEWAY_LIMITER_UNAVAILABLE'
-    mocks['Gateway'].return_value.process.assert_not_called()
+    assert response.json["code"] == "GATEWAY_LIMITER_UNAVAILABLE"
+    mocks["Gateway"].return_value.process.assert_not_called()
 
 
 def test_phase8_production_concurrency_limit_denies_before_work(app_client):
@@ -852,8 +917,8 @@ def test_phase8_production_concurrency_limit_denies_before_work(app_client):
     mock_key.rate_limit_daily = None
     mock_key.max_concurrent_requests = 1
     mock_key.permissions = {"scopes": ["chat"]}
-    mocks['APIKey'].verify_key.return_value = mock_key
-    app_client.application.config['DLE_PRODUCTION_MODE'] = True
+    mocks["APIKey"].verify_key.return_value = mock_key
+    app_client.application.config["DLE_PRODUCTION_MODE"] = True
     atomic = MagicMock()
     atomic.acquire_concurrency.return_value = AdmissionDecision(
         allowed=False,
@@ -863,14 +928,16 @@ def test_phase8_production_concurrency_limit_denies_before_work(app_client):
         retry_after_seconds=17,
     )
 
-    with patch('backend.llm_gateway.api.AtomicGatewayLimiter.from_url', return_value=atomic):
+    with patch(
+        "backend.llm_gateway.api.AtomicGatewayLimiter.from_url", return_value=atomic
+    ):
         response = app_client.post(
-            '/api/v1/gateway/chat',
-            headers={'X-API-Key': 'ukg_client'},
-            json={'messages': [{'role': 'user', 'content': 'Hi'}]},
+            "/api/v1/gateway/chat",
+            headers={"X-API-Key": "ukg_client"},
+            json={"messages": [{"role": "user", "content": "Hi"}]},
         )
 
     assert response.status_code == 429
-    assert response.headers['Retry-After'] == '17'
-    assert response.json['code'] == 'CLIENT_RATE_LIMITED'
-    mocks['Gateway'].return_value.process.assert_not_called()
+    assert response.headers["Retry-After"] == "17"
+    assert response.json["code"] == "CLIENT_RATE_LIMITED"
+    mocks["Gateway"].return_value.process.assert_not_called()

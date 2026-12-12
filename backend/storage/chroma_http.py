@@ -25,7 +25,9 @@ DEFAULT_DATABASE = "default_database"
 _COLLECTION_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$")
 _MAX_BATCH_SIZE = 5_000
 _MAX_JSON_BYTES = 64 * 1024 * 1024
-_ALLOWED_INCLUDES = frozenset({"documents", "embeddings", "metadatas", "uris", "distances"})
+_ALLOWED_INCLUDES = frozenset(
+    {"documents", "embeddings", "metadatas", "uris", "distances"}
+)
 _FORBIDDEN_CONFIGURATION_KEYS = frozenset(
     {
         "embedding_function",
@@ -93,7 +95,9 @@ def _metadata(value: Any) -> dict[str, Any] | None:
     if not isinstance(value, dict):
         raise ChromaHttpError("chroma_metadata_invalid")
     try:
-        encoded = json.dumps(value, allow_nan=False, separators=(",", ":")).encode("utf-8")
+        encoded = json.dumps(value, allow_nan=False, separators=(",", ":")).encode(
+            "utf-8"
+        )
     except (TypeError, ValueError) as exc:
         raise ChromaHttpError("chroma_metadata_invalid") from exc
     if len(encoded) > 64 * 1024:
@@ -107,7 +111,9 @@ def _where(value: Any) -> dict[str, Any] | None:
     if not isinstance(value, dict):
         raise ChromaHttpError("chroma_filter_invalid")
     try:
-        encoded = json.dumps(value, allow_nan=False, separators=(",", ":")).encode("utf-8")
+        encoded = json.dumps(value, allow_nan=False, separators=(",", ":")).encode(
+            "utf-8"
+        )
     except (TypeError, ValueError) as exc:
         raise ChromaHttpError("chroma_filter_invalid") from exc
     if len(encoded) > 64 * 1024:
@@ -118,16 +124,26 @@ def _where(value: Any) -> dict[str, Any] | None:
 def _ids(values: Any, *, required: bool) -> list[str] | None:
     if values is None and not required:
         return None
-    if not isinstance(values, (list, tuple)) or not values or len(values) > _MAX_BATCH_SIZE:
+    if (
+        not isinstance(values, (list, tuple))
+        or not values
+        or len(values) > _MAX_BATCH_SIZE
+    ):
         raise ChromaHttpError("chroma_ids_invalid")
     result = [str(value) for value in values]
-    if any(not value or len(value) > 512 for value in result) or len(set(result)) != len(result):
+    if any(not value or len(value) > 512 for value in result) or len(
+        set(result)
+    ) != len(result):
         raise ChromaHttpError("chroma_ids_invalid")
     return result
 
 
 def _embeddings(values: Any, *, expected: int | None = None) -> list[list[float]]:
-    if not isinstance(values, (list, tuple)) or not values or len(values) > _MAX_BATCH_SIZE:
+    if (
+        not isinstance(values, (list, tuple))
+        or not values
+        or len(values) > _MAX_BATCH_SIZE
+    ):
         raise ChromaHttpError("chroma_embeddings_required")
     result: list[list[float]] = []
     dimension: int | None = None
@@ -146,7 +162,9 @@ def _embeddings(values: Any, *, expected: int | None = None) -> list[list[float]
     return result
 
 
-def _optional_columns(values: Any, *, expected: int, metadata: bool = False) -> list[Any] | None:
+def _optional_columns(
+    values: Any, *, expected: int, metadata: bool = False
+) -> list[Any] | None:
     if values is None:
         return None
     if not isinstance(values, (list, tuple)) or len(values) != expected:
@@ -176,7 +194,9 @@ class ChromaCollection:
             raise ChromaHttpError("chroma_collection_id_missing")
         name = _collection_name(str(raw_model.get("name") or ""))
         metadata = _metadata(raw_model.get("metadata")) or {}
-        configuration = raw_model.get("configuration_json", raw_model.get("configuration"))
+        configuration = raw_model.get(
+            "configuration_json", raw_model.get("configuration")
+        )
         configuration = configuration if isinstance(configuration, dict) else {}
         schema = raw_model.get("serialized_schema", raw_model.get("schema"))
         schema = schema if isinstance(schema, dict) else None
@@ -225,7 +245,9 @@ class ChromaCollection:
     ) -> dict[str, Any]:
         checked_ids = _ids(ids, required=False)
         checked_include = self._client._includes(include or ["documents", "metadatas"])
-        if limit is not None and (not isinstance(limit, int) or limit < 1 or limit > _MAX_BATCH_SIZE):
+        if limit is not None and (
+            not isinstance(limit, int) or limit < 1 or limit > _MAX_BATCH_SIZE
+        ):
             raise ChromaHttpError("chroma_limit_invalid")
         if offset is not None and (not isinstance(offset, int) or offset < 0):
             raise ChromaHttpError("chroma_offset_invalid")
@@ -260,7 +282,9 @@ class ChromaCollection:
         body = {
             "ids": checked_ids,
             "embeddings": checked_embeddings,
-            "metadatas": _optional_columns(metadatas, expected=len(checked_ids), metadata=True),
+            "metadatas": _optional_columns(
+                metadatas, expected=len(checked_ids), metadata=True
+            ),
             "documents": _optional_columns(documents, expected=len(checked_ids)),
             "uris": _optional_columns(uris, expected=len(checked_ids)),
         }
@@ -282,7 +306,11 @@ class ChromaCollection:
         where_document: dict[str, Any] | None = None,
         include: list[str] | None = None,
     ) -> dict[str, Any]:
-        if not isinstance(n_results, int) or n_results < 1 or n_results > _MAX_BATCH_SIZE:
+        if (
+            not isinstance(n_results, int)
+            or n_results < 1
+            or n_results > _MAX_BATCH_SIZE
+        ):
             raise ChromaHttpError("chroma_query_limit_invalid")
         value = self._client._request(
             "POST",
@@ -321,7 +349,9 @@ class ChromaCollection:
             },
         )
 
-    def modify(self, *, name: str | None = None, metadata: dict[str, Any] | None = None) -> None:
+    def modify(
+        self, *, name: str | None = None, metadata: dict[str, Any] | None = None
+    ) -> None:
         if name is None and metadata is None:
             raise ChromaHttpError("chroma_modify_value_required")
         self._client._request(
@@ -353,7 +383,11 @@ class ChromaHttpClient:
             raise ChromaHttpError("chroma_host_must_be_loopback_literal") from exc
         if not address.is_loopback:
             raise ChromaHttpError("chroma_host_must_be_loopback_literal")
-        if isinstance(port, bool) or not isinstance(port, int) or not 1 <= port <= 65535:
+        if (
+            isinstance(port, bool)
+            or not isinstance(port, int)
+            or not 1 <= port <= 65535
+        ):
             raise ChromaHttpError("chroma_port_invalid")
         self.tenant = _collection_name(tenant)
         self.database = _collection_name(database)
@@ -364,7 +398,10 @@ class ChromaHttpClient:
             timeout=timeout_seconds,
             max_connections=16,
             max_keepalive_connections=8,
-            headers={"Content-Type": "application/json", "User-Agent": "DataLogicEngine-Chroma-Vector-Client/1"},
+            headers={
+                "Content-Type": "application/json",
+                "User-Agent": "DataLogicEngine-Chroma-Vector-Client/1",
+            },
         )
 
     def __enter__(self) -> "ChromaHttpClient":
@@ -376,19 +413,25 @@ class ChromaHttpClient:
     def close(self) -> None:
         self._session.close()
 
-    def _request(self, method: str, path: str, body: dict[str, Any] | None = None) -> Any:
+    def _request(
+        self, method: str, path: str, body: dict[str, Any] | None = None
+    ) -> Any:
         if not path.startswith("/") or "://" in path or ".." in path:
             raise ChromaHttpError("chroma_request_path_invalid")
         content: bytes | None = None
         if body is not None:
             try:
-                content = json.dumps(body, allow_nan=False, separators=(",", ":")).encode("utf-8")
+                content = json.dumps(
+                    body, allow_nan=False, separators=(",", ":")
+                ).encode("utf-8")
             except (TypeError, ValueError) as exc:
                 raise ChromaHttpError("chroma_request_body_invalid") from exc
             if len(content) > _MAX_JSON_BYTES:
                 raise ChromaHttpError("chroma_request_body_too_large")
         try:
-            response = self._session.request(method, self._base_url + path, content=content)
+            response = self._session.request(
+                method, self._base_url + path, content=content
+            )
         except GuardedHTTPError as exc:
             raise ChromaHttpError("chroma_transport_failure") from exc
         if response.is_redirect:
@@ -406,7 +449,9 @@ class ChromaHttpClient:
 
     def _collections_path(self, name: str | None = None) -> str:
         path = f"/tenants/{_segment(self.tenant)}/databases/{_segment(self.database)}/collections"
-        return f"{path}/{_segment(_collection_name(name))}" if name is not None else path
+        return (
+            f"{path}/{_segment(_collection_name(name))}" if name is not None else path
+        )
 
     def _collection_path(self, collection_id: str, suffix: str | None = None) -> str:
         path = f"{self._collections_path()}/{_segment(collection_id)}"
@@ -423,7 +468,9 @@ class ChromaHttpClient:
 
     def heartbeat(self) -> int:
         value = self._request("GET", "/heartbeat")
-        if not isinstance(value, dict) or not isinstance(value.get("nanosecond heartbeat"), int):
+        if not isinstance(value, dict) or not isinstance(
+            value.get("nanosecond heartbeat"), int
+        ):
             raise ChromaHttpError("chroma_heartbeat_response_invalid")
         return int(value["nanosecond heartbeat"])
 
@@ -433,7 +480,9 @@ class ChromaHttpClient:
             raise ChromaHttpError("chroma_version_response_invalid")
         return value
 
-    def list_collections(self, limit: int | None = None, offset: int | None = None) -> list[ChromaCollection]:
+    def list_collections(
+        self, limit: int | None = None, offset: int | None = None
+    ) -> list[ChromaCollection]:
         query: list[str] = []
         if limit is not None:
             if not isinstance(limit, int) or limit < 1 or limit > _MAX_BATCH_SIZE:
@@ -449,7 +498,9 @@ class ChromaHttpClient:
             raise ChromaHttpError("chroma_collection_list_invalid")
         return [ChromaCollection(self, item) for item in value]
 
-    def get_collection(self, name: str, *, embedding_function: None = None) -> ChromaCollection:
+    def get_collection(
+        self, name: str, *, embedding_function: None = None
+    ) -> ChromaCollection:
         if embedding_function is not None:
             raise ChromaHttpError("chroma_client_embedding_function_rejected")
         value = self._request("GET", self._collections_path(name))
@@ -469,7 +520,9 @@ class ChromaHttpClient:
             raise ChromaHttpError("chroma_server_embedding_configuration_rejected")
         if configuration is None or configuration == {}:
             vector_configuration = None
-        elif isinstance(configuration, dict) and configuration == {"hnsw": {"space": "cosine"}}:
+        elif isinstance(configuration, dict) and configuration == {
+            "hnsw": {"space": "cosine"}
+        }:
             vector_configuration = {"hnsw": {"space": "cosine"}}
         else:
             raise ChromaHttpError("chroma_server_embedding_configuration_rejected")

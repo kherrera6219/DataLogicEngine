@@ -21,7 +21,11 @@ class PRMBuilder:
             trace_data = {}
 
         query = PrivacyRedactor.redact_text(str(trace_data.get("query") or ""))
-        stages = _raw_value if isinstance(_raw_value := trace_data.get("stages"), list) else []
+        stages = (
+            _raw_value
+            if isinstance(_raw_value := trace_data.get("stages"), list)
+            else []
+        )
 
         completions: list[str] = []
         labels: list[float] = []
@@ -29,11 +33,17 @@ class PRMBuilder:
         for idx, stage in enumerate(stages, 1):
             if isinstance(stage, dict):
                 stage_name = stage.get("stage", f"Stage {idx}")
-                details = PrivacyRedactor.redact_text(str(stage.get("details") or stage.get("status") or "completed"))
+                details = PrivacyRedactor.redact_text(
+                    str(stage.get("details") or stage.get("status") or "completed")
+                )
                 step_text = f"Step {idx} ({stage_name}): {details}"
                 completions.append(step_text)
 
-                has_error = stage.get("error") or stage.get("veto") or (stage.get("status") == "failed")
+                has_error = (
+                    stage.get("error")
+                    or stage.get("veto")
+                    or (stage.get("status") == "failed")
+                )
                 reward = -1.0 if has_error else 1.0
                 labels.append(reward)
 

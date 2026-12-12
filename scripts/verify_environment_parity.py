@@ -60,7 +60,9 @@ def _check_python(strict: bool) -> list[Finding]:
         ]["python_version"]
     except (OSError, ValueError, KeyError, TypeError) as exc:
         return [Finding("ERROR", f"Invalid Python dependency authority: {exc}")]
-    if not isinstance(required, str) or not re.fullmatch(r"\d+\.\d+(?:\.\d+)?", required):
+    if not isinstance(required, str) or not re.fullmatch(
+        r"\d+\.\d+(?:\.\d+)?", required
+    ):
         return [Finding("ERROR", f"Invalid Python minimum version: {required!r}")]
     minimum = _extract_version_tuple(required)
     assert minimum is not None
@@ -70,7 +72,11 @@ def _check_python(strict: bool) -> list[Finding]:
         return [Finding("ERROR", f"Python >= {required} required; found {detected}")]
     if strict and current[:2] != minimum[:2]:
         expected_line = ".".join(map(str, minimum[:2]))
-        return [Finding("ERROR", f"Python parity requires {expected_line}; found {detected}")]
+        return [
+            Finding(
+                "ERROR", f"Python parity requires {expected_line}; found {detected}"
+            )
+        ]
     return [Finding("OK", f"Python compatibility satisfied: {detected}")]
 
 
@@ -79,8 +85,16 @@ def _check_node(strict: bool) -> list[Finding]:
 
     node_bin = _resolve_bin("node")
     npm_bin = _resolve_bin("npm")
-    node_version = _extract_version_tuple(_run_version_command([node_bin, "--version"])) if node_bin else None
-    npm_version = _extract_version_tuple(_run_version_command([npm_bin, "--version"])) if npm_bin else None
+    node_version = (
+        _extract_version_tuple(_run_version_command([node_bin, "--version"]))
+        if node_bin
+        else None
+    )
+    npm_version = (
+        _extract_version_tuple(_run_version_command([npm_bin, "--version"]))
+        if npm_bin
+        else None
+    )
 
     if not node_version:
         findings.append(Finding("ERROR", "Node.js not found in PATH."))
@@ -101,12 +115,19 @@ def _check_node(strict: bool) -> list[Finding]:
                 )
             )
         else:
-            findings.append(Finding("OK", f"Node.js version accepted: {'.'.join(map(str, node_version[:3]))}"))
+            findings.append(
+                Finding(
+                    "OK",
+                    f"Node.js version accepted: {'.'.join(map(str, node_version[:3]))}",
+                )
+            )
 
     if not npm_version:
         findings.append(Finding("ERROR", "npm not found in PATH."))
     else:
-        findings.append(Finding("OK", f"npm detected: {'.'.join(map(str, npm_version[:3]))}"))
+        findings.append(
+            Finding("OK", f"npm detected: {'.'.join(map(str, npm_version[:3]))}")
+        )
 
     return findings
 
@@ -123,9 +144,15 @@ def _check_required_files() -> list[Finding]:
     ]
     for path in required_paths:
         if path.exists():
-            findings.append(Finding("OK", f"Found required parity file: {path.relative_to(ROOT)}"))
+            findings.append(
+                Finding("OK", f"Found required parity file: {path.relative_to(ROOT)}")
+            )
         else:
-            findings.append(Finding("ERROR", f"Missing required parity file: {path.relative_to(ROOT)}"))
+            findings.append(
+                Finding(
+                    "ERROR", f"Missing required parity file: {path.relative_to(ROOT)}"
+                )
+            )
     return findings
 
 
@@ -133,7 +160,9 @@ def _check_ci_version_pins() -> list[Finding]:
     findings: list[Finding] = []
     workflow = ROOT / ".github" / "workflows" / "ci.yml"
     if not workflow.exists():
-        findings.append(Finding("ERROR", "CI workflow missing: .github/workflows/ci.yml"))
+        findings.append(
+            Finding("ERROR", "CI workflow missing: .github/workflows/ci.yml")
+        )
         return findings
 
     text = workflow.read_text(encoding="utf-8")
@@ -145,7 +174,9 @@ def _check_ci_version_pins() -> list[Finding]:
     if f"node-version: '{EXPECTED_NODE_MAJOR}'" in text:
         findings.append(Finding("OK", f"CI workflow pins Node {EXPECTED_NODE_MAJOR}"))
     else:
-        findings.append(Finding("ERROR", f"CI workflow is missing Node {EXPECTED_NODE_MAJOR} pin"))
+        findings.append(
+            Finding("ERROR", f"CI workflow is missing Node {EXPECTED_NODE_MAJOR} pin")
+        )
     return findings
 
 

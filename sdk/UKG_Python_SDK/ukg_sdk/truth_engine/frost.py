@@ -9,6 +9,7 @@ knowledge algorithms.  In the full UKG implementation this context can be
 queried by downstream modules to synthesize final answers or to support
 explainability.  Here we provide a simple in‑memory implementation.
 """
+
 from __future__ import annotations
 
 from typing import Any, Dict, List

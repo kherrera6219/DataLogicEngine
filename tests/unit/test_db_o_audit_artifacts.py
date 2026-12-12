@@ -6,7 +6,9 @@ import app as app_module
 from app import db
 from backend.dsqp import DSQPChain
 from backend.truth_engine.truth_memory.commit_service import TruthMemoryCommitService
-from backend.storage.materialization_dispatcher import CrossStoreMaterializationDispatcher
+from backend.storage.materialization_dispatcher import (
+    CrossStoreMaterializationDispatcher,
+)
 from core.system.frost_service import FROSTService
 from models import CrossStoreOutboxEvent, TraceRun, TruthAuditEvent
 
@@ -52,7 +54,9 @@ def test_truth_audit_event_has_db_o_artifact_fields():
     assert "blockchain_anchor_status" in columns
 
 
-def test_commit_queues_then_materializes_audit_bundle_and_anchor_metadata(app, monkeypatch):
+def test_commit_queues_then_materializes_audit_bundle_and_anchor_metadata(
+    app, monkeypatch
+):
     import backend.storage as storage_module
 
     fake_store = FakeObjectStore()
@@ -60,11 +64,13 @@ def test_commit_queues_then_materializes_audit_bundle_and_anchor_metadata(app, m
     monkeypatch.setattr(
         TruthMemoryCommitService,
         "_anchor_merkle_root",
-        staticmethod(lambda run, merkle_root: {
-            "merkle_root": merkle_root,
-            "transaction_hash": "0xabc123",
-            "network": "simulated-production",
-        }),
+        staticmethod(
+            lambda run, merkle_root: {
+                "merkle_root": merkle_root,
+                "transaction_hash": "0xabc123",
+                "network": "simulated-production",
+            }
+        ),
     )
 
     with app.app_context():
@@ -82,7 +88,9 @@ def test_commit_queues_then_materializes_audit_bundle_and_anchor_metadata(app, m
 
         receipt = TruthMemoryCommitService().commit(run, db.session)
 
-        event = TruthAuditEvent.query.filter_by(event_type="audit_bundle_commit").first()
+        event = TruthAuditEvent.query.filter_by(
+            event_type="audit_bundle_commit"
+        ).first()
         assert receipt
         assert event is not None
         assert event.object_store_bucket is None
@@ -121,7 +129,10 @@ def test_frost_snapshot_writes_snapshot_object(monkeypatch):
     key = f"{snapshot_id}.json"
     assert service.verify_snapshot(snapshot_id)
     assert ("simulation-artifacts", key) in fake_store.objects
-    assert service.snapshot_metadata[snapshot_id]["object_store"]["bucket"] == "simulation-artifacts"
+    assert (
+        service.snapshot_metadata[snapshot_id]["object_store"]["bucket"]
+        == "simulation-artifacts"
+    )
 
     payload = json.loads(fake_store.objects[("simulation-artifacts", key)]["data"])
     assert payload["snapshot_id"] == snapshot_id

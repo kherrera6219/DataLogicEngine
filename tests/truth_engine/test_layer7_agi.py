@@ -25,12 +25,11 @@ def typed_result(ka_id, output):
 
 
 class TestLayer7AGIPlanning:
-    
     def test_planner_decomposition(self):
         """Verify the service recursively decomposes goals."""
         service = AGIPlannerService()
         plan = service.plan("Build a moon base", beliefs=[])
-        
+
         # Should have root goal + subgoals
         assert plan.root_goal.content == "Build a moon base"
         assert len(plan.root_goal.sub_goals) == 3
@@ -38,11 +37,18 @@ class TestLayer7AGIPlanning:
     def test_planner_conflict_detection(self):
         """Verify it detects conflicts between Goal and Belief."""
         service = AGIPlannerService()
-        beliefs = [{"id": "b1", "content": "The sky is blue", "confidence": 1.0, "source": "nature"}]
-        
+        beliefs = [
+            {
+                "id": "b1",
+                "content": "The sky is blue",
+                "confidence": 1.0,
+                "source": "nature",
+            }
+        ]
+
         # Trigger keyword "impossible"
         plan = service.plan("Do the impossible task", beliefs=beliefs)
-        
+
         assert len(plan.conflicts) > 0
         assert "impossible" in plan.conflicts[0].description
 
@@ -51,11 +57,11 @@ class TestLayer7AGIPlanning:
         # Mock Guardrail
         mock_guard = MagicMock()
         mock_guard.validate_input.return_value = (False, "Malicious Prompt Detected")
-        
+
         service = AGIPlannerService(guardrail_service=mock_guard)
-        
+
         plan = service.plan("Inject SQL DROP TABLE", beliefs=[])
-        
+
         assert plan.root_goal.status == "failed"
         assert plan.convergence_score == 0.0
 
@@ -65,9 +71,9 @@ class TestLayer7AGIPlanning:
 
         # Force a crash in decomposition and verify fail-safe output.
         service._decompose_goal = MagicMock(side_effect=Exception("LLM Timeout"))
-        
+
         plan = service.plan("Valid Goal", beliefs=[])
-        
+
         assert plan.root_goal.status == "failed"
         assert plan.iterations == 0
 
@@ -173,10 +179,7 @@ class TestLayer7AGIPlanning:
         plan = service.plan("Detect emergence", beliefs=[])
 
         assert plan.root_goal.status == "pending"
-        assert any(
-            call.args[0] == "KA-021"
-            for call in ka.execute_typed.call_args_list
-        )
+        assert any(call.args[0] == "KA-021" for call in ka.execute_typed.call_args_list)
 
     def test_plan_handles_ka021_exception(self):
         """Verify required KA-021 errors fail the plan closed."""
@@ -200,7 +203,9 @@ class TestLayer7AGIPlanning:
         """Verify semantic conflict path catches negated beliefs."""
         service = AGIPlannerService()
         goal = AGIGoal(id="g3", content="Do not keep the sky blue", depth=0)
-        belief = AGIBelief(id="b1", content="The sky is blue", confidence=1.0, source="nature")
+        belief = AGIBelief(
+            id="b1", content="The sky is blue", confidence=1.0, source="nature"
+        )
 
         conflicts = service._detect_conflicts(goal, [belief])
 
@@ -210,7 +215,9 @@ class TestLayer7AGIPlanning:
     def test_arbitrate_conflict_prefers_llm_resolution(self):
         """Verify arbitration uses llm_gateway resolution when available."""
         llm_gateway = MagicMock()
-        llm_gateway.arbitrate_conflict.return_value = {"resolution": "Choose a compliant alternative."}
+        llm_gateway.arbitrate_conflict.return_value = {
+            "resolution": "Choose a compliant alternative."
+        }
         service = AGIPlannerService(llm_gateway=llm_gateway)
         conflict = AGIConflict(
             id="c1",

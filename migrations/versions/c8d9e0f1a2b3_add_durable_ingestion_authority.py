@@ -21,7 +21,9 @@ def upgrade():
         sa.Column("id", sa.UUID(), nullable=False),
         sa.Column("user_id", sa.Integer(), nullable=True),
         sa.Column("tenant_id", sa.String(length=100), nullable=True),
-        sa.Column("status", sa.String(length=32), nullable=False, server_default="queued"),
+        sa.Column(
+            "status", sa.String(length=32), nullable=False, server_default="queued"
+        ),
         sa.Column("source_path", sa.Text(), nullable=False),
         sa.Column("source_label", sa.String(length=200), nullable=True),
         sa.Column("source_digest", sa.String(length=64), nullable=False),
@@ -31,26 +33,55 @@ def upgrade():
         sa.Column("max_total_bytes", sa.Integer(), nullable=False),
         sa.Column("max_files", sa.Integer(), nullable=False),
         sa.Column("max_pages", sa.Integer(), nullable=False, server_default="500"),
-        sa.Column("max_archive_entries", sa.Integer(), nullable=False, server_default="10000"),
-        sa.Column("max_decompressed_bytes", sa.Integer(), nullable=False, server_default=str(100 * 1024 * 1024)),
-        sa.Column("max_archive_depth", sa.Integer(), nullable=False, server_default="1"),
-        sa.Column("parser_timeout_seconds", sa.Integer(), nullable=False, server_default="60"),
+        sa.Column(
+            "max_archive_entries", sa.Integer(), nullable=False, server_default="10000"
+        ),
+        sa.Column(
+            "max_decompressed_bytes",
+            sa.Integer(),
+            nullable=False,
+            server_default=str(100 * 1024 * 1024),
+        ),
+        sa.Column(
+            "max_archive_depth", sa.Integer(), nullable=False, server_default="1"
+        ),
+        sa.Column(
+            "parser_timeout_seconds", sa.Integer(), nullable=False, server_default="60"
+        ),
         sa.Column("files_scanned", sa.Integer(), nullable=False, server_default="0"),
         sa.Column("files_ingested", sa.Integer(), nullable=False, server_default="0"),
         sa.Column("files_rejected", sa.Integer(), nullable=False, server_default="0"),
         sa.Column("chunks_created", sa.Integer(), nullable=False, server_default="0"),
         sa.Column("chunks_indexed", sa.Integer(), nullable=False, server_default="0"),
-        sa.Column("materializations_pending", sa.Integer(), nullable=False, server_default="0"),
-        sa.Column("cancellation_requested", sa.Boolean(), nullable=False, server_default=sa.false()),
-        sa.Column("pause_requested", sa.Boolean(), nullable=False, server_default=sa.false()),
-        sa.Column("current_checkpoint", sa.String(length=80), nullable=False, server_default="queued"),
+        sa.Column(
+            "materializations_pending", sa.Integer(), nullable=False, server_default="0"
+        ),
+        sa.Column(
+            "cancellation_requested",
+            sa.Boolean(),
+            nullable=False,
+            server_default=sa.false(),
+        ),
+        sa.Column(
+            "pause_requested", sa.Boolean(), nullable=False, server_default=sa.false()
+        ),
+        sa.Column(
+            "current_checkpoint",
+            sa.String(length=80),
+            nullable=False,
+            server_default="queued",
+        ),
         sa.Column("last_error_code", sa.String(length=120), nullable=True),
         sa.Column("last_error_message", sa.String(length=240), nullable=True),
         sa.Column("result_summary", sa.JSON(), nullable=True),
-        sa.Column("created_at", sa.DateTime(), nullable=False, server_default=sa.func.now()),
+        sa.Column(
+            "created_at", sa.DateTime(), nullable=False, server_default=sa.func.now()
+        ),
         sa.Column("started_at", sa.DateTime(), nullable=True),
         sa.Column("completed_at", sa.DateTime(), nullable=True),
-        sa.Column("updated_at", sa.DateTime(), nullable=False, server_default=sa.func.now()),
+        sa.Column(
+            "updated_at", sa.DateTime(), nullable=False, server_default=sa.func.now()
+        ),
         sa.ForeignKeyConstraint(["user_id"], ["users.id"]),
         sa.PrimaryKeyConstraint("id"),
     )
@@ -80,7 +111,9 @@ def upgrade():
         sa.Column("detected_type", sa.String(length=32), nullable=True),
         sa.Column("parser_result", sa.JSON(), nullable=True),
         sa.Column("defense_result", sa.JSON(), nullable=True),
-        sa.Column("status", sa.String(length=32), nullable=False, server_default="acquired"),
+        sa.Column(
+            "status", sa.String(length=32), nullable=False, server_default="acquired"
+        ),
         sa.Column("error_code", sa.String(length=120), nullable=True),
         sa.Column("content_sha256", sa.String(length=64), nullable=True),
         sa.Column("chunk_count", sa.Integer(), nullable=False, server_default="0"),
@@ -95,11 +128,17 @@ def upgrade():
         sa.Column("embedding_revision", sa.String(length=255), nullable=True),
         sa.Column("last_retrieved_at", sa.DateTime(), nullable=True),
         sa.Column("last_retrieval_trace_id", sa.String(length=36), nullable=True),
-        sa.Column("created_at", sa.DateTime(), nullable=False, server_default=sa.func.now()),
-        sa.Column("updated_at", sa.DateTime(), nullable=False, server_default=sa.func.now()),
+        sa.Column(
+            "created_at", sa.DateTime(), nullable=False, server_default=sa.func.now()
+        ),
+        sa.Column(
+            "updated_at", sa.DateTime(), nullable=False, server_default=sa.func.now()
+        ),
         sa.ForeignKeyConstraint(["job_id"], ["ingestion_jobs.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("id"),
-        sa.UniqueConstraint("job_id", "relative_path", name="uq_ingestion_file_job_path"),
+        sa.UniqueConstraint(
+            "job_id", "relative_path", name="uq_ingestion_file_job_path"
+        ),
     )
     op.create_index(
         "ix_ingestion_files_document_status",
@@ -131,13 +170,26 @@ def upgrade():
         sa.Column("content_sha256", sa.String(length=64), nullable=False),
         sa.Column("chunk_sha256", sa.String(length=64), nullable=False),
         sa.Column("source_revision", sa.String(length=255), nullable=False),
-        sa.Column("materialization_state", sa.String(length=32), nullable=False, server_default="pending"),
-        sa.Column("created_at", sa.DateTime(), nullable=False, server_default=sa.func.now()),
-        sa.Column("updated_at", sa.DateTime(), nullable=False, server_default=sa.func.now()),
-        sa.ForeignKeyConstraint(["file_id"], ["ingestion_files.id"], ondelete="CASCADE"),
+        sa.Column(
+            "materialization_state",
+            sa.String(length=32),
+            nullable=False,
+            server_default="pending",
+        ),
+        sa.Column(
+            "created_at", sa.DateTime(), nullable=False, server_default=sa.func.now()
+        ),
+        sa.Column(
+            "updated_at", sa.DateTime(), nullable=False, server_default=sa.func.now()
+        ),
+        sa.ForeignKeyConstraint(
+            ["file_id"], ["ingestion_files.id"], ondelete="CASCADE"
+        ),
         sa.ForeignKeyConstraint(["job_id"], ["ingestion_jobs.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("id"),
-        sa.UniqueConstraint("file_id", "chunk_index", name="uq_ingestion_chunk_file_index"),
+        sa.UniqueConstraint(
+            "file_id", "chunk_index", name="uq_ingestion_chunk_file_index"
+        ),
     )
     op.create_index(
         "ix_ingestion_chunks_job_materialization",
@@ -157,16 +209,27 @@ def upgrade():
         sa.Column("id", sa.UUID(), nullable=False),
         sa.Column("job_id", sa.UUID(), nullable=False),
         sa.Column("attempt_number", sa.Integer(), nullable=False),
-        sa.Column("status", sa.String(length=32), nullable=False, server_default="running"),
+        sa.Column(
+            "status", sa.String(length=32), nullable=False, server_default="running"
+        ),
         sa.Column("worker_instance_id", sa.String(length=100), nullable=True),
-        sa.Column("checkpoint", sa.String(length=80), nullable=False, server_default="acquisition"),
+        sa.Column(
+            "checkpoint",
+            sa.String(length=80),
+            nullable=False,
+            server_default="acquisition",
+        ),
         sa.Column("error_code", sa.String(length=120), nullable=True),
         sa.Column("error_message", sa.String(length=240), nullable=True),
-        sa.Column("started_at", sa.DateTime(), nullable=False, server_default=sa.func.now()),
+        sa.Column(
+            "started_at", sa.DateTime(), nullable=False, server_default=sa.func.now()
+        ),
         sa.Column("completed_at", sa.DateTime(), nullable=True),
         sa.ForeignKeyConstraint(["job_id"], ["ingestion_jobs.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("id"),
-        sa.UniqueConstraint("job_id", "attempt_number", name="uq_ingestion_attempt_number"),
+        sa.UniqueConstraint(
+            "job_id", "attempt_number", name="uq_ingestion_attempt_number"
+        ),
     )
     op.create_index(
         "ix_ingestion_attempts_job_status",
@@ -180,7 +243,9 @@ def downgrade():
     op.drop_index("ix_ingestion_attempts_job_status", table_name="ingestion_attempts")
     op.drop_table("ingestion_attempts")
     op.drop_index("ix_ingestion_chunks_node_uid", table_name="ingestion_chunks")
-    op.drop_index("ix_ingestion_chunks_job_materialization", table_name="ingestion_chunks")
+    op.drop_index(
+        "ix_ingestion_chunks_job_materialization", table_name="ingestion_chunks"
+    )
     op.drop_table("ingestion_chunks")
     op.drop_index("ix_ingestion_files_source_sha", table_name="ingestion_files")
     op.drop_index("ix_ingestion_files_job_status", table_name="ingestion_files")

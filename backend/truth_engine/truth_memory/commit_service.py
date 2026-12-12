@@ -18,7 +18,6 @@ logger = logging.getLogger(__name__)
 
 
 class TruthMemoryCommitService:
-
     def commit(self, run, db_session) -> Optional[str]:
         """
         Seal a completed TraceRun into the audit chain.
@@ -44,7 +43,11 @@ class TruthMemoryCommitService:
                 "status": "pending",
             }
             merkle_root = self._create_merkle_root(bundle)
-            anchor = self._anchor_merkle_root(run, merkle_root) if self._requires_blockchain_anchor(run) else None
+            anchor = (
+                self._anchor_merkle_root(run, merkle_root)
+                if self._requires_blockchain_anchor(run)
+                else None
+            )
 
             audit_record = self._write_audit_event(
                 run,
@@ -101,9 +104,13 @@ class TruthMemoryCommitService:
 
     def _build_bundle(self, run, db_session) -> dict:
         """Serialise the TraceRun and linked rows into the canonical AuditBundle dict."""
-        evidence = [e.to_dict() for e in run.evidence_items] if run.evidence_items else []
+        evidence = (
+            [e.to_dict() for e in run.evidence_items] if run.evidence_items else []
+        )
         personas = [p.to_dict() for p in run.personas] if run.personas else []
-        ka_invocations = [k.to_dict() for k in run.ka_invocations] if run.ka_invocations else []
+        ka_invocations = (
+            [k.to_dict() for k in run.ka_invocations] if run.ka_invocations else []
+        )
         stages = [s.to_dict() for s in run.stages] if run.stages else []
 
         return {
@@ -158,7 +165,11 @@ class TruthMemoryCommitService:
             from backend.storage.object_store import raise_if_object_store_required
 
             raise_if_object_store_required(exc, "audit_write")
-            logger.warning("Audit bundle object-store write skipped for run %s: %s", run.run_id, exc)
+            logger.warning(
+                "Audit bundle object-store write skipped for run %s: %s",
+                run.run_id,
+                exc,
+            )
             return {}
 
     @staticmethod
@@ -167,7 +178,9 @@ class TruthMemoryCommitService:
             from backend.truth_engine.truth_link.blockchain_adapter import MerkleTree
 
             blocks = [
-                json.dumps({"section": section, "data": value}, sort_keys=True, default=str)
+                json.dumps(
+                    {"section": section, "data": value}, sort_keys=True, default=str
+                )
                 for section, value in sorted(bundle.items())
             ]
             return MerkleTree(blocks).get_root()
@@ -177,7 +190,15 @@ class TruthMemoryCommitService:
     @staticmethod
     def _requires_blockchain_anchor(run) -> bool:
         tier = str(getattr(run, "tier", "") or "").lower()
-        if tier in {"3", "t3", "tier_3", "tier3", "high_stakes", "extreme", "autonomous"}:
+        if tier in {
+            "3",
+            "t3",
+            "tier_3",
+            "tier3",
+            "high_stakes",
+            "extreme",
+            "autonomous",
+        }:
             return True
         try:
             return int(tier) >= 3
@@ -187,7 +208,9 @@ class TruthMemoryCommitService:
     @staticmethod
     def _anchor_merkle_root(run, merkle_root: str) -> dict:
         try:
-            from backend.truth_engine.truth_link.blockchain_adapter import blockchain_adapter
+            from backend.truth_engine.truth_link.blockchain_adapter import (
+                blockchain_adapter,
+            )
 
             metadata = {
                 "run_id": str(run.run_id),
@@ -197,7 +220,9 @@ class TruthMemoryCommitService:
             try:
                 asyncio.get_running_loop()
             except RuntimeError:
-                return asyncio.run(blockchain_adapter.anchor_to_blockchain(merkle_root, metadata))
+                return asyncio.run(
+                    blockchain_adapter.anchor_to_blockchain(merkle_root, metadata)
+                )
             return blockchain_adapter._simulated_anchor(  # pylint: disable=protected-access
                 merkle_root,
                 metadata,
@@ -247,21 +272,27 @@ class TruthMemoryCommitService:
         if dsqp_chain:
             event_data["dsqp_chain"] = dsqp_chain
         try:
-            from backend.truth_engine.truth_memory.retention_router import TruthMemoryRetentionRouter
+            from backend.truth_engine.truth_memory.retention_router import (
+                TruthMemoryRetentionRouter,
+            )
 
             archive_id = f"{run.run_id}-{evidence_pack_hash[:16]}"
-            event_data["retention_archive"] = TruthMemoryRetentionRouter().archive_payload(
-                record_id=archive_id,
-                payload={
-                    "run_id": str(run.run_id),
-                    "event_type": "audit_bundle_commit",
-                    "event_data": event_data,
-                    "bundle": bundle,
-                },
-                category="truth_audit",
+            event_data["retention_archive"] = (
+                TruthMemoryRetentionRouter().archive_payload(
+                    record_id=archive_id,
+                    payload={
+                        "run_id": str(run.run_id),
+                        "event_type": "audit_bundle_commit",
+                        "event_data": event_data,
+                        "bundle": bundle,
+                    },
+                    category="truth_audit",
+                )
             )
         except Exception as exc:
-            logger.debug("TruthMemory retention archive skipped for run %s: %s", run.run_id, exc)
+            logger.debug(
+                "TruthMemory retention archive skipped for run %s: %s", run.run_id, exc
+            )
         record = audit.log_event(
             session_id=session_id,
             event_type="audit_bundle_commit",
@@ -291,7 +322,9 @@ class TruthMemoryCommitService:
         try:
             from models import TruthAuditEvent
 
-            event = db_session.query(TruthAuditEvent).filter_by(event_id=event_id).first()
+            event = (
+                db_session.query(TruthAuditEvent).filter_by(event_id=event_id).first()
+            )
             if not event:
                 return
             object_ref = object_ref or {}
@@ -301,11 +334,15 @@ class TruthMemoryCommitService:
                 event.object_store_key = object_ref.get("key")
             event.merkle_root = merkle_root
             event.blockchain_anchor_tx = anchor.get("transaction_hash")
-            event.blockchain_anchor_status = "error" if anchor.get("error") else ("anchored" if anchor else None)
+            event.blockchain_anchor_status = (
+                "error" if anchor.get("error") else ("anchored" if anchor else None)
+            )
             db_session.add(event)
             db_session.flush()
         except Exception as exc:
-            logger.warning("Audit artifact field update skipped for event %s: %s", event_id, exc)
+            logger.warning(
+                "Audit artifact field update skipped for event %s: %s", event_id, exc
+            )
             try:
                 db_session.rollback()
             except Exception:
@@ -323,8 +360,12 @@ class TruthMemoryCommitService:
                 continue
             if outputs.get("dsqp_chain"):
                 chains[stage.get("name") or "stage"] = outputs["dsqp_chain"]
-            for axis, profile in (outputs.get("constructed_persona_profiles") or {}).items():
-                metadata = profile.get("metadata", {}) if isinstance(profile, dict) else {}
+            for axis, profile in (
+                outputs.get("constructed_persona_profiles") or {}
+            ).items():
+                metadata = (
+                    profile.get("metadata", {}) if isinstance(profile, dict) else {}
+                )
                 if metadata.get("dsqp_chain"):
                     chains[str(axis)] = metadata["dsqp_chain"]
         return chains

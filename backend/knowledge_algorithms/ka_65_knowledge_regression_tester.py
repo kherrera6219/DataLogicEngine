@@ -54,11 +54,16 @@ class KA065KnowledgeRegressionTester(KnowledgeAlgorithm):
             changed = sorted(
                 key
                 for key in set(baseline[node_id]) | set(current[node_id])
-                if key != "id" and baseline[node_id].get(key) != current[node_id].get(key)
+                if key != "id"
+                and baseline[node_id].get(key) != current[node_id].get(key)
             )
             if changed:
                 regressions.append(
-                    {"node_id": node_id, "type": "changed_node", "changed_fields": changed}
+                    {
+                        "node_id": node_id,
+                        "type": "changed_node",
+                        "changed_fields": changed,
+                    }
                 )
         return {
             "success": True,

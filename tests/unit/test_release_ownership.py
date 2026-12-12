@@ -31,7 +31,9 @@ def test_structured_but_unapproved_register_is_not_release_ready(tmp_path):
         json.dumps({"register": legal}), encoding="utf-8"
     )
     (phase / "windows-support-matrix.json").write_text(
-        json.dumps({"supported": ["x"], "unsupported": ["x"], "qualification_required": ["x"]}),
+        json.dumps(
+            {"supported": ["x"], "unsupported": ["x"], "qualification_required": ["x"]}
+        ),
         encoding="utf-8",
     )
 

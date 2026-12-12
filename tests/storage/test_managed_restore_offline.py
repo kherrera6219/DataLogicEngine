@@ -100,7 +100,9 @@ def test_offline_restore_refuses_target_held_by_running_application(tmp_path):
     lock = RuntimeLock(target / "runtime.lock", identity)
     lock.acquire()
     try:
-        with pytest.raises(CoordinatedBackupError, match="restore_target_application_running"):
+        with pytest.raises(
+            CoordinatedBackupError, match="restore_target_application_running"
+        ):
             _restore(backup["artifact_path"], target, FakeRestoreEnvironment())
     finally:
         lock.release()

@@ -208,7 +208,9 @@ def build_refinement_messages(
 
 
 def _persona_summary(dsqp: dict[str, Any]) -> dict[str, Any]:
-    profiles = _raw_value if isinstance(_raw_value := dsqp.get("profiles"), dict) else {}
+    profiles = (
+        _raw_value if isinstance(_raw_value := dsqp.get("profiles"), dict) else {}
+    )
     summary: dict[str, Any] = {}
     for axis, profile in profiles.items():
         if not isinstance(profile, dict):
@@ -260,9 +262,7 @@ def _persona_ka_summary(dsqp: dict[str, Any]) -> dict[str, Any]:
         else {}
     )
     weighting = (
-        _raw_value
-        if isinstance(_raw_value := synthesis.get("weighting"), dict)
-        else {}
+        _raw_value if isinstance(_raw_value := synthesis.get("weighting"), dict) else {}
     )
     conflict_resolution = (
         _raw_value

@@ -21,14 +21,22 @@ def _replace_model(old_model: str, new_model: str, provider_type: str) -> None:
             "UPDATE llm_providers SET model_id = :new_model "
             "WHERE lower(provider_type) = :provider_type AND model_id = :old_model"
         ),
-        {"new_model": new_model, "provider_type": provider_type, "old_model": old_model},
+        {
+            "new_model": new_model,
+            "provider_type": provider_type,
+            "old_model": old_model,
+        },
     )
     bind.execute(
         sa.text(
             "UPDATE user_ai_preferences SET preferred_model = :new_model "
             "WHERE lower(preferred_provider) = :provider_type AND preferred_model = :old_model"
         ),
-        {"new_model": new_model, "provider_type": provider_type, "old_model": old_model},
+        {
+            "new_model": new_model,
+            "provider_type": provider_type,
+            "old_model": old_model,
+        },
     )
 
 

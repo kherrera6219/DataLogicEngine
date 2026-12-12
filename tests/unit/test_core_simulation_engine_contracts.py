@@ -126,7 +126,8 @@ def test_start_get_cancel_and_parameter_overrides():
 def test_component_persona_response_fallback_and_failure_contracts():
     engine = make_engine(KAEngine())
     simulation = engine.start_simulation(
-        "query", simulation_params={"personas": {"knowledge": {"components": ["job_role"]}}}
+        "query",
+        simulation_params={"personas": {"knowledge": {"components": ["job_role"]}}},
     )
     simulation_id = simulation["simulation_id"]
     component = engine._run_component_simulation(
@@ -142,16 +143,27 @@ def test_component_persona_response_fallback_and_failure_contracts():
 
     no_engine = make_engine()
     no_engine.active_simulations[simulation_id] = simulation
-    assert no_engine._run_component_simulation(
-        "knowledge", "job_role", "query", {}, simulation_id, 1
-    )["status"] == "failed"
+    assert (
+        no_engine._run_component_simulation(
+            "knowledge", "job_role", "query", {}, simulation_id, 1
+        )["status"]
+        == "failed"
+    )
 
     malformed = make_engine(KAEngine({"persona_results": []}))
     malformed.active_simulations[simulation_id] = simulation
-    assert malformed._run_component_simulation(
-        "knowledge", "job_role", "query", {}, simulation_id, 1
-    )["status"] == "failed"
-    assert engine._run_persona_simulation("unknown", "query", {}, simulation_id, 1)["status"] == "failed"
+    assert (
+        malformed._run_component_simulation(
+            "knowledge", "job_role", "query", {}, simulation_id, 1
+        )["status"]
+        == "failed"
+    )
+    assert (
+        engine._run_persona_simulation("unknown", "query", {}, simulation_id, 1)[
+            "status"
+        ]
+        == "failed"
+    )
 
     combined = engine._generate_persona_response(
         "sector",
@@ -164,18 +176,26 @@ def test_component_persona_response_fallback_and_failure_contracts():
         {},
     )
     assert combined["content"] == "[A] one"
-    assert "No Sector Expert" in engine._generate_persona_response("sector", {}, "q", {})["content"]
+    assert (
+        "No Sector Expert"
+        in engine._generate_persona_response("sector", {}, "q", {})["content"]
+    )
     for persona_id in ("knowledge", "sector", "regulatory", "compliance"):
         for component_id in ("job_role", "education"):
             fallback = engine._generate_fallback_response(persona_id, component_id, "q")
             assert fallback["is_fallback"]
-    assert "Custom Other" in engine._generate_fallback_response("custom", "other", "q")["content"]
+    assert (
+        "Custom Other"
+        in engine._generate_fallback_response("custom", "other", "q")["content"]
+    )
 
 
 def test_confidence_synthesis_and_sekre_gates():
     engine = make_engine()
     assert engine._calculate_overall_confidence({"overall": 1.0}) == 0.0
-    assert engine._calculate_overall_confidence({"overall": 0, "a": 0.5, "b": 1.0}) == 0.75
+    assert (
+        engine._calculate_overall_confidence({"overall": 0, "a": 0.5, "b": 1.0}) == 0.75
+    )
     empty = engine._synthesize_results({}, "q", {}, 1)
     assert empty["confidence"] == 0.0
     synthesis = engine._synthesize_results(
@@ -194,7 +214,9 @@ def test_confidence_synthesis_and_sekre_gates():
     assert synthesis["confidence"] == 0.9
     assert "Knowledge Perspective" in synthesis["content"]
 
-    sekre = SimpleNamespace(analyze_simulation_results=lambda simulation: {"suggestions": []})
+    sekre = SimpleNamespace(
+        analyze_simulation_results=lambda simulation: {"suggestions": []}
+    )
     engine.sekre_engine = sekre
     completed = {"status": "completed", "context": {}, "params": {}}
     engine._run_sekre_analysis(completed)
@@ -228,7 +250,9 @@ def test_layer5_layer7_activation_skip_success_and_error_paths():
     assert engine._apply_layer5_integration(context, "missing") is context
     assert engine._apply_layer5_integration(context, simulation_id) is context
 
-    gatekeeper = SimpleNamespace(get_layer5_integration_parameters=lambda _context: {"depth": 2})
+    gatekeeper = SimpleNamespace(
+        get_layer5_integration_parameters=lambda _context: {"depth": 2}
+    )
     active = {
         **context,
         "gatekeeper": gatekeeper,
@@ -245,7 +269,9 @@ def test_layer5_layer7_activation_skip_success_and_error_paths():
     assert engine._apply_layer7_agi_processing(context, "missing") is context
     assert engine._apply_layer7_agi_processing(context, simulation_id) is context
     simulation["passes"] = [{"confidence": {"overall": 0.4}}]
-    gatekeeper = SimpleNamespace(get_layer7_agi_parameters=lambda _context: {"mode": "bounded"})
+    gatekeeper = SimpleNamespace(
+        get_layer7_agi_parameters=lambda _context: {"mode": "bounded"}
+    )
     active7 = {
         **context,
         "pov_engine": object(),
@@ -263,7 +289,11 @@ def test_layer_pipeline_captures_each_error_and_continues():
     engine = make_engine()
     for layer in range(4, 11):
         setattr(engine, f"layer{layer}_enabled", True)
-        setattr(engine, f"layer{layer}_engine", Processor(f"layer{layer}", fail=layer % 2 == 0))
+        setattr(
+            engine,
+            f"layer{layer}_engine",
+            Processor(f"layer{layer}", fail=layer % 2 == 0),
+        )
     result = engine._process_simulation_layers({"pov_engine": "pov"}, "sim", 1)
     for layer in (4, 6, 8, 10):
         assert f"layer{layer}_error" in result

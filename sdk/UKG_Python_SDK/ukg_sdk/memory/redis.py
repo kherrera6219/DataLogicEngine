@@ -6,7 +6,6 @@ from typing import Optional
 from .base import MemoryAdapter, MemoryRecord
 
 
-
 class RedisMemoryAdapter(MemoryAdapter):
     """Redis-backed memory adapter.
 
@@ -37,4 +36,6 @@ class RedisMemoryAdapter(MemoryAdapter):
         return MemoryRecord(**data)
 
     async def set(self, record: MemoryRecord) -> None:
-        await self._client.set(self._k(record.key), json.dumps(record.__dict__, default=str))
+        await self._client.set(
+            self._k(record.key), json.dumps(record.__dict__, default=str)
+        )

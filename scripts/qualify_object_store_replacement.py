@@ -123,7 +123,9 @@ class Recorder:
 def _safe_error(exc: Exception) -> str:
     if isinstance(exc, QualificationError):
         text = str(exc).strip()
-        if text and all(character.isalnum() or character in "_:-.,= " for character in text):
+        if text and all(
+            character.isalnum() or character in "_:-.,= " for character in text
+        ):
             return text[:240]
     return f"{exc.__class__.__name__}:qualification_check_failed"
 
@@ -170,7 +172,9 @@ def _load_lock(path: Path) -> dict[str, Any]:
     except (OSError, TypeError, ValueError) as exc:
         raise QualificationError("candidate_lock_unreadable") from exc
     candidate = value.get("services", {}).get("object_store_candidate", {})
-    if candidate.get("product") != "seaweedfs" or not str(candidate.get("version") or ""):
+    if candidate.get("product") != "seaweedfs" or not str(
+        candidate.get("version") or ""
+    ):
         raise QualificationError("candidate_lock_identity_invalid")
     if candidate.get("production_approved") is not False:
         raise QualificationError("candidate_lock_must_not_approve_production")
@@ -300,7 +304,9 @@ def _contract_checks(
         ContentType="application/json",
         Metadata={"sha256": small_hash, "owner": "replacement-control"},
     )
-    received = client.get_object(Bucket=QUALIFICATION_BUCKET, Key=small_key)["Body"].read()
+    received = client.get_object(Bucket=QUALIFICATION_BUCKET, Key=small_key)[
+        "Body"
+    ].read()
     if received != small_data:
         raise QualificationError("s3_get_content_mismatch")
 
@@ -432,7 +438,9 @@ def _concurrency_check(client: Any, run_id: str) -> dict[str, Any]:
     return {"objects": len(objects), "workers": 8, "elapsed_seconds": round(elapsed, 3)}
 
 
-def _snapshot_failure_matrix(snapshot_root: Path, temporary_root: Path) -> dict[str, Any]:
+def _snapshot_failure_matrix(
+    snapshot_root: Path, temporary_root: Path
+) -> dict[str, Any]:
     """Prove corrupt or incomplete backup inputs fail before restore writes."""
 
     manifest = json.loads((snapshot_root / "manifest.json").read_text(encoding="utf-8"))
@@ -660,7 +668,9 @@ def _disk_full_recovery(client: Any, run_id: str) -> dict[str, Any]:
             client.delete_object(Bucket=QUALIFICATION_BUCKET, Key=key)
         except Exception:
             pass
-    observed = client.get_object(Bucket=QUALIFICATION_BUCKET, Key=sentinel_key)["Body"].read()
+    observed = client.get_object(Bucket=QUALIFICATION_BUCKET, Key=sentinel_key)[
+        "Body"
+    ].read()
     if _sha256(observed) != sentinel_hash:
         raise QualificationError("disk_full_recovery_sentinel_mismatch")
     return {
@@ -673,7 +683,9 @@ def _disk_full_recovery(client: Any, run_id: str) -> dict[str, Any]:
     }
 
 
-def _inspect_security(runtime: str, container: str, secrets_to_redact: tuple[str, ...]) -> dict:
+def _inspect_security(
+    runtime: str, container: str, secrets_to_redact: tuple[str, ...]
+) -> dict:
     inspected = json.loads(
         _run(runtime, ["inspect", container], secret_values=secrets_to_redact).stdout
     )[0]
@@ -681,14 +693,14 @@ def _inspect_security(runtime: str, container: str, secrets_to_redact: tuple[str
     config = inspected.get("Config", {})
     port_bindings = host.get("PortBindings", {}) or {}
     published_ports = {
-        port: bindings
-        for port, bindings in port_bindings.items()
-        if bindings
+        port: bindings for port, bindings in port_bindings.items() if bindings
     }
     if set(published_ports) != {"8333/tcp"}:
         raise QualificationError("unexpected_container_port_publication")
     bindings = published_ports["8333/tcp"]
-    if not bindings or any(binding.get("HostIp") != "127.0.0.1" for binding in bindings):
+    if not bindings or any(
+        binding.get("HostIp") != "127.0.0.1" for binding in bindings
+    ):
         raise QualificationError("candidate_port_not_loopback_only")
     if config.get("User") != "1000:1000":
         raise QualificationError("candidate_process_user_not_pinned")
@@ -728,7 +740,9 @@ def _runtime_evidence(
     host = info.get("host", {})
     if not host.get("security", {}).get("rootless"):
         raise QualificationError("podman_runtime_not_rootless")
-    if host.get("arch") != "amd64" or not host.get("security", {}).get("seccompEnabled"):
+    if host.get("arch") != "amd64" or not host.get("security", {}).get(
+        "seccompEnabled"
+    ):
         raise QualificationError("podman_runtime_security_baseline_failed")
     return {
         "expected_distributable_version": expected_client_version,
@@ -770,7 +784,9 @@ def _image_evidence(runtime: str, candidate: dict[str, Any]) -> dict[str, Any]:
     if labels.get("org.opencontainers.image.revision") != candidate["source_revision"]:
         raise QualificationError("candidate_image_source_revision_mismatch")
     patch = candidate.get("security_patch", {})
-    if labels.get("com.datalogicengine.grpc-go.version") != patch.get("selected_version"):
+    if labels.get("com.datalogicengine.grpc-go.version") != patch.get(
+        "selected_version"
+    ):
         raise QualificationError("candidate_image_grpc_patch_label_mismatch")
     if labels.get("com.datalogicengine.security.patch") != patch.get("advisory"):
         raise QualificationError("candidate_image_security_patch_label_mismatch")
@@ -804,9 +820,7 @@ def _vulnerability_scan_evidence(
         for item in (result.get("Vulnerabilities") or [])
     ]
     blocking = [
-        item
-        for item in vulnerabilities
-        if item.get("Severity") in {"HIGH", "CRITICAL"}
+        item for item in vulnerabilities if item.get("Severity") in {"HIGH", "CRITICAL"}
     ]
     if blocking:
         raise QualificationError("candidate_high_or_critical_vulnerability_present")
@@ -923,7 +937,11 @@ def qualify(args: argparse.Namespace) -> tuple[dict[str, Any], int]:
             "architecture_change_authorized": lock["architecture_change_authorized"],
         },
     )
-    recorder.run("windows_deployment", "qualification_port_available", lambda: _assert_port_available(args.port))
+    recorder.run(
+        "windows_deployment",
+        "qualification_port_available",
+        lambda: _assert_port_available(args.port),
+    )
     recorder.run(
         "windows_deployment",
         "capacity_failure_port_available",
@@ -932,7 +950,10 @@ def qualify(args: argparse.Namespace) -> tuple[dict[str, Any], int]:
     recorder.add(
         "windows_deployment",
         "windows_host",
-        "pass" if platform.system() == "Windows" and platform.machine().lower() in {"amd64", "x86_64"} else "fail",
+        "pass"
+        if platform.system() == "Windows"
+        and platform.machine().lower() in {"amd64", "x86_64"}
+        else "fail",
         {
             "system": platform.system(),
             "release": platform.release(),
@@ -1069,14 +1090,18 @@ def qualify(args: argparse.Namespace) -> tuple[dict[str, Any], int]:
             lambda: _concurrency_check(client, run_id),
         )
 
-        with tempfile.TemporaryDirectory(prefix="dle-object-qualification-") as temporary:
+        with tempfile.TemporaryDirectory(
+            prefix="dle-object-qualification-"
+        ) as temporary:
             temporary_root = Path(temporary)
             backend = S3Backend(endpoint, app_access, app_secret)
             snapshot_root = temporary_root / "backup"
             backup_summary = recorder.run(
                 "backup_restore",
                 "portable_snapshot_export",
-                lambda: export_bucket(backend, QUALIFICATION_BUCKET, snapshot_root).to_dict(),
+                lambda: export_bucket(
+                    backend, QUALIFICATION_BUCKET, snapshot_root
+                ).to_dict(),
             )
             if backup_summary:
                 recorder.run(
@@ -1107,7 +1132,9 @@ def qualify(args: argparse.Namespace) -> tuple[dict[str, Any], int]:
                     lambda: _verify_durability(client, contract_fixture),
                 )
 
-            logs = _run(args.runtime, ["logs", container], secret_values=secret_values).stdout
+            logs = _run(
+                args.runtime, ["logs", container], secret_values=secret_values
+            ).stdout
             recorder.add(
                 "observability",
                 "health_and_redacted_logs",
@@ -1115,7 +1142,9 @@ def qualify(args: argparse.Namespace) -> tuple[dict[str, Any], int]:
                 {
                     "service_version_source": "immutable_image_and_binary_evidence",
                     "version_in_log_stream": candidate["version"] in logs,
-                    "credentials_absent": not any(value in logs for value in secret_values),
+                    "credentials_absent": not any(
+                        value in logs for value in secret_values
+                    ),
                 },
             )
 
@@ -1197,7 +1226,9 @@ def qualify(args: argparse.Namespace) -> tuple[dict[str, Any], int]:
             )
 
     except Exception as exc:
-        recorder.add("live_qualification", "candidate_execution", "fail", _safe_error(exc))
+        recorder.add(
+            "live_qualification", "candidate_execution", "fail", _safe_error(exc)
+        )
     finally:
         if not args.keep_resources:
             cleanup_failures = _cleanup(
@@ -1256,7 +1287,8 @@ def qualify(args: argparse.Namespace) -> tuple[dict[str, Any], int]:
         (
             "pass"
             if candidate.get("selection_authorized_by") == "Kevin"
-            and candidate.get("selection_status") == "selected_for_release_qualification"
+            and candidate.get("selection_status")
+            == "selected_for_release_qualification"
             else "fail"
         ),
         {

@@ -53,10 +53,14 @@ class KA117KnowledgeIntegrityValidator(KnowledgeAlgorithm):
         edges = input_data.snapshot.get("edges", [])
         nodes = nodes if isinstance(nodes, list) else []
         edges = edges if isinstance(edges, list) else []
-        node_ids = [str(node.get("id")) for node in nodes if isinstance(node, dict) and node.get("id") is not None]
+        node_ids = [
+            str(node.get("id"))
+            for node in nodes
+            if isinstance(node, dict) and node.get("id") is not None
+        ]
         issues: list[dict[str, Any]] = []
         if len(node_ids) != len(set(node_ids)):
-                issues.append({"type": "DUPLICATE_NODE_ID"})
+            issues.append({"type": "DUPLICATE_NODE_ID"})
         known = set(node_ids)
         for index, edge in enumerate(edges):
             if not isinstance(edge, dict):
@@ -69,11 +73,18 @@ class KA117KnowledgeIntegrityValidator(KnowledgeAlgorithm):
             )
             if missing:
                 issues.append(
-                    {"type": "DANGLING_EDGE", "edge_index": index, "missing_node_ids": missing}
+                    {
+                        "type": "DANGLING_EDGE",
+                        "edge_index": index,
+                        "missing_node_ids": missing,
+                    }
                 )
         minimum_confidence = float(self.config.get("min_node_confidence", 0.3))
         for node in nodes:
-            if isinstance(node, dict) and float(node.get("confidence", 1.0)) < minimum_confidence:
+            if (
+                isinstance(node, dict)
+                and float(node.get("confidence", 1.0)) < minimum_confidence
+            ):
                 issues.append(
                     {"type": "LOW_CONFIDENCE_NODE", "node_id": str(node.get("id"))}
                 )

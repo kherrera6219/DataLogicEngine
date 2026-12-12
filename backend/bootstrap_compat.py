@@ -30,6 +30,7 @@ def apply_runtime_compatibility_patches() -> None:
         return
 
     if not hasattr(graphql, "get_default_backend"):
+
         def get_default_backend():
             return None
 

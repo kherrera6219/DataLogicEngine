@@ -81,9 +81,7 @@ def test_every_collection_entry_point_disables_server_embedding_functions():
                     "float_list": {
                         "vector_index": {
                             "config": {
-                                "embedding_function": {
-                                    "name": "sentence_transformer"
-                                }
+                                "embedding_function": {"name": "sentence_transformer"}
                             }
                         }
                     }
@@ -143,7 +141,9 @@ def test_storage_and_qualification_code_cannot_bypass_safe_collection_helpers():
     for path in files:
         source = path.read_text(encoding="utf-8")
         for token in forbidden:
-            assert token not in source, f"unsafe Chroma collection access in {path}: {token}"
+            assert token not in source, (
+                f"unsafe Chroma collection access in {path}: {token}"
+            )
 
 
 def test_vulnerable_chromadb_python_sdk_is_absent_from_release_authority():

@@ -62,7 +62,9 @@ class KA086TuningInput(BaseModel):
         combinations = 1
         for name, candidates in value.items():
             if not str(name).strip() or len(str(name)) > 200:
-                raise ValueError("parameter names must contain 1 through 200 characters")
+                raise ValueError(
+                    "parameter names must contain 1 through 200 characters"
+                )
             if not isinstance(candidates, list) or not candidates:
                 raise ValueError("each parameter must declare at least one candidate")
             combinations *= len(candidates)
@@ -93,9 +95,7 @@ class KA086HyperparameterTuning(KnowledgeAlgorithm):
         candidates = self._candidate_grid(input_data.parameter_space)[
             : input_data.max_trials
         ]
-        candidate_keys = {
-            self._params_key(params): params for params in candidates
-        }
+        candidate_keys = {self._params_key(params): params for params in candidates}
         observations: dict[str, KA086Observation] = {}
         ignored_observations = 0
         for observation in input_data.observations:
@@ -122,9 +122,7 @@ class KA086HyperparameterTuning(KnowledgeAlgorithm):
             )
         )
         unmeasured_candidates = [
-            params
-            for key, params in candidate_keys.items()
-            if key not in observations
+            params for key, params in candidate_keys.items() if key not in observations
         ]
         best = measured_trials[0] if measured_trials else None
         proposal_payload = {

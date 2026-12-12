@@ -26,16 +26,16 @@ from backend.llm_gateway.model_defaults import (
 
 def setup_default_providers():
     """Create default provider configurations based on environment variables."""
-    
+
     providers_created = []
-    
+
     with app.app_context():
         # Check for existing providers
         existing = LLMProvider.query.count()
         if existing > 0:
             print(f"Found {existing} existing providers. Skipping setup.")
             return
-        
+
         # OpenAI (default if OPENAI_API_KEY is set)
         if os.environ.get("OPENAI_API_KEY"):
             provider = LLMProvider(
@@ -52,9 +52,11 @@ def setup_default_providers():
             provider.set_api_key(os.environ["OPENAI_API_KEY"])
             db.session.add(provider)
             providers_created.append("OpenAI")
-        
+
         # Google Gemini
-        google_key = os.environ.get("GOOGLE_API_KEY") or os.environ.get("GEMINI_API_KEY")
+        google_key = os.environ.get("GOOGLE_API_KEY") or os.environ.get(
+            "GEMINI_API_KEY"
+        )
         if google_key:
             provider = LLMProvider(
                 name="Google Gemini",
@@ -70,10 +72,12 @@ def setup_default_providers():
             provider.set_api_key(google_key)
             db.session.add(provider)
             providers_created.append("Google Gemini")
-        
+
         if providers_created:
             db.session.commit()
-            print(f"Created {len(providers_created)} providers: {', '.join(providers_created)}")
+            print(
+                f"Created {len(providers_created)} providers: {', '.join(providers_created)}"
+            )
         else:
             print("No API keys found in environment. Set one of:")
             print("  - OPENAI_API_KEY")
@@ -89,17 +93,17 @@ def create_test_api_key():
         if existing:
             print(f"Development key already exists: {existing.key_prefix}...")
             return
-        
+
         # Generate new key
         full_key, prefix, key_hash = ExternalAPIKey.generate_key()
-        
+
         # Need a user - single-mode has one owner; use the first user.
         user = User.query.first()
-        
+
         if not user:
             print("No users found. Create a user first.")
             return
-        
+
         api_key = ExternalAPIKey(
             name="Development Key",
             key_prefix=prefix,
@@ -110,7 +114,7 @@ def create_test_api_key():
         )
         db.session.add(api_key)
         db.session.commit()
-        
+
         print("\n" + "=" * 60)
         print("DEVELOPMENT API KEY CREATED")
         print("=" * 60)
@@ -122,19 +126,23 @@ def create_test_api_key():
 
 if __name__ == "__main__":
     import argparse
-    
+
     parser = argparse.ArgumentParser(description="LLM Gateway Setup")
-    parser.add_argument("--providers", action="store_true", help="Set up default providers from env")
-    parser.add_argument("--api-key", action="store_true", help="Create development API key")
+    parser.add_argument(
+        "--providers", action="store_true", help="Set up default providers from env"
+    )
+    parser.add_argument(
+        "--api-key", action="store_true", help="Create development API key"
+    )
     parser.add_argument("--all", action="store_true", help="Run all setup steps")
-    
+
     args = parser.parse_args()
-    
+
     if args.all or args.providers:
         setup_default_providers()
-    
+
     if args.all or args.api_key:
         create_test_api_key()
-    
+
     if not any([args.all, args.providers, args.api_key]):
         parser.print_help()

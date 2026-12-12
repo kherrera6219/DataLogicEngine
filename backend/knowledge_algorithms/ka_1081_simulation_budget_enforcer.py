@@ -120,9 +120,7 @@ class KA1081SimulationBudgetEnforcer(KnowledgeAlgorithm):
             "execution_started": False,
             "deterministic": True,
             "estimate_source": (
-                "KA-1080_dependency"
-                if dependency_estimate
-                else "direct_input"
+                "KA-1080_dependency" if dependency_estimate else "direct_input"
             ),
             "limitations": (
                 "Admission relies on supplied estimates. The simulation "

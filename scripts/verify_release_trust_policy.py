@@ -51,11 +51,17 @@ def inspect_policy(
     if policy.get("schema_version") == SCHEMA_VERSION:
         findings.append(TrustFinding("OK", "policy", "Release trust schema is valid."))
     else:
-        findings.append(TrustFinding("ERROR", "policy", "Release trust schema is invalid."))
+        findings.append(
+            TrustFinding("ERROR", "policy", "Release trust schema is invalid.")
+        )
 
     signing = policy.get("signing") if isinstance(policy.get("signing"), dict) else {}
     subjects = signing.get("expected_publisher_subjects")
-    signing_ready = signing.get("production_authorized") is True and isinstance(subjects, list) and bool(subjects)
+    signing_ready = (
+        signing.get("production_authorized") is True
+        and isinstance(subjects, list)
+        and bool(subjects)
+    )
     findings.append(
         TrustFinding(
             "OK" if signing_ready else ("ERROR" if require_signing else "BLOCKED"),
@@ -73,14 +79,20 @@ def inspect_policy(
     ):
         if signing.get(field) is not True:
             findings.append(
-                TrustFinding("ERROR", "signing", f"Required signing control is disabled: {field}.")
+                TrustFinding(
+                    "ERROR",
+                    "signing",
+                    f"Required signing control is disabled: {field}.",
+                )
             )
 
     updates = policy.get("updates") if isinstance(policy.get("updates"), dict) else {}
     open_update_gates = [gate for gate in UPDATE_GATES if updates.get(gate) is not True]
     findings.append(
         TrustFinding(
-            "OK" if not open_update_gates else ("ERROR" if require_updates else "BLOCKED"),
+            "OK"
+            if not open_update_gates
+            else ("ERROR" if require_updates else "BLOCKED"),
             "updates",
             "All signed-update qualification gates are approved."
             if not open_update_gates
@@ -89,17 +101,22 @@ def inspect_policy(
     )
 
     distribution = (
-        policy.get("distribution") if isinstance(policy.get("distribution"), dict) else {}
+        policy.get("distribution")
+        if isinstance(policy.get("distribution"), dict)
+        else {}
     )
     distribution_ready = (
         distribution.get("authority_approved") is True
         and isinstance(distribution.get("regions"), list)
         and bool(distribution.get("regions"))
-        and distribution.get("artifact") not in {None, "", "pending_owner_and_legal_selection"}
+        and distribution.get("artifact")
+        not in {None, "", "pending_owner_and_legal_selection"}
     )
     findings.append(
         TrustFinding(
-            "OK" if distribution_ready else ("ERROR" if require_distribution else "BLOCKED"),
+            "OK"
+            if distribution_ready
+            else ("ERROR" if require_distribution else "BLOCKED"),
             "distribution",
             "Distribution artifact, regions, and authority are approved."
             if distribution_ready
@@ -118,7 +135,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--report",
         type=Path,
-        default=Path("reports/production-readiness/2026/phase-14/release-trust-policy.json"),
+        default=Path(
+            "reports/production-readiness/2026/phase-14/release-trust-policy.json"
+        ),
     )
     args = parser.parse_args(argv)
 

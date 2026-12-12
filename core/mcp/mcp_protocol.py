@@ -13,6 +13,7 @@ import json
 
 class MCPMessageType(Enum):
     """MCP message types"""
+
     REQUEST = "request"
     RESPONSE = "response"
     NOTIFICATION = "notification"
@@ -21,6 +22,7 @@ class MCPMessageType(Enum):
 
 class MCPMethod(Enum):
     """Standard MCP methods"""
+
     # Initialization
     INITIALIZE = "initialize"
     INITIALIZED = "initialized"
@@ -59,6 +61,7 @@ class MCPMethod(Enum):
 @dataclass
 class MCPCapabilities:
     """MCP server/client capabilities"""
+
     resources: bool = False
     tools: bool = False
     prompts: bool = False
@@ -69,6 +72,7 @@ class MCPCapabilities:
 @dataclass
 class MCPServerInfo:
     """MCP server information"""
+
     name: str
     version: str
     protocol_version: str = "2025-11-25"
@@ -78,6 +82,7 @@ class MCPServerInfo:
 @dataclass
 class MCPClientInfo:
     """MCP client information"""
+
     name: str
     version: str
     protocol_version: str = "2025-11-25"
@@ -86,6 +91,7 @@ class MCPClientInfo:
 @dataclass
 class MCPResource:
     """MCP resource definition"""
+
     uri: str
     name: str
     description: Optional[str] = None
@@ -96,6 +102,7 @@ class MCPResource:
 @dataclass
 class MCPTool:
     """MCP tool definition"""
+
     name: str
     description: str
     input_schema: Dict[str, Any]
@@ -105,6 +112,7 @@ class MCPTool:
 @dataclass
 class MCPPrompt:
     """MCP prompt template"""
+
     name: str
     description: str
     arguments: List[Dict[str, Any]] = field(default_factory=list)
@@ -114,6 +122,7 @@ class MCPPrompt:
 @dataclass
 class MCPMessage:
     """Base MCP message"""
+
     jsonrpc: str = "2.0"
     id: Optional[str] = None
     method: Optional[str] = None
@@ -141,7 +150,7 @@ class MCPMessage:
         return json.dumps(self.to_dict())
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> 'MCPMessage':
+    def from_dict(cls, data: Dict[str, Any]) -> "MCPMessage":
         """Create message from dictionary"""
         return cls(
             jsonrpc=data.get("jsonrpc", "2.0"),
@@ -149,17 +158,18 @@ class MCPMessage:
             method=data.get("method"),
             params=data.get("params"),
             result=data.get("result"),
-            error=data.get("error")
+            error=data.get("error"),
         )
 
     @classmethod
-    def from_json(cls, json_str: str) -> 'MCPMessage':
+    def from_json(cls, json_str: str) -> "MCPMessage":
         """Create message from JSON string"""
         return cls.from_dict(json.loads(json_str))
 
 
 class MCPError(Exception):
     """Base MCP error"""
+
     def __init__(self, code: int, message: str, data: Any = None):
         self.code = code
         self.message = message
@@ -176,6 +186,7 @@ class MCPError(Exception):
 
 class MCPErrorCode:
     """Standard JSON-RPC error codes"""
+
     PARSE_ERROR = -32700
     INVALID_REQUEST = -32600
     METHOD_NOT_FOUND = -32601
@@ -203,32 +214,16 @@ class MCPRequestHandler:
         """Handle an incoming MCP request"""
         if message.method not in self.handlers:
             error = MCPError(
-                MCPErrorCode.METHOD_NOT_FOUND,
-                f"Method not found: {message.method}"
+                MCPErrorCode.METHOD_NOT_FOUND, f"Method not found: {message.method}"
             )
-            return MCPMessage(
-                id=message.id,
-                error=error.to_dict()
-            )
+            return MCPMessage(id=message.id, error=error.to_dict())
 
         try:
             handler = self.handlers[message.method]
             result = await handler(message.params or {})
-            return MCPMessage(
-                id=message.id,
-                result=result
-            )
+            return MCPMessage(id=message.id, result=result)
         except MCPError as e:
-            return MCPMessage(
-                id=message.id,
-                error=e.to_dict()
-            )
+            return MCPMessage(id=message.id, error=e.to_dict())
         except Exception:
-            error = MCPError(
-                MCPErrorCode.INTERNAL_ERROR,
-                "Internal MCP error"
-            )
-            return MCPMessage(
-                id=message.id,
-                error=error.to_dict()
-            )
+            error = MCPError(MCPErrorCode.INTERNAL_ERROR, "Internal MCP error")
+            return MCPMessage(id=message.id, error=error.to_dict())

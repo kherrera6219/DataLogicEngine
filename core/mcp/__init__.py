@@ -10,4 +10,4 @@ from .mcp_server import MCPServer
 from .mcp_client import MCPClient
 from .mcp_manager import MCPManager
 
-__all__ = ['MCPServer', 'MCPClient', 'MCPManager']
+__all__ = ["MCPServer", "MCPClient", "MCPManager"]

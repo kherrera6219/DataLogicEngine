@@ -203,7 +203,10 @@ def test_export_from_capture_reapplies_gates(tmp_path: Path):
 
 
 def test_build_row_rejects_incomplete_release_evidence():
-    assert is_release_authorized_for_capture(_released_trace(release_authorized=False)) is False
+    assert (
+        is_release_authorized_for_capture(_released_trace(release_authorized=False))
+        is False
+    )
     assert build_capture_row(_released_trace(released_answer="")) is None
 
 

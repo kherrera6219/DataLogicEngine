@@ -141,9 +141,7 @@ class KAManifest(BaseModel):
             name_key = _semantic_key(definition.name)
             prior_name = normalized_names.setdefault(name_key, key)
             if prior_name != key:
-                raise ValueError(
-                    f"duplicate canonical name for {prior_name} and {key}"
-                )
+                raise ValueError(f"duplicate canonical name for {prior_name} and {key}")
             if definition.purpose:
                 purpose_key = _semantic_key(definition.purpose)
                 prior_purpose = normalized_purposes.setdefault(purpose_key, key)
@@ -169,13 +167,11 @@ class KAManifest(BaseModel):
             if not definition.integration.primary_owner:
                 raise ValueError(f"{key}: primary integration owner is missing")
             if definition.integration.effect_port and (
-                definition.contract.effect_class
-                != "effect_oriented_review_required"
+                definition.contract.effect_class != "effect_oriented_review_required"
             ):
                 raise ValueError(f"{key}: pure/advisory KA declares an effect port")
             if (
-                definition.contract.effect_class
-                == "effect_oriented_review_required"
+                definition.contract.effect_class == "effect_oriented_review_required"
                 and not definition.integration.effect_port
             ):
                 raise ValueError(f"{key}: effect-oriented KA lacks an effect port")
@@ -210,9 +206,7 @@ class KAManifest(BaseModel):
             if canonical_id in visiting:
                 cycle_start = path.index(canonical_id)
                 cycle = path[cycle_start:] + [canonical_id]
-                raise ValueError(
-                    "dependency cycle detected: " + " -> ".join(cycle)
-                )
+                raise ValueError("dependency cycle detected: " + " -> ".join(cycle))
             if canonical_id in visited:
                 return
             visiting.add(canonical_id)
@@ -235,9 +229,7 @@ class KAManifest(BaseModel):
             return self.alias_index[normalized]
         raise KeyError(value)
 
-    def get(
-        self, value: str, *, allow_scoped_alias: bool = False
-    ) -> KADefinition:
+    def get(self, value: str, *, allow_scoped_alias: bool = False) -> KADefinition:
         return self.entries[
             self.resolve_id(value, allow_scoped_alias=allow_scoped_alias)
         ]

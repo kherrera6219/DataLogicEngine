@@ -36,7 +36,9 @@ class Forwarder:
         return self._result({"status": "approved", "proposal_id": proposal_id})
 
     def reject_improvement_proposal(self, proposal_id, reason):
-        return self._result({"status": "rejected", "proposal_id": proposal_id, "reason": reason})
+        return self._result(
+            {"status": "rejected", "proposal_id": proposal_id, "reason": reason}
+        )
 
     def get_memory_entries(self, session_id):
         return self._result([{"session_id": session_id}])
@@ -101,12 +103,30 @@ def test_orchestrator_forwarding_success_contracts():
 def test_orchestrator_unavailable_component_and_not_found_contracts():
     orchestrator = AppOrchestrator()
     orchestrator.location_context_engine = None
-    assert orchestrator.get_location_context("LOC")["message"] == "Location Context Engine not available"
-    assert orchestrator.get_session_info("missing")["message"] == "Session not found: missing"
-    assert orchestrator.search_knowledge_graph("query")["message"] == "Graph Manager not available"
-    assert orchestrator.get_improvement_proposals()["message"] == "SEKRE Engine not available"
-    assert orchestrator.approve_improvement("one")["message"] == "SEKRE Engine not available"
-    assert orchestrator.reject_improvement("one")["message"] == "SEKRE Engine not available"
+    assert (
+        orchestrator.get_location_context("LOC")["message"]
+        == "Location Context Engine not available"
+    )
+    assert (
+        orchestrator.get_session_info("missing")["message"]
+        == "Session not found: missing"
+    )
+    assert (
+        orchestrator.search_knowledge_graph("query")["message"]
+        == "Graph Manager not available"
+    )
+    assert (
+        orchestrator.get_improvement_proposals()["message"]
+        == "SEKRE Engine not available"
+    )
+    assert (
+        orchestrator.approve_improvement("one")["message"]
+        == "SEKRE Engine not available"
+    )
+    assert (
+        orchestrator.reject_improvement("one")["message"]
+        == "SEKRE Engine not available"
+    )
     assert orchestrator.get_system_health()["status"] == "critical"
 
     orchestrator.location_context_engine = Forwarder()
@@ -114,7 +134,10 @@ def test_orchestrator_unavailable_component_and_not_found_contracts():
         "status": "success",
         "locations": [{"resolved": False}],
     }
-    assert "No location UID" in orchestrator.get_location_context(query_text="unknown")["message"]
+    assert (
+        "No location UID"
+        in orchestrator.get_location_context(query_text="unknown")["message"]
+    )
 
 
 def test_orchestrator_forwarding_exceptions_return_errors():
@@ -138,7 +161,9 @@ def test_orchestrator_forwarding_exceptions_return_errors():
 
 
 def test_orchestrator_database_disconnected_and_session_without_memory():
-    orchestrator = AppOrchestrator(db_manager=Database(session={"id": "session"}, connection=False))
+    orchestrator = AppOrchestrator(
+        db_manager=Database(session={"id": "session"}, connection=False)
+    )
     session = orchestrator.get_session_info("session")
     assert session["memory_entries_count"] == 0
     orchestrator.simulation_engine = Forwarder()

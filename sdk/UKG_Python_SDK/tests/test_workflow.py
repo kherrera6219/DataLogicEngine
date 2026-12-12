@@ -1,6 +1,6 @@
-
 from ukg_sdk.workflow import WorkflowRunner, ComplexityTier, WorkflowResult
 from ukg_sdk.truth_engine.core import TruthEngine
+
 
 class TestWorkflowRunner:
     def test_load_default(self):
@@ -15,30 +15,28 @@ class TestWorkflowRunner:
         workflow = {
             "tiers": {
                 "TRIVIAL": {"pipeline": ["KA-001"]},
-                "HARD": {"pipeline": ["KA-001", "KA-002"]}
+                "HARD": {"pipeline": ["KA-001", "KA-002"]},
             }
         }
         runner = WorkflowRunner(workflow=workflow)
-        
+
         tier = runner.choose_tier(complexity_score=0.1)
         assert tier == ComplexityTier.trivial
-        
+
         tier = runner.choose_tier(complexity_score=0.9)
         assert tier == ComplexityTier.extreme
 
     def test_run_local_stub(self):
-        workflow = {
-            "tiers": {
-                "TRIVIAL": {"pipeline": ["KA-001"]}
-            }
-        }
+        workflow = {"tiers": {"TRIVIAL": {"pipeline": ["KA-001"]}}}
         runner = WorkflowRunner(workflow=workflow, truth_engine=TruthEngine())
-        
+
         result = runner.run_local_stub(query="test", tier=ComplexityTier.trivial)
         assert isinstance(result, WorkflowResult)
         assert result.tier == "TRIVIAL"
         assert result.answer["recommended_pipeline"] == ["KA-001"]
-        assert result.artifacts["truth_engine"]["execution_owner"] == "installed_backend"
+        assert (
+            result.artifacts["truth_engine"]["execution_owner"] == "installed_backend"
+        )
 
     def test_run_local_stub_supports_default_tier_system_schema(self):
         workflow = {

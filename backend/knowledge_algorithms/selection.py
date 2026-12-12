@@ -225,9 +225,7 @@ class ManifestKASelector:
     def __init__(self, manifest: KAManifest | None = None):
         self.manifest = manifest or load_manifest()
 
-    def plan(
-        self, request: KASelectionRequest | dict[str, Any]
-    ) -> KASelectionPlan:
+    def plan(self, request: KASelectionRequest | dict[str, Any]) -> KASelectionPlan:
         if not isinstance(request, KASelectionRequest):
             request = KASelectionRequest.model_validate(request)
 
@@ -290,9 +288,7 @@ class ManifestKASelector:
                     or definition.integration.required_or_optional
                     == "required_when_stage_applicable"
                 )
-                role = (
-                    KAPlanRole.REQUIRED if required else KAPlanRole.OPTIONAL
-                )
+                role = KAPlanRole.REQUIRED if required else KAPlanRole.OPTIONAL
                 disposition = KAPlanDisposition.SELECTED
                 reason = candidate_reasons[canonical_id]
             elif canonical_id in dependency_ids:
@@ -300,12 +296,8 @@ class ManifestKASelector:
                 required = True
                 disposition = KAPlanDisposition.SELECTED
                 reason = "transitive_manifest_dependency"
-                events.append(
-                    _event(KATraceState.CANDIDATE, reason)
-                )
-                events.append(
-                    _event(KATraceState.DEPENDENCY, reason)
-                )
+                events.append(_event(KATraceState.CANDIDATE, reason))
+                events.append(_event(KATraceState.DEPENDENCY, reason))
 
             if canonical_id in selected_scope:
                 disposition, reason = self._admit(
@@ -323,9 +315,7 @@ class ManifestKASelector:
                         {
                             KAPlanDisposition.SELECTED: KATraceState.SELECTED,
                             KAPlanDisposition.DENIED: KATraceState.BLOCKED,
-                            KAPlanDisposition.UNAVAILABLE: (
-                                KATraceState.UNAVAILABLE
-                            ),
+                            KAPlanDisposition.UNAVAILABLE: (KATraceState.UNAVAILABLE),
                             KAPlanDisposition.SKIPPED: KATraceState.SKIPPED,
                             KAPlanDisposition.BLOCKED: KATraceState.BLOCKED,
                         }[disposition],
@@ -347,9 +337,7 @@ class ManifestKASelector:
                 dependency_result_contract=(
                     definition.contract.dependency_result_contract
                 ),
-                dependency_input_field=(
-                    definition.contract.dependency_input_field
-                ),
+                dependency_input_field=(definition.contract.dependency_input_field),
                 effect_class=definition.contract.effect_class,
                 effect_port=definition.integration.effect_port,
                 estimated_ms=definition.contract.performance_budget_ms,
@@ -388,8 +376,7 @@ class ManifestKASelector:
         )
         if required_blocked:
             errors.append(
-                "required algorithms not admitted: "
-                + ", ".join(required_blocked)
+                "required algorithms not admitted: " + ", ".join(required_blocked)
             )
 
         if errors:
@@ -463,17 +450,13 @@ class ManifestKASelector:
             request.owners
         ):
             reasons.append("primary_owner")
-        if request.stages and definition.integration.stage in set(
-            request.stages
-        ):
+        if request.stages and definition.integration.stage in set(request.stages):
             reasons.append("integration_stage")
         if request.categories and set(request.categories) & set(
             definition.contract.categories
         ):
             reasons.append("category")
-        if request.layers and set(request.layers) & set(
-            definition.contract.layers
-        ):
+        if request.layers and set(request.layers) & set(definition.contract.layers):
             reasons.append("layer")
         if request.personas and set(request.personas) & set(
             definition.contract.personas
@@ -516,11 +499,7 @@ class ManifestKASelector:
             if canonical_id in closure:
                 continue
             closure.add(canonical_id)
-            pending.extend(
-                self.manifest.entries[
-                    canonical_id
-                ].contract.dependencies
-            )
+            pending.extend(self.manifest.entries[canonical_id].contract.dependencies)
         return closure
 
     @staticmethod
@@ -553,9 +532,7 @@ class ManifestKASelector:
             return KAPlanDisposition.DENIED, "policy_denied"
         if allowed is not None and canonical_id not in allowed:
             return KAPlanDisposition.DENIED, "not_in_policy_allow_list"
-        denied_stages = set(
-            request.context.policy_decisions.get("denied_stages", [])
-        )
+        denied_stages = set(request.context.policy_decisions.get("denied_stages", []))
         if definition.integration.stage in denied_stages:
             return KAPlanDisposition.DENIED, "stage_denied_by_policy"
         if request.mode == KAExecutionMode.PRODUCTION:
@@ -565,8 +542,7 @@ class ManifestKASelector:
                     "not_production_qualified",
                 )
             if (
-                definition.contract.effect_class
-                == "effect_oriented_review_required"
+                definition.contract.effect_class == "effect_oriented_review_required"
                 and definition.integration.effect_port
                 not in self._live_capabilities(request)
             ):
@@ -599,11 +575,9 @@ class ManifestKASelector:
                     dependency
                     for dependency in entry.dependencies
                     if not (
-                        entries[dependency].disposition
-                        == KAPlanDisposition.SELECTED
+                        entries[dependency].disposition == KAPlanDisposition.SELECTED
                         or (
-                            entries[dependency].reason
-                            == "satisfied_by_prior_result"
+                            entries[dependency].reason == "satisfied_by_prior_result"
                             and prior_results.get(dependency) is not None
                             and prior_results[dependency].success
                         )
@@ -611,17 +585,11 @@ class ManifestKASelector:
                 ]
                 if unavailable:
                     entry.disposition = KAPlanDisposition.BLOCKED
-                    entry.reason = (
-                        "dependency_not_admitted:" + ",".join(unavailable)
-                    )
-                    entry.events.append(
-                        _event(KATraceState.BLOCKED, entry.reason)
-                    )
+                    entry.reason = "dependency_not_admitted:" + ",".join(unavailable)
+                    entry.events.append(_event(KATraceState.BLOCKED, entry.reason))
                     changed = True
 
-    def _execution_order(
-        self, nodes: set[str]
-    ) -> tuple[list[list[str]], list[str]]:
+    def _execution_order(self, nodes: set[str]) -> tuple[list[list[str]], list[str]]:
         remaining = set(nodes)
         completed: set[str] = set()
         order: list[list[str]] = []
@@ -630,19 +598,12 @@ class ManifestKASelector:
                 node
                 for node in remaining
                 if not (
-                    set(
-                        self.manifest.entries[
-                            node
-                        ].contract.dependencies
-                    )
-                    & remaining
+                    set(self.manifest.entries[node].contract.dependencies) & remaining
                 )
             )
             if not ready:
                 cycle = self._find_cycle(remaining)
-                return [], [
-                    "dependency cycle detected: " + " -> ".join(cycle)
-                ]
+                return [], ["dependency cycle detected: " + " -> ".join(cycle)]
             order.append(ready)
             remaining.difference_update(ready)
             completed.update(ready)
@@ -661,9 +622,7 @@ class ManifestKASelector:
                 return None
             visiting.add(node)
             path.append(node)
-            for dependency in self.manifest.entries[
-                node
-            ].contract.dependencies:
+            for dependency in self.manifest.entries[node].contract.dependencies:
                 if dependency in nodes:
                     cycle = visit(dependency)
                     if cycle:
@@ -702,14 +661,12 @@ class ManifestKASelector:
                 f"{len(graph_nodes)}>{budget.max_selected_algorithms}"
             )
         effect_count = sum(
-            entries[canonical_id].effect_class
-            == "effect_oriented_review_required"
+            entries[canonical_id].effect_class == "effect_oriented_review_required"
             for canonical_id in graph_nodes
         )
         if effect_count > budget.max_effects:
             errors.append(
-                "effect proposal budget exceeded: "
-                f"{effect_count}>{budget.max_effects}"
+                f"effect proposal budget exceeded: {effect_count}>{budget.max_effects}"
             )
         for canonical_id in sorted(graph_nodes):
             fan_out = len(entries[canonical_id].dependencies)
@@ -724,9 +681,7 @@ class ManifestKASelector:
                 f"{len(execution_order) - 1}>"
                 f"{budget.max_recursion_depth}"
             )
-        critical_path = self._critical_path_ms(
-            graph_nodes, execution_order
-        )
+        critical_path = self._critical_path_ms(graph_nodes, execution_order)
         if critical_path > budget.deadline_ms:
             errors.append(
                 "critical path deadline budget exceeded: "
@@ -759,11 +714,7 @@ class ManifestKASelector:
         for layer in execution_order:
             for canonical_id in layer:
                 dependencies = (
-                    set(
-                        self.manifest.entries[
-                            canonical_id
-                        ].contract.dependencies
-                    )
+                    set(self.manifest.entries[canonical_id].contract.dependencies)
                     & nodes
                 )
                 cost[canonical_id] = self.manifest.entries[
@@ -808,13 +759,10 @@ class KAPlanExecutor:
             request = KASelectionRequest.model_validate(request)
         if not plan.valid:
             raise KAPlanValidationError(
-                "; ".join(plan.validation_errors)
-                or "selection plan is invalid"
+                "; ".join(plan.validation_errors) or "selection plan is invalid"
             )
         if plan.request_id != request.context.request_id:
-            raise KAPlanValidationError(
-                "plan and execution request identities differ"
-            )
+            raise KAPlanValidationError("plan and execution request identities differ")
 
         started_at = datetime.now(UTC)
         started = time.perf_counter()
@@ -862,14 +810,9 @@ class KAPlanExecutor:
         required_failure: str | None = None
         any_optional_failure = False
         try:
-            async with asyncio.timeout(
-                request.context.budget.deadline_ms / 1000
-            ):
+            async with asyncio.timeout(request.context.budget.deadline_ms / 1000):
                 for layer in plan.execution_order:
-                    if (
-                        cancellation_check is not None
-                        and cancellation_check()
-                    ):
+                    if cancellation_check is not None and cancellation_check():
                         for canonical_id in plan.selected_ids:
                             if canonical_id not in results:
                                 traces[canonical_id].events.append(
@@ -913,26 +856,22 @@ class KAPlanExecutor:
                         != "effect_oriented_review_required"
                     ]
                     effects = sorted(set(executable) - set(pure))
-                    batch_required_failure, batch_optional_failure = (
-                        await self._execute_pure_batch(
-                            canonical_ids=pure,
-                            plan=plan,
-                            request=request,
-                            results=results,
-                            traces=traces,
-                            deadline_at=deadline_at,
-                        )
+                    (
+                        batch_required_failure,
+                        batch_optional_failure,
+                    ) = await self._execute_pure_batch(
+                        canonical_ids=pure,
+                        plan=plan,
+                        request=request,
+                        results=results,
+                        traces=traces,
+                        deadline_at=deadline_at,
                     )
-                    required_failure = (
-                        required_failure or batch_required_failure
-                    )
+                    required_failure = required_failure or batch_required_failure
                     any_optional_failure = (
                         any_optional_failure or batch_optional_failure
                     )
-                    if (
-                        cancellation_check is not None
-                        and cancellation_check()
-                    ):
+                    if cancellation_check is not None and cancellation_check():
                         for canonical_id in plan.selected_ids:
                             if canonical_id not in results:
                                 traces[canonical_id].events.append(
@@ -1039,9 +978,7 @@ class KAPlanExecutor:
     ) -> tuple[str | None, bool]:
         if not canonical_ids:
             return None, False
-        semaphore = asyncio.Semaphore(
-            request.context.budget.max_parallelism
-        )
+        semaphore = asyncio.Semaphore(request.context.budget.max_parallelism)
         required_failure: str | None = None
 
         async def worker(canonical_id: str) -> None:
@@ -1054,10 +991,7 @@ class KAPlanExecutor:
                     traces=traces,
                     deadline_at=deadline_at,
                 )
-                if (
-                    not result.success
-                    and plan.entries[canonical_id].required
-                ):
+                if not result.success and plan.entries[canonical_id].required:
                     raise _RequiredNodeFailure(canonical_id)
 
         try:
@@ -1092,9 +1026,7 @@ class KAPlanExecutor:
         entry = plan.entries[canonical_id]
         trace = traces[canonical_id]
         trace.events.append(_event(KATraceState.ADMITTED, entry.reason))
-        trace.events.append(
-            _event(KATraceState.EXECUTING, "controller_dispatch")
-        )
+        trace.events.append(_event(KATraceState.EXECUTING, "controller_dispatch"))
         payload = dict(request.shared_input)
         payload.update(request.ka_inputs.get(canonical_id, {}))
         if entry.dependencies and self._implementation_accepts_field(
@@ -1147,9 +1079,7 @@ class KAPlanExecutor:
             )
             raise
 
-        output_bytes = len(
-            json.dumps(result.output, default=str).encode("utf-8")
-        )
+        output_bytes = len(json.dumps(result.output, default=str).encode("utf-8"))
         if result.success and output_bytes > request.context.budget.max_output_bytes:
             result = self._invalid_output_result(
                 result=result,
@@ -1174,18 +1104,13 @@ class KAPlanExecutor:
                     "canonical_result_committed"
                     if result.success
                     else (
-                        result.error.code.value
-                        if result.error
-                        else "execution_failed"
+                        result.error.code.value if result.error else "execution_failed"
                     )
                 ),
                 result_trace_id=result.trace_id,
             )
         )
-        if (
-            result.success
-            and entry.effect_class == "effect_oriented_review_required"
-        ):
+        if result.success and entry.effect_class == "effect_oriented_review_required":
             trace.events.append(
                 KATraceEvent(
                     state=KATraceState.EFFECT_PROPOSED,
@@ -1203,14 +1128,10 @@ class KAPlanExecutor:
         """Confirm a schema or mapping callable accepts the dependency field."""
         manifest = getattr(self.controller, "manifest", None)
         definition = (
-            manifest.entries.get(canonical_id)
-            if manifest is not None
-            else None
+            manifest.entries.get(canonical_id) if manifest is not None else None
         )
         entrypoint = (
-            definition.implementation.entrypoint
-            if definition is not None
-            else None
+            definition.implementation.entrypoint if definition is not None else None
         )
         if entrypoint is None:
             return False

@@ -49,8 +49,13 @@ def test_fresh_stores_bootstrap_without_claiming_a_backup(tmp_path):
 
     assert result["status"] == "ready"
     assert backup_calls == []
-    assert all(adapter.actions == [("bootstrap", f"{name}.v1")] for name, adapter in adapters.items())
-    persisted = json.loads((tmp_path / "migration-ledger.json").read_text(encoding="utf-8"))
+    assert all(
+        adapter.actions == [("bootstrap", f"{name}.v1")]
+        for name, adapter in adapters.items()
+    )
+    persisted = json.loads(
+        (tmp_path / "migration-ledger.json").read_text(encoding="utf-8")
+    )
     assert persisted["status"] == "ready"
     assert "password" not in json.dumps(persisted).lower()
 
@@ -132,9 +137,7 @@ def test_backup_required_path_must_also_be_supported(tmp_path):
             adapters={"postgresql": FakeAdapter()},
             target_versions={"postgresql": "postgresql.v2"},
             supported_paths=set(),
-            backup_required_paths={
-                ("postgresql", "postgresql.v1", "postgresql.v2")
-            },
+            backup_required_paths={("postgresql", "postgresql.v1", "postgresql.v2")},
             ledger_path=tmp_path / "ledger.json",
             product_version="4.4.0",
         )
@@ -149,7 +152,9 @@ def test_unknown_or_newer_version_is_not_downgraded(tmp_path):
         product_version="0.1.1",
     )
 
-    with pytest.raises(MigrationCoordinatorError, match="unsupported_data_version:chroma"):
+    with pytest.raises(
+        MigrationCoordinatorError, match="unsupported_data_version:chroma"
+    ):
         coordinator.run()
 
     assert adapter.actions == []

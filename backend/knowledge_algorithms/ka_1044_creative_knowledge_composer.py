@@ -102,8 +102,10 @@ class KA1044CreativeKnowledgeComposer(KnowledgeAlgorithm):
             novelty = self._novelty(left.statement, right.statement)
             shared_concepts = sorted(set(left.concepts) & set(right.concepts))
             confidence = (left.confidence + right.confidence) / 2
-            composition_score = (confidence * 0.6) + (novelty * 0.3) + (
-                (1.0 if shared_concepts else 0.0) * 0.1
+            composition_score = (
+                (confidence * 0.6)
+                + (novelty * 0.3)
+                + ((1.0 if shared_concepts else 0.0) * 0.1)
             )
             source_ids = [left.source_id, right.source_id]
             digest = hashlib.sha256(

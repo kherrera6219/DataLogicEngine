@@ -31,16 +31,25 @@ def test_service_sbom_preserves_candidate_authorization_boundary():
     sbom = build_service_sbom(lock, "1.2.0")
 
     properties = sbom["components"][1]["properties"]
-    assert {item["name"]: item["value"] for item in properties}["dle.productionApproved"] == "false"
+    assert {item["name"]: item["value"] for item in properties}[
+        "dle.productionApproved"
+    ] == "false"
 
 
 def test_installer_sbom_binds_child_sbom_hashes(tmp_path):
     installer = tmp_path / "DataLogicEngine Setup 1.2.0.exe"
     installer.write_bytes(b"installer")
     child = tmp_path / "backend.json"
-    child.write_text(json.dumps({"version": 1, "components": [{"name": "a"}]}), encoding="utf-8")
+    child.write_text(
+        json.dumps({"version": 1, "components": [{"name": "a"}]}), encoding="utf-8"
+    )
 
-    sbom = compose_installer_sbom(installer, "1.2.0", [("backend", child, json.loads(child.read_text()))])
+    sbom = compose_installer_sbom(
+        installer, "1.2.0", [("backend", child, json.loads(child.read_text()))]
+    )
 
-    assert sbom["metadata"]["component"]["hashes"][0]["content"] == hashlib.sha256(b"installer").hexdigest()
+    assert (
+        sbom["metadata"]["component"]["hashes"][0]["content"]
+        == hashlib.sha256(b"installer").hexdigest()
+    )
     assert sbom["compositions"][0]["aggregate"] == "complete"

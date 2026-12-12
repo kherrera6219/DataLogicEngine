@@ -97,6 +97,7 @@ class AxisCoord(BaseModel):
     17-axis coordinate mapping.
     Keep flexible: you can store strings, IDs, or composite codes per axis.
     """
+
     model_config = ConfigDict(extra="allow")
 
     a1: Optional[str] = None

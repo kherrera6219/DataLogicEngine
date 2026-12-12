@@ -14,9 +14,7 @@ def test_mcp_admin_route_accepts_owner_session(app, client, monkeypatch):
             "version": "1.0.0",
         }
     )
-    manager = SimpleNamespace(
-        create_client=lambda name, version: mcp_client
-    )
+    manager = SimpleNamespace(create_client=lambda name, version: mcp_client)
     monkeypatch.setattr("backend.routes.mcp_routes.get_mcp_manager", lambda: manager)
 
     response = client.post(
@@ -67,7 +65,9 @@ def test_mcp_config_hides_backend_exception_details(app, client, monkeypatch):
     assert "secret-mcp-config" not in response.get_data(as_text=True)
 
 
-def test_mcp_rpc_rejects_caller_supplied_identity_context(authenticated_client, monkeypatch):
+def test_mcp_rpc_rejects_caller_supplied_identity_context(
+    authenticated_client, monkeypatch
+):
     called = False
 
     async def capture_message(*_args, **_kwargs):
@@ -75,7 +75,9 @@ def test_mcp_rpc_rejects_caller_supplied_identity_context(authenticated_client, 
         called = True
         return {"jsonrpc": "2.0", "id": 1, "result": {}}
 
-    monkeypatch.setattr("backend.mcp_server.router.MCPRouter.handle_message", capture_message)
+    monkeypatch.setattr(
+        "backend.mcp_server.router.MCPRouter.handle_message", capture_message
+    )
 
     response = authenticated_client.post(
         "/api/v1/mcp/rpc",
@@ -104,7 +106,9 @@ def test_mcp_rpc_uses_server_owned_context(app, authenticated_client, monkeypatc
         captured["context"] = execution_context
         return {"jsonrpc": "2.0", "id": message.get("id"), "result": {}}
 
-    monkeypatch.setattr("backend.mcp_server.router.MCPRouter.handle_message", capture_message)
+    monkeypatch.setattr(
+        "backend.mcp_server.router.MCPRouter.handle_message", capture_message
+    )
 
     response = authenticated_client.post(
         "/api/v1/mcp/rpc",

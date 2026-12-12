@@ -32,11 +32,14 @@ from backend.product_version import PRODUCT_VERSION
 from backend.utils.error_normalization import normalize_public_error_message
 from backend.utils.responses import error_response, internal_error
 from backend.schemas.api_request_schemas import QueryRequest, SimulationRunRequest
-from backend.utils.flask_request_validation import get_validated_payload, validate_json_payload
+from backend.utils.flask_request_validation import (
+    get_validated_payload,
+    validate_json_payload,
+)
 
 logger = logging.getLogger(__name__)
 
-api_bp = Blueprint('api', __name__, url_prefix='/api/v1')
+api_bp = Blueprint("api", __name__, url_prefix="/api/v1")
 
 
 def _get_authenticated_user():
@@ -58,40 +61,39 @@ def _run_async(coro):
         return asyncio.run(coro)
 
 
-@api_bp.route('/health')
+@api_bp.route("/health")
 # The renderer polls this every 30 s; like /health and /live it must not count
 # against the global per-hour limit, or the app rate-limits itself offline.
 @limiter.exempt
 def api_health():
     """API health check endpoint."""
     try:
-        db.session.execute(select(text('1')))
+        db.session.execute(select(text("1")))
         db_status = "healthy"
     except Exception as e:
         logger.error(f"Database health check failed: {str(e)}")
         db_status = "unhealthy"
-    
-    return jsonify({
-        "status": "ok" if db_status == "healthy" else "degraded",
-        "version": PRODUCT_VERSION,
-        "timestamp": datetime.datetime.now(UTC).isoformat(),
-        "components": {
-            "api": "healthy",
-            "database": db_status
+
+    return jsonify(
+        {
+            "status": "ok" if db_status == "healthy" else "degraded",
+            "version": PRODUCT_VERSION,
+            "timestamp": datetime.datetime.now(UTC).isoformat(),
+            "components": {"api": "healthy", "database": db_status},
         }
-    })
+    )
 
 
-@api_bp.route('/graph')
+@api_bp.route("/graph")
 @api_login_required
 def api_graph():
     """API endpoint to get graph data for visualization."""
     try:
-        axis = request.args.get('axis', type=int)
-        node_type = request.args.get('nodeType')
-        root_uid = str(request.args.get('root') or '').strip()
-        depth = min(max(request.args.get('depth', 1, type=int) or 1, 0), 3)
-        limit = min(max(request.args.get('limit', 100, type=int) or 100, 1), 500)
+        axis = request.args.get("axis", type=int)
+        node_type = request.args.get("nodeType")
+        root_uid = str(request.args.get("root") or "").strip()
+        depth = min(max(request.args.get("depth", 1, type=int) or 1, 0), 3)
+        limit = min(max(request.args.get("limit", 100, type=int) or 100, 1), 500)
 
         from backend.storage import get_uskd_memory_graph
 
@@ -108,9 +110,19 @@ def api_graph():
             pillar_by_node = {}
             for source, target, edge_attrs in memory_graph.graph.edges(data=True):
                 source_attrs = memory_graph.graph.nodes[source]
-                source_data = source_attrs.get("data") if isinstance(source_attrs.get("data"), dict) else {}
-                edge_data = edge_attrs.get("data") if isinstance(edge_attrs.get("data"), dict) else {}
-                source_kind = str(source_attrs.get("kind") or source_data.get("node_type") or "")
+                source_data = (
+                    source_attrs.get("data")
+                    if isinstance(source_attrs.get("data"), dict)
+                    else {}
+                )
+                edge_data = (
+                    edge_attrs.get("data")
+                    if isinstance(edge_attrs.get("data"), dict)
+                    else {}
+                )
+                source_kind = str(
+                    source_attrs.get("kind") or source_data.get("node_type") or ""
+                )
                 relationship = str(
                     edge_attrs.get("relationship_type")
                     or edge_data.get("edge_type")
@@ -129,7 +141,9 @@ def api_graph():
             for uid, attrs in memory_graph.graph.nodes(data=True):
                 data = attrs.get("data") if isinstance(attrs.get("data"), dict) else {}
                 axis_number = attrs.get("axis_number") or data.get("axis_number")
-                kind = str(attrs.get("kind") or data.get("node_type") or "knowledge_node")
+                kind = str(
+                    attrs.get("kind") or data.get("node_type") or "knowledge_node"
+                )
                 if axis and axis_number not in (None, axis):
                     continue
                 if node_type and kind.lower() != node_type.lower():
@@ -137,24 +151,35 @@ def api_graph():
                 node_id = str(uid)
                 if scoped_node_ids is not None and node_id not in scoped_node_ids:
                     continue
-                label = attrs.get("name") or attrs.get("title") or data.get("name") or data.get("title") or node_id
+                label = (
+                    attrs.get("name")
+                    or attrs.get("title")
+                    or data.get("name")
+                    or data.get("title")
+                    or node_id
+                )
                 selected_ids.add(node_id)
-                selected_nodes.append({
-                    "id": node_id,
-                    "label": label,
-                    "axis_number": axis_number,
-                    "node_type": kind,
-                    "pillar": pillar_by_node.get(node_id) or (label if kind == "pillar" else None),
-                    "description": data.get("description") or data.get("content"),
-                    "size": data.get("size", 8),
-                    "value": data.get("value", 1),
-                    "attributes": data,
-                })
+                selected_nodes.append(
+                    {
+                        "id": node_id,
+                        "label": label,
+                        "axis_number": axis_number,
+                        "node_type": kind,
+                        "pillar": pillar_by_node.get(node_id)
+                        or (label if kind == "pillar" else None),
+                        "description": data.get("description") or data.get("content"),
+                        "size": data.get("size", 8),
+                        "value": data.get("value", 1),
+                        "attributes": data,
+                    }
+                )
                 if len(selected_nodes) >= limit:
                     break
 
             ingestion_node_ids = [
-                node["id"] for node in selected_nodes if str(node["id"]).startswith("ki_")
+                node["id"]
+                for node in selected_nodes
+                if str(node["id"]).startswith("ki_")
             ]
             if ingestion_node_ids:
                 latest_chunks: dict[str, IngestionChunk] = {}
@@ -178,8 +203,12 @@ def api_graph():
                         "source_revision": chunk.source_revision,
                         "source_state": source_file.status,
                         "parser_state": (source_file.parser_result or {}).get("status"),
-                        "defense_state": (source_file.defense_result or {}).get("disposition"),
-                        "defense_policy": (source_file.defense_result or {}).get("policy_version"),
+                        "defense_state": (source_file.defense_result or {}).get(
+                            "disposition"
+                        ),
+                        "defense_policy": (source_file.defense_result or {}).get(
+                            "policy_version"
+                        ),
                         "object_state": source_file.object_status,
                         "normalized_object_state": source_file.normalized_object_status,
                         "vector_state": chunk.materialization_state,
@@ -200,77 +229,110 @@ def api_graph():
                 if source_id not in selected_ids or target_id not in selected_ids:
                     continue
                 data = attrs.get("data") if isinstance(attrs.get("data"), dict) else {}
-                selected_edges.append({
-                    "source": source_id,
-                    "target": target_id,
-                    "label": attrs.get("relationship_type") or data.get("edge_type") or "RELATED_TO",
-                    "value": attrs.get("weight") or data.get("weight") or 1.0,
-                    "directed": True,
-                })
+                selected_edges.append(
+                    {
+                        "source": source_id,
+                        "target": target_id,
+                        "label": attrs.get("relationship_type")
+                        or data.get("edge_type")
+                        or "RELATED_TO",
+                        "value": attrs.get("weight") or data.get("weight") or 1.0,
+                        "directed": True,
+                    }
+                )
 
-            return jsonify({
-                "nodes": selected_nodes,
-                "links": selected_edges,
-                "pillars": [],
-                "sectors": [],
-                "domains": [],
-                "source": "uskd_memory_graph",
-                "stats": memory_graph.stats().to_dict(),
-                "scope": {
-                    "root": root_uid or None,
-                    "depth": depth if root_uid else None,
-                },
-            })
-        
+            return jsonify(
+                {
+                    "nodes": selected_nodes,
+                    "links": selected_edges,
+                    "pillars": [],
+                    "sectors": [],
+                    "domains": [],
+                    "source": "uskd_memory_graph",
+                    "stats": memory_graph.stats().to_dict(),
+                    "scope": {
+                        "root": root_uid or None,
+                        "depth": depth if root_uid else None,
+                    },
+                }
+            )
+
         node_query = Node.query
-        
+
         if axis:
             node_query = node_query.filter_by(axis_number=axis)
-        
+
         if node_type:
             node_query = node_query.filter_by(node_type=node_type)
-        
+
         nodes = node_query.limit(limit).all()
-        
+
         node_data = []
         node_ids = []
-        
+
         for node in nodes:
             node_ids.append(node.id)
-            node_data.append({
-                "id": node.id,
-                "label": node.label,
-                "axis_number": node.axis_number,
-                "node_type": node.node_type,
-                "description": node.description,
-                "size": 8,
-                "value": 1
-            })
-        
+            node_data.append(
+                {
+                    "id": node.id,
+                    "label": node.label,
+                    "axis_number": node.axis_number,
+                    "node_type": node.node_type,
+                    "description": node.description,
+                    "size": 8,
+                    "value": 1,
+                }
+            )
+
         edges = Edge.query.filter(
-            Edge.source_node_id.in_(node_ids),
-            Edge.target_node_id.in_(node_ids)
+            Edge.source_node_id.in_(node_ids), Edge.target_node_id.in_(node_ids)
         ).all()
-        
+
         edge_data = []
-        
+
         for edge in edges:
-            edge_data.append({
-                "source": edge.source_node_id,
-                "target": edge.target_node_id,
-                "label": edge.edge_type,
-                "value": edge.weight,
-                "directed": True
-            })
-        
+            edge_data.append(
+                {
+                    "source": edge.source_node_id,
+                    "target": edge.target_node_id,
+                    "label": edge.edge_type,
+                    "value": edge.weight,
+                    "directed": True,
+                }
+            )
+
         pillars = PillarLevel.query.order_by(PillarLevel.pillar_id).all()
         sectors = Sector.query.order_by(Sector.sector_code).all()
         domains = Domain.query.order_by(Domain.domain_code).all()
-        
-        pillar_data = [{"id": p.id, "pillar_id": p.pillar_id, "name": p.name, "description": p.description} for p in pillars]
-        sector_data = [{"id": s.id, "sector_code": s.sector_code, "name": s.name, "naics_mapping": s.naics_mapping} for s in sectors]
-        domain_data = [{"id": d.id, "domain_code": d.domain_code, "name": d.name, "description": d.description} for d in domains]
-        
+
+        pillar_data = [
+            {
+                "id": p.id,
+                "pillar_id": p.pillar_id,
+                "name": p.name,
+                "description": p.description,
+            }
+            for p in pillars
+        ]
+        sector_data = [
+            {
+                "id": s.id,
+                "sector_code": s.sector_code,
+                "name": s.name,
+                "naics_mapping": s.naics_mapping,
+            }
+            for s in sectors
+        ]
+        domain_data = [
+            {
+                "id": d.id,
+                "domain_code": d.domain_code,
+                "name": d.name,
+                "description": d.description,
+            }
+            for d in domains
+        ]
+
         graph_data = {
             "nodes": node_data,
             "links": edge_data,
@@ -279,15 +341,15 @@ def api_graph():
             "domains": domain_data,
             "source": "sql_fallback",
         }
-        
+
         return jsonify(graph_data)
-    
+
     except Exception as e:
         logger.error(f"Error getting graph data: {str(e)}")
         return internal_error()
 
 
-@api_bp.route('/query', methods=['POST'])
+@api_bp.route("/query", methods=["POST"])
 @api_login_required
 @validate_json_payload(QueryRequest)
 def api_query():
@@ -304,14 +366,14 @@ def api_query():
         query = payload.query
         confidence_threshold = payload.confidenceThreshold
         max_layer = payload.maxLayer
-        
+
         simulation = SimulationSession()
         simulation.session_id = str(uuid.uuid4())
         simulation.user_id = user.id
         simulation.parameters = {
             "query": query,
             "confidenceThreshold": confidence_threshold,
-            "maxLayer": max_layer
+            "maxLayer": max_layer,
         }
         simulation.status = "running"
         simulation.current_step = 0
@@ -342,10 +404,18 @@ def api_query():
             simulation.status = "failed"
             simulation.completed_at = datetime.datetime.now(UTC)
             simulation.results = {
-                "error": getattr(response, "error", "Gateway failed to generate a response") if response else "No gateway response",
+                "error": getattr(
+                    response, "error", "Gateway failed to generate a response"
+                )
+                if response
+                else "No gateway response",
                 "run_id": getattr(response, "run_id", None) if response else None,
-                "provider_used": getattr(response, "provider_used", None) if response else None,
-                "model_used": getattr(response, "model_used", None) if response else None,
+                "provider_used": getattr(response, "provider_used", None)
+                if response
+                else None,
+                "model_used": getattr(response, "model_used", None)
+                if response
+                else None,
             }
             db.session.commit()
             return error_response(
@@ -357,7 +427,11 @@ def api_query():
                 error_code="QUERY_UNAVAILABLE",
             )
 
-        confidence = response.confidence if isinstance(response.confidence, (int, float)) else None
+        confidence = (
+            response.confidence
+            if isinstance(response.confidence, (int, float))
+            else None
+        )
         active_layer = len(response.layers) if response.layers else 1
         simulation.status = "completed"
         simulation.current_step = active_layer
@@ -372,21 +446,23 @@ def api_query():
             "warnings": response.warnings,
         }
         db.session.commit()
-        
-        return jsonify({
-            "query": query,
-            "response": response.content,
-            "confidenceScore": confidence,
-            "activeLayer": active_layer,
-            "simulationId": simulation.session_id
-        })
-    
+
+        return jsonify(
+            {
+                "query": query,
+                "response": response.content,
+                "confidenceScore": confidence,
+                "activeLayer": active_layer,
+                "simulationId": simulation.session_id,
+            }
+        )
+
     except Exception as e:
         logger.error(f"Error processing query: {str(e)}", exc_info=True)
         return internal_error()
 
 
-@api_bp.route('/simulation/run', methods=['POST'])
+@api_bp.route("/simulation/run", methods=["POST"])
 @api_login_required
 @validate_json_payload(SimulationRunRequest)
 def api_run_simulation():
@@ -404,31 +480,36 @@ def api_run_simulation():
         confidence_threshold = payload.confidenceThreshold
         max_layer = payload.maxLayer
         refinement_steps = payload.refinementSteps
-        
+
         simulation = SimulationSession()
         simulation.session_id = str(uuid.uuid4())
-        simulation.name = payload.name or f"Simulation {datetime.datetime.now(UTC).strftime('%Y-%m-%d %H:%M')}"
+        simulation.name = (
+            payload.name
+            or f"Simulation {datetime.datetime.now(UTC).strftime('%Y-%m-%d %H:%M')}"
+        )
         simulation.user_id = user.id
         simulation.parameters = {
             "query": query,
             "confidenceThreshold": confidence_threshold,
             "maxLayer": max_layer,
-            "refinementSteps": refinement_steps
+            "refinementSteps": refinement_steps,
         }
         simulation.status = "running"
         simulation.current_step = 0
         simulation.total_steps = refinement_steps
         simulation.started_at = datetime.datetime.now(UTC)
-        
+
         db.session.add(simulation)
         db.session.commit()
-        
-        return jsonify({
-            "simulationId": simulation.session_id,
-            "status": "running",
-            "message": "Simulation started successfully"
-        })
-    
+
+        return jsonify(
+            {
+                "simulationId": simulation.session_id,
+                "status": "running",
+                "message": "Simulation started successfully",
+            }
+        )
+
     except Exception as e:
         logger.error(f"Error starting simulation: {str(e)}", exc_info=True)
         return internal_error()

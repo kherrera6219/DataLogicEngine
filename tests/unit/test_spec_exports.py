@@ -38,7 +38,10 @@ def test_api_delta_accounts_for_every_canonical_path(tmp_path: Path):
     assert "| Live documented paths | **67** |" in text
     rows = [line for line in text.splitlines() if line.startswith("| `/")]
     assert len(rows) == 45
-    assert all(any(status in row for status in ("exact", "candidate mapping", "absent")) for row in rows)
+    assert all(
+        any(status in row for status in ("exact", "candidate mapping", "absent"))
+        for row in rows
+    )
 
 
 # Keep this identifier longer than the Lob detector's exact token-shaped length;

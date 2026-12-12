@@ -26,7 +26,11 @@ except ModuleNotFoundError:
 
 
 DEFAULT_REPORT = (
-    ROOT / "reports" / "production-readiness" / "2026" / "phase-17"
+    ROOT
+    / "reports"
+    / "production-readiness"
+    / "2026"
+    / "phase-17"
     / "history-consolidation.json"
 )
 LINK_RE = re.compile(r"(\[[^\]]+\]\()([^)]+)(\))")
@@ -67,8 +71,6 @@ def _sha256(path: Path, expected_hash: str | None = None) -> str:
         if h_crlf == expected_hash:
             return expected_hash
     return h1
-
-
 
 
 def _git_blob(path: str, root: Path) -> str | None:
@@ -279,7 +281,9 @@ def verify(plan: dict[str, Any], *, root: Path = ROOT) -> dict[str, Any]:
         for path in folder.rglob("*")
         if path.is_file()
     ]
-    errors.extend(f"historical_prefix_still_active:{path}" for path in active_historical)
+    errors.extend(
+        f"historical_prefix_still_active:{path}" for path in active_historical
+    )
     result = dict(plan)
     result["verified_at"] = datetime.now(UTC).isoformat()
     result["status"] = "pass" if not errors else "fail"

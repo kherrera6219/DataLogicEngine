@@ -189,7 +189,9 @@ class _RestoreProxy:
         raise CoordinatedBackupError("managed_restore_proxy_export_unsupported")
 
     def restore(self, source: Path, isolated_root: Path) -> None:
-        self.environment.adapter(self.name, isolated_root).restore(source, isolated_root)
+        self.environment.adapter(self.name, isolated_root).restore(
+            source, isolated_root
+        )
 
     def verify_restore(self, isolated_root: Path, component: BackupComponent):
         return self.environment.adapter(self.name, isolated_root).verify_restore(
@@ -243,14 +245,15 @@ def restore_managed_backup_offline(
     )
     coordinator = CoordinatedBackupCoordinator(
         adapters={
-            name: _RestoreProxy(name, environment)
-            for name in MANAGED_BACKUP_COMPONENTS
+            name: _RestoreProxy(name, environment) for name in MANAGED_BACKUP_COMPONENTS
         },
         product_version=product_version,
         migration_versions={},
         required_components=MANAGED_BACKUP_COMPONENTS,
-        compatibility_check=lambda manifest: str(manifest.get("product_version") or "")
-        in {str(product_version), *SUPPORTED_UPGRADE_SOURCES},
+        compatibility_check=lambda manifest: (
+            str(manifest.get("product_version") or "")
+            in {str(product_version), *SUPPORTED_UPGRADE_SOURCES}
+        ),
         cross_store_verifier=environment.verify_cross_store,
     )
     success = False
@@ -262,7 +265,9 @@ def restore_managed_backup_offline(
             post_swap_validator=post_swap_validator,
         )
         success = True
-        identity = json.loads((target / "installation.json").read_text(encoding="utf-8"))
+        identity = json.loads(
+            (target / "installation.json").read_text(encoding="utf-8")
+        )
         result.update(
             {
                 "activation": "restart_application",

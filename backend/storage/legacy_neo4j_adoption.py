@@ -80,7 +80,9 @@ def import_legacy_neo4j_snapshot(path: str | Path, driver: Any) -> dict[str, Any
             start_id = str(item.get("start_source_id"))
             end_id = str(item.get("end_source_id"))
             if start_id not in node_ids or end_id not in node_ids:
-                raise LegacyNeo4jAdoptionError("retained_neo4j_relationship_endpoint_missing")
+                raise LegacyNeo4jAdoptionError(
+                    "retained_neo4j_relationship_endpoint_missing"
+                )
             properties = item.get("properties")
             if not isinstance(properties, dict):
                 raise LegacyNeo4jAdoptionError("retained_neo4j_properties_invalid")

@@ -12,7 +12,7 @@ import logging
 
 logger = logging.getLogger(__name__)
 
-T = TypeVar('T')
+T = TypeVar("T")
 
 
 class ValidationError(Exception):
@@ -33,20 +33,22 @@ class Validator:
         self._current_value: Any = None
         self._optional: bool = False
 
-    def field(self, name: str, optional: bool = False) -> 'Validator':
+    def field(self, name: str, optional: bool = False) -> "Validator":
         """Start validating a field."""
         self._current_field = name
         self._current_value = self.data.get(name)
         self._optional = optional
         return self
 
-    def required(self) -> 'Validator':
+    def required(self) -> "Validator":
         """Ensure field is present and not None."""
         if self._current_value is None:
             self._add_error(f"{self._current_field} is required")
         return self
 
-    def string(self, min_length: Optional[int] = None, max_length: Optional[int] = None) -> 'Validator':
+    def string(
+        self, min_length: Optional[int] = None, max_length: Optional[int] = None
+    ) -> "Validator":
         """Validate as string with optional length constraints."""
         if self._should_skip():
             return self
@@ -56,18 +58,26 @@ class Validator:
             return self
 
         if min_length and len(self._current_value) < min_length:
-            self._add_error(f"{self._current_field} must be at least {min_length} characters")
+            self._add_error(
+                f"{self._current_field} must be at least {min_length} characters"
+            )
         if max_length and len(self._current_value) > max_length:
-            self._add_error(f"{self._current_field} must be at most {max_length} characters")
+            self._add_error(
+                f"{self._current_field} must be at most {max_length} characters"
+            )
 
         return self
 
-    def integer(self, min_value: Optional[int] = None, max_value: Optional[int] = None) -> 'Validator':
+    def integer(
+        self, min_value: Optional[int] = None, max_value: Optional[int] = None
+    ) -> "Validator":
         """Validate as integer with optional range constraints."""
         if self._should_skip():
             return self
 
-        if not isinstance(self._current_value, int) or isinstance(self._current_value, bool):
+        if not isinstance(self._current_value, int) or isinstance(
+            self._current_value, bool
+        ):
             self._add_error(f"{self._current_field} must be an integer")
             return self
 
@@ -78,7 +88,7 @@ class Validator:
 
         return self
 
-    def boolean(self) -> 'Validator':
+    def boolean(self) -> "Validator":
         """Validate as boolean."""
         if self._should_skip():
             return self
@@ -88,18 +98,20 @@ class Validator:
 
         return self
 
-    def email(self) -> 'Validator':
+    def email(self) -> "Validator":
         """Validate as email address."""
         if self._should_skip():
             return self
 
-        pattern = r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$'
-        if not isinstance(self._current_value, str) or not re.match(pattern, self._current_value):
+        pattern = r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$"
+        if not isinstance(self._current_value, str) or not re.match(
+            pattern, self._current_value
+        ):
             self._add_error(f"{self._current_field} must be a valid email address")
 
         return self
 
-    def one_of(self, allowed: Set[Any], case_sensitive: bool = True) -> 'Validator':
+    def one_of(self, allowed: Set[Any], case_sensitive: bool = True) -> "Validator":
         """Validate value is in allowed set."""
         if self._should_skip():
             return self
@@ -112,22 +124,26 @@ class Validator:
             check_set = {v.lower() if isinstance(v, str) else v for v in allowed}
 
         if value not in check_set:
-            self._add_error(f"{self._current_field} must be one of: {', '.join(map(str, allowed))}")
+            self._add_error(
+                f"{self._current_field} must be one of: {', '.join(map(str, allowed))}"
+            )
 
         return self
 
-    def matches(self, pattern: str, message: Optional[str] = None) -> 'Validator':
+    def matches(self, pattern: str, message: Optional[str] = None) -> "Validator":
         """Validate string matches regex pattern."""
         if self._should_skip():
             return self
 
-        if not isinstance(self._current_value, str) or not re.match(pattern, self._current_value):
+        if not isinstance(self._current_value, str) or not re.match(
+            pattern, self._current_value
+        ):
             msg = message or f"{self._current_field} has invalid format"
             self._add_error(msg)
 
         return self
 
-    def custom(self, validator: Callable[[Any], bool], message: str) -> 'Validator':
+    def custom(self, validator: Callable[[Any], bool], message: str) -> "Validator":
         """Apply custom validation function."""
         if self._should_skip():
             return self
@@ -187,48 +203,58 @@ def validate_json_body(required_fields: Optional[List[str]] = None) -> Callable:
         def create_user():
             data = request.json  # Guaranteed to exist
     """
+
     def decorator(f: Callable) -> Callable:
         @wraps(f)
         def decorated_function(*args, **kwargs):
             if not request.is_json:
-                return jsonify({
-                    "success": False,
-                    "error": {
-                        "code": "INVALID_CONTENT_TYPE",
-                        "message": "Content-Type must be application/json"
+                return jsonify(
+                    {
+                        "success": False,
+                        "error": {
+                            "code": "INVALID_CONTENT_TYPE",
+                            "message": "Content-Type must be application/json",
+                        },
                     }
-                }), 400
+                ), 400
 
             data = request.get_json(silent=True)
             if data is None:
-                return jsonify({
-                    "success": False,
-                    "error": {
-                        "code": "INVALID_JSON",
-                        "message": "Request body must be valid JSON"
-                    }
-                }), 400
-
-            if required_fields:
-                missing = [f for f in required_fields if f not in data or data[f] is None]
-                if missing:
-                    return jsonify({
+                return jsonify(
+                    {
                         "success": False,
                         "error": {
-                            "code": "MISSING_FIELDS",
-                            "message": f"Missing required fields: {', '.join(missing)}",
-                            "details": {"missing_fields": missing}
+                            "code": "INVALID_JSON",
+                            "message": "Request body must be valid JSON",
+                        },
+                    }
+                ), 400
+
+            if required_fields:
+                missing = [
+                    f for f in required_fields if f not in data or data[f] is None
+                ]
+                if missing:
+                    return jsonify(
+                        {
+                            "success": False,
+                            "error": {
+                                "code": "MISSING_FIELDS",
+                                "message": f"Missing required fields: {', '.join(missing)}",
+                                "details": {"missing_fields": missing},
+                            },
                         }
-                    }), 400
+                    ), 400
 
             return f(*args, **kwargs)
+
         return decorated_function
+
     return decorator
 
 
 def validate_query_params(
-    allowed: Optional[Dict[str, type]] = None,
-    required: Optional[List[str]] = None
+    allowed: Optional[Dict[str, type]] = None, required: Optional[List[str]] = None
 ) -> Callable:
     """
     Decorator to validate query parameters.
@@ -245,6 +271,7 @@ def validate_query_params(
         def list_items():
             ...
     """
+
     def decorator(f: Callable) -> Callable:
         @wraps(f)
         def decorated_function(*args, **kwargs):
@@ -253,7 +280,9 @@ def validate_query_params(
             if required:
                 missing = [p for p in required if p not in request.args]
                 if missing:
-                    errors.append(f"Missing required query parameters: {', '.join(missing)}")
+                    errors.append(
+                        f"Missing required query parameters: {', '.join(missing)}"
+                    )
 
             if allowed:
                 for param, expected_type in allowed.items():
@@ -264,18 +293,24 @@ def validate_query_params(
                             if val is not None:
                                 expected_type(val)
                         except (ValueError, TypeError):
-                            errors.append(f"Parameter '{param}' must be of type {expected_type.__name__}")
+                            errors.append(
+                                f"Parameter '{param}' must be of type {expected_type.__name__}"
+                            )
 
             if errors:
-                return jsonify({
-                    "success": False,
-                    "error": {
-                        "code": "INVALID_QUERY_PARAMS",
-                        "message": "Invalid query parameters",
-                        "details": {"errors": errors}
+                return jsonify(
+                    {
+                        "success": False,
+                        "error": {
+                            "code": "INVALID_QUERY_PARAMS",
+                            "message": "Invalid query parameters",
+                            "details": {"errors": errors},
+                        },
                     }
-                }), 400
+                ), 400
 
             return f(*args, **kwargs)
+
         return decorated_function
+
     return decorator

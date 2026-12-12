@@ -21,7 +21,12 @@ sys.modules["models.ChatSession"] = MagicMock()
 sys.modules["models.ChatMessage"] = MagicMock()
 
 # Now import the module under test
-from backend.llm_gateway.gateway import CircuitBreaker, GatewayRequest, GatewayResponse, LLMGateway
+from backend.llm_gateway.gateway import (
+    CircuitBreaker,
+    GatewayRequest,
+    GatewayResponse,
+    LLMGateway,
+)
 from backend.governed_execution.contracts import GovernedMode
 from backend.llm_gateway.completion import CompletionDisposition, ProviderCompletion
 from backend.llm_gateway.model_defaults import (
@@ -57,6 +62,7 @@ if _original_chat_message is not None:
 else:
     sys.modules.pop("models.ChatMessage", None)
 
+
 class TestCircuitBreaker:
     def test_initial_state(self):
         cb = CircuitBreaker("test_provider")
@@ -66,13 +72,13 @@ class TestCircuitBreaker:
 
     def test_failure_threshold_trips_breaker(self):
         cb = CircuitBreaker("test_provider", failure_threshold=3)
-        
+
         # Record 2 failures (limit is 3)
         cb.record_failure()
         cb.record_failure()
         assert cb.state == "CLOSED"
         assert cb.can_execute() is True
-        
+
         # 3rd failure trips it
         cb.record_failure()
         assert cb.state == "OPEN"
@@ -82,28 +88,29 @@ class TestCircuitBreaker:
         cb = CircuitBreaker("test_provider", failure_threshold=1, recovery_timeout=1)
         cb.record_failure()
         assert cb.state == "OPEN"
-        
+
         # Initial check, still open
         assert cb.can_execute() is False
-        
+
         # Mock time passing
         cb.last_failure_time = datetime.now(UTC) - timedelta(seconds=2)
-        
+
         # Should switch to HALF_OPEN
         assert cb.can_execute() is True
         assert cb.state == "HALF_OPEN"
-        
+
         # Success resets it
         cb.record_success()
         assert cb.state == "CLOSED"
         assert cb.failures == 0
+
 
 class TestGatewayRequest:
     def test_initialization(self):
         req = GatewayRequest(
             messages=[{"role": "user", "content": "hello"}],
             model="gpt-4",
-            temperature=0.5
+            temperature=0.5,
         )
         assert req.mode == "chat"
         assert req.run_ukg_pipeline is True
@@ -124,7 +131,9 @@ class TestProviderPreference:
 
         assert ordered[0] is google_provider
 
-    def test_active_model_env_fallback_prefers_google_when_configured(self, monkeypatch):
+    def test_active_model_env_fallback_prefers_google_when_configured(
+        self, monkeypatch
+    ):
         from backend.llm_gateway.active_model import resolve_active_cloud_model
         from backend.llm_gateway.model_defaults import GOOGLE_PRIMARY_MODEL
 
@@ -133,7 +142,9 @@ class TestProviderPreference:
             "models",
             SimpleNamespace(
                 LLMProvider=SimpleNamespace(
-                    query=SimpleNamespace(filter_by=MagicMock(side_effect=RuntimeError("no db")))
+                    query=SimpleNamespace(
+                        filter_by=MagicMock(side_effect=RuntimeError("no db"))
+                    )
                 )
             ),
         )
@@ -147,7 +158,9 @@ class TestProviderPreference:
             GOOGLE_PRIMARY_MODEL,
         )
 
-    def test_active_model_db_resolution_honors_google_operator_default(self, monkeypatch):
+    def test_active_model_db_resolution_honors_google_operator_default(
+        self, monkeypatch
+    ):
         from backend.llm_gateway.active_model import resolve_active_cloud_model
 
         openai = SimpleNamespace(
@@ -163,7 +176,10 @@ class TestProviderPreference:
             get_api_key=lambda: "google-db-key",
         )
         query = MagicMock()
-        query.filter_by.return_value.order_by.return_value.all.return_value = [openai, google]
+        query.filter_by.return_value.order_by.return_value.all.return_value = [
+            openai,
+            google,
+        ]
         monkeypatch.setitem(
             sys.modules,
             "models",
@@ -179,7 +195,9 @@ class TestProviderPreference:
             "gemini-3.8-flash",
         )
 
-    def test_runtime_data_root_uses_desktop_settings_parent(self, monkeypatch, tmp_path):
+    def test_runtime_data_root_uses_desktop_settings_parent(
+        self, monkeypatch, tmp_path
+    ):
         settings_path = tmp_path / "settings.json"
         monkeypatch.setenv("DATALOGIC_STORAGE_SETTINGS_PATH", str(settings_path))
 
@@ -201,10 +219,14 @@ class TestProviderPreference:
             priority=1,
         )
         query = MagicMock()
-        query.filter_by.return_value.order_by.return_value.all.return_value = [saved_ollama]
+        query.filter_by.return_value.order_by.return_value.all.return_value = [
+            saved_ollama
+        ]
         monkeypatch.setattr(gateway_module, "LLMProvider", SimpleNamespace(query=query))
 
-        providers = await LLMGateway()._get_eligible_providers(meta={"tier": "fast_chat"})
+        providers = await LLMGateway()._get_eligible_providers(
+            meta={"tier": "fast_chat"}
+        )
 
         assert providers
         assert {provider.provider_type for provider in providers} == {"google"}
@@ -220,8 +242,9 @@ class TestProviderPreference:
         )
 
         assert governed.query_text() == "hello"
-        assert "run_ukg_pipeline=false is deprecated and does not bypass governance" in (
-            governed.metadata["compatibility_warnings"]
+        assert (
+            "run_ukg_pipeline=false is deprecated and does not bypass governance"
+            in (governed.metadata["compatibility_warnings"])
         )
 
 
@@ -254,6 +277,7 @@ class TestModelDefaults:
                 provider,
             )
 
+
 class TestGatewayResponse:
     def test_structure(self):
         resp = GatewayResponse(
@@ -261,7 +285,7 @@ class TestGatewayResponse:
             run_id="run_123",
             provider_used="openai",
             model_used="gpt-4",
-            usage={"total_tokens": 100}
+            usage={"total_tokens": 100},
         )
         assert resp.ok is True
         assert resp.content == "response"
@@ -287,12 +311,14 @@ class TestHasActiveCloudProviders:
 
     def test_returns_false_when_no_active_providers(self):
         from unittest.mock import patch
+
         with patch("backend.llm_gateway.gateway.LLMProvider") as mock_lp:
             mock_lp.query.filter_by.return_value.all.return_value = []
             assert LLMGateway._has_active_cloud_providers() is False
 
     def test_returns_true_for_active_google_provider_with_key(self):
         from unittest.mock import patch
+
         provider = self._make_provider("google")
         with patch("backend.llm_gateway.gateway.LLMProvider") as mock_lp:
             mock_lp.query.filter_by.return_value.all.return_value = [provider]
@@ -300,6 +326,7 @@ class TestHasActiveCloudProviders:
 
     def test_returns_true_for_active_openai_provider_with_key(self):
         from unittest.mock import patch
+
         provider = self._make_provider("openai")
         with patch("backend.llm_gateway.gateway.LLMProvider") as mock_lp:
             mock_lp.query.filter_by.return_value.all.return_value = [provider]
@@ -308,6 +335,7 @@ class TestHasActiveCloudProviders:
     def test_returns_false_when_cloud_provider_has_no_key(self):
         """A Google record without a stored key must NOT unlock cloud routing."""
         from unittest.mock import patch
+
         provider = self._make_provider("google", api_key_encrypted=None)
         with patch("backend.llm_gateway.gateway.LLMProvider") as mock_lp:
             mock_lp.query.filter_by.return_value.all.return_value = [provider]
@@ -316,6 +344,7 @@ class TestHasActiveCloudProviders:
     def test_returns_false_for_ollama_only(self):
         """A local Ollama provider must NOT count as a cloud provider."""
         from unittest.mock import patch
+
         provider = self._make_provider("ollama")
         with patch("backend.llm_gateway.gateway.LLMProvider") as mock_lp:
             mock_lp.query.filter_by.return_value.all.return_value = [provider]
@@ -323,6 +352,7 @@ class TestHasActiveCloudProviders:
 
     def test_returns_false_for_local_slm_only(self):
         from unittest.mock import patch
+
         provider = self._make_provider("local_slm")
         with patch("backend.llm_gateway.gateway.LLMProvider") as mock_lp:
             mock_lp.query.filter_by.return_value.all.return_value = [provider]
@@ -331,6 +361,7 @@ class TestHasActiveCloudProviders:
     def test_returns_false_on_db_exception(self):
         """A DB error must silently return False — never raise."""
         from unittest.mock import patch
+
         with patch("backend.llm_gateway.gateway.LLMProvider") as mock_lp:
             mock_lp.query.filter_by.side_effect = Exception("DB unavailable")
             assert LLMGateway._has_active_cloud_providers() is False
@@ -338,6 +369,7 @@ class TestHasActiveCloudProviders:
     def test_gemini_provider_type_also_unlocks_cloud(self):
         """provider_type='gemini' (alternative spelling) must also be recognised."""
         from unittest.mock import patch
+
         provider = self._make_provider("gemini")
         with patch("backend.llm_gateway.gateway.LLMProvider") as mock_lp:
             mock_lp.query.filter_by.return_value.all.return_value = [provider]
@@ -346,26 +378,31 @@ class TestHasActiveCloudProviders:
 
 class TestGatewayStreaming:
     @staticmethod
-    def _governed_result(*, ok: bool, answer: str, trace_id: str, error: str | None = None):
+    def _governed_result(
+        *, ok: bool, answer: str, trace_id: str, error: str | None = None
+    ):
         failure = None
         if error:
-            failure = SimpleNamespace(message=error, to_dict=lambda: {
-                'kind': 'provider_failure',
-                'code': 'PROVIDER_FAILURE',
-            })
+            failure = SimpleNamespace(
+                message=error,
+                to_dict=lambda: {
+                    "kind": "provider_failure",
+                    "code": "PROVIDER_FAILURE",
+                },
+            )
         return SimpleNamespace(
             answer=answer,
             trace_id=trace_id,
-            provider_used='openai' if ok else 'none',
-            model_used='gpt-6-sol',
-            usage={'tokens_in': 1, 'tokens_out': 1} if ok else {},
+            provider_used="openai" if ok else "none",
+            model_used="gpt-6-sol",
+            usage={"tokens_in": 1, "tokens_out": 1} if ok else {},
             completion=ProviderCompletion(
                 disposition=(
                     CompletionDisposition.COMPLETE
                     if ok
                     else CompletionDisposition.FAILED
                 ),
-                native_reason='STOP' if ok else 'ERROR',
+                native_reason="STOP" if ok else "ERROR",
             ),
             mode=GovernedMode.STANDARD,
             ok=ok,
@@ -382,42 +419,46 @@ class TestGatewayStreaming:
             warnings=[],
             failure=failure,
             metadata={},
-            contract_version='governed.v1',
-            status='completed' if ok else 'provider_failure',
+            contract_version="governed.v1",
+            status="completed" if ok else "provider_failure",
         )
 
     @pytest.mark.asyncio
     async def test_process_stream_emits_chunks_and_done(self):
         gateway = LLMGateway()
-        request = GatewayRequest(messages=[{"role": "user", "content": "hello"}], model="gpt-6-sol")
+        request = GatewayRequest(
+            messages=[{"role": "user", "content": "hello"}], model="gpt-6-sol"
+        )
         governed = self._governed_result(
             ok=True,
-            answer='abcdefghijklmnopqrstuvwxyz',
-            trace_id='run_1',
+            answer="abcdefghijklmnopqrstuvwxyz",
+            trace_id="run_1",
         )
         with patch(
-            'backend.governed_execution.orchestrator.GovernedExecutionOrchestrator.execute',
+            "backend.governed_execution.orchestrator.GovernedExecutionOrchestrator.execute",
             new=AsyncMock(return_value=governed),
         ):
             chunks = [chunk async for chunk in gateway.process_stream(request)]
-        content = next(chunk for chunk in chunks if chunk['type'] == 'chunk')
-        assert content['event'] == 'content.delta'
-        assert content['delivery_mode'] == 'validated_output'
+        content = next(chunk for chunk in chunks if chunk["type"] == "chunk")
+        assert content["event"] == "content.delta"
+        assert content["delivery_mode"] == "validated_output"
         assert chunks[-1]["type"] == "done"
         assert chunks[-1]["run_id"] == "run_1"
 
     @pytest.mark.asyncio
     async def test_process_stream_emits_error_event_on_failure(self):
         gateway = LLMGateway()
-        request = GatewayRequest(messages=[{"role": "user", "content": "hello"}], model="gpt-6-sol")
+        request = GatewayRequest(
+            messages=[{"role": "user", "content": "hello"}], model="gpt-6-sol"
+        )
         governed = self._governed_result(
             ok=False,
-            answer='',
-            trace_id='run_2',
-            error='provider timeout',
+            answer="",
+            trace_id="run_2",
+            error="provider timeout",
         )
         with patch(
-            'backend.governed_execution.orchestrator.GovernedExecutionOrchestrator.execute',
+            "backend.governed_execution.orchestrator.GovernedExecutionOrchestrator.execute",
             new=AsyncMock(return_value=governed),
         ):
             chunks = [chunk async for chunk in gateway.process_stream(request)]

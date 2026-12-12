@@ -115,8 +115,7 @@ def _sha256_payload(payload: Any) -> str:
 def _is_sha256(value: Any) -> bool:
     normalized = str(value or "")
     return len(normalized) == 64 and all(
-        character in "0123456789abcdef"
-        for character in normalized.lower()
+        character in "0123456789abcdef" for character in normalized.lower()
     )
 
 
@@ -126,10 +125,7 @@ def _naive_utc(value: datetime) -> datetime:
 
 def product_run_expired(run: Any, *, now: datetime | None = None) -> bool:
     current = now or datetime.now(UTC)
-    return bool(
-        run.expires_at
-        and _naive_utc(run.expires_at) <= _naive_utc(current)
-    )
+    return bool(run.expires_at and _naive_utc(run.expires_at) <= _naive_utc(current))
 
 
 def _confirmation_digest(
@@ -138,9 +134,7 @@ def _confirmation_digest(
     plan_id: str,
     request_sha256: str,
 ) -> str:
-    return hashlib.sha256(
-        f"{token}:{plan_id}:{request_sha256}".encode()
-    ).hexdigest()
+    return hashlib.sha256(f"{token}:{plan_id}:{request_sha256}".encode()).hexdigest()
 
 
 def _public_plan(plan: KASelectionPlan, *, risk: dict[str, Any]) -> dict[str, Any]:
@@ -296,8 +290,7 @@ def plan_product_run(
             "product_metadata": dict(payload.metadata),
         },
         capability_state={
-            capability: True
-            for capability in _effect_service_capabilities(controller)
+            capability: True for capability in _effect_service_capabilities(controller)
         },
         budget=budget,
     )
@@ -311,8 +304,7 @@ def plan_product_run(
     plan = controller.plan_algorithms(selection_request)
     risk = _risk_summary(plan, controller)
     confirmation_required = bool(
-        payload.mode != KAExecutionMode.DRY_RUN
-        and risk["confirmation_reasons"]
+        payload.mode != KAExecutionMode.DRY_RUN and risk["confirmation_reasons"]
     )
     public_plan = _public_plan(plan, risk=risk)
     fingerprint_payload = {
@@ -327,6 +319,7 @@ def plan_product_run(
         "budget": budget.model_dump(mode="json"),
     }
     fingerprint = _sha256_payload(fingerprint_payload)
+
     def existing_run() -> Any:
         existing = KAProductRun.query.filter_by(
             user_id=user_id,
@@ -370,9 +363,7 @@ def plan_product_run(
     if existing is not None:
         return replay(existing)
 
-    confirmation_token = (
-        secrets.token_urlsafe(32) if confirmation_required else None
-    )
+    confirmation_token = secrets.token_urlsafe(32) if confirmation_required else None
     encrypted_request = {
         "selection_request": selection_request.model_dump(mode="json"),
         "selection_plan": plan.model_dump(mode="json"),
@@ -413,9 +404,7 @@ def plan_product_run(
         plan_payload=public_plan,
         request_encryption=encryption,
         request_ciphertext=ciphertext,
-        error_code=(
-            "KA_PLAN_BLOCKED" if not plan.valid else None
-        ),
+        error_code=("KA_PLAN_BLOCKED" if not plan.valid else None),
         error_message=(
             "Knowledge Algorithm plan did not pass admission"
             if not plan.valid
@@ -449,7 +438,10 @@ def confirm_and_queue_product_run(
             "KA_RUN_NOT_PLANNED",
             "Knowledge Algorithm run is not in a planned state",
         )
-    if run.manifest_version != get_controller()._canonical_controller.manifest.manifest_version:
+    if (
+        run.manifest_version
+        != get_controller()._canonical_controller.manifest.manifest_version
+    ):
         raise KAProductWorkflowError(
             "KA_PLAN_MANIFEST_STALE",
             "Knowledge Algorithm manifest changed; create a new plan",
@@ -467,9 +459,7 @@ def confirm_and_queue_product_run(
             run.request_encryption,
             run.request_ciphertext,
         )
-        plan_id = str(
-            (encrypted.get("selection_plan") or {}).get("plan_id") or ""
-        )
+        plan_id = str((encrypted.get("selection_plan") or {}).get("plan_id") or "")
         supplied_digest = _confirmation_digest(
             confirmation_token or "",
             plan_id=plan_id,
@@ -544,8 +534,7 @@ def _validate_applied_effect_receipts(result_payload: dict[str, Any]) -> None:
         )
         valid = (
             isinstance(receipt, dict)
-            and receipt.get("schema_version")
-            == "dle.authoritative-effect-receipt.v1"
+            and receipt.get("schema_version") == "dle.authoritative-effect-receipt.v1"
             and receipt.get("status") == "applied"
             and all(receipt.get(field) for field in required)
             and _is_sha256(receipt.get("request_sha256"))
@@ -596,9 +585,7 @@ class KAProductRunRunner:
         self._reconcile_stop = Event()
         self._reconcile_thread: Thread | None = None
         self._coordinator: RedisGatewayJobCoordinator | None = None
-        if app.config.get("DLE_USE_REDIS") or app.config.get(
-            "DLE_PRODUCTION_MODE"
-        ):
+        if app.config.get("DLE_USE_REDIS") or app.config.get("DLE_PRODUCTION_MODE"):
             redis_url = app.config.get("DLE_REDIS_URL") or os.environ.get(
                 "REDIS_URL",
                 "redis://127.0.0.1:6379/0",
@@ -683,14 +670,10 @@ class KAProductRunRunner:
                         worker_id=worker_id,
                     )
                 except GatewayJobCoordinatorUnavailable:
-                    logger.error(
-                        "KA product reconciliation lease release failed"
-                    )
+                    logger.error("KA product reconciliation lease release failed")
 
     def _reconcile_loop(self) -> None:
-        while not self._reconcile_stop.wait(
-            self._reconcile_interval_seconds
-        ):
+        while not self._reconcile_stop.wait(self._reconcile_interval_seconds):
             try:
                 self._reconcile_running_once()
             except Exception:
@@ -755,7 +738,9 @@ class KAProductRunRunner:
                 while not lease_stop.wait(interval):
                     try:
                         if self._coordinator is None:
-                            raise GatewayJobCoordinatorUnavailable("KA product run coordinator is unavailable")
+                            raise GatewayJobCoordinatorUnavailable(
+                                "KA product run coordinator is unavailable"
+                            )
                         renewed = self._coordinator.renew(
                             run_id,
                             worker_id=worker_id,
@@ -874,9 +859,7 @@ class KAProductRunRunner:
                 run.result_size_bytes = len(encoded)
                 run.status = report.status.value
                 run.error_code = (
-                    "KA_REQUIRED_NODE_FAILED"
-                    if report.required_failure
-                    else None
+                    "KA_REQUIRED_NODE_FAILED" if report.required_failure else None
                 )
                 run.error_message = (
                     "A required Knowledge Algorithm did not complete"
@@ -941,9 +924,7 @@ class KAProductRunRunner:
                             retention_seconds=self._coordination_retention,
                         )
                     except GatewayJobCoordinatorUnavailable:
-                        logger.error(
-                            "KA product shutdown cancellation update failed"
-                        )
+                        logger.error("KA product shutdown cancellation update failed")
                 CANCELLATION_REGISTRY.cancel(run.request_id)
             db.session.commit()
         for future in futures:

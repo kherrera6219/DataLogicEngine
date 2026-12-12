@@ -65,7 +65,9 @@ def _protect_cloud_settings(cloud: Any) -> dict[str, Any]:
             continue
         encrypted = encrypt_data(text)
         if not encrypted:
-            raise RuntimeError(f"DPAPI is required to persist protected storage setting {key}")
+            raise RuntimeError(
+                f"DPAPI is required to persist protected storage setting {key}"
+            )
         protected[key] = f"{DPAPI_SETTING_PREFIX}{encrypted}"
     return protected
 
@@ -80,7 +82,9 @@ def _unprotect_cloud_settings(cloud: Any) -> dict[str, Any]:
             continue
         decrypted = decrypt_data(value.removeprefix(DPAPI_SETTING_PREFIX))
         if not decrypted:
-            raise RuntimeError(f"Protected storage setting {key} could not be decrypted")
+            raise RuntimeError(
+                f"Protected storage setting {key} could not be decrypted"
+            )
         unprotected[key] = decrypted
     return unprotected
 
@@ -122,16 +126,32 @@ def load_storage_settings() -> dict[str, Any]:
     settings["cloud_config"] = _unprotect_cloud_settings(settings.get("cloud_config"))
     settings["auto_start_databases"] = bool(settings.get("auto_start_databases", True))
     settings["local_slm_audit_mode"] = bool(settings.get("local_slm_audit_mode", True))
-    settings["offline_queue_enabled"] = bool(settings.get("offline_queue_enabled", True))
+    settings["offline_queue_enabled"] = bool(
+        settings.get("offline_queue_enabled", True)
+    )
     # Local Model Acceleration — type-normalize
-    settings["local_model_acceleration_enabled"] = bool(settings.get("local_model_acceleration_enabled", True))
-    settings["local_model_keepalive_enabled"] = bool(settings.get("local_model_keepalive_enabled", True))
-    settings["local_model_exact_cache_enabled"] = bool(settings.get("local_model_exact_cache_enabled", True))
+    settings["local_model_acceleration_enabled"] = bool(
+        settings.get("local_model_acceleration_enabled", True)
+    )
+    settings["local_model_keepalive_enabled"] = bool(
+        settings.get("local_model_keepalive_enabled", True)
+    )
+    settings["local_model_exact_cache_enabled"] = bool(
+        settings.get("local_model_exact_cache_enabled", True)
+    )
     settings["local_model_semantic_cache_enabled"] = False  # Phase 2 lock
-    settings["local_model_keepalive_minutes"] = int(settings.get("local_model_keepalive_minutes", 60))
-    settings["local_model_heartbeat_seconds"] = int(settings.get("local_model_heartbeat_seconds", 240))
-    settings["local_model_cache_ttl_days"] = int(settings.get("local_model_cache_ttl_days", 30))
-    settings["local_model_cache_max_prompt_chars"] = int(settings.get("local_model_cache_max_prompt_chars", 24000))
+    settings["local_model_keepalive_minutes"] = int(
+        settings.get("local_model_keepalive_minutes", 60)
+    )
+    settings["local_model_heartbeat_seconds"] = int(
+        settings.get("local_model_heartbeat_seconds", 240)
+    )
+    settings["local_model_cache_ttl_days"] = int(
+        settings.get("local_model_cache_ttl_days", 30)
+    )
+    settings["local_model_cache_max_prompt_chars"] = int(
+        settings.get("local_model_cache_max_prompt_chars", 24000)
+    )
     return settings
 
 
@@ -140,18 +160,38 @@ def save_storage_settings(settings: dict[str, Any]) -> dict[str, Any]:
     normalized = dict(DEFAULT_STORAGE_SETTINGS)
     normalized.update(settings)
     normalized["cloud_config"] = _protect_cloud_settings(normalized.get("cloud_config"))
-    normalized["auto_start_databases"] = bool(normalized.get("auto_start_databases", True))
-    normalized["local_slm_audit_mode"] = bool(normalized.get("local_slm_audit_mode", True))
-    normalized["offline_queue_enabled"] = bool(normalized.get("offline_queue_enabled", True))
+    normalized["auto_start_databases"] = bool(
+        normalized.get("auto_start_databases", True)
+    )
+    normalized["local_slm_audit_mode"] = bool(
+        normalized.get("local_slm_audit_mode", True)
+    )
+    normalized["offline_queue_enabled"] = bool(
+        normalized.get("offline_queue_enabled", True)
+    )
     # Local Model Acceleration — type-normalize on save
-    normalized["local_model_acceleration_enabled"] = bool(normalized.get("local_model_acceleration_enabled", True))
-    normalized["local_model_keepalive_enabled"] = bool(normalized.get("local_model_keepalive_enabled", True))
-    normalized["local_model_exact_cache_enabled"] = bool(normalized.get("local_model_exact_cache_enabled", True))
+    normalized["local_model_acceleration_enabled"] = bool(
+        normalized.get("local_model_acceleration_enabled", True)
+    )
+    normalized["local_model_keepalive_enabled"] = bool(
+        normalized.get("local_model_keepalive_enabled", True)
+    )
+    normalized["local_model_exact_cache_enabled"] = bool(
+        normalized.get("local_model_exact_cache_enabled", True)
+    )
     normalized["local_model_semantic_cache_enabled"] = False  # Phase 2 lock
-    normalized["local_model_keepalive_minutes"] = int(normalized.get("local_model_keepalive_minutes", 60))
-    normalized["local_model_heartbeat_seconds"] = int(normalized.get("local_model_heartbeat_seconds", 240))
-    normalized["local_model_cache_ttl_days"] = int(normalized.get("local_model_cache_ttl_days", 30))
-    normalized["local_model_cache_max_prompt_chars"] = int(normalized.get("local_model_cache_max_prompt_chars", 24000))
+    normalized["local_model_keepalive_minutes"] = int(
+        normalized.get("local_model_keepalive_minutes", 60)
+    )
+    normalized["local_model_heartbeat_seconds"] = int(
+        normalized.get("local_model_heartbeat_seconds", 240)
+    )
+    normalized["local_model_cache_ttl_days"] = int(
+        normalized.get("local_model_cache_ttl_days", 30)
+    )
+    normalized["local_model_cache_max_prompt_chars"] = int(
+        normalized.get("local_model_cache_max_prompt_chars", 24000)
+    )
 
     path = _settings_file_path()
     dir_name = os.path.dirname(path)
@@ -160,7 +200,9 @@ def save_storage_settings(settings: dict[str, Any]) -> dict[str, Any]:
     # os.replace() into place. A crash mid-write can no longer truncate/corrupt
     # the live settings file (load_storage_settings() would otherwise catch the
     # JSON error and silently fall back to defaults, losing saved preferences).
-    fd, tmp_path = tempfile.mkstemp(dir=dir_name, prefix=".storage_settings.", suffix=".tmp")
+    fd, tmp_path = tempfile.mkstemp(
+        dir=dir_name, prefix=".storage_settings.", suffix=".tmp"
+    )
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             json.dump(normalized, handle, indent=2)
@@ -226,18 +268,31 @@ def set_offline_queue_enabled(enabled: bool) -> bool:
 # Local Model Acceleration settings
 # ---------------------------------------------------------------------------
 
+
 def get_local_model_acceleration_settings() -> dict[str, Any]:
     """Return all local-model-acceleration settings as a flat dict."""
     s = load_storage_settings()
     return {
-        "local_model_acceleration_enabled": bool(s.get("local_model_acceleration_enabled", True)),
-        "local_model_keepalive_enabled": bool(s.get("local_model_keepalive_enabled", True)),
-        "local_model_exact_cache_enabled": bool(s.get("local_model_exact_cache_enabled", True)),
+        "local_model_acceleration_enabled": bool(
+            s.get("local_model_acceleration_enabled", True)
+        ),
+        "local_model_keepalive_enabled": bool(
+            s.get("local_model_keepalive_enabled", True)
+        ),
+        "local_model_exact_cache_enabled": bool(
+            s.get("local_model_exact_cache_enabled", True)
+        ),
         "local_model_semantic_cache_enabled": False,  # Phase 2 lock
-        "local_model_keepalive_minutes": int(s.get("local_model_keepalive_minutes", 60)),
-        "local_model_heartbeat_seconds": int(s.get("local_model_heartbeat_seconds", 240)),
+        "local_model_keepalive_minutes": int(
+            s.get("local_model_keepalive_minutes", 60)
+        ),
+        "local_model_heartbeat_seconds": int(
+            s.get("local_model_heartbeat_seconds", 240)
+        ),
         "local_model_cache_ttl_days": int(s.get("local_model_cache_ttl_days", 30)),
-        "local_model_cache_max_prompt_chars": int(s.get("local_model_cache_max_prompt_chars", 24000)),
+        "local_model_cache_max_prompt_chars": int(
+            s.get("local_model_cache_max_prompt_chars", 24000)
+        ),
     }
 
 

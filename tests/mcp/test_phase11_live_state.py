@@ -51,7 +51,10 @@ def test_lifecycle_and_execution_events_are_content_free_and_bounded():
         "updated_at_epoch": set_payloads[0]["updated_at_epoch"],
     }
     assert set_payloads[1]["execution_id"] == "execution-1"
-    assert all("content" not in payload and "arguments" not in payload for payload in set_payloads)
+    assert all(
+        "content" not in payload and "arguments" not in payload
+        for payload in set_payloads
+    )
     xadds = [call for call in redis.calls if call[0] == "xadd"]
     assert all(call[3]["maxlen"] == 10_000 for call in xadds)
 

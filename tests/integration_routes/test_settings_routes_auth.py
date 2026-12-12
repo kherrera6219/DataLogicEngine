@@ -5,7 +5,9 @@ from models import User, UserAIPreferences
 from tests.conftest import seed_login_session
 
 
-def _signed_desktop_headers(path: str, *, method: str = "GET", secret: str = "test-install-secret"):
+def _signed_desktop_headers(
+    path: str, *, method: str = "GET", secret: str = "test-install-secret"
+):
     timestamp = str(int(time.time()))
     signature = build_desktop_request_signature(
         method=method,
@@ -78,7 +80,9 @@ def test_ai_settings_rejects_unsupported_provider_and_model(app, client):
     assert model_response.get_json()["error"] == "Invalid model selection"
 
 
-def test_ai_settings_accepts_signed_desktop_request_without_session(app, client, monkeypatch):
+def test_ai_settings_accepts_signed_desktop_request_without_session(
+    app, client, monkeypatch
+):
     monkeypatch.setenv("IS_DESKTOP_APP", "true")
     monkeypatch.setenv("DESKTOP_INSTALL_SECRET", "test-install-secret")
     monkeypatch.setattr(

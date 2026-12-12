@@ -37,7 +37,12 @@ async def _check(provider_id: str) -> ProviderCheck:
     definition = next(provider for provider in PROVIDERS if provider.id == provider_id)
     configured = any(os.environ.get(name) for name in definition.api_key_environment)
     if not configured:
-        return ProviderCheck(provider_id, "not_configured", definition.default_model, "No API key configured")
+        return ProviderCheck(
+            provider_id,
+            "not_configured",
+            definition.default_model,
+            "No API key configured",
+        )
 
     adapter = OpenAIProvider() if provider_id == "openai" else GoogleProvider()
     try:
@@ -50,13 +55,28 @@ async def _check(provider_id: str) -> ProviderCheck:
             ),
             timeout=30,
         )
-        return ProviderCheck(provider_id, "available", definition.default_model, "Live generation succeeded")
+        return ProviderCheck(
+            provider_id,
+            "available",
+            definition.default_model,
+            "Live generation succeeded",
+        )
     except Exception as exc:
         failure = classify_provider_failure(exc)
-        limited = failure.failure_class.value in {"rate_limited", "quota_exhausted", "billing_suspended"}
-        invalid = failure.failure_class.value in {"invalid_key", "invalid_model", "unauthorized_model"}
+        limited = failure.failure_class.value in {
+            "rate_limited",
+            "quota_exhausted",
+            "billing_suspended",
+        }
+        invalid = failure.failure_class.value in {
+            "invalid_key",
+            "invalid_model",
+            "unauthorized_model",
+        }
         status = "limited" if limited else ("invalid" if invalid else "unavailable")
-        return ProviderCheck(provider_id, status, definition.default_model, failure.failure_class.value)
+        return ProviderCheck(
+            provider_id, status, definition.default_model, failure.failure_class.value
+        )
     finally:
         await adapter.close()
 

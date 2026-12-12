@@ -31,7 +31,9 @@ def _sqlite_source_sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def _sqlite_inventory(path: Path, *, collection_database: bool = False) -> dict[str, Any]:
+def _sqlite_inventory(
+    path: Path, *, collection_database: bool = False
+) -> dict[str, Any]:
     result: dict[str, Any] = {
         "present": path.is_file(),
         "size_bytes": path.stat().st_size if path.is_file() else 0,
@@ -93,7 +95,11 @@ def _sqlite_inventory(path: Path, *, collection_database: bool = False) -> dict[
 
 
 def _file_inventory(root: Path) -> dict[str, Any]:
-    files = sorted(path for path in root.rglob("*") if path.is_file()) if root.is_dir() else []
+    files = (
+        sorted(path for path in root.rglob("*") if path.is_file())
+        if root.is_dir()
+        else []
+    )
     return {
         "present": root.is_dir(),
         "file_count": len(files),

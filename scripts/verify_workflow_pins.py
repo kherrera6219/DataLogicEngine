@@ -28,7 +28,9 @@ class WorkflowPinFinding:
 def inspect_workflows(repo_root: Path) -> list[WorkflowPinFinding]:
     workflows_dir = repo_root / ".github" / "workflows"
     findings: list[WorkflowPinFinding] = []
-    workflow_paths = sorted((*workflows_dir.glob("*.yml"), *workflows_dir.glob("*.yaml")))
+    workflow_paths = sorted(
+        (*workflows_dir.glob("*.yml"), *workflows_dir.glob("*.yaml"))
+    )
     if not workflow_paths:
         return [
             WorkflowPinFinding(
@@ -45,7 +47,9 @@ def inspect_workflows(repo_root: Path) -> list[WorkflowPinFinding]:
         for reference in USES_PATTERN.findall(text):
             if reference.startswith("./"):
                 findings.append(
-                    WorkflowPinFinding("OK", display_path, reference, "Local action reference.")
+                    WorkflowPinFinding(
+                        "OK", display_path, reference, "Local action reference."
+                    )
                 )
             elif COMMIT_PIN_PATTERN.fullmatch(reference):
                 findings.append(

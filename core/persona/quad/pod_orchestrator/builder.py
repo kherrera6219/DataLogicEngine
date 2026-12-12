@@ -48,7 +48,9 @@ class PersonaBuilder:
             profile = registry.get(base_key)
 
         if not profile:
-            logger.warning(f"Subsystem profile not found: {subsystem_id} for {pod_type.value}")
+            logger.warning(
+                f"Subsystem profile not found: {subsystem_id} for {pod_type.value}"
+            )
             return None
 
         persona = ExpandedPersona(
@@ -61,15 +63,21 @@ class PersonaBuilder:
 
         persona.set_component("job_role", profile.job_role)
         persona.set_component("education", profile.education)
-        persona.set_component("certifications", {
-            "items": profile.required_certifications,
-            "standards": profile.related_standards,
-        })
+        persona.set_component(
+            "certifications",
+            {
+                "items": profile.required_certifications,
+                "standards": profile.related_standards,
+            },
+        )
         persona.set_component("skills", profile.skills)
-        persona.set_component("training", {
-            "domain": profile.domain,
-            "specialization": profile.specialization,
-        })
+        persona.set_component(
+            "training",
+            {
+                "domain": profile.domain,
+                "specialization": profile.specialization,
+            },
+        )
         persona.set_component("career_path", profile.career_path)
         persona.set_component("related_jobs", profile.related_jobs)
 

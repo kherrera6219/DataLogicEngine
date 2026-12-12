@@ -66,7 +66,9 @@ class SecureAcquisitionSession:
         recursive: bool,
     ) -> None:
         safe_id = str(ingestion_id or "").strip()
-        if not safe_id or not all(character.isalnum() or character in "-_" for character in safe_id):
+        if not safe_id or not all(
+            character.isalnum() or character in "-_" for character in safe_id
+        ):
             raise ValueError("unsafe_ingestion_id")
         raw_source = os.fspath(source).strip()
         if raw_source.startswith(("\\\\", "//")):
@@ -108,7 +110,9 @@ class SecureAcquisitionSession:
         for part in candidate.parts:
             if part in {"", ".", ".."}:
                 raise ValueError("unsafe_ingestion_filename")
-            if part.endswith((" ", ".")) or any(ord(character) < 32 for character in part):
+            if part.endswith((" ", ".")) or any(
+                ord(character) < 32 for character in part
+            ):
                 raise ValueError("unsafe_ingestion_filename")
             if any(character in '<>:"|?*' for character in part):
                 raise ValueError("unsafe_ingestion_filename")
@@ -172,28 +176,38 @@ class SecureAcquisitionSession:
                     source_size = source_path.stat().st_size
                 except OSError:
                     result.rejected.append(
-                        RejectedAcquisitionFile(source_path, safe_relative, "file_stat_failed")
+                        RejectedAcquisitionFile(
+                            source_path, safe_relative, "file_stat_failed"
+                        )
                     )
                     continue
                 if source_size <= 0:
                     result.rejected.append(
-                        RejectedAcquisitionFile(source_path, safe_relative, "empty_file")
+                        RejectedAcquisitionFile(
+                            source_path, safe_relative, "empty_file"
+                        )
                     )
                     continue
                 if source_size > self.max_file_bytes:
                     result.rejected.append(
-                        RejectedAcquisitionFile(source_path, safe_relative, "file_size_exceeded")
+                        RejectedAcquisitionFile(
+                            source_path, safe_relative, "file_size_exceeded"
+                        )
                     )
                     continue
                 if result.total_bytes + source_size > self.max_total_bytes:
                     raise AcquisitionLimitError("ingestion_total_bytes_exceeded")
 
                 staged_path = (self.source_root / Path(safe_relative)).resolve()
-                if os.path.commonpath((str(self.source_root), str(staged_path))) != str(self.source_root):
+                if os.path.commonpath((str(self.source_root), str(staged_path))) != str(
+                    self.source_root
+                ):
                     raise ValueError("unsafe_ingestion_staging_path")
                 staged_path.parent.mkdir(parents=True, exist_ok=True)
                 size_bytes, digest = self._copy_bounded(source_path, staged_path)
-                detected_type, rejection = self._detect_type(staged_path, source_path.suffix.lower())
+                detected_type, rejection = self._detect_type(
+                    staged_path, source_path.suffix.lower()
+                )
                 if rejection:
                     staged_path.unlink(missing_ok=True)
                     result.rejected.append(
@@ -235,7 +249,10 @@ class SecureAcquisitionSession:
         digest = hashlib.sha256()
         copied = 0
         try:
-            with source.open("rb") as source_handle, destination.open("xb") as destination_handle:
+            with (
+                source.open("rb") as source_handle,
+                destination.open("xb") as destination_handle,
+            ):
                 while chunk := source_handle.read(1024 * 1024):
                     copied += len(chunk)
                     if copied > self.max_file_bytes:
@@ -252,9 +269,17 @@ class SecureAcquisitionSession:
         with path.open("rb") as handle:
             sample = handle.read(8192)
         if suffix == ".pdf":
-            return ("pdf", None) if sample.startswith(b"%PDF-") else ("unknown", "content_type_mismatch")
+            return (
+                ("pdf", None)
+                if sample.startswith(b"%PDF-")
+                else ("unknown", "content_type_mismatch")
+            )
         if suffix == ".docx":
-            return ("docx", None) if sample.startswith(b"PK\x03\x04") else ("unknown", "content_type_mismatch")
+            return (
+                ("docx", None)
+                if sample.startswith(b"PK\x03\x04")
+                else ("unknown", "content_type_mismatch")
+            )
         if b"\x00" in sample:
             return "unknown", "binary_text_content"
         prohibited = sum(

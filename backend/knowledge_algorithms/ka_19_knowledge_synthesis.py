@@ -2,6 +2,7 @@
 KA-019: Knowledge Synthesis
 Purpose: Merge and unify multiple knowledge fragments and findings into a consistent state.
 """
+
 import logging
 import json
 import os
@@ -16,13 +17,17 @@ logger = logging.getLogger(__name__)
 class KA019Input(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    findings: List[Dict[str, Any]] = Field(default_factory=list, description="A list of knowledge fragments to synthesize")
+    findings: List[Dict[str, Any]] = Field(
+        default_factory=list, description="A list of knowledge fragments to synthesize"
+    )
     dependency_results: Dict[str, Dict[str, Any]] = Field(default_factory=dict)
+
 
 class KA019KnowledgeSynthesis(KnowledgeAlgorithm):
     """
     KA-019: Synthesis engine for diverse findings onto a unified state.
     """
+
     input_schema = KA019Input
 
     def __init__(self, context: Dict[str, Any]):
@@ -32,7 +37,9 @@ class KA019KnowledgeSynthesis(KnowledgeAlgorithm):
 
     def _load_config(self) -> Dict[str, Any]:
         try:
-            config_path = os.path.join(os.path.dirname(__file__), "config", "ka_19_config.json")
+            config_path = os.path.join(
+                os.path.dirname(__file__), "config", "ka_19_config.json"
+            )
             if os.path.exists(config_path):
                 with open(config_path, "r") as f:
                     return json.load(f)
@@ -43,24 +50,30 @@ class KA019KnowledgeSynthesis(KnowledgeAlgorithm):
     def _run_logic(self, input_data: KA019Input) -> Dict[str, Any]:
         findings = input_data.findings
         dependencies = input_data.dependency_results
-        self.log_execution_step("Synthesizing Results", {"findingsCount": len(findings)})
-        
-        unified_state: dict[str, list[Any]] = {cat: [] for cat in self.config.get("categories", ["FACT", "ASSUMPTION"])}
+        self.log_execution_step(
+            "Synthesizing Results", {"findingsCount": len(findings)}
+        )
+
+        unified_state: dict[str, list[Any]] = {
+            cat: [] for cat in self.config.get("categories", ["FACT", "ASSUMPTION"])
+        }
         for index, f in enumerate(findings):
             cat = f.get("category", "FACT").upper()
             if cat in unified_state:
                 confidence = max(0.0, min(1.0, float(f.get("confidence", 0.5))))
-                unified_state[cat].append({
-                    "finding_id": str(f.get("id") or f"finding-{index + 1}"),
-                    "content": f.get("content", ""),
-                    "confidence": confidence,
-                    "source_ka": f.get("source_ka", "unknown"),
-                    "evidence_refs": sorted(set(f.get("evidence_refs") or [])),
-                })
-                
+                unified_state[cat].append(
+                    {
+                        "finding_id": str(f.get("id") or f"finding-{index + 1}"),
+                        "content": f.get("content", ""),
+                        "confidence": confidence,
+                        "source_ka": f.get("source_ka", "unknown"),
+                        "evidence_refs": sorted(set(f.get("evidence_refs") or [])),
+                    }
+                )
+
         for cat in unified_state:
             unified_state[cat] = self._resolve_conflicts(unified_state[cat])
-            
+
         return {
             "success": True,
             "unified_knowledge": unified_state,
@@ -95,6 +108,7 @@ class KA019KnowledgeSynthesis(KnowledgeAlgorithm):
             if items:
                 summary.append(f"{cat}: {len(items)} items synthesized.")
         return summary
+
 
 def run(context: Dict[str, Any]) -> Dict[str, Any]:
     try:

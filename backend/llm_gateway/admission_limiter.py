@@ -79,10 +79,14 @@ class AtomicGatewayLimiter:
                 decode_responses=False,
             )
         except Exception as exc:
-            raise GatewayLimiterUnavailable("Redis admission client initialization failed") from exc
+            raise GatewayLimiterUnavailable(
+                "Redis admission client initialization failed"
+            ) from exc
         return cls(client)
 
-    def admit(self, bucket: str, *, limit: int, window_seconds: int) -> AdmissionDecision:
+    def admit(
+        self, bucket: str, *, limit: int, window_seconds: int
+    ) -> AdmissionDecision:
         if not str(bucket).strip():
             raise ValueError("Admission bucket is required")
         if int(limit) <= 0 or int(window_seconds) <= 0:
@@ -99,7 +103,9 @@ class AtomicGatewayLimiter:
             count = max(0, int(count_raw))
             ttl = max(1, int(ttl_raw))
         except Exception as exc:
-            raise GatewayLimiterUnavailable("Required Redis admission operation failed") from exc
+            raise GatewayLimiterUnavailable(
+                "Required Redis admission operation failed"
+            ) from exc
         return AdmissionDecision(
             allowed=bool(int(allowed_raw)),
             count=count,
@@ -135,7 +141,9 @@ class AtomicGatewayLimiter:
             count = max(0, int(count_raw))
             retry_after = max(1, int(retry_raw))
         except Exception as exc:
-            raise GatewayLimiterUnavailable("Required Redis concurrency operation failed") from exc
+            raise GatewayLimiterUnavailable(
+                "Required Redis concurrency operation failed"
+            ) from exc
         return AdmissionDecision(
             allowed=bool(int(allowed_raw)),
             count=count,
@@ -156,5 +164,7 @@ class AtomicGatewayLimiter:
                 str(lease_id),
             )
         except Exception as exc:
-            raise GatewayLimiterUnavailable("Required Redis concurrency release failed") from exc
+            raise GatewayLimiterUnavailable(
+                "Required Redis concurrency release failed"
+            ) from exc
         return bool(result)

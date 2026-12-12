@@ -77,7 +77,9 @@ def write_baseline(counts: Counter[str]) -> None:
     BASELINE_PATH.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
 
 
-def compare(baseline: dict[str, int], actual: Counter[str]) -> tuple[list[str], list[str]]:
+def compare(
+    baseline: dict[str, int], actual: Counter[str]
+) -> tuple[list[str], list[str]]:
     regressions: list[str] = []
     improvements: list[str] = []
     for path in sorted(set(baseline) | set(actual)):

@@ -29,7 +29,10 @@ def test_experimental_and_placeholder_algorithms_are_disabled_by_default():
 
     assert catalog["KA-032"].classification is KAClassification.EXPERIMENTAL_METHOD
     assert catalog["KA-032"].production_enabled is False
-    assert catalog["KA-033"].classification is KAClassification.PLACEHOLDER_NOT_PRODUCTION_ENABLED
+    assert (
+        catalog["KA-033"].classification
+        is KAClassification.PLACEHOLDER_NOT_PRODUCTION_ENABLED
+    )
     assert catalog["KA-033"].production_enabled is False
     assert catalog["KA-001"].production_enabled is True
     assert catalog["KA-113"].production_enabled is True

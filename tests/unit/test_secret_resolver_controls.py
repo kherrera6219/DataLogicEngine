@@ -25,7 +25,9 @@ def test_resolve_secret_with_source_reads_secret_file(tmp_path, monkeypatch):
 
 def test_resolve_secret_with_source_reads_json_store(tmp_path, monkeypatch):
     store_path = tmp_path / "secrets.json"
-    store_path.write_text(json.dumps({"JWT_SECRET_KEY": "json-vault-secret"}), encoding="utf-8")
+    store_path.write_text(
+        json.dumps({"JWT_SECRET_KEY": "json-vault-secret"}), encoding="utf-8"
+    )
     monkeypatch.setenv("DLE_SECRET_STORE_JSON", str(store_path))
     monkeypatch.delenv("JWT_SECRET_KEY", raising=False)
 
@@ -58,10 +60,14 @@ def test_resolve_runtime_secret_required_missing_raises(monkeypatch):
     monkeypatch.delenv("MISSING_RUNTIME_SECRET", raising=False)
     monkeypatch.delenv("MISSING_RUNTIME_SECRET_FILE", raising=False)
     with pytest.raises(ValueError):
-        resolve_runtime_secret("MISSING_RUNTIME_SECRET", required=True, production_mode=False)
+        resolve_runtime_secret(
+            "MISSING_RUNTIME_SECRET", required=True, production_mode=False
+        )
 
 
-def test_resolver_falls_through_invalid_files_and_json_to_defaults(tmp_path, monkeypatch):
+def test_resolver_falls_through_invalid_files_and_json_to_defaults(
+    tmp_path, monkeypatch
+):
     missing = tmp_path / "missing.secret"
     monkeypatch.setenv("FALLBACK_SECRET_FILE", str(missing))
     monkeypatch.setenv("DLE_SECRET_STORE_JSON", str(missing))
@@ -70,7 +76,10 @@ def test_resolver_falls_through_invalid_files_and_json_to_defaults(tmp_path, mon
         "default-value",
         "default",
     )
-    assert resolve_secret_with_source("FALLBACK_SECRET", default=" ") == (None, "missing")
+    assert resolve_secret_with_source("FALLBACK_SECRET", default=" ") == (
+        None,
+        "missing",
+    )
 
 
 def test_resolver_supports_dpapi_keyring_and_desktop_handoff(monkeypatch):
@@ -84,15 +93,28 @@ def test_resolver_supports_dpapi_keyring_and_desktop_handoff(monkeypatch):
     monkeypatch.setenv("SECRET_KEYRING_ENABLED", "true")
     monkeypatch.setenv("KEYRING_SECRET_KEYRING_KEY", "owner-key")
     monkeypatch.setenv("SECRET_KEYRING_SERVICE", "DLE Tests")
-    monkeypatch.setitem(sys.modules, "keyring", SimpleNamespace(get_password=lambda service, key: f"{service}:{key}"))
-    assert resolve_secret_with_source("KEYRING_SECRET") == ("DLE Tests:owner-key", "keyring")
+    monkeypatch.setitem(
+        sys.modules,
+        "keyring",
+        SimpleNamespace(get_password=lambda service, key: f"{service}:{key}"),
+    )
+    assert resolve_secret_with_source("KEYRING_SECRET") == (
+        "DLE Tests:owner-key",
+        "keyring",
+    )
 
     monkeypatch.setenv("SECRET_KEYRING_ENABLED", "false")
     monkeypatch.setenv("IS_DESKTOP_APP", "true")
     monkeypatch.setenv("DLE_DESKTOP_SECRET_HANDOFF", "yes")
     monkeypatch.setenv("DESKTOP_SECRET", " handoff ")
-    assert resolve_secret_with_source("DESKTOP_SECRET") == ("handoff", "desktop_handoff")
-    assert resolve_secret_with_source("DESKTOP_SECRET", allow_plaintext_env=False) == (None, "missing")
+    assert resolve_secret_with_source("DESKTOP_SECRET") == (
+        "handoff",
+        "desktop_handoff",
+    )
+    assert resolve_secret_with_source("DESKTOP_SECRET", allow_plaintext_env=False) == (
+        None,
+        "missing",
+    )
 
 
 def test_keyring_failures_and_production_policy_exemptions(monkeypatch):
@@ -102,7 +124,15 @@ def test_keyring_failures_and_production_policy_exemptions(monkeypatch):
     monkeypatch.setenv("EMPTY_SECRET_KEYRING_KEY", " ")
     assert module._resolve_from_keyring("EMPTY_SECRET") is None
     monkeypatch.setenv("BROKEN_SECRET_KEYRING_KEY", "broken")
-    monkeypatch.setitem(sys.modules, "keyring", SimpleNamespace(get_password=lambda *_args: (_ for _ in ()).throw(RuntimeError("keyring offline"))))
+    monkeypatch.setitem(
+        sys.modules,
+        "keyring",
+        SimpleNamespace(
+            get_password=lambda *_args: (_ for _ in ()).throw(
+                RuntimeError("keyring offline")
+            )
+        ),
+    )
     assert module._resolve_from_keyring("BROKEN_SECRET") is None
 
     assert is_secure_secret_source(" FILE ") is True

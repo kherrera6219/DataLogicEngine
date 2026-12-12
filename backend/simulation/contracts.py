@@ -50,7 +50,9 @@ class SimulationScenario(BaseModel):
     model: str | None = Field(default=None, max_length=128)
     depth: SimulationDepth = SimulationDepth.STANDARD
     seed: int = Field(default=0, ge=0, le=2_147_483_647)
-    participants: list[SimulationParticipant] = Field(default_factory=list, max_length=12)
+    participants: list[SimulationParticipant] = Field(
+        default_factory=list, max_length=12
+    )
     input_corpus: list[str] = Field(default_factory=list, max_length=100)
     max_total_tokens: int = Field(default=10_000, ge=1_000, le=100_000)
     max_tool_calls: int = Field(default=0, ge=0, le=100)
@@ -79,7 +81,9 @@ class SimulationScenario(BaseModel):
         if len(participant_ids) != len(set(participant_ids)):
             raise ValueError("participant_ids_must_be_unique")
         corpus_ids = [str(value).strip() for value in self.input_corpus]
-        if any(not value for value in corpus_ids) or len(corpus_ids) != len(set(corpus_ids)):
+        if any(not value for value in corpus_ids) or len(corpus_ids) != len(
+            set(corpus_ids)
+        ):
             raise ValueError("input_corpus_ids_must_be_nonempty_and_unique")
         artifact_types = [artifact.type for artifact in self.expected_artifacts]
         if len(artifact_types) != len(set(artifact_types)):
@@ -115,7 +119,9 @@ class SimulationPlan:
     @classmethod
     def for_depth(cls, depth: SimulationDepth | str) -> "SimulationPlan":
         try:
-            normalized = depth if isinstance(depth, SimulationDepth) else SimulationDepth(depth)
+            normalized = (
+                depth if isinstance(depth, SimulationDepth) else SimulationDepth(depth)
+            )
         except ValueError as exc:
             raise ValueError(
                 f"Invalid depth '{depth}'. Must be 'quick', 'standard', or 'deep'."

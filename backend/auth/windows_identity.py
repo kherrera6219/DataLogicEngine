@@ -6,10 +6,10 @@ logger = logging.getLogger(__name__)
 
 def _fallback_identity():
     return {
-        "username": os.environ.get('USERNAME', 'local_user'),
+        "username": os.environ.get("USERNAME", "local_user"),
         "sid": "S-1-5-local-fallback",
-        "domain": os.environ.get('USERDOMAIN', 'LOCAL'),
-        "is_fallback": True
+        "domain": os.environ.get("USERDOMAIN", "LOCAL"),
+        "is_fallback": True,
     }
 
 
@@ -42,7 +42,9 @@ def get_windows_user_identity():
         import win32api
         import win32security
     except ImportError:
-        return _fallback_or_raise("Windows identity APIs unavailable and fallback is disabled")
+        return _fallback_or_raise(
+            "Windows identity APIs unavailable and fallback is disabled"
+        )
 
     try:
         username = win32api.GetUserName()
@@ -59,11 +61,15 @@ def get_windows_user_identity():
             "username": username,
             "sid": sid_string,
             "domain": domain,
-            "is_fallback": False
+            "is_fallback": False,
         }
     except Exception as exc:
-        logger.error("Windows identity retrieval failed: %s: %s", type(exc).__name__, exc)
-        return _fallback_or_raise("Windows identity lookup failed and fallback is disabled")
+        logger.error(
+            "Windows identity retrieval failed: %s: %s", type(exc).__name__, exc
+        )
+        return _fallback_or_raise(
+            "Windows identity lookup failed and fallback is disabled"
+        )
 
 
 if __name__ == "__main__":

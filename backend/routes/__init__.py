@@ -54,7 +54,9 @@ def register_routes(app):
     # Simulation routes (`/api/v1/simulations/*` + optional legacy)
     app.register_blueprint(simulation_bp)
     if legacy:
-        app.register_blueprint(simulation_bp, name="simulation_legacy", url_prefix="/api")
+        app.register_blueprint(
+            simulation_bp, name="simulation_legacy", url_prefix="/api"
+        )
 
     # MCP routes (`/api/v1/mcp/*` + optional legacy)
     app.register_blueprint(mcp_bp, url_prefix="/api/v1/mcp")
@@ -103,10 +105,12 @@ def register_routes(app):
 
     # Notification preference routes (`/api/v1/user/notifications`)
     from .notification_routes import notification_bp
+
     app.register_blueprint(notification_bp)
 
     # Feature flag runtime + admin routes
     from .feature_flag_routes import feature_flag_bp
+
     app.register_blueprint(feature_flag_bp)
 
     # Optional location routes
@@ -121,4 +125,5 @@ def register_routes(app):
     # analytics, gdpr, retention, and privacy blueprints are registered directly
     # by app.py after register_routes() returns — do not re-register them here.
     from backend.routes.settings_routes import settings_bp
+
     app.register_blueprint(settings_bp)

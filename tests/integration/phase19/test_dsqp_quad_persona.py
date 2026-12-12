@@ -234,7 +234,9 @@ def _batch_29_inputs() -> dict[str, dict]:
 
 
 def _run_batch_29_owner(canonical_id: str) -> dict:
-    execution = KnowledgeLifecycleCoordinator(workflow_phase="cp19k").execute_operation_sync(
+    execution = KnowledgeLifecycleCoordinator(
+        workflow_phase="cp19k"
+    ).execute_operation_sync(
         owner="dsqp_quad_persona",
         operation="adaptation",
         requested_ids=[canonical_id],

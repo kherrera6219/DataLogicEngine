@@ -46,7 +46,8 @@ class KA029KnowledgeExpansion(KnowledgeAlgorithm):
 
     def _run_logic(self, input_data: KA029Input) -> dict[str, Any]:
         adjacency = {
-            item.node_id: sorted(set(item.neighbor_ids)) for item in input_data.adjacency
+            item.node_id: sorted(set(item.neighbor_ids))
+            for item in input_data.adjacency
         }
         queue = deque((seed, 0) for seed in sorted(input_data.seed_entities))
         visited: dict[str, int] = {}
@@ -60,10 +61,14 @@ class KA029KnowledgeExpansion(KnowledgeAlgorithm):
                 break
             visited[node_id] = distance
             if distance < input_data.depth:
-                queue.extend((neighbor, distance + 1) for neighbor in adjacency.get(node_id, []))
+                queue.extend(
+                    (neighbor, distance + 1) for neighbor in adjacency.get(node_id, [])
+                )
         rows = [
             {"node_id": node_id, "distance": distance}
-            for node_id, distance in sorted(visited.items(), key=lambda row: (row[1], row[0]))
+            for node_id, distance in sorted(
+                visited.items(), key=lambda row: (row[1], row[0])
+            )
         ]
         return {
             "success": True,

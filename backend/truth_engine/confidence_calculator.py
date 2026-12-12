@@ -66,7 +66,9 @@ class ConfidenceCalculator:
             evidence_score = self._evidence_quality(run)
             ka_score = self._ka_consensus(run, ka_results)
             persona_score = self._persona_agreement(run)
-            gate_score = self._gate_factor(gate_decision or getattr(run, "truthgate_decision", None))
+            gate_score = self._gate_factor(
+                gate_decision or getattr(run, "truthgate_decision", None)
+            )
 
             confidence = (
                 _W_EVIDENCE * evidence_score
@@ -77,7 +79,11 @@ class ConfidenceCalculator:
             result = max(0.0, min(1.0, confidence))
             logger.debug(
                 "F-CONF-01: evidence=%.3f ka=%.3f persona=%.3f gate=%.3f → %.3f",
-                evidence_score, ka_score, persona_score, gate_score, result,
+                evidence_score,
+                ka_score,
+                persona_score,
+                gate_score,
+                result,
             )
             return result
         except Exception as exc:
@@ -97,7 +103,8 @@ class ConfidenceCalculator:
 
         total = len(items)
         passed = sum(
-            1 for e in items
+            1
+            for e in items
             if getattr(e, "status", "pass") in ("pass", "corroborated", "verified")
         )
         # Completeness bonus — more evidence = more trustworthy up to a cap
@@ -114,11 +121,17 @@ class ConfidenceCalculator:
             invocations = []
 
         if invocations:
-            passed = sum(1 for k in invocations if getattr(k, "status", "pass") in ("pass", "success"))
+            passed = sum(
+                1
+                for k in invocations
+                if getattr(k, "status", "pass") in ("pass", "success")
+            )
             return passed / len(invocations)
 
         if ka_results:
-            passed = sum(1 for k in ka_results if k.get("status") in ("pass", "success"))
+            passed = sum(
+                1 for k in ka_results if k.get("status") in ("pass", "success")
+            )
             return passed / len(ka_results) if ka_results else 0.5
 
         return 0.5  # neutral when no KA data
@@ -135,8 +148,7 @@ class ConfidenceCalculator:
             return 0.5
 
         agreed = sum(
-            1 for p in personas
-            if getattr(p, "consensus_reached", None) is not False
+            1 for p in personas if getattr(p, "consensus_reached", None) is not False
         )
         return agreed / len(personas)
 

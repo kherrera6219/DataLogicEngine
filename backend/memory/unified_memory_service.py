@@ -17,7 +17,11 @@ from typing import Any
 import numpy as np
 
 from backend.truth_engine.truth_core.historical_embeddings import text_to_embedding
-from core.persona.quad.mathematical_framework import MemoryEdge, MemoryVertex, StructuredMemoryGraph
+from core.persona.quad.mathematical_framework import (
+    MemoryEdge,
+    MemoryVertex,
+    StructuredMemoryGraph,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -38,9 +42,7 @@ class UnifiedMemoryService:
     ):
         self.graph = graph or StructuredMemoryGraph()
         self.storage_path = Path(
-            storage_path
-            or os.environ.get("DLE_MEMORY_GRAPH_PATH")
-            or self.DEFAULT_PATH
+            storage_path or os.environ.get("DLE_MEMORY_GRAPH_PATH") or self.DEFAULT_PATH
         )
         self.last_recall_timestamp: str | None = None
         self._checkpoints: dict[str, dict[str, Any]] = {}
@@ -55,7 +57,9 @@ class UnifiedMemoryService:
     @staticmethod
     def _vertex_to_dict(vertex: MemoryVertex) -> dict[str, Any]:
         payload = asdict(vertex)
-        payload["embedding"] = vertex.embedding.tolist() if vertex.embedding is not None else None
+        payload["embedding"] = (
+            vertex.embedding.tolist() if vertex.embedding is not None else None
+        )
         payload["timestamp"] = vertex.timestamp.isoformat()
         payload["last_accessed"] = vertex.last_accessed.isoformat()
         return payload
@@ -78,12 +82,18 @@ class UnifiedMemoryService:
         return MemoryVertex(
             vertex_id=str(payload.get("vertex_id") or ""),
             content=str(payload.get("content") or ""),
-            embedding=np.array(embedding, dtype=float) if isinstance(embedding, list) else None,
+            embedding=np.array(embedding, dtype=float)
+            if isinstance(embedding, list)
+            else None,
             timestamp=UnifiedMemoryService._parse_datetime(payload.get("timestamp")),
             importance=float(payload.get("importance", 1.0)),
             access_count=int(payload.get("access_count", 0)),
-            last_accessed=UnifiedMemoryService._parse_datetime(payload.get("last_accessed")),
-            metadata=_raw_value if isinstance(_raw_value := payload.get("metadata"), dict) else {},
+            last_accessed=UnifiedMemoryService._parse_datetime(
+                payload.get("last_accessed")
+            ),
+            metadata=_raw_value
+            if isinstance(_raw_value := payload.get("metadata"), dict)
+            else {},
         )
 
     @staticmethod
@@ -93,29 +103,34 @@ class UnifiedMemoryService:
             target_id=str(payload.get("target_id") or ""),
             edge_type=str(payload.get("edge_type") or "related"),
             weight=float(payload.get("weight", 1.0)),
-            metadata=_raw_value if isinstance(_raw_value := payload.get("metadata"), dict) else {},
+            metadata=_raw_value
+            if isinstance(_raw_value := payload.get("metadata"), dict)
+            else {},
         )
 
     def export_graph(self) -> dict[str, Any]:
-        edges = self.graph.edges.values() if isinstance(self.graph.edges, dict) else self.graph.edges
+        edges = (
+            self.graph.edges.values()
+            if isinstance(self.graph.edges, dict)
+            else self.graph.edges
+        )
         payload = {
             "version": self.SCHEMA_VERSION,
             "saved_at": datetime.now(UTC).isoformat(),
             "last_recall_timestamp": self.last_recall_timestamp,
             "vertices": [
-                self._vertex_to_dict(vertex)
-                for vertex in self.graph.vertices.values()
+                self._vertex_to_dict(vertex) for vertex in self.graph.vertices.values()
             ],
-            "edges": [
-                self._edge_to_dict(edge)
-                for edge in edges
-            ],
+            "edges": [self._edge_to_dict(edge) for edge in edges],
         }
         payload["integrity_sha256"] = self._payload_sha256(payload)
         return payload
 
     def load_graph(self, payload: dict[str, Any]) -> None:
-        if not isinstance(payload, dict) or payload.get("version") != self.SCHEMA_VERSION:
+        if (
+            not isinstance(payload, dict)
+            or payload.get("version") != self.SCHEMA_VERSION
+        ):
             raise ValueError("unified_memory_schema_version_incompatible")
         expected_hash = str(payload.get("integrity_sha256") or "")
         if not expected_hash or expected_hash != self._payload_sha256(payload):
@@ -172,7 +187,8 @@ class UnifiedMemoryService:
                     if (
                         isinstance(current, dict)
                         and current.get("version") == self.SCHEMA_VERSION
-                        and current.get("integrity_sha256") == self._payload_sha256(current)
+                        and current.get("integrity_sha256")
+                        == self._payload_sha256(current)
                     ):
                         shutil.copy2(self.storage_path, backup)
                 except (OSError, ValueError):
@@ -190,9 +206,9 @@ class UnifiedMemoryService:
         canonical = dict(payload)
         canonical.pop("integrity_sha256", None)
         return hashlib.sha256(
-            json.dumps(canonical, sort_keys=True, separators=(",", ":"), default=str).encode(
-                "utf-8"
-            )
+            json.dumps(
+                canonical, sort_keys=True, separators=(",", ":"), default=str
+            ).encode("utf-8")
         ).hexdigest()
 
     def recall(
@@ -211,9 +227,7 @@ class UnifiedMemoryService:
         now = datetime.now(UTC)
         for vertex in self.graph.vertices.values():
             metadata = vertex.metadata or {}
-            validation_state = str(
-                metadata.get("validation_state") or "working"
-            )
+            validation_state = str(metadata.get("validation_state") or "working")
             same_working_session = bool(
                 context.get("session_id")
                 and metadata.get("session_id") == context.get("session_id")
@@ -289,9 +303,8 @@ class UnifiedMemoryService:
             "source_run_id": source_run_id,
             "policy_result": policy_result or "working_only",
             "validation_state": "validated" if trusted else "working",
-            "retention_class": retention_class or (
-                "validated_reasoning_memory" if trusted else "session_working_memory"
-            ),
+            "retention_class": retention_class
+            or ("validated_reasoning_memory" if trusted else "session_working_memory"),
         }
         existing = self._find_existing(
             content,
@@ -326,7 +339,11 @@ class UnifiedMemoryService:
         context: dict[str, Any] | None = None,
     ) -> MemoryVertex:
         output = result.get("output")
-        content = json.dumps(output, sort_keys=True, default=str) if isinstance(output, dict) else str(output)
+        content = (
+            json.dumps(output, sort_keys=True, default=str)
+            if isinstance(output, dict)
+            else str(output)
+        )
         summary = f"{step}: {content[:1200]}"
         persona = str((context or {}).get("active_persona") or "global")
         return self.consolidate(
@@ -381,7 +398,11 @@ class UnifiedMemoryService:
         return True
 
     def stats(self) -> dict[str, Any]:
-        edge_count = len(self.graph.edges) if isinstance(self.graph.edges, dict) else len(list(self.graph.edges))
+        edge_count = (
+            len(self.graph.edges)
+            if isinstance(self.graph.edges, dict)
+            else len(list(self.graph.edges))
+        )
         return {
             "status": "ok",
             "memory_vertices": len(self.graph.vertices),
@@ -443,7 +464,10 @@ class UnifiedMemoryService:
             recorded_document = str(metadata.get("document_uid") or "")
             if (
                 expected_sources.intersection(recorded_sources)
-                or (ingestion_id and str(metadata.get("ingestion_id") or "") == ingestion_id)
+                or (
+                    ingestion_id
+                    and str(metadata.get("ingestion_id") or "") == ingestion_id
+                )
                 or (recorded_document and recorded_document in expected_documents)
             ):
                 matched.append(vertex.vertex_id)
@@ -491,7 +515,11 @@ class UnifiedMemoryService:
         removed = 0
         for vertex in working[limit:]:
             removed += self.delete(vertex.vertex_id)
-        return {"working_before": len(working), "removed": removed, "working_after": len(working) - removed}
+        return {
+            "working_before": len(working),
+            "removed": removed,
+            "working_after": len(working) - removed,
+        }
 
     def recover_from_backup(self) -> dict[str, Any]:
         """Restore only from a schema-compatible, integrity-verified backup."""

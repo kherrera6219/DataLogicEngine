@@ -161,9 +161,11 @@ class CrossStoreOutbox:
         now = datetime.now(UTC)
         stale_processing = now - timedelta(seconds=processing_timeout_seconds)
         query = self.session.query(CrossStoreOutboxEvent).filter(
-            or_(CrossStoreOutboxEvent.entity_type != "chat_message",
+            or_(
+                CrossStoreOutboxEvent.entity_type != "chat_message",
                 CrossStoreOutboxEvent.attempts < CHAT_INDEX_MAX_ATTEMPTS,
-                CrossStoreOutboxEvent.status == "processing"),
+                CrossStoreOutboxEvent.status == "processing",
+            ),
             or_(
                 (
                     CrossStoreOutboxEvent.status.in_(("pending", "failed"))
@@ -182,7 +184,9 @@ class CrossStoreOutbox:
             normalized_destination = str(destination).strip().lower()
             if normalized_destination not in _DESTINATIONS:
                 raise ValueError("destination_not_supported")
-            query = query.filter(CrossStoreOutboxEvent.destination == normalized_destination)
+            query = query.filter(
+                CrossStoreOutboxEvent.destination == normalized_destination
+            )
         events = (
             query.order_by(
                 CrossStoreOutboxEvent.created_at,
@@ -197,7 +201,9 @@ class CrossStoreOutbox:
             event.attempts = int(event.attempts or 0) + 1
             event.locked_at = now
             event.safe_reason = None
-            state = self._state_for(event.entity_type, event.entity_id, event.destination)
+            state = self._state_for(
+                event.entity_type, event.entity_id, event.destination
+            )
             if state is not None:
                 state.state = "processing"
                 state.attempts = event.attempts

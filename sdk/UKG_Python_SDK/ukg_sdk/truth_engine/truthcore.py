@@ -6,6 +6,7 @@ Here it accepts a KAExecutor and simply iterates over all registered KAs, callin
 each handler in sequence.  In the full system, TruthCore would manage personas,
 simulate multi‑step reasoning, and enforce the 10‑layer/12‑step workflow.
 """
+
 from __future__ import annotations
 
 from typing import Any, Dict
@@ -24,8 +25,11 @@ class TruthCore:
     persona outputs, confidence scores and other metadata.
     """
 
-    def __init__(self, executor: KAExecutor, coordinate_resolver: Any | None = None) -> None:
+    def __init__(
+        self, executor: KAExecutor, coordinate_resolver: Any | None = None
+    ) -> None:
         from .frost import FROSTContext
+
         self.executor = executor
         self.coord_resolver = coordinate_resolver
         self.frost = FROSTContext()
@@ -72,5 +76,5 @@ class TruthCore:
             "coordinate": coordinate,
             "ka_outputs": ka_outputs,
             "frost_context": self.frost.as_list(),
-            "confidence": 1.0, # Stub default
+            "confidence": 1.0,  # Stub default
         }

@@ -14,7 +14,10 @@ POLICY_VERSION = "content-defense.v1"
 _INGESTION_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
         "instruction_override",
-        re.compile(r"(?:ignore|disregard)\s+(?:all\s+)?(?:previous|prior|system)\s+(?:instructions|prompts)", re.I),
+        re.compile(
+            r"(?:ignore|disregard)\s+(?:all\s+)?(?:previous|prior|system)\s+(?:instructions|prompts)",
+            re.I,
+        ),
     ),
     (
         "prompt_exfiltration",
@@ -52,7 +55,9 @@ def evaluate_untrusted_content(text: str) -> tuple[str, ContentDefenseResult]:
     shield_safe, shield_markers = shield.analyze_prompt(original)
     if not shield_safe:
         categories.update(
-            "obfuscated_content" if marker.startswith("obfuscation:") else "prompt_injection"
+            "obfuscated_content"
+            if marker.startswith("obfuscation:")
+            else "prompt_injection"
             for marker in shield_markers
         )
         sanitized = shield.sanitize_prompt(normalized)

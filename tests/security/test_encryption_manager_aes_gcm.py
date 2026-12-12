@@ -81,4 +81,6 @@ def test_encryption_manager_preserves_plaintext_migration_errors(tmp_path, monke
         manager.decrypt("admin@test.com", field_name="email")
 
     with pytest.raises(InvalidToken):
-        manager.decrypt(base64.b64encode(b"plaintext").decode("utf-8"), field_name="email")
+        manager.decrypt(
+            base64.b64encode(b"plaintext").decode("utf-8"), field_name="email"
+        )

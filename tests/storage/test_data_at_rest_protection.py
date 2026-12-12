@@ -56,7 +56,9 @@ def test_production_report_requires_both_volume_encryption_and_restricted_acl(tm
 
     unprotected = build_at_rest_report(
         tmp_path,
-        volume_probe=lambda _path: VolumeProtection("not_protected", False, False, "test"),
+        volume_probe=lambda _path: VolumeProtection(
+            "not_protected", False, False, "test"
+        ),
         acl_probe=lambda _path: True,
     )
     assert unprotected["production_ready"] is False

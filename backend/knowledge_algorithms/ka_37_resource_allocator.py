@@ -2,6 +2,7 @@
 KA-037: Resource Allocator
 Purpose: Allocate compute/token resources.
 """
+
 import json
 import logging
 import os
@@ -39,7 +40,12 @@ class KA037ResourceAllocator(KnowledgeAlgorithm):
             "max_token_budget": 12000,
             "base_timeout_ms": 4000,
             "max_timeout_ms": 30000,
-            "priority_multipliers": {"low": 0.7, "normal": 1.0, "high": 2.2, "critical": 3.0},
+            "priority_multipliers": {
+                "low": 0.7,
+                "normal": 1.0,
+                "high": 2.2,
+                "critical": 3.0,
+            },
             "task_multipliers": {
                 "general": 1.0,
                 "retrieval": 1.2,
@@ -52,7 +58,9 @@ class KA037ResourceAllocator(KnowledgeAlgorithm):
 
     def _load_config(self) -> Dict[str, Any]:
         try:
-            config_path = os.path.join(os.path.dirname(__file__), "config", "ka_37_config.json")
+            config_path = os.path.join(
+                os.path.dirname(__file__), "config", "ka_37_config.json"
+            )
             if os.path.exists(config_path):
                 with open(config_path, "r") as f:
                     loaded = json.load(f) or {}
@@ -66,9 +74,15 @@ class KA037ResourceAllocator(KnowledgeAlgorithm):
         priority = str(input_data.priority or "normal").lower()
         task_type = str(input_data.task_type or "general").lower()
         complexity_score = self._complexity_score(input_data.complexity)
-        input_size = max(0, int(input_data.input_size or len(str(input_dict.get("text", "") or input_dict.get("query", "")))))
+        input_size = max(
+            0,
+            int(
+                input_data.input_size
+                or len(str(input_dict.get("text", "") or input_dict.get("query", "")))
+            ),
+        )
         expected_steps = max(1, int(input_data.expected_steps or 1))
-        
+
         self.log_execution_step(
             "Allocating",
             {
@@ -85,14 +99,20 @@ class KA037ResourceAllocator(KnowledgeAlgorithm):
         size_tokens = min(4000, input_size // 4)
         step_tokens = (expected_steps - 1) * 350
         raw_budget = (
-            self.config["base_token_budget"] * priority_multiplier * task_multiplier * complexity_score
+            self.config["base_token_budget"]
+            * priority_multiplier
+            * task_multiplier
+            * complexity_score
             + size_tokens
             + step_tokens
         )
-        token_budget = self._clamp_int(raw_budget, self.config["min_token_budget"], self.config["max_token_budget"])
+        token_budget = self._clamp_int(
+            raw_budget, self.config["min_token_budget"], self.config["max_token_budget"]
+        )
 
         timeout_ms = self._clamp_int(
-            self.config["base_timeout_ms"] * priority_multiplier * complexity_score + expected_steps * 750,
+            self.config["base_timeout_ms"] * priority_multiplier * complexity_score
+            + expected_steps * 750,
             1000,
             self.config["max_timeout_ms"],
         )
@@ -125,7 +145,14 @@ class KA037ResourceAllocator(KnowledgeAlgorithm):
     def _complexity_score(value: str | float | int) -> float:
         if isinstance(value, (int, float)):
             return max(0.5, min(3.0, float(value)))
-        lookup = {"low": 0.75, "medium": 1.0, "normal": 1.0, "high": 1.6, "complex": 2.0, "critical": 2.4}
+        lookup = {
+            "low": 0.75,
+            "medium": 1.0,
+            "normal": 1.0,
+            "high": 1.6,
+            "complex": 2.0,
+            "critical": 2.4,
+        }
         return lookup.get(str(value).lower(), 1.0)
 
     @staticmethod
@@ -139,6 +166,7 @@ class KA037ResourceAllocator(KnowledgeAlgorithm):
         except (TypeError, ValueError):
             return default
 
+
 def run(context: Dict[str, Any]) -> Dict[str, Any]:
     try:
         algo = KA037ResourceAllocator(context)
@@ -146,5 +174,3 @@ def run(context: Dict[str, Any]) -> Dict[str, Any]:
     except Exception as e:
         logger.error(f"KA-037 Failed: {e}")
         return {"success": False, "error": str(e)}
-
-

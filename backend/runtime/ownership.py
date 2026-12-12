@@ -25,7 +25,9 @@ def _windows_session_id() -> str:
         import ctypes
 
         session_id = ctypes.c_ulong()
-        ok = ctypes.windll.kernel32.ProcessIdToSessionId(os.getpid(), ctypes.byref(session_id))
+        ok = ctypes.windll.kernel32.ProcessIdToSessionId(
+            os.getpid(), ctypes.byref(session_id)
+        )
         return str(session_id.value) if ok else "unknown"
     except Exception:
         return "unknown"
@@ -69,7 +71,9 @@ class InstallationIdentity:
         path.parent.mkdir(parents=True, exist_ok=True)
         temporary = path.with_suffix(".tmp")
         try:
-            temporary.write_text(json.dumps(asdict(self), sort_keys=True), encoding="utf-8")
+            temporary.write_text(
+                json.dumps(asdict(self), sort_keys=True), encoding="utf-8"
+            )
             os.replace(temporary, path)
             if sys.platform != "win32":
                 path.chmod(0o600)
@@ -216,7 +220,9 @@ class RuntimeOwnership:
             if identity_existed:
                 persisted = InstallationIdentity.load(self.identity_path)
                 if persisted != self.identity:
-                    raise RuntimeOwnershipError("installation_identity_changed_before_lock")
+                    raise RuntimeOwnershipError(
+                        "installation_identity_changed_before_lock"
+                    )
             else:
                 self.identity.persist(self.identity_path)
         except Exception:

@@ -39,17 +39,25 @@ class DatasetExporter:
         export_type = str(export_type).lower().strip()
         format_type = str(format_type).lower().strip()
         if export_type not in {"sft", "dpo", "prm"}:
-            raise ValueError(f"Unsupported export_type: '{export_type}'. Use 'sft', 'dpo', or 'prm'.")
+            raise ValueError(
+                f"Unsupported export_type: '{export_type}'. Use 'sft', 'dpo', or 'prm'."
+            )
         if format_type not in {"parquet", "jsonl"}:
             raise ValueError("Unsupported format_type. Use 'parquet' or 'jsonl'.")
         if not math.isfinite(min_confidence) or not 0.0 <= min_confidence <= 1.0:
-            raise ValueError("min_confidence must be a finite number from 0.0 through 1.0.")
+            raise ValueError(
+                "min_confidence must be a finite number from 0.0 through 1.0."
+            )
 
         # Validate security policy on output path
         try:
-            validated_path = PrivacyRedactor.validate_safe_path(output_path, base_dir=base_dir)
+            validated_path = PrivacyRedactor.validate_safe_path(
+                output_path, base_dir=base_dir
+            )
         except (SecurityError, ValueError) as exc:
-            logger.error("Security policy rejected output path %s: %s", output_path, exc)
+            logger.error(
+                "Security policy rejected output path %s: %s", output_path, exc
+            )
             raise
 
         # Filter trace runs by confidence and governance security gates
@@ -60,7 +68,9 @@ class DatasetExporter:
 
             # Security screening is deliberately fail-closed: callers must supply
             # explicit release evidence, and both prompt and answer must exist.
-            is_quarantined = bool(t.get("quarantine", False) or t.get("quarantined", False))
+            is_quarantined = bool(
+                t.get("quarantine", False) or t.get("quarantined", False)
+            )
             is_never_persist = t.get("containment_class") == "never_persist"
             is_authorized = t.get("release_authorized") is True
             try:
@@ -113,7 +123,9 @@ class DatasetExporter:
 
         # Write dataset to validated path
         if format_type == "jsonl":
-            written_path = ParquetWriter.write_jsonl(clean_rows, validated_path, base_dir=base_dir)
+            written_path = ParquetWriter.write_jsonl(
+                clean_rows, validated_path, base_dir=base_dir
+            )
         else:
             written_path = ParquetWriter.write_parquet(
                 clean_rows,
@@ -151,10 +163,16 @@ class DatasetExporter:
                 raise ValueError(
                     "Database DPO export is unavailable until governed traces persist real rejected candidates."
                 )
-            if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 10_000:
+            if (
+                not isinstance(limit, int)
+                or isinstance(limit, bool)
+                or not 1 <= limit <= 10_000
+            ):
                 raise ValueError("limit must be an integer from 1 through 10000.")
             if not math.isfinite(min_confidence) or not 0.0 <= min_confidence <= 1.0:
-                raise ValueError("min_confidence must be a finite number from 0.0 through 1.0.")
+                raise ValueError(
+                    "min_confidence must be a finite number from 0.0 through 1.0."
+                )
 
             query = (
                 db_session.query(TraceRun)
@@ -181,9 +199,15 @@ class DatasetExporter:
                     for s in stages
                 ]
 
-                snapshot = record.data_snapshot if isinstance(record.data_snapshot, dict) else {}
+                snapshot = (
+                    record.data_snapshot
+                    if isinstance(record.data_snapshot, dict)
+                    else {}
+                )
                 status = str(record.status or "").strip().lower()
-                truthgate_decision = str(record.truthgate_decision or "").strip().lower()
+                truthgate_decision = (
+                    str(record.truthgate_decision or "").strip().lower()
+                )
                 release_authorized = (
                     status in {"completed", "succeeded", "success"}
                     and truthgate_decision in {"allow", "release"}
@@ -202,7 +226,9 @@ class DatasetExporter:
                     "stages": stage_list,
                     "personas": [],
                     "release_authorized": release_authorized,
-                    "quarantine": bool(snapshot.get("quarantine") or snapshot.get("quarantined")),
+                    "quarantine": bool(
+                        snapshot.get("quarantine") or snapshot.get("quarantined")
+                    ),
                     "containment_class": snapshot.get("containment_class"),
                 }
                 traces.append(trace_dict)

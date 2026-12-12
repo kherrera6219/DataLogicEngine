@@ -36,10 +36,16 @@ def rich_context():
 
 def test_process_and_expansion_full_layer_contract_is_deterministic():
     engine = make_engine(enabled_axes=[1, 2, 3, 8, 9, 10, 11, 12, 13])
-    with patch("core.simulation.pov_engine.random.random", return_value=0.5), patch(
-        "core.simulation.pov_engine.random.choice", side_effect=lambda values: list(values)[0]
+    with (
+        patch("core.simulation.pov_engine.random.random", return_value=0.5),
+        patch(
+            "core.simulation.pov_engine.random.choice",
+            side_effect=lambda values: list(values)[0],
+        ),
     ):
-        result = engine.process({"query_text": rich_context()["query"], **rich_context()})
+        result = engine.process(
+            {"query_text": rich_context()["query"], **rich_context()}
+        )
     assert len(result["expanded_data"]) == 5
     assert len(result["simulated_personas"]) == 4
     assert result["temporal_spatial"]["spatial"]["primary_location"] == "United States"
@@ -135,7 +141,9 @@ def test_expertise_mapping_perspective_variants_and_persona_simulation():
     assert "legislative_frameworks" in expertise["regulatory"]
     assert "industry_standards" in expertise["compliance"]
     for persona_type in ("knowledge", "sector", "regulatory", "compliance", "custom"):
-        perspective = engine._generate_perspective(rich_context(), persona_type, expertise)
+        perspective = engine._generate_perspective(
+            rich_context(), persona_type, expertise
+        )
         assert len(perspective["key_points"]) == 3
         assert len(perspective["evidence"]) == 2
     assert engine._generate_perspective({"query": "q"}, "custom")["confidence"] == 0.75

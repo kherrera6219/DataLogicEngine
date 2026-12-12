@@ -74,7 +74,7 @@ RISK_THRESHOLDS = {
     "healthcare": 0.995,
     "finance": 0.995,
     "legal": 0.995,
-    "safety": 0.995
+    "safety": 0.995,
 }
 
 # Maximum processing time (fail-closed on timeout)
@@ -136,7 +136,9 @@ class TrustValidationGateway:
         # Thresholds
         self.risk_thresholds = self.config.get("risk_thresholds", RISK_THRESHOLDS)
         self.db_session = self.config.get("db_session")
-        self.max_processing_time = self.config.get("max_processing_time_ms", MAX_PROCESSING_TIME_MS)
+        self.max_processing_time = self.config.get(
+            "max_processing_time_ms", MAX_PROCESSING_TIME_MS
+        )
 
         # 17-axis mode
         self.enable_17_axis = self.config.get("enable_17_axis", True)
@@ -183,10 +185,14 @@ class TrustValidationGateway:
             contradictions = self._run_consistency_scan(input_data, kas_invoked)
 
             # Phase 2: Cross-Domain Validation (Axes 6, 7)
-            domain_confidences = self._run_cross_domain_validation(input_data, kas_invoked)
+            domain_confidences = self._run_cross_domain_validation(
+                input_data, kas_invoked
+            )
 
             # Phase 3: Trust Computation
-            overall_confidence = self._compute_trust_score(input_data, domain_confidences, kas_invoked)
+            overall_confidence = self._compute_trust_score(
+                input_data, domain_confidences, kas_invoked
+            )
 
             # Phase 4: Self-Critique (Attack the solution)
             warnings = self._run_self_critique(input_data, kas_invoked)
@@ -201,13 +207,17 @@ class TrustValidationGateway:
 
             # Check timeout (fail-closed)
             if processing_time_ms > self.max_processing_time:
-                logger.error(f"L8 timeout: {processing_time_ms:.0f}ms > {self.max_processing_time}ms")
+                logger.error(
+                    f"L8 timeout: {processing_time_ms:.0f}ms > {self.max_processing_time}ms"
+                )
                 status = GateDecision.FAIL
-                fix_directives.append(FixDirective(
-                    target_layer=8,
-                    reason="Processing timeout - fail-closed",
-                    priority="critical"
-                ))
+                fix_directives.append(
+                    FixDirective(
+                        target_layer=8,
+                        reason="Processing timeout - fail-closed",
+                        priority="critical",
+                    )
+                )
 
             # Build result
             result = L8GateResult(
@@ -225,13 +235,15 @@ class TrustValidationGateway:
                 kas_invoked=kas_invoked,
                 processing_time_ms=processing_time_ms,
                 requires_human_review=input_data.axis_17_requires_human,
-                disclosure_required=(status == GateDecision.WARN)
+                disclosure_required=(status == GateDecision.WARN),
             )
             screening_result = self._evaluate_model_screening(input_data)
             result.model_screening = screening_result
             if screening_result.get("action") == "block":
                 result.status = GateDecision.FAIL
-                result.warnings.append("Enhanced model screening blocked TruthGate release")
+                result.warnings.append(
+                    "Enhanced model screening blocked TruthGate release"
+                )
                 for risk in screening_result.get("risks", []):
                     result.fix_directives.append(
                         FixDirective(
@@ -259,7 +271,9 @@ class TrustValidationGateway:
             # Update stats
             self._update_stats(status)
 
-            logger.info(f"L8 gate decision: {status.value} (confidence={overall_confidence:.3f}, threshold={threshold:.3f})")
+            logger.info(
+                f"L8 gate decision: {status.value} (confidence={overall_confidence:.3f}, threshold={threshold:.3f})"
+            )
 
             return result
 
@@ -272,15 +286,15 @@ class TrustValidationGateway:
                 simulation_id=input_data.simulation_id,
                 status=GateDecision.FAIL,
                 overall_confidence=0.0,
-                target_threshold=threshold if 'threshold' in dir() else 0.95,
+                target_threshold=threshold if "threshold" in dir() else 0.95,
                 warnings=[f"Critical error: {e!s}"],
-                fix_directives=[FixDirective(
-                    target_layer=8,
-                    reason=f"L8 crashed: {e!s}",
-                    priority="critical"
-                )],
+                fix_directives=[
+                    FixDirective(
+                        target_layer=8, reason=f"L8 crashed: {e!s}", priority="critical"
+                    )
+                ],
                 kas_invoked=kas_invoked,
-                processing_time_ms=processing_time_ms
+                processing_time_ms=processing_time_ms,
             )
 
     def _get_threshold(self, input_data: L8Input) -> float:
@@ -302,7 +316,9 @@ class TrustValidationGateway:
         if not confidences:
             return None
 
-        static_threshold = self.risk_thresholds.get(domain, self.risk_thresholds.get("standard", 0.95))
+        static_threshold = self.risk_thresholds.get(
+            domain, self.risk_thresholds.get("standard", 0.95)
+        )
         calibrated = mean(confidences) + 0.03
         return max(0.80, min(static_threshold, round(calibrated, 4)))
 
@@ -343,7 +359,9 @@ class TrustValidationGateway:
     def _domain_from_snapshot(snapshot: dict[str, Any]) -> str:
         if not isinstance(snapshot, dict):
             return "standard"
-        risk = _raw_value if isinstance(_raw_value := snapshot.get("risk"), dict) else {}
+        risk = (
+            _raw_value if isinstance(_raw_value := snapshot.get("risk"), dict) else {}
+        )
         value = (
             snapshot.get("risk_domain")
             or snapshot.get("domain")
@@ -363,7 +381,9 @@ class TrustValidationGateway:
         except Exception:
             return None
 
-    def _run_consistency_scan(self, input_data: L8Input, kas_invoked: list[str]) -> list[ContradictionItem]:
+    def _run_consistency_scan(
+        self, input_data: L8Input, kas_invoked: list[str]
+    ) -> list[ContradictionItem]:
         """Run contradiction detection on claims."""
         contradictions = []
 
@@ -387,18 +407,16 @@ class TrustValidationGateway:
 
                 for c in require_output_field(result, "conflicts"):
                     if "severity" not in c:
-                        raise RuntimeError(
-                            "KA-026 conflict is missing severity"
+                        raise RuntimeError("KA-026 conflict is missing severity")
+                    contradictions.append(
+                        ContradictionItem(
+                            claim_a=str(c.get("f1_id") or ""),
+                            claim_b=str(c.get("f2_id") or ""),
+                            severity=c["severity"],
                         )
-                    contradictions.append(ContradictionItem(
-                        claim_a=str(c.get("f1_id") or ""),
-                        claim_b=str(c.get("f2_id") or ""),
-                        severity=c["severity"],
-                    ))
+                    )
             except Exception as exc:
-                raise RuntimeError(
-                    "Required KA-026 contradiction scan failed"
-                ) from exc
+                raise RuntimeError("Required KA-026 contradiction scan failed") from exc
 
         # KA-030: Attempt resolution if permitted
         if contradictions and self.ka_controller:
@@ -418,11 +436,9 @@ class TrustValidationGateway:
                 )
 
                 for i, c in enumerate(contradictions):
-                    if (
-                        i < len(resolved_findings)
-                        and resolved_findings[i].get("status")
-                        in {"RESOLVED", "MEDIATED"}
-                    ):
+                    if i < len(resolved_findings) and resolved_findings[i].get(
+                        "status"
+                    ) in {"RESOLVED", "MEDIATED"}:
                         c.resolution_attempted = True
                         c.resolution_status = "resolved"
             except Exception as exc:
@@ -432,7 +448,9 @@ class TrustValidationGateway:
 
         return contradictions
 
-    def _run_cross_domain_validation(self, input_data: L8Input, kas_invoked: list[str]) -> list[DomainConfidence]:
+    def _run_cross_domain_validation(
+        self, input_data: L8Input, kas_invoked: list[str]
+    ) -> list[DomainConfidence]:
         """Validate consistency across domains (Axis 6/7 crosswalks)."""
         domain_confidences = []
 
@@ -451,14 +469,21 @@ class TrustValidationGateway:
         threshold = self._get_threshold(input_data)
 
         for domain, conf in persona_confidences.items():
-            axis_id = {"knowledge": 8, "sector": 9, "regulatory": 10, "compliance": 11}.get(domain, 8)
-            domain_confidences.append(DomainConfidence(
-                domain=domain,
-                axis_id=axis_id,
-                confidence=conf,
-                threshold=threshold,
-                passes=conf >= threshold
-            ))
+            axis_id = {
+                "knowledge": 8,
+                "sector": 9,
+                "regulatory": 10,
+                "compliance": 11,
+            }.get(domain, 8)
+            domain_confidences.append(
+                DomainConfidence(
+                    domain=domain,
+                    axis_id=axis_id,
+                    confidence=conf,
+                    threshold=threshold,
+                    passes=conf >= threshold,
+                )
+            )
 
         # KA-016: Regulatory Mapping (Axis 6)
         if self.ka_controller and input_data.constraints:
@@ -476,20 +501,18 @@ class TrustValidationGateway:
                     kas_invoked,
                 )
 
-                reg_conf = 1.0 - float(
-                    require_output_field(result, "highest_risk")
+                reg_conf = 1.0 - float(require_output_field(result, "highest_risk"))
+                domain_confidences.append(
+                    DomainConfidence(
+                        domain="regulatory_mapping",
+                        axis_id=6,
+                        confidence=reg_conf,
+                        threshold=threshold,
+                        passes=reg_conf >= threshold,
+                    )
                 )
-                domain_confidences.append(DomainConfidence(
-                    domain="regulatory_mapping",
-                    axis_id=6,
-                    confidence=reg_conf,
-                    threshold=threshold,
-                    passes=reg_conf >= threshold
-                ))
             except Exception as exc:
-                raise RuntimeError(
-                    "Required KA-016 regulatory mapping failed"
-                ) from exc
+                raise RuntimeError("Required KA-016 regulatory mapping failed") from exc
 
         # KA-025: Dependency Mapping (Axis 7)
         if self.ka_controller:
@@ -500,15 +523,11 @@ class TrustValidationGateway:
                         "nodes": [
                             {
                                 "id": str(
-                                    claim.get("id")
-                                    or claim.get("claim_id")
-                                    or index
+                                    claim.get("id") or claim.get("claim_id") or index
                                 ),
                                 "deps": claim.get("dependencies", []),
                             }
-                            for index, claim in enumerate(
-                                input_data.claims[:20]
-                            )
+                            for index, claim in enumerate(input_data.claims[:20])
                         ]
                     },
                     kas_invoked,
@@ -516,43 +535,49 @@ class TrustValidationGateway:
 
                 dependency_meta = require_output_field(result, "meta")
                 if "is_dag" not in dependency_meta:
-                    raise RuntimeError(
-                        "KA-025 output is missing meta.is_dag"
-                    )
+                    raise RuntimeError("KA-025 output is missing meta.is_dag")
                 dep_conf = 1.0 if dependency_meta["is_dag"] else 0.0
-                domain_confidences.append(DomainConfidence(
-                    domain="dependency_crosswalk",
-                    axis_id=7,
-                    confidence=dep_conf,
-                    threshold=threshold,
-                    passes=dep_conf >= threshold
-                ))
+                domain_confidences.append(
+                    DomainConfidence(
+                        domain="dependency_crosswalk",
+                        axis_id=7,
+                        confidence=dep_conf,
+                        threshold=threshold,
+                        passes=dep_conf >= threshold,
+                    )
+                )
             except Exception as exc:
-                raise RuntimeError(
-                    "Required KA-025 dependency mapping failed"
-                ) from exc
+                raise RuntimeError("Required KA-025 dependency mapping failed") from exc
 
         return domain_confidences
 
-    def _compute_trust_score(self, input_data: L8Input, domain_confidences: list[DomainConfidence], kas_invoked: list[str]) -> float:
+    def _compute_trust_score(
+        self,
+        input_data: L8Input,
+        domain_confidences: list[DomainConfidence],
+        kas_invoked: list[str],
+    ) -> float:
         """Compute calibrated trust score."""
         # Start with average of domain confidences
         if domain_confidences:
-            base_confidence = sum(d.confidence for d in domain_confidences) / len(domain_confidences)
+            base_confidence = sum(d.confidence for d in domain_confidences) / len(
+                domain_confidences
+            )
         else:
             base_confidence = 0.0
 
         citation_hits = self._search_citation_cache(input_data)
         if citation_hits:
             kas_invoked.append("RAG-CITATION-CACHE")
-            base_confidence = min(1.0, base_confidence + min(0.05, len(citation_hits) * 0.01))
+            base_confidence = min(
+                1.0, base_confidence + min(0.05, len(citation_hits) * 0.01)
+            )
 
         # KA-014: Confidence Scoring
         if self.ka_controller:
             try:
                 domain_scores = {
-                    item.domain: item.confidence
-                    for item in domain_confidences
+                    item.domain: item.confidence for item in domain_confidences
                 }
                 persona_scores = [
                     item.confidence
@@ -565,7 +590,8 @@ class TrustValidationGateway:
                     {
                         "evidence_score": min(
                             1.0,
-                            len(input_data.evidence) / max(
+                            len(input_data.evidence)
+                            / max(
                                 len(input_data.claims),
                                 1,
                             ),
@@ -621,8 +647,7 @@ class TrustValidationGateway:
                             "KA-023 proposal is missing proposed confidence"
                         )
                     avg_conf = sum(
-                        float(item["proposed_confidence"])
-                        for item in proposals
+                        float(item["proposed_confidence"]) for item in proposals
                     ) / len(proposals)
                     base_confidence = avg_conf
             except Exception as exc:
@@ -637,22 +662,17 @@ class TrustValidationGateway:
                     "KA-022",
                     {
                         "recommendation": (
-                            _jsonish(input_data.l5_synthesis)
-                            or input_data.query_text
+                            _jsonish(input_data.l5_synthesis) or input_data.query_text
                         ),
                         "impact_scores": {},
                     },
                     kas_invoked,
                 )
-                overall_risk = float(
-                    require_output_field(result, "overall_risk_score")
-                )
+                overall_risk = float(require_output_field(result, "overall_risk_score"))
                 risk_factor = max(0.0, 1.0 - overall_risk)
                 base_confidence *= risk_factor
             except Exception as exc:
-                raise RuntimeError(
-                    "Required KA-022 risk assessment failed"
-                ) from exc
+                raise RuntimeError("Required KA-022 risk assessment failed") from exc
 
         # KA-024: Trust Gate (final policy enforcement)
         if self.ka_controller:
@@ -673,9 +693,7 @@ class TrustValidationGateway:
                         require_output_field(result, "blocking_reasons"),
                     )
             except Exception as exc:
-                raise RuntimeError(
-                    "Required KA-024 trust gate failed"
-                ) from exc
+                raise RuntimeError("Required KA-024 trust gate failed") from exc
 
         return min(max(base_confidence, 0.0), 1.0)
 
@@ -686,7 +704,9 @@ class TrustValidationGateway:
             from backend.services.rag_service import RAGService, get_rag_service
 
             query_parts = [input_data.query_text]
-            query_parts.extend(str(claim.get("text", claim)) for claim in input_data.claims[:3])
+            query_parts.extend(
+                str(claim.get("text", claim)) for claim in input_data.claims[:3]
+            )
             query = "\n".join(part for part in query_parts if part)
             if not query:
                 return []
@@ -698,7 +718,9 @@ class TrustValidationGateway:
         except Exception:
             return []
 
-    def _run_self_critique(self, input_data: L8Input, kas_invoked: list[str]) -> list[str]:
+    def _run_self_critique(
+        self, input_data: L8Input, kas_invoked: list[str]
+    ) -> list[str]:
         """Attack the solution for flaws."""
         warnings: list[Any] = []
 
@@ -709,8 +731,7 @@ class TrustValidationGateway:
                     "KA-008",
                     {
                         "output_content": _jsonish(
-                            input_data.l7_agi_plan
-                            or input_data.l5_synthesis
+                            input_data.l7_agi_plan or input_data.l5_synthesis
                         )
                         or input_data.query_text
                         or "No candidate content supplied.",
@@ -730,16 +751,13 @@ class TrustValidationGateway:
                     )
                 )
             except Exception as exc:
-                raise RuntimeError(
-                    "Required KA-008 self-critique failed"
-                ) from exc
+                raise RuntimeError("Required KA-008 self-critique failed") from exc
 
         # KA-034: Adversarial Reasoning
         if self.ka_controller:
             try:
                 assumptions = [
-                    claim.get("text", str(claim))
-                    for claim in input_data.claims[:10]
+                    claim.get("text", str(claim)) for claim in input_data.claims[:10]
                 ]
                 result = self._execute_ka(
                     "KA-034",
@@ -757,8 +775,7 @@ class TrustValidationGateway:
                 warnings.extend(
                     str(item.get("mitigation"))
                     for item in attacks
-                    if item.get("vulnerability_found")
-                    and item.get("mitigation")
+                    if item.get("vulnerability_found") and item.get("mitigation")
                 )
             except Exception as exc:
                 raise RuntimeError(
@@ -784,13 +801,9 @@ class TrustValidationGateway:
                 )
                 gaps = require_output_field(result, "gaps")
                 if gaps:
-                    warnings.append(
-                        f"Evidence gaps detected: {len(gaps)} items"
-                    )
+                    warnings.append(f"Evidence gaps detected: {len(gaps)} items")
             except Exception as exc:
-                raise RuntimeError(
-                    "Required KA-003 gap analysis failed"
-                ) from exc
+                raise RuntimeError("Required KA-003 gap analysis failed") from exc
 
         return warnings
 
@@ -799,41 +812,51 @@ class TrustValidationGateway:
         confidence: float,
         threshold: float,
         contradictions: list[ContradictionItem],
-        warnings: list[str]
+        warnings: list[str],
     ) -> tuple:
         """Make PASS/WARN/FAIL decision."""
         fix_directives = []
 
         # Check for critical contradictions
-        critical_contradictions = [c for c in contradictions if c.severity >= 0.8 and not c.resolution_attempted]
+        critical_contradictions = [
+            c
+            for c in contradictions
+            if c.severity >= 0.8 and not c.resolution_attempted
+        ]
 
         # FAIL conditions
         if critical_contradictions:
             for c in critical_contradictions:
-                fix_directives.append(FixDirective(
-                    target_layer=5,
-                    reason=f"Critical contradiction: {c.claim_a[:50]}... vs {c.claim_b[:50]}...",
-                    priority="critical",
-                    suggested_action="Re-run persona debate with forced reconciliation"
-                ))
+                fix_directives.append(
+                    FixDirective(
+                        target_layer=5,
+                        reason=f"Critical contradiction: {c.claim_a[:50]}... vs {c.claim_b[:50]}...",
+                        priority="critical",
+                        suggested_action="Re-run persona debate with forced reconciliation",
+                    )
+                )
             return GateDecision.FAIL, fix_directives
 
         if confidence < threshold * 0.9:  # Significantly below threshold
-            fix_directives.append(FixDirective(
-                target_layer=6,
-                reason=f"Confidence {confidence:.3f} significantly below threshold {threshold:.3f}",
-                priority="high",
-                suggested_action="Re-run quant validation with expanded evidence"
-            ))
+            fix_directives.append(
+                FixDirective(
+                    target_layer=6,
+                    reason=f"Confidence {confidence:.3f} significantly below threshold {threshold:.3f}",
+                    priority="high",
+                    suggested_action="Re-run quant validation with expanded evidence",
+                )
+            )
             return GateDecision.FAIL, fix_directives
 
         # WARN conditions
         if confidence < threshold:
-            fix_directives.append(FixDirective(
-                target_layer=6,
-                reason=f"Confidence {confidence:.3f} below threshold {threshold:.3f}",
-                priority="medium"
-            ))
+            fix_directives.append(
+                FixDirective(
+                    target_layer=6,
+                    reason=f"Confidence {confidence:.3f} below threshold {threshold:.3f}",
+                    priority="medium",
+                )
+            )
             return GateDecision.WARN, fix_directives
 
         if contradictions:  # Non-critical contradictions
@@ -846,7 +869,9 @@ class TrustValidationGateway:
         return GateDecision.PASS, fix_directives
 
     @staticmethod
-    def _evaluate_opa_policy(input_data: L8Input, result: L8GateResult) -> dict[str, Any]:
+    def _evaluate_opa_policy(
+        input_data: L8Input, result: L8GateResult
+    ) -> dict[str, Any]:
         try:
             from backend.truth_engine.truth_gate.opa_policy import OPAPolicyEvaluator
 
@@ -877,12 +902,19 @@ class TrustValidationGateway:
                 TruthGateModelScreening,
             )
 
-            claim_text = "\n".join(str(claim.get("text", claim)) for claim in input_data.claims[:20])
+            claim_text = "\n".join(
+                str(claim.get("text", claim)) for claim in input_data.claims[:20]
+            )
             synthesis_text = _jsonish(input_data.l5_synthesis)
             plan_text = _jsonish(input_data.l7_agi_plan)
             text = "\n".join(
                 part
-                for part in [input_data.query_text, claim_text, synthesis_text, plan_text]
+                for part in [
+                    input_data.query_text,
+                    claim_text,
+                    synthesis_text,
+                    plan_text,
+                ]
                 if part
             )
             return TruthGateModelScreening().screen(
@@ -909,7 +941,9 @@ class TrustValidationGateway:
 
         # Return highest priority directive's target
         priority_order = {"critical": 0, "high": 1, "medium": 2, "low": 3}
-        sorted_directives = sorted(fix_directives, key=lambda d: priority_order.get(d.priority, 99))
+        sorted_directives = sorted(
+            fix_directives, key=lambda d: priority_order.get(d.priority, 99)
+        )
         return sorted_directives[0].target_layer if sorted_directives else None
 
     def _get_axes_evaluated(self, input_data: L8Input) -> list[int]:

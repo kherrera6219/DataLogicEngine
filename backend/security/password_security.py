@@ -50,14 +50,20 @@ class PasswordSecurity:
 
         # Check length
         if len(password) < PasswordSecurity.MIN_PASSWORD_LENGTH:
-            errors.append(f"Password must be at least {PasswordSecurity.MIN_PASSWORD_LENGTH} characters long")
+            errors.append(
+                f"Password must be at least {PasswordSecurity.MIN_PASSWORD_LENGTH} characters long"
+            )
 
         # Check for uppercase
-        if PasswordSecurity.REQUIRE_UPPERCASE and not any(c.isupper() for c in password):
+        if PasswordSecurity.REQUIRE_UPPERCASE and not any(
+            c.isupper() for c in password
+        ):
             errors.append("Password must contain at least one uppercase letter")
 
         # Check for lowercase
-        if PasswordSecurity.REQUIRE_LOWERCASE and not any(c.islower() for c in password):
+        if PasswordSecurity.REQUIRE_LOWERCASE and not any(
+            c.islower() for c in password
+        ):
             errors.append("Password must contain at least one lowercase letter")
 
         # Check for digit
@@ -71,7 +77,7 @@ class PasswordSecurity:
                 errors.append("Password must contain at least one special character")
 
         # Check for common patterns
-        common_patterns = ['123456', 'password', 'qwerty', 'abc123', '111111']
+        common_patterns = ["123456", "password", "qwerty", "abc123", "111111"]
         password_lower = password.lower()
         for pattern in common_patterns:
             if pattern in password_lower:
@@ -81,7 +87,9 @@ class PasswordSecurity:
         return (len(errors) == 0, errors)
 
     @staticmethod
-    def check_password_breach(password: str, timeout: int = 2) -> Tuple[bool, Optional[int]]:
+    def check_password_breach(
+        password: str, timeout: int = 2
+    ) -> Tuple[bool, Optional[int]]:
         """
         Reject the external Have I Been Pwned lookup under the installed egress policy.
 
@@ -96,7 +104,11 @@ class PasswordSecurity:
         """
         try:
             # HIBP range API requires SHA-1 prefix lookup (k-anonymity), not security hashing.
-            sha1_hash = hashlib.sha1(password.encode("utf-8"), usedforsecurity=False).hexdigest().upper()
+            sha1_hash = (
+                hashlib.sha1(password.encode("utf-8"), usedforsecurity=False)
+                .hexdigest()
+                .upper()
+            )
 
             # Split into prefix (first 5 chars) and suffix
             prefix, suffix = sha1_hash[:5], sha1_hash[5:]
@@ -107,10 +119,10 @@ class PasswordSecurity:
 
             if response.status_code == 200:
                 # Parse the response
-                hashes = response.text.split('\r\n')
+                hashes = response.text.split("\r\n")
 
                 for hash_line in hashes:
-                    hash_suffix, count = hash_line.split(':')
+                    hash_suffix, count = hash_line.split(":")
                     if hash_suffix == suffix:
                         # Password found in breach database
                         return (True, int(count))
@@ -132,7 +144,9 @@ class PasswordSecurity:
             return (False, None)
 
     @staticmethod
-    def is_password_expired(last_changed: datetime, expiry_days: int = PASSWORD_EXPIRY_DAYS) -> bool:
+    def is_password_expired(
+        last_changed: datetime, expiry_days: int = PASSWORD_EXPIRY_DAYS
+    ) -> bool:
         """
         Check if password has expired.
 
@@ -154,7 +168,9 @@ class PasswordSecurity:
         return datetime.now(UTC) > expiry_date
 
     @staticmethod
-    def days_until_expiry(last_changed: datetime, expiry_days: int = PASSWORD_EXPIRY_DAYS) -> int:
+    def days_until_expiry(
+        last_changed: datetime, expiry_days: int = PASSWORD_EXPIRY_DAYS
+    ) -> int:
         """
         Calculate days until password expires.
 

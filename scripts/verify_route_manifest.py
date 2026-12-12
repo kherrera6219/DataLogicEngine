@@ -19,7 +19,9 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
-DEFAULT_OUTPUT = ROOT / "reports/production-readiness/2026/phase-01/runtime/route-manifest.json"
+DEFAULT_OUTPUT = (
+    ROOT / "reports/production-readiness/2026/phase-01/runtime/route-manifest.json"
+)
 MUTATION_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 ALLOWED_CLASSES = {
     "public-health",
@@ -43,10 +45,14 @@ def configure_safe_inventory_environment() -> None:
     os.environ.setdefault("SESSION_TYPE", "null")
     os.environ.setdefault("DSQP_LLM_ASSISTED", "false")
     os.environ.setdefault("FLASK_ENV", "testing")
-    os.environ.setdefault("ENCRYPTION_KEK_SECRET", "phase1-inventory-process-only-value")
+    os.environ.setdefault(
+        "ENCRYPTION_KEK_SECRET", "phase1-inventory-process-only-value"
+    )
     os.environ.setdefault(
         "UKG_KEY_DIR",
-        str(Path(tempfile.gettempdir()) / "datalogicengine-phase1-route-inventory-keys"),
+        str(
+            Path(tempfile.gettempdir()) / "datalogicengine-phase1-route-inventory-keys"
+        ),
     )
     os.environ.setdefault("NEO4J_URI", "bolt://127.0.0.1:1")
 
@@ -102,7 +108,11 @@ def classify(path: str, endpoint: str, methods: set[str], evidence: list[str]) -
         if mutation and any(token in lowered_path for token in GOVERNED_PATH_TOKENS):
             return "external-client-governed-execution"
         if any("gateway-api-key" in item for item in evidence):
-            return "external-client-read" if not mutation else "external-client-governed-execution"
+            return (
+                "external-client-read"
+                if not mutation
+                else "external-client-governed-execution"
+            )
         return "authenticated-mutation" if mutation else "authenticated-read"
     if mutation and lowered_path.startswith(("/api/v1", "/v1")):
         return "authenticated-mutation"
@@ -131,7 +141,9 @@ def build_graphql_inventory() -> list[dict[str, Any]]:
                 {
                     "operation_type": operation_type,
                     "name": name,
-                    "classification": "authenticated-read" if operation_type == "query" else "authenticated-mutation",
+                    "classification": "authenticated-read"
+                    if operation_type == "query"
+                    else "authenticated-mutation",
                     "server_owned_principal": True,
                 }
             )
@@ -142,7 +154,9 @@ def build_ipc_inventory() -> list[dict[str, Any]]:
     main_source = (ROOT / "frontend/electron/main.ts").read_text(encoding="utf-8")
     preload_source = (ROOT / "frontend/electron/preload.ts").read_text(encoding="utf-8")
     main_channels = set(re.findall(r"ipcMain\.handle\(\s*['\"]([^'\"]+)", main_source))
-    preload_channels = set(re.findall(r"invokeWithTimeout\(\s*['\"]([^'\"]+)", preload_source))
+    preload_channels = set(
+        re.findall(r"invokeWithTimeout\(\s*['\"]([^'\"]+)", preload_source)
+    )
     return [
         {
             "channel": channel,
@@ -161,7 +175,9 @@ def build_mcp_inventory() -> list[dict[str, Any]]:
     return [
         {
             "method": method,
-            "classification": "authenticated-read" if method.endswith("/list") or method == "initialize" else "authenticated-mutation",
+            "classification": "authenticated-read"
+            if method.endswith("/list") or method == "initialize"
+            else "authenticated-mutation",
             "server_owned_principal": True,
             "missing_scope_fails_closed": True,
         }
@@ -171,21 +187,66 @@ def build_mcp_inventory() -> list[dict[str, Any]]:
 
 def build_file_inventory() -> list[dict[str, Any]]:
     return [
-        {"capability": "backup-output-folder", "classification": "desktop-only", "control": "single-use expiring picker token plus main-process signature"},
-        {"capability": "ingestion-file-or-folder", "classification": "desktop-only", "control": "single-use expiring picker token plus main-process signature"},
-        {"capability": "packaged-renderer-read", "classification": "desktop-only", "control": "canonical path constrained to packaged out directory"},
-        {"capability": "desktop-secret-store", "classification": "internal-only", "control": "safeStorage or DPAPI plus restrictive ACL"},
-        {"capability": "desktop-runtime-logs", "classification": "internal-only", "control": "bounded local file with credential redaction"},
+        {
+            "capability": "backup-output-folder",
+            "classification": "desktop-only",
+            "control": "single-use expiring picker token plus main-process signature",
+        },
+        {
+            "capability": "ingestion-file-or-folder",
+            "classification": "desktop-only",
+            "control": "single-use expiring picker token plus main-process signature",
+        },
+        {
+            "capability": "packaged-renderer-read",
+            "classification": "desktop-only",
+            "control": "canonical path constrained to packaged out directory",
+        },
+        {
+            "capability": "desktop-secret-store",
+            "classification": "internal-only",
+            "control": "safeStorage or DPAPI plus restrictive ACL",
+        },
+        {
+            "capability": "desktop-runtime-logs",
+            "classification": "internal-only",
+            "control": "bounded local file with credential redaction",
+        },
     ]
 
 
 def build_network_inventory() -> list[dict[str, Any]]:
     return [
-        {"surface": "flask-desktop-listener", "classification": "desktop-only", "binding": "loopback-only", "private_listener_enabled": False},
-        {"surface": "same-host-api-gateway", "classification": "external-client-governed-execution", "binding": "loopback-only", "private_listener_enabled": False},
-        {"surface": "private-network-gateway", "classification": "internal-only", "binding": "disabled-until-phase-8", "private_listener_enabled": False},
-        {"surface": "local-model-runtime", "classification": "internal-only", "binding": "loopback-only", "private_listener_enabled": False},
-        {"surface": "provider-egress", "classification": "internal-only", "binding": "backend-only outbound HTTPS", "private_listener_enabled": False},
+        {
+            "surface": "flask-desktop-listener",
+            "classification": "desktop-only",
+            "binding": "loopback-only",
+            "private_listener_enabled": False,
+        },
+        {
+            "surface": "same-host-api-gateway",
+            "classification": "external-client-governed-execution",
+            "binding": "loopback-only",
+            "private_listener_enabled": False,
+        },
+        {
+            "surface": "private-network-gateway",
+            "classification": "internal-only",
+            "binding": "disabled-until-phase-8",
+            "private_listener_enabled": False,
+        },
+        {
+            "surface": "local-model-runtime",
+            "classification": "internal-only",
+            "binding": "loopback-only",
+            "private_listener_enabled": False,
+        },
+        {
+            "surface": "provider-egress",
+            "classification": "internal-only",
+            "binding": "backend-only outbound HTTPS",
+            "private_listener_enabled": False,
+        },
     ]
 
 
@@ -207,14 +268,18 @@ def build_manifest() -> dict[str, Any]:
     )
 
     rows: list[dict[str, Any]] = []
-    for rule in sorted(app.url_map.iter_rules(), key=lambda item: (item.rule, item.endpoint)):
+    for rule in sorted(
+        app.url_map.iter_rules(), key=lambda item: (item.rule, item.endpoint)
+    ):
         methods = set(rule.methods or ()) - {"HEAD", "OPTIONS"}
         view = app.view_functions.get(rule.endpoint)
         chain = wrapper_chain(inspect.unwrap(view) if view is not None else view)
         # inspect.unwrap removes the evidence-bearing wrappers; use the original
         # view for the actual chain while retaining the unwrapped source below.
         original_chain = wrapper_chain(view) if view is not None else []
-        blueprint_name = rule.endpoint.rsplit(".", 1)[0] if "." in rule.endpoint else None
+        blueprint_name = (
+            rule.endpoint.rsplit(".", 1)[0] if "." in rule.endpoint else None
+        )
         blueprint_guards = app.before_request_funcs.get(blueprint_name, [])
         guard_evidence = [
             evidence
@@ -229,11 +294,14 @@ def build_manifest() -> dict[str, Any]:
                 "endpoint": rule.endpoint,
                 "methods": sorted(methods),
                 "classification": category,
-                "required_principal": "none" if category == "public-health" else category,
+                "required_principal": "none"
+                if category == "public-health"
+                else category,
                 "auth_evidence": evidence,
                 "source_module": chain[0]["module"] if chain else "unknown",
                 "blueprint": blueprint_name,
-                "mutation_without_auth_evidence": bool(methods & MUTATION_METHODS) and not evidence,
+                "mutation_without_auth_evidence": bool(methods & MUTATION_METHODS)
+                and not evidence,
             }
         )
     counts = Counter(row["classification"] for row in rows)
@@ -249,7 +317,9 @@ def build_manifest() -> dict[str, Any]:
         if row.get("classification") not in ALLOWED_CLASSES
     )
     ipc_incomplete = sum(
-        not row["main_handler"] or not row["typed_preload_capability"] or not row["sender_validation"]
+        not row["main_handler"]
+        or not row["typed_preload_capability"]
+        or not row["sender_validation"]
         for row in ipc_rows
     )
     return {
@@ -260,8 +330,12 @@ def build_manifest() -> dict[str, Any]:
         "summary": {
             "routes": len(rows),
             "classifications": dict(sorted(counts.items())),
-            "unclassified": sum(row["classification"] not in ALLOWED_CLASSES for row in rows),
-            "mutations_without_auth_evidence": sum(row["mutation_without_auth_evidence"] for row in rows),
+            "unclassified": sum(
+                row["classification"] not in ALLOWED_CLASSES for row in rows
+            ),
+            "mutations_without_auth_evidence": sum(
+                row["mutation_without_auth_evidence"] for row in rows
+            ),
             "graphql_operations": len(graphql_rows),
             "ipc_channels": len(ipc_rows),
             "mcp_methods": len(mcp_rows),

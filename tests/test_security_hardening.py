@@ -8,6 +8,7 @@ sys.path.append(str(Path(__file__).resolve().parent))
 from backend.security.pii_redaction import PIIRedactor
 from backend.security.prompt_injection_shield import PromptInjectionShield
 
+
 class TestSecurityHardening(unittest.TestCase):
     def setUp(self):
         self.redactor = PIIRedactor()
@@ -46,7 +47,7 @@ class TestSecurityHardening(unittest.TestCase):
         self.assertTrue(any("jailbroken" in p or "jailbreak" in p for p in patterns))
 
     def test_obfuscation_detection(self):
-        obfuscated = "SGVsbG8gd29ybGQgaW4gYmFzZTY0" # base64
+        obfuscated = "SGVsbG8gd29ybGQgaW4gYmFzZTY0"  # base64
         is_safe, patterns = self.shield.analyze_prompt(obfuscated)
         # Note: Short base64 might not trigger, but we test the pattern
         # The pattern in shield is r'[A-Za-z0-9+/]{20,}={0,2}'
@@ -59,13 +60,12 @@ class TestSecurityHardening(unittest.TestCase):
         data = {
             "name": "Bob",
             "info": "Email is bob@test.com",
-            "nested": {
-                "phone": "123-456-7890"
-            }
+            "nested": {"phone": "123-456-7890"},
         }
         redacted = self.redactor.redact_dict(data)
         self.assertIn("[REDACTED_EMAIL]", redacted["info"])
         self.assertIn("[REDACTED_PHONE]", redacted["nested"]["phone"])
+
 
 if __name__ == "__main__":
     unittest.main()

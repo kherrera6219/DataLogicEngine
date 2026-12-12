@@ -81,7 +81,9 @@ def test_redis_simulation_coordination_lifecycle(monkeypatch):
     with pytest.raises(ValueError, match="Simulation id"):
         coordinator._key(" ", "state")
 
-    fake_module = SimpleNamespace(Redis=SimpleNamespace(from_url=lambda *_args, **_kwargs: redis))
+    fake_module = SimpleNamespace(
+        Redis=SimpleNamespace(from_url=lambda *_args, **_kwargs: redis)
+    )
     monkeypatch.setitem(sys.modules, "redis", fake_module)
     assert RedisSimulationJobCoordinator.from_url("redis://local").redis is redis
 
@@ -114,7 +116,11 @@ def test_redis_simulation_coordination_fail_closed(monkeypatch):
         with pytest.raises(SimulationJobCoordinatorUnavailable):
             operation()
 
-    monkeypatch.setitem(sys.modules, "redis", SimpleNamespace(Redis=SimpleNamespace(from_url=lambda *_a, **_k: Broken())))
+    monkeypatch.setitem(
+        sys.modules,
+        "redis",
+        SimpleNamespace(Redis=SimpleNamespace(from_url=lambda *_a, **_k: Broken())),
+    )
     with pytest.raises(SimulationJobCoordinatorUnavailable):
         RedisSimulationJobCoordinator.from_url("redis://offline")
 
@@ -163,7 +169,9 @@ def test_metrics_tracker_records_aggregates_breakdowns_and_requests():
     from backend.truth_engine.truth_memory.metrics import MetricsTracker
 
     tracker = MetricsTracker()
-    first = tracker.record("latency_ms", 10, "s1", "standard", "model", {"route": "chat"})
+    first = tracker.record(
+        "latency_ms", 10, "s1", "standard", "model", {"route": "chat"}
+    )
     tracker.record("latency_ms", 30, "s2", "deep")
     tracker.record("custom", 5)
     assert first["metric_unit"] == "ms"
@@ -173,7 +181,9 @@ def test_metrics_tracker_records_aggregates_breakdowns_and_requests():
     assert tracker.get_summary()["aggregates"]["custom"]["sum"] == 5
     assert tracker.get_tier_breakdown("latency_ms")["standard"]["avg"] == 10
 
-    tracker.record_request("s3", "standard", 50, tokens=100, confidence=0.8, success=False)
+    tracker.record_request(
+        "s3", "standard", 50, tokens=100, confidence=0.8, success=False
+    )
     assert tracker.get_aggregate("request_count")["count"] == 1
     assert tracker.get_aggregate("error_count")["count"] == 1
 
@@ -208,7 +218,12 @@ def test_metrics_tracker_database_success_and_failure(monkeypatch):
     tracker = MetricsTracker(session)
     tracker.record("latency_ms", 4, tier="standard")
     assert session.added
-    assert tracker.get_metric("latency_ms", timedelta(hours=1), tier="standard")[0]["metric_value"] == 4
+    assert (
+        tracker.get_metric("latency_ms", timedelta(hours=1), tier="standard")[0][
+            "metric_value"
+        ]
+        == 4
+    )
 
     broken = MetricsTracker(_MetricSession(fail=True))
     broken.record("latency_ms", 1)
@@ -232,16 +247,34 @@ def test_soak_collection_growth_and_filesystem_helpers(tmp_path, monkeypatch):
         num_handles=lambda: 4,
         children=lambda recursive=True: [object()],
     )
-    monkeypatch.setitem(sys.modules, "psutil", SimpleNamespace(Process=lambda: fake_process))
+    monkeypatch.setitem(
+        sys.modules, "psutil", SimpleNamespace(Process=lambda: fake_process)
+    )
     sample = module.collect_resource_sample(tmp_path)
     assert sample["rss_bytes"] == 100 and sample["log_bytes"] == 5
     assert sample["support_archive_count"] == 1
 
     profile = module.SoakProfile("test", 10, 1, 20, 2, 2, 1, 20, 2)
-    second = {**sample, "rss_bytes": 110, "thread_count": 4, "handle_count": 5, "log_bytes": 10}
-    qualified = module.evaluate_soak(profile, [sample, second], observed_duration_seconds=10, installed_application=True)
+    second = {
+        **sample,
+        "rss_bytes": 110,
+        "thread_count": 4,
+        "handle_count": 5,
+        "log_bytes": 10,
+    }
+    qualified = module.evaluate_soak(
+        profile,
+        [sample, second],
+        observed_duration_seconds=10,
+        installed_application=True,
+    )
     assert qualified["qualifies_cp13_e"] is True
-    failed = module.evaluate_soak(profile, [{**sample, "sample_error": "error"}], observed_duration_seconds=1, installed_application=False)
+    failed = module.evaluate_soak(
+        profile,
+        [{**sample, "sample_error": "error"}],
+        observed_duration_seconds=1,
+        installed_application=False,
+    )
     assert failed["status"] == "engineering_observation_only"
     assert module._directory_size(tmp_path / "missing") == 0
     assert module._support_archive_count(tmp_path / "missing") == 0
@@ -251,7 +284,11 @@ def test_soak_native_and_proc_measurements(tmp_path, monkeypatch):
     import backend.observability.soak as module
 
     monkeypatch.setattr(module.platform, "system", lambda: "Other")
-    monkeypatch.setattr(module.Path, "is_dir", lambda self: False if str(self) == "/proc" else self.exists())
+    monkeypatch.setattr(
+        module.Path,
+        "is_dir",
+        lambda self: False if str(self) == "/proc" else self.exists(),
+    )
     monkeypatch.setattr(module.os, "sysconf", lambda _name: 4096, raising=False)
     fallback = module._native_process_measurements()
     assert fallback["thread_count"] >= 1

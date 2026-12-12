@@ -84,7 +84,10 @@ def main(argv: list[str] | None = None) -> int:
         prior = json.loads(args.prior_payload_inventory.read_text(encoding="utf-8"))
         prior_by_label = {item["label"]: item for item in prior.get("inventories", [])}
     inventories = [inventory_tree("installer", args.installer)]
-    for label, path in (("backend", args.backend_root), ("portable", args.portable_root)):
+    for label, path in (
+        ("backend", args.backend_root),
+        ("portable", args.portable_root),
+    ):
         current = inventory_tree(label, path)
         if not current["present"] and label in prior_by_label:
             current = prior_by_label[label]

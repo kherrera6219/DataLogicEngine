@@ -4,7 +4,11 @@ from pathlib import Path
 import threading
 
 from app import create_app
-from backend.storage import get_connection_manager, get_object_store, get_uskd_memory_graph
+from backend.storage import (
+    get_connection_manager,
+    get_object_store,
+    get_uskd_memory_graph,
+)
 
 
 def _test_config(database_path: Path, runtime_root: Path, marker: str) -> dict:
@@ -24,21 +28,28 @@ def _test_config(database_path: Path, runtime_root: Path, marker: str) -> dict:
 def test_create_app_builds_two_isolated_instances(tmp_path):
     """Configuration, extension, metrics, and runtime state must not leak."""
     threads_before = {thread.ident for thread in threading.enumerate()}
-    first = create_app(config_overrides=_test_config(
-        tmp_path / "first.sqlite",
-        tmp_path / "first-runtime",
-        "first",
-    ))
-    second = create_app(config_overrides=_test_config(
-        tmp_path / "second.sqlite",
-        tmp_path / "second-runtime",
-        "second",
-    ))
+    first = create_app(
+        config_overrides=_test_config(
+            tmp_path / "first.sqlite",
+            tmp_path / "first-runtime",
+            "first",
+        )
+    )
+    second = create_app(
+        config_overrides=_test_config(
+            tmp_path / "second.sqlite",
+            tmp_path / "second-runtime",
+            "second",
+        )
+    )
 
     assert first is not second
     assert first.config["DLE_INSTANCE_MARKER"] == "first"
     assert second.config["DLE_INSTANCE_MARKER"] == "second"
-    assert first.config["SQLALCHEMY_DATABASE_URI"] != second.config["SQLALCHEMY_DATABASE_URI"]
+    assert (
+        first.config["SQLALCHEMY_DATABASE_URI"]
+        != second.config["SQLALCHEMY_DATABASE_URI"]
+    )
 
     first_runtime = first.extensions["dle_runtime"]
     second_runtime = second.extensions["dle_runtime"]
@@ -72,7 +83,10 @@ def test_create_app_builds_two_isolated_instances(tmp_path):
     assert first_connections is not second_connections
     assert first_objects is not second_objects
     assert first_graph is not second_graph
-    assert first_connections.config.object_storage.local_path != second_connections.config.object_storage.local_path
+    assert (
+        first_connections.config.object_storage.local_path
+        != second_connections.config.object_storage.local_path
+    )
 
 
 def test_importing_app_module_does_not_construct_default_application(tmp_path):

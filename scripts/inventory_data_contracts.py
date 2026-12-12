@@ -16,8 +16,12 @@ import models  # noqa: E402
 from backend.storage.data_contracts import build_contract_manifest  # noqa: E402
 
 
-DEFAULT_JSON = ROOT / "reports/production-readiness/2026/phase-04/cp4-a-data-ownership-matrix.json"
-DEFAULT_MARKDOWN = ROOT / "reports/production-readiness/2026/phase-04/cp4-a-data-ownership-matrix.md"
+DEFAULT_JSON = (
+    ROOT / "reports/production-readiness/2026/phase-04/cp4-a-data-ownership-matrix.json"
+)
+DEFAULT_MARKDOWN = (
+    ROOT / "reports/production-readiness/2026/phase-04/cp4-a-data-ownership-matrix.md"
+)
 
 
 def _cell(value: object) -> str:
@@ -96,9 +100,7 @@ def _render_markdown(manifest: dict[str, object]) -> str:
         if contract["implementation_status"] != "implemented"
     ]
     for contract in missing:
-        lines.append(
-            f"- `{contract['key']}`: `{contract['implementation_status']}`."
-        )
+        lines.append(f"- `{contract['key']}`: `{contract['implementation_status']}`.")
     lines.extend(
         [
             "",
@@ -118,7 +120,9 @@ def _render_markdown(manifest: dict[str, object]) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--json", dest="json_path", default=str(DEFAULT_JSON))
-    parser.add_argument("--markdown", dest="markdown_path", default=str(DEFAULT_MARKDOWN))
+    parser.add_argument(
+        "--markdown", dest="markdown_path", default=str(DEFAULT_MARKDOWN)
+    )
     args = parser.parse_args()
 
     manifest = build_contract_manifest(models.db.metadata.tables)

@@ -56,7 +56,10 @@ def sync(limit: int | None = None) -> dict[str, int | str]:
 
         bind = db.session.get_bind()
         table_names = set(inspect(bind).get_table_names())
-        required_tables = {KnowledgeGraphNode.__tablename__, KnowledgeGraphEdge.__tablename__}
+        required_tables = {
+            KnowledgeGraphNode.__tablename__,
+            KnowledgeGraphEdge.__tablename__,
+        }
         if not required_tables.issubset(table_names):
             missing = ", ".join(sorted(required_tables - table_names))
             return {
@@ -75,7 +78,9 @@ def sync(limit: int | None = None) -> dict[str, int | str]:
         nodes = query.all()
         edges = KnowledgeGraphEdge.query.all()
 
-        id_by_node_id = {node.node_id: _node_uid(node) for node in nodes if node.node_id}
+        id_by_node_id = {
+            node.node_id: _node_uid(node) for node in nodes if node.node_id
+        }
 
         merged_nodes = 0
         for node in nodes:
@@ -113,7 +118,9 @@ def sync(limit: int | None = None) -> dict[str, int | str]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Sync SQL knowledge nodes to Neo4j")
-    parser.add_argument("--limit", type=int, default=None, help="Optional max nodes to sync")
+    parser.add_argument(
+        "--limit", type=int, default=None, help="Optional max nodes to sync"
+    )
     args = parser.parse_args()
 
     try:
@@ -123,7 +130,9 @@ def main() -> int:
         return 1
 
     if result.get("skipped_missing_tables"):
-        print(f"Skipped SQL-to-Neo4j sync; missing SQL tables: {result['skipped_missing_tables']}")
+        print(
+            f"Skipped SQL-to-Neo4j sync; missing SQL tables: {result['skipped_missing_tables']}"
+        )
         return 0
 
     print(

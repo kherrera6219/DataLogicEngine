@@ -78,9 +78,11 @@ def _submit(service: ProviderModelLifecycleService, **overrides):
 def _assert_owner_trace(job: dict, canonical_id: str) -> None:
     states = job["lifecycle"]["trace_states"][canonical_id]
     assert states[:2] == ["planned", "candidate"]
-    assert states[-3:] == ["admitted", "executing", "executed"] or states[
-        -4:-1
-    ] == ["admitted", "executing", "executed"]
+    assert states[-3:] == ["admitted", "executing", "executed"] or states[-4:-1] == [
+        "admitted",
+        "executing",
+        "executed",
+    ]
     assert "selected" in states
     if canonical_id in {"KA-085", "KA-086"}:
         assert "dependency" in states
@@ -236,9 +238,10 @@ def test_training_admission_rejects_oversized_artifact_before_read(tmp_path):
         admission_root=tmp_path / "admissions",
     )
 
-    with patch("pathlib.Path.is_file", return_value=True), patch(
-        "pathlib.Path.stat"
-    ) as mocked_stat:
+    with (
+        patch("pathlib.Path.is_file", return_value=True),
+        patch("pathlib.Path.stat") as mocked_stat,
+    ):
         mocked_stat.return_value.st_size = 256 * 1024 * 1024 + 1
         with pytest.raises(
             ProviderModelLifecycleError,
@@ -321,9 +324,7 @@ def test_training_admission_rejects_tampered_ka_claim_before_effect(tmp_path):
         def execute_operation_sync(self, **kwargs):
             execution = super().execute_operation_sync(**kwargs)
             if "KA-081" in execution.results:
-                execution.results["KA-081"]["output"][
-                    "training_started"
-                ] = True
+                execution.results["KA-081"]["output"]["training_started"] = True
             return execution
 
     service = ProviderModelLifecycleService(

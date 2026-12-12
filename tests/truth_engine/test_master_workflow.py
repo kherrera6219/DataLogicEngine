@@ -24,15 +24,23 @@ def typed_result(ka_id: str, output: dict[str, Any]) -> KAExecutionResult:
         trace_id=f"trace-{ka_id}",
     )
 
+
 class MockService:
-    def validate(self, *args, **kwargs): return {"status": "valid", "confidence": 0.99}
-    def plan(self, *args, **kwargs): 
+    def validate(self, *args, **kwargs):
+        return {"status": "valid", "confidence": 0.99}
+
+    def plan(self, *args, **kwargs):
         from types import SimpleNamespace
-        return SimpleNamespace(convergence_score=0.98, root_goal=SimpleNamespace(depth=3))
+
+        return SimpleNamespace(
+            convergence_score=0.98, root_goal=SimpleNamespace(depth=3)
+        )
+
 
 class MockController:
     def __init__(self):
         self.llm_gateway = "mock_gateway"
+
     def execute_typed(self, ka_id: str, inputs: dict[str, Any]) -> KAExecutionResult:
         return typed_result(
             ka_id,
@@ -42,15 +50,34 @@ class MockController:
                 "confidence": 0.95,
             },
         )
+
     def authorize(self, *args, **kwargs):
         from types import SimpleNamespace
-        return SimpleNamespace(decision=SimpleNamespace(value="RELEASE"), final_answer="Safety Approved Output", model_dump=dict)
+
+        return SimpleNamespace(
+            decision=SimpleNamespace(value="RELEASE"),
+            final_answer="Safety Approved Output",
+            model_dump=dict,
+        )
+
     def evaluate(self, *args, **kwargs):
         from types import SimpleNamespace
-        return SimpleNamespace(decision=SimpleNamespace(value="FINALIZE"), readiness_score=0.99, model_dump=dict)
+
+        return SimpleNamespace(
+            decision=SimpleNamespace(value="FINALIZE"),
+            readiness_score=0.99,
+            model_dump=dict,
+        )
+
     def validate(self, *args, **kwargs):
         from types import SimpleNamespace
-        return SimpleNamespace(status=SimpleNamespace(value="PASS"), overall_confidence=0.98, model_dump=dict)
+
+        return SimpleNamespace(
+            status=SimpleNamespace(value="PASS"),
+            overall_confidence=0.98,
+            model_dump=dict,
+        )
+
 
 @pytest.fixture
 def engine():
@@ -62,18 +89,20 @@ def engine():
     eng.emergence_gate = MockController()
     return eng
 
+
 @pytest.mark.asyncio
 async def test_trivial_tier_express_lane(engine):
     """Test L1 -> L10 express lane."""
     result = await engine._execute_workflow(
         "How are you?", {}, engine.get_workflow_steps("trivial"), "trivial"
     )
-    
-    steps = [s['step'] for s in result['steps_executed']]
-    assert 'intent_parsing' in steps
-    assert 'final_safety_gate' in steps
+
+    steps = [s["step"] for s in result["steps_executed"]]
+    assert "intent_parsing" in steps
+    assert "final_safety_gate" in steps
     assert len(steps) == 2
-    assert result['tier'] == 'trivial'
+    assert result["tier"] == "trivial"
+
 
 @pytest.mark.asyncio
 async def test_moderate_tier_workflow(engine):
@@ -81,10 +110,16 @@ async def test_moderate_tier_workflow(engine):
     result = await engine._execute_workflow(
         "What is UKG?", {}, engine.get_workflow_steps("moderate"), "moderate"
     )
-    
-    steps = [s['step'] for s in result['steps_executed']]
-    assert steps == ['intent_parsing', 'hybrid_retrieval', 'multi_persona_reasoning', 'final_safety_gate']
-    assert result['tier'] == 'moderate'
+
+    steps = [s["step"] for s in result["steps_executed"]]
+    assert steps == [
+        "intent_parsing",
+        "hybrid_retrieval",
+        "multi_persona_reasoning",
+        "final_safety_gate",
+    ]
+    assert result["tier"] == "moderate"
+
 
 @pytest.mark.asyncio
 async def test_high_stakes_tier_full_audit(engine):
@@ -95,12 +130,13 @@ async def test_high_stakes_tier_full_audit(engine):
         engine.get_workflow_steps("high_stakes"),
         "high_stakes",
     )
-    
-    steps = [s['step'] for s in result['steps_executed']]
-    assert 'trust_validation' in steps
-    assert 'meta_reasoning' in steps
-    assert 'final_safety_gate' in steps
-    assert result['tier'] == 'high_stakes'
+
+    steps = [s["step"] for s in result["steps_executed"]]
+    assert "trust_validation" in steps
+    assert "meta_reasoning" in steps
+    assert "final_safety_gate" in steps
+    assert result["tier"] == "high_stakes"
+
 
 @pytest.mark.asyncio
 async def test_extreme_tier_full_stack(engine):
@@ -108,19 +144,20 @@ async def test_extreme_tier_full_stack(engine):
     result = await engine._execute_workflow(
         "Solve autonomous fusion", {}, engine.get_workflow_steps("extreme"), "extreme"
     )
-    
-    steps = [s['step'] for s in result['steps_executed']]
+
+    steps = [s["step"] for s in result["steps_executed"]]
     assert len(steps) == 10
-    assert steps[0] == 'intent_parsing'
-    assert steps[-1] == 'final_safety_gate'
-    assert 'agi_planning' in steps
-    assert 'deep_research' in steps
+    assert steps[0] == "intent_parsing"
+    assert steps[-1] == "final_safety_gate"
+    assert "agi_planning" in steps
+    assert "deep_research" in steps
+
 
 @pytest.mark.asyncio
 async def test_sentinel_safety_enforced_on_all_tiers(engine):
     """Ensure L10 is always the last step."""
-    for tier in ['trivial', 'moderate', 'high_stakes', 'extreme']:
+    for tier in ["trivial", "moderate", "high_stakes", "extreme"]:
         result = await engine._execute_workflow(
             "test", {}, engine.get_workflow_steps(tier), tier
         )
-        assert result['steps_executed'][-1]['step'] == 'final_safety_gate'
+        assert result["steps_executed"][-1]["step"] == "final_safety_gate"

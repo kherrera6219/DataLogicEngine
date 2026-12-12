@@ -133,9 +133,7 @@ class KA083ModelDeployment(KnowledgeAlgorithm):
     def _run_logic(self, input_data: KA083DeploymentInput) -> dict[str, Any]:
         expected = {"KA-087", "KA-088", "KA-089", "KA-090"}
         if set(input_data.dependency_results) != expected:
-            raise ValueError(
-                "KA-083 requires exact KA-087 through KA-090 results"
-            )
+            raise ValueError("KA-083 requires exact KA-087 through KA-090 results")
         dependency_plans: dict[str, str] = {}
         schemas = {
             "KA-087": "dle.model-version-proposal.v1",
@@ -146,19 +144,14 @@ class KA083ModelDeployment(KnowledgeAlgorithm):
         for canonical_id, schema in schemas.items():
             output = input_data.dependency_results[canonical_id]
             if output.get("schema_version") != schema:
-                raise ValueError(
-                    f"{canonical_id} returned an incompatible schema"
-                )
+                raise ValueError(f"{canonical_id} returned an incompatible schema")
             if output.get("status") != "PROPOSED":
                 raise ValueError(f"{canonical_id} did not return a proposal")
             plan_sha256 = str(output.get("plan_sha256") or "")
             if len(plan_sha256) != 64 or any(
-                character not in "0123456789abcdef"
-                for character in plan_sha256
+                character not in "0123456789abcdef" for character in plan_sha256
             ):
-                raise ValueError(
-                    f"{canonical_id} did not return a valid plan digest"
-                )
+                raise ValueError(f"{canonical_id} did not return a valid plan digest")
             dependency_plans[canonical_id] = plan_sha256
 
         for canonical_id in ("KA-087", "KA-089", "KA-090"):
@@ -166,8 +159,7 @@ class KA083ModelDeployment(KnowledgeAlgorithm):
             request = output.get("request") or {}
             if (
                 request.get("artifact_name") != input_data.artifact_name
-                or request.get("artifact_sha256")
-                != input_data.artifact_sha256
+                or request.get("artifact_sha256") != input_data.artifact_sha256
             ):
                 raise ValueError(
                     f"{canonical_id} artifact identity does not match KA-083"
@@ -181,9 +173,7 @@ class KA083ModelDeployment(KnowledgeAlgorithm):
         for canonical_id, fields in prohibited_claims.items():
             output = input_data.dependency_results[canonical_id]
             if any(output.get(field) is not False for field in fields):
-                raise ValueError(
-                    f"{canonical_id} returned an unsupported effect claim"
-                )
+                raise ValueError(f"{canonical_id} returned an unsupported effect claim")
 
         health = input_data.health_observation
         failure_rate = health.failure_count / health.sample_count
@@ -209,13 +199,16 @@ class KA083ModelDeployment(KnowledgeAlgorithm):
                 "healthy": healthy,
             },
         }
-        proposal_id = "deployment-proposal-" + hashlib.sha256(
-            json.dumps(
-                request,
-                sort_keys=True,
-                separators=(",", ":"),
-            ).encode("utf-8")
-        ).hexdigest()
+        proposal_id = (
+            "deployment-proposal-"
+            + hashlib.sha256(
+                json.dumps(
+                    request,
+                    sort_keys=True,
+                    separators=(",", ":"),
+                ).encode("utf-8")
+            ).hexdigest()
+        )
         self.log_execution_step(
             "Proposing Model Deployment Admission",
             {

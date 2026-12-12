@@ -64,18 +64,27 @@ from extensions import limiter
 logger = logging.getLogger(__name__)
 core_bp = Blueprint("dle_core", __name__)
 
+
 # Security: Warn about default credentials in production
 def validate_production_security(app: Flask) -> None:
     """Validate that no default/insecure credentials are in use in production."""
     is_production = bool(app.config.get("DLE_PRODUCTION_MODE"))
-    
+
     # Check for default admin credentials
     admin_user = os.environ.get("ADMIN_USERNAME", "")
     admin_pass = os.environ.get("ADMIN_PASSWORD", "")
-    
+
     insecure_usernames = {"admin", "administrator", "root", "test", "user"}
-    insecure_passwords = {"admin", "admin123", "password", "password123", "123456", "test", "root"}
-    
+    insecure_passwords = {
+        "admin",
+        "admin123",
+        "password",
+        "password123",
+        "123456",
+        "test",
+        "root",
+    }
+
     if is_production:
         issues = []
         if admin_user and admin_user.lower() in insecure_usernames:
@@ -84,21 +93,30 @@ def validate_production_security(app: Flask) -> None:
             issues.append("Insecure admin password (use min 12 chars)")
         if not app.secret_key:
             issues.append("SESSION_SECRET not set")
-        elif not is_secure_secret_source(app.config.get("DLE_SESSION_SECRET_SOURCE", "missing")):
+        elif not is_secure_secret_source(
+            app.config.get("DLE_SESSION_SECRET_SOURCE", "missing")
+        ):
             issues.append(
                 "SESSION_SECRET is not vault-backed "
                 f"(source={app.config.get('DLE_SESSION_SECRET_SOURCE', 'missing')})"
             )
-        
+
         if issues:
             logger.error(f"SECURITY: Production security issues: {', '.join(issues)}")
-            logger.error("SECURITY: Please fix these issues before deploying to production!")
+            logger.error(
+                "SECURITY: Please fix these issues before deploying to production!"
+            )
     else:
         # Development warnings only
         if admin_user and admin_user.lower() in insecure_usernames:
-            logger.warning("SECURITY WARNING: Using default admin username. Change before deployment!")
+            logger.warning(
+                "SECURITY WARNING: Using default admin username. Change before deployment!"
+            )
         if admin_pass and admin_pass in insecure_passwords:
-            logger.warning("SECURITY WARNING: Using default admin password. Change before deployment!")
+            logger.warning(
+                "SECURITY WARNING: Using default admin password. Change before deployment!"
+            )
+
 
 # Server configuration remains a constant default; each entry point resolves its
 # final port from the application configuration.
@@ -167,7 +185,8 @@ def track_request_metrics_end(response):
     method = request.method.upper()
     duration_ms = max(
         0.0,
-        (time.perf_counter() - getattr(g, "request_started_at", time.perf_counter())) * 1000.0,
+        (time.perf_counter() - getattr(g, "request_started_at", time.perf_counter()))
+        * 1000.0,
     )
 
     get_application_runtime().metrics.record_request(
@@ -212,7 +231,7 @@ def _sanitize_server_error_payload(payload: dict) -> tuple[dict, bool]:
 def _legacy_api_successor_path(path: str) -> str | None:
     for legacy_prefix, canonical_prefix in LEGACY_API_PREFIXES.items():
         if path == legacy_prefix or path.startswith(f"{legacy_prefix}/"):
-            return f"{canonical_prefix}{path[len(legacy_prefix):]}"
+            return f"{canonical_prefix}{path[len(legacy_prefix) :]}"
     return None
 
 
@@ -232,18 +251,24 @@ def _hostname_from_value(raw_value: str) -> str:
         return ""
     if "://" in value:
         return (urlparse(value).hostname or "").lower().rstrip(".")
-    return (urlparse(f"//{value}").hostname or value.split(":", 1)[0]).lower().rstrip(".")
+    return (
+        (urlparse(f"//{value}").hostname or value.split(":", 1)[0]).lower().rstrip(".")
+    )
 
 
 def _trusted_hosts() -> set[str]:
-    raw_hosts = current_app.config.get("TRUSTED_HOSTS") or os.environ.get("TRUSTED_HOSTS")
+    raw_hosts = current_app.config.get("TRUSTED_HOSTS") or os.environ.get(
+        "TRUSTED_HOSTS"
+    )
     hosts = {_hostname_from_value(host) for host in _split_config_values(raw_hosts)}
 
     server_name = current_app.config.get("SERVER_NAME")
     if server_name:
         hosts.add(_hostname_from_value(server_name))
 
-    canonical_origin = current_app.config.get("CANONICAL_EXTERNAL_ORIGIN") or os.environ.get("CANONICAL_EXTERNAL_ORIGIN")
+    canonical_origin = current_app.config.get(
+        "CANONICAL_EXTERNAL_ORIGIN"
+    ) or os.environ.get("CANONICAL_EXTERNAL_ORIGIN")
     if canonical_origin:
         hosts.add(_hostname_from_value(canonical_origin))
 
@@ -251,7 +276,9 @@ def _trusted_hosts() -> set[str]:
 
 
 def _request_hostname() -> str:
-    raw_host = request.environ.get("HTTP_HOST") or request.environ.get("SERVER_NAME") or ""
+    raw_host = (
+        request.environ.get("HTTP_HOST") or request.environ.get("SERVER_NAME") or ""
+    )
     return _hostname_from_value(raw_host)
 
 
@@ -271,7 +298,9 @@ def validate_trusted_host():
 
     trusted_hosts = _trusted_hosts()
     if not trusted_hosts:
-        if current_app.config.get("DLE_PRODUCTION_MODE") and not current_app.config.get("TESTING"):
+        if current_app.config.get("DLE_PRODUCTION_MODE") and not current_app.config.get(
+            "TESTING"
+        ):
             return jsonify(
                 {
                     "error": "Trusted host policy is not configured",
@@ -320,7 +349,9 @@ def validate_desktop_origin():
 
 
 def _redirect_target_url() -> str:
-    canonical_origin = current_app.config.get("CANONICAL_EXTERNAL_ORIGIN") or os.environ.get("CANONICAL_EXTERNAL_ORIGIN")
+    canonical_origin = current_app.config.get(
+        "CANONICAL_EXTERNAL_ORIGIN"
+    ) or os.environ.get("CANONICAL_EXTERNAL_ORIGIN")
     path = request.full_path if request.query_string else request.path
     if canonical_origin:
         return f"{canonical_origin.rstrip('/')}{path}"
@@ -368,6 +399,7 @@ def force_https():
         return None
     if is_prod and not current_app.config.get("TESTING") and not request.is_secure:
         return redirect(_redirect_target_url(), code=301)
+
 
 # SSO Configuration
 from backend.auth.sso import configure_sso
@@ -427,7 +459,9 @@ def _request_uses_session_cookie() -> bool:
 
 def _request_uses_stateless_auth() -> bool:
     auth_header = request.headers.get("Authorization", "")
-    return bool(request.headers.get("X-API-Key") or auth_header.lower().startswith("bearer "))
+    return bool(
+        request.headers.get("X-API-Key") or auth_header.lower().startswith("bearer ")
+    )
 
 
 def _request_uses_signed_desktop_auth() -> bool:
@@ -456,7 +490,9 @@ def csrf_for_forms_only():
     if current_app.config.get("TESTING") or os.environ.get("FLASK_ENV") == "testing":
         return None
 
-    is_api_like_request = request.path.startswith("/api/") or request.path.startswith("/graphql")
+    is_api_like_request = request.path.startswith("/api/") or request.path.startswith(
+        "/graphql"
+    )
     if is_api_like_request:
         if _request_uses_session_cookie() and not _request_uses_stateless_auth():
             if _request_uses_signed_desktop_auth():
@@ -469,7 +505,10 @@ def csrf_for_forms_only():
                         "code": "CSRF_ORIGIN_CHECK_FAILED",
                     }
                 ), 403
-            is_exempt = any(request.path.startswith(prefix) for prefix in CSRF_API_EXEMPT_PATH_PREFIXES)
+            is_exempt = any(
+                request.path.startswith(prefix)
+                for prefix in CSRF_API_EXEMPT_PATH_PREFIXES
+            )
             if is_api_csrf_enforced() and not is_exempt:
                 csrf_ok, csrf_error = validate_api_csrf_request()
                 if not csrf_ok:
@@ -485,13 +524,19 @@ def csrf_for_forms_only():
     csrf.protect()
     return None
 
+
 # Handle CSRF errors
 @core_bp.app_errorhandler(CSRFError)
 def handle_csrf_error(e):
     from flask import request
-    if request.is_json or request.headers.get('Content-Type', '').startswith('application/json'):
-        return jsonify({'error': 'CSRF token missing or invalid', 'success': False}), 400
-    flash('Security token expired. Please try again.', 'danger')
+
+    if request.is_json or request.headers.get("Content-Type", "").startswith(
+        "application/json"
+    ):
+        return jsonify(
+            {"error": "CSRF token missing or invalid", "success": False}
+        ), 400
+    flash("Security token expired. Please try again.", "danger")
     return redirect(request.path or "/")
 
 
@@ -528,6 +573,7 @@ def password_meets_policy(password: str) -> bool:
     has_symbol = re.search(r"[^A-Za-z0-9]", password)
     return all([has_upper, has_lower, has_digit, has_symbol])
 
+
 def _should_auto_create_schema(app: Flask | None = None) -> bool:
     """Require explicit opt-in before mutating schema at process startup."""
     if app is None:
@@ -538,7 +584,9 @@ def _should_auto_create_schema(app: Flask | None = None) -> bool:
 def _initialize_database_schema(app: Flask) -> None:
     """Initialize schema only when explicitly requested for disposable environments."""
     if not _should_auto_create_schema(app):
-        logger.info("Startup schema auto-creation disabled; use 'flask db upgrade' or backend/init_db.py.")
+        logger.info(
+            "Startup schema auto-creation disabled; use 'flask db upgrade' or backend/init_db.py."
+        )
         return
 
     if app.config.get("DLE_PRODUCTION_MODE"):
@@ -549,7 +597,9 @@ def _initialize_database_schema(app: Flask) -> None:
 
     with app.app_context():
         db.create_all()
-        if app.config.get("DLE_DESKTOP_MODE") and app.config["SQLALCHEMY_DATABASE_URI"].startswith("sqlite"):
+        if app.config.get("DLE_DESKTOP_MODE") and app.config[
+            "SQLALCHEMY_DATABASE_URI"
+        ].startswith("sqlite"):
             from backend.desktop.schema_upgrade import apply_desktop_sqlite_upgrades
 
             upgraded_columns = apply_desktop_sqlite_upgrades(db.engine)
@@ -563,6 +613,7 @@ def _initialize_database_schema(app: Flask) -> None:
             "Do not enable this in managed or production environments."
         )
 
+
 # Multi-tenant Postgres RLS removed (single-mode / single-tenant deployment) — see
 # docs/audits/DataLogicEngine_Auth_Deprecation_Plan.md (Phase D).
 
@@ -571,6 +622,7 @@ def _initialize_database_schema(app: Flask) -> None:
 # AI Chat legacy blueprint removed (Superseded by LLM Gateway)
 
 # KA Routes moved to routes/ka_routes.py (registered via routes package)
+
 
 def _env_flag(name: str, default: bool = False) -> bool:
     from backend.runtime.startup_contract import env_flag
@@ -597,9 +649,9 @@ def _register_application_routes(app: Flask) -> None:
 
     from backend.truth_engine.api import truth_api
 
-    app.register_blueprint(truth_api, url_prefix='/api/v1/truth')
+    app.register_blueprint(truth_api, url_prefix="/api/v1/truth")
     if legacy:
-        app.register_blueprint(truth_api, name='truth_legacy', url_prefix='/api/truth')
+        app.register_blueprint(truth_api, name="truth_legacy", url_prefix="/api/truth")
     logger.info(
         "Truth Engine API blueprint registered (v1%s)",
         " + legacy" if legacy else "",
@@ -607,9 +659,12 @@ def _register_application_routes(app: Flask) -> None:
 
     try:
         from backend.persona_api import persona_api
-        app.register_blueprint(persona_api, url_prefix='/api/v1/persona')
+
+        app.register_blueprint(persona_api, url_prefix="/api/v1/persona")
         if legacy:
-            app.register_blueprint(persona_api, name='persona_legacy', url_prefix='/api/persona')
+            app.register_blueprint(
+                persona_api, name="persona_legacy", url_prefix="/api/persona"
+            )
         logger.info(
             "Persona API blueprint registered (v1%s)",
             " + legacy" if legacy else "",
@@ -619,9 +674,12 @@ def _register_application_routes(app: Flask) -> None:
 
     try:
         from backend.pillar_api import pillar_api
-        app.register_blueprint(pillar_api, url_prefix='/api/v1/pillar')
+
+        app.register_blueprint(pillar_api, url_prefix="/api/v1/pillar")
         if legacy:
-            app.register_blueprint(pillar_api, name='pillar_legacy', url_prefix='/api/pillar')
+            app.register_blueprint(
+                pillar_api, name="pillar_legacy", url_prefix="/api/pillar"
+            )
         logger.info(
             "Pillar API blueprint registered (v1%s)",
             " + legacy" if legacy else "",
@@ -635,13 +693,14 @@ def _register_application_routes(app: Flask) -> None:
         # (registered via backend.routes.register_routes). Do not also mount
         # regulatory_api on /api/v1/compliance — that shadowed /standards.
         from backend.regulatory_api import regulatory_api
-        app.register_blueprint(regulatory_api, url_prefix='/api/v1/regulatory')
+
+        app.register_blueprint(regulatory_api, url_prefix="/api/v1/regulatory")
         if legacy:
             app.register_blueprint(
-                regulatory_api, name='compliance_legacy', url_prefix='/api/compliance'
+                regulatory_api, name="compliance_legacy", url_prefix="/api/compliance"
             )
             app.register_blueprint(
-                regulatory_api, name='regulatory_legacy', url_prefix='/api/regulatory'
+                regulatory_api, name="regulatory_legacy", url_prefix="/api/regulatory"
             )
         logger.info(
             "Regulatory API blueprint registered at /api/v1/regulatory%s",
@@ -652,10 +711,10 @@ def _register_application_routes(app: Flask) -> None:
 
     from backend.ukg_api import ukg_api
 
-    app.register_blueprint(ukg_api, url_prefix='/api/v1')
+    app.register_blueprint(ukg_api, url_prefix="/api/v1")
     if legacy:
-        app.register_blueprint(ukg_api, name='ukg_legacy', url_prefix='/api/ukg')
-        app.register_blueprint(ukg_api, name='ukg_v1_legacy', url_prefix='/api/v1/ukg')
+        app.register_blueprint(ukg_api, name="ukg_legacy", url_prefix="/api/ukg")
+        app.register_blueprint(ukg_api, name="ukg_v1_legacy", url_prefix="/api/v1/ukg")
     # Always keep /api/v1/ukg as an explicit alias only when legacy v1 nested path is needed;
     # without legacy flag, ukg routes under /api/v1 prefix alone remain authoritative.
 
@@ -681,11 +740,11 @@ def _register_application_routes(app: Flask) -> None:
         from flask_swagger_ui import get_swaggerui_blueprint
 
         swaggerui_blueprint = get_swaggerui_blueprint(
-            '/api/docs',
+            "/api/docs",
             swagger_url,
-            config={'app_name': "DataLogicEngine API"},
+            config={"app_name": "DataLogicEngine API"},
         )
-        app.register_blueprint(swaggerui_blueprint, url_prefix='/api/docs')
+        app.register_blueprint(swaggerui_blueprint, url_prefix="/api/docs")
         logger.info("Swagger UI registered at /api/docs (%s)", swagger_url)
     else:
         logger.info(
@@ -695,6 +754,7 @@ def _register_application_routes(app: Flask) -> None:
 
     try:
         from backend.tracing.api import trace_bp
+
         app.register_blueprint(trace_bp)
         logger.info("Trace API blueprint registered at /api/v1/trace")
     except ImportError as e:
@@ -702,6 +762,7 @@ def _register_application_routes(app: Flask) -> None:
 
     try:
         from backend.llm_gateway.api import register_gateway_routes
+
         register_gateway_routes(app)
         logger.info(
             "LLM Gateway API registered at /api/v1/gateway and /api/v1/admin/gateway"
@@ -711,6 +772,7 @@ def _register_application_routes(app: Flask) -> None:
 
     try:
         from backend.routes.analytics_routes import analytics_bp
+
         app.register_blueprint(analytics_bp)
         logger.info("Analytics API registered at /api/v1/analytics")
     except ImportError as e:
@@ -719,6 +781,7 @@ def _register_application_routes(app: Flask) -> None:
     try:
         logger.debug("Registering GraphQL...")
         from backend.graphql_schema import register_graphql
+
         register_graphql(app)
         # GraphQL is POST JSON only + auth required; no GraphiQL IDE surface.
         logger.info("GraphQL API registered at /graphql (auth required, no GraphiQL)")
@@ -729,6 +792,7 @@ def _register_application_routes(app: Flask) -> None:
 
     try:
         from backend.routes.gdpr_routes import gdpr_bp
+
         app.register_blueprint(gdpr_bp)
         logger.info("GDPR API registered at /api/v1/gdpr")
     except ImportError as e:
@@ -736,6 +800,7 @@ def _register_application_routes(app: Flask) -> None:
 
     try:
         from backend.routes.retention_routes import retention_bp
+
         app.register_blueprint(retention_bp)
         logger.info("Retention API registered at /api/v1/retention")
     except ImportError as e:
@@ -743,6 +808,7 @@ def _register_application_routes(app: Flask) -> None:
 
     try:
         from backend.routes.privacy_routes import privacy_bp
+
         app.register_blueprint(privacy_bp)
         logger.info("Privacy API registered at /api/v1/privacy")
     except ImportError as e:
@@ -752,12 +818,14 @@ def _register_application_routes(app: Flask) -> None:
 
     register_routes(app)
 
+
 def _initialize_storage_collections(app: Flask) -> dict[str, bool]:
     """Ensure ChromaDB named collections and object-storage buckets exist at startup."""
     result = {"chroma": False, "object_store": False}
     with app.app_context():
         try:
             from backend.storage.vector_store import initialize_collections
+
             initialize_collections()
             result["chroma"] = True
             logger.info("ChromaDB collections initialized")
@@ -767,6 +835,7 @@ def _initialize_storage_collections(app: Flask) -> dict[str, bool]:
 
         try:
             from backend.storage.object_store import get_object_store
+
             store = get_object_store()
             for bucket in [
                 "audit-logs",
@@ -789,6 +858,7 @@ def _initialize_storage_collections(app: Flask) -> dict[str, bool]:
         raise RuntimeError("required_storage_initialization_failed")
     return result
 
+
 def _chroma_collection_counts() -> dict:
     """Return ChromaDB collection counts for health and desktop IPC."""
     try:
@@ -797,7 +867,9 @@ def _chroma_collection_counts() -> dict:
             return {}
         stats = store.list_collection_stats()
         return {
-            name: int((data or {}).get("count", (data or {}).get("total_count", 0)) or 0)
+            name: int(
+                (data or {}).get("count", (data or {}).get("total_count", 0)) or 0
+            )
             for name, data in stats.items()
         }
     except Exception as exc:  # pylint: disable=broad-except
@@ -813,7 +885,9 @@ def _redis_ping_ms() -> float | None:
         redis_url = current_app.config.get("DLE_REDIS_URL") or os.environ.get(
             "REDIS_URL", "redis://127.0.0.1:6379/0"
         )
-        client = redis.Redis.from_url(redis_url, socket_connect_timeout=0.5, socket_timeout=0.5)
+        client = redis.Redis.from_url(
+            redis_url, socket_connect_timeout=0.5, socket_timeout=0.5
+        )
         start = time.perf_counter()
         client.ping()
         return round((time.perf_counter() - start) * 1000, 3)
@@ -841,7 +915,9 @@ def _object_store_bucket_stats() -> dict:
             objects = store.list(bucket)
             stats[bucket] = {
                 "object_count": len(objects),
-                "total_bytes": sum(int(getattr(obj, "size", 0) or 0) for obj in objects),
+                "total_bytes": sum(
+                    int(getattr(obj, "size", 0) or 0) for obj in objects
+                ),
             }
         return {"status": "ok", "buckets": stats}
     except Exception as exc:  # pylint: disable=broad-except
@@ -849,8 +925,7 @@ def _object_store_bucket_stats() -> dict:
         return {
             "status": "unavailable",
             "buckets": {
-                bucket: {"object_count": 0, "total_bytes": 0}
-                for bucket in buckets
+                bucket: {"object_count": 0, "total_bytes": 0} for bucket in buckets
             },
         }
 
@@ -888,7 +963,9 @@ def _run_db_c_indexing_background(app: Flask) -> None:
 
         with app.app_context():
             result = index_from_database(flask_app=app)
-        logger.info("DB-C knowledge_nodes background index complete: %s", result.to_dict())
+        logger.info(
+            "DB-C knowledge_nodes background index complete: %s", result.to_dict()
+        )
     except Exception as exc:  # pylint: disable=broad-except
         logger.warning("DB-C knowledge_nodes background index failed: %s", exc)
 
@@ -921,7 +998,12 @@ def _initialize_uskd_memory_graph(app: Flask) -> None:
             logger.info("USKD memory graph loaded from SQL: %s", sql_stats.to_dict())
 
             graph_store = get_graph_store()
-            if os.environ.get("USKD_SYNC_NEO4J_ON_STARTUP", "false").lower() in {"1", "true", "yes", "on"}:
+            if os.environ.get("USKD_SYNC_NEO4J_ON_STARTUP", "false").lower() in {
+                "1",
+                "true",
+                "yes",
+                "on",
+            }:
                 try:
                     from scripts.sync_nodes_to_neo4j import sync
 
@@ -932,24 +1014,29 @@ def _initialize_uskd_memory_graph(app: Flask) -> None:
 
             neo4j_stats = memory_graph.load_from_neo4j(graph_store)
             if neo4j_stats.node_count:
-                logger.info("USKD memory graph refreshed from Neo4j: %s", neo4j_stats.to_dict())
+                logger.info(
+                    "USKD memory graph refreshed from Neo4j: %s", neo4j_stats.to_dict()
+                )
     except Exception as exc:  # pylint: disable=broad-except
         logger.warning("USKD memory graph init skipped: %s", exc)
 
-@core_bp.route('/api/v1/csp-report', methods=['POST'])
+
+@core_bp.route("/api/v1/csp-report", methods=["POST"])
 @api_login_required
 def csp_report():
     """Receive and log Content-Security-Policy violation reports."""
     try:
         payload = request.get_json(force=True, silent=True) or {}
-        report = payload.get('csp-report', payload)
-        logger.warning("CSP violation: blocked-uri=%s violated-directive=%s document-uri=%s",
-                       report.get('blocked-uri', ''),
-                       report.get('violated-directive', ''),
-                       report.get('document-uri', ''))
+        report = payload.get("csp-report", payload)
+        logger.warning(
+            "CSP violation: blocked-uri=%s violated-directive=%s document-uri=%s",
+            report.get("blocked-uri", ""),
+            report.get("violated-directive", ""),
+            report.get("document-uri", ""),
+        )
     except Exception as exc:  # pylint: disable=broad-except
         logger.debug("Failed to parse CSP report: %s", exc)
-    return '', 204
+    return "", 204
 
 
 def _config_health() -> dict:
@@ -1056,9 +1143,11 @@ def _prometheus_metrics_payload() -> str:
         "# TYPE datalogicengine_database_ready gauge",
         f"datalogicengine_database_ready {database_ok}",
     ]
-    for (method, route_label, status_family), count in sorted(route_status_totals.items()):
+    for (method, route_label, status_family), count in sorted(
+        route_status_totals.items()
+    ):
         lines.append(
-            'datalogicengine_http_requests_by_route_total'
+            "datalogicengine_http_requests_by_route_total"
             f'{{method="{_prometheus_label_value(method)}",route="{_prometheus_label_value(route_label)}",status="{_prometheus_label_value(status_family)}"}} {count}'
         )
 
@@ -1070,8 +1159,12 @@ def _prometheus_metrics_payload() -> str:
             f'method="{_prometheus_label_value(method)}",'
             f'route="{_prometheus_label_value(route_label)}"'
         )
-        lines.append(f"datalogicengine_http_request_latency_ms_avg{{{label_fragment}}} {avg_ms:.3f}")
-        lines.append(f"datalogicengine_http_request_latency_ms_max{{{label_fragment}}} {max_ms:.3f}")
+        lines.append(
+            f"datalogicengine_http_request_latency_ms_avg{{{label_fragment}}} {avg_ms:.3f}"
+        )
+        lines.append(
+            f"datalogicengine_http_request_latency_ms_max{{{label_fragment}}} {max_ms:.3f}"
+        )
 
     lines.extend(connector_metrics_prometheus_lines(prefix="datalogicengine"))
     lines.extend(ai_latency_metrics_prometheus_lines(prefix="datalogicengine"))
@@ -1265,7 +1358,9 @@ def _support_preview_fingerprint(preview: dict) -> str:
         }
         for item in preview.get("files", [])
     ]
-    encoded = json.dumps(contract, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    encoded = json.dumps(contract, sort_keys=True, separators=(",", ":")).encode(
+        "utf-8"
+    )
     return hashlib.sha256(encoded).hexdigest()
 
 
@@ -1393,9 +1488,12 @@ def system_lifecycle_event() -> tuple:
 def health_cache() -> tuple:
     """Redis liveness check for QC validation."""
     from backend.storage.connection_manager import get_connection_manager
+
     ok = get_connection_manager().check_health("redis")
     status = "ok" if ok else "unavailable"
-    return jsonify({"redis": status, "timestamp": datetime.now(UTC).isoformat()}), 200 if ok else 503
+    return jsonify(
+        {"redis": status, "timestamp": datetime.now(UTC).isoformat()}
+    ), 200 if ok else 503
 
 
 @core_bp.route("/metrics", methods=["GET"])
@@ -1408,29 +1506,37 @@ def metrics() -> Response:
         mimetype="text/plain; version=0.0.4; charset=utf-8",
     )
 
+
 # Simulation API routes are registered via routes.register_routes()
 
-@core_bp.route('/api-docs')
+
+@core_bp.route("/api-docs")
 def api_docs():
-    return render_template('api_docs.html')
+    return render_template("api_docs.html")
 
-@core_bp.route('/about')
+
+@core_bp.route("/about")
 def about():
-    return render_template('about.html')
+    return render_template("about.html")
 
-@core_bp.route('/contact')
+
+@core_bp.route("/contact")
 def contact():
-    return render_template('contact.html')
+    return render_template("contact.html")
 
-@core_bp.route('/terms')
+
+@core_bp.route("/terms")
 def terms():
-    return render_template('terms.html')
+    return render_template("terms.html")
 
-@core_bp.route('/privacy')
+
+@core_bp.route("/privacy")
 def privacy():
-    return render_template('privacy.html')
+    return render_template("privacy.html")
+
 
 # Note: /profile and /settings are defined in routes.py with more complete implementations
+
 
 # Error handlers
 @core_bp.app_errorhandler(404)
@@ -1439,13 +1545,16 @@ def not_found(e):
     # Log the error internally
     logger.warning(f"404 Not Found: {request.url}")
 
-    return jsonify({
-        'success': False,
-        'error': {
-            'code': 'NOT_FOUND',
-            'message': 'The requested resource was not found'
+    return jsonify(
+        {
+            "success": False,
+            "error": {
+                "code": "NOT_FOUND",
+                "message": "The requested resource was not found",
+            },
         }
-    }), 404
+    ), 404
+
 
 @core_bp.app_errorhandler(500)
 def server_error(e):
@@ -1459,17 +1568,21 @@ def server_error(e):
         },
     )
     # Log the full error internally (with stack trace)
-    logger.error("500 Internal Server Error (crash_id=%s): %s", crash_id, str(e), exc_info=True)
+    logger.error(
+        "500 Internal Server Error (crash_id=%s): %s", crash_id, str(e), exc_info=True
+    )
 
     # NEVER expose stack traces to users in production
-    response = jsonify({
-        'success': False,
-        'error': {
-            'code': 'INTERNAL_SERVER_ERROR',
-            'message': 'An internal error occurred. Please try again later.',
-            'crash_id': crash_id,
+    response = jsonify(
+        {
+            "success": False,
+            "error": {
+                "code": "INTERNAL_SERVER_ERROR",
+                "message": "An internal error occurred. Please try again later.",
+                "crash_id": crash_id,
+            },
         }
-    })
+    )
     response.headers["X-Crash-ID"] = crash_id
     return response, 500
 
@@ -1481,32 +1594,43 @@ def unhandled_exception(e):
         return e
     return server_error(e)
 
+
 @core_bp.app_errorhandler(403)
 def forbidden(e):
     """Handle 403 Forbidden errors."""
-    logger.warning(f"403 Forbidden: {request.url} - User: {current_user.username if current_user and current_user.is_authenticated else 'Anonymous'}")
+    logger.warning(
+        f"403 Forbidden: {request.url} - User: {current_user.username if current_user and current_user.is_authenticated else 'Anonymous'}"
+    )
 
-    return jsonify({
-        'success': False,
-        'error': {
-            'code': 'FORBIDDEN',
-            'message': 'You do not have permission to access this resource'
+    return jsonify(
+        {
+            "success": False,
+            "error": {
+                "code": "FORBIDDEN",
+                "message": "You do not have permission to access this resource",
+            },
         }
-    }), 403
+    ), 403
+
 
 @core_bp.app_errorhandler(429)
 def ratelimit_handler(e):
     """Handle rate limit exceeded errors."""
-    logger.warning(f"429 Rate Limit Exceeded: {request.url} - IP: {request.remote_addr}")
+    logger.warning(
+        f"429 Rate Limit Exceeded: {request.url} - IP: {request.remote_addr}"
+    )
 
-    return jsonify({
-        'success': False,
-        'error': {
-            'code': 'RATE_LIMIT_EXCEEDED',
-            'message': 'Rate limit exceeded. Please try again later.',
-            'retry_after': getattr(e, 'description', '60 seconds')
+    return jsonify(
+        {
+            "success": False,
+            "error": {
+                "code": "RATE_LIMIT_EXCEEDED",
+                "message": "Rate limit exceeded. Please try again later.",
+                "retry_after": getattr(e, "description", "60 seconds"),
+            },
         }
-    }), 429
+    ), 429
+
 
 def _env_bool(name: str, default: bool = False) -> bool:
     raw_value = os.environ.get(name)
@@ -1537,19 +1661,29 @@ def _configure_application(
     named_overrides = config_name if isinstance(config_name, dict) else {}
     profile = str(config_name or os.environ.get("FLASK_ENV", "production")).lower()
     testing = profile in {"test", "testing"}
-    environment = "testing" if testing else str(os.environ.get("FLASK_ENV", profile)).lower()
+    environment = (
+        "testing" if testing else str(os.environ.get("FLASK_ENV", profile)).lower()
+    )
     production = environment == "production" and not testing
     desktop = _env_bool("IS_DESKTOP_APP")
     database_url = os.environ.get("DATABASE_URL", "sqlite:///ukg_database.db")
     required_default = "postgresql,redis,neo4j,minio,chroma" if production else ""
-    data_plane_driver = os.environ.get(
-        "DLE_DATA_PLANE_DRIVER",
-        "podman" if production else "legacy",
-    ).strip().lower()
-    data_plane_profile = os.environ.get(
-        "DLE_DATA_PLANE_PROFILE",
-        "production" if production else "qualification",
-    ).strip().lower()
+    data_plane_driver = (
+        os.environ.get(
+            "DLE_DATA_PLANE_DRIVER",
+            "podman" if production else "legacy",
+        )
+        .strip()
+        .lower()
+    )
+    data_plane_profile = (
+        os.environ.get(
+            "DLE_DATA_PLANE_PROFILE",
+            "production" if production else "qualification",
+        )
+        .strip()
+        .lower()
+    )
 
     app.config.from_mapping(
         ENV=environment,
@@ -1570,7 +1704,11 @@ def _configure_application(
         DLE_EXTERNAL_TELEMETRY_ENABLED=_env_bool("DLE_EXTERNAL_TELEMETRY_ENABLED"),
         DLE_DATA_PLANE_LOCK_PATH=os.environ.get(
             "DLE_DATA_PLANE_LOCK_PATH",
-            str(Path(__file__).resolve().parent / "deploy" / "internal-data-plane.candidate-lock.json"),
+            str(
+                Path(__file__).resolve().parent
+                / "deploy"
+                / "internal-data-plane.candidate-lock.json"
+            ),
         ),
         DLE_RUNTIME_ROOT=os.environ.get("DLE_RUNTIME_ROOT"),
         DLE_CONFIGURE_LOGGING=not testing,
@@ -1615,7 +1753,9 @@ def _configure_application(
             RATELIMIT_ENABLED=False,
         )
 
-    if app.config.get("DLE_PRODUCTION_MODE") and app.config.get("DLE_INITIALIZE_SCHEMA"):
+    if app.config.get("DLE_PRODUCTION_MODE") and app.config.get(
+        "DLE_INITIALIZE_SCHEMA"
+    ):
         raise RuntimeError(
             "AUTO_CREATE_SCHEMA=true is not allowed in production. "
             "Apply versioned migrations before readiness."
@@ -1662,7 +1802,9 @@ def _configure_application(
 
     trust_proxy_headers = _env_bool("TRUST_PROXY_HEADERS")
     if app.config.get("DLE_DESKTOP_MODE") and trust_proxy_headers:
-        raise RuntimeError("Proxy-provided Host/protocol headers are disabled for the desktop listener")
+        raise RuntimeError(
+            "Proxy-provided Host/protocol headers are disabled for the desktop listener"
+        )
     if trust_proxy_headers:
         # Flask's documented middleware pattern. wsgi_app is declared as a
         # method, so it is replaced through setattr to keep it type-checked.
@@ -1726,10 +1868,14 @@ def _configure_caching_and_extensions(app: Flask) -> None:
     configure_sso(app)
 
     cors_origins = _parse_cors_origins(app.config.get("CORS_ORIGINS"))
-    if app.config.get("DLE_PRODUCTION_MODE") and not app.config.get("TESTING") and (
-        not cors_origins or "*" in cors_origins
+    if (
+        app.config.get("DLE_PRODUCTION_MODE")
+        and not app.config.get("TESTING")
+        and (not cors_origins or "*" in cors_origins)
     ):
-        raise RuntimeError("CORS_ORIGINS must be explicitly configured in production (wildcard is disallowed)")
+        raise RuntimeError(
+            "CORS_ORIGINS must be explicitly configured in production (wildcard is disallowed)"
+        )
     if not cors_origins:
         cors_origins = ["http://localhost:3000", "http://127.0.0.1:3000", "app://-"]
     cors.init_app(
@@ -1819,7 +1965,9 @@ def _configure_runtime_services(app: Flask, runtime: ApplicationRuntime) -> None
         from backend.storage.connection_manager import ConnectionManager
 
         identity = runtime.ownership.prepare(
-            initial_version=str(app.config.get("DLE_RETAINED_SOURCE_VERSION") or PRODUCT_VERSION),
+            initial_version=str(
+                app.config.get("DLE_RETAINED_SOURCE_VERSION") or PRODUCT_VERSION
+            ),
         )
         manager = PodmanDataPlaneManager(
             runtime_root=runtime.runtime_root,
@@ -1854,7 +2002,9 @@ def _configure_runtime_services(app: Flask, runtime: ApplicationRuntime) -> None
         # This retained compatibility task app is configured only after the
         # supervisor-owned credential and port contract exists.  It must never
         # inherit the legacy runtime .env Redis endpoint.
-        from backend.knowledge_algorithms.ka_master_controller import celery_app as ka_celery_app
+        from backend.knowledge_algorithms.ka_master_controller import (
+            celery_app as ka_celery_app,
+        )
 
         ka_celery_app.conf.broker_url = settings["redis_url"]
         ka_celery_app.conf.result_backend = settings["redis_url"]
@@ -1863,6 +2013,7 @@ def _configure_runtime_services(app: Flask, runtime: ApplicationRuntime) -> None
         start_timeout = float(app.config.get("DLE_SERVICE_START_TIMEOUT_SECONDS", 30.0))
         stop_timeout = float(app.config.get("DLE_SERVICE_STOP_TIMEOUT_SECONDS", 15.0))
         for service in APP_SERVICE_KEYS:
+
             def supervised_podman_start(manager=manager, service=service):
                 if manager.start_service(service):
                     return True
@@ -1925,6 +2076,7 @@ def _configure_runtime_services(app: Flask, runtime: ApplicationRuntime) -> None
         "neo4j": db_manager.start_neo4j,
     }
     for service, start_callback in start_callbacks.items():
+
         def supervised_start(service=service, start_callback=start_callback):
             success = start_callback()
             if success:
@@ -2047,7 +2199,9 @@ def _register_runtime_callbacks(app: Flask, runtime: ApplicationRuntime) -> None
                 app.config.get("DLE_DATA_PLANE_DRIVER") == "podman"
                 and installed_version in SUPPORTED_UPGRADE_SOURCES
             ):
-                app.extensions["dle_pending_installation_version_upgrade"] = target_version
+                app.extensions["dle_pending_installation_version_upgrade"] = (
+                    target_version
+                )
             else:
                 raise RuntimeError("installation_version_mismatch")
         _configure_owned_security_services(app, active_runtime)
@@ -2059,9 +2213,17 @@ def _register_runtime_callbacks(app: Flask, runtime: ApplicationRuntime) -> None
             if connector_journal.exists():
                 recover_connector_access(connector_journal)
         if app.config.get("DLE_CONFIGURE_LOGGING"):
-            app.config.setdefault("LOG_FILE", str(active_runtime.runtime_root / "logs" / "app.log"))
-            app.config.setdefault("SECURITY_LOG_FILE", str(active_runtime.runtime_root / "logs" / "security.log"))
-            app.config.setdefault("AUDIT_LOG_FILE", str(active_runtime.runtime_root / "logs" / "audit.log"))
+            app.config.setdefault(
+                "LOG_FILE", str(active_runtime.runtime_root / "logs" / "app.log")
+            )
+            app.config.setdefault(
+                "SECURITY_LOG_FILE",
+                str(active_runtime.runtime_root / "logs" / "security.log"),
+            )
+            app.config.setdefault(
+                "AUDIT_LOG_FILE",
+                str(active_runtime.runtime_root / "logs" / "audit.log"),
+            )
             configure_structured_logging(app)
 
     def supervisor_phase(active_runtime: ApplicationRuntime) -> None:
@@ -2071,11 +2233,16 @@ def _register_runtime_callbacks(app: Flask, runtime: ApplicationRuntime) -> None
             from backend.storage.runtime_settings import get_auto_start_databases
 
             if not get_auto_start_databases():
-                logger.info("Managed service auto-start is disabled by desktop settings")
+                logger.info(
+                    "Managed service auto-start is disabled by desktop settings"
+                )
                 return
         for service in app.config.get("DLE_MANAGED_DATA_SERVICES", APP_SERVICE_KEYS):
             result = active_runtime.supervisor.start(service)
-            if not result.success and service in active_runtime.supervisor.required_blockers():
+            if (
+                not result.success
+                and service in active_runtime.supervisor.required_blockers()
+            ):
                 raise RuntimeError(
                     f"required_service_start_failed:{service}:{result.safe_reason or 'start_failed'}"
                 )
@@ -2107,8 +2274,12 @@ def _register_runtime_callbacks(app: Flask, runtime: ApplicationRuntime) -> None
             else:
                 _runtime.supervisor.update_status(
                     "chroma",
-                    ServiceState.READY if store_results["chroma"] else ServiceState.FAILED,
-                    safe_reason=None if store_results["chroma"] else "store_initialization_failed",
+                    ServiceState.READY
+                    if store_results["chroma"]
+                    else ServiceState.FAILED,
+                    safe_reason=None
+                    if store_results["chroma"]
+                    else "store_initialization_failed",
                     observed_identity=f"datalogicengine:chroma:{_runtime.instance_id}",
                 )
             _initialize_uskd_memory_graph(app)
@@ -2119,8 +2290,12 @@ def _register_runtime_callbacks(app: Flask, runtime: ApplicationRuntime) -> None
             dsn=os.environ.get("SENTRY_DSN"),
             environment=str(app.config.get("DLE_ENVIRONMENT", "production")),
             release=PRODUCT_VERSION,
-            traces_sample_rate=float(os.environ.get("SENTRY_TRACES_SAMPLE_RATE", "0.1")),
-            profiles_sample_rate=float(os.environ.get("SENTRY_PROFILES_SAMPLE_RATE", "0.1")),
+            traces_sample_rate=float(
+                os.environ.get("SENTRY_TRACES_SAMPLE_RATE", "0.1")
+            ),
+            profiles_sample_rate=float(
+                os.environ.get("SENTRY_PROFILES_SAMPLE_RATE", "0.1")
+            ),
         )
         if app.config.get("DLE_START_BACKGROUND_WORKERS"):
             app.extensions["dle_audit_logger"].start_log_rotation()
@@ -2143,7 +2318,10 @@ def _register_runtime_callbacks(app: Flask, runtime: ApplicationRuntime) -> None
             materializer.start(_runtime)
 
     def readiness_phase(active_runtime: ApplicationRuntime) -> None:
-        if app.config.get("DLE_PRODUCTION_MODE") and active_runtime.supervisor.required_blockers():
+        if (
+            app.config.get("DLE_PRODUCTION_MODE")
+            and active_runtime.supervisor.required_blockers()
+        ):
             raise RuntimeError("required_services_not_ready")
 
     def shutdown_phase(_runtime: ApplicationRuntime) -> None:
@@ -2233,7 +2411,9 @@ def create_app(
     runtime = ApplicationRuntime(
         application,
         runtime_root=default_runtime_root(application),
-        required_services=_service_names(application.config.get("DLE_REQUIRED_SERVICES")),
+        required_services=_service_names(
+            application.config.get("DLE_REQUIRED_SERVICES")
+        ),
     )
     application.extensions["dle_runtime"] = runtime
     retained_data = discover_retained_data(runtime.runtime_root)
@@ -2241,14 +2421,20 @@ def create_app(
     application.config["DLE_RETAINED_DATA_REQUIRES_ADOPTION"] = bool(
         retained_data["requires_adoption"]
     )
-    application.config["DLE_RETAINED_SOURCE_VERSION"] = retained_data.get("source_version")
+    application.config["DLE_RETAINED_SOURCE_VERSION"] = retained_data.get(
+        "source_version"
+    )
     _configure_runtime_services(application, runtime)
     _configure_caching_and_extensions(application)
     application.register_blueprint(core_bp)
     _register_application_routes(application)
     _register_runtime_callbacks(application, runtime)
 
-    should_start = application.config.get("DLE_START_RUNTIME") if start_runtime is None else start_runtime
+    should_start = (
+        application.config.get("DLE_START_RUNTIME")
+        if start_runtime is None
+        else start_runtime
+    )
     if should_start:
         runtime.start()
     return application
@@ -2278,7 +2464,9 @@ def _get_default_app() -> Flask:
                     "testing" if testing else None,
                     {
                         "DLE_INITIALIZE_SCHEMA": False,
-                        "DLE_INITIALIZE_STORES": False if testing else not _env_bool("DLE_SKIP_STORE_INIT"),
+                        "DLE_INITIALIZE_STORES": False
+                        if testing
+                        else not _env_bool("DLE_SKIP_STORE_INIT"),
                         "DLE_START_BACKGROUND_WORKERS": False if testing else True,
                     },
                     start_runtime=True,
@@ -2292,15 +2480,20 @@ app = cast(Flask, LocalProxy(_get_default_app))
 celery = LocalProxy(lambda: _get_default_app().extensions["dle_celery"])
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     from backend.security.listener_policy import resolve_loopback_listener_host
 
     application = create_app(start_runtime=True)
     is_prod = bool(application.config.get("DLE_PRODUCTION_MODE"))
-    debug_mode = False if is_prod else (
-        application.config.get("DLE_ENVIRONMENT") == "development" or _env_bool("FLASK_DEBUG")
+    debug_mode = (
+        False
+        if is_prod
+        else (
+            application.config.get("DLE_ENVIRONMENT") == "development"
+            or _env_bool("FLASK_DEBUG")
+        )
     )
-    run_host = resolve_loopback_listener_host(os.environ.get('FLASK_RUN_HOST'))
+    run_host = resolve_loopback_listener_host(os.environ.get("FLASK_RUN_HOST"))
     application.run(
         host=run_host,
         port=int(application.config.get("PORT", DEFAULT_PORT)),
