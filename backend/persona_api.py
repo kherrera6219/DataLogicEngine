@@ -22,14 +22,14 @@ persona_api = Blueprint('persona_api', __name__)
 def _run_governed(query: str, context: dict, mode: str):
     """Adapt legacy persona endpoints to the canonical governed contract."""
 
-    from backend.governed_execution.contracts import GovernedRequest
+    from backend.governed_execution.contracts import GovernedMode, GovernedRequest
     from backend.llm_gateway.gateway import LLMGateway
     from extensions import db
 
     user_id = current_user.id if current_user and current_user.is_authenticated else None
     governed = GovernedRequest(
         messages=[{"role": "user", "content": query}],
-        mode=mode,
+        mode=GovernedMode.normalize(mode),
         source="persona_compatibility_api",
         principal_kind="desktop",
         principal_id=str(user_id) if user_id is not None else None,

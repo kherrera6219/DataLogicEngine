@@ -248,7 +248,8 @@ class _NativeProcess:
             owned_pipes.append(self.stderr)
             handles.remove(stderr_read)
             self.pid = int(info.pid)
-            self._handle = subprocess.Handle(info.process)
+            # subprocess.Handle exists only on Windows and typeshed omits it.
+            self._handle = getattr(subprocess, "Handle")(info.process)
             self._thread = int(info.thread)
             self.returncode: int | None = None
             process_info = None

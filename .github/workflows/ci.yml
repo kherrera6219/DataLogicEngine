@@ -21,6 +21,21 @@ jobs:
     - name: Run Ruff
       run: ruff check .
 
+  # Ratchet gate: no file may gain mypy errors (config/mypy-baseline.json).
+  typecheck:
+    name: Python Type Check (mypy ratchet)
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+    - name: Set up Python
+      uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+      with:
+        python-version: '3.11'
+    - name: Install locked runtime and type-check dependencies
+      run: pip install --require-hashes -r requirements.lock -r requirements-typecheck.lock
+    - name: Run mypy baseline gate
+      run: python scripts/dev/check_mypy_baseline.py
+
   # Windows is the shipping platform. Keep this isolated from packaging: the
   # additional Chroma dependency is approved for synthetic tests only.
   windows-backend-test:

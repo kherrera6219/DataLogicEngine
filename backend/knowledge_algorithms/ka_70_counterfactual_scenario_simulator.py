@@ -77,7 +77,7 @@ class KA070CounterfactualScenarioSimulator(KnowledgeAlgorithm):
         new_value = change.get("new_value", change.get("value"))
         visited = {node_id}
         frontier = [(node_id, 1.0)]
-        impacts = []
+        impacts: list[dict[str, Any]] = []
         for level in range(1, depth + 1):
             next_frontier = []
             for node, strength in frontier:

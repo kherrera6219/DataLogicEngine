@@ -48,7 +48,7 @@ class HighAssuranceDetector:
     }
 
     @classmethod
-    def detect(cls, query: str, context: Dict[str, Any] = None) -> Dict[str, bool]:
+    def detect(cls, query: str, context: Optional[Dict[str, Any]] = None) -> Dict[str, bool]:
         """Detect high-assurance signals in query and context."""
         query_lower = query.lower()
         context = context or {}
@@ -84,12 +84,12 @@ class SubsystemDetector:
     def detect_subsystems(
         cls,
         query: str,
-        context: Dict[str, Any] = None,
+        context: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, List[SubsystemProfile]]:
         """Detect subsystems in query and return matching profiles by pod type."""
         query_lower = query.lower()
 
-        detected = {
+        detected: dict[str, Any] = {
             "knowledge": [],
             "sector": [],
             "regulatory": [],
@@ -140,7 +140,7 @@ class PersonaSufficiencyTool:
         "compliance_max": 3,
     }
 
-    def __init__(self, config: Dict[str, Any] = None):
+    def __init__(self, config: Optional[Dict[str, Any]] = None):
         """Initialize the sufficiency tool."""
         self.config = config or {}
         self.thresholds = deepcopy(self.THRESHOLDS)
@@ -291,7 +291,7 @@ class PersonaSufficiencyTool:
         if not persona_results:
             return 0.0
 
-        conflicts = 0
+        conflicts: float = 0
         total_pairs = 0
         persona_types = list(persona_results.keys())
 
@@ -378,7 +378,7 @@ class PersonaSufficiencyTool:
         return plan
 
 
-def create_sufficiency_tool(config: Dict[str, Any] = None) -> PersonaSufficiencyTool:
+def create_sufficiency_tool(config: Optional[Dict[str, Any]] = None) -> PersonaSufficiencyTool:
     """Create and configure a PersonaSufficiencyTool instance."""
     return PersonaSufficiencyTool(config)
 

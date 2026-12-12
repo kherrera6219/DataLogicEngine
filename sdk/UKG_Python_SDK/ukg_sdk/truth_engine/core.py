@@ -90,9 +90,9 @@ class TruthEngine:
                 "meta": {"source": "python_sdk_truth_engine", **(context or {})},
             },
         )
-        data = body.get("data") if isinstance(body.get("data"), dict) else body
+        data = _raw_value if isinstance(_raw_value := body.get("data"), dict) else body
         status = str(data.get("status") or "unavailable")
-        failure = data.get("failure") if isinstance(data.get("failure"), dict) else None
+        failure = _raw_value if isinstance(_raw_value := data.get("failure"), dict) else None
         return TruthResult(
             ok=status == "completed" and failure is None,
             verdict=status,

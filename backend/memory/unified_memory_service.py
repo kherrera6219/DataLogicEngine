@@ -83,7 +83,7 @@ class UnifiedMemoryService:
             importance=float(payload.get("importance", 1.0)),
             access_count=int(payload.get("access_count", 0)),
             last_accessed=UnifiedMemoryService._parse_datetime(payload.get("last_accessed")),
-            metadata=payload.get("metadata") if isinstance(payload.get("metadata"), dict) else {},
+            metadata=_raw_value if isinstance(_raw_value := payload.get("metadata"), dict) else {},
         )
 
     @staticmethod
@@ -93,7 +93,7 @@ class UnifiedMemoryService:
             target_id=str(payload.get("target_id") or ""),
             edge_type=str(payload.get("edge_type") or "related"),
             weight=float(payload.get("weight", 1.0)),
-            metadata=payload.get("metadata") if isinstance(payload.get("metadata"), dict) else {},
+            metadata=_raw_value if isinstance(_raw_value := payload.get("metadata"), dict) else {},
         )
 
     def export_graph(self) -> dict[str, Any]:
@@ -392,7 +392,7 @@ class UnifiedMemoryService:
 
     def review(self, *, include_working: bool = False) -> list[dict[str, Any]]:
         """Return bounded memory records for owner review without embeddings."""
-        records = []
+        records: list[dict[str, Any]] = []
         for vertex in sorted(
             self.graph.vertices.values(), key=lambda item: item.timestamp, reverse=True
         ):
@@ -437,9 +437,8 @@ class UnifiedMemoryService:
             recorded_sources = {
                 str(value)
                 for key in ("source_ids", "evidence_source_ids")
-                for value in (
-                    metadata.get(key) if isinstance(metadata.get(key), list) else []
-                )
+                for raw in (metadata.get(key),)
+                for value in (raw if isinstance(raw, list) else [])
             }
             recorded_document = str(metadata.get("document_uid") or "")
             if (

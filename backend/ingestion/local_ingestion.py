@@ -18,6 +18,7 @@ from typing import Any, Callable, Iterable
 from uuid import UUID, uuid4
 
 from flask import current_app, has_app_context
+from backend.utils.flask_app import current_flask_app
 
 from backend.ingestion.acquisition import SecureAcquisitionSession
 from extensions import db
@@ -45,13 +46,16 @@ def _bounded_binary_document_worker(
     try:
         file_path = Path(path)
         if mime_type == "application/pdf":
+            pdf_reader_cls: Any
             try:
                 from pypdf import PdfReader
-            except ImportError:
-                import PyPDF2  # type: ignore
 
-                PdfReader = PyPDF2.PdfReader
-            reader = PdfReader(str(file_path))
+                pdf_reader_cls = PdfReader
+            except ImportError:
+                import PyPDF2
+
+                pdf_reader_cls = PyPDF2.PdfReader
+            reader = pdf_reader_cls(str(file_path))
             if reader.is_encrypted:
                 output.put(("error", "encrypted_document_not_allowed"))
                 return
@@ -1527,7 +1531,7 @@ class LocalKnowledgeIngestionService:
         ingestion_id = str(uuid4())
         source = Path(os.path.abspath(Path(source_path).expanduser()))
         app = flask_app or (
-            current_app._get_current_object() if has_app_context() else None
+            current_flask_app() if has_app_context() else None
         )
         if app is None:
             raise RuntimeError("ingestion_application_context_required")

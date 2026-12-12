@@ -92,7 +92,7 @@ def validate_outbound_url(
         raise SSRFProtectionError(f"Unable to resolve outbound hostname '{hostname}'.") from exc
 
     for record in addr_info:
-        ip_str = record[4][0]
+        ip_str = str(record[4][0])
         ip_obj = ipaddress.ip_address(ip_str)
         if _is_disallowed_ip(ip_obj, allow_private_hosts=allow_private_hosts):
             raise SSRFProtectionError(f"Outbound hostname '{hostname}' resolved to disallowed address '{ip_str}'.")

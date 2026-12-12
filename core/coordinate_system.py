@@ -492,7 +492,7 @@ class CoordinateResolver:
         Returns:
             Dictionary with resolved context for all specified axes
         """
-        result = {
+        result: dict[str, Any] = {
             'node_id': coord.node_id,
             'coordinate_string': coord.to_coordinate_string(),
             'dimension_count': coord.get_dimension_count(),
@@ -666,10 +666,10 @@ class CrosswalkTraversal:
     - Spiderweb (Axis 7): Many-to-many cross-domain connections
     """
     
-    def __init__(self, resolver: CoordinateResolver = None):
+    def __init__(self, resolver: Optional[CoordinateResolver] = None):
         """Initialize the traversal system."""
         self.resolver = resolver or CoordinateResolver()
-        self.traversal_log = []
+        self.traversal_log: list[Any] = []
     
     def traverse_honeycomb(self, coord: UnifiedCoordinate, 
                            depth: int = 1) -> List[UnifiedCoordinate]:
@@ -790,7 +790,7 @@ class CrosswalkTraversal:
         return connected
     
     def dynamic_traverse(self, coord: UnifiedCoordinate, 
-                        query_context: Dict[str, Any] = None) -> List[UnifiedCoordinate]:
+                        query_context: Optional[Dict[str, Any]] = None) -> List[UnifiedCoordinate]:
         """
         Perform dynamic multi-axis traversal based on query context.
         
@@ -837,7 +837,7 @@ class CrosswalkTraversal:
                 cache_key_prefix="subgraph",
                 timeout=300,
             )
-            live_connections = []
+            live_connections: list[dict[str, Any]] = []
             for row in rows:
                 props = row.get("props") or {}
                 live_connections.append({
@@ -951,6 +951,7 @@ class UnifiedCoordinateSystem:
         }
         
         for key, value in axis_values.items():
+            axis_num: int | None
             if isinstance(key, int):
                 axis_num = key
             elif key.startswith('axis'):
@@ -997,7 +998,7 @@ class UnifiedCoordinateSystem:
         return self.resolver.resolve_full_coordinate(coord)
     
     def traverse(self, coord: UnifiedCoordinate, 
-                query_context: Dict[str, Any] = None) -> List[UnifiedCoordinate]:
+                query_context: Optional[Dict[str, Any]] = None) -> List[UnifiedCoordinate]:
         """
         Traverse the knowledge graph from a starting coordinate.
         
@@ -1011,7 +1012,7 @@ class UnifiedCoordinateSystem:
         return self.traversal.dynamic_traverse(coord, query_context)
     
     def find_related(self, coord: UnifiedCoordinate, 
-                    axes_to_match: List[int] = None) -> List[UnifiedCoordinate]:
+                    axes_to_match: Optional[List[int]] = None) -> List[UnifiedCoordinate]:
         """
         Find coordinates related to the given coordinate.
         

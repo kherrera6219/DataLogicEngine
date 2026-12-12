@@ -61,8 +61,8 @@ class KA012PersonaSimulation(KnowledgeAlgorithm):
             configured = persona_configs.get(persona, {})
             profile = input_data.dsqp_profiles.get(persona, {})
             validation = (
-                profile.get("validation")
-                if isinstance(profile.get("validation"), dict)
+                _raw_value
+                if isinstance(_raw_value := profile.get("validation"), dict)
                 else {}
             )
             focus = (

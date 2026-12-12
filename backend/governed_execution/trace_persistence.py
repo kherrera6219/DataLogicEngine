@@ -57,7 +57,7 @@ def _int(value: Any) -> int:
 
 
 def _prune(
-    model: Any, run_id: uuid.UUID, primary_key: str, active: set[uuid.UUID]
+    model: Any, run_id: uuid.UUID, primary_key: str, active: set[uuid.UUID] | set[str]
 ) -> None:
     for record in model.query.filter_by(run_id=run_id).all():
         if getattr(record, primary_key) not in active:
@@ -274,32 +274,32 @@ def persist_governed_trace(
             )
             active_stages.add(stage_id)
             stage_by_name[name] = stage_id
-            record = db.session.get(TraceStage, stage_id)
-            if record is None:
-                record = TraceStage(stage_id=stage_id, run_id=run.run_id, name=name)
-                db.session.add(record)
+            stage_record = db.session.get(TraceStage, stage_id)
+            if stage_record is None:
+                stage_record = TraceStage(stage_id=stage_id, run_id=run.run_id, name=name)
+                db.session.add(stage_record)
             started = gateway._parse_trace_datetime(item.get("start_time"))
             completed = gateway._parse_trace_datetime(item.get("end_time"))
             duration = item.get("duration_ms")
             if duration is None and started and completed:
                 duration = max(0, int((completed - started).total_seconds() * 1000))
-            record.run_id = run.run_id
-            record.name = name
-            record.stage_type = str(item.get("stage_type") or "stage")
-            record.layer_index = index + 1
-            record.step_index = index + 1
-            record.status = gateway._normalize_trace_status(item.get("status"))
-            record.start_time = started
-            record.end_time = completed
-            record.duration_ms = _int(duration) if duration is not None else None
-            record.inputs = _mapping(item.get("input"))
-            record.outputs = _mapping(item.get("output"))
-            record.decisions = (
+            stage_record.run_id = run.run_id
+            stage_record.name = name
+            stage_record.stage_type = str(item.get("stage_type") or "stage")
+            stage_record.layer_index = index + 1
+            stage_record.step_index = index + 1
+            stage_record.status = gateway._normalize_trace_status(item.get("status"))
+            stage_record.start_time = started
+            stage_record.end_time = completed
+            stage_record.duration_ms = _int(duration) if duration is not None else None
+            stage_record.inputs = _mapping(item.get("input"))
+            stage_record.outputs = _mapping(item.get("output"))
+            stage_record.decisions = (
                 [{"error_code": item.get("error_code")}]
                 if item.get("error_code")
                 else []
             )
-            record.metrics = _mapping(item.get("metrics"))
+            stage_record.metrics = _mapping(item.get("metrics"))
 
         retrieval_stage = stage_by_name.get(
             "layer_2_retrieve_context",
@@ -329,51 +329,51 @@ def persist_governed_trace(
             )
             active_evidence.add(evidence_id)
             evidence_id_map[external_evidence_id or source_id] = evidence_id
-            record = db.session.get(TraceEvidence, evidence_id)
-            if record is None:
-                record = TraceEvidence(evidence_id=evidence_id, run_id=run.run_id)
-                db.session.add(record)
+            evidence_record = db.session.get(TraceEvidence, evidence_id)
+            if evidence_record is None:
+                evidence_record = TraceEvidence(evidence_id=evidence_id, run_id=run.run_id)
+                db.session.add(evidence_record)
             item_metadata = _mapping(item.get("metadata"))
             source = _mapping(item.get("source"))
-            record.run_id = run.run_id
-            record.source_type = str(item.get("source_type") or "unknown")
-            record.source_id = source_id
-            record.source_title = item.get("title")
-            record.authority = str(item_metadata.get("authority", "medium"))
-            record.origin = source.get("origin")
-            record.author_publisher = source.get("author_publisher")
-            record.captured_at = gateway._parse_trace_datetime(
+            evidence_record.run_id = run.run_id
+            evidence_record.source_type = str(item.get("source_type") or "unknown")
+            evidence_record.source_id = source_id
+            evidence_record.source_title = item.get("title")
+            evidence_record.authority = str(item_metadata.get("authority", "medium"))
+            evidence_record.origin = source.get("origin")
+            evidence_record.author_publisher = source.get("author_publisher")
+            evidence_record.captured_at = gateway._parse_trace_datetime(
                 source.get("captured_at")
             )
-            record.effective_at = gateway._parse_trace_datetime(
+            evidence_record.effective_at = gateway._parse_trace_datetime(
                 source.get("effective_at")
             )
-            record.retrieved_at = gateway._parse_trace_datetime(
+            evidence_record.retrieved_at = gateway._parse_trace_datetime(
                 item.get("retrieved_at")
             )
-            record.permissions = _mapping(source.get("permissions"))
-            record.transformation_chain = _objects(source.get("transformation_chain"))
-            record.embedding_revision = source.get("embedding_revision")
-            record.locator = _mapping(item.get("locator"))
-            record.snippet = str(item.get("text") or "")
-            record.content_hash = str(item.get("content_hash") or "")
-            record.retrieval_method = str(
+            evidence_record.permissions = _mapping(source.get("permissions"))
+            evidence_record.transformation_chain = _objects(source.get("transformation_chain"))
+            evidence_record.embedding_revision = source.get("embedding_revision")
+            evidence_record.locator = _mapping(item.get("locator"))
+            evidence_record.snippet = str(item.get("text") or "")
+            evidence_record.content_hash = str(item.get("content_hash") or "")
+            evidence_record.retrieval_method = str(
                 item_metadata.get("retrieval_method")
                 or item.get("source_type")
                 or "unknown"
             )
-            record.relevance_score = _float_or_none(item.get("score"))
-            record.quality_score = _float_or_none(item.get("quality_score"))
-            record.freshness_score = _float_or_none(item.get("freshness_score"))
-            record.provenance_completeness = _float_or_none(
+            evidence_record.relevance_score = _float_or_none(item.get("score"))
+            evidence_record.quality_score = _float_or_none(item.get("quality_score"))
+            evidence_record.freshness_score = _float_or_none(item.get("freshness_score"))
+            evidence_record.provenance_completeness = _float_or_none(
                 item.get("provenance_completeness")
             )
-            record.used_by_claims = claim_refs.get(
+            evidence_record.used_by_claims = claim_refs.get(
                 external_evidence_id or source_id, []
             )
-            record.used_by_personas = []
-            record.used_by_stages = [str(retrieval_stage)] if retrieval_stage else []
-            evidence_hashes.append(record.content_hash or "")
+            evidence_record.used_by_personas = []
+            evidence_record.used_by_stages = [str(retrieval_stage)] if retrieval_stage else []
+            evidence_hashes.append(evidence_record.content_hash or "")
         run.evidence_pack_hash = (
             hashlib.sha256(
                 "|".join(sorted(evidence_hashes)).encode("utf-8")
@@ -392,46 +392,46 @@ def persist_governed_trace(
             )
             active_claims.add(claim_id)
             claim_id_map[external_id] = claim_id
-            record = db.session.get(TraceClaim, claim_id)
-            if record is None:
-                record = TraceClaim(claim_id=claim_id, run_id=run.run_id, text="")
-                db.session.add(record)
+            claim_record = db.session.get(TraceClaim, claim_id)
+            if claim_record is None:
+                claim_record = TraceClaim(claim_id=claim_id, run_id=run.run_id, text="")
+                db.session.add(claim_record)
             text = str(item.get("text") or "")
             explicit_start = item.get("answer_span_start")
             explicit_end = item.get("answer_span_end")
             start = answer.find(text) if text else -1
-            record.run_id = run.run_id
-            record.text = text
-            record.answer_span_start = (
+            claim_record.run_id = run.run_id
+            claim_record.text = text
+            claim_record.answer_span_start = (
                 _int(explicit_start)
                 if explicit_start is not None
                 else (start if start >= 0 else None)
             )
-            record.answer_span_end = (
+            claim_record.answer_span_end = (
                 _int(explicit_end)
                 if explicit_end is not None
                 else (start + len(text) if start >= 0 else None)
             )
-            record.status = str(item.get("status") or "unsupported")
-            record.confidence = _float_or_none(item.get("confidence"))
-            record.claim_type = str(item.get("claim_type") or "factual")
-            record.evidence_ids = [
+            claim_record.status = str(item.get("status") or "unsupported")
+            claim_record.confidence = _float_or_none(item.get("confidence"))
+            claim_record.claim_type = str(item.get("claim_type") or "factual")
+            claim_record.evidence_ids = [
                 str(evidence_id_map[str(value)])
                 for value in item.get("evidence_ids") or []
                 if str(value) in evidence_id_map
             ]
-            record.stage_ids = [str(validation_stage)] if validation_stage else []
-            record.citation_ids = [
+            claim_record.stage_ids = [str(validation_stage)] if validation_stage else []
+            claim_record.citation_ids = [
                 str(value) for value in item.get("citation_ids") or []
             ]
         existing_claim_ids = {
             item.claim_id
             for item in TraceClaim.query.filter_by(run_id=run.run_id).all()
         }
-        for record in TraceCitation.query.filter_by(run_id=run.run_id).all():
-            db.session.delete(record)
-        for record in TraceValidator.query.filter_by(run_id=run.run_id).all():
-            db.session.delete(record)
+        for claim_record in TraceCitation.query.filter_by(run_id=run.run_id).all():
+            db.session.delete(claim_record)
+        for claim_record in TraceValidator.query.filter_by(run_id=run.run_id).all():
+            db.session.delete(claim_record)
         for link in ClaimEvidenceLink.query.filter(
             ClaimEvidenceLink.claim_id.in_(existing_claim_ids or {uuid.UUID(int=0)})
         ).all():
@@ -465,17 +465,17 @@ def persist_governed_trace(
                 continue
             citation_id = f"{run.run_id}:{external_id}"
             active_citations.add(citation_id)
-            record = db.session.get(TraceCitation, citation_id)
-            if record is None:
-                record = TraceCitation(citation_id=citation_id, run_id=run.run_id)
-                db.session.add(record)
-            record.run_id = run.run_id
-            record.claim_id = claim_id_map.get(str(item.get("claim_id") or ""))
-            record.evidence_id = evidence_id
-            record.source_id = str(item.get("source_id") or "")
-            record.label = str(item.get("label") or "")
-            record.answer_span_start = item.get("answer_span_start")
-            record.answer_span_end = item.get("answer_span_end")
+            citation_record = db.session.get(TraceCitation, citation_id)
+            if citation_record is None:
+                citation_record = TraceCitation(citation_id=citation_id, run_id=run.run_id)
+                db.session.add(citation_record)
+            citation_record.run_id = run.run_id
+            citation_record.claim_id = claim_id_map.get(str(item.get("claim_id") or ""))
+            citation_record.evidence_id = evidence_id
+            citation_record.source_id = str(item.get("source_id") or "")
+            citation_record.label = str(item.get("label") or "")
+            citation_record.answer_span_start = item.get("answer_span_start")
+            citation_record.answer_span_end = item.get("answer_span_end")
         _prune(TraceCitation, run.run_id, "citation_id", active_citations)
 
         active_validators: set[str] = set()
@@ -483,21 +483,21 @@ def persist_governed_trace(
             external_id = str(item.get("validator_id") or f"validator_{index}")
             validator_id = f"{run.run_id}:{external_id}"
             active_validators.add(validator_id)
-            record = db.session.get(TraceValidator, validator_id)
-            if record is None:
-                record = TraceValidator(validator_id=validator_id, run_id=run.run_id)
-                db.session.add(record)
-            record.run_id = run.run_id
-            record.claim_id = claim_id_map.get(str(item.get("claim_id") or ""))
-            record.validator_type = str(item.get("validator_type") or "unknown")
-            record.version = str(item.get("version") or "unknown")
-            record.status = str(item.get("status") or "not_measured")
-            record.inputs = _mapping(item.get("inputs"))
-            record.outputs = _mapping(item.get("outputs"))
-            record.missing_inputs = [
+            validator_record = db.session.get(TraceValidator, validator_id)
+            if validator_record is None:
+                validator_record = TraceValidator(validator_id=validator_id, run_id=run.run_id)
+                db.session.add(validator_record)
+            validator_record.run_id = run.run_id
+            validator_record.claim_id = claim_id_map.get(str(item.get("claim_id") or ""))
+            validator_record.validator_type = str(item.get("validator_type") or "unknown")
+            validator_record.version = str(item.get("version") or "unknown")
+            validator_record.status = str(item.get("status") or "not_measured")
+            validator_record.inputs = _mapping(item.get("inputs"))
+            validator_record.outputs = _mapping(item.get("outputs"))
+            validator_record.missing_inputs = [
                 str(value) for value in item.get("missing_inputs") or []
             ]
-            record.duration_ms = item.get("duration_ms")
+            validator_record.duration_ms = item.get("duration_ms")
         _prune(TraceValidator, run.run_id, "validator_id", active_validators)
 
         quality_rows: list[tuple[str, dict[str, Any]]] = []
@@ -510,26 +510,26 @@ def persist_governed_trace(
         for index, (decision_type, item) in enumerate(quality_rows):
             decision_id = _stable(run.run_id, "quality", f"{decision_type}:{index}")
             active_quality.add(decision_id)
-            record = db.session.get(TraceQualityDecision, decision_id)
-            if record is None:
-                record = TraceQualityDecision(
+            quality_record = db.session.get(TraceQualityDecision, decision_id)
+            if quality_record is None:
+                quality_record = TraceQualityDecision(
                     decision_id=decision_id, run_id=run.run_id
                 )
-                db.session.add(record)
-            record.run_id = run.run_id
-            record.decision_type = decision_type
-            record.version = str(
+                db.session.add(quality_record)
+            quality_record.run_id = run.run_id
+            quality_record.decision_type = decision_type
+            quality_record.version = str(
                 item.get("formula_version") or item.get("decision_version") or "unknown"
             )
-            record.status = str(
+            quality_record.status = str(
                 item.get("status") or item.get("action") or "not_measured"
             )
-            record.value = _float_or_none(item.get("value"))
-            record.components = _mapping(item.get("components")) or item
-            record.missing_inputs = item.get("missing_components") or []
-            record.rationale = item.get("explanation") or item.get("reason")
-            record.iteration = item.get("iteration")
-            record.terminal = item.get("terminal")
+            quality_record.value = _float_or_none(item.get("value"))
+            quality_record.components = _mapping(item.get("components")) or item
+            quality_record.missing_inputs = item.get("missing_components") or []
+            quality_record.rationale = item.get("explanation") or item.get("reason")
+            quality_record.iteration = item.get("iteration")
+            quality_record.terminal = item.get("terminal")
         _prune(TraceQualityDecision, run.run_id, "decision_id", active_quality)
         _prune(TraceEvidence, run.run_id, "evidence_id", active_evidence)
 
@@ -551,38 +551,38 @@ def persist_governed_trace(
                 continue
             persona_id = _stable(run.run_id, "dsqp", axis_number)
             active_personas.add(persona_id)
-            record = db.session.get(TracePersona, persona_id)
-            if record is None:
-                record = TracePersona(
+            persona_record = db.session.get(TracePersona, persona_id)
+            if persona_record is None:
+                persona_record = TracePersona(
                     persona_id=persona_id,
                     run_id=run.run_id,
                     persona_type=str(item.get("persona_type") or f"axis_{axis_number}"),
                 )
-                db.session.add(record)
+                db.session.add(persona_record)
             validation = _mapping(item.get("validation"))
             profile_metadata = _mapping(item.get("metadata"))
             persona_type = str(item.get("persona_type") or f"axis_{axis_number}")
             contribution = _mapping(contributions.get(persona_type))
-            record.run_id = run.run_id
-            record.persona_type = persona_type
-            record.persona_name = str(
+            persona_record.run_id = run.run_id
+            persona_record.persona_type = persona_type
+            persona_record.persona_name = str(
                 contribution.get("persona_name")
                 or item.get("name")
                 or f"Axis {axis_number} Persona"
             )
-            record.status = "completed" if validation.get("valid", True) else "failed"
-            record.evidence_ids = list(contribution.get("evidence_ids") or []) or [
+            persona_record.status = "completed" if validation.get("valid", True) else "failed"
+            persona_record.evidence_ids = list(contribution.get("evidence_ids") or []) or [
                 str(value.get("source_id")) for value in evidence
             ]
-            record.context_scope = str(profile_metadata.get("coordinate_path") or "")
-            record.draft_text = str(
+            persona_record.context_scope = str(profile_metadata.get("coordinate_path") or "")
+            persona_record.draft_text = str(
                 contribution.get("finding") or item.get("description") or ""
             )
-            record.confidence = None
-            record.objections = (
+            persona_record.confidence = None
+            persona_record.objections = (
                 contribution.get("objections") or validation.get("errors") or []
             )
-            record.consensus_impact = {
+            persona_record.consensus_impact = {
                 "construction_mode": profile_metadata.get("construction_mode"),
                 "axis_number": item.get("axis_number", axis_number),
                 "components": list(_mapping(item.get("components")).keys()),
@@ -611,28 +611,28 @@ def persist_governed_trace(
             ka_id = str(item.get("ka_id") or f"ka_{index}")
             invocation_id = _stable(run.run_id, "ka", f"{index}:{ka_id}")
             active_kas.add(invocation_id)
-            record = db.session.get(TraceKAInvocation, invocation_id)
-            if record is None:
-                record = TraceKAInvocation(
+            invocation_record = db.session.get(TraceKAInvocation, invocation_id)
+            if invocation_record is None:
+                invocation_record = TraceKAInvocation(
                     invocation_id=invocation_id,
                     run_id=run.run_id,
                     ka_id=ka_id,
                 )
-                db.session.add(record)
-            record.run_id = run.run_id
-            record.stage_id = truthcore_stage
-            record.ka_id = ka_id
-            record.ka_name = str(item.get("step") or ka_id)
-            record.ka_version = str(item.get("version") or "runtime")
-            record.status = gateway._normalize_trace_status(item.get("status"))
-            record.duration_ms = _int(item.get("duration_ms"))
-            record.inputs = _mapping(item.get("input"))
-            record.outputs = _mapping(item.get("output"))
-            record.routing = {
+                db.session.add(invocation_record)
+            invocation_record.run_id = run.run_id
+            invocation_record.stage_id = truthcore_stage
+            invocation_record.ka_id = ka_id
+            invocation_record.ka_name = str(item.get("step") or ka_id)
+            invocation_record.ka_version = str(item.get("version") or "runtime")
+            invocation_record.status = gateway._normalize_trace_status(item.get("status"))
+            invocation_record.duration_ms = _int(item.get("duration_ms"))
+            invocation_record.inputs = _mapping(item.get("input"))
+            invocation_record.outputs = _mapping(item.get("output"))
+            invocation_record.routing = {
                 "workflow_step": item.get("step"),
                 "mode": truthcore.get("mode"),
             }
-            record.side_effects = []
+            invocation_record.side_effects = []
         _prune(TraceKAInvocation, run.run_id, "invocation_id", active_kas)
 
         decisions = _objects(metadata.get("policy_decisions"))
@@ -641,24 +641,24 @@ def persist_governed_trace(
             policy_id = str(item.get("policy_id") or f"policy_{index}")
             decision_id = _stable(run.run_id, "policy", f"{index}:{policy_id}")
             active_decisions.add(decision_id)
-            record = db.session.get(TracePolicyDecision, decision_id)
-            if record is None:
-                record = TracePolicyDecision(
+            policy_record = db.session.get(TracePolicyDecision, decision_id)
+            if policy_record is None:
+                policy_record = TracePolicyDecision(
                     decision_id=decision_id,
                     run_id=run.run_id,
                     policy_id=policy_id,
                     decision="flag",
                 )
-                db.session.add(record)
-            record.run_id = run.run_id
-            record.stage_id = stage_by_name.get(str(item.get("stage") or ""))
-            record.policy_id = policy_id
-            record.policy_name = str(item.get("policy_name") or policy_id)
-            record.rule_id = item.get("rule_id")
-            record.decision = str(item.get("decision") or "flag")
-            record.rationale = item.get("rationale")
-            record.sensitivity_score = _float_or_none(item.get("sensitivity_score"))
-            record.modifications = (
+                db.session.add(policy_record)
+            policy_record.run_id = run.run_id
+            policy_record.stage_id = stage_by_name.get(str(item.get("stage") or ""))
+            policy_record.policy_id = policy_id
+            policy_record.policy_name = str(item.get("policy_name") or policy_id)
+            policy_record.rule_id = item.get("rule_id")
+            policy_record.decision = str(item.get("decision") or "flag")
+            policy_record.rationale = item.get("rationale")
+            policy_record.sensitivity_score = _float_or_none(item.get("sensitivity_score"))
+            policy_record.modifications = (
                 item.get("modifications")
                 if isinstance(item.get("modifications"), list)
                 else []

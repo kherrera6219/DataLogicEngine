@@ -28,8 +28,8 @@ class SFTBuilder:
 
         query = PrivacyRedactor.redact_text(str(trace_data.get("query") or ""))
         released_answer = PrivacyRedactor.redact_text(str(trace_data.get("released_answer") or ""))
-        stages = trace_data.get("stages") if isinstance(trace_data.get("stages"), list) else []
-        personas = trace_data.get("personas") if isinstance(trace_data.get("personas"), list) else []
+        stages = _raw_value if isinstance(_raw_value := trace_data.get("stages"), list) else []
+        personas = _raw_value if isinstance(_raw_value := trace_data.get("personas"), list) else []
 
         summary_lines = ["<process_summary>"]
         for stage in stages:
@@ -61,7 +61,7 @@ class SFTBuilder:
             "run_id": str(trace_data.get("run_id") or ""),
             "tier": trace_data.get("tier", 4),
             "confidence": float(trace_data.get("confidence", 0.98)),
-            "axis_vector": trace_data.get("axis_vector") if isinstance(trace_data.get("axis_vector"), dict) else {},
+            "axis_vector": _raw_value if isinstance(_raw_value := trace_data.get("axis_vector"), dict) else {},
         }
 
         return SFTRow(messages=messages, metadata=metadata)

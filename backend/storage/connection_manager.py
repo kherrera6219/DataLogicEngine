@@ -320,7 +320,10 @@ class ConnectionManager:
             ) as connection:
                 with connection.cursor() as cursor:
                     cursor.execute("SELECT current_database(), current_user")
-                    database, user = cursor.fetchone()
+                    row = cursor.fetchone()
+            if row is None:
+                raise RuntimeError("postgres identity query returned no row")
+            database, user = row
             return database == self.config.postgres.database and user == self.config.postgres.user
         except Exception as exc:
             logger.warning("PostgreSQL health check failed: %s", exc)

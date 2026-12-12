@@ -72,7 +72,7 @@ class KA1101ChaosInjectionGovernor(KnowledgeAlgorithm):
 
     def _run_logic(self, input_data: KA1101Input) -> dict[str, Any]:
         allowed = set(input_data.allowed_services)
-        decisions = []
+        decisions: list[dict[str, Any]] = []
         for item in sorted(input_data.proposals, key=lambda row: row.proposal_id):
             blockers = []
             if item.target_service not in allowed:

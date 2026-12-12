@@ -67,7 +67,7 @@ class SimulationResult:
         self.confidence_score: Optional[float] = None
         self.validation = {"status": "not_measured", "validators": []}
         self.budget: Dict[str, Any] = {}
-        self.metadata = {
+        self.metadata: Dict[str, Any] = {
             "contract_version": SIMULATION_CONTRACT_VERSION,
             "engine": SIMULATION_ENGINE_ID,
             "engine_version": SIMULATION_ENGINE_VERSION,
@@ -113,7 +113,7 @@ class MultiAgentSimulationEngine:
     def __init__(self, llm_gateway=None, max_concurrent_simulations: int = 100):
         self.logger = logging.getLogger(__name__)
         self.llm_gateway = llm_gateway
-        self.active_simulations = {}
+        self.active_simulations: dict[str, Any] = {}
         self.max_concurrent_simulations = max_concurrent_simulations
         self.simulation_count = 0
         self.logger.info(

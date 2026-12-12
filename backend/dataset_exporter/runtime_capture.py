@@ -163,7 +163,7 @@ def build_capture_row(trace: dict[str, Any]) -> dict[str, Any] | None:
         row["confidence"] = float(trace.get("confidence") or 0.0)
     except (TypeError, ValueError):
         return None
-    stages = trace.get("stages") if isinstance(trace.get("stages"), list) else []
+    stages = _raw_value if isinstance(_raw_value := trace.get("stages"), list) else []
     row["stages"] = [
         {
             "stage": str(item.get("stage") or item.get("name") or ""),

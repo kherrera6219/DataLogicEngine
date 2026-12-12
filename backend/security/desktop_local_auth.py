@@ -14,7 +14,7 @@ import secrets
 import time
 from pathlib import Path
 from threading import Lock
-from typing import MutableMapping, Tuple
+from typing import Any, MutableMapping, Tuple
 from urllib.parse import urlsplit
 
 
@@ -300,7 +300,7 @@ def verify_desktop_auth_challenge(
     Challenge is invalidated regardless of outcome to prevent replay attempts.
     """
     expected_nonce = str(session_obj.get(DESKTOP_NONCE_SESSION_KEY) or "")
-    expires_at_raw = session_obj.get(DESKTOP_NONCE_EXPIRES_SESSION_KEY)
+    expires_at_raw: Any = session_obj.get(DESKTOP_NONCE_EXPIRES_SESSION_KEY)
 
     session_obj.pop(DESKTOP_NONCE_SESSION_KEY, None)
     session_obj.pop(DESKTOP_NONCE_EXPIRES_SESSION_KEY, None)

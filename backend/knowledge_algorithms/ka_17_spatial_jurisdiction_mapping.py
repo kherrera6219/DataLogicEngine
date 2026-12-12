@@ -45,7 +45,7 @@ class KA017SpatialMapping(KnowledgeAlgorithm):
     def _run_logic(self, input_data: KA017Input) -> dict[str, Any]:
         location = input_data.location.strip().casefold()
         scope = input_data.entity_scope.strip().casefold()
-        matches = []
+        matches: list[dict[str, Any]] = []
         for candidate in input_data.candidates:
             aliases = {value.strip().casefold() for value in candidate.location_aliases}
             scopes = {value.strip().casefold() for value in candidate.entity_scopes}

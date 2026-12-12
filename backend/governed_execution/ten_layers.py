@@ -211,7 +211,7 @@ class GovernedTenLayerStages:
         )
 
     def l2(self, context: GovernedContext) -> LayerExecution:
-        evidence_ids = [item.evidence_id for item in context.evidence]
+        evidence_ids = [item.bind_to_trace(context.trace_id) for item in context.evidence]
         context.reasoning.evidence_ids = evidence_ids
         return LayerExecution(
             ok=True,
@@ -263,8 +263,8 @@ class GovernedTenLayerStages:
 
     async def l4(self, context: GovernedContext) -> LayerExecution:
         profiles = (
-            context.dsqp.get("profiles")
-            if isinstance(context.dsqp.get("profiles"), dict)
+            _raw_value
+            if isinstance(_raw_value := context.dsqp.get("profiles"), dict)
             else {}
         )
         context.reasoning.dsqp_profiles = dict(profiles)
@@ -970,10 +970,13 @@ class GovernedTenLayerStages:
         max_iterations: int,
         requires_evidence: bool,
     ) -> tuple[LayerExecution, ConvergenceDecision]:
+        confidence_measurement = context.confidence_measurement
+        if confidence_measurement is None:
+            raise RuntimeError("L9 convergence requires the L8 confidence measurement")
         convergence = decide_convergence(
             context.claims,
             context.validators,
-            context.confidence_measurement,
+            confidence_measurement,
             mode=context.request.mode,
             tier=tier,
             iteration=iteration,
@@ -1135,23 +1138,23 @@ class GovernedTenLayerStages:
         context.convergence_decisions.append(convergence)
         context.reasoning.convergence = convergence.to_dict()
         readiness_result = (
-            report.results.get("L9-KA-006").output
-            if report.results.get("L9-KA-006")
+            _found.output
+            if (_found := report.results.get("L9-KA-006"))
             else {}
         )
         persona_result = (
-            report.results.get("L9-KA-003").output
-            if report.results.get("L9-KA-003")
+            _found.output
+            if (_found := report.results.get("L9-KA-003"))
             else {}
         )
         drift_result = (
-            report.results.get("L9-KA-002").output
-            if report.results.get("L9-KA-002")
+            _found.output
+            if (_found := report.results.get("L9-KA-002"))
             else {}
         )
         trace_result = (
-            report.results.get("L9-KA-001").output
-            if report.results.get("L9-KA-001")
+            _found.output
+            if (_found := report.results.get("L9-KA-001"))
             else {}
         )
         ok = convergence.action != "block"
@@ -1244,7 +1247,7 @@ class GovernedTenLayerStages:
             plan = self.ka_selector.plan(request)
             report = await self.ka_executor.execute(plan, request)
         except Exception as exc:  # noqa: BLE001 - required L10 boundary
-            decision = {
+            decision: dict[str, Any] = {
                 "decision": "halt",
                 "final_action": final_action,
                 "reason": "required_l10_plan_failed",
@@ -1262,13 +1265,13 @@ class GovernedTenLayerStages:
         executed_ids = self._executed_ids(report)
         ka_results = self._committed_results(report, executed_ids)
         containment = (
-            report.results.get("L10-KA-005").output
-            if report.results.get("L10-KA-005")
+            _found.output
+            if (_found := report.results.get("L10-KA-005"))
             else {}
         )
         redaction = (
-            report.results.get("L10-KA-003").output
-            if report.results.get("L10-KA-003")
+            _found.output
+            if (_found := report.results.get("L10-KA-003"))
             else {}
         )
         complete = report.status is KAPlanExecutionStatus.SUCCEEDED and set(
@@ -1523,12 +1526,12 @@ class GovernedTenLayerStages:
     def _persona_measurements(
         context: GovernedContext,
     ) -> list[dict[str, Any]]:
-        measurements = []
+        measurements: list[dict[str, Any]] = []
         synthesis = context.dsqp.get("persona_synthesis")
         weighting = (
-            synthesis.get("weighting")
+            _raw_value
             if isinstance(synthesis, dict)
-            and isinstance(synthesis.get("weighting"), dict)
+            and isinstance(_raw_value := synthesis.get("weighting"), dict)
             else {}
         )
         weighted_results = weighting.get("weighted_results") or []
@@ -1551,8 +1554,8 @@ class GovernedTenLayerStages:
             if not isinstance(profile, dict):
                 continue
             validation = (
-                profile.get("validation")
-                if isinstance(profile.get("validation"), dict)
+                _raw_value
+                if isinstance(_raw_value := profile.get("validation"), dict)
                 else {}
             )
             score = validation.get("coverage_score")

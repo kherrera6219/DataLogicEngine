@@ -3,7 +3,7 @@
 import json
 import math
 from datetime import UTC, datetime
-from typing import Any, Dict, List, Tuple
+from typing import Optional, Any, Dict, List, Tuple
 
 import numpy as np
 
@@ -13,7 +13,7 @@ from core.persona.quad.mathematical_framework.memory_graph import KnowledgePoint
 class DynamicWeightFunctions:
     """Implements dynamic weight functions for persona weighting."""
 
-    def __init__(self, config: Dict[str, Any] = None):
+    def __init__(self, config: Optional[Dict[str, Any]] = None):
         self.config = config or {}
         self.learning_rate = self.config.get("learning_rate", 0.01)
         self.decay_rate = self.config.get("decay_rate", 0.1)
@@ -23,7 +23,7 @@ class DynamicWeightFunctions:
             "regulatory": 1.0,
             "compliance": 1.0,
         }
-        self.weight_history = []
+        self.weight_history: list[Any] = []
 
     def alpha(self, t: float, component_idx: int = 0) -> float:
         """Time-dependent weight for Knowledge Expert."""
@@ -62,7 +62,7 @@ class DynamicWeightFunctions:
         base = self.base_weights["compliance"]
         return base * compliance_criticality * audit_proximity
 
-    def compute_all_weights(self, context: Dict[str, Any], t: float = None) -> Dict[str, float]:
+    def compute_all_weights(self, context: Dict[str, Any], t: Optional[float] = None) -> Dict[str, float]:
         """Compute all persona weights given context and time."""
         if t is None:
             t = 0.5
@@ -106,7 +106,7 @@ class KnowledgeSpaceMapper:
         self.knowledge_points: List[Tuple[KnowledgePoint, Dict[str, Any]]] = []
         self.pillar_embeddings: Dict[str, np.ndarray] = {}
 
-    def add_knowledge_point(self, point: KnowledgePoint, metadata: Dict[str, Any] = None):
+    def add_knowledge_point(self, point: KnowledgePoint, metadata: Optional[Dict[str, Any]] = None):
         """Add a knowledge point to the space."""
         self.knowledge_points.append((point, metadata or {}))
 
@@ -114,8 +114,8 @@ class KnowledgeSpaceMapper:
         self,
         query_vec: np.ndarray,
         point_vec: np.ndarray,
-        context: Dict[str, Any] = None,
-        t: float = None,
+        context: Optional[Dict[str, Any]] = None,
+        t: Optional[float] = None,
     ) -> float:
         """Compute similarity between query and knowledge point."""
         norm_q = np.linalg.norm(query_vec)
@@ -142,8 +142,8 @@ class KnowledgeSpaceMapper:
     def map_query(
         self,
         query_vec: np.ndarray,
-        context: Dict[str, Any] = None,
-        t: float = None,
+        context: Optional[Dict[str, Any]] = None,
+        t: Optional[float] = None,
     ) -> List[Tuple[KnowledgePoint, float, Dict[str, Any]]]:
         """Dynamic knowledge mapping function M(q,c,t)."""
         context = context or {}
@@ -162,9 +162,9 @@ class KnowledgeSpaceMapper:
     def pillar_selection(
         self,
         query_vec: np.ndarray,
-        context: Dict[str, Any] = None,
-        dimension_weights: np.ndarray = None,
-    ) -> Tuple[int, float]:
+        context: Optional[Dict[str, Any]] = None,
+        dimension_weights: Optional[np.ndarray] = None,
+    ) -> Tuple[Optional[int], float]:
         """Pillar Selection Function PS(q, c)."""
         if dimension_weights is None:
             dimension_weights = np.ones(13) / 13
@@ -172,7 +172,7 @@ class KnowledgeSpaceMapper:
         best_pillar = None
         best_score = -float("inf")
 
-        pillar_groups = {}
+        pillar_groups: dict[Any, Any] = {}
         for point, metadata in self.knowledge_points:
             pillar_id = int(point.pillar)
             if pillar_id not in pillar_groups:
@@ -197,7 +197,7 @@ class KnowledgeSpaceMapper:
         self,
         p1: KnowledgePoint,
         p2: KnowledgePoint,
-        omega_weights: np.ndarray = None,
+        omega_weights: Optional[np.ndarray] = None,
     ) -> float:
         """Cross-dimensional mapping CDM(p1, p2)."""
         if omega_weights is None:

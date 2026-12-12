@@ -1,7 +1,7 @@
 """Pod synthesis and cross-pod deconfliction."""
 
 import logging
-from typing import Any, Dict, List, Tuple
+from typing import Optional, Any, Dict, List, Tuple
 
 from core.persona.quad.pod_models import (
     CrossPodConflict,
@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 class PodSynthesizer:
     """Synthesizes outputs from multiple personas within a single pod."""
 
-    def __init__(self, config: Dict[str, Any] = None):
+    def __init__(self, config: Optional[Dict[str, Any]] = None):
         """Initialize the synthesizer."""
         self.config = config or {}
         self.synthesis_threshold = self.config.get("synthesis_threshold", 0.8)
@@ -84,7 +84,7 @@ class PodSynthesizer:
 class CrossPodDeconfliction:
     """Resolves conflicts between different pods."""
 
-    def __init__(self, config: Dict[str, Any] = None):
+    def __init__(self, config: Optional[Dict[str, Any]] = None):
         """Initialize deconfliction."""
         self.config = config or {}
         self.max_iterations = self.config.get("max_deconfliction_iterations", 3)

@@ -199,7 +199,7 @@ class KA1036ParetoOptimizationEngine(KnowledgeAlgorithm):
                 if other.option_id != option.option_id
             )
         ]
-        ranked = sorted(
+        ranked: list[dict[str, Any]] = sorted(
             (
                 {
                     "option_id": option.option_id,

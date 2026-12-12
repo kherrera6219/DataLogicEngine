@@ -4,6 +4,7 @@ UKG API Client - Sync and Async implementations.
 
 from __future__ import annotations
 
+import builtins
 import logging
 import time
 from typing import Any, Self, TypeVar
@@ -373,7 +374,7 @@ class SessionsClient:
         constraints: dict[str, Any] | None = None,
     ) -> ChatSession:
         """Update a session."""
-        body = {}
+        body: dict[str, Any] = {}
         if title is not None:
             body["title"] = title
         if mode is not None:
@@ -410,17 +411,17 @@ class RunsClient:
         data = self._client.get(f"/trace/runs/{run_id}")
         return Run(**data)
     
-    def stages(self, run_id: str) -> list[Stage]:
+    def stages(self, run_id: str) -> builtins.list[Stage]:
         """Get stages for a run."""
         data = self._client.get(f"/trace/runs/{run_id}/stages")
         return [Stage(**s) for s in data.get("stages", [])]
     
-    def evidence(self, run_id: str) -> list[Evidence]:
+    def evidence(self, run_id: str) -> builtins.list[Evidence]:
         """Get evidence for a run."""
         data = self._client.get(f"/trace/runs/{run_id}/evidence")
         return [Evidence(**e) for e in data.get("evidence", [])]
     
-    def claims(self, run_id: str) -> list[Claim]:
+    def claims(self, run_id: str) -> builtins.list[Claim]:
         """Get claims for a run."""
         data = self._client.get(f"/trace/runs/{run_id}/claims")
         return [Claim(**c) for c in data.get("claims", [])]
@@ -430,22 +431,22 @@ class RunsClient:
         data = self._client.get(f"/trace/runs/{run_id}/axes")
         return AxisVector(**data.get("axes", data))
     
-    def personas(self, run_id: str) -> list[Persona]:
+    def personas(self, run_id: str) -> builtins.list[Persona]:
         """Get personas for a run."""
         data = self._client.get(f"/trace/runs/{run_id}/personas")
         return [Persona(**p) for p in data.get("personas", [])]
     
-    def kas(self, run_id: str) -> list[KAInvocation]:
+    def kas(self, run_id: str) -> builtins.list[KAInvocation]:
         """Get KA invocations for a run."""
         data = self._client.get(f"/trace/runs/{run_id}/kas")
         return [KAInvocation(**k) for k in data.get("kas", [])]
     
-    def policy(self, run_id: str) -> list[PolicyDecision]:
+    def policy(self, run_id: str) -> builtins.list[PolicyDecision]:
         """Get policy decisions for a run."""
         data = self._client.get(f"/trace/runs/{run_id}/policy")
         return [PolicyDecision(**p) for p in data.get("policy_decisions", [])]
     
-    def memory(self, run_id: str) -> list[MemoryEvent]:
+    def memory(self, run_id: str) -> builtins.list[MemoryEvent]:
         """Get memory events for a run."""
         data = self._client.get(f"/trace/runs/{run_id}/memory")
         return [MemoryEvent(**m) for m in data.get("memory_events", [])]
@@ -455,7 +456,7 @@ class RunsClient:
         data = self._client.get(f"/trace/runs/{run_id}/metrics")
         return data.get("metrics", {})
     
-    def spans(self, run_id: str) -> list[TraceSpan]:
+    def spans(self, run_id: str) -> builtins.list[TraceSpan]:
         """Get trace spans for a run."""
         data = self._client.get(f"/trace/runs/{run_id}/spans")
         return [TraceSpan(**s) for s in data.get("spans", [])]
@@ -465,7 +466,7 @@ class RunsClient:
         run_id: str,
         stage_id: str | None = None,
         level: str | None = None,
-    ) -> list[StageLog]:
+    ) -> builtins.list[StageLog]:
         """Get logs for a run."""
         data = self._client.get(f"/trace/runs/{run_id}/logs", params={
             "stage_id": stage_id,
@@ -590,15 +591,15 @@ class AsyncRunsClient:
         data = await self._client.get(f"/trace/runs/{run_id}")
         return Run(**data)
     
-    async def stages(self, run_id: str) -> list[Stage]:
+    async def stages(self, run_id: str) -> builtins.list[Stage]:
         data = await self._client.get(f"/trace/runs/{run_id}/stages")
         return [Stage(**s) for s in data.get("stages", [])]
     
-    async def evidence(self, run_id: str) -> list[Evidence]:
+    async def evidence(self, run_id: str) -> builtins.list[Evidence]:
         data = await self._client.get(f"/trace/runs/{run_id}/evidence")
         return [Evidence(**e) for e in data.get("evidence", [])]
     
-    async def claims(self, run_id: str) -> list[Claim]:
+    async def claims(self, run_id: str) -> builtins.list[Claim]:
         data = await self._client.get(f"/trace/runs/{run_id}/claims")
         return [Claim(**c) for c in data.get("claims", [])]
     
@@ -606,19 +607,19 @@ class AsyncRunsClient:
         data = await self._client.get(f"/trace/runs/{run_id}/axes")
         return AxisVector(**data.get("axes", data))
     
-    async def personas(self, run_id: str) -> list[Persona]:
+    async def personas(self, run_id: str) -> builtins.list[Persona]:
         data = await self._client.get(f"/trace/runs/{run_id}/personas")
         return [Persona(**p) for p in data.get("personas", [])]
     
-    async def kas(self, run_id: str) -> list[KAInvocation]:
+    async def kas(self, run_id: str) -> builtins.list[KAInvocation]:
         data = await self._client.get(f"/trace/runs/{run_id}/kas")
         return [KAInvocation(**k) for k in data.get("kas", [])]
     
-    async def policy(self, run_id: str) -> list[PolicyDecision]:
+    async def policy(self, run_id: str) -> builtins.list[PolicyDecision]:
         data = await self._client.get(f"/trace/runs/{run_id}/policy")
         return [PolicyDecision(**p) for p in data.get("policy_decisions", [])]
     
-    async def memory(self, run_id: str) -> list[MemoryEvent]:
+    async def memory(self, run_id: str) -> builtins.list[MemoryEvent]:
         data = await self._client.get(f"/trace/runs/{run_id}/memory")
         return [MemoryEvent(**m) for m in data.get("memory_events", [])]
     
@@ -626,11 +627,11 @@ class AsyncRunsClient:
         data = await self._client.get(f"/trace/runs/{run_id}/metrics")
         return data.get("metrics", {})
     
-    async def spans(self, run_id: str) -> list[TraceSpan]:
+    async def spans(self, run_id: str) -> builtins.list[TraceSpan]:
         data = await self._client.get(f"/trace/runs/{run_id}/spans")
         return [TraceSpan(**s) for s in data.get("spans", [])]
     
-    async def logs(self, run_id: str, stage_id: str | None = None, level: str | None = None) -> list[StageLog]:
+    async def logs(self, run_id: str, stage_id: str | None = None, level: str | None = None) -> builtins.list[StageLog]:
         data = await self._client.get(f"/trace/runs/{run_id}/logs", params={"stage_id": stage_id, "level": level})
         return [StageLog(**log_entry) for log_entry in data.get("logs", [])]
     

@@ -40,10 +40,10 @@ def persist_object_artifact(
                 digest.update(chunk)
         encoded_body = None
         body_hash = digest.hexdigest()
-        payload_body = {"body_path": str(spool_path)}
+        payload_body: dict[str, Any] = {"body_path": str(spool_path)}
     elif isinstance(body, bytes):
         encoded_body = body
-        payload_body: dict[str, Any] = {
+        payload_body = {
             "body_base64": base64.b64encode(body).decode("ascii")
         }
         body_hash = hashlib.sha256(encoded_body).hexdigest()

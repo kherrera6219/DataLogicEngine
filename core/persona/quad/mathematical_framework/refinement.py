@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import logging
 import math
-from typing import Any, Dict, List, Tuple
+from typing import Optional, Any, Callable, Dict, List, Tuple
 
 import numpy as np
 
@@ -39,10 +39,10 @@ class DeepRecursiveLearning:
         self.epsilon = epsilon
         self.lambda_param = lambda_param
         self.theta_d = theta_d
-        self.iteration_history = []
+        self.iteration_history: list[Any] = []
 
     def recursive_processing(
-        self, x: np.ndarray, d: int, refinement_fn: callable = None
+        self, x: np.ndarray, d: int, refinement_fn: Optional[Callable[..., Any]] = None
     ) -> np.ndarray:
         """Recursive Processing Function RPF(x, d)."""
         if d == 0:
@@ -69,13 +69,13 @@ class DeepRecursiveLearning:
     def convergence_function(self, x_t: np.ndarray, x_t_minus_1: np.ndarray) -> bool:
         """Convergence Function CF(x_t, x_{t-1}, eps)."""
         diff_norm = np.linalg.norm(x_t - x_t_minus_1)
-        return diff_norm < self.epsilon
+        return bool(diff_norm < self.epsilon)
 
     def deep_recursive_learning(
         self,
         x: np.ndarray,
         context: Dict[str, Any],
-        refinement_fns: List[callable] = None,
+        refinement_fns: Optional[List[Callable[..., Any]]] = None,
     ) -> Tuple[np.ndarray, int, float]:
         """Deep Recursive Learning Algorithm DRL(x, c, D)."""
         refinement_fns = refinement_fns or [self._default_refinement] * self.max_depth

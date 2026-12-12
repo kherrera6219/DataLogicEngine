@@ -9,7 +9,7 @@ import os
 import re
 import threading
 import uuid
-from typing import Any, Callable, NoReturn
+from typing import Any, Callable, NoReturn, cast
 from urllib.parse import unquote, urlsplit
 
 import httpx
@@ -436,7 +436,7 @@ class GuardedHTTPTransport(httpx.HTTPTransport):
             audit.emit("deny")
             raise
         audit.start()
-        request.stream = _CountingSyncRequest(request.stream, audit)
+        request.stream = _CountingSyncRequest(cast(httpx.SyncByteStream, request.stream), audit)
         try:
             response = super().handle_request(request)
         except BaseException:
@@ -446,7 +446,7 @@ class GuardedHTTPTransport(httpx.HTTPTransport):
             audit.count(outgoing=False, size=len(response.content))
             audit.emit("allow")
         else:
-            response.stream = _CountingSyncResponse(response.stream, audit)
+            response.stream = _CountingSyncResponse(cast(httpx.SyncByteStream, response.stream), audit)
         return response
 
 
@@ -491,7 +491,7 @@ class GuardedAsyncHTTPTransport(httpx.AsyncHTTPTransport):
             await asyncio.to_thread(audit.emit, "deny")
             raise
         await asyncio.to_thread(audit.start)
-        request.stream = _CountingAsyncRequest(request.stream, audit)
+        request.stream = _CountingAsyncRequest(cast(httpx.AsyncByteStream, request.stream), audit)
         try:
             response = await super().handle_async_request(request)
         except BaseException:
@@ -501,7 +501,7 @@ class GuardedAsyncHTTPTransport(httpx.AsyncHTTPTransport):
             audit.count(outgoing=False, size=len(response.content))
             await asyncio.to_thread(audit.emit, "allow")
         else:
-            response.stream = _CountingAsyncResponse(response.stream, audit)
+            response.stream = _CountingAsyncResponse(cast(httpx.AsyncByteStream, response.stream), audit)
         return response
 
 
@@ -513,8 +513,11 @@ class _LoopbackRequestsAdapter(requests.adapters.HTTPAdapter):
         super().__init__()
 
     def send(
-        self, request: requests.PreparedRequest, **kwargs: object
+        self, request: requests.PreparedRequest, *args: Any, **kwargs: Any
     ) -> requests.Response:
+        # Keyword-only, as before; *args exists to match the base signature.
+        if args:
+            raise TypeError("send() accepts the request and keyword arguments only")
         try:
             target = httpx.URL(request.url or "")
             if _origin(target) not in self.policy.allowed_origins:
@@ -530,8 +533,11 @@ class _LoopbackRequestsAdapter(requests.adapters.HTTPAdapter):
 
 class _LocalRequestsSession(requests.Session):
     def send(
-        self, request: requests.PreparedRequest, **kwargs: object
+        self, request: requests.PreparedRequest, *args: Any, **kwargs: Any
     ) -> requests.Response:
+        # Keyword-only, as before; *args exists to match the base signature.
+        if args:
+            raise TypeError("send() accepts the request and keyword arguments only")
         kwargs["allow_redirects"] = False
         return super().send(request, **kwargs)
 

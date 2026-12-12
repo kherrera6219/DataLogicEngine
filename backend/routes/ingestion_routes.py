@@ -8,7 +8,8 @@ import os
 from pathlib import Path
 from uuid import UUID
 
-from flask import Blueprint, current_app, jsonify, request
+from flask import Blueprint, jsonify, request
+from backend.utils.flask_app import current_flask_app
 from flask_login import current_user
 
 from backend.auth.api_decorators import api_session_login_required
@@ -381,7 +382,7 @@ def ingest_local_path_async():
             source_label=data.get("source_label"),
             metadata=data.get("metadata") if isinstance(data.get("metadata"), dict) else None,
             sync_neo4j=bool(data.get("sync_neo4j", False)),
-            flask_app=current_app._get_current_object(),
+            flask_app=current_flask_app(),
         )
         return jsonify({"success": True, "data": {"ingestion_id": ingestion_id, "status": "queued"}}), 202
     except ValueError as exc:
@@ -406,7 +407,7 @@ def get_ingestion_status(ingestion_id: str):
         from backend.ingestion.jobs import get_ingestion_job_runner
 
         live_state = get_ingestion_job_runner(
-            current_app._get_current_object()
+            current_flask_app()
         ).coordination_state(ingestion_id)
     except Exception:
         live_state = None
@@ -447,7 +448,7 @@ def cancel_ingestion_job(ingestion_id: str):
         return jsonify({"success": False, "error": "Ingestion run is not cancellable"}), 409
     from backend.ingestion.jobs import get_ingestion_job_runner
 
-    runner = get_ingestion_job_runner(current_app._get_current_object())
+    runner = get_ingestion_job_runner(current_flask_app())
     runner.cancel(job)
     if job.status in {"queued", "paused"}:
         job.status = "cancelled"
@@ -468,7 +469,7 @@ def pause_ingestion_job(ingestion_id: str):
         return jsonify({"success": False, "error": "Ingestion run is not pausable"}), 409
     from backend.ingestion.jobs import get_ingestion_job_runner
 
-    runner = get_ingestion_job_runner(current_app._get_current_object())
+    runner = get_ingestion_job_runner(current_flask_app())
     runner.pause(job)
     if job.status == "queued":
         job.status = "paused"
@@ -485,7 +486,7 @@ def _resume_or_retry_ingestion(ingestion_id: str, allowed: set[str]):
         return jsonify({"success": False, "error": "Ingestion run cannot be restarted"}), 409
     from backend.ingestion.jobs import get_ingestion_job_runner
 
-    get_ingestion_job_runner(current_app._get_current_object()).resume(job)
+    get_ingestion_job_runner(current_flask_app()).resume(job)
     return jsonify({"success": True, "data": job.to_status_dict()}), 202
 
 

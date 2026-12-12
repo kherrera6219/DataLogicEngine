@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, cast
 import uuid
 from flask import current_app, has_app_context
 from werkzeug.local import LocalProxy
@@ -80,4 +80,5 @@ def get_subscription_manager() -> MCPSubscriptionManager:
     return _fallback_subscription_manager
 
 
-subscription_manager = LocalProxy(get_subscription_manager)
+# The cast only tells mypy which object the proxy forwards to.
+subscription_manager = cast("MCPSubscriptionManager", LocalProxy(get_subscription_manager))

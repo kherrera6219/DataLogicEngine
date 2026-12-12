@@ -28,7 +28,7 @@ class TruthMemoryManager:
     - Artifact storage
     """
 
-    def __init__(self, db_session=None, cache_backend: str = None):
+    def __init__(self, db_session=None, cache_backend: Optional[str] = None):
         """Initialize TruthMemory with components."""
         self.db_session = db_session
         self.audit_logger = TruthAuditRecorder(db_session)
@@ -101,7 +101,7 @@ class TruthMemoryManager:
         return None
 
     def store_artifact(self, session_id: str, artifact_type: str,
-                       content: Any, metadata: Dict[str, Any] = None) -> Dict[str, Any]:
+                       content: Any, metadata: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         """Store an artifact for a session."""
         import uuid
         import hashlib
@@ -147,7 +147,7 @@ class TruthMemoryManager:
         
         return artifact
 
-    def get_artifacts(self, session_id: str, artifact_type: str = None) -> list:
+    def get_artifacts(self, session_id: str, artifact_type: Optional[str] = None) -> list:
         """Get artifacts for a session."""
         if not self.db_session:
             return []
@@ -180,7 +180,7 @@ class TruthMemoryManager:
             'generated_at': datetime.now(UTC).isoformat()
         }
 
-    def _extract_reasoning_trace(self, session: Dict[str, Any]) -> list:
+    def _extract_reasoning_trace(self, session: Optional[Dict[str, Any]]) -> list:
         """Extract reasoning trace from session."""
         if not session:
             return []
@@ -195,7 +195,7 @@ class TruthMemoryManager:
             for step in workflow_steps
         ]
 
-    def _extract_confidence_breakdown(self, session: Dict[str, Any]) -> Dict[str, float]:
+    def _extract_confidence_breakdown(self, session: Optional[Dict[str, Any]]) -> Dict[str, float]:
         """Extract confidence breakdown from session."""
         if not session:
             return {}

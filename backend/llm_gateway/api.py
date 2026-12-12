@@ -10,13 +10,14 @@ import asyncio
 from datetime import datetime, timedelta, UTC
 from functools import wraps
 from flask import Blueprint, request, jsonify, Response, stream_with_context, g, current_app
+from backend.utils.flask_app import current_flask_app
 from flask_login import current_user
 import hashlib
 import json
 import logging
 import os
 import uuid
-from typing import Optional
+from typing import Any, Optional
 
 from models import (
     LLMProvider,
@@ -37,6 +38,7 @@ from models import (
 )
 from backend.llm_gateway.gateway import LLMGateway, NetworkState
 from backend.governed_execution import GovernedRequest
+from backend.governed_execution.contracts import GovernedMode
 from backend.llm_gateway.model_defaults import SUPPORTED_PROVIDER_TYPES, default_model_for_provider
 from backend.llm_gateway.provider_manifest import normalize_provider_type, provider_model_definition, validate_provider_model
 from backend.llm_gateway.provider_errors import (
@@ -218,10 +220,10 @@ def _provider_failure_class(response) -> Optional[str]:
     failure = getattr(response, "failure", None)
     if not isinstance(failure, dict):
         return None
-    details = failure.get("details") if isinstance(failure.get("details"), dict) else {}
+    details = _raw_value if isinstance(_raw_value := failure.get("details"), dict) else {}
     provider_failure = (
-        details.get("provider_failure")
-        if isinstance(details.get("provider_failure"), dict)
+        _raw_value
+        if isinstance(_raw_value := details.get("provider_failure"), dict)
         else {}
     )
     classified = str(provider_failure.get("class") or "").strip().lower()
@@ -248,7 +250,7 @@ def _trace_summary_for_response(response) -> Optional[dict]:
     if not isinstance(trace, list) or not trace:
         return None
 
-    steps = []
+    steps: list[Any] = []
     for index, item in enumerate(trace):
         if not isinstance(item, dict):
             continue
@@ -267,7 +269,7 @@ def _trace_summary_for_response(response) -> Optional[dict]:
             "status": status,
             "durationMs": item.get("duration_ms"),
             "percentage": 100 if status == "completed" else 0,
-            "details": item.get("output") if isinstance(item.get("output"), dict) else {},
+            "details": _raw_value if isinstance(_raw_value := item.get("output"), dict) else {},
             "timestamp": item.get("end_time") or item.get("start_time") or datetime.now(UTC).isoformat(),
         })
 
@@ -469,10 +471,10 @@ def _gateway_failure_http_status(response) -> tuple[int, str]:
     failure = getattr(response, 'failure', None)
     if not isinstance(failure, dict):
         return 500, 'GATEWAY_INTERNAL_ERROR'
-    details = failure.get('details') if isinstance(failure.get('details'), dict) else {}
+    details = _raw_value if isinstance(_raw_value := failure.get('details'), dict) else {}
     provider_failure = (
-        details.get('provider_failure')
-        if isinstance(details.get('provider_failure'), dict)
+        _raw_value
+        if isinstance(_raw_value := details.get('provider_failure'), dict)
         else {}
     )
     failure_class = str(provider_failure.get('class') or '').strip().lower()
@@ -522,7 +524,7 @@ def _governed_request_from_payload(
         request_id=data['request_id'],
         provider=data.get('provider'),
         model=data.get('model'),
-        mode=data.get('mode') or 'standard',
+        mode=GovernedMode.normalize(data.get('mode') or 'standard'),
         constraints=data.get('constraints', {}),
         temperature=data.get('temperature', 0.7),
         max_tokens=data.get('max_tokens') or 1024,
@@ -1180,7 +1182,7 @@ async def openai_compatible_chat_completions():
             run_id=native_payload.get('run_id'),
             failed=native_status >= 500,
         )
-    usage = native_payload.get('usage') if isinstance(native_payload.get('usage'), dict) else {}
+    usage = _raw_value if isinstance(_raw_value := native_payload.get('usage'), dict) else {}
     prompt_tokens = int(usage.get('prompt_tokens') or usage.get('tokens_in') or 0)
     completion_tokens = int(usage.get('completion_tokens') or usage.get('tokens_out') or 0)
     result = jsonify({
@@ -1547,7 +1549,7 @@ def create_gateway_run():
     )
     db.session.add(job)
     db.session.commit()
-    get_gateway_job_runner(current_app._get_current_object()).submit(str(job.id))
+    get_gateway_job_runner(current_flask_app()).submit(str(job.id))
     response = jsonify(_gateway_job_envelope(job))
     response.headers['Location'] = f'/api/v1/gateway/runs/{job.id}'
     response.headers['Retry-After'] = '1'
@@ -1655,7 +1657,7 @@ def cancel_gateway_run(job_id: str):
             'code': 'GATEWAY_JOB_TERMINAL',
             'job': _gateway_job_envelope(job),
         }), 409
-    runner = get_gateway_job_runner(current_app._get_current_object())
+    runner = get_gateway_job_runner(current_flask_app())
     runner.cancel(job)
     if job.status == 'queued':
         job.status = 'cancelled'
@@ -1676,7 +1678,7 @@ def get_gateway_trace(run_id: str):
         return jsonify({'error': 'Gateway trace not found'}), 404
 
     api_key = getattr(g, 'api_key', None)
-    scopes = frozenset()
+    scopes: frozenset[str] = frozenset()
     if api_key:
         scopes = normalize_client_scopes(api_key.permissions or {})
         if not scope_allows(scopes, 'trace:read'):
@@ -1785,7 +1787,7 @@ def add_offline_queue_item():
         return jsonify({'error': 'Offline queue is disabled'}), 409
 
     raw_data = request.get_json(silent=True) or {}
-    payload = raw_data.get("payload") if isinstance(raw_data.get("payload"), dict) else raw_data
+    payload = _raw_value if isinstance(_raw_value := raw_data.get("payload"), dict) else raw_data
     if not isinstance(payload, dict) or not payload.get("messages"):
         return jsonify({'error': 'payload.messages required'}), 400
 
@@ -1829,12 +1831,12 @@ async def replay_offline_queue():
     """Replay pending desktop chat requests through the normal gateway path."""
     queue = list_queue(include_payload=True)
     pending = [item for item in queue["items"] if item.get("status") == "pending"]
-    results = []
+    results: list[dict[str, Any]] = []
     # DB-bound so replayed requests are governance-audited (A3-5).
     gateway = LLMGateway(db_session=db.session)
 
     for item in pending:
-        payload = item.get("payload") if isinstance(item.get("payload"), dict) else {}
+        payload = _raw_value if isinstance(_raw_value := item.get("payload"), dict) else {}
         mark_item(str(item.get("id")), "pending")
         gateway_request = GovernedRequest(
             messages=payload.get("messages", []),
@@ -2172,7 +2174,7 @@ def dsqp_persona_profiles():
             active_axes=[8, 9, 10, 11],
             context={"query": query, "risk_domain": risk_domain, "dsqp_mode": True},
         )
-        compact_profiles = []
+        compact_profiles: list[dict[str, Any]] = []
         for axis, profile in sorted(result.get("profiles", {}).items()):
             components = profile.get("components", {})
             compact_profiles.append(
@@ -2442,7 +2444,7 @@ def create_provider():
         timeout_seconds=data.get('timeout_seconds', 30),
         max_retries=min(2, max(1, int(data.get('max_retries', 2)))),
         config={
-            **(data.get('config') if isinstance(data.get('config'), dict) else {}),
+            **(_raw_value if isinstance(_raw_value := data.get('config'), dict) else {}),
             'availability_status': 'stored' if data.get('api_key') else 'not_configured',
         },
         created_by=actor.id,
@@ -2702,7 +2704,7 @@ def create_prompt_template():
         version=version,
         template_body=template_body,
         description=data.get('description'),
-        template_metadata=data.get('metadata') if isinstance(data.get('metadata'), dict) else {},
+        template_metadata=_raw_value if isinstance(_raw_value := data.get('metadata'), dict) else {},
         is_active=bool(data.get('is_active', True)),
         created_by=actor.id,
     )
@@ -2909,7 +2911,7 @@ def list_client_key_audit():
     events = AuditLog.query.filter(
         AuditLog.action.like('gateway_client_key_%')
     ).order_by(AuditLog.timestamp.desc()).limit(limit).all()
-    result = []
+    result: list[dict[str, Any]] = []
     for event in events:
         try:
             details = json.loads(event.details or '{}')

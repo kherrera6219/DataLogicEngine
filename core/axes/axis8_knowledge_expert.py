@@ -115,7 +115,7 @@ class KnowledgeExpertAxis:
 
         years_range = experience_map.get(expertise_level, (10, 20))
 
-        profile = {
+        profile: dict[str, Any] = {
             "domain": domain,
             "pillar_level": pillar_level,
             "expertise_level": expertise_level,
@@ -148,7 +148,7 @@ class KnowledgeExpertAxis:
         Returns:
             Component data
         """
-        component_data = {
+        component_data: dict[str, Any] = {
             "type": component,
             "domain": domain,
             "expertise_level": expertise_level

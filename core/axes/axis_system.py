@@ -26,7 +26,7 @@ The 17-Axis system is structured as follows:
 
 import logging
 from datetime import datetime
-from typing import Dict, List, Any
+from typing import Optional, Dict, List, Any
 
 # Import Axis Managers.
 from core.axes.axis1_knowledge import KnowledgeAxis as PillarManager
@@ -222,7 +222,7 @@ class AxisSystem:
         """
         self.logging.info(f"[{datetime.now()}] Resolving multi-axis context")
 
-        resolved_context = {
+        resolved_context: dict[str, Any] = {
             'axes': {},
             'confidence': {},
             'cross_axis_relationships': [],
@@ -231,8 +231,8 @@ class AxisSystem:
 
         try:
             # Process each axis in the query context
-            for axis_num, axis_data in query_context.items():
-                axis_num = int(axis_num) if isinstance(axis_num, str) and axis_num.isdigit() else axis_num
+            for raw_axis_num, axis_data in query_context.items():
+                axis_num = int(raw_axis_num) if isinstance(raw_axis_num, str) and raw_axis_num.isdigit() else raw_axis_num
 
                 if isinstance(axis_num, int) and 1 <= axis_num <= self.TOTAL_AXES:
                     # If we have a manager for this axis, use it to resolve
@@ -321,7 +321,7 @@ class AxisSystem:
         return self.coordinate_system.resolve(coord)
     
     def traverse_from_coordinate(self, coord: UnifiedCoordinate, 
-                                 query_context: Dict[str, Any] = None) -> List[UnifiedCoordinate]:
+                                 query_context: Optional[Dict[str, Any]] = None) -> List[UnifiedCoordinate]:
         """
         Traverse the knowledge graph from a coordinate using crosswalk systems.
         

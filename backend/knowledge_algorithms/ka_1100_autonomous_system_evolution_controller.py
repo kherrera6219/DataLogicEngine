@@ -67,7 +67,7 @@ class KA1100AutonomousSystemEvolutionController(KnowledgeAlgorithm):
         self.ka_id = "KA-1100"
 
     def _run_logic(self, input_data: KA1100Input) -> dict[str, Any]:
-        decisions = []
+        decisions: list[dict[str, Any]] = []
         for item in sorted(input_data.proposals, key=lambda row: row.proposal_id):
             blockers = []
             if not item.validation_passed:

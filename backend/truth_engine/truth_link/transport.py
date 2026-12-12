@@ -9,7 +9,7 @@ import json
 import queue
 import threading
 from datetime import datetime, UTC
-from typing import Dict, Any, Generator
+from typing import Optional, Dict, Any, Generator
 
 logger = logging.getLogger(__name__)
 
@@ -56,7 +56,7 @@ class SSETransport:
         return True
 
     def send_event(self, client_id: str, event_type: str, 
-                   data: Dict[str, Any], event_id: str = None) -> bool:
+                   data: Dict[str, Any], event_id: Optional[str] = None) -> bool:
         """Send event to specific client."""
         if client_id not in self.message_queues:
             return False
@@ -113,7 +113,7 @@ class SSETransport:
                 break
 
     def _format_sse_event(self, event_type: str, data: Dict[str, Any], 
-                          event_id: str = None) -> str:
+                          event_id: Optional[str] = None) -> str:
         """Format event as SSE message."""
         lines = []
         
@@ -130,7 +130,7 @@ class SSETransport:
         """Get number of connected clients."""
         return len(self.clients)
 
-    def get_client_info(self, client_id: str = None) -> Dict[str, Any]:
+    def get_client_info(self, client_id: Optional[str] = None) -> Dict[str, Any]:
         """Get client connection info."""
         if client_id:
             return self.clients.get(client_id, {})

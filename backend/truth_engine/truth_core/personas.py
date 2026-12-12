@@ -7,7 +7,7 @@ Extends QuadPersonaEngine with multi-persona reasoning.
 import asyncio
 import logging
 from datetime import UTC, datetime
-from typing import Any
+from typing import Optional, Any
 
 from backend.knowledge_algorithms.consumer import (
     execute_required_ka,
@@ -30,7 +30,7 @@ class PersonaEnhancer:
     - Synthesizer: Integration and synthesis
     """
     
-    TRUTH_PERSONAS = {
+    TRUTH_PERSONAS: dict[str, dict[str, Any]] = {
         'knowledge_expert': {
             'role': 'Knowledge Expert',
             'focus': 'Scholar / Domain Expert',
@@ -76,8 +76,8 @@ class PersonaEnhancer:
         self.integration_function = IntegrationFunction()
         logger.info("PersonaEnhancer initialized")
 
-    def enhance_query(self, query: str, context: dict[str, Any] = None,
-                      personas: list[str] = None) -> dict[str, Any]:
+    def enhance_query(self, query: str, context: Optional[dict[str, Any]] = None,
+                      personas: Optional[list[str]] = None) -> dict[str, Any]:
         """
         Enhance query processing with multi-persona reasoning.
         
@@ -275,7 +275,7 @@ class PersonaEnhancer:
             'dynamic_weights': dynamic_weights,
         }
 
-    def get_persona_info(self, persona: str = None) -> dict[str, Any]:
+    def get_persona_info(self, persona: Optional[str] = None) -> dict[str, Any]:
         """Get information about personas."""
         if persona:
             return self.TRUTH_PERSONAS.get(persona, {})
@@ -319,7 +319,7 @@ class PersonaPod:
     def __init__(self, lane: str, specialists: list[dict[str, Any]]):
         self.lane = lane
         self.specialists = specialists
-        self.results = []
+        self.results: list[Any] = []
 
     async def execute(self, query: str, context: dict[str, Any], engine_instance: Any):
         """Executes reasoning for all specialists in the pod in parallel."""

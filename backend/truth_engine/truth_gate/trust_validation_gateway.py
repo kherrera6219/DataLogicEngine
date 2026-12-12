@@ -173,7 +173,7 @@ class TrustValidationGateway:
             L8GateResult with gate decision and audit artifacts
         """
         start_time = time.perf_counter()
-        kas_invoked = []
+        kas_invoked: list[Any] = []
 
         try:
             # Determine threshold based on risk domain
@@ -343,7 +343,7 @@ class TrustValidationGateway:
     def _domain_from_snapshot(snapshot: dict[str, Any]) -> str:
         if not isinstance(snapshot, dict):
             return "standard"
-        risk = snapshot.get("risk") if isinstance(snapshot.get("risk"), dict) else {}
+        risk = _raw_value if isinstance(_raw_value := snapshot.get("risk"), dict) else {}
         value = (
             snapshot.get("risk_domain")
             or snapshot.get("domain")
@@ -700,7 +700,7 @@ class TrustValidationGateway:
 
     def _run_self_critique(self, input_data: L8Input, kas_invoked: list[str]) -> list[str]:
         """Attack the solution for flaws."""
-        warnings = []
+        warnings: list[Any] = []
 
         # KA-008: Self-Critique & Reflection
         if self.ka_controller:

@@ -5,7 +5,7 @@ Defines and evaluates security policies.
 """
 
 import logging
-from typing import Dict, Any, List
+from typing import Optional, Dict, Any, List
 from dataclasses import dataclass
 from enum import Enum
 
@@ -72,7 +72,7 @@ class PolicyEvaluator:
         )
     ]
 
-    def __init__(self, custom_policies: List[Policy] = None):
+    def __init__(self, custom_policies: Optional[List[Policy]] = None):
         """Initialize with optional custom policies."""
         self.policies = sorted(
             self.DEFAULT_POLICIES + (custom_policies or []),
@@ -80,11 +80,11 @@ class PolicyEvaluator:
             reverse=True
         )
 
-    def evaluate(self, request: Dict[str, Any], context: Dict[str, Any] = None) -> Dict[str, Any]:
+    def evaluate(self, request: Dict[str, Any], context: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         """Evaluate all policies against request."""
         context = context or {}
         
-        result = {
+        result: dict[str, Any] = {
             'allowed': True,
             'policies_evaluated': [],
             'actions_triggered': [],

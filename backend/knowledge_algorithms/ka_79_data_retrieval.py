@@ -143,7 +143,7 @@ class KA079DataRetrieval(KnowledgeAlgorithm):
         max_results: int,
     ) -> List[Dict[str, Any]]:
         query_terms = cls._tokens(query_text)
-        results = []
+        results: list[dict[str, Any]] = []
         for index, record in enumerate(records):
             if not cls._matches_filters(record, filters):
                 continue

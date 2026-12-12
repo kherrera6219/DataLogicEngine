@@ -99,8 +99,12 @@ See the [December 10 restart point](HANDOFF.md#december-10-restart-point).
 - [ ] Resolve the existing repository-wide lint/format and mypy gate failures;
   they are not fixed by a targeted check of changed files. On December 10 the
   full Ruff check reached zero findings without suppressions, and CI and the
-  pre-commit check now run it unrestricted (PR #118). The format check and
-  `mypy` (not installed in any local environment) remain open.
+  pre-commit check now run it unrestricted (PR #118). The format check
+  remains open. On December 11 a locked mypy environment
+  (`requirements-typecheck.lock`, mypy 2.4.1) and a per-file ratchet gate
+  (`scripts/dev/check_mypy_baseline.py`, `config/mypy-baseline.json`) were
+  added to CI; the baseline starts at 1,124 errors in 366 files and is being
+  burned down to zero in batches.
 - [ ] Isolate the DMRF test tracking path by default. A Windows suite run
   appended test records to the installed application's tracking log; the
   current workaround sets `MLFLOW_TRACKING_URI` to a temporary directory.

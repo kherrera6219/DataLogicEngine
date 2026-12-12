@@ -9,6 +9,7 @@ from __future__ import annotations
 from contextlib import contextmanager
 import math
 import os
+import sys
 from pathlib import Path
 import threading
 import time
@@ -53,7 +54,7 @@ def chat_index_guard(
             while not locked:
                 try:
                     stream.seek(0)
-                    if os.name == "nt":
+                    if sys.platform == "win32":
                         import msvcrt
 
                         msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
@@ -76,7 +77,7 @@ def chat_index_guard(
                 try:
                     if locked:
                         stream.seek(0)
-                        if os.name == "nt":
+                        if sys.platform == "win32":
                             import msvcrt
 
                             msvcrt.locking(stream.fileno(), msvcrt.LK_UNLCK, 1)

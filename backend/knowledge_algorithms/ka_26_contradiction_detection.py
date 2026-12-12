@@ -79,7 +79,7 @@ class KA026ContradictionDetection(KnowledgeAlgorithm):
 
     def _detect_conflict(
         self, f1: dict[str, Any], f2: dict[str, Any]
-    ) -> dict[str, Any]:
+    ) -> dict[str, Any] | None:
         t1 = f1.get("content", "").lower()
         t2 = f2.get("content", "").lower()
         words1 = [w for w in re.split(r"\W+", t1) if w]

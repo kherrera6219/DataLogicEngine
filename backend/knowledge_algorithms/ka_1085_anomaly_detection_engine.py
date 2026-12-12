@@ -83,12 +83,12 @@ class KA1085AnomalyDetectionEngine(KnowledgeAlgorithm):
 
     def _run_logic(self, input_data: KA1085Input) -> dict[str, Any]:
         baselines = {item.feature: item for item in input_data.baselines}
-        evaluated = []
+        evaluated: list[dict[str, Any]] = []
         for observation in sorted(
             input_data.observations,
             key=lambda item: item.observation_id,
         ):
-            deviations = [
+            deviations: list[dict[str, Any]] = [
                 {
                     "feature": feature,
                     "value": value,

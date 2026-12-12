@@ -8,7 +8,7 @@ import logging
 import os
 import sys
 import tempfile
-from typing import Dict, Any, List
+from typing import Dict, Any, List, cast
 import base64
 from flask import current_app, has_app_context
 from werkzeug.local import LocalProxy
@@ -92,7 +92,7 @@ class VideoService:
             logger.warning("Video frame extraction requested but OpenCV is not available")
             return []
 
-        frames_bytes = []
+        frames_bytes: list[bytes] = []
         
         # CV2 needs a file path, so we use a temp file
         with tempfile.NamedTemporaryFile(suffix=".mp4", delete=False) as tfile:
@@ -139,7 +139,7 @@ class VideoService:
         logger.info(f"Analyzing {len(frames_bytes)} frames with Vision LLM via Gateway...")
         
         # Format content for Vision API (OpenAI style)
-        content = [
+        content: list[dict[str, Any]] = [
             {"type": "text", "text": "Analyze these sequence of frames from a video. Describe the key actions, objects, and any text visible. Focus on compliance and security risks if any."}
         ]
         
@@ -153,11 +153,12 @@ class VideoService:
             })
 
         from backend.governed_execution import GovernedRequest
+        from backend.governed_execution.contracts import GovernedMode
         from backend.llm_gateway.model_defaults import OPENAI_LATEST_MODEL
         request = GovernedRequest(
             messages=[{"role": "user", "content": content}],
             model=OPENAI_LATEST_MODEL,  # current OpenAI model (gpt-6-sol; multimodal/vision-capable)
-            mode="standard",
+            mode=GovernedMode.STANDARD,
             metadata={"task": "video_analysis", "priority": "high"},
             source="video_analysis",
             principal_kind="desktop",
@@ -191,4 +192,5 @@ def get_video_service() -> VideoService:
     return _fallback_video_service
 
 
-video_service = LocalProxy(get_video_service)
+# The cast only tells mypy which object the proxy forwards to.
+video_service = cast("VideoService", LocalProxy(get_video_service))

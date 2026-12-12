@@ -106,10 +106,10 @@ def _resolve_active_cloud_configuration() -> Optional[tuple[str, str, str, str |
                 return (ptype, key, model, endpoint)
             return None
 
-        from flask import current_app as _cur_app
+        from backend.utils.flask_app import current_flask_app
 
         try:
-            app = _cur_app._get_current_object()
+            app = current_flask_app()
         except RuntimeError:
             app = None
         if app is not None:
@@ -179,6 +179,7 @@ def generate_with_active_model(
     try:
         from backend.llm_gateway.providers import GoogleProvider, OpenAIProvider
 
+        provider: GoogleProvider | OpenAIProvider
         if provider_type == "google":
             provider = GoogleProvider(api_key=api_key, base_url=endpoint)
         else:

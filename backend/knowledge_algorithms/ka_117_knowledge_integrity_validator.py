@@ -54,7 +54,7 @@ class KA117KnowledgeIntegrityValidator(KnowledgeAlgorithm):
         nodes = nodes if isinstance(nodes, list) else []
         edges = edges if isinstance(edges, list) else []
         node_ids = [str(node.get("id")) for node in nodes if isinstance(node, dict) and node.get("id") is not None]
-        issues = []
+        issues: list[dict[str, Any]] = []
         if len(node_ids) != len(set(node_ids)):
                 issues.append({"type": "DUPLICATE_NODE_ID"})
         known = set(node_ids)

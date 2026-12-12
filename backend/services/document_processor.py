@@ -5,7 +5,7 @@ Real document processing using pypdf, pytesseract, and python-docx.
 """
 import logging
 import io
-from typing import Dict, Any
+from typing import Dict, Any, cast
 from datetime import datetime
 from flask import current_app, has_app_context
 from werkzeug.local import LocalProxy
@@ -68,14 +68,18 @@ class DocumentProcessor:
         try:
             # Prefer pypdf (actively maintained), but keep PyPDF2 fallback
             # for compatibility with legacy runtimes.
+            pdf_reader_cls: Any
             try:
                 from pypdf import PdfReader
+
+                pdf_reader_cls = PdfReader
             except ImportError:
-                import PyPDF2  # type: ignore
-                PdfReader = PyPDF2.PdfReader
+                import PyPDF2
+
+                pdf_reader_cls = PyPDF2.PdfReader
 
             pdf_file = io.BytesIO(file_bytes)
-            pdf_reader = PdfReader(pdf_file)
+            pdf_reader = pdf_reader_cls(pdf_file)
             
             text_parts = []
             for page_num, page in enumerate(pdf_reader.pages):
@@ -205,4 +209,5 @@ def get_document_processor() -> DocumentProcessor:
     return _fallback_document_processor
 
 
-document_processor = LocalProxy(get_document_processor)
+# The cast only tells mypy which object the proxy forwards to.
+document_processor = cast("DocumentProcessor", LocalProxy(get_document_processor))

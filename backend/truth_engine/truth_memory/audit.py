@@ -22,7 +22,7 @@ import json
 import logging
 import uuid
 from datetime import UTC, datetime, timedelta
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -89,13 +89,13 @@ class TruthAuditRecorder:
         """Initialize audit logger."""
         self.db_session = db_session
         self.retention_years = retention_years
-        self.in_memory_chain: Dict[str, List[Dict[str, Any]]] = {}
+        self.in_memory_chain: Dict[Optional[str], List[Dict[str, Any]]] = {}
         self.event_count = 0
         logger.info("AuditLogger initialized")
 
     def log_event(
         self,
-        session_id: str,
+        session_id: Optional[str],
         event_type: str,
         event_data: Dict[str, Any],
         category: str = "general",
@@ -172,7 +172,7 @@ class TruthAuditRecorder:
 
         return event_record
 
-    def _get_previous_hash(self, session_id: str) -> str:
+    def _get_previous_hash(self, session_id: Optional[str]) -> str:
         """Get the hash of the previous event in the chain."""
         if self.db_session:
             from models import TruthAuditEvent

@@ -59,7 +59,7 @@ class TestWebSocketClient:
             mock_socketio.emit.assert_called_once()
             call_args = mock_socketio.emit.call_args
             assert call_args[0][0] == 'notification'
-            assert call_args[1]['room'] == 'user_user-789'
+            assert call_args[1]['to'] == 'user_user-789'
 
     def test_emit_broadcast(self):
         """Test broadcast to all clients."""
@@ -101,7 +101,7 @@ class TestWebSocketClient:
             assert call_args[0][0] == 'trace_stage_update'
             assert call_args[0][1]['run_id'] == 'run-123'
             assert call_args[0][1]['stage_id'] == 'stage-1'
-            assert call_args[1]['room'] == 'run_run-123'
+            assert call_args[1]['to'] == 'run_run-123'
 
 
 class TestWebSocketIntegration:

@@ -278,6 +278,9 @@ class CanonicalKAController:
                 message="Knowledge Algorithm reported failure.",
                 details=details,
             )
+        entrypoint = definition.implementation.entrypoint
+        if entrypoint is None:
+            raise RuntimeError("implementation entrypoint is unavailable")
         return self._success(
             request=request,
             definition=definition,
@@ -285,7 +288,7 @@ class CanonicalKAController:
             started=started,
             trace_id=trace_id,
             output=output,
-            adapter=definition.implementation.entrypoint.adapter,
+            adapter=entrypoint.adapter,
         )
 
     def _success(

@@ -164,7 +164,7 @@ class MetaReasoningController:
             L9Result with FINALIZE or REFINE decision
         """
         start_time = time.time()
-        kas_invoked = []
+        kas_invoked: list[Any] = []
 
         try:
             # Get thresholds based on risk domain

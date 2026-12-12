@@ -509,7 +509,7 @@ def decrypt_product_result(run: Any) -> dict[str, Any]:
 
 
 def result_artifacts(result_payload: dict[str, Any]) -> list[dict[str, Any]]:
-    artifacts = []
+    artifacts: list[dict[str, Any]] = []
     for canonical_id, result in (
         (result_payload.get("report") or {}).get("results") or {}
     ).items():
@@ -519,7 +519,7 @@ def result_artifacts(result_payload: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def result_effects(result_payload: dict[str, Any]) -> list[dict[str, Any]]:
-    effects = []
+    effects: list[dict[str, Any]] = []
     for canonical_id, result in (
         (result_payload.get("report") or {}).get("results") or {}
     ).items():
@@ -754,6 +754,8 @@ class KAProductRunRunner:
                 interval = max(5, self._coordination_lease_seconds // 3)
                 while not lease_stop.wait(interval):
                     try:
+                        if self._coordinator is None:
+                            raise GatewayJobCoordinatorUnavailable("KA product run coordinator is unavailable")
                         renewed = self._coordinator.renew(
                             run_id,
                             worker_id=worker_id,

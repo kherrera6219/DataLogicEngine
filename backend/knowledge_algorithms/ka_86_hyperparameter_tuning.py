@@ -107,7 +107,7 @@ class KA086HyperparameterTuning(KnowledgeAlgorithm):
             if current is None or observation.sample_count > current.sample_count:
                 observations[key] = observation
 
-        measured_trials = [
+        measured_trials: list[dict[str, Any]] = [
             {
                 "params": candidate_keys[key],
                 "score": round(observation.score, 6),

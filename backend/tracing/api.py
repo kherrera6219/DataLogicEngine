@@ -4,11 +4,13 @@ Tracing API Endpoints
 REST API for accessing trace data with RBAC-aware filtering.
 """
 
+from typing import Any
 import json
 import logging
 import re
 import uuid
 from collections import Counter
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 
 from flask import Blueprint, Response, abort, jsonify, request
@@ -171,7 +173,7 @@ def _trace_refinement(run: TraceRun) -> dict:
     }
 
 
-def _measurement_summary(values: list[float | int]) -> dict:
+def _measurement_summary(values: Sequence[float]) -> dict:
     if not values:
         return {"average": None, "measured_runs": 0, "status": "not_measured"}
     return {
@@ -228,7 +230,7 @@ def _build_trace_analytics(
     refinements = [_trace_refinement(run) for run in matched]
     refinement_counts = Counter(item["status"] for item in refinements)
     recorded_refinements = sum(item["status"] != "not_recorded" for item in refinements)
-    runs = []
+    runs: list[dict[str, Any]] = []
     for run in matched[:limit]:
         refinement = _trace_refinement(run)
         provider_used = _trace_run_provider(run)
@@ -379,7 +381,7 @@ def _serialize_layer_progress(run: TraceRun) -> dict:
 
 
 def _idle_progress_payload(error: str | None = None) -> dict:
-    payload = {
+    payload: dict[str, Any] = {
         "active_run_id": None,
         "status": "idle",
         "current_layer": None,

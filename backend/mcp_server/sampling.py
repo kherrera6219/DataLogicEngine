@@ -8,7 +8,7 @@ missing provider fails closed instead of fabricating a local completion.
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, cast
 from flask import current_app, has_app_context
 from werkzeug.local import LocalProxy
 
@@ -22,9 +22,9 @@ class MCPSamplingService:
         self.provider = provider
 
     async def create_message(self, params: dict[str, Any]) -> dict[str, Any]:
-        messages = params.get("messages") if isinstance(params.get("messages"), list) else []
+        messages = _raw_value if isinstance(_raw_value := params.get("messages"), list) else []
         prompt = self._prompt_from_messages(messages)
-        model_preferences = params.get("modelPreferences") if isinstance(params.get("modelPreferences"), dict) else {}
+        model_preferences = _raw_value if isinstance(_raw_value := params.get("modelPreferences"), dict) else {}
         model = model_preferences.get("model") or params.get("model")
 
         if not self.provider:
@@ -69,7 +69,7 @@ class MCPSamplingService:
         return "\n".join(part for part in parts if part).strip()
 
     async def _call_provider(self, prompt: str, *, model: str, params: dict[str, Any]) -> str:
-        if hasattr(self.provider, "complete"):
+        if self.provider is not None and hasattr(self.provider, "complete"):
             result = self.provider.complete(prompt=prompt, model=model, **params)
             if hasattr(result, "__await__"):
                 result = await result
@@ -102,4 +102,5 @@ def get_sampling_service() -> MCPSamplingService:
     return _fallback_sampling_service
 
 
-sampling_service = LocalProxy(get_sampling_service)
+# The cast only tells mypy which object the proxy forwards to.
+sampling_service = cast("MCPSamplingService", LocalProxy(get_sampling_service))

@@ -9,9 +9,9 @@ from core.persona.quad.pod_models import ExpansionPlan, ScalingDecision, Suffici
 
 def scaling_decision_from_sufficiency(sufficiency: dict[str, Any]) -> ScalingDecision:
     """Convert PersonaSufficiencyTool output into PodOrchestrator input."""
-    spawn = sufficiency.get("spawn") if isinstance(sufficiency.get("spawn"), dict) else {}
-    scores = sufficiency.get("scores") if isinstance(sufficiency.get("scores"), dict) else {}
-    reasons = sufficiency.get("reasons") if isinstance(sufficiency.get("reasons"), list) else []
+    spawn = _raw_value if isinstance(_raw_value := sufficiency.get("spawn"), dict) else {}
+    scores = _raw_value if isinstance(_raw_value := sufficiency.get("scores"), dict) else {}
+    reasons = _raw_value if isinstance(_raw_value := sufficiency.get("reasons"), list) else []
 
     expansion_plan = ExpansionPlan(
         spawn_counts={

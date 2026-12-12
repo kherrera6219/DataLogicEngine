@@ -7,7 +7,7 @@ Provides consistent pagination handling across all list endpoints.
 from typing import Any, Dict, Optional, TypeVar
 from flask import request
 from flask_sqlalchemy.pagination import Pagination
-from sqlalchemy.orm import Query
+from flask_sqlalchemy.query import Query
 
 from backend.config.settings import settings
 
@@ -21,8 +21,8 @@ class PaginationParams:
     def __init__(
         self,
         page: int = 1,
-        per_page: int = None,
-        max_per_page: int = None
+        per_page: Optional[int] = None,
+        max_per_page: Optional[int] = None
     ):
         self.page = max(1, page)
         self.max_per_page = max_per_page or settings.MAX_PAGE_SIZE
@@ -32,7 +32,7 @@ class PaginationParams:
         )
 
     @classmethod
-    def from_request(cls, max_per_page: int = None) -> 'PaginationParams':
+    def from_request(cls, max_per_page: Optional[int] = None) -> 'PaginationParams':
         """
         Extract and validate pagination params from request query string.
 

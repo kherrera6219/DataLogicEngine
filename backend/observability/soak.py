@@ -167,7 +167,7 @@ def _growth_check(
     numeric = [value for value in values if isinstance(value, int)]
     growth = max((value - numeric[0] for value in numeric), default=None)
     checks[f"{field}_growth"] = {
-        "passed": len(numeric) == len(samples) and len(numeric) >= 2 and growth <= limit,
+        "passed": len(numeric) == len(samples) and len(numeric) >= 2 and growth is not None and growth <= limit,
         "observed": growth,
         "limit": limit,
     }
@@ -212,7 +212,7 @@ def _native_process_measurements() -> dict[str, int | None]:
     }
 
 
-def _windows_process_measurements() -> dict[str, int]:
+def _windows_process_measurements() -> dict[str, int | None]:
     import ctypes
     from ctypes import wintypes
 
@@ -303,10 +303,12 @@ def _windows_process_measurements() -> dict[str, int]:
     }
 
 
-def _proc_process_measurements(proc_root: Path) -> dict[str, int]:
+def _proc_process_measurements(proc_root: Path) -> dict[str, int | None]:
     process_id = os.getpid()
     statm = (proc_root / "self" / "statm").read_text(encoding="ascii").split()
-    rss_bytes = int(statm[1]) * int(os.sysconf("SC_PAGE_SIZE"))
+    # os.sysconf is POSIX-only; typeshed omits it when checking as Windows.
+    page_size = getattr(os, "sysconf")("SC_PAGE_SIZE")
+    rss_bytes = int(statm[1]) * int(page_size)
     status_lines = (proc_root / "self" / "status").read_text(encoding="ascii").splitlines()
     thread_count = next(
         int(line.split(":", 1)[1].strip())

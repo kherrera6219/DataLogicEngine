@@ -95,18 +95,18 @@ class DatasetExporter:
 
         if export_type == "sft":
             for trace in filtered_traces:
-                row_model = SFTBuilder.build_row(trace)
-                rows.append(row_model.model_dump())
+                sft_row = SFTBuilder.build_row(trace)
+                rows.append(sft_row.model_dump())
 
         elif export_type == "dpo":
             for trace in filtered_traces:
-                row_model = DPOBuilder.build_row(trace, trace)
-                rows.append(row_model.model_dump())
+                dpo_row = DPOBuilder.build_row(trace, trace)
+                rows.append(dpo_row.model_dump())
 
         elif export_type == "prm":
             for trace in filtered_traces:
-                row_model = PRMBuilder.build_row(trace)
-                rows.append(row_model.model_dump())
+                prm_row = PRMBuilder.build_row(trace)
+                rows.append(prm_row.model_dump())
 
         # Redact secrets and PII from all serialized data
         clean_rows = PrivacyRedactor.redact_data(rows)

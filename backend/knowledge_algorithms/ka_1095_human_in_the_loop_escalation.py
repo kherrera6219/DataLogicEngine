@@ -62,7 +62,7 @@ class KA1095HumanInTheLoopEscalation(KnowledgeAlgorithm):
 
     def _run_logic(self, input_data: KA1095Input) -> dict[str, Any]:
         risk_score = {"low": 1, "medium": 2, "high": 3, "critical": 4}
-        decisions = []
+        decisions: list[dict[str, Any]] = []
         for item in sorted(input_data.cases, key=lambda row: row.case_id):
             reasons = []
             if item.confidence < input_data.minimum_confidence:

@@ -27,7 +27,7 @@ def load_version_authority(path: str | Path | None = None) -> dict[str, Any]:
     """Load and minimally validate the single checked-in version authority."""
 
     if path is not None:
-        candidates = (Path(path),)
+        candidates: tuple[Path, ...] = (Path(path),)
     else:
         candidates = _authority_candidates()
     authority_path = next((candidate for candidate in candidates if candidate.is_file()), None)

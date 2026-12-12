@@ -113,7 +113,7 @@ def _identity_version(path: Path) -> str | None:
 
 
 def _graph_snapshot_inventory(path: Path) -> dict[str, Any]:
-    result = {"present": path.is_file(), "sha256": None, "error": None}
+    result: dict[str, Any] = {"present": path.is_file(), "sha256": None, "error": None}
     if not path.is_file():
         return result
     try:

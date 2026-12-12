@@ -71,7 +71,7 @@ def error_response(
     Returns:
         Tuple of (Response, status_code)
     """
-    response = {
+    response: dict[str, Any] = {
         "success": False,
         "error": {
             "code": error_code or _status_to_error_code(status_code),

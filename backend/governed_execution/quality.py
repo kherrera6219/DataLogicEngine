@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from hashlib import sha256
-from typing import Iterable
+from typing import Any, Iterable
 
 from backend.governed_execution.contracts import (
     ClaimRecord,
@@ -85,8 +85,9 @@ def calculate_confidence(
             ),
         )
 
+    measured = {name: value for name, value in components.items() if value is not None}
     value = round(
-        sum(float(components[name]) * weight for name, weight in CONFIDENCE_WEIGHTS.items()),
+        sum(float(measured[name]) * weight for name, weight in CONFIDENCE_WEIGHTS.items()),
         4,
     )
     return ConfidenceMeasurement(
@@ -317,7 +318,7 @@ def _ratio(numerator: int, denominator: int) -> float | None:
     return round(numerator / denominator, 4)
 
 
-def _bounded_float(value: object) -> float | None:
+def _bounded_float(value: Any) -> float | None:
     try:
         if value is None:
             return None

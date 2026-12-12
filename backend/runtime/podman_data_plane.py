@@ -795,7 +795,10 @@ class PodmanDataPlaneManager:
                 with psycopg2.connect(settings["database_url"], connect_timeout=3) as connection:
                     with connection.cursor() as cursor:
                         cursor.execute("SELECT current_database(), current_user")
-                        database, user = cursor.fetchone()
+                        row = cursor.fetchone()
+                if row is None:
+                    raise PodmanDataPlaneError("postgresql_identity_probe_failed")
+                database, user = row
                 if database != "datalogic" or user != self.credentials["postgresql"].username:
                     raise PodmanDataPlaneError("postgresql_identity_probe_failed")
                 return

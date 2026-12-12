@@ -6,7 +6,7 @@ Manages per-tenant budget tracking with kill-switch.
 
 import logging
 from datetime import datetime, UTC
-from typing import Dict, Any
+from typing import Optional, Dict, Any
 
 logger = logging.getLogger(__name__)
 
@@ -36,7 +36,7 @@ class BudgetManager:
         """Initialize budget manager."""
         self.db_session = db_session
         self.default_budget = default_budget
-        self.in_memory_budgets = {}
+        self.in_memory_budgets: dict[str, Any] = {}
         logger.info("BudgetManager initialized")
 
     def get_budget(self, tenant_id: str) -> Dict[str, Any]:
@@ -94,8 +94,8 @@ class BudgetManager:
         token_cost = (token_count / 1000) * self.TOKEN_COST_PER_1K
         return base_cost + token_cost
 
-    def charge(self, tenant_id: str, amount: float, tier: str = None,
-               session_id: str = None) -> Dict[str, Any]:
+    def charge(self, tenant_id: str, amount: float, tier: Optional[str] = None,
+               session_id: Optional[str] = None) -> Dict[str, Any]:
         """Charge amount to tenant budget."""
         budget = self.get_budget(tenant_id)
         
@@ -142,7 +142,7 @@ class BudgetManager:
         
         return result
 
-    def reset_budget(self, tenant_id: str, new_limit: float = None) -> Dict[str, Any]:
+    def reset_budget(self, tenant_id: str, new_limit: Optional[float] = None) -> Dict[str, Any]:
         """Reset budget for tenant."""
         limit = new_limit or self.default_budget
         

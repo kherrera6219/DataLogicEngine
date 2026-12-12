@@ -27,7 +27,7 @@ class KA053DynamicKnowledgeCompression(KnowledgeAlgorithm):
         self.ka_id = "KA-053"
 
     def _run_logic(self, input_data: KA053Input) -> dict[str, Any]:
-        proposals = []
+        proposals: list[dict[str, Any]] = []
         total_nodes = 0
         for index, segment in enumerate(input_data.graph_segments, start=1):
             node_ids = sorted(

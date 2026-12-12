@@ -223,8 +223,7 @@ class KA031AlgorithmSelectionEngine(KnowledgeAlgorithm):
 
     @staticmethod
     def _dedupe(items: List[str]) -> List[str]:
-        seen = set()
-        return [item for item in items if not (item in seen or seen.add(item))]
+        return list(dict.fromkeys(items))
 
 
 def run(context: Dict[str, Any]) -> Dict[str, Any]:

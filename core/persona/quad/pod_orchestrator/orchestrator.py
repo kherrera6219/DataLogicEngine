@@ -4,7 +4,7 @@ import logging
 import uuid
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import UTC, datetime
-from typing import Any, Dict, List, Tuple
+from typing import Optional, Any, Dict, List, Tuple
 
 from core.persona.quad.pod_models import (
     ExpandedPersona,
@@ -26,7 +26,7 @@ logger = logging.getLogger(__name__)
 class PodOrchestrator:
     """Main orchestrator for persona pod execution."""
 
-    def __init__(self, config: Dict[str, Any] = None):
+    def __init__(self, config: Optional[Dict[str, Any]] = None):
         """Initialize the orchestrator."""
         self.config = config or {}
 
@@ -43,7 +43,7 @@ class PodOrchestrator:
         query: str,
         context: Dict[str, Any],
         scaling_decision: ScalingDecision,
-        base_persona_results: Dict[str, Dict[str, Any]] = None,
+        base_persona_results: Optional[Dict[str, Dict[str, Any]]] = None,
     ) -> ScalingOrchestrationState:
         """Execute full pod orchestration."""
         logger.info("Starting pod orchestration")
@@ -64,7 +64,10 @@ class PodOrchestrator:
             return state
 
         try:
-            pods = self._spawn_pods(scaling_decision.expansion_plan, context)
+            expansion_plan = scaling_decision.expansion_plan
+            if expansion_plan is None:
+                raise ValueError("scaling decision requested expansion without an expansion plan")
+            pods = self._spawn_pods(expansion_plan, context)
             for pod in pods:
                 state.add_pod(pod)
 
@@ -207,7 +210,7 @@ class PodOrchestrator:
 
         return min(0.99, max(0.5, base_confidence + variation))
 
-    def _calculate_base_confidence(self, base_results: Dict[str, Dict[str, Any]]) -> float:
+    def _calculate_base_confidence(self, base_results: Optional[Dict[str, Dict[str, Any]]]) -> float:
         """Calculate confidence from base quad results."""
         if not base_results:
             return 0.5
@@ -271,6 +274,6 @@ class PodOrchestrator:
         return "\n".join(sections)
 
 
-def create_pod_orchestrator(config: Dict[str, Any] = None) -> PodOrchestrator:
+def create_pod_orchestrator(config: Optional[Dict[str, Any]] = None) -> PodOrchestrator:
     """Create and configure a PodOrchestrator instance."""
     return PodOrchestrator(config)

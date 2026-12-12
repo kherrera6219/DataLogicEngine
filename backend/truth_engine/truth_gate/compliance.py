@@ -3,7 +3,7 @@
 import logging
 import re
 from datetime import datetime, timedelta, UTC
-from typing import Dict, Any, List
+from typing import Optional, Dict, Any, List
 
 logger = logging.getLogger(__name__)
 
@@ -58,11 +58,11 @@ class ComplianceEnforcer:
         self.retention_years = retention_years
         logger.info("Control-map evidence enforcer initialized")
 
-    def enforce(self, request: Dict[str, Any], session_id: str = None) -> Dict[str, Any]:
+    def enforce(self, request: Dict[str, Any], session_id: Optional[str] = None) -> Dict[str, Any]:
         """
         Evaluate local technical controls without claiming legal compliance.
         """
-        result = {
+        result: dict[str, Any] = {
             'schema_version': 'dle.truth-control-evidence.v1',
             'report_classification': 'self_assessment_evidence',
             'framework_map': ['EU_AI_ACT', 'GDPR', 'NIS2'],
@@ -98,7 +98,7 @@ class ComplianceEnforcer:
         
         return result
 
-    def _enforce_article_53(self, request: Dict[str, Any], session_id: str) -> Dict[str, Any]:
+    def _enforce_article_53(self, request: Dict[str, Any], session_id: Optional[str]) -> Dict[str, Any]:
         """
         Enforce Article 53: Decision logging.
         
@@ -180,7 +180,7 @@ class ComplianceEnforcer:
             'retention_years': self.retention_years
         }
 
-    def _enforce_article_13(self, request: Dict[str, Any], session_id: str) -> Dict[str, Any]:
+    def _enforce_article_13(self, request: Dict[str, Any], session_id: Optional[str]) -> Dict[str, Any]:
         """
         Enforce Article 13: User explainability.
         
@@ -234,8 +234,8 @@ class ComplianceEnforcer:
         import hashlib
         return hashlib.sha256(query.encode()).hexdigest()[:16]
 
-    def get_compliance_report(self, tenant_id: str = None,
-                              date_from: datetime = None) -> Dict[str, Any]:
+    def get_compliance_report(self, tenant_id: Optional[str] = None,
+                              date_from: Optional[datetime] = None) -> Dict[str, Any]:
         """Generate a non-certifying control-map evidence availability report."""
         date_from = date_from or (datetime.now(UTC) - timedelta(days=30))
         

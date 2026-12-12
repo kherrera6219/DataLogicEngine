@@ -17,17 +17,18 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from sqlalchemy import Index, JSON, UUID, LargeBinary
 from sqlalchemy import JSON as JSONB
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Mapped
 from cryptography.fernet import Fernet
 from flask import current_app
 from flask_login import UserMixin
 import uuid
 
-from extensions import db
+from extensions import Model, db
 
 logger = logging.getLogger(__name__)
 
 
-class User(db.Model, UserMixin):
+class User(Model, UserMixin):
     """
     User model with security features.
 
@@ -47,13 +48,13 @@ class User(db.Model, UserMixin):
         {'extend_existing': True}
     )
 
-    id: int = db.Column(db.Integer, primary_key=True)
+    id: Mapped[int] = db.Column(db.Integer, primary_key=True)
 
     # Basic fields
-    username: str = db.Column(db.String(64), unique=True, nullable=False)
-    _email: str = db.Column('email', db.String(255), unique=True, nullable=False)
-    password_hash: Optional[str] = db.Column(db.String(256))
-    sid: Optional[str] = db.Column(db.String(255), unique=True, nullable=True)  # Windows SID
+    username: Mapped[str] = db.Column(db.String(64), unique=True, nullable=False)
+    _email: Mapped[str] = db.Column('email', db.String(255), unique=True, nullable=False)
+    password_hash: Mapped[Optional[str]] = db.Column(db.String(256))
+    sid: Mapped[Optional[str]] = db.Column(db.String(255), unique=True, nullable=True)  # Windows SID
 
     @property
     def email(self) -> Optional[str]:
@@ -78,14 +79,14 @@ class User(db.Model, UserMixin):
         from extensions import encryption_manager
         self._email = encryption_manager.encrypt(value, field_name='email')
 
-    active: bool = db.Column(db.Boolean, default=True)
-    created_at: datetime = db.Column(db.DateTime, default=lambda: datetime.now(UTC))
+    active: Mapped[bool] = db.Column(db.Boolean, default=True)
+    created_at: Mapped[datetime] = db.Column(db.DateTime, default=lambda: datetime.now(UTC))
 
     # Account security fields
-    failed_login_attempts: int = db.Column(db.Integer, default=0)
-    locked_until: Optional[datetime] = db.Column(db.DateTime)
-    last_successful_login: Optional[datetime] = db.Column(db.DateTime)
-    last_password_change: datetime = db.Column(db.DateTime, default=lambda: datetime.now(UTC))
+    failed_login_attempts: Mapped[int] = db.Column(db.Integer, default=0)
+    locked_until: Mapped[Optional[datetime]] = db.Column(db.DateTime)
+    last_successful_login: Mapped[Optional[datetime]] = db.Column(db.DateTime)
+    last_password_change: Mapped[datetime] = db.Column(db.DateTime, default=lambda: datetime.now(UTC))
 
     def set_password(self, password: str) -> None:
         """
@@ -220,7 +221,7 @@ class User(db.Model, UserMixin):
         return f'<User {self.username}>'
 
 
-class APIKey(db.Model):
+class APIKey(Model):
     """API key used for authenticating programmatic requests."""
     __tablename__ = 'api_keys'
     __table_args__ = {'extend_existing': True}
@@ -249,7 +250,7 @@ class APIKey(db.Model):
         }
 
 
-class PasswordHistory(db.Model):
+class PasswordHistory(Model):
     """Password history for preventing password reuse"""
     __tablename__ = 'password_history'
     __table_args__ = {'extend_existing': True}
@@ -263,7 +264,7 @@ class PasswordHistory(db.Model):
         return f'<PasswordHistory user_id={self.user_id} created={self.created_at}>'
 
 
-class AuditLog(db.Model):
+class AuditLog(Model):
     """Compliance audit log for tracking sensitive system actions."""
     __tablename__ = 'audit_logs'
     __table_args__ = {'extend_existing': True}
@@ -289,7 +290,7 @@ class AuditLog(db.Model):
         }
 
 
-class SimulationSession(db.Model):
+class SimulationSession(Model):
     """Simulation session model with encrypted fields."""
 
     __tablename__ = 'simulation_sessions'
@@ -301,11 +302,11 @@ class SimulationSession(db.Model):
         {'extend_existing': True}
     )
 
-    id: int = db.Column(db.Integer, primary_key=True)
-    session_id: str = db.Column(db.String(36), unique=True, nullable=False)
-    user_id: int = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
-    _name: Optional[str] = db.Column('name', db.String(100))
-    _description: Optional[str] = db.Column('description', db.Text)
+    id: Mapped[int] = db.Column(db.Integer, primary_key=True)
+    session_id: Mapped[str] = db.Column(db.String(36), unique=True, nullable=False)
+    user_id: Mapped[int] = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    _name: Mapped[Optional[str]] = db.Column('name', db.String(100))
+    _description: Mapped[Optional[str]] = db.Column('description', db.Text)
 
     @property
     def name(self) -> Optional[str]:
@@ -347,31 +348,31 @@ class SimulationSession(db.Model):
         from extensions import encryption_manager
         self._description = encryption_manager.encrypt(value, field_name='sim_desc')
 
-    parameters: Optional[Dict] = db.Column(JSON)
-    status: Optional[str] = db.Column(db.String(20))
-    current_step: Optional[int] = db.Column(db.Integer)
-    total_steps: Optional[int] = db.Column(db.Integer)
-    created_at: datetime = db.Column(db.DateTime, default=lambda: datetime.now(UTC))
-    started_at: Optional[datetime] = db.Column(db.DateTime)
-    completed_at: Optional[datetime] = db.Column(db.DateTime)
-    results: Optional[Dict] = db.Column(JSON)
-    contract_version: str = db.Column(db.String(32), nullable=False, default='dle-simulation.v1')
-    engine_id: str = db.Column(db.String(64), nullable=False, default='multi-agent-debate')
-    engine_version: str = db.Column(db.String(32), nullable=False, default='3.0.0')
-    scenario_revision: Optional[str] = db.Column(db.String(64))
-    seed: int = db.Column(db.Integer, nullable=False, default=0)
-    plan: Optional[Dict] = db.Column(JSON)
-    budget: Optional[Dict] = db.Column(JSON)
-    provider_call_count: int = db.Column(db.Integer, nullable=False, default=0)
-    tool_call_count: int = db.Column(db.Integer, nullable=False, default=0)
-    checkpoint_sequence: int = db.Column(db.Integer, nullable=False, default=0)
-    revision: int = db.Column(db.Integer, nullable=False, default=1)
-    trace_id: Optional[str] = db.Column(db.String(36))
-    last_error_code: Optional[str] = db.Column(db.String(100))
-    last_error_message: Optional[str] = db.Column(db.String(500))
-    pause_requested_at: Optional[datetime] = db.Column(db.DateTime)
-    cancellation_requested_at: Optional[datetime] = db.Column(db.DateTime)
-    artifact_state: str = db.Column(db.String(32), nullable=False, default='pending')
+    parameters: Mapped[Optional[Dict]] = db.Column(JSON)
+    status: Mapped[Optional[str]] = db.Column(db.String(20))
+    current_step: Mapped[Optional[int]] = db.Column(db.Integer)
+    total_steps: Mapped[Optional[int]] = db.Column(db.Integer)
+    created_at: Mapped[datetime] = db.Column(db.DateTime, default=lambda: datetime.now(UTC))
+    started_at: Mapped[Optional[datetime]] = db.Column(db.DateTime)
+    completed_at: Mapped[Optional[datetime]] = db.Column(db.DateTime)
+    results: Mapped[Optional[Dict]] = db.Column(JSON)
+    contract_version: Mapped[str] = db.Column(db.String(32), nullable=False, default='dle-simulation.v1')
+    engine_id: Mapped[str] = db.Column(db.String(64), nullable=False, default='multi-agent-debate')
+    engine_version: Mapped[str] = db.Column(db.String(32), nullable=False, default='3.0.0')
+    scenario_revision: Mapped[Optional[str]] = db.Column(db.String(64))
+    seed: Mapped[int] = db.Column(db.Integer, nullable=False, default=0)
+    plan: Mapped[Optional[Dict]] = db.Column(JSON)
+    budget: Mapped[Optional[Dict]] = db.Column(JSON)
+    provider_call_count: Mapped[int] = db.Column(db.Integer, nullable=False, default=0)
+    tool_call_count: Mapped[int] = db.Column(db.Integer, nullable=False, default=0)
+    checkpoint_sequence: Mapped[int] = db.Column(db.Integer, nullable=False, default=0)
+    revision: Mapped[int] = db.Column(db.Integer, nullable=False, default=1)
+    trace_id: Mapped[Optional[str]] = db.Column(db.String(36))
+    last_error_code: Mapped[Optional[str]] = db.Column(db.String(100))
+    last_error_message: Mapped[Optional[str]] = db.Column(db.String(500))
+    pause_requested_at: Mapped[Optional[datetime]] = db.Column(db.DateTime)
+    cancellation_requested_at: Mapped[Optional[datetime]] = db.Column(db.DateTime)
+    artifact_state: Mapped[str] = db.Column(db.String(32), nullable=False, default='pending')
 
     user = db.relationship('User', backref=db.backref('simulations', lazy='dynamic'))
 
@@ -414,7 +415,7 @@ class SimulationSession(db.Model):
         return f'<SimulationSession {self.session_id}>'
 
 
-class SimulationStep(db.Model):
+class SimulationStep(Model):
     """Durable, retryable workflow step for one simulation revision."""
 
     __tablename__ = 'simulation_steps'
@@ -439,7 +440,7 @@ class SimulationStep(db.Model):
     created_at = db.Column(db.DateTime, nullable=False, default=lambda: datetime.now(UTC))
 
 
-class SimulationEventRecord(db.Model):
+class SimulationEventRecord(Model):
     """Content-free durable progress/audit event."""
 
     __tablename__ = 'simulation_events'
@@ -460,7 +461,7 @@ class SimulationEventRecord(db.Model):
     created_at = db.Column(db.DateTime, nullable=False, default=lambda: datetime.now(UTC))
 
 
-class SimulationProviderCall(db.Model):
+class SimulationProviderCall(Model):
     """Secret/content-free provider attempt ledger for a simulation turn."""
 
     __tablename__ = 'simulation_provider_calls'
@@ -495,7 +496,7 @@ class SimulationProviderCall(db.Model):
     completed_at = db.Column(db.DateTime)
 
 
-class SimulationEvidenceRecord(db.Model):
+class SimulationEvidenceRecord(Model):
     """Stable evidence/provenance reference used by a simulation validator."""
 
     __tablename__ = 'simulation_evidence'
@@ -516,7 +517,7 @@ class SimulationEvidenceRecord(db.Model):
     created_at = db.Column(db.DateTime, nullable=False, default=lambda: datetime.now(UTC))
 
 
-class SimulationCheckpoint(db.Model):
+class SimulationCheckpoint(Model):
     """Restart/pause checkpoint anchored to an immutable state hash."""
 
     __tablename__ = 'simulation_checkpoints'
@@ -536,7 +537,7 @@ class SimulationCheckpoint(db.Model):
     created_at = db.Column(db.DateTime, nullable=False, default=lambda: datetime.now(UTC))
 
 
-class SimulationArtifact(db.Model):
+class SimulationArtifact(Model):
     """PostgreSQL reference to a required simulation object-store artifact."""
 
     __tablename__ = 'simulation_artifacts'
@@ -559,7 +560,7 @@ class SimulationArtifact(db.Model):
     verified_at = db.Column(db.DateTime)
 
 
-class KnowledgeGraphNode(db.Model):
+class KnowledgeGraphNode(Model):
     """Canonical knowledge graph node model — merged from graph and content node schemas."""
 
     __tablename__ = 'ukg_knowledge_nodes'
@@ -571,27 +572,27 @@ class KnowledgeGraphNode(db.Model):
         {'extend_existing': True}
     )
 
-    id: int = db.Column(db.Integer, primary_key=True)
+    id: Mapped[int] = db.Column(db.Integer, primary_key=True)
     # Graph identity fields
-    node_id: str = db.Column(db.String(50), unique=True, nullable=True)
-    node_type: Optional[str] = db.Column(db.String(50))
-    label: Optional[str] = db.Column(db.String(100))
-    description: Optional[str] = db.Column(db.Text)
-    axis_number: Optional[int] = db.Column(db.Integer)
-    data: Optional[Dict] = db.Column(JSON)
+    node_id: Mapped[str] = db.Column(db.String(50), unique=True, nullable=True)
+    node_type: Mapped[Optional[str]] = db.Column(db.String(50))
+    label: Mapped[Optional[str]] = db.Column(db.String(100))
+    description: Mapped[Optional[str]] = db.Column(db.Text)
+    axis_number: Mapped[Optional[int]] = db.Column(db.Integer)
+    data: Mapped[Optional[Dict]] = db.Column(JSON)
     # Knowledge content fields
-    uid: Optional[str] = db.Column(db.String(255), unique=True, nullable=True)
-    title: Optional[str] = db.Column(db.String(255), nullable=True)
-    content: Optional[str] = db.Column(db.Text, nullable=True)
-    content_type: Optional[str] = db.Column(db.String(50), nullable=True)
-    pillar_level_id: Optional[int] = db.Column(db.Integer, db.ForeignKey('ukg_pillar_levels.id'), nullable=True)
-    domain_id: Optional[int] = db.Column(db.Integer, db.ForeignKey('ukg_domains.id'), nullable=True)
-    location_id: Optional[int] = db.Column(db.Integer, db.ForeignKey('ukg_locations.id'), nullable=True)
-    time_context_id: Optional[int] = db.Column(db.Integer, db.ForeignKey('ukg_time_contexts.id'), nullable=True)
-    node_metadata: Optional[Dict] = db.Column(JSON, nullable=True)
-    tenant_id: Optional[str] = db.Column(db.String(64), nullable=True)
-    created_at: Optional[datetime] = db.Column(db.DateTime, default=lambda: datetime.now(UTC))
-    updated_at: Optional[datetime] = db.Column(db.DateTime, default=lambda: datetime.now(UTC), onupdate=lambda: datetime.now(UTC))
+    uid: Mapped[Optional[str]] = db.Column(db.String(255), unique=True, nullable=True)
+    title: Mapped[Optional[str]] = db.Column(db.String(255), nullable=True)
+    content: Mapped[Optional[str]] = db.Column(db.Text, nullable=True)
+    content_type: Mapped[Optional[str]] = db.Column(db.String(50), nullable=True)
+    pillar_level_id: Mapped[Optional[int]] = db.Column(db.Integer, db.ForeignKey('ukg_pillar_levels.id'), nullable=True)
+    domain_id: Mapped[Optional[int]] = db.Column(db.Integer, db.ForeignKey('ukg_domains.id'), nullable=True)
+    location_id: Mapped[Optional[int]] = db.Column(db.Integer, db.ForeignKey('ukg_locations.id'), nullable=True)
+    time_context_id: Mapped[Optional[int]] = db.Column(db.Integer, db.ForeignKey('ukg_time_contexts.id'), nullable=True)
+    node_metadata: Mapped[Optional[Dict]] = db.Column(JSON, nullable=True)
+    tenant_id: Mapped[Optional[str]] = db.Column(db.String(64), nullable=True)
+    created_at: Mapped[Optional[datetime]] = db.Column(db.DateTime, default=lambda: datetime.now(UTC))
+    updated_at: Mapped[Optional[datetime]] = db.Column(db.DateTime, default=lambda: datetime.now(UTC), onupdate=lambda: datetime.now(UTC))
 
     # Relationships
     integrated_views = db.relationship("IntegratedView", back_populates="knowledge_node", cascade="all, delete-orphan")
@@ -649,7 +650,7 @@ class KnowledgeGraphNode(db.Model):
         return f'<KnowledgeGraphNode {self.node_id or self.uid}>'
 
 
-class KnowledgeGraphEdge(db.Model):
+class KnowledgeGraphEdge(Model):
     """Knowledge graph edge model."""
 
     __tablename__ = 'ukg_knowledge_edges'
@@ -661,13 +662,13 @@ class KnowledgeGraphEdge(db.Model):
         {'extend_existing': True}
     )
 
-    id: int = db.Column(db.Integer, primary_key=True)
-    edge_id: str = db.Column(db.String(50), unique=True, nullable=False)
-    source_node_id: str = db.Column(db.String(50), db.ForeignKey('ukg_knowledge_nodes.node_id'), nullable=False)
-    target_node_id: str = db.Column(db.String(50), db.ForeignKey('ukg_knowledge_nodes.node_id'), nullable=False)
-    edge_type: Optional[str] = db.Column(db.String(50))
-    weight: Optional[float] = db.Column(db.Float)
-    data: Optional[Dict] = db.Column(JSON)
+    id: Mapped[int] = db.Column(db.Integer, primary_key=True)
+    edge_id: Mapped[str] = db.Column(db.String(50), unique=True, nullable=False)
+    source_node_id: Mapped[str] = db.Column(db.String(50), db.ForeignKey('ukg_knowledge_nodes.node_id'), nullable=False)
+    target_node_id: Mapped[str] = db.Column(db.String(50), db.ForeignKey('ukg_knowledge_nodes.node_id'), nullable=False)
+    edge_type: Mapped[Optional[str]] = db.Column(db.String(50))
+    weight: Mapped[Optional[float]] = db.Column(db.Float)
+    data: Mapped[Optional[Dict]] = db.Column(JSON)
 
     source = db.relationship('KnowledgeGraphNode', foreign_keys=[source_node_id], backref=db.backref('out_edges', lazy='dynamic'))
     target = db.relationship('KnowledgeGraphNode', foreign_keys=[target_node_id], backref=db.backref('in_edges', lazy='dynamic'))
@@ -688,7 +689,7 @@ class KnowledgeGraphEdge(db.Model):
         return f'<KnowledgeGraphEdge {self.edge_id}>'
 
 
-class LLMProvider(db.Model):
+class LLMProvider(Model):
     """LLM Provider configuration with encrypted API keys."""
     __tablename__ = 'llm_providers'
     __table_args__ = {'extend_existing': True}
@@ -795,7 +796,7 @@ class LLMProvider(db.Model):
         return result
 
 
-class LLMProviderUsage(db.Model):
+class LLMProviderUsage(Model):
     """Secret-free provider egress, usage, retry, and privacy ledger."""
     __tablename__ = 'llm_provider_usage'
     __table_args__ = (
@@ -835,7 +836,7 @@ class LLMProviderUsage(db.Model):
     created_at = db.Column(db.DateTime, default=lambda: datetime.now(UTC))
 
 
-class PromptTemplate(db.Model):
+class PromptTemplate(Model):
     """Versioned prompt template registry."""
     __tablename__ = 'prompt_templates'
     __table_args__ = (
@@ -883,7 +884,7 @@ class PromptTemplate(db.Model):
         }
 
 
-class FeatureFlag(db.Model):
+class FeatureFlag(Model):
     """Runtime feature flag registry with per-tenant targeting."""
     __tablename__ = 'feature_flags'
     __table_args__ = (
@@ -917,7 +918,7 @@ class FeatureFlag(db.Model):
         }
 
 
-class FeatureFlagAuditEvent(db.Model):
+class FeatureFlagAuditEvent(Model):
     """Immutable audit log for feature flag changes."""
     __tablename__ = 'feature_flag_audit_events'
     __table_args__ = (
@@ -950,7 +951,7 @@ class FeatureFlagAuditEvent(db.Model):
         }
 
 
-class ModelRoutingPolicy(db.Model):
+class ModelRoutingPolicy(Model):
     """Versioned model routing policy registry."""
     __tablename__ = 'model_routing_policies'
     __table_args__ = (
@@ -981,7 +982,7 @@ class ModelRoutingPolicy(db.Model):
         }
 
 
-class GatewayVirtualModel(db.Model):
+class GatewayVirtualModel(Model):
     """PostgreSQL authority for one published gateway virtual-model policy."""
 
     __tablename__ = 'gateway_virtual_models'
@@ -1018,7 +1019,7 @@ class GatewayVirtualModel(db.Model):
         }
 
 
-class AIAuditEvent(db.Model):
+class AIAuditEvent(Model):
     """AI governance audit trail with model/policy metadata."""
     __tablename__ = 'ai_audit_events'
     __table_args__ = (
@@ -1078,7 +1079,7 @@ class AIAuditEvent(db.Model):
         }
 
 
-class ExternalAPIKey(db.Model):
+class ExternalAPIKey(Model):
     """API keys for external clients."""
     __tablename__ = 'external_api_keys'
     __table_args__ = {'extend_existing': True}
@@ -1181,7 +1182,7 @@ class ExternalAPIKey(db.Model):
         }
 
 
-class GatewayIdempotencyRecord(db.Model):
+class GatewayIdempotencyRecord(Model):
     """Durable authority preventing duplicate external gateway execution."""
 
     __tablename__ = 'gateway_idempotency_records'
@@ -1235,7 +1236,7 @@ class GatewayIdempotencyRecord(db.Model):
         return payload
 
 
-class GatewayAsyncRun(db.Model):
+class GatewayAsyncRun(Model):
     """Durable authority for one bounded external gateway job."""
 
     __tablename__ = 'gateway_async_runs'
@@ -1311,7 +1312,7 @@ class GatewayAsyncRun(db.Model):
         }
 
 
-class KAProductRun(db.Model):
+class KAProductRun(Model):
     """Durable principal-owned plan and execution record for the KA product API."""
 
     __tablename__ = "ka_product_runs"
@@ -1411,7 +1412,7 @@ class KAProductRun(db.Model):
         }
 
 
-class IngestionJob(db.Model):
+class IngestionJob(Model):
     """PostgreSQL authority for one bounded local ingestion lifecycle."""
 
     __tablename__ = 'ingestion_jobs'
@@ -1495,7 +1496,7 @@ class IngestionJob(db.Model):
         return payload
 
 
-class IngestionFile(db.Model):
+class IngestionFile(Model):
     """One acquired or rejected file within an ingestion job."""
 
     __tablename__ = 'ingestion_files'
@@ -1546,7 +1547,7 @@ class IngestionFile(db.Model):
     )
 
 
-class IngestionChunk(db.Model):
+class IngestionChunk(Model):
     """Stable document-scoped chunk and its materialization checkpoint."""
 
     __tablename__ = 'ingestion_chunks'
@@ -1584,7 +1585,7 @@ class IngestionChunk(db.Model):
     )
 
 
-class IngestionAttempt(db.Model):
+class IngestionAttempt(Model):
     """One durable processing attempt and checkpoint for an ingestion job."""
 
     __tablename__ = 'ingestion_attempts'
@@ -1610,7 +1611,7 @@ class IngestionAttempt(db.Model):
     completed_at = db.Column(db.DateTime, nullable=True)
 
 
-class ChatSession(db.Model):
+class ChatSession(Model):
     """A collection of related messages."""
     __tablename__ = 'chat_sessions'
     __table_args__ = {'extend_existing': True}
@@ -1638,7 +1639,7 @@ class ChatSession(db.Model):
         }
 
 
-class ChatMessage(db.Model):
+class ChatMessage(Model):
     """A single turn in a chat session."""
     __tablename__ = 'chat_messages'
     __table_args__ = {'extend_existing': True}
@@ -1653,7 +1654,7 @@ class ChatMessage(db.Model):
     created_at = db.Column(db.DateTime, default=lambda: datetime.now(UTC))
 
 
-class TraceRun(db.Model):
+class TraceRun(Model):
     """Top-level trace run capturing a complete chat interaction."""
     __tablename__ = 'trace_runs'
 
@@ -1761,7 +1762,7 @@ class TraceRun(db.Model):
         }
 
 
-class TraceStage(db.Model):
+class TraceStage(Model):
     """Individual stage in the execution pipeline (Layer 1-10 or Step 1-12)."""
     __tablename__ = 'trace_stages'
 
@@ -1822,7 +1823,7 @@ class TraceStage(db.Model):
         }
 
 
-class TraceEvidence(db.Model):
+class TraceEvidence(Model):
     """Evidence item used in a run."""
     __tablename__ = 'trace_evidence'
 
@@ -1925,7 +1926,7 @@ class TraceEvidence(db.Model):
         }
 
 
-class TraceClaim(db.Model):
+class TraceClaim(Model):
     """Individual claim extracted from the final answer."""
     __tablename__ = 'trace_claims'
 
@@ -1964,7 +1965,7 @@ class TraceClaim(db.Model):
         }
 
 
-class TraceAxisVector(db.Model):
+class TraceAxisVector(Model):
     """17-axis coordinate vector for a run."""
     __tablename__ = 'trace_axis_vectors'
 
@@ -1986,7 +1987,7 @@ class TraceAxisVector(db.Model):
         }
 
 
-class TracePersona(db.Model):
+class TracePersona(Model):
     """Persona execution trace (Quad Persona + custom)."""
     __tablename__ = 'trace_personas'
 
@@ -2049,7 +2050,7 @@ class TracePersona(db.Model):
         }
 
 
-class TraceKAInvocation(db.Model):
+class TraceKAInvocation(Model):
     """Knowledge Algorithm invocation trace."""
     __tablename__ = 'trace_ka_invocations'
 
@@ -2093,7 +2094,7 @@ class TraceKAInvocation(db.Model):
         }
 
 
-class TracePolicyDecision(db.Model):
+class TracePolicyDecision(Model):
     """Policy/guardrail decision trace."""
     __tablename__ = 'trace_policy_decisions'
 
@@ -2127,7 +2128,7 @@ class TracePolicyDecision(db.Model):
         }
 
 
-class TraceMemoryEvent(db.Model):
+class TraceMemoryEvent(Model):
     """Event capturing memory interaction during a run."""
     __tablename__ = 'trace_memory_events'
 
@@ -2157,7 +2158,7 @@ class TraceMemoryEvent(db.Model):
         }
 
 
-class TraceArtifact(db.Model):
+class TraceArtifact(Model):
     """Intermediate artifact generated during a run."""
     __tablename__ = 'trace_artifacts'
 
@@ -2192,7 +2193,7 @@ class TraceArtifact(db.Model):
         }
 
 
-class ClaimEvidenceLink(db.Model):
+class ClaimEvidenceLink(Model):
     """Explicit link between claims and evidence with confidence."""
     __tablename__ = 'claim_evidence_links'
 
@@ -2206,7 +2207,7 @@ class ClaimEvidenceLink(db.Model):
     validator_id = db.Column(db.String(100), nullable=True)
 
 
-class TraceCitation(db.Model):
+class TraceCitation(Model):
     """A rendered answer citation resolved to persisted evidence."""
     __tablename__ = 'trace_citations'
 
@@ -2232,7 +2233,7 @@ class TraceCitation(db.Model):
         }
 
 
-class TraceValidator(db.Model):
+class TraceValidator(Model):
     """One versioned validator observation used by a governed decision."""
     __tablename__ = 'trace_validators'
 
@@ -2262,7 +2263,7 @@ class TraceValidator(db.Model):
         }
 
 
-class TraceQualityDecision(db.Model):
+class TraceQualityDecision(Model):
     """Versioned confidence measurement or convergence decision."""
     __tablename__ = 'trace_quality_decisions'
 
@@ -2294,7 +2295,7 @@ class TraceQualityDecision(db.Model):
         }
 
 
-class TraceSpan(db.Model):
+class TraceSpan(Model):
     """Detailed timing span for performance tracing."""
     __tablename__ = 'trace_spans'
 
@@ -2310,7 +2311,7 @@ class TraceSpan(db.Model):
     tags = db.Column(JSONB, nullable=True)
 
 
-class StageLog(db.Model):
+class StageLog(Model):
     """Raw logs from a specific stage."""
     __tablename__ = 'trace_stage_logs'
 
@@ -2323,7 +2324,7 @@ class StageLog(db.Model):
     extra = db.Column(JSONB, nullable=True)
 
 
-class TraceExport(db.Model):
+class TraceExport(Model):
     """History of trace exports."""
     __tablename__ = 'trace_exports'
 
@@ -2362,7 +2363,7 @@ class TraceExport(db.Model):
         }
 
 
-class ComplianceMapping(db.Model):
+class ComplianceMapping(Model):
     """Mapping of trace data to compliance requirements."""
     __tablename__ = 'compliance_mappings'
 
@@ -2375,7 +2376,7 @@ class ComplianceMapping(db.Model):
     evidence_refs = db.Column(JSONB, nullable=True)
 
 
-class ArtifactRedaction(db.Model):
+class ArtifactRedaction(Model):
     """Record of redaction operations on artifacts."""
     __tablename__ = 'artifact_redactions'
 
@@ -2389,7 +2390,7 @@ class ArtifactRedaction(db.Model):
     timestamp = db.Column(db.DateTime, default=lambda: datetime.now(UTC))
 
 
-class EvidenceConflict(db.Model):
+class EvidenceConflict(Model):
     """Record of identified evidence conflicts."""
     __tablename__ = 'evidence_conflicts'
 
@@ -2404,7 +2405,7 @@ class EvidenceConflict(db.Model):
     resolution = db.Column(db.String(100), nullable=True)
 
 
-class PersonaEvidenceLink(db.Model):
+class PersonaEvidenceLink(Model):
     """Link between persona and evidence items."""
     __tablename__ = 'persona_evidence_links'
 
@@ -2413,7 +2414,7 @@ class PersonaEvidenceLink(db.Model):
     evidence_id = db.Column(UUID(as_uuid=True), db.ForeignKey('trace_evidence.evidence_id'), nullable=False)
 
 
-class StageArtifactLink(db.Model):
+class StageArtifactLink(Model):
     """Link between stage and its artifacts."""
     __tablename__ = 'stage_artifact_links'
 
@@ -2424,7 +2425,7 @@ class StageArtifactLink(db.Model):
     role = db.Column(db.String(20), default='output')  # input, output
 
 
-class KAArtifactLink(db.Model):
+class KAArtifactLink(Model):
     """Link between KA invocation and artifacts."""
     __tablename__ = 'ka_artifact_links'
 
@@ -2434,7 +2435,7 @@ class KAArtifactLink(db.Model):
 
     role = db.Column(db.String(20), default='output')
 
-class Persona(db.Model):
+class Persona(Model):
     """Model for Personas in the Quad Persona System."""
     __tablename__ = 'ukg_personas'
     
@@ -2467,7 +2468,7 @@ class Persona(db.Model):
             'updated_at': self.updated_at.isoformat() if self.updated_at else None
         }
 
-class Perspective(db.Model):
+class Perspective(Model):
     """Model for Perspectives generated by personas on knowledge nodes."""
     __tablename__ = 'ukg_perspectives'
     
@@ -2501,7 +2502,7 @@ class Perspective(db.Model):
             'updated_at': self.updated_at.isoformat() if self.updated_at else None
         }
 
-class IntegratedView(db.Model):
+class IntegratedView(Model):
     """Model for Integrated Views synthesized from multiple perspectives."""
     __tablename__ = 'ukg_integrated_views'
     __table_args__ = {'extend_existing': True}
@@ -2541,7 +2542,7 @@ class IntegratedView(db.Model):
 # Compatibility Aliases
 # APIKey = ExternalAPIKey  # Replaced by direct class definition
 
-class MCPServer(db.Model):
+class MCPServer(Model):
     """Model for MCP server configurations"""
     __tablename__ = 'mcp_servers'
     __table_args__ = {'extend_existing': True}
@@ -2646,14 +2647,14 @@ class MCPServer(db.Model):
             'requested_scopes', 'limits',
         }
         safe = {key: config.get(key) for key in safe_keys if key in config}
-        env = config.get('env') if isinstance(config.get('env'), dict) else {}
-        credential_env = config.get('credential_env') if isinstance(config.get('credential_env'), dict) else {}
+        env = _raw_value if isinstance(_raw_value := config.get('env'), dict) else {}
+        credential_env = _raw_value if isinstance(_raw_value := config.get('credential_env'), dict) else {}
         safe['env_keys'] = sorted(env)
         safe['credential_keys'] = sorted(credential_env)
         return safe
 
 
-class MCPResource(db.Model):
+class MCPResource(Model):
     """Model for MCP resources"""
     __tablename__ = 'mcp_resources'
     __table_args__ = {'extend_existing': True}
@@ -2695,7 +2696,7 @@ class MCPResource(db.Model):
         }
 
 
-class MCPTool(db.Model):
+class MCPTool(Model):
     """Model for MCP tools"""
     __tablename__ = 'mcp_tools'
     __table_args__ = {'extend_existing': True}
@@ -2743,7 +2744,7 @@ class MCPTool(db.Model):
         }
 
 
-class MCPPrompt(db.Model):
+class MCPPrompt(Model):
     """Model for MCP prompt templates"""
     __tablename__ = 'mcp_prompts'
     __table_args__ = {'extend_existing': True}
@@ -2784,7 +2785,7 @@ class MCPPrompt(db.Model):
             'updated_at': self.updated_at.isoformat() if self.updated_at else None
         }
 
-class TruthSession(db.Model):
+class TruthSession(Model):
     """Track Truth Engine reasoning sessions with 5-tier workflow support"""
     __tablename__ = 'truth_sessions'
     __table_args__ = {'extend_existing': True}
@@ -2847,7 +2848,7 @@ class TruthSession(db.Model):
             'completed_at': self.completed_at.isoformat() if self.completed_at else None
         }
 
-class TruthAuditEvent(db.Model):
+class TruthAuditEvent(Model):
     """EU AI Act Article 53 compliant audit trail with hash chain immutability"""
     __tablename__ = 'truth_audit_events'
     __table_args__ = {'extend_existing': True}
@@ -2905,7 +2906,7 @@ class TruthAuditEvent(db.Model):
             'retention_until': self.retention_until.isoformat() if self.retention_until else None
         }
 
-class TruthArtifact(db.Model):
+class TruthArtifact(Model):
     """Store simulation outputs, graphs, deliverables with 7-year retention"""
     __tablename__ = 'truth_artifacts'
     __table_args__ = {'extend_existing': True}
@@ -2949,7 +2950,7 @@ class TruthArtifact(db.Model):
             'retention_until': self.retention_until.isoformat() if self.retention_until else None
         }
 
-class TruthBudget(db.Model):
+class TruthBudget(Model):
     """Per-tenant budget tracking with kill-switch capability"""
     __tablename__ = 'truth_budgets'
     __table_args__ = {'extend_existing': True}
@@ -2998,7 +2999,7 @@ class TruthBudget(db.Model):
             'updated_at': self.updated_at.isoformat() if self.updated_at else None
         }
 
-class TruthMetric(db.Model):
+class TruthMetric(Model):
     """MLflow-style metrics tracking for Truth Engine performance"""
     __tablename__ = 'truth_metrics'
     __table_args__ = {'extend_existing': True}
@@ -3037,7 +3038,7 @@ class TruthMetric(db.Model):
             'timestamp': self.timestamp.isoformat() if self.timestamp else None
         }
 
-class TruthLinkMessage(db.Model):
+class TruthLinkMessage(Model):
     """Inter-module messaging for TruthLink event bus"""
     __tablename__ = 'truth_link_messages'
     __table_args__ = {'extend_existing': True}
@@ -3076,7 +3077,7 @@ class TruthLinkMessage(db.Model):
 # Missing UKG Model Definitions
 # -------------------------------------------------------------------------
 
-class PillarLevel(db.Model):
+class PillarLevel(Model):
     """Model for Pillar Levels (Axis 1: Knowledge)."""
     __tablename__ = 'ukg_pillar_levels'
     __table_args__ = {'extend_existing': True}
@@ -3104,7 +3105,7 @@ class PillarLevel(db.Model):
             'updated_at': self.updated_at.isoformat() if self.updated_at else None
         }
 
-class Sector(db.Model):
+class Sector(Model):
     """Model for Sectors (Axis 2)."""
     __tablename__ = 'ukg_sectors'
     __table_args__ = {'extend_existing': True}
@@ -3129,7 +3130,7 @@ class Sector(db.Model):
             'created_at': self.created_at.isoformat() if self.created_at else None
         }
 
-class Domain(db.Model):
+class Domain(Model):
     """Model for Domains (Axis 3)."""
     __tablename__ = 'ukg_domains'
     __table_args__ = {'extend_existing': True}
@@ -3152,7 +3153,7 @@ class Domain(db.Model):
             'created_at': self.created_at.isoformat() if self.created_at else None
         }
 
-class Location(db.Model):
+class Location(Model):
     """Model for Locations (Axis 12)."""
     __tablename__ = 'ukg_locations'
     __table_args__ = {'extend_existing': True}
@@ -3185,7 +3186,7 @@ class Location(db.Model):
             'tenant_id': self.tenant_id
         }
 
-class TimeContext(db.Model):
+class TimeContext(Model):
     """Model for Time Contexts (Axis 13)."""
     __tablename__ = 'ukg_time_contexts'
     __table_args__ = {'extend_existing': True}
@@ -3211,7 +3212,7 @@ class TimeContext(db.Model):
 # Alias — KnowledgeNode and KnowledgeGraphNode are the same merged model.
 KnowledgeNode = KnowledgeGraphNode
 
-class MethodNode(db.Model):
+class MethodNode(Model):
     """Model for Method Nodes (Axis 4: Methods)."""
     __tablename__ = 'ukg_method_nodes'
     __table_args__ = {'extend_existing': True}
@@ -3233,7 +3234,7 @@ class MethodNode(db.Model):
             'tenant_id': self.tenant_id
         }
 
-class KnowledgeAlgorithm(db.Model):
+class KnowledgeAlgorithm(Model):
     """Model for Knowledge Algorithms (KA)."""
     __tablename__ = 'ukg_knowledge_algorithms'
     __table_args__ = {'extend_existing': True}
@@ -3259,7 +3260,7 @@ class KnowledgeAlgorithm(db.Model):
             'tenant_id': self.tenant_id
         }
 
-class KAExecution(db.Model):
+class KAExecution(Model):
     """Model for tracking Knowledge Algorithm executions."""
     __tablename__ = 'ukg_ka_executions'
     __table_args__ = {'extend_existing': True}
@@ -3287,7 +3288,7 @@ class KAExecution(db.Model):
             'completed_at': self.completed_at.isoformat() if self.completed_at else None
         }
 
-class Node(db.Model):
+class Node(Model):
     """Base model for all nodes in the UKG system (ukg_nodes)."""
     __tablename__ = 'ukg_nodes'
     __table_args__ = (
@@ -3327,7 +3328,7 @@ class Node(db.Model):
             'active': self.active
         }
 
-class Edge(db.Model):
+class Edge(Model):
     """Base model for all edges in the UKG system (ukg_edges)."""
     __tablename__ = 'ukg_edges'
     __table_args__ = (
@@ -3366,7 +3367,7 @@ class Edge(db.Model):
             'active': self.active
         }
 
-class UkgSession(db.Model):
+class UkgSession(Model):
     """Model representing a user interaction session with the UKG"""
     __tablename__ = 'ukg_sessions'
     __table_args__ = {'extend_existing': True}
@@ -3400,7 +3401,7 @@ class UkgSession(db.Model):
             'completed_at': self.completed_at.isoformat() if self.completed_at else None
         }
 
-class MemoryEntry(db.Model):
+class MemoryEntry(Model):
     """Model representing entries in the structured memory store"""
     __tablename__ = 'memory_entries'
     __table_args__ = {'extend_existing': True}
@@ -3430,7 +3431,7 @@ class MemoryEntry(db.Model):
             'created_at': self.created_at.isoformat() if self.created_at else None
         }
 
-class UserNotificationPreference(db.Model):
+class UserNotificationPreference(Model):
     """Per-user notification delivery preferences — one row per user."""
     __tablename__ = 'user_notification_preferences'
     __table_args__ = {'extend_existing': True}
@@ -3474,7 +3475,7 @@ class UserNotificationPreference(db.Model):
         }
 
 
-class UserAIPreferences(db.Model):
+class UserAIPreferences(Model):
     """Per-user AI processing and privacy preferences."""
     __tablename__ = 'user_ai_preferences'
     __table_args__ = {'extend_existing': True}
@@ -3499,7 +3500,7 @@ class UserAIPreferences(db.Model):
         }
 
 
-class MCPConsentGrant(db.Model):
+class MCPConsentGrant(Model):
     """Owner approval for one exact connector command and scope fingerprint."""
 
     __tablename__ = 'mcp_consent_grants'
@@ -3534,7 +3535,7 @@ class MCPConsentGrant(db.Model):
         }
 
 
-class MCPLifecycleEvent(db.Model):
+class MCPLifecycleEvent(Model):
     """Content-free durable MCP configuration and process lifecycle record."""
 
     __tablename__ = 'mcp_lifecycle_events'
@@ -3563,7 +3564,7 @@ class MCPLifecycleEvent(db.Model):
         }
 
 
-class MCPExecutionRecord(db.Model):
+class MCPExecutionRecord(Model):
     """Content-bounded durable MCP tool/resource/prompt execution ledger."""
 
     __tablename__ = 'mcp_execution_records'
@@ -3623,7 +3624,7 @@ class MCPExecutionRecord(db.Model):
         }
 
 
-class CrossStoreOutboxEvent(db.Model):
+class CrossStoreOutboxEvent(Model):
     """Durable authority-to-materialization delivery request."""
 
     __tablename__ = 'cross_store_outbox_events'
@@ -3667,7 +3668,7 @@ class CrossStoreOutboxEvent(db.Model):
     )
 
 
-class CrossStoreMaterializationState(db.Model):
+class CrossStoreMaterializationState(Model):
     """Latest required destination revision for a logical authority record."""
 
     __tablename__ = 'cross_store_materialization_states'
@@ -3704,7 +3705,7 @@ class CrossStoreMaterializationState(db.Model):
     )
 
 
-class DataDeletionTombstone(db.Model):
+class DataDeletionTombstone(Model):
     """Non-PII record proving cross-store deletion/reconciliation state."""
 
     __tablename__ = 'data_deletion_tombstones'

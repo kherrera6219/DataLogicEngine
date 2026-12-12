@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Optional
+from typing import Any, Optional
 from datetime import datetime, timezone
 
 from .base import MemoryAdapter, MemoryRecord
@@ -32,7 +32,7 @@ class PostgresMemoryAdapter(MemoryAdapter):
         if asyncpg is None:
             raise ImportError("asyncpg is required for PostgresMemoryAdapter. Install with: pip install ukg-sdk[postgres]")
         self.dsn = dsn
-        self._pool = None
+        self._pool: Any = None
 
     async def connect(self) -> None:
         self._pool = await asyncpg.create_pool(dsn=self.dsn, min_size=1, max_size=10)

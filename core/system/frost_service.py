@@ -215,7 +215,7 @@ class FROSTService:
         target = self.snapshots[target_id]
         
         # Simple key-level diff
-        delta = {
+        delta: dict[str, Any] = {
             "added": {},
             "modified": {},
             "removed": []

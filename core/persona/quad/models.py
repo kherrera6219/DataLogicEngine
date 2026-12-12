@@ -15,7 +15,7 @@ models. The two share no classes; the filename overlap is coincidental.
 import logging
 import uuid
 from datetime import datetime, UTC
-from typing import Dict, Any
+from typing import Optional, Dict, Any
 
 logger = logging.getLogger(__name__)
 
@@ -26,7 +26,7 @@ class PersonaProfile:
     job_role, education, certifications, skills, training, career_path, related_jobs
     """
     
-    def __init__(self, persona_id: str, axis_number: int, persona_type: str, name: str, description: str = None):
+    def __init__(self, persona_id: str, axis_number: int, persona_type: str, name: str, description: Optional[str] = None):
         """Initialize a persona profile."""
         self.persona_id = persona_id
         self.axis_number = axis_number  # 8, 9, 10, or 11
@@ -37,7 +37,7 @@ class PersonaProfile:
         self.updated_at = datetime.now(UTC)
         
         # The 7 core components of each persona
-        self.components = {
+        self.components: dict[str, Any] = {
             "job_role": {},
             "education": {},
             "certifications": {},
@@ -48,14 +48,14 @@ class PersonaProfile:
         }
         
         # Additional metadata specific to this persona
-        self.metadata = {}
+        self.metadata: dict[str, Any] = {}
         
         # Axis-specific attributes
         if axis_number == 10:  # Regulatory Expert (Octopus Node)
-            self.octopus_connections = []  # Connections to different regulatory frameworks
+            self.octopus_connections: list[Any] = []  # Connections to different regulatory frameworks
         
         if axis_number == 11:  # Compliance Expert (Spiderweb Node)
-            self.spiderweb_connections = []  # Cross-standard compliance connections
+            self.spiderweb_connections: list[Any] = []  # Cross-standard compliance connections
     
     def set_component(self, component_type: str, data: Dict[str, Any]) -> bool:
         """Set data for a specific component of the persona."""
@@ -135,15 +135,15 @@ class PersonaProfile:
 class QueryState:
     """Represents the state of a query being processed by the Quad Persona Engine."""
     
-    def __init__(self, query_id: str, query_text: str, context: Dict = None):
+    def __init__(self, query_id: str, query_text: str, context: Optional[Dict] = None):
         """Initialize a query state."""
         self.query_id = query_id
         self.query_text = query_text
         self.context = context or {}
-        self.persona_results = {}
-        self.refinement_history = []
+        self.persona_results: dict[str, Any] = {}
+        self.refinement_history: list[Any] = []
         self.confidence = 0.0
-        self.final_result = None
+        self.final_result: Optional[Dict] = None
     
     def add_persona_result(self, persona_id: str, result: Dict):
         """Add a result from a persona."""

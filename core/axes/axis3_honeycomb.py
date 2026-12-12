@@ -192,7 +192,7 @@ class HoneycombSystem:
                 'node_type': 'pillar_level'
             })
             
-            connections_created = []
+            connections_created: list[dict[str, Any]] = []
             
             # For each pillar level, analyze and create appropriate connections
             for pillar in pillar_levels:
@@ -322,7 +322,7 @@ class HoneycombSystem:
         Returns:
             List of created connections
         """
-        connections = []
+        connections: list[Any] = []
         
         # Handle different sublevel structures
         sublevels = pillar.get('sublevels', {})
@@ -438,9 +438,9 @@ class HoneycombSystem:
             paths = self._find_all_paths(source_uid, target_uid, max_depth)
             
             # Enrich paths with node and edge details
-            enriched_paths = []
+            enriched_paths: list[dict[str, Any]] = []
             for path in paths:
-                enriched_path = []
+                enriched_path: list[dict[str, Any]] = []
                 
                 for i in range(len(path) - 1):
                     start_uid = path[i]
@@ -577,7 +577,7 @@ class HoneycombSystem:
                 }
             
             # Track connections created
-            connections_created = []
+            connections_created: list[Any] = []
             
             # Determine node type and axis to customize connection strategy
             node_type = center_node.get('node_type', '')

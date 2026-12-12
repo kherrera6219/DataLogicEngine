@@ -26,7 +26,7 @@ class PriorityQueueManager:
     - P5: HITL (SLA 30s)
     """
     
-    PRIORITY_CONFIG = {
+    PRIORITY_CONFIG: Dict[str, Dict[str, Any]] = {
         'p0': {'name': 'Trivial', 'sla_ms': 1000, 'max_queue': 1000},
         'p1': {'name': 'Moderate', 'sla_ms': 3000, 'max_queue': 500},
         'p2': {'name': 'High-Stakes', 'sla_ms': 10000, 'max_queue': 200},
@@ -71,7 +71,7 @@ class PriorityQueueManager:
             'sla_ms': config['sla_ms']
         }
 
-    def dequeue(self, priority: str = None) -> Optional[Dict[str, Any]]:
+    def dequeue(self, priority: Optional[str] = None) -> Optional[Dict[str, Any]]:
         """Get next item from queue (highest priority first)."""
         if priority:
             if self.queues[priority]:
@@ -106,7 +106,7 @@ class PriorityQueueManager:
             return self.queues[priority][0][1]
         return None
 
-    def get_queue_status(self, priority: str = None) -> Dict[str, Any]:
+    def get_queue_status(self, priority: Optional[str] = None) -> Dict[str, Any]:
         """Get status of queue(s)."""
         if priority:
             config = self.PRIORITY_CONFIG.get(priority, {})

@@ -14,7 +14,7 @@ import time
 import uuid
 from datetime import UTC, datetime
 from functools import partial
-from typing import Any
+from typing import Optional, Any
 
 from backend.knowledge_algorithms.consumer import (
     execute_required_ka,
@@ -453,10 +453,10 @@ class TruthCoreEngine:
     async def create_session(
         self,
         query: str,
-        user_id: int = None,
-        tenant_id: str = None,
-        context: dict[str, Any] = None,
-        tier: str = None,
+        user_id: Optional[int] = None,
+        tenant_id: Optional[str] = None,
+        context: Optional[dict[str, Any]] = None,
+        tier: Optional[str] = None,
     ) -> dict[str, Any]:
         """Create a new TruthCore processing session."""
         session_id = str(uuid.uuid4())
@@ -465,7 +465,7 @@ class TruthCoreEngine:
         tenant = tenant_id or f"tenant_{user_id or 'default'}"
         input_embedding = serialize_embedding(query)
 
-        session = {
+        session: dict[str, Any] = {
             "session_id": session_id,
             "user_id": user_id,
             "tenant_id": tenant,
@@ -655,8 +655,8 @@ class TruthCoreEngine:
         queries: list[tuple[int, str]] = []
         active_axes = coordinate_vector.get("active_axes")
         axes = (
-            coordinate_vector.get("axes")
-            if isinstance(coordinate_vector.get("axes"), dict)
+            _raw_value
+            if isinstance(_raw_value := coordinate_vector.get("axes"), dict)
             else coordinate_vector
         )
         candidates = active_axes if isinstance(active_axes, list) else list(axes.keys())
@@ -689,7 +689,7 @@ class TruthCoreEngine:
         seen = set()
         deduped = []
         for node in nodes:
-            props = node.get("props") if isinstance(node.get("props"), dict) else node
+            props = _raw_value if isinstance(_raw_value := node.get("props"), dict) else node
             key = (
                 props.get("uid")
                 or props.get("node_id")
@@ -728,7 +728,7 @@ class TruthCoreEngine:
         axis_number: int, working_context: dict[str, Any]
     ) -> str:
         coordinate_vector = working_context.get("coordinate_vector") or {}
-        axes = (
+        axes: Any = (
             coordinate_vector.get("axes")
             if isinstance(coordinate_vector, dict)
             and isinstance(coordinate_vector.get("axes"), dict)
@@ -825,7 +825,7 @@ class TruthCoreEngine:
                 )
             except Exception as exc:
                 logger.debug("TruthCore query memory consolidation skipped: %s", exc)
-        personas_used = set()
+        personas_used: set[str] = set()
 
         for step in steps:
             layer = self._layer_for_step(step)
@@ -1375,7 +1375,7 @@ class TruthCoreEngine:
             return {"error": "Session not found"}
         return self.active_sessions[session_id]
 
-    def get_tier_info(self, tier: str = None) -> dict[str, Any]:
+    def get_tier_info(self, tier: Optional[str] = None) -> dict[str, Any]:
         """Get information about processing tiers."""
         if tier:
             return self.TIERS.get(tier, {})

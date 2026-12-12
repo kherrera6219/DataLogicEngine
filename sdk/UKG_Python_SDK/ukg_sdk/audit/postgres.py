@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 
+from typing import Any
+
 from .base import AuditEvent, AuditStore
 
 try:
@@ -30,7 +32,7 @@ class PostgresAuditStore(AuditStore):
         if asyncpg is None:
             raise ImportError("asyncpg is required for PostgresAuditStore. Install with: pip install ukg-sdk[postgres]")
         self.dsn = dsn
-        self._pool = None
+        self._pool: Any = None
 
     async def connect(self) -> None:
         self._pool = await asyncpg.create_pool(dsn=self.dsn, min_size=1, max_size=10)

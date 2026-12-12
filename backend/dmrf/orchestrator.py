@@ -109,17 +109,18 @@ class DMRFOrchestrator:
 
         tier = self.classifier.classify(query, context=context, offline=offline)
         if self.ka_controller is not None:
-            tier = await self._apply_canonical_complexity_routing(
+            routed_tier = await self._apply_canonical_complexity_routing(
                 result,
                 query=query,
                 context=context,
                 offline=offline,
                 heuristic=tier,
             )
-            if tier is None:
+            if routed_tier is None:
                 result.ok = False
                 result.warnings.append("ka_complexity_routing_failed")
                 return result
+            tier = routed_tier
         result.tier = tier.tier
         self._record_step(result, "tier_classifier", {"classification": tier.to_dict()})
 
@@ -173,7 +174,10 @@ class DMRFOrchestrator:
         heuristic: TierClassification,
     ) -> TierClassification | None:
         """Run the production-admitted DMRF core-routing plan fail closed."""
-        manifest = getattr(self.ka_controller, "manifest", None)
+        ka_controller = self.ka_controller
+        if ka_controller is None:
+            raise RuntimeError("ka_controller_required_for_complexity_routing")
+        manifest = getattr(ka_controller, "manifest", None)
         available_kas = (
             sorted(
                 canonical_id
@@ -216,7 +220,7 @@ class DMRFOrchestrator:
             )
         ]
         query_terms = set(query.casefold().split())
-        scored_intents = [
+        scored_intents: list[dict[str, Any]] = [
             {
                 "name": item["intent_id"],
                 "score": round(
@@ -299,7 +303,7 @@ class DMRFOrchestrator:
             ),
             mode=KAExecutionMode.PRODUCTION,
         )
-        plan = self.ka_controller.plan_algorithms(request)
+        plan = ka_controller.plan_algorithms(request)
         if not plan.valid:
             self._record_step(
                 result,
@@ -312,7 +316,7 @@ class DMRFOrchestrator:
             )
             return None
 
-        report = await self.ka_controller.execute_algorithm_plan(plan, request)
+        report = await ka_controller.execute_algorithm_plan(plan, request)
         traces = {
             canonical_id: {
                 "parent_ids": list(trace.parent_ids),
@@ -399,7 +403,7 @@ class DMRFOrchestrator:
             ),
             mode=KAExecutionMode.PRODUCTION,
         )
-        boundary_plan = self.ka_controller.plan_algorithms(boundary_request)
+        boundary_plan = ka_controller.plan_algorithms(boundary_request)
         if not boundary_plan.valid:
             self._record_step(
                 result,
@@ -413,7 +417,7 @@ class DMRFOrchestrator:
                 },
             )
             return None
-        boundary_report = await self.ka_controller.execute_algorithm_plan(
+        boundary_report = await ka_controller.execute_algorithm_plan(
             boundary_plan, boundary_request
         )
         outputs.update(

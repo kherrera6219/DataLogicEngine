@@ -12,11 +12,14 @@ import os
 import uuid
 from datetime import datetime, UTC, timedelta
 from pathlib import Path
-from typing import Any, AsyncIterator, Optional
+from typing import TYPE_CHECKING, Any, AsyncIterator, Optional
 from dataclasses import dataclass, field
 from sqlalchemy.exc import SQLAlchemyError
 
 from models import LLMProvider, LLMProviderUsage, ChatSession, ChatMessage
+
+if TYPE_CHECKING:
+    from backend.governed_execution.contracts import GovernedRequest
 from backend.llm_gateway.completion import (
     CompletionDisposition,
     ProviderCompletion,
@@ -205,9 +208,9 @@ class NetworkState:
             return types
 
         try:
-            from flask import current_app as _cur_app
+            from backend.utils.flask_app import current_flask_app
             try:
-                app = _cur_app._get_current_object()
+                app = current_flask_app()
             except RuntimeError:
                 app = None
             if app is not None:
@@ -301,9 +304,9 @@ class LLMGateway:
             return False
 
         try:
-            from flask import current_app as _cur_app
+            from backend.utils.flask_app import current_flask_app
             try:
-                app = _cur_app._get_current_object()
+                app = current_flask_app()
             except RuntimeError:
                 app = None
             if app is not None:
@@ -486,14 +489,16 @@ class LLMGateway:
         governed_request = request if isinstance(request, GovernedRequest) else GovernedRequest.from_gateway(request)
         return await GovernedExecutionOrchestrator(self).execute(governed_request)
 
-    async def process(self, request: GatewayRequest) -> GatewayResponse:
+    async def process(self, request: "GatewayRequest | GovernedRequest") -> GatewayResponse:
         """Compatibility adapter into the canonical governed contract."""
 
         governed = await self.execute(request)
         return self._gateway_response_from_governed(governed, request)
 
     @staticmethod
-    def _gateway_response_from_governed(governed, request: GatewayRequest) -> GatewayResponse:
+    def _gateway_response_from_governed(
+        governed, request: "GatewayRequest | GovernedRequest"
+    ) -> GatewayResponse:
         usage = dict(governed.usage or {})
         usage.setdefault("tokens_in", usage.get("prompt_tokens", 0))
         usage.setdefault("tokens_out", usage.get("completion_tokens", 0))
@@ -732,7 +737,7 @@ class LLMGateway:
     async def _get_eligible_providers(
         self,
         preferred_name: Optional[str] = None,
-        meta: dict = None,
+        meta: Optional[dict] = None,
         allowed_provider_types: Optional[set[str]] = None,
         allowed_models: Optional[set[str]] = None,
     ) -> list[LLMProvider]:
@@ -771,10 +776,10 @@ class LLMGateway:
                 return None
 
         try:
-            from flask import current_app as _current_app
+            from backend.utils.flask_app import current_flask_app
 
             try:
-                app = _current_app._get_current_object()
+                app = current_flask_app()
             except RuntimeError:
                 app = None
 
@@ -1073,7 +1078,7 @@ class LLMGateway:
 
             provider_uuid = _parse_uuid(provider_id)
 
-            usage_payload = {
+            usage_payload: dict[str, Any] = {
                 "provider_id": provider_uuid,
                 "provider_type": provider_type,
                 "user_id": user_id,

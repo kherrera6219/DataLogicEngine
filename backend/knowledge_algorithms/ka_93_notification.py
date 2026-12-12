@@ -10,13 +10,16 @@ from backend.knowledge_algorithms.production_utils import load_config, stable_id
 from core.knowledge_algorithm.ka_base import KnowledgeAlgorithm
 
 
+NotificationChannel = Literal["email", "slack", "webhook", "sms"]
+
+
 class KA093NotificationInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     message: str = Field(min_length=1, max_length=100_000)
     severity: Literal["info", "warning", "critical"] = "info"
-    allowed_channels: list[Literal["email", "slack", "webhook", "sms"]] = Field(
-        default_factory=lambda: ["email", "webhook"], max_length=4
+    allowed_channels: list[NotificationChannel] = Field(
+        default_factory=lambda: list[NotificationChannel](["email", "webhook"]), max_length=4
     )
     recipient_refs: list[str] = Field(min_length=1, max_length=1_000)
 

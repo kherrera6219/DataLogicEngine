@@ -201,7 +201,7 @@ class MCPManager:
             self.client_connections[client.client_id] = f"external-{server_key}"
 
             discovery: Dict[str, Any] = {"tools": [], "resources": [], "prompts": [], "errors": []}
-            capabilities = client.server_capabilities or {}
+            capabilities: dict[str, Any] = client.server_capabilities or {}
             for capability, operation in (
                 ("tools", client.list_tools),
                 ("resources", client.list_resources),

@@ -1,0 +1,26 @@
+{
+  "description": "Per-file mypy error counts allowed by scripts/dev/check_mypy_baseline.py. Counts may only go down. Regenerate with --update after fixing errors.",
+  "total": 79,
+  "files": {
+    "backend/auth/windows_identity.py": 2,
+    "backend/llm_gateway/schemas.py": 1,
+    "backend/repositories/node_repository.py": 2,
+    "backend/security/compliance_manager.py": 5,
+    "backend/security/dpapi_store.py": 1,
+    "backend/security/export_integrity.py": 2,
+    "backend/storage/graph_store.py": 6,
+    "backend/truth_engine/truth_core/agi_planner.py": 3,
+    "backend/truth_engine/truth_link/blockchain_adapter.py": 1,
+    "backend/ukg_db.py": 9,
+    "core/axes/axis12_location.py": 1,
+    "core/axes/axis13_time.py": 25,
+    "core/knowledge_algorithm/ka_base.py": 2,
+    "core/mcp/mcp_server.py": 3,
+    "core/persona/quad/models.py": 3,
+    "core/simulation/location_context_engine.py": 7,
+    "models.py": 1,
+    "sdk/UKG_Python_SDK/ukg_sdk/__init__.py": 2,
+    "sdk/UKG_Python_SDK/ukg_sdk/client.py": 2,
+    "sdk/UKG_Python_SDK/ukg_sdk/memory/redis.py": 1
+  }
+}

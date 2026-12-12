@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
 import inspect
-from typing import Any
+from typing import Any, cast
 
 from flask import current_app, has_app_context
 from werkzeug.local import LocalProxy
@@ -82,4 +82,5 @@ def get_audio_service() -> AudioService:
     return _fallback_audio_service
 
 
-audio_service = LocalProxy(get_audio_service)
+# The cast only tells mypy which object the proxy forwards to.
+audio_service = cast("AudioService", LocalProxy(get_audio_service))

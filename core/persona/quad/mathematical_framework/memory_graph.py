@@ -95,7 +95,7 @@ class StructuredMemoryGraph:
     def __init__(self, memory_threshold: float = 0.3):
         self.theta_m = memory_threshold
         self.vertices: Dict[str, MemoryVertex] = {}
-        self.edges: List[MemoryEdge] = {}
+        self.edges: Dict[str, MemoryEdge] = {}
         self.adjacency: Dict[str, Set[str]] = {}
 
     def add_vertex(self, vertex: MemoryVertex):
@@ -115,8 +115,8 @@ class StructuredMemoryGraph:
     def memory_access(
         self,
         query_vec: np.ndarray,
-        context: Dict[str, Any] = None,
-        t: float = None,
+        context: Optional[Dict[str, Any]] = None,
+        t: Optional[float] = None,
     ) -> List[MemoryVertex]:
         """Memory Access Function MA(q, c, t)."""
         results = []
@@ -144,8 +144,8 @@ class StructuredMemoryGraph:
     def structured_recall(
         self,
         query_vec: np.ndarray,
-        context: Dict[str, Any] = None,
-        t: float = None,
+        context: Optional[Dict[str, Any]] = None,
+        t: Optional[float] = None,
     ) -> Tuple[np.ndarray, List[MemoryVertex]]:
         """Structured Recall Algorithm SR(q, c, t)."""
         accessed_memories = self.memory_access(query_vec, context, t)
@@ -156,6 +156,8 @@ class StructuredMemoryGraph:
         weighted_sum = np.zeros_like(accessed_memories[0].embedding)
 
         for memory in accessed_memories:
+            if memory.embedding is None:
+                continue
             relevance = self._relevance_function(memory, query_vec, context)
             temporal = self._temporal_importance(memory, t)
             importance = memory.importance
@@ -169,7 +171,7 @@ class StructuredMemoryGraph:
         self,
         memory: MemoryVertex,
         query_vec: np.ndarray,
-        context: Dict[str, Any],
+        context: Optional[Dict[str, Any]],
     ) -> float:
         """R(m, q, c): Relevance function."""
         if memory.embedding is None:
@@ -183,8 +185,9 @@ class StructuredMemoryGraph:
 
         return np.dot(query_vec, memory.embedding) / (norm_q * norm_m)
 
-    def _temporal_importance(self, memory: MemoryVertex, t: float = None) -> float:
+    def _temporal_importance(self, memory: MemoryVertex, t: Optional[float] = None) -> float:
         """T(m, t): Temporal importance function with decay."""
+        age_days: float
         if t is None:
             age_days = (datetime.now(UTC) - memory.timestamp).days
         else:

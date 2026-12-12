@@ -18,6 +18,7 @@ from backend.storage.knowledge_ownership import (
 
 from backend.storage.retention import (
     DeleteResult,
+    DeletionAdapter,
     DeletionSubject,
     RetentionDeleteCoordinator,
     RetentionDeleteError,
@@ -555,7 +556,7 @@ def _run_user_deletion_locked(app, subject: DeletionSubject):
 
     runtime = app.extensions["dle_runtime"]
     knowledge = build_knowledge_ownership_plan(db.session, db.metadata, subject)
-    adapters = {
+    adapters: dict[str, DeletionAdapter] = {
         "postgresql": PostgreSQLUserDeletionAdapter(db.session, db.metadata),
         "local_json": LocalJsonUserDeletionAdapter(
             runtime.runtime_root / "databases" / "memory" / "memory_graph.json"

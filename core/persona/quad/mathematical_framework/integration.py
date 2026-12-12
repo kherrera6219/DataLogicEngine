@@ -7,7 +7,7 @@ Product 12-step refinement is only
 
 import hashlib
 from datetime import UTC, datetime
-from typing import Any, Dict, List, Tuple
+from typing import Optional, Any, Dict, List, Tuple
 
 import numpy as np
 
@@ -24,14 +24,14 @@ from core.persona.quad.mathematical_framework.weights import (
 class IntegrationFunction:
     """Integration Function Psi for synthesizing persona outputs."""
 
-    def __init__(self, weight_functions: DynamicWeightFunctions = None):
+    def __init__(self, weight_functions: Optional[DynamicWeightFunctions] = None):
         self.weight_functions = weight_functions or DynamicWeightFunctions()
 
     def integrate(
         self,
         persona_outputs: Dict[str, np.ndarray],
         context: Dict[str, Any],
-        t: float = None,
+        t: Optional[float] = None,
     ) -> np.ndarray:
         """Apply integration function Psi."""
         weights = self.weight_functions.compute_all_weights(context, t)
@@ -51,7 +51,7 @@ class IntegrationFunction:
         self,
         persona_outputs: Dict[str, str],
         context: Dict[str, Any],
-        t: float = None,
+        t: Optional[float] = None,
     ) -> Tuple[str, Dict[str, float]]:
         """Integration for text outputs with weighted combination."""
         weights = self.weight_functions.compute_all_weights(context, t)
@@ -76,7 +76,7 @@ class QuadPersonaMathematicalSystem:
     Demonstration / library math only. Does not own product refinement.
     """
 
-    def __init__(self, config: Dict[str, Any] = None):
+    def __init__(self, config: Optional[Dict[str, Any]] = None):
         self.config = config or {}
 
         self.weight_functions = DynamicWeightFunctions(self.config.get("weights", {}))
@@ -92,13 +92,13 @@ class QuadPersonaMathematicalSystem:
         )
         self.integration = IntegrationFunction(self.weight_functions)
 
-        self.processing_history = []
+        self.processing_history: list[Any] = []
 
     def process_full(
         self,
         query: str,
-        context: Dict[str, Any] = None,
-        t: float = None,
+        context: Optional[Dict[str, Any]] = None,
+        t: Optional[float] = None,
     ) -> Dict[str, Any]:
         """Library math path QPS_full(q, c, t).
 
@@ -160,7 +160,7 @@ class QuadPersonaMathematicalSystem:
         self,
         query: str,
         context: Dict[str, Any],
-        t: float,
+        t: Optional[float],
         relevant_points: List,
     ) -> Dict[str, str]:
         """Process query through each persona function."""

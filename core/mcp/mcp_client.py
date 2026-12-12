@@ -13,7 +13,7 @@ import logging
 import inspect
 import os
 from pathlib import Path
-from typing import Dict, List, Optional, Any, Callable
+from typing import Dict, List, Optional, Any, Callable, cast
 
 from backend.mcp_server.policy import (
     SUPPORTED_MCP_PROTOCOL_VERSION,
@@ -34,6 +34,17 @@ from .mcp_protocol import (
 
 
 logger = logging.getLogger(__name__)
+
+
+def _require_result(response: MCPMessage) -> Dict[str, Any]:
+    """Return a successful response's result; a missing result is a protocol error."""
+    if response.result is None:
+        raise MCPError(
+            MCPErrorCode.INTERNAL_ERROR,
+            "MCP response has no result",
+            {"reason": "MCP_RESULT_MISSING"},
+        )
+    return response.result
 
 
 class MCPClient(MCPRequestHandler):
@@ -227,8 +238,8 @@ class MCPClient(MCPRequestHandler):
                     "Unsupported MCP protocol version",
                     {"reason": "MCP_PROTOCOL_UNSUPPORTED", "received": negotiated},
                 )
-            self.server_info = response.result.get("serverInfo")
-            self.server_capabilities = response.result.get("capabilities")
+            self.server_info = _require_result(response).get("serverInfo")
+            self.server_capabilities = _require_result(response).get("capabilities")
             logger.info(f"Connected via stdio to external MCP server: {self.server_info.get('name') if self.server_info else 'Unknown'}")
             
             # Send initialized notification (standard protocol message)
@@ -238,7 +249,7 @@ class MCPClient(MCPRequestHandler):
             )
             await self._write_message(initialized_msg)
             
-            return response.result
+            return _require_result(response)
         except Exception as e:
             await self.disconnect_async()
             raise e
@@ -249,6 +260,12 @@ class MCPClient(MCPRequestHandler):
             raise MCPError(MCPErrorCode.INTERNAL_ERROR, "Client not connected")
 
         if self.process:
+            if message.id is None:
+                raise MCPError(
+                    MCPErrorCode.INVALID_REQUEST,
+                    "MCP request has no id",
+                    {"reason": "MCP_REQUEST_ID_MISSING"},
+                )
             loop = asyncio.get_running_loop()
             future = loop.create_future()
             self.pending_requests[message.id] = future
@@ -359,7 +376,7 @@ class MCPClient(MCPRequestHandler):
                         "MCP request exceeded configured size",
                         {"reason": "MCP_INPUT_LIMIT_EXCEEDED"},
                     )
-                write_result = self.process.stdin.write(encoded)
+                write_result = cast(Any, self.process.stdin).write(encoded)
                 if inspect.isawaitable(write_result):
                     await write_result
                 await self.process.stdin.drain()
@@ -396,12 +413,12 @@ class MCPClient(MCPRequestHandler):
             )
 
         self.connected = True
-        self.server_info = response.result.get("serverInfo")
-        self.server_capabilities = response.result.get("capabilities")
+        self.server_info = _require_result(response).get("serverInfo")
+        self.server_capabilities = _require_result(response).get("capabilities")
 
-        logger.info(f"Connected to in-memory MCP server: {self.server_info.get('name')}")
+        logger.info(f"Connected to in-memory MCP server: {self.server_info.get('name') if self.server_info else 'Unknown'}")
 
-        return response.result
+        return _require_result(response)
 
     async def list_resources(self, server_handler: Any = None) -> List[Dict[str, Any]]:
         """List available resources from the server"""
@@ -425,7 +442,7 @@ class MCPClient(MCPRequestHandler):
                 response.error.get("message", "Unknown error")
             )
 
-        return response.result.get("resources", [])
+        return _require_result(response).get("resources", [])
 
     async def read_resource(
         self,
@@ -453,7 +470,7 @@ class MCPClient(MCPRequestHandler):
                 response.error.get("message", "Unknown error")
             )
 
-        return response.result
+        return _require_result(response)
 
     async def subscribe_resource(
         self,
@@ -482,7 +499,7 @@ class MCPClient(MCPRequestHandler):
             )
 
         logger.info(f"Subscribed to resource: {uri}")
-        return response.result
+        return _require_result(response)
 
     async def unsubscribe_resource(
         self,
@@ -511,7 +528,7 @@ class MCPClient(MCPRequestHandler):
             )
 
         logger.info(f"Unsubscribed from resource: {uri}")
-        return response.result
+        return _require_result(response)
 
     async def list_tools(self, server_handler: Any = None) -> List[Dict[str, Any]]:
         """List available tools from the server"""
@@ -535,7 +552,7 @@ class MCPClient(MCPRequestHandler):
                 response.error.get("message", "Unknown error")
             )
 
-        return response.result.get("tools", [])
+        return _require_result(response).get("tools", [])
 
     async def call_tool(
         self,
@@ -567,7 +584,7 @@ class MCPClient(MCPRequestHandler):
                 response.error.get("message", "Unknown error")
             )
 
-        return response.result
+        return _require_result(response)
 
     async def list_prompts(self, server_handler: Any = None) -> List[Dict[str, Any]]:
         """List available prompts from the server"""
@@ -591,7 +608,7 @@ class MCPClient(MCPRequestHandler):
                 response.error.get("message", "Unknown error")
             )
 
-        return response.result.get("prompts", [])
+        return _require_result(response).get("prompts", [])
 
     async def get_prompt(
         self,
@@ -623,7 +640,7 @@ class MCPClient(MCPRequestHandler):
                 response.error.get("message", "Unknown error")
             )
 
-        return response.result
+        return _require_result(response)
 
     async def _disconnect_impl(self) -> None:
         """Close pipes, terminate the process tree, and reap the child."""
@@ -654,7 +671,7 @@ class MCPClient(MCPRequestHandler):
         if process:
             try:
                 if process.stdin:
-                    close_result = process.stdin.close()
+                    close_result = cast(Any, process.stdin).close()
                     if inspect.isawaitable(close_result):
                         await close_result
                     wait_closed = getattr(process.stdin, "wait_closed", None)
@@ -670,7 +687,7 @@ class MCPClient(MCPRequestHandler):
                 guard_error = exc
         if process:
             try:
-                termination = process.terminate()
+                termination = cast(Any, process).terminate()
                 if inspect.isawaitable(termination):
                     await termination
             except Exception:

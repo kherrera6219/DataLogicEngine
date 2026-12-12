@@ -40,12 +40,12 @@ class KA044AnalogicalMapping(KnowledgeAlgorithm):
             {"source": source_name, "target": input_data.target_domain},
         )
 
-        mappings = [
+        mappings: list[dict[str, Any]] = [
             self._score_mapping(source_name, source_attrs, candidate)
             for candidate in candidates
         ]
         mappings.sort(key=lambda item: (-item["score"], item["target"]))
-        best = (
+        best: dict[str, Any] = (
             mappings[0]
             if mappings
             else {
@@ -114,8 +114,8 @@ class KA044AnalogicalMapping(KnowledgeAlgorithm):
                 value.get("name") or value.get("label") or value.get("id") or value
             )
             attrs = (
-                value.get("attributes")
-                if isinstance(value.get("attributes"), dict)
+                _raw_value
+                if isinstance(_raw_value := value.get("attributes"), dict)
                 else {
                     key: item
                     for key, item in value.items()

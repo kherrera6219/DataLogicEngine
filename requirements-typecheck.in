@@ -1,0 +1,17 @@
+# Type-check tooling only; never install into the release or installer build
+# environment. Install together with requirements.lock so mypy can resolve the
+# runtime imports. The mypy version is pinned because the per-file baseline in
+# config/mypy-baseline.json is only meaningful for one mypy release.
+mypy==2.4.1
+# Third-party type stubs, pinned to the stub release matching the locked runtime
+# library where one exists.
+types-Authlib==1.9.6.20261122
+types-Flask-Cors==6.0.0.20260518
+types-Flask-Migrate==4.1.0.20260508
+types-Flask-SocketIO==5.6.0.20260728
+types-networkx==3.6.1.20261204
+types-psutil==7.2.2.20261206
+types-psycopg2==2.9.21.20261206
+types-pywin32==312.0.0.20261202
+types-PyYAML==6.0.12.20261206
+types-reportlab==4.4.9.20260215

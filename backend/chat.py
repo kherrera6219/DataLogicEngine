@@ -171,13 +171,14 @@ def _call_llm_gateway(
     """
     try:
         from backend.governed_execution import GovernedRequest
+        from backend.governed_execution.contracts import GovernedMode
         from backend.llm_gateway.gateway import LLMGateway
         
         gateway = LLMGateway(db_session=db.session)
         
         request = GovernedRequest(
             messages=messages,
-            mode="standard",
+            mode=GovernedMode.STANDARD,
             user_id=user_id,
             session_id=session_id,
             metadata={

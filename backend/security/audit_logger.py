@@ -7,6 +7,7 @@ supporting SOC 2 Type 2 compliance requirements.
 """
 
 import os
+import sys
 import logging
 import logging.handlers
 import json
@@ -73,7 +74,7 @@ def _replica_guard(directory: str):
         while not locked:
             try:
                 stream.seek(0)
-                if os.name == "nt":
+                if sys.platform == "win32":
                     import msvcrt
                     msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
                 else:
@@ -91,7 +92,7 @@ def _replica_guard(directory: str):
                 try:
                     if locked:
                         stream.seek(0)
-                        if os.name == "nt":
+                        if sys.platform == "win32":
                             import msvcrt
                             msvcrt.locking(stream.fileno(), msvcrt.LK_UNLCK, 1)
                         else:
@@ -827,7 +828,7 @@ class AuditLogger:
         if not log_file:
             log_file = self.current_log_file
             
-        results = {
+        results: dict[str, Any] = {
             "log_file": log_file,
             "verified": True,
             "total_entries": 0,
@@ -928,7 +929,7 @@ class AuditLogger:
         if not replica_file:
             replica_file = self._immutable_log_file_path()
 
-        results = {
+        results: dict[str, Any] = {
             "replica_file": replica_file,
             "verified": True,
             "total_entries": 0,
@@ -1037,7 +1038,7 @@ class AuditLogger:
             return 0
             
         # Determine all possible fields from the events
-        fieldnames = set()
+        fieldnames: set[str] = set()
         for event in events:
             fieldnames.update(event.keys())
             if "details" in event and isinstance(event["details"], dict):
