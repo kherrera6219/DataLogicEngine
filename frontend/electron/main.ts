@@ -23,6 +23,7 @@ import { envFlag } from './env-flag';
 import { isLocalServiceRequest } from './local-request-origin';
 import { desktopContentSecurityPolicy } from './content-security-policy';
 import { resolveAppRequest } from './app-protocol';
+import { forbiddenDebugSwitches } from './debug-switch-guard';
 
 // GUI launches do not guarantee that inherited stdout/stderr handles remain
 // writable. A closed parent pipe must never crash the Electron main process.
@@ -942,6 +943,21 @@ async function waitForBackendReady(timeoutMs = BACKEND_HEALTH_TIMEOUT_MS): Promi
     `Backend core readiness check timed out after ${Math.ceil(timeoutMs / 1000)} seconds.`,
   );
   return false;
+}
+
+// Security: the installed app must not expose a debugging endpoint. A
+// --remote-debugging-port launch let any local process attach to the
+// renderer and call the backend with the desktop session. Refuse to start.
+// Runs at module load, before 'ready', so Chromium never starts the server.
+if (app.isPackaged) {
+  const refusedSwitches = forbiddenDebugSwitches(process.argv, (name) => app.commandLine.hasSwitch(name));
+  if (refusedSwitches.length > 0) {
+    appendDesktopLog(
+      'ERROR',
+      `Refusing to start: debugging switch(es) are not allowed in the installed app: ${refusedSwitches.join(', ')}`,
+    );
+    app.exit(1);
+  }
 }
 
 app.on('ready', async () => {

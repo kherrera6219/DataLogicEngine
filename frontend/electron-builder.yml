@@ -22,6 +22,18 @@ extraResources:
   - from: ../config/release-channel.json
     to: config/release-channel.json
 
+# Electron fuses, flipped in the packaged binary. They stop the installed app
+# from being run as plain Node (ELECTRON_RUN_AS_NODE), honouring NODE_OPTIONS,
+# or accepting --inspect, and make it load only the integrity-checked
+# app.asar. Chromium's --remote-debugging-* switches are not fuse-controlled;
+# electron/debug-switch-guard.ts refuses those at startup.
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+
 win:
   target:
     - nsis

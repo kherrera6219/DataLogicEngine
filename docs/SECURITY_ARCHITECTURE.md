@@ -95,10 +95,21 @@ The private Windows gateway remains disabled until exact signed-release TLS,
 certificate chain/name/revocation, key ACL, firewall source/interface/profile,
 two-machine, failure/recovery, redaction, update/rollback, and owner approval pass.
 
-The packaged renderer's current CSP allows `img-src https:` even though
-`connect-src` is loopback-restricted. That is a residual outbound-image
-possibility, not proof of a sealed network boundary; see `docs/DESKTOP_CSP.md`.
-CR-B must measure and disposition it in the exact installed egress proof.
+The packaged renderer's CSP restricts `connect-src` to the loopback backend
+(HTTP and WebSocket on `localhost:5000` / `127.0.0.1:5000`) and `img-src` to
+`'self' data: app:`; see `docs/DESKTOP_CSP.md`. A CSP is not proof of a sealed
+network boundary: CR-B must still measure egress on the exact installed build.
+
+The installed app refuses debugging entry points. Electron fuses set at
+packaging (`frontend/electron-builder.yml` `electronFuses`) disable
+`ELECTRON_RUN_AS_NODE`, `NODE_OPTIONS` and `--inspect`, and load only the
+integrity-checked `app.asar`. Chromium's `--remote-debugging-*` switches are not
+fuse-controlled, so `frontend/electron/debug-switch-guard.ts` makes the packaged
+main process exit before `ready` when one is present. Verified 2026-12-11 on a
+packaged build: with `--remote-debugging-port` the port never opened, the
+process exited 1, and `desktop-runtime.log` recorded the refusal. Before this,
+any local process could attach to a debug-launched app and drive the renderer
+and the signed backend session.
 
 MCP supports local stdio only. The backend owns process lifecycle, bounded I/O,
 timeout/cancellation, and a Windows Job Object that terminates the process tree.
