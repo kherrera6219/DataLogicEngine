@@ -630,12 +630,45 @@ components:
         status:
           type: string
           enum: [completed, abstained, policy_block, validation_failure, provider_failure, cancelled, internal_failure, capability_unavailable]
-        confidence_score:
+        governance_score:
           type: number
           format: float
           nullable: true
-          description: Versioned evidence-support coverage, not correctness probability.
+          description: Governance score, a versioned weighted evidence-support coverage ratio. It is not a probability that the answer is correct.
+        governance_score_measurement:
+          type: object
+          nullable: true
+          properties:
+            formula_version:
+              type: string
+              example: dle-confidence.v1
+            value:
+              type: number
+              format: float
+              nullable: true
+            status:
+              type: string
+              enum: [measured, not_measured]
+            components:
+              type: object
+              additionalProperties:
+                type: number
+                nullable: true
+            missing_components:
+              type: array
+              items:
+                type: string
+            explanation:
+              type: string
+        confidence_score:
+          deprecated: true
+          type: number
+          format: float
+          nullable: true
+          description: Deprecated alias of governance_score, kept for existing clients.
         confidence_measurement:
+          deprecated: true
+          description: Deprecated alias of governance_score_measurement, kept for existing clients.
           type: object
           nullable: true
           properties:

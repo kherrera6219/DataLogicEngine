@@ -4,7 +4,7 @@ from backend.governed_execution.contracts import (
     SourceRecord,
     ValidatorRecord,
 )
-from backend.governed_execution.quality import calculate_confidence
+from backend.governed_execution.quality import calculate_governance_score
 
 
 def _evidence(*, quality: float | None = 0.8) -> EvidenceRecord:
@@ -46,7 +46,7 @@ def test_confidence_formula_uses_named_measured_components():
         status="passed",
     )
 
-    measurement = calculate_confidence([claim], [evidence], [validator])
+    measurement = calculate_governance_score([claim], [evidence], [validator])
 
     assert measurement.formula_version == "dle-confidence.v1"
     assert measurement.value == 0.91
@@ -70,7 +70,7 @@ def test_confidence_is_not_measured_when_required_component_is_missing():
         status="supported",
     )
 
-    measurement = calculate_confidence([claim], [evidence], [])
+    measurement = calculate_governance_score([claim], [evidence], [])
 
     assert measurement.value is None
     assert "source_quality" in measurement.missing_components

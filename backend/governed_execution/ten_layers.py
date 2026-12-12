@@ -18,11 +18,12 @@ from backend.governed_execution.contracts import (
 from backend.governed_execution.l8_security_controls import (
     evaluate_model_screening,
     evaluate_opa_policy,
+    policy_gate_score,
     risk_domain_threshold,
 )
 from backend.governed_execution.prompt import build_provider_messages
 from backend.governed_execution.quality import (
-    calculate_confidence,
+    calculate_governance_score,
     decide_convergence,
 )
 from backend.governed_execution.validation import validate_output
@@ -676,7 +677,7 @@ class GovernedTenLayerStages:
         context.claims = validation.pop("claims")
         context.citations = validation.pop("citations")
         context.validators = validation.pop("validators")
-        context.confidence_measurement = calculate_confidence(
+        context.confidence_measurement = calculate_governance_score(
             context.claims,
             context.evidence,
             context.validators,
@@ -883,14 +884,17 @@ class GovernedTenLayerStages:
             screening.get("action") == "block" or screening.get("allowed") is False
         )
 
-        measured_confidence = (
-            float(context.confidence_measurement.value)
-            if context.confidence_measurement is not None
-            and context.confidence_measurement.value is not None
-            else confidence
-        )
         risk_domain = self._risk_domain(context)
         min_confidence = risk_domain_threshold(risk_domain)
+        measured_confidence, unmeasured_high_stakes = policy_gate_score(
+            governance_score=(
+                context.confidence_measurement.value
+                if context.confidence_measurement is not None
+                else None
+            ),
+            policy_signal=confidence,
+            minimum_score=min_confidence,
+        )
         opa = evaluate_opa_policy(
             risk_domain=risk_domain,
             overall_confidence=measured_confidence,
@@ -909,6 +913,7 @@ class GovernedTenLayerStages:
             and ka_ok
             and not screening_block
             and not opa_block
+            and not unmeasured_high_stakes
         )
         decision = GovernedPolicyDecision(
             policy_id="truthgate_layer_8",
@@ -926,6 +931,11 @@ class GovernedTenLayerStages:
                     *(["truthgate_ka_block"] if not ka_ok else []),
                     *(["model_screening_block"] if screening_block else []),
                     *(["opa_policy_block"] if opa_block else []),
+                    *(
+                        ["governance_score_not_measured"]
+                        if unmeasured_high_stakes
+                        else []
+                    ),
                 }
             ),
             ka_results=ka_results,

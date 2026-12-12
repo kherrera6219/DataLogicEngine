@@ -98,3 +98,38 @@ def test_configured_opa_malformed_output_denies(tmp_path):
 
     assert result["allow"] is False
     assert result["error"] == "opa_evaluation_failed"
+
+
+def test_policy_gate_uses_measured_governance_score():
+    from backend.governed_execution.l8_security_controls import policy_gate_score
+
+    assert policy_gate_score(
+        governance_score=0.9, policy_signal=1.0, minimum_score=0.995
+    ) == (0.9, False)
+
+
+def test_policy_gate_fails_closed_for_unmeasured_high_stakes_score():
+    from backend.governed_execution.l8_security_controls import (
+        policy_gate_score,
+        risk_domain_threshold,
+    )
+
+    score, unmeasured = policy_gate_score(
+        governance_score=None,
+        policy_signal=1.0,
+        minimum_score=risk_domain_threshold("high_risk"),
+    )
+    assert (score, unmeasured) == (0.0, True)
+
+
+def test_policy_gate_keeps_validator_signal_for_unmeasured_standard_score():
+    from backend.governed_execution.l8_security_controls import (
+        policy_gate_score,
+        risk_domain_threshold,
+    )
+
+    assert policy_gate_score(
+        governance_score=None,
+        policy_signal=1.0,
+        minimum_score=risk_domain_threshold("standard"),
+    ) == (1.0, False)
