@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -159,6 +159,19 @@ function normalizeApiMessage(message: ApiChatMessage): ChatMessage {
   };
 }
 
+const WIDE_VIEWPORT_QUERY = '(min-width: 1280px)';
+
+function subscribeToWideViewport(onChange: () => void): () => void {
+  if (typeof window.matchMedia !== 'function') return () => {};
+  const query = window.matchMedia(WIDE_VIEWPORT_QUERY);
+  query.addEventListener('change', onChange);
+  return () => query.removeEventListener('change', onChange);
+}
+
+function readWideViewport(): boolean {
+  return typeof window.matchMedia !== 'function' || window.matchMedia(WIDE_VIEWPORT_QUERY).matches;
+}
+
 export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
   const { isEnabled } = useFeatureFlags();
   const { toast } = useToast();
@@ -174,7 +187,11 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
   const [recordedTrace, setRecordedTrace] = useState<{ runId: string; trace: TracePipeline | null; unavailable: boolean } | null>(null);
   const [sessions, setSessions] = useState<ChatSession[]>([]);
   const [sessionSearch, setSessionSearch] = useState('');
-  const [tracePaneOpen, setTracePaneOpen] = useState(true);
+  // Below the xl breakpoint the trace explorer overlays the conversation rather
+  // than sharing the row with it, so it starts closed there unless the user opens it.
+  const isWideViewport = useSyncExternalStore(subscribeToWideViewport, readWideViewport, () => true);
+  const [tracePanePreference, setTracePanePreference] = useState<boolean | null>(null);
+  const tracePaneOpen = tracePanePreference ?? isWideViewport;
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const draftSessionIdRef = useRef<string | null>(null);
   const sessionCreationRef = useRef<Promise<ChatSession> | null>(null);
@@ -747,11 +764,11 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
       <main className="min-w-0 flex-1 flex flex-col relative z-10 bg-transparent" data-testid="main-chat-area" role="main" aria-label="Chat interface">
          {/* Header */}
          <div className="h-14 border-b border-white/5 flex items-center justify-between px-6 fluent-acrylic sticky top-0 z-30">
-            <h1 className="font-bold text-sm tracking-wide flex items-center gap-2 text-slate-900 dark:text-gray-100" data-testid="app-header">
-               <Target className="h-4 w-4 text-blue-500" /> UKG Enterprise AI Assistant
+            <h1 className="min-w-0 truncate font-bold text-sm tracking-wide flex items-center gap-2 text-slate-900 dark:text-gray-100" data-testid="app-header">
+               <Target className="h-4 w-4 shrink-0 text-blue-500" /> <span className="truncate">UKG Enterprise AI Assistant</span>
             </h1>
-             <div className="flex items-center gap-3">
-               <span className="text-xs text-slate-600 dark:text-gray-400">
+             <div className="flex shrink-0 items-center gap-3">
+               <span className="hidden whitespace-nowrap text-xs text-slate-600 dark:text-gray-400 xl:inline">
                  {currentSessionId ? `Session ${currentSessionId.slice(0, 8)}` : 'No active session'}
                </span>
                <Button asChild variant="ghost" size="sm" className="h-8 gap-2 border border-slate-300/70 dark:border-white/10 hover:bg-slate-200/70 dark:hover:bg-white/5 text-slate-700 dark:text-gray-300">
@@ -765,7 +782,7 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
                  aria-label={tracePaneOpen ? 'Hide trace explorer' : 'Show trace explorer'}
                  aria-controls="chat-trace-explorer-pane"
                  aria-expanded={tracePaneOpen}
-                 onClick={() => setTracePaneOpen((open) => !open)}
+                 onClick={() => setTracePanePreference(!tracePaneOpen)}
                >
                  {tracePaneOpen
                    ? <PanelRightClose className="h-4 w-4" aria-hidden="true" />
@@ -1005,7 +1022,7 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
       {tracePaneOpen && (
         <aside
           id="chat-trace-explorer-pane"
-          className="fixed inset-y-0 right-0 z-40 flex w-[min(90vw,24rem)] min-w-80 max-w-[90vw] shrink-0 flex-col overflow-auto border-l border-white/5 fluent-acrylic lg:static lg:z-20 lg:max-w-[50vw]"
+          className="fixed inset-y-0 right-0 z-40 flex w-[min(90vw,24rem)] min-w-80 max-w-[90vw] shrink-0 flex-col overflow-auto border-l border-white/5 fluent-acrylic xl:static xl:z-20 xl:max-w-[50vw]"
           style={{ resize: 'horizontal' }}
           aria-label="Trace explorer pane"
         >

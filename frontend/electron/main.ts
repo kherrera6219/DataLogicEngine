@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, powerMonitor, protocol, safeStorage, session } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, powerMonitor, protocol, safeStorage, session } from 'electron';
 import type { IpcMainInvokeEvent, OpenDialogOptions } from 'electron';
 import { autoUpdater } from 'electron-updater';
 import * as path from 'path';
@@ -24,6 +24,7 @@ import { isLocalServiceRequest } from './local-request-origin';
 import { desktopContentSecurityPolicy } from './content-security-policy';
 import { resolveAppRequest } from './app-protocol';
 import { forbiddenDebugSwitches } from './debug-switch-guard';
+import { buildAppMenuTemplate } from './app-menu';
 
 // GUI launches do not guarantee that inherited stdout/stderr handles remain
 // writable. A closed parent pipe must never crash the Electron main process.
@@ -963,6 +964,7 @@ if (app.isPackaged) {
 app.on('ready', async () => {
   const isDev = !app.isPackaged;
   appendDesktopLog('INFO', `Desktop runtime booting (packaged=${app.isPackaged})`);
+  Menu.setApplicationMenu(Menu.buildFromTemplate(buildAppMenuTemplate(isDev)));
   desktopInstallSecret = loadOrCreateDesktopInstallSecret();
   configureAutoUpdater(isDev);
   createSplashWindow();

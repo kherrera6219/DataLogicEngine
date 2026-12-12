@@ -20,6 +20,15 @@ interface DashboardProvider {
   is_default?: boolean;
 }
 
+// Activity times arrive as ISO-8601 strings with microseconds; show them the
+// way the rest of the app shows dates, and fall back to the raw text only if
+// it is not a date at all.
+function formatActivityTime(value: string): string {
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return value;
+  return parsed.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+}
+
 export default function DashboardPage() {
   const { toast } = useToast();
   const [overview, setOverview] = React.useState<AnalyticsOverview | null>(null);
@@ -99,6 +108,11 @@ export default function DashboardPage() {
       .sort((a, b) => b[1] - a[1])
       .slice(0, 4);
   }, [activity]);
+
+  const configuredProviderCount = PROVIDER_MANIFEST.providers.filter((entry) => {
+    const providerKeys = [entry.id, ...entry.aliases] as readonly string[];
+    return cloudProviders.some((p) => providerKeys.includes((p.type || '').toLowerCase()) && p.has_api_key);
+  }).length;
 
   return (
     <div className="min-h-full bg-[url('/grid-pattern.svg')] bg-[size:40px_40px] bg-fixed flex flex-col">
@@ -224,7 +238,7 @@ export default function DashboardPage() {
                            </div>
                            <div className="flex-1">
                               <div className="font-medium text-gray-200 text-base-fluent">{item.title}</div>
-                              <div className="text-xs text-gray-500 mt-0.5">{item.time}</div>
+                              <div className="text-xs text-gray-500 mt-0.5">{formatActivityTime(item.time)}</div>
                            </div>
                         </div>
                        );
@@ -284,14 +298,18 @@ export default function DashboardPage() {
                                     <span className="text-gray-300 font-mono">{m.model}</span>
                                  </div>
                                  {configured
-                                    ? <Unlock className="h-3 w-3 text-green-400" />
-                                    : <Lock className="h-3 w-3 text-gray-600" />}
+                                    ? <Unlock className="h-3 w-3 text-green-400" aria-label="API key saved" />
+                                    : <Lock className="h-3 w-3 text-gray-400" aria-label="No API key saved" />}
                               </div>
                             );
                           })}
                        </div>
                        <div className="mt-3 pt-2.5 border-t border-white/5 flex items-center justify-between">
-                          <span className="text-xs text-gray-300">Save an OpenAI or Google key to enable</span>
+                          <span className="text-xs text-gray-300">
+                            {configuredProviderCount > 0
+                              ? `${configuredProviderCount} provider key${configuredProviderCount === 1 ? '' : 's'} saved`
+                              : 'Save an OpenAI or Google key to enable'}
+                          </span>
                           <Link href="/settings">
                              <Button size="sm" variant="ghost" className="h-6 text-xs text-blue-400 hover:text-white px-2 py-0">
                                 <Settings className="h-3 w-3 mr-1" /> Configure
@@ -313,8 +331,8 @@ export default function DashboardPage() {
                        </div>
                        <p className="text-sm text-gray-300 leading-relaxed">
                           {overview
-                            ? `Last telemetry update: ${new Date(overview.timestamp).toLocaleString()}.`
-                            : 'No telemetry notice available yet.'}
+                            ? `Dashboard data last refreshed ${formatActivityTime(overview.timestamp)}.`
+                            : 'Dashboard data has not loaded yet.'}
                        </p>
                     </CardContent>
                  </Card>

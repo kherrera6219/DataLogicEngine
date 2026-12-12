@@ -1,4 +1,4 @@
-import { request, buildApiUrl } from "./client";
+import { request } from "./client";
 
 export interface ComplianceStandard {
   uid: string;

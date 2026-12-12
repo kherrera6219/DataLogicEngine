@@ -21,7 +21,8 @@ vi.mock('lucide-react', () => ({
   Settings: () => <svg data-testid="icon-settings" />,
   LayoutGrid: () => <svg data-testid="icon-grid" />,
   Download: () => <svg data-testid="icon-download" />,
-  HelpCircle: () => <svg data-testid="icon-help" />
+  HelpCircle: () => <svg data-testid="icon-help" />,
+  User: () => <svg data-testid="icon-user" />
 }));
 
 describe('CommandBar', () => {
@@ -47,6 +48,9 @@ describe('CommandBar', () => {
     expect(screen.getByLabelText('Help and Documentation')).toBeInTheDocument();
     expect(screen.getByLabelText('Open export history')).toBeInTheDocument();
     expect(screen.getByLabelText('Account and System Settings')).toBeInTheDocument();
+    expect(screen.getByLabelText('Open profile')).toBeInTheDocument();
+    expect(screen.getByText('LOCAL')).toBeInTheDocument();
+    expect(screen.queryByText('PROD')).not.toBeInTheDocument();
   });
 
   it('focuses the search input with Alt+K', () => {
@@ -104,7 +108,7 @@ describe('CommandBar', () => {
     fireEvent.click(screen.getByRole('button', { name: /help and documentation/i }));
     fireEvent.click(screen.getByRole('button', { name: /open export history/i }));
     fireEvent.click(screen.getByRole('button', { name: /account and system settings/i }));
-    fireEvent.click(screen.getByRole('button', { name: /user profile: admin user/i }));
+    fireEvent.click(screen.getByRole('button', { name: /open profile/i }));
 
     expect(mockPush).toHaveBeenCalledWith('/dashboard');
     expect(mockPush).toHaveBeenCalledWith('/about');

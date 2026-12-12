@@ -216,9 +216,9 @@ function SettingsPageContent() {
                     <Card className="fluent-card bg-gradient-to-br from-purple-900/20 to-blue-900/20 border-blue-500/20">
                        <CardContent className="p-4 space-y-3">
                           <div className="flex items-center gap-2 text-blue-400 font-semibold text-sm">
-                             <Shield className="h-4 w-4" /> Enterprise Protected
+                             <Shield className="h-4 w-4" /> Stored on this device
                           </div>
-                          <p className="text-xs text-slate-600 dark:text-gray-400">Settings are enforced by global registry policies.</p>
+                          <p className="text-xs text-slate-600 dark:text-gray-400">Settings are saved by this installation on this computer.</p>
                        </CardContent>
                     </Card>
                   )}
