@@ -35,6 +35,13 @@ PR #116, with a Linux failure at implementation commit `71dcd9e5`.
 See the [restart handoff](../../HANDOFF.md#november-25-restart-point) before
 continuing. Phase A disposition and the Phase B exit gate remain open.
 
+**December 12 Phase D checkpoint:** Kevin named the score `governance_score`.
+A verify-first pass over CR-D1 to CR-D6 found that the live score is
+`backend/governed_execution/quality.py`, not the unreferenced legacy
+`confidence_calculator.py`, and that a not-measured score still passes the
+0.995 high-stakes gate. See the
+[Phase D checkpoint](#december-12-phase-d-verify-first-checkpoint).
+
 **Assumption stated in the open:** this program remains a separate gate to
 unblocking the current 4.4.6 release. The original v4.4.4 target above is
 historical plan provenance, not a statement that the product is still at
@@ -681,6 +688,22 @@ has 10 tests.
 **Branch:** `remediation/phase-d`
 **Sessions:** 4–6
 
+### December 12 Phase D verify-first checkpoint
+
+Every Phase D premise was re-checked against `main` at `da12385` on 2026-12-12
+before any Phase D code change. Findings that differ from the August text below
+take precedence over it; the task text is kept as written for provenance.
+
+| Task | Premise still holds? | Current state on `main` |
+|---|---|---|
+| CR-D1 | **Partly.** Name decided. | Kevin chose **`governance_score`** on 2026-12-12 (section 2, decision 1). `backend/truth_engine/confidence_calculator.py` is unchanged (blanket `except Exception`, `0.5`/`0.8` defaults), but it has **no production caller**: only `tests/unit/test_backend_legacy_entrypoint_contracts.py` and `scripts/run_performance_benchmarks.py` import it. The score the product actually computes is `calculate_confidence()` in `backend/governed_execution/quality.py` (formula `dle-confidence.v1`, six weighted components). That function already returns `status="not_measured"` with `missing_components` instead of a default, and its explanation says it is not a probability. It reaches `TraceRun.confidence`, the API `confidence_measurement` field, and the L8 OPA gate. The rename therefore targets the live path first; the legacy calculator is a retirement candidate (retiring its test is a `HUMAN-GATE`). |
+| CR-D1 finding (new) | — | **A not-measured score does not block the high-stakes gate.** In `backend/governed_execution/ten_layers.py` (the L8 OPA call in `l8()`), when `confidence_measurement.value` is `None` the gate falls back to the L8 binary policy signal, which is `1.0` whenever no validator failed, so `overall_confidence ≥ 0.995` passes for healthcare/finance/legal/safety. `quality.py` likewise finalizes with reason `finalize_with_not_measured_confidence`. This is the same "failure indistinguishable from success" defect CR-D1 targets, on the live path. Filed as a finding; not fixed in this checkpoint (section 3: no in-flight scope growth). |
+| CR-D2 | **Yes.** | `0.995` is still hard-wired in `backend/governed_execution/l8_security_controls.py` (`risk_domain_threshold`), `backend/truth_engine/truth_gate/trust_validation_gateway.py`, `backend/truth_engine/truth_gate/opa_policy.py`, `policies/truthgate.rego`, `config/master_orchestration_registry.yaml`, `sdk/UKG_Python_SDK/ukg_sdk/data/openapi.yaml`, `core/persona/quad/` (4 files), `core/system/refinement_orchestrator.py`, and five `core/simulation/` files. |
+| CR-D3 | **Yes, larger than stated.** | `core/simulation/simulation_engine.py` (1,444 lines) and `refinement_workflow.py` still import the nonexistent `backend.knowledge_algorithm` (singular; `backend.knowledge_algorithms` and `core.knowledge_algorithm` exist). The tree is imported by **24 test files** (not 3) and by three non-test modules: `backend/location_context_engine.py`, `core/orchestration/master_workflow.py`, `core/system/system_initializer.py`. Archiving needs those callers resolved first. Seven archived `scripts/archive/verify_*.py` files also import the singular package. |
+| CR-D4 | **Yes, smaller than stated.** | 15 `# inversion:ok` suppressions across 8 files (not 19 across 8): `core/simulation/simulation_engine.py` (3), `core/simulation/refinement_workflow.py` (3), `core/system/persona_construction_service.py` (3), `core/system/frost_service.py` (2), `core/coordinate_system.py`, `core/mcp/mcp_client.py`, `core/simulation/agentic/simulation_graph.py`, `core/simulation/layer2_knowledge.py` (1 each). Two more occurrences in `scripts/find_core_backend_inversions.py` are the scanner itself. Six of the 15 disappear with CR-D3. |
+| CR-D5 | **Half satisfied.** | The manifest is now generated from code: `backend/knowledge_algorithms/ka_manifest.v1.generated.json` is built by `scripts/build_ka_runtime_manifest.py`, which has a `--check` mode (the plan's `scripts/generate_ka_manifest.py` does not exist). Still open: 211 of 213 entries carry `admission.production_enabled: true`. The manifest does distinguish 16 `required_when_stage_applicable` from 141 `conditional` and 55 `conditional_effect_proposal` entries, so the honest states the task asks for can be derived from existing fields. |
+| CR-D6 | **Cannot act in-repo.** | `UKG_Enterprise_Standards_Assessment.docx` is not in this repository or in the local clone at `C:\software\DataLogicEngine`. It is referenced only by this plan and `STANDARDS_BLUEPRINT.md`. Kevin's retire-versus-re-header decision (section 2, decision 7) applies wherever the file lives. |
+
 ### CR-D1 · Rename the confidence score and stop swallowing exceptions · `HUMAN-GATE` on the name
 
 **Allowed paths:** `backend/truth_engine/confidence_calculator.py` and every referencing site
@@ -1039,7 +1062,7 @@ The agent must halt at each of these. None should be guessed.
 
 | # | Decision | Blocks | Why the agent cannot decide |
 |---|---|---|---|
-| 1 | Name for the renamed confidence score | CR-D1 | Product vocabulary and API compatibility |
+| 1 | ~~Name for the renamed confidence score~~ | ~~CR-D1~~ | **RESOLVED 2026-12-12: `governance_score`.** See the December 12 Phase D checkpoint for where the live score is computed. |
 | 2 | Disposition of the 91 uncommitted working-tree changes | CR-A0 | Only Kevin knows what is in flight |
 | 3 | ~~Is the product placed on the EU market?~~ | ~~CR-G1, CR-G2~~ | **RESOLVED 2026-08-18: no. US market only.** CRA, EU AI Act, GDPR, NIS2, and DORA are all out of scope. CR-G2 replaced with a US incident reporting runbook. |
 | 4 | FIPS crypto module choice (OpenSSL FIPS / Windows CNG / HSM) | CR-E6 | Procurement and platform-support decision |
