@@ -1,8 +1,7 @@
 {
   "description": "Per-file mypy error counts allowed by scripts/dev/check_mypy_baseline.py. Counts may only go down. Regenerate with --update after fixing errors.",
-  "total": 26,
+  "total": 25,
   "files": {
-    "backend/llm_gateway/schemas.py": 1,
     "core/axes/axis13_time.py": 25
   }
 }

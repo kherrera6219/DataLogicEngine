@@ -1,7 +1,7 @@
 import json
 
 from pydantic import BaseModel, Field, field_validator, model_validator, ConfigDict
-from typing import List, Optional, Dict, Any, Union, Literal
+from typing import Any, Dict, Generic, List, Literal, Optional, TypeVar, Union
 
 class Message(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -28,10 +28,19 @@ class Message(BaseModel):
             return value
         raise ValueError("content must be a string or multimodal content array")
 
-class GatewayChatRequest(BaseModel):
+MessageT = TypeVar("MessageT", bound=BaseModel)
+
+
+class _GatewayChatRequestFields(BaseModel, Generic[MessageT]):
+    """Fields shared by the public and installed-owner chat requests.
+
+    Generic over the message model so each request narrows ``messages``
+    without contradicting a base class.
+    """
+
     model_config = ConfigDict(extra="forbid")
 
-    messages: List[Message] = Field(..., min_length=1, max_length=64)
+    messages: List[MessageT] = Field(..., min_length=1)
     request_id: Optional[str] = Field(None, min_length=8, max_length=128)
     idempotency_key: Optional[str] = Field(None, min_length=8, max_length=128)
     provider: Optional[str] = None
@@ -68,6 +77,10 @@ class GatewayChatRequest(BaseModel):
         return value
 
 
+class GatewayChatRequest(_GatewayChatRequestFields[Message]):
+    messages: List[Message] = Field(..., min_length=1, max_length=64)
+
+
 class DesktopMessage(BaseModel):
     """Desktop chat message constrained by the model and request-size guard."""
 
@@ -85,7 +98,7 @@ class DesktopMessage(BaseModel):
         raise ValueError("content must not be empty")
 
 
-class DesktopGatewayChatRequest(GatewayChatRequest):
+class DesktopGatewayChatRequest(_GatewayChatRequestFields[DesktopMessage]):
     """Installed-owner request without public-client transcript truncation."""
 
     messages: List[DesktopMessage] = Field(..., min_length=1)
