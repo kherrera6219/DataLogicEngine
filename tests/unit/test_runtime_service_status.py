@@ -37,7 +37,10 @@ def test_api_gateway_reports_ready_once_it_has_served_a_request(tmp_path):
 
         gateway = runtime.supervisor.snapshot()["api_gateway"]
         assert gateway["state"] == "ready"
-        assert gateway["observed_identity"] == f"datalogicengine:api_gateway:{runtime.instance_id}"
+        assert (
+            gateway["observed_identity"]
+            == f"datalogicengine:api_gateway:{runtime.instance_id}"
+        )
     finally:
         runtime.shutdown()
 

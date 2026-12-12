@@ -38,10 +38,9 @@ class TimeoutRequestHandler(WSGIRequestHandler):
 
 
 def debug_requested(environ: Mapping[str, str]) -> bool:
-    return (
-        environ.get("FLASK_ENV") == "development"
-        or environ.get("FLASK_DEBUG", "false").strip().lower() in {"1", "true", "yes"}
-    )
+    return environ.get("FLASK_ENV") == "development" or environ.get(
+        "FLASK_DEBUG", "false"
+    ).strip().lower() in {"1", "true", "yes"}
 
 
 def debugger_enabled(environ: Mapping[str, str], *, frozen: bool) -> bool:

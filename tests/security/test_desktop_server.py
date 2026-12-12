@@ -54,7 +54,9 @@ def test_server_serves_requests_threaded_and_without_the_debugger():
         assert server.multithread is True
         assert server.app is app  # not wrapped in DebuggedApplication
         with socket.create_connection(("127.0.0.1", server.port), timeout=5) as conn:
-            conn.sendall(b"GET /ping HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+            conn.sendall(
+                b"GET /ping HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"
+            )
             response = b""
             while chunk := conn.recv(4096):
                 response += chunk
@@ -70,7 +72,9 @@ def test_stalled_connection_is_closed_by_the_timeout(monkeypatch):
     server, thread = _serve(Flask(__name__))
     try:
         with socket.create_connection(("127.0.0.1", server.port), timeout=5) as conn:
-            conn.sendall(b"GET /ping HTTP/1.1\r\nHost: local")  # never finishes the request
+            conn.sendall(
+                b"GET /ping HTTP/1.1\r\nHost: local"
+            )  # never finishes the request
             started = time.monotonic()
             remaining = conn.recv(4096)  # server gives up and closes
             elapsed = time.monotonic() - started
