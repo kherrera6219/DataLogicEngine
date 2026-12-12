@@ -22,13 +22,13 @@ from backend.axis_graph_store import AxisGraphStore
 STANDARD_TYPE = "nist"
 CATALOGUE_SOURCE = "public_domain_nist"
 
-NIST_MEGA = {
+NIST_MEGA: dict[str, str] = {
     "id": "nist",
     "label": "NIST Cybersecurity and Privacy Standards",
     "description": "Publications of the U.S. National Institute of Standards and Technology.",
 }
 
-CSF_2_0 = {
+CSF_2_0: dict[str, Any] = {
     "id": "nist-csf-2.0",
     "label": "NIST Cybersecurity Framework (CSF) 2.0",
     "description": "NIST CSWP 29, February 26, 2024.",
@@ -94,7 +94,7 @@ CSF_2_0 = {
     ],
 }
 
-SP_800_53_R5 = {
+SP_800_53_R5: dict[str, Any] = {
     "id": "nist-sp-800-53-r5",
     "label": "NIST SP 800-53 Rev. 5",
     "description": "Security and Privacy Controls for Information Systems and Organizations.",
