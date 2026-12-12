@@ -9,6 +9,7 @@ apply_runtime_compatibility_patches()
 
 from app import create_app, DEFAULT_PORT
 from backend.security.listener_policy import resolve_loopback_listener_host
+from backend.desktop_server import build_server, debug_requested, debugger_enabled
 
 app = None
 
@@ -38,9 +39,14 @@ if __name__ == "__main__":
 
     port = int(app.config.get("PORT", DEFAULT_PORT))
     listener_host = resolve_loopback_listener_host(os.environ.get('FLASK_RUN_HOST'))
-    debug_mode = os.environ.get('FLASK_ENV') == 'development' or os.environ.get('FLASK_DEBUG', 'False').lower() == 'true'
-    
+    frozen = bool(getattr(sys, 'frozen', False))
+    debug_mode = debugger_enabled(os.environ, frozen=frozen)
+    if frozen and debug_requested(os.environ):
+        print("FLASK_DEBUG/FLASK_ENV ignored: the debugger is never enabled in the installed backend.")
+
+    server = build_server(app, host=listener_host, port=port, debug=debug_mode)
     try:
-        app.run(host=listener_host, port=port, debug=debug_mode, use_reloader=False)
+        server.serve_forever()
     finally:
+        server.server_close()
         app.extensions["dle_runtime"].shutdown()

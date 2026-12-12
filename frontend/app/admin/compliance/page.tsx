@@ -21,10 +21,21 @@ export default function ComplianceDashboard() {
   // 503 means the axis-7 compliance registry is not initialised in this build,
   // which is different from a request that failed.
   const registryUnavailable = error instanceof ApiError && error.status === 503;
-  const standards = Object.entries(standardsResponse?.hierarchy ?? {}).map(([id, entry]) => ({
-    id,
-    name: String(entry.standard?.name ?? entry.standard?.id ?? id),
-  }));
+  // Show each framework (the registry's 'large' level) under its publisher,
+  // with how many domains it has, rather than only the top-level publisher.
+  const standards = Object.entries(standardsResponse?.hierarchy ?? {}).flatMap(([megaId, mega]) => {
+    const publisher = String(mega.standard?.label ?? mega.standard?.name ?? megaId);
+    const frameworks = Object.entries(mega.large_standards ?? {});
+    if (frameworks.length === 0) return [{ id: megaId, name: publisher, detail: '' }];
+    return frameworks.map(([frameworkId, framework]) => {
+      const domains = Object.keys(framework.medium_standards ?? {}).length;
+      return {
+        id: frameworkId,
+        name: String(framework.standard?.label ?? framework.standard?.name ?? frameworkId),
+        detail: `${publisher} · ${domains} ${domains === 1 ? 'domain' : 'domains'}`,
+      };
+    });
+  });
 
   const handleExport = async () => {
     try {
@@ -126,8 +137,11 @@ export default function ComplianceDashboard() {
                 <div className="space-y-2">
                    {standards.map((standard) => (
                       <div key={standard.id} className="flex justify-between items-center p-2 rounded-md border">
-                         <span className="font-medium">{standard.name}</span>
-                         <Badge variant="outline">Configured</Badge>
+                         <span>
+                            <span className="font-medium">{standard.name}</span>
+                            {standard.detail && <span className="block text-xs text-muted-foreground">{standard.detail}</span>}
+                         </span>
+                         <Badge variant="outline">In registry</Badge>
                       </div>
                    ))}
                 </div>

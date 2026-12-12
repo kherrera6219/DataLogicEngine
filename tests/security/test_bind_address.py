@@ -60,20 +60,32 @@ def test_unknown_profile_is_refused(monkeypatch):
         resolve_loopback_listener_host(None)
 
 
+# Calls that open a listener: ``app.run(host=...)`` / ``socketio.run(host=...)``
+# and the packaged backend's ``build_server(host=...)`` / ``make_server(host=...)``.
+LISTENER_CALL_NAMES = {"run", "build_server", "make_server"}
+
+
+def _call_name(call: ast.Call) -> str | None:
+    if isinstance(call.func, ast.Attribute):
+        return call.func.attr
+    if isinstance(call.func, ast.Name):
+        return call.func.id
+    return None
+
+
 def _run_calls(tree: ast.AST) -> list[ast.Call]:
     return [
         node
         for node in ast.walk(tree)
         if isinstance(node, ast.Call)
-        and isinstance(node.func, ast.Attribute)
-        and node.func.attr == "run"
+        and _call_name(node) in LISTENER_CALL_NAMES
         and any(keyword.arg == "host" for keyword in node.keywords)
     ]
 
 
 @pytest.mark.parametrize("relative", LISTENER_ENTRY_POINTS)
 def test_every_listener_entry_point_uses_the_policy(relative):
-    """Each ``.run(host=X)`` must take X from ``resolve_loopback_listener_host``."""
+    """Each listener call (``.run``/``build_server``/``make_server`` with ``host=X``) must take X from ``resolve_loopback_listener_host``."""
     tree = ast.parse((ROOT / relative).read_text(encoding="utf-8"))
     calls = _run_calls(tree)
     assert calls, f"{relative} no longer opens a listener; update this test"

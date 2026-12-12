@@ -5,6 +5,7 @@ import os
 import re
 import secrets
 import sys
+import threading
 import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -53,6 +54,7 @@ from backend.runtime import (
     ServiceState,
     get_application_runtime,
 )
+from backend.axis_runtime import install_axis_system
 from backend.runtime.application import default_runtime_root
 from backend.storage.retained_data import discover_retained_data
 from backend.security.secret_resolver import (
@@ -2141,6 +2143,19 @@ def _register_runtime_callbacks(app: Flask, runtime: ApplicationRuntime) -> None
             materializer = CrossStoreMaterializationWorker(app)
             app.extensions["dle_materialization_worker"] = materializer
             materializer.start(_runtime)
+            # Nothing else reports this service's state, so without this the
+            # Diagnostics page shows the running workers as "stopped".
+            _runtime.supervisor.update_status(
+                "workers",
+                ServiceState.READY,
+                observed_identity=f"datalogicengine:workers:{_runtime.instance_id}",
+            )
+        else:
+            _runtime.supervisor.update_status(
+                "workers",
+                ServiceState.STOPPED,
+                safe_reason="background_workers_disabled",
+            )
 
     def readiness_phase(active_runtime: ApplicationRuntime) -> None:
         if app.config.get("DLE_PRODUCTION_MODE") and active_runtime.supervisor.required_blockers():
@@ -2209,6 +2224,23 @@ def _register_runtime_callbacks(app: Flask, runtime: ApplicationRuntime) -> None
         finally:
             _runtime.ownership.release()
 
+    api_gateway_serving = threading.Event()
+
+    def mark_api_gateway_serving() -> None:
+        # The api_gateway service is this HTTP server. Once it has handled a
+        # request it is demonstrably serving, whichever WSGI server hosts it.
+        if api_gateway_serving.is_set():
+            return
+        api_gateway_serving.set()
+        if "api_gateway" in runtime.supervisor.names():
+            runtime.supervisor.update_status(
+                "api_gateway",
+                ServiceState.READY,
+                observed_identity=f"datalogicengine:api_gateway:{runtime.instance_id}",
+            )
+
+    app.before_request(mark_api_gateway_serving)
+
     runtime.on_phase(RuntimePhase.CONFIGURATION, configure_phase)
     runtime.on_phase(RuntimePhase.PATHS_AND_ACL, paths_phase)
     runtime.on_phase(RuntimePhase.RUNTIME_LOCK, runtime_lock_phase)
@@ -2244,6 +2276,7 @@ def create_app(
     application.config["DLE_RETAINED_SOURCE_VERSION"] = retained_data.get("source_version")
     _configure_runtime_services(application, runtime)
     _configure_caching_and_extensions(application)
+    install_axis_system(application)
     application.register_blueprint(core_bp)
     _register_application_routes(application)
     _register_runtime_callbacks(application, runtime)

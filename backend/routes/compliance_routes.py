@@ -10,6 +10,7 @@ from datetime import UTC, datetime, timedelta
 from flask import Blueprint, request, jsonify, current_app
 
 from backend.auth.api_decorators import api_login_required, api_admin_required
+from backend.axis_runtime import ensure_compliance_catalogues
 from backend.schemas.api_request_schemas import (
     ComplianceReportRequest,
     ComplianceStandardCreateRequest,
@@ -56,9 +57,15 @@ def get_compliance_standards():
         compliance_manager = _get_compliance_manager()
         if not compliance_manager:
             return _compliance_unavailable()
-        
+
+        # The app's own registry starts with the public NIST catalogues.
+        ensure_compliance_catalogues(current_app._get_current_object())
         result = compliance_manager.get_compliance_hierarchy(standard_type)
-        
+        if isinstance(result, dict) and result.get('status') == 'error':
+            # The manager reports failures in-band; do not send them as 200 OK.
+            current_app.logger.error("Compliance hierarchy failed: %s", result.get('message'))
+            return jsonify(result), 500
+
         return jsonify(result)
         
     except Exception as e:
