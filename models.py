@@ -52,7 +52,9 @@ class User(Model, UserMixin):
 
     # Basic fields
     username: Mapped[str] = db.Column(db.String(64), unique=True, nullable=False)
-    _email: Mapped[str] = db.Column('email', db.String(255), unique=True, nullable=False)
+    # Optional in Python: the setter clears it before reassignment; the
+    # NOT NULL constraint still rejects a commit without an email.
+    _email: Mapped[Optional[str]] = db.Column('email', db.String(255), unique=True, nullable=False)
     password_hash: Mapped[Optional[str]] = db.Column(db.String(256))
     sid: Mapped[Optional[str]] = db.Column(db.String(255), unique=True, nullable=True)  # Windows SID
 
