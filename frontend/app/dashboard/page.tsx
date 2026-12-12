@@ -196,7 +196,7 @@ export default function DashboardPage() {
                              </Badge>
                            )}
                         </div>
-                        <div className="text-4xl font-semibold tracking-tight relative z-10">{m.value}</div>
+                        <div className="text-4xl font-semibold tracking-tight text-white relative z-10">{m.value}</div>
                         <div className="text-sm text-gray-400 mt-1 font-medium relative z-10">{m.label}</div>
                      </CardContent>
                   </Card>

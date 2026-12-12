@@ -54,7 +54,7 @@ export function CommandBar() {
         <div className="h-6 w-px bg-gray-800" aria-hidden="true" />
         <div className="flex flex-col">
           <h2 className="text-[10px] font-bold text-white tracking-widest uppercase opacity-70">
-            DataLogic <span className="text-blue-500">Engine</span>
+            DataLogic <span className="text-blue-300">Engine</span>
           </h2>
           <Breadcrumbs items={getBreadcrumbs()} />
         </div>

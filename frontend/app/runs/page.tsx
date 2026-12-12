@@ -82,7 +82,7 @@ export default function TraceRunsPage() {
             <TableBody>
               {isLoading && (
                 <TableRow>
-                  <TableCell colSpan={6} className="py-8 text-center text-gray-500">
+                  <TableCell colSpan={6} className="py-8 text-center text-slate-600 dark:text-gray-400">
                     Loading traces...
                   </TableCell>
                 </TableRow>
@@ -96,7 +96,7 @@ export default function TraceRunsPage() {
               )}
               {!isLoading && !error && runs.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={6} className="py-8 text-center text-gray-500">
+                  <TableCell colSpan={6} className="py-8 text-center text-slate-600 dark:text-gray-400">
                     No traces found.
                   </TableCell>
                 </TableRow>

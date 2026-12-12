@@ -715,7 +715,7 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
          <ScrollArea className="flex-1">
             <div className="p-4 space-y-6">
                <div>
-                  <h3 className="text-xs font-bold text-slate-500 dark:text-gray-500 uppercase tracking-wider mb-2 flex items-center gap-2">
+                  <h3 className="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-wider mb-2 flex items-center gap-2">
                      <Calendar className="h-3 w-3" /> Recent Sessions
                   </h3>
                   <div className="space-y-1">
@@ -734,7 +734,7 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
                         </Button>
                        ))
                      ) : (
-                       <div className="text-xs text-slate-500 dark:text-gray-600 px-2 italic py-4">{sessions.length ? 'No matching sessions' : 'No recent sessions found'}</div>
+                       <div className="text-xs text-slate-500 dark:text-gray-400 px-2 italic py-4">{sessions.length ? 'No matching sessions' : 'No recent sessions found'}</div>
                      )}
                   </div>
                </div>
@@ -792,7 +792,7 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
                    <div className="flex-1 space-y-2">
                       <div className="flex items-center justify-between">
                          <span className="font-bold text-sm text-slate-900 dark:text-gray-200">{msg.role === 'assistant' ? 'UKG Assistant' : 'User'}</span>
-                         <span className="text-xs text-slate-500 dark:text-gray-500">{msg.timestamp}</span>
+                         <span className="text-xs text-slate-500 dark:text-gray-400">{msg.timestamp}</span>
                       </div>
                       
                       {msg.role === 'assistant' && msg.governedMode && (
@@ -967,7 +967,7 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
                   <Button 
                     variant="ghost" 
                     size="sm"
-                    className={`h-8 gap-1.5 rounded-lg px-2 text-xs transition-colors ${mode === 'quad' ? 'text-yellow-400 bg-yellow-400/10' : 'text-yellow-500/80 hover:text-yellow-400 hover:bg-yellow-400/10'}`}
+                    className={`h-8 gap-1.5 rounded-lg px-2 text-xs transition-colors ${mode === 'quad' ? 'text-amber-700 dark:text-yellow-400 bg-yellow-400/10' : 'text-amber-700 dark:text-yellow-500/80 hover:text-amber-800 dark:hover:text-yellow-400 hover:bg-yellow-400/10'}`}
                     onClick={() => setMode(prev => prev === 'chat' ? 'quad' : 'chat')}
                     aria-label="Toggle Quad Persona Mode"
                     aria-pressed={mode === 'quad'}
@@ -985,20 +985,20 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
                 </Button>
             </div>
             
-            <p className="max-w-4xl mx-auto mt-2 text-[11px] leading-relaxed text-slate-500 dark:text-gray-500">
+            <p className="max-w-4xl mx-auto mt-2 text-[11px] leading-relaxed text-slate-500 dark:text-gray-400">
               External data preflight: this request sends your prompt and may include attachments, selected retrieved text, persona context, and tool results. {mode === 'quad' ? 'Enhanced mode permits one conditional refinement cycle and at most 2 counted provider attempts.' : 'Standard chat permits 1 counted provider attempt; refinement is not enabled.'}
             </p>
-            <p className="max-w-4xl mx-auto mt-1 text-[11px] leading-relaxed text-slate-500 dark:text-gray-500">
+            <p className="max-w-4xl mx-auto mt-1 text-[11px] leading-relaxed text-slate-500 dark:text-gray-400">
               Graph relationships are used only when graph context is explicitly enabled and an eligible local source is retrieved. Saved chats are not automatically verified graph facts.
             </p>
-            <p className="max-w-4xl mx-auto mt-1 text-[11px] leading-relaxed text-slate-500 dark:text-gray-500">
+            <p className="max-w-4xl mx-auto mt-1 text-[11px] leading-relaxed text-slate-500 dark:text-gray-400">
               {providerBudget
                 ? `Today: ${providerBudget.daily.calls}/${providerBudget.limits.daily_calls} calls and ${providerBudget.daily.tokens_total.toLocaleString()}/${providerBudget.limits.daily_tokens.toLocaleString()} tokens. ${providerBudget.remaining.daily_calls} calls remain. Pricing is ${providerBudget.pricing_status}; unknown price is never represented as zero.`
                 : 'Usage budget is unavailable in the renderer; the server still fails closed if its durable budget ledger cannot be read.'}
               {' '}Verify generated responses before critical use.
             </p>
 
-            <div className="text-center text-[10px] text-slate-500 dark:text-gray-600 mt-2 font-mono">DataLogicEngine AI workspace</div>
+            <div className="text-center text-[10px] text-slate-500 dark:text-gray-400 mt-2 font-mono">DataLogicEngine AI workspace</div>
          </div>
       </main>
 

@@ -364,7 +364,7 @@ export default function AlgorithmsPage() {
             </div>
             <div>
               <h1 className="text-title font-bold text-slate-900 dark:text-gray-100">Algorithm Registry</h1>
-              <div className="text-[10px] text-slate-500 dark:text-gray-500 font-mono uppercase tracking-widest">
+              <div className="text-[10px] text-slate-500 dark:text-gray-400 font-mono uppercase tracking-widest">
                 Plan, confirm, execute, cancel, and inspect canonical KA runs
                 {manifestVersion && <span> · manifest {manifestVersion}</span>}
               </div>
@@ -372,7 +372,7 @@ export default function AlgorithmsPage() {
           </div>
           <div className="relative w-64">
             <Search
-              className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500 dark:text-gray-500"
+              className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500 dark:text-gray-400"
               aria-hidden="true"
             />
             <Input
@@ -457,7 +457,7 @@ export default function AlgorithmsPage() {
                       ) : (
                         <Badge
                           variant="outline"
-                          className="text-[10px] font-medium text-slate-500 dark:text-gray-500 border-dashed"
+                          className="text-[10px] font-medium text-slate-500 dark:text-gray-400 border-dashed"
                           title="The manifest contract declares no risk class for this capability."
                         >
                           Risk {UNDECLARED.toLowerCase()}
@@ -467,7 +467,7 @@ export default function AlgorithmsPage() {
                     <CardTitle className="text-lg text-slate-900 dark:text-gray-100 group-hover:text-blue-400 transition-colors">
                       {entry.name}
                     </CardTitle>
-                    <CardDescription className="text-slate-500 dark:text-gray-500">
+                    <CardDescription className="text-slate-500 dark:text-gray-400">
                       {entry.category || <span className="italic">Category {UNDECLARED.toLowerCase()}</span>}
                     </CardDescription>
                   </CardHeader>
@@ -489,7 +489,7 @@ export default function AlgorithmsPage() {
                       </p>
                     )}
                     {entry.limitations && (
-                      <p className="text-xs text-slate-500 dark:text-gray-500">
+                      <p className="text-xs text-slate-500 dark:text-gray-400">
                         <span className="font-semibold">Limit:</span> {entry.limitations}
                       </p>
                     )}
@@ -508,7 +508,7 @@ export default function AlgorithmsPage() {
                           <Play className="h-4 w-4 mr-2" />
                           Not executable
                         </Button>
-                        <p className="text-xs text-slate-500 dark:text-gray-500">
+                        <p className="text-xs text-slate-500 dark:text-gray-400">
                           {notExecutableReason(entry)}
                         </p>
                       </div>

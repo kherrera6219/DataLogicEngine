@@ -1,4 +1,10 @@
 @import "tailwindcss";
+/* The app theme (contexts/ThemeContext.tsx) toggles a .dark class on <html>.
+   Tailwind v4's dark: variant defaults to the OS prefers-color-scheme, so with
+   Windows in light mode and the app set to Dark, colour tokens went dark while
+   every dark:bg-* stayed light: white text on white cards. Bind dark: to the
+   class the app controls. */
+@custom-variant dark (&:where(.dark, .dark *));
 @plugin "tailwindcss-animate";
 @import "./generated-tokens.css";
 
