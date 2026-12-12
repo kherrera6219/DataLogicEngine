@@ -229,3 +229,25 @@ def test_audit_csv_and_compliance_pdf_exports(monkeypatch, tmp_path):
     monkeypatch.setattr(module, "get_validated_payload", lambda _schema: None)
     with app.test_request_context("/report/pdf", method="POST", json={}):
         assert _status(_route(module.export_compliance_report)) == 422
+
+
+def test_compliance_unavailable_is_logged_not_silent(caplog):
+    import logging
+
+    import backend.routes.compliance_routes as module
+
+    app = Flask(__name__)
+    with app.test_request_context("/api/v1/compliance/standards"):
+        with caplog.at_level(logging.WARNING):
+            response = module._compliance_unavailable()
+
+    assert _status(response) == 503
+    assert response[0].get_json()["message"] == "Compliance manager not yet initialized"
+    warnings = [
+        record for record in caplog.records if record.levelno == logging.WARNING
+    ]
+    assert any(
+        "axis-7 compliance manager is not initialised" in record.getMessage()
+        and "/api/v1/compliance/standards" in record.getMessage()
+        for record in warnings
+    )

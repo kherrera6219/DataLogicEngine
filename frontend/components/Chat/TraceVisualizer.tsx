@@ -75,7 +75,7 @@ export function TraceVisualizer({ trace, hasExecutedQuery = false, loadState }: 
       </CardHeader>
       <CardContent className="space-y-4 p-4">
         {steps.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-slate-300/80 bg-slate-50/80 px-4 py-8 text-center text-xs text-slate-500 dark:border-white/10 dark:bg-black/20">
+          <div className="rounded-lg border border-dashed border-slate-300/80 bg-slate-50/80 px-4 py-8 text-center text-xs text-slate-600 dark:text-gray-400 dark:border-white/10 dark:bg-black/20">
             {loadState === 'loading' ? 'Loading recorded trace…' : loadState === 'unavailable' ? 'Recorded trace is unavailable.' : hasExecutedQuery ? 'No trace data returned for this query.' : 'Run a query to populate the trace timeline.'}
           </div>
         ) : (

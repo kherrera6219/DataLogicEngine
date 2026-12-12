@@ -85,7 +85,7 @@ export function MessageBubble({ message, isThinking }: Props) {
                     />
                  ))}
               </div>
-              <p className="text-[10px] text-slate-500 dark:text-gray-500 font-medium">Processing across 17 vectors of truth...</p>
+              <p className="text-[10px] text-slate-500 dark:text-gray-400 font-medium">Processing across 17 vectors of truth...</p>
             </div>
           )}
 

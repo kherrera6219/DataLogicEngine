@@ -165,7 +165,7 @@ function SettingsPageContent() {
             <h1 className="text-title font-bold text-slate-900 dark:text-gray-100 flex items-center gap-3">
                <SettingsIcon className="h-5 w-5 text-slate-500 dark:text-gray-400" />
                Settings 
-               <span className="text-sm font-normal text-slate-500 dark:text-gray-500">/ Configuration</span>
+               <span className="text-sm font-normal text-slate-500 dark:text-gray-400">/ Configuration</span>
             </h1>
             <span className="text-xs text-slate-500 dark:text-gray-400">Changes save within each section</span>
          </div>
@@ -216,9 +216,9 @@ function SettingsPageContent() {
                     <Card className="fluent-card bg-gradient-to-br from-purple-900/20 to-blue-900/20 border-blue-500/20">
                        <CardContent className="p-4 space-y-3">
                           <div className="flex items-center gap-2 text-blue-400 font-semibold text-sm">
-                             <Shield className="h-4 w-4" /> Enterprise Protected
+                             <Shield className="h-4 w-4" /> Stored on this device
                           </div>
-                          <p className="text-xs text-slate-600 dark:text-gray-400">Settings are enforced by global registry policies.</p>
+                          <p className="text-xs text-slate-600 dark:text-gray-400">Settings are saved by this installation on this computer.</p>
                        </CardContent>
                     </Card>
                   )}
@@ -242,7 +242,7 @@ function SettingsPageContent() {
                                  </div>
                                  <div>
                                     <div className="font-medium text-slate-900 dark:text-gray-200">Theme Preference</div>
-                                    <div className="text-xs text-slate-500 dark:text-gray-500">Select your preferred system theme</div>
+                                    <div className="text-xs text-slate-500 dark:text-gray-400">Select your preferred system theme</div>
                                  </div>
                               </div>
                               <div className="flex gap-2">
@@ -250,7 +250,7 @@ function SettingsPageContent() {
                                    variant="outline"
                                    size="sm"
                                    onClick={() => setTheme('dark')}
-                                   className={resolvedTheme === 'dark' && theme !== 'light' ? "bg-blue-600/20 border-blue-500/50 text-blue-400" : "text-slate-700 dark:text-gray-400"}
+                                   className={resolvedTheme === 'dark' && theme !== 'light' ? "bg-blue-600/20 border-blue-500/50 text-blue-800 dark:text-blue-400" : "text-slate-700 dark:text-gray-400"}
                                  >
                                    Dark
                                  </Button>
@@ -258,7 +258,7 @@ function SettingsPageContent() {
                                    variant="ghost"
                                    size="sm"
                                    onClick={() => setTheme('light')}
-                                   className={resolvedTheme === 'light' ? "bg-blue-600/20 border-blue-500/50 text-blue-400" : "text-slate-600 dark:text-gray-500"}
+                                   className={resolvedTheme === 'light' ? "bg-blue-600/20 border-blue-500/50 text-blue-800 dark:text-blue-400" : "text-slate-600 dark:text-gray-400"}
                                  >
                                    Light
                                  </Button>
@@ -268,7 +268,7 @@ function SettingsPageContent() {
                               <div className="flex items-center justify-between gap-3">
                                 <div>
                                 <div className="font-medium text-slate-900 dark:text-gray-200">Enterprise Theme Preset</div>
-                                <div className="text-xs text-slate-500 dark:text-gray-500">Apply organization-level token overrides.</div>
+                                <div className="text-xs text-slate-500 dark:text-gray-400">Apply organization-level token overrides.</div>
                                 </div>
                                 <div
                                   className="h-8 w-8 rounded-full border border-white/20 shadow-inner"
@@ -286,7 +286,7 @@ function SettingsPageContent() {
                                     onClick={() => setEnterpriseTheme(option.id)}
                                     className={
                                       enterpriseTheme === option.id
-                                        ? 'bg-blue-600/20 border-blue-500/50 text-blue-400'
+                                        ? 'bg-blue-600/20 border-blue-500/50 text-blue-800 dark:text-blue-400'
                                         : 'text-slate-700 dark:text-gray-400'
                                     }
                                   >
@@ -329,7 +329,7 @@ function SettingsPageContent() {
                                   <div key={key} className="flex items-center justify-between p-3 rounded-xl bg-white/50 dark:bg-black/20 border border-slate-200 dark:border-white/5">
                                     <div>
                                       <Label htmlFor={key} className="font-medium text-slate-800 dark:text-gray-200">{label}</Label>
-                                      <p className="text-xs text-slate-500 dark:text-gray-500">{desc}</p>
+                                      <p className="text-xs text-slate-500 dark:text-gray-400">{desc}</p>
                                     </div>
                                     <Switch
                                       id={key}
@@ -353,7 +353,7 @@ function SettingsPageContent() {
                                   <div key={key} className="flex items-center justify-between p-3 rounded-xl bg-white/50 dark:bg-black/20 border border-slate-200 dark:border-white/5">
                                     <div>
                                       <Label htmlFor={`ia-${key}`} className="font-medium text-slate-800 dark:text-gray-200">{label}</Label>
-                                      <p className="text-xs text-slate-500 dark:text-gray-500">{desc}</p>
+                                      <p className="text-xs text-slate-500 dark:text-gray-400">{desc}</p>
                                     </div>
                                     <Switch
                                       id={`ia-${key}`}

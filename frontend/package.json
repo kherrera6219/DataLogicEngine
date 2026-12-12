@@ -27,6 +27,7 @@
     "test:app-readiness": "playwright test tests/e2e/app-readiness-evidence.spec.ts tests/e2e/keyboard-navigation-evidence.spec.ts -c playwright-visual.config.ts",
     "test:e2e": "playwright test -c playwright-electron.config.ts",
     "test:e2e:visual": "playwright test -c playwright-visual.config.ts",
+    "test:export": "playwright test -c playwright-export.config.ts",
     "test:e2e:visual:update": "playwright test -c playwright-visual.config.ts --update-snapshots",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",

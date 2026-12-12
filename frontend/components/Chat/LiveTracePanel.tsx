@@ -85,7 +85,7 @@ function statusClass(status?: string): string {
   if (normalized === 'running') return 'text-blue-400';
   if (normalized === 'warn' || normalized === 'blocked' || normalized === 'cancelled' || normalized === 'unavailable') return 'text-yellow-500';
   if (normalized === 'fail' || normalized === 'failed' || normalized.endsWith('_failure')) return 'text-red-400';
-  return 'text-slate-500 dark:text-gray-500';
+  return 'text-slate-500 dark:text-gray-400';
 }
 
 function scoreToPercent(value?: number): string {
@@ -291,14 +291,14 @@ export function LiveTracePanel({ activeRunId = null, scopeToRun = false, isReque
       </div>
 
       <div className="flex-1 overflow-y-auto p-4 space-y-6">
-        {loading && <div className="text-xs text-slate-500 dark:text-gray-500">Loading trace telemetry...</div>}
+        {loading && <div className="text-xs text-slate-500 dark:text-gray-400">Loading trace telemetry...</div>}
         {!loading && error && (
           <div className="text-xs text-red-600 dark:text-red-400 border border-red-500/20 rounded-md p-2">
             {typeof error === 'string' ? error : 'Failed to load trace telemetry'}
           </div>
         )}
         {!loading && !error && !currentRun && (
-          <div className="text-xs text-slate-500 dark:text-gray-500 border border-slate-300 dark:border-white/10 rounded-md p-3">
+          <div className="text-xs text-slate-600 dark:text-gray-400 border border-slate-300 dark:border-white/10 rounded-md p-3">
             No trace runs found yet. Run a query to populate live telemetry.
           </div>
         )}
@@ -306,7 +306,7 @@ export function LiveTracePanel({ activeRunId = null, scopeToRun = false, isReque
         {!loading && currentRun && (
           <>
             <div className="space-y-2">
-              <div className="text-xs text-slate-500 dark:text-gray-500 font-mono uppercase tracking-wider">Active Run</div>
+              <div className="text-xs text-slate-500 dark:text-gray-400 font-mono uppercase tracking-wider">Active Run</div>
               <Card className="bg-white/70 dark:bg-black/40 border border-slate-200 dark:border-white/10">
                 <CardContent className="p-3 space-y-2">
                   <div className="flex items-center justify-between">
@@ -318,7 +318,7 @@ export function LiveTracePanel({ activeRunId = null, scopeToRun = false, isReque
                   <p className="text-xs text-slate-600 dark:text-gray-400 line-clamp-3">
                     {currentRun.input_message || 'No captured input text for this run.'}
                   </p>
-                  <div className="text-[10px] text-slate-500 dark:text-gray-500">
+                  <div className="text-[10px] text-slate-500 dark:text-gray-400">
                     Created: {currentRun.created_at ? new Date(currentRun.created_at).toLocaleString() : 'Unknown'}
                   </div>
                 </CardContent>
@@ -327,11 +327,11 @@ export function LiveTracePanel({ activeRunId = null, scopeToRun = false, isReque
 
             <div className="space-y-2">
               <div className="flex justify-between items-end">
-                <div className="text-xs text-slate-500 dark:text-gray-500 font-mono uppercase tracking-wider">Pipeline Progress</div>
+                <div className="text-xs text-slate-500 dark:text-gray-400 font-mono uppercase tracking-wider">Pipeline Progress</div>
                 <div className="text-xs font-mono text-blue-400">{progress}%</div>
               </div>
               <Progress value={progress} className="h-1.5 bg-blue-900/30 [&>div]:bg-blue-500" />
-              <div className="flex justify-between mt-1 text-[10px] text-slate-500 dark:text-gray-500">
+              <div className="flex justify-between mt-1 text-[10px] text-slate-500 dark:text-gray-400">
                 <span>{displayedStages.length ? `${displayedStages.filter((stage) => (stage.status || '').toLowerCase() === 'running').length} active` : 'No stages'}</span>
                 <span>{displayedStages.length ? `${displayedStages.length} total` : 'Waiting for stage data'}</span>
               </div>
@@ -339,20 +339,20 @@ export function LiveTracePanel({ activeRunId = null, scopeToRun = false, isReque
 
             {reasoningProgress && (
               <div className="space-y-2">
-                <div className="text-xs text-slate-500 dark:text-gray-500 font-mono uppercase tracking-wider">Reasoning Feed</div>
+                <div className="text-xs text-slate-500 dark:text-gray-400 font-mono uppercase tracking-wider">Reasoning Feed</div>
                 <Card className="bg-white/70 dark:bg-black/40 border border-slate-200 dark:border-white/10">
                   <CardContent className="p-3 space-y-3">
                     <div className="grid grid-cols-3 gap-2 text-center">
                       <div>
-                        <div className="text-[10px] uppercase text-slate-500 dark:text-gray-500">Layer</div>
+                        <div className="text-[10px] uppercase text-slate-500 dark:text-gray-400">Layer</div>
                         <div className="text-sm font-semibold">{reasoningProgress.current_layer ?? '--'}</div>
                       </div>
                       <div>
-                        <div className="text-[10px] uppercase text-slate-500 dark:text-gray-500">Confidence</div>
+                        <div className="text-[10px] uppercase text-slate-500 dark:text-gray-400">Confidence</div>
                         <div className="text-sm font-semibold">{confidenceValue(reasoningProgress.confidence_display)}</div>
                       </div>
                       <div>
-                        <div className="text-[10px] uppercase text-slate-500 dark:text-gray-500">FROST</div>
+                        <div className="text-[10px] uppercase text-slate-500 dark:text-gray-400">FROST</div>
                         <div className="text-sm font-semibold">{reasoningProgress.frost_snapshot_count}</div>
                       </div>
                     </div>
@@ -374,7 +374,7 @@ export function LiveTracePanel({ activeRunId = null, scopeToRun = false, isReque
 
             {reasoningProgress?.persona_confidences?.length ? (
               <div className="space-y-2">
-                <div className="text-xs text-slate-500 dark:text-gray-500 font-mono uppercase tracking-wider">Persona Profile Coverage</div>
+                <div className="text-xs text-slate-500 dark:text-gray-400 font-mono uppercase tracking-wider">Persona Profile Coverage</div>
                 <p className="text-[10px] text-slate-500 dark:text-slate-400">
                   Profile construction coverage is not answer confidence.
                 </p>
@@ -397,7 +397,7 @@ export function LiveTracePanel({ activeRunId = null, scopeToRun = false, isReque
 
             {currentStage && (
               <div className="space-y-2">
-                <div className="text-xs text-slate-500 dark:text-gray-500 font-mono uppercase tracking-wider">Current Stage</div>
+                <div className="text-xs text-slate-500 dark:text-gray-400 font-mono uppercase tracking-wider">Current Stage</div>
                 <Card className="bg-blue-900/10 border-blue-500/20">
                   <CardContent className="p-3">
                     <div className="flex items-center justify-between mb-2">
@@ -423,7 +423,7 @@ export function LiveTracePanel({ activeRunId = null, scopeToRun = false, isReque
 
             {displayedStages.length > 0 && (
               <div className="space-y-2">
-                <div className="text-xs text-slate-500 dark:text-gray-500 font-mono uppercase tracking-wider">Trace Log</div>
+                <div className="text-xs text-slate-500 dark:text-gray-400 font-mono uppercase tracking-wider">Trace Log</div>
                 <div className="max-h-[28rem] space-y-1 overflow-y-auto overscroll-contain pr-1" role="region" aria-label="Complete trace stage log">
                   {displayedStages.map((stage) => (
                     <details key={stage.stage_id} className="rounded border border-transparent p-1.5 text-xs transition-colors open:border-slate-200 open:bg-slate-100 dark:open:border-white/10 dark:open:bg-white/5">
@@ -438,7 +438,7 @@ export function LiveTracePanel({ activeRunId = null, scopeToRun = false, isReque
                         )}
                         <span className={statusClass(stage.status)}>{stage.name}</span>
                         </div>
-                        <span className="text-[10px] text-slate-500 dark:text-gray-600 font-mono">
+                        <span className="text-[10px] text-slate-500 dark:text-gray-400 font-mono">
                           {typeof stage.timing?.duration_ms === 'number' ? `${stage.timing.duration_ms}ms` : '--'}
                         </span>
                       </summary>
@@ -457,15 +457,15 @@ export function LiveTracePanel({ activeRunId = null, scopeToRun = false, isReque
             )}
 
             <div className="space-y-2 pt-2 border-t border-white/10">
-              <div className="text-xs text-slate-500 dark:text-gray-500 font-mono uppercase tracking-wider mb-3">Run Scores</div>
+              <div className="text-xs text-slate-500 dark:text-gray-400 font-mono uppercase tracking-wider mb-3">Run Scores</div>
               <div className="grid grid-cols-1 gap-2">
                 <ConfidenceDisplayCard display={currentConfidenceDisplay} compact />
                 <div className="p-2 bg-white/70 dark:bg-white/5 rounded border border-slate-200 dark:border-white/5 flex items-center justify-between">
-                  <span className="text-[10px] text-slate-500 dark:text-gray-500 uppercase">Entropy</span>
+                  <span className="text-[10px] text-slate-500 dark:text-gray-400 uppercase">Entropy</span>
                   <span className="text-sm font-semibold">{scoreToPercent(currentRun.scores?.entropy)}</span>
                 </div>
                 <div className="p-2 bg-white/70 dark:bg-white/5 rounded border border-slate-200 dark:border-white/5 flex items-center justify-between">
-                  <span className="text-[10px] text-slate-500 dark:text-gray-500 uppercase">Bias Risk</span>
+                  <span className="text-[10px] text-slate-500 dark:text-gray-400 uppercase">Bias Risk</span>
                   <span className="text-sm font-semibold">{scoreToPercent(currentRun.scores?.bias_risk)}</span>
                 </div>
               </div>
@@ -479,7 +479,7 @@ export function LiveTracePanel({ activeRunId = null, scopeToRun = false, isReque
 
         {!loading && !error && kaFeed?.items?.length ? (
           <div className="space-y-2">
-            <div className="text-xs text-slate-500 dark:text-gray-500 font-mono uppercase tracking-wider">KA Execution Feed</div>
+            <div className="text-xs text-slate-500 dark:text-gray-400 font-mono uppercase tracking-wider">KA Execution Feed</div>
             <div className="space-y-1">
               {kaFeed.items.slice(0, 6).map((item) => (
                 <div key={kaFeedItemKey(item)} className="flex items-center justify-between gap-3 text-xs p-1.5 rounded bg-white/60 dark:bg-white/5">

@@ -43,7 +43,7 @@ function McpPageContent() {
             </div>
             <div>
               <h1 className="text-title font-bold text-slate-900 dark:text-gray-100">MCP Hub</h1>
-              <div className="text-[10px] text-slate-500 dark:text-gray-500 font-mono uppercase tracking-widest">Model Context Protocol</div>
+              <div className="text-[10px] text-slate-500 dark:text-gray-400 font-mono uppercase tracking-widest">Model Context Protocol</div>
             </div>
           </div>
         </div>
