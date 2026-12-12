@@ -225,9 +225,7 @@ async def test_google_model_request_writes_correlated_metadata(
         for line in path.read_text(encoding="utf-8").splitlines()
     ]
     event = _assert_journaled_attempt(events, "request-google")
-    assert (
-        event["details"]["bytes_out"] > 0 and event["details"]["bytes_in"] > 0
-    )
+    assert event["details"]["bytes_out"] > 0 and event["details"]["bytes_in"] > 0
     contents = path.read_bytes()
     assert (
         b"private prompt" not in contents and b"private model response" not in contents
@@ -441,7 +439,9 @@ def test_rejected_model_origin_is_audited_before_sdk_client_creation(
     assert events[0]["status"] == "deny"
     assert events[0]["request_id"] == "request-123"
     assert events[0]["details"] == {
-        "destination_host": "example.com", "bytes_out": 0, "bytes_in": 0
+        "destination_host": "example.com",
+        "bytes_out": 0,
+        "bytes_in": 0,
     }
     assert "private" not in json.dumps(events)
 

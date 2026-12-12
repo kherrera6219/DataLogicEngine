@@ -22,8 +22,16 @@ class InMemoryTruthLinkBus:
 class TruthLinkDMRFAdapter:
     """Publish DMRF events to the configured TruthLink bus."""
 
-    def __init__(self, bus: Any | None = None, *, redis_url: str | None = None, desktop_mode: bool | None = None):
-        self.desktop_mode = self._desktop_mode() if desktop_mode is None else desktop_mode
+    def __init__(
+        self,
+        bus: Any | None = None,
+        *,
+        redis_url: str | None = None,
+        desktop_mode: bool | None = None,
+    ):
+        self.desktop_mode = (
+            self._desktop_mode() if desktop_mode is None else desktop_mode
+        )
         self.redis_url = redis_url or os.environ.get("REDIS_URL")
         self.bus = bus or self._default_bus()
 
@@ -31,8 +39,15 @@ class TruthLinkDMRFAdapter:
         topic = f"dmrf.{event_type}"
         if hasattr(self.bus, "xadd"):
             try:
-                message_id = self.bus.xadd(topic, {"payload": json.dumps(payload, sort_keys=True, default=str)})
-                return {"published": True, "topic": topic, "message_id": message_id, "backend": "redis_stream"}
+                message_id = self.bus.xadd(
+                    topic, {"payload": json.dumps(payload, sort_keys=True, default=str)}
+                )
+                return {
+                    "published": True,
+                    "topic": topic,
+                    "message_id": message_id,
+                    "backend": "redis_stream",
+                }
             except Exception:
                 self.bus = InMemoryTruthLinkBus()
         if hasattr(self.bus, "publish"):
@@ -53,4 +68,9 @@ class TruthLinkDMRFAdapter:
 
     @staticmethod
     def _desktop_mode() -> bool:
-        return os.environ.get("IS_DESKTOP_APP", "false").lower() in {"1", "true", "yes", "on"}
+        return os.environ.get("IS_DESKTOP_APP", "false").lower() in {
+            "1",
+            "true",
+            "yes",
+            "on",
+        }

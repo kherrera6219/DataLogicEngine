@@ -7,7 +7,9 @@ ROOT = Path(__file__).resolve().parents[2]
 def test_cloud_frontend_builder_receives_product_version_authority():
     dockerfile = (ROOT / "Dockerfile.cloud").read_text(encoding="utf-8")
 
-    authority_copy = "COPY config/product-versions.json /app/config/product-versions.json"
+    authority_copy = (
+        "COPY config/product-versions.json /app/config/product-versions.json"
+    )
     assert authority_copy in dockerfile
     assert dockerfile.index(authority_copy) < dockerfile.index("RUN npm run build")
 

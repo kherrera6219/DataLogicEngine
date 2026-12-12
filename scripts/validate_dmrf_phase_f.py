@@ -20,7 +20,9 @@ def _sqlite_url(path: Path) -> str:
     return f"sqlite:///{path.resolve().as_posix()}"
 
 
-async def _run_one(database_url: str, label: str, *, desktop_mode: bool, offline: bool) -> dict:
+async def _run_one(
+    database_url: str, label: str, *, desktop_mode: bool, offline: bool
+) -> dict:
     from app import create_app
     from backend.dmrf import DMRFOrchestrator
     from extensions import db
@@ -50,18 +52,25 @@ async def _run_one(database_url: str, label: str, *, desktop_mode: bool, offline
         )
         elapsed_ms = (time.perf_counter() - start) * 1000
         after = TruthAuditEvent.query.count()
-        row = TruthAuditEvent.query.filter_by(event_type="dmrf_result").order_by(TruthAuditEvent.id.desc()).first()
+        row = (
+            TruthAuditEvent.query.filter_by(event_type="dmrf_result")
+            .order_by(TruthAuditEvent.id.desc())
+            .first()
+        )
         return {
             "label": label,
             "ok": result.ok,
             "tier": result.tier,
             "axis_count": len(result.axis_vector.axes) if result.axis_vector else 0,
-            "frost_depth": result.axis_vector.frost_layer_depth if result.axis_vector else 0,
+            "frost_depth": result.axis_vector.frost_layer_depth
+            if result.axis_vector
+            else 0,
             "step_count": len(result.steps),
             "elapsed_ms": round(elapsed_ms, 3),
             "audit_rows_before": before,
             "audit_rows_after": after,
-            "audit_persisted": row is not None and row.event_data.get("run_id") == result.run_id,
+            "audit_persisted": row is not None
+            and row.event_data.get("run_id") == result.run_id,
             "dsqp_profiles": sorted((result.dsqp_chain.get("profiles") or {}).keys()),
             "warnings": result.warnings,
         }
@@ -75,8 +84,12 @@ async def _run(args: argparse.Namespace) -> int:
 
     internal_url = _sqlite_url(sqlite_path)
     checks = [
-        await _run_one(internal_url, "desktop_windows_internal", desktop_mode=True, offline=True),
-        await _run_one(internal_url, "vm_windows_internal", desktop_mode=False, offline=False),
+        await _run_one(
+            internal_url, "desktop_windows_internal", desktop_mode=True, offline=True
+        ),
+        await _run_one(
+            internal_url, "vm_windows_internal", desktop_mode=False, offline=False
+        ),
     ]
 
     report = {
@@ -91,7 +104,9 @@ async def _run(args: argparse.Namespace) -> int:
     }
     report_path = REPO_ROOT / args.report_path
     report_path.parent.mkdir(parents=True, exist_ok=True)
-    report_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    report_path.write_text(
+        json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    )
 
     failures = [
         check

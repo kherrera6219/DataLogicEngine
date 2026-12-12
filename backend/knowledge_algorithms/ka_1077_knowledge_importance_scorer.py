@@ -85,9 +85,7 @@ class KA1077KnowledgeImportanceScorer(KnowledgeAlgorithm):
                     },
                 }
             )
-        scores.sort(
-            key=lambda item: (-item["importance_score"], item["knowledge_id"])
-        )
+        scores.sort(key=lambda item: (-item["importance_score"], item["knowledge_id"]))
         return {
             "success": True,
             "status": "knowledge_importance_scored",

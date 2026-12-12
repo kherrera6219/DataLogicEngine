@@ -50,7 +50,10 @@ class KA1094Input(BaseModel):
         identifiers = [item.knowledge_id for item in self.candidates]
         if len(identifiers) != len(set(identifiers)):
             raise ValueError("knowledge IDs must be unique")
-        if self.dependency_results and set(self.dependency_results) != {"KA-1071", "KA-117"}:
+        if self.dependency_results and set(self.dependency_results) != {
+            "KA-1071",
+            "KA-117",
+        }:
             raise ValueError("KA-1094 requires exact KA-1071 and KA-117 results")
         return self
 
@@ -81,8 +84,16 @@ class KA1094KnowledgeQuarantineEngine(KnowledgeAlgorithm):
                 reasons.append("confidence_below_threshold")
             if item.contradiction_count:
                 reasons.append("unresolved_contradictions")
-            item_integrity_valid = integrity_valid if dependencies_present else item.integrity_valid is not False
-            item_provenance_complete = provenance_complete if dependencies_present else item.provenance_complete is not False
+            item_integrity_valid = (
+                integrity_valid
+                if dependencies_present
+                else item.integrity_valid is not False
+            )
+            item_provenance_complete = (
+                provenance_complete
+                if dependencies_present
+                else item.provenance_complete is not False
+            )
             if not item_integrity_valid:
                 reasons.append("integrity_invalid")
             if not item_provenance_complete:
@@ -100,7 +111,9 @@ class KA1094KnowledgeQuarantineEngine(KnowledgeAlgorithm):
             "status": "knowledge_quarantine_evaluated",
             "decisions": decisions,
             "records_moved": 0,
-            "dependencies_consumed": ["KA-1071", "KA-117"] if dependencies_present else [],
+            "dependencies_consumed": ["KA-1071", "KA-117"]
+            if dependencies_present
+            else [],
             "effect_service_required": True,
             "deterministic": True,
             "limitations": (

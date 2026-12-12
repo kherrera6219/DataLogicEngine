@@ -46,7 +46,9 @@ def _connector_payload(tmp_path: Path, *, name: str = "safe-test") -> dict:
     }
 
 
-def test_register_is_pending_and_does_not_execute(app, authenticated_client, tmp_path, monkeypatch):
+def test_register_is_pending_and_does_not_execute(
+    app, authenticated_client, tmp_path, monkeypatch
+):
     manager_called = False
 
     def forbidden_manager():
@@ -72,13 +74,18 @@ def test_register_is_pending_and_does_not_execute(app, authenticated_client, tmp
     with app.app_context():
         persisted = MCPServer.query.filter_by(server_id=server["server_id"]).one()
         assert persisted.credential_blobs == {}
-        assert MCPLifecycleEvent.query.filter_by(
-            server_id=persisted.id,
-            event_type="registered",
-        ).count() == 1
+        assert (
+            MCPLifecycleEvent.query.filter_by(
+                server_id=persisted.id,
+                event_type="registered",
+            ).count()
+            == 1
+        )
 
 
-def test_consent_requires_exact_fingerprint_and_scope_subset(app, authenticated_client, tmp_path):
+def test_consent_requires_exact_fingerprint_and_scope_subset(
+    app, authenticated_client, tmp_path
+):
     registered = authenticated_client.post(
         "/api/v1/mcp/servers",
         json=_connector_payload(tmp_path),
@@ -118,7 +125,9 @@ def test_consent_requires_exact_fingerprint_and_scope_subset(app, authenticated_
         assert grant.command_fingerprint == registered["command_fingerprint"]
 
 
-def test_start_fails_closed_without_consent(authenticated_client, tmp_path, monkeypatch):
+def test_start_fails_closed_without_consent(
+    authenticated_client, tmp_path, monkeypatch
+):
     registered = authenticated_client.post(
         "/api/v1/mcp/servers",
         json=_connector_payload(tmp_path),
@@ -136,7 +145,9 @@ def test_start_fails_closed_without_consent(authenticated_client, tmp_path, monk
     assert response.get_json()["code"] == "MCP_EXPLICIT_CONSENT_REQUIRED"
 
 
-def test_approved_start_persists_live_discovery(app, authenticated_client, tmp_path, monkeypatch):
+def test_approved_start_persists_live_discovery(
+    app, authenticated_client, tmp_path, monkeypatch
+):
     registered = authenticated_client.post(
         "/api/v1/mcp/servers",
         json=_connector_payload(tmp_path),
@@ -185,10 +196,17 @@ def test_approved_start_persists_live_discovery(app, authenticated_client, tmp_p
             "mcp:execute",
             "connector:safe-test:read",
         ]
-        assert MCPLifecycleEvent.query.filter_by(server_id=server.id, event_type="started").count() == 1
+        assert (
+            MCPLifecycleEvent.query.filter_by(
+                server_id=server.id, event_type="started"
+            ).count()
+            == 1
+        )
 
 
-def test_incompatible_permissions_are_reported_on_start(authenticated_client, tmp_path, monkeypatch):
+def test_incompatible_permissions_are_reported_on_start(
+    authenticated_client, tmp_path, monkeypatch
+):
     registered = authenticated_client.post(
         "/api/v1/mcp/servers", json=_connector_payload(tmp_path)
     ).get_json()["server"]
@@ -268,7 +286,9 @@ def test_tool_id_is_bound_to_requested_server(app, authenticated_client):
     assert response.get_json()["error"] == "Tool not found"
 
 
-def test_tool_result_is_governed_and_durably_hashed(app, authenticated_client, monkeypatch):
+def test_tool_result_is_governed_and_durably_hashed(
+    app, authenticated_client, monkeypatch
+):
     with app.app_context():
         owner_id = str(User.query.filter_by(username="testuser").one().id)
         server = MCPServer(
@@ -310,7 +330,9 @@ def test_tool_result_is_governed_and_durably_hashed(app, authenticated_client, m
 
     manager = SimpleNamespace(
         external_clients={},
-        get_server=lambda server_id: RuntimeServer() if server_id == "governed-server" else None,
+        get_server=lambda server_id: (
+            RuntimeServer() if server_id == "governed-server" else None
+        ),
     )
     monkeypatch.setattr("backend.routes.mcp_routes.get_mcp_manager", lambda: manager)
 
@@ -326,7 +348,9 @@ def test_tool_result_is_governed_and_durably_hashed(app, authenticated_client, m
     assert body["result"]["governance"]["release_allowed"] is True
     assert body["result"]["governance"]["requires_human_review"] is True
     with app.app_context():
-        record = MCPExecutionRecord.query.filter_by(execution_id=body["execution"]["execution_id"]).one()
+        record = MCPExecutionRecord.query.filter_by(
+            execution_id=body["execution"]["execution_id"]
+        ).one()
         assert len(record.result_sha256) == 64
         assert record.prompt_injection_risk is False
         assert record.status == "completed"
@@ -348,26 +372,21 @@ def test_tool_result_is_governed_and_durably_hashed(app, authenticated_client, m
         assert record.effect_receipt["service"] == "MCPConnectorService"
         assert record.effect_receipt["request_sha256"] == record.request_sha256
         assert len(record.effect_receipt["result_sha256"]) == 64
-        assert record.effect_receipt["ka_plan_id"] == record.ka_lifecycle[
-            "admission"
-        ]["plan_id"]
+        assert (
+            record.effect_receipt["ka_plan_id"]
+            == record.ka_lifecycle["admission"]["plan_id"]
+        )
         assert record.effect_receipt["ka_proposal_ids"] == ["KA-177", "KA-179"]
         assert record.ka_lifecycle["result_governance"]["release_allowed"] is True
-        assert record.ka_lifecycle["result_governance"][
-            "requires_human_review"
-        ] is True
+        assert record.ka_lifecycle["result_governance"]["requires_human_review"] is True
         result_records = record.ka_lifecycle["result_records"]
         assert result_records["status"] == "applied"
         assert result_records["logging_receipt"]["service"] == (
             "StructuredLoggingService"
         )
-        assert result_records["logging_receipt"]["ka_proposal_ids"] == [
-            "KA-096"
-        ]
+        assert result_records["logging_receipt"]["ka_proposal_ids"] == ["KA-096"]
         assert result_records["audit_receipt"]["service"] == "AppAuditService"
-        assert result_records["audit_receipt"]["ka_proposal_ids"] == [
-            "KA-097"
-        ]
+        assert result_records["audit_receipt"]["ka_proposal_ids"] == ["KA-097"]
         audit_row = db.session.get(AuditLog, result_records["audit_log_id"])
         assert audit_row is not None
         assert audit_row.action == "mcp_tool_result"
@@ -452,9 +471,10 @@ def test_mcp_ka_result_governance_blocks_prompt_injection_after_receipted_effect
         assert record.result_content is None
         assert record.result_sha256 is None
         assert record.effect_receipt["status"] == "applied"
-        assert record.effect_receipt["ka_plan_id"] == record.ka_lifecycle[
-            "admission"
-        ]["plan_id"]
+        assert (
+            record.effect_receipt["ka_plan_id"]
+            == record.ka_lifecycle["admission"]["plan_id"]
+        )
         assert record.ka_lifecycle["result_governance"]["release_allowed"] is False
         assert record.ka_lifecycle["result_governance"]["blockers"] == [
             "security_control_audit_failed",
@@ -462,13 +482,12 @@ def test_mcp_ka_result_governance_blocks_prompt_injection_after_receipted_effect
         ]
         assert record.ka_lifecycle["result_records"]["status"] == "applied"
         assert record.ka_lifecycle["recovery_plan"]["status"] == "planned"
-        assert record.ka_lifecycle["recovery_plan"][
-            "automatic_retry_allowed"
-        ] is False
+        assert record.ka_lifecycle["recovery_plan"]["automatic_retry_allowed"] is False
         assert record.ka_lifecycle["recovery_plan"]["actions_applied"] == 0
-        assert record.ka_lifecycle["recovery_plan"]["record_receipt"][
-            "service"
-        ] == "MCPRecoveryLedger"
+        assert (
+            record.ka_lifecycle["recovery_plan"]["record_receipt"]["service"]
+            == "MCPRecoveryLedger"
+        )
         assert record.ka_lifecycle["recovery_plan"]["record_receipt"][
             "ka_proposal_ids"
         ] == ["KA-184"]
@@ -580,16 +599,18 @@ def test_mcp_ka_admission_blocks_inline_credentials_before_connector_effect(
         assert record.result_sha256 is None
         assert record.effect_receipt is None
         assert record.ka_lifecycle["recovery_plan"]["status"] == "planned"
-        assert record.ka_lifecycle["recovery_plan"][
-            "incident_decision"
-        ] == "activate_plan"
+        assert (
+            record.ka_lifecycle["recovery_plan"]["incident_decision"] == "activate_plan"
+        )
         assert record.ka_lifecycle["recovery_plan"]["actions_applied"] == 0
         assert record.ka_lifecycle["recovery_plan"]["record_status"] == (
             "persisted_with_execution"
         )
 
 
-def test_running_execution_can_be_cancelled_by_its_owner(app, authenticated_client, monkeypatch):
+def test_running_execution_can_be_cancelled_by_its_owner(
+    app, authenticated_client, monkeypatch
+):
     with app.app_context():
         owner_id = str(User.query.filter_by(username="testuser").one().id)
         server = MCPServer(
@@ -612,7 +633,9 @@ def test_running_execution_can_be_cancelled_by_its_owner(app, authenticated_clie
         db.session.commit()
         execution_id = execution.execution_id
 
-    manager = SimpleNamespace(cancel_external_operation=lambda value: value == execution_id)
+    manager = SimpleNamespace(
+        cancel_external_operation=lambda value: value == execution_id
+    )
     monkeypatch.setattr("backend.routes.mcp_routes.get_mcp_manager", lambda: manager)
 
     response = authenticated_client.post(

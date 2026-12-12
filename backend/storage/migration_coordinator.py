@@ -125,7 +125,9 @@ class MigrationCoordinator:
             try:
                 backup_verified = bool(self.backup_verifier())
             except Exception as exc:
-                raise MigrationCoordinatorError("coordinated_backup_verification_failed") from exc
+                raise MigrationCoordinatorError(
+                    "coordinated_backup_verification_failed"
+                ) from exc
             if not backup_verified:
                 raise MigrationCoordinatorError("coordinated_backup_required")
 

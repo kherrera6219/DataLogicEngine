@@ -117,10 +117,13 @@ def test_original_source_is_hash_anchored_to_required_object_materialization(
         assert event.payload["metadata"]["source_sha256"] == file_record.source_sha256
         assert event.payload.get("body_path")
         assert "body_base64" not in event.payload
-        assert CrossStoreOutboxEvent.query.filter_by(
-            entity_type="ingestion_file_normalized",
-            destination="minio",
-        ).count() == 1
+        assert (
+            CrossStoreOutboxEvent.query.filter_by(
+                entity_type="ingestion_file_normalized",
+                destination="minio",
+            ).count()
+            == 1
+        )
         assert result.materializations_pending == 4
 
 
@@ -167,7 +170,9 @@ def test_async_job_survives_original_source_removal_from_app_owned_staging(
     import backend.ingestion.jobs as jobs_module
 
     real_get_runner = jobs_module.get_ingestion_job_runner
-    monkeypatch.setattr(jobs_module, "get_ingestion_job_runner", lambda _app: DeferredRunner())
+    monkeypatch.setattr(
+        jobs_module, "get_ingestion_job_runner", lambda _app: DeferredRunner()
+    )
     with app.app_context():
         ingestion_id = LocalKnowledgeIngestionService(
             rag_service=SingleChunkRag(),
@@ -192,7 +197,9 @@ def test_async_job_survives_original_source_removal_from_app_owned_staging(
         assert not Path(job.source_path).parent.exists()
 
 
-def test_runner_requeues_interrupted_attempt_from_postgresql(app, tmp_path, monkeypatch):
+def test_runner_requeues_interrupted_attempt_from_postgresql(
+    app, tmp_path, monkeypatch
+):
     submitted = []
     with app.app_context():
         job = _queued_job(tmp_path / "source", status="running")
@@ -241,12 +248,12 @@ def test_redis_coordination_is_content_free_and_idempotent():
     )
     redis.zrem.assert_called_once_with("ingestion:jobs:queue", job_id)
     assert all("source" not in str(call).lower() for call in pipeline.method_calls)
-    redis.set.assert_any_call(
-        f"ingestion:jobs:{job_id}:pause", "1", ex=86400
-    )
+    redis.set.assert_any_call(f"ingestion:jobs:{job_id}:pause", "1", ex=86400)
 
 
-def test_corpus_scanner_completes_only_after_every_required_revision(app, tmp_path, monkeypatch):
+def test_corpus_scanner_completes_only_after_every_required_revision(
+    app, tmp_path, monkeypatch
+):
     monkeypatch.setenv("DATALOGIC_INGESTION_MANIFEST_DIR", str(tmp_path / "manifests"))
     monkeypatch.setattr(
         "backend.storage.artifact_materialization.object_store_is_required",
@@ -308,7 +315,9 @@ def test_corpus_repair_requeues_retained_failed_outbox(app, tmp_path, monkeypatc
         assert event.status == "pending"
 
 
-def test_modified_source_queues_old_revision_deletion_and_reconciles(app, tmp_path, monkeypatch):
+def test_modified_source_queues_old_revision_deletion_and_reconciles(
+    app, tmp_path, monkeypatch
+):
     monkeypatch.setenv("DATALOGIC_INGESTION_MANIFEST_DIR", str(tmp_path / "manifests"))
     source = tmp_path / "policy.txt"
     source.write_text("policy revision one", encoding="utf-8")
@@ -318,24 +327,35 @@ def test_modified_source_queues_old_revision_deletion_and_reconciles(app, tmp_pa
             rag_service=SingleChunkRag(), staging_root=tmp_path / "staging"
         )
         first = service.ingest_path(source)
-        first_file = IngestionFile.query.filter_by(job_id=UUID(first.ingestion_id)).one()
-        first_chunk = IngestionChunk.query.filter_by(job_id=UUID(first.ingestion_id)).one()
+        first_file = IngestionFile.query.filter_by(
+            job_id=UUID(first.ingestion_id)
+        ).one()
+        first_chunk = IngestionChunk.query.filter_by(
+            job_id=UUID(first.ingestion_id)
+        ).one()
         first_document_uid = first_file.document_uid
         first_node_uid = first_chunk.node_uid
 
         source.write_text("policy revision two", encoding="utf-8")
         second = service.ingest_path(source)
-        second_file = IngestionFile.query.filter_by(job_id=UUID(second.ingestion_id)).one()
-        second_chunk = IngestionChunk.query.filter_by(job_id=UUID(second.ingestion_id)).one()
+        second_file = IngestionFile.query.filter_by(
+            job_id=UUID(second.ingestion_id)
+        ).one()
+        second_chunk = IngestionChunk.query.filter_by(
+            job_id=UUID(second.ingestion_id)
+        ).one()
 
         assert second_file.document_uid == first_document_uid
         assert second_chunk.node_uid != first_node_uid
         assert first_file.status == "deletion_pending"
-        assert CrossStoreOutboxEvent.query.filter(
-            CrossStoreOutboxEvent.operation.in_(
-                ("delete_knowledge_node", "delete_object")
-            )
-        ).count() == 4
+        assert (
+            CrossStoreOutboxEvent.query.filter(
+                CrossStoreOutboxEvent.operation.in_(
+                    ("delete_knowledge_node", "delete_object")
+                )
+            ).count()
+            == 4
+        )
 
         first_file.object_status = "deleted"
         first_file.normalized_object_status = "deleted"
@@ -351,8 +371,13 @@ def test_modified_source_queues_old_revision_deletion_and_reconciles(app, tmp_pa
         assert first_job.status == "superseded"
         assert second_job.status == "completed"
         assert first_chunk.materialization_state == "deleted"
-        assert KnowledgeGraphNode.query.filter_by(uid=first_node_uid).one_or_none() is None
-        assert KnowledgeGraphNode.query.filter_by(uid=second_chunk.node_uid).one_or_none() is not None
+        assert (
+            KnowledgeGraphNode.query.filter_by(uid=first_node_uid).one_or_none() is None
+        )
+        assert (
+            KnowledgeGraphNode.query.filter_by(uid=second_chunk.node_uid).one_or_none()
+            is not None
+        )
 
 
 def test_delete_request_covers_object_vector_and_graph(app, tmp_path, monkeypatch):
@@ -369,9 +394,7 @@ def test_delete_request_covers_object_vector_and_graph(app, tmp_path, monkeypatc
 
         assert response["status"] == "deletion_pending"
         assert IngestionFile.query.one().status == "deletion_pending"
-        operations = {
-            event.operation for event in CrossStoreOutboxEvent.query.all()
-        }
+        operations = {event.operation for event in CrossStoreOutboxEvent.query.all()}
         assert {"delete_object", "delete_knowledge_node"} <= operations
 
 
@@ -406,8 +429,13 @@ def test_delete_retains_shared_chunks_and_removes_source_linked_memory(
         assert outcome["memory_records_deleted"] == 1
         assert retained.vertex_id not in memory.graph.vertices
         assert second_chunk.materialization_state == "shared_reference_retained"
-        assert CrossStoreOutboxEvent.query.filter_by(
-            operation="delete_knowledge_node"
-        ).count() == 0
-        assert KnowledgeGraphNode.query.filter_by(uid=second_chunk.node_uid).one_or_none()
+        assert (
+            CrossStoreOutboxEvent.query.filter_by(
+                operation="delete_knowledge_node"
+            ).count()
+            == 0
+        )
+        assert KnowledgeGraphNode.query.filter_by(
+            uid=second_chunk.node_uid
+        ).one_or_none()
         assert db.session.get(IngestionJob, UUID(first.ingestion_id)) is not None

@@ -436,7 +436,9 @@ class GuardedHTTPTransport(httpx.HTTPTransport):
             audit.emit("deny")
             raise
         audit.start()
-        request.stream = _CountingSyncRequest(cast(httpx.SyncByteStream, request.stream), audit)
+        request.stream = _CountingSyncRequest(
+            cast(httpx.SyncByteStream, request.stream), audit
+        )
         try:
             response = super().handle_request(request)
         except BaseException:
@@ -446,7 +448,9 @@ class GuardedHTTPTransport(httpx.HTTPTransport):
             audit.count(outgoing=False, size=len(response.content))
             audit.emit("allow")
         else:
-            response.stream = _CountingSyncResponse(cast(httpx.SyncByteStream, response.stream), audit)
+            response.stream = _CountingSyncResponse(
+                cast(httpx.SyncByteStream, response.stream), audit
+            )
         return response
 
 
@@ -491,7 +495,9 @@ class GuardedAsyncHTTPTransport(httpx.AsyncHTTPTransport):
             await asyncio.to_thread(audit.emit, "deny")
             raise
         await asyncio.to_thread(audit.start)
-        request.stream = _CountingAsyncRequest(cast(httpx.AsyncByteStream, request.stream), audit)
+        request.stream = _CountingAsyncRequest(
+            cast(httpx.AsyncByteStream, request.stream), audit
+        )
         try:
             response = await super().handle_async_request(request)
         except BaseException:
@@ -501,7 +507,9 @@ class GuardedAsyncHTTPTransport(httpx.AsyncHTTPTransport):
             audit.count(outgoing=False, size=len(response.content))
             await asyncio.to_thread(audit.emit, "allow")
         else:
-            response.stream = _CountingAsyncResponse(cast(httpx.AsyncByteStream, response.stream), audit)
+            response.stream = _CountingAsyncResponse(
+                cast(httpx.AsyncByteStream, response.stream), audit
+            )
         return response
 
 

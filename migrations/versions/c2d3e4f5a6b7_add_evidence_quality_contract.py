@@ -26,19 +26,27 @@ def upgrade():
     json_type = _json_type()
     with op.batch_alter_table("trace_evidence") as batch_op:
         batch_op.add_column(sa.Column("origin", sa.Text(), nullable=True))
-        batch_op.add_column(sa.Column("author_publisher", sa.String(length=500), nullable=True))
+        batch_op.add_column(
+            sa.Column("author_publisher", sa.String(length=500), nullable=True)
+        )
         batch_op.add_column(sa.Column("captured_at", sa.DateTime(), nullable=True))
         batch_op.add_column(sa.Column("effective_at", sa.DateTime(), nullable=True))
         batch_op.add_column(sa.Column("retrieved_at", sa.DateTime(), nullable=True))
         batch_op.add_column(sa.Column("permissions", json_type, nullable=True))
         batch_op.add_column(sa.Column("transformation_chain", json_type, nullable=True))
-        batch_op.add_column(sa.Column("embedding_revision", sa.String(length=255), nullable=True))
+        batch_op.add_column(
+            sa.Column("embedding_revision", sa.String(length=255), nullable=True)
+        )
         batch_op.add_column(sa.Column("quality_score", sa.Float(), nullable=True))
         batch_op.add_column(sa.Column("freshness_score", sa.Float(), nullable=True))
-        batch_op.add_column(sa.Column("provenance_completeness", sa.Float(), nullable=True))
+        batch_op.add_column(
+            sa.Column("provenance_completeness", sa.Float(), nullable=True)
+        )
 
     with op.batch_alter_table("trace_claims") as batch_op:
-        batch_op.add_column(sa.Column("claim_type", sa.String(length=32), nullable=True))
+        batch_op.add_column(
+            sa.Column("claim_type", sa.String(length=32), nullable=True)
+        )
         batch_op.add_column(sa.Column("citation_ids", json_type, nullable=True))
 
     with op.batch_alter_table("claim_evidence_links") as batch_op:
@@ -49,9 +57,16 @@ def upgrade():
             server_default=None,
         )
         batch_op.add_column(
-            sa.Column("relationship", sa.String(length=32), nullable=False, server_default="insufficient")
+            sa.Column(
+                "relationship",
+                sa.String(length=32),
+                nullable=False,
+                server_default="insufficient",
+            )
         )
-        batch_op.add_column(sa.Column("validator_id", sa.String(length=100), nullable=True))
+        batch_op.add_column(
+            sa.Column("validator_id", sa.String(length=100), nullable=True)
+        )
 
     op.create_table(
         "trace_citations",
@@ -104,11 +119,15 @@ def upgrade():
         sa.ForeignKeyConstraint(["run_id"], ["trace_runs.run_id"]),
         sa.PrimaryKeyConstraint("decision_id"),
     )
-    op.create_index("ix_trace_quality_decisions_run_id", "trace_quality_decisions", ["run_id"])
+    op.create_index(
+        "ix_trace_quality_decisions_run_id", "trace_quality_decisions", ["run_id"]
+    )
 
 
 def downgrade():
-    op.drop_index("ix_trace_quality_decisions_run_id", table_name="trace_quality_decisions")
+    op.drop_index(
+        "ix_trace_quality_decisions_run_id", table_name="trace_quality_decisions"
+    )
     op.drop_table("trace_quality_decisions")
     op.drop_index("ix_trace_validators_run_id", table_name="trace_validators")
     op.drop_table("trace_validators")

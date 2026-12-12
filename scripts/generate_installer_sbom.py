@@ -85,7 +85,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--services-sbom", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
-    product = json.loads((ROOT / "config" / "product-versions.json").read_text(encoding="utf-8"))
+    product = json.loads(
+        (ROOT / "config" / "product-versions.json").read_text(encoding="utf-8")
+    )
     child_paths = [
         ("backend", args.backend_sbom),
         ("frontend", args.frontend_sbom),

@@ -1,4 +1,3 @@
-
 import sys
 from pathlib import Path
 from unittest.mock import MagicMock
@@ -15,7 +14,9 @@ try:
     mock_core = MagicMock()
     sys.modules["core"] = mock_core
     sys.modules["core.knowledge_algorithm"] = mock_core.knowledge_algorithm
-    sys.modules["core.knowledge_algorithm.ka_base"] = mock_core.knowledge_algorithm.ka_base
+    sys.modules["core.knowledge_algorithm.ka_base"] = (
+        mock_core.knowledge_algorithm.ka_base
+    )
     mock_core.knowledge_algorithm.ka_base.KnowledgeAlgorithm = MagicMock
 
     sys.modules["extensions"] = MagicMock()
@@ -26,4 +27,5 @@ try:
 except Exception:
     print("IMPORT FAILED:")
     import traceback
+
     traceback.print_exc()

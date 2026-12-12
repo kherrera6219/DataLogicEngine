@@ -1,7 +1,6 @@
 import importlib
 
 
-
 def test_password_policy_accepts_strong_password(monkeypatch):
     monkeypatch.setenv("FLASK_ENV", "testing")
     app_module = importlib.import_module("app")

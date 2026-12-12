@@ -36,7 +36,9 @@ def _read_hash_file(hash_file: Path) -> str:
         raise ValueError("Checksum file is empty.")
     parts = line.split()
     expected_hash = parts[0].strip().lower()
-    if len(expected_hash) != 64 or any(ch not in "0123456789abcdef" for ch in expected_hash):
+    if len(expected_hash) != 64 or any(
+        ch not in "0123456789abcdef" for ch in expected_hash
+    ):
         raise ValueError("Checksum file does not contain a valid SHA-256 digest.")
     return expected_hash
 
@@ -47,9 +49,13 @@ def _expected_installer_name(repo_root: Path) -> str:
         authority = json.loads(authority_path.read_text(encoding="utf-8"))
         version = authority["product"]["version"]
     except (OSError, KeyError, TypeError, json.JSONDecodeError) as exc:
-        raise ValueError(f"Product version authority is missing or invalid: {exc}") from exc
+        raise ValueError(
+            f"Product version authority is missing or invalid: {exc}"
+        ) from exc
     if not isinstance(version, str) or not version.strip():
-        raise ValueError("Product version authority does not declare a valid product.version.")
+        raise ValueError(
+            "Product version authority does not declare a valid product.version."
+        )
     return f"DataLogicEngine Setup {version}.exe"
 
 
@@ -67,7 +73,9 @@ def _source_commit(repo_root: Path) -> str:
     return commit if result.returncode == 0 and commit else "unknown"
 
 
-def verify_installers(repo_root: Path, require_artifacts: bool) -> tuple[List[InstallerIssue], dict]:
+def verify_installers(
+    repo_root: Path, require_artifacts: bool
+) -> tuple[List[InstallerIssue], dict]:
     issues: List[InstallerIssue] = []
     try:
         expected_installer_name = _expected_installer_name(repo_root)
@@ -171,7 +179,9 @@ def verify_installers(repo_root: Path, require_artifacts: bool) -> tuple[List[In
             )
         report_rows.append(row)
 
-    if installers and not any(installer.name == expected_installer_name for installer in installers):
+    if installers and not any(
+        installer.name == expected_installer_name for installer in installers
+    ):
         issues.append(
             InstallerIssue(
                 severity="error",
@@ -209,7 +219,9 @@ def main() -> int:
     args = parser.parse_args()
 
     repo_root = args.repo_root.resolve()
-    issues, report_body = verify_installers(repo_root=repo_root, require_artifacts=args.require_artifacts)
+    issues, report_body = verify_installers(
+        repo_root=repo_root, require_artifacts=args.require_artifacts
+    )
     errors = [issue for issue in issues if issue.severity == "error"]
     warnings = [issue for issue in issues if issue.severity == "warning"]
 

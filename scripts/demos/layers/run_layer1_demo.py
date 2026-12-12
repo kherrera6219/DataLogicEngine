@@ -13,8 +13,7 @@ import time
 
 # Configure logging
 logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+    level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
 )
 logger = logging.getLogger(__name__)
 
@@ -24,17 +23,20 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 from core.simulation.layer1_database import Layer1Database
 from core.simulation.data_generator import generate_sample_data
 
+
 def print_header(title):
     """Print a formatted header."""
-    print("\n" + "="*80)
+    print("\n" + "=" * 80)
     print(f" {title} ".center(80))
-    print("="*80)
+    print("=" * 80)
+
 
 def print_section(title):
     """Print a section header."""
-    print("\n" + "-"*80)
+    print("\n" + "-" * 80)
     print(f" {title} ".center(80))
-    print("-"*80)
+    print("-" * 80)
+
 
 def initialize_database():
     """Initialize and populate the Layer 1 database."""
@@ -45,12 +47,15 @@ def initialize_database():
 
     # Generate sample data
     print("Generating sample data for all 13 axes...")
-    nodes_by_axis, relationships = generate_sample_data(db, num_nodes=50, num_relationships=75)
+    nodes_by_axis, relationships = generate_sample_data(
+        db, num_nodes=50, num_relationships=75
+    )
 
     # Export database to JSON
     db.export_to_json()
 
     return db
+
 
 def demonstrate_querying(db):
     """Demonstrate querying capabilities of the database."""
@@ -78,6 +83,7 @@ def demonstrate_querying(db):
         print(f"  {i}. {node['label']}")
         print(f"     Description: {node['description']}")
 
+
 def demonstrate_traversal(db):
     """Demonstrate traversal capabilities of the database."""
     print_section("Database Traversal Capabilities")
@@ -104,7 +110,9 @@ def demonstrate_traversal(db):
         return
 
     # Show node information
-    print(f"Selected node: {target_node['label']} (Axis {target_node['axis']}, Level {target_node['level']})")
+    print(
+        f"Selected node: {target_node['label']} (Axis {target_node['axis']}, Level {target_node['level']})"
+    )
     print(f"Description: {target_node['description']}")
 
     # Show outgoing relationships
@@ -113,7 +121,9 @@ def demonstrate_traversal(db):
     for i, rel in enumerate(outgoing[:3], 1):  # Show first 3 results
         target = db.get_node(rel["target_id"])
         if target:
-            print(f"  {i}. {target_node['label']} --[{rel['rel_type']}]--> {target['label']}")
+            print(
+                f"  {i}. {target_node['label']} --[{rel['rel_type']}]--> {target['label']}"
+            )
             print(f"     Weight: {rel['weight']}")
 
     # Show incoming relationships
@@ -122,7 +132,9 @@ def demonstrate_traversal(db):
     for i, rel in enumerate(incoming[:3], 1):  # Show first 3 results
         source = db.get_node(rel["source_id"])
         if source:
-            print(f"  {i}. {source['label']} --[{rel['rel_type']}]--> {target_node['label']}")
+            print(
+                f"  {i}. {source['label']} --[{rel['rel_type']}]--> {target_node['label']}"
+            )
             print(f"     Weight: {rel['weight']}")
 
     # Show neighbors
@@ -130,6 +142,7 @@ def demonstrate_traversal(db):
     print(f"\nNeighbors ({len(neighbors)}):")
     for i, node in enumerate(neighbors[:5], 1):  # Show first 5 results
         print(f"  {i}. {node['label']} (Axis {node['axis']}, Level {node['level']})")
+
 
 def main():
     """Run the Layer 1 database demo."""
@@ -155,10 +168,12 @@ def main():
     except Exception as e:
         logger.error(f"Error running demo: {str(e)}")
         import traceback
+
         traceback.print_exc()
         return 1
 
     return 0
+
 
 if __name__ == "__main__":
     sys.exit(main())

@@ -18,9 +18,7 @@ class KAAPITransport(Protocol):
         self, path: str, params: dict[str, Any] | None = None
     ) -> dict[str, Any]: ...
 
-    def post(
-        self, path: str, json: dict[str, Any] | None = None
-    ) -> dict[str, Any]: ...
+    def post(self, path: str, json: dict[str, Any] | None = None) -> dict[str, Any]: ...
 
 
 class AsyncKAAPITransport(Protocol):
@@ -89,9 +87,7 @@ class KAExecutor:
                 "manifest and installed DataLogicEngine service"
             )
         if client is None:
-            raise TypeError(
-                "KAExecutor requires an authenticated UKGClient transport"
-            )
+            raise TypeError("KAExecutor requires an authenticated UKGClient transport")
         self.client = client
 
     def register(self, ka_id: str, handler: Any) -> None:
@@ -148,9 +144,7 @@ class KAExecutor:
         return self.client.post(
             f"ka/runs/{run_id}/execute",
             json=(
-                {"confirmation_token": confirmation_token}
-                if confirmation_token
-                else {}
+                {"confirmation_token": confirmation_token} if confirmation_token else {}
             ),
         )
 
@@ -199,7 +193,9 @@ class KAExecutor:
         duration_ms = int((time.perf_counter() - started) * 1000)
         return _normalize_result(payload, ka_id=ka_id, duration_ms=duration_ms)
 
-    def run_all(self, inputs: dict[str, Any], tier: str | None = None) -> dict[str, Any]:
+    def run_all(
+        self, inputs: dict[str, Any], tier: str | None = None
+    ) -> dict[str, Any]:
         del inputs, tier
         raise TypeError(
             "Run-all is forbidden; the server selects an applicable bounded KA DAG"
@@ -264,9 +260,7 @@ class AsyncKAExecutor:
         return await self.client.post(
             f"ka/runs/{run_id}/execute",
             json=(
-                {"confirmation_token": confirmation_token}
-                if confirmation_token
-                else {}
+                {"confirmation_token": confirmation_token} if confirmation_token else {}
             ),
         )
 
@@ -380,11 +374,7 @@ def _plan_request(
         "layer": layer,
         "persona": persona,
     }
-    payload.update({
-        key: value
-        for key, value in optional.items()
-        if value is not None
-    })
+    payload.update({key: value for key, value in optional.items() if value is not None})
     return payload
 
 

@@ -26,7 +26,10 @@ def test_retired_scripts_cannot_be_bundled(tmp_path):
 
     findings = inspect_retirement(tmp_path)
 
-    assert any(finding.level == "ERROR" and finding.check == "scripts/windows bundle" for finding in findings)
+    assert any(
+        finding.level == "ERROR" and finding.check == "scripts/windows bundle"
+        for finding in findings
+    )
 
 
 def test_versioned_nsis_only_policy_passes(tmp_path):

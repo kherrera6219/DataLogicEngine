@@ -75,7 +75,10 @@ class GatewayJobRunner:
                 )
                 job.completed_at = now
             interrupted_ids = [str(job.id) for job in interrupted]
-            queued_ids = [str(job.id) for job in GatewayAsyncRun.query.filter_by(status="queued").all()]
+            queued_ids = [
+                str(job.id)
+                for job in GatewayAsyncRun.query.filter_by(status="queued").all()
+            ]
             db.session.commit()
         for job_id in interrupted_ids:
             self._record_coordination_state(job_id, "failed")
@@ -137,7 +140,9 @@ class GatewayJobRunner:
                 db.session.commit()
                 self._record_coordination_state(job_id, "cancelled")
                 return
-            expiry_now = now.replace(tzinfo=None) if job.expires_at.tzinfo is None else now
+            expiry_now = (
+                now.replace(tzinfo=None) if job.expires_at.tzinfo is None else now
+            )
             if job.expires_at <= expiry_now:
                 job.status = "expired"
                 job.error_code = "JOB_EXPIRED"
@@ -186,14 +191,20 @@ class GatewayJobRunner:
                     65_536,
                     min(
                         16_777_216,
-                        int(self.app.config.get("DLE_GATEWAY_OBJECT_RESULT_THRESHOLD", 262_144)),
+                        int(
+                            self.app.config.get(
+                                "DLE_GATEWAY_OBJECT_RESULT_THRESHOLD", 262_144
+                            )
+                        ),
                     ),
                 )
                 job.response_encryption = encryption
                 job.response_sha256 = result_hash
                 job.response_size_bytes = len(encoded_result)
                 if len(encoded_result) >= threshold:
-                    from backend.storage.artifact_materialization import persist_object_artifact
+                    from backend.storage.artifact_materialization import (
+                        persist_object_artifact,
+                    )
 
                     object_key = f"jobs/{job.id}/result.enc"
                     reference = persist_object_artifact(
@@ -232,9 +243,13 @@ class GatewayJobRunner:
             job.error_code = str(result_payload.get("code") or "")[:100] or None
             job.error_message = str(result_payload.get("error") or "")[:500] or None
             job.completed_at = datetime.now(UTC)
-            cancelled = job.cancellation_requested or job.error_code == "REQUEST_CANCELLED"
-            job.status = "cancelled" if cancelled else (
-                "completed" if 200 <= int(response_status) < 300 else "failed"
+            cancelled = (
+                job.cancellation_requested or job.error_code == "REQUEST_CANCELLED"
+            )
+            job.status = (
+                "cancelled"
+                if cancelled
+                else ("completed" if 200 <= int(response_status) < 300 else "failed")
             )
             db.session.commit()
             self._record_coordination_state(job_id, job.status)

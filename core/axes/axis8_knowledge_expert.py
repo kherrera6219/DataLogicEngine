@@ -36,7 +36,7 @@ class KnowledgeExpertAxis:
             "skills",
             "training",
             "career_path",
-            "related_jobs"
+            "related_jobs",
         ]
 
     def navigate(self, **kwargs) -> Dict[str, Any]:
@@ -53,17 +53,15 @@ class KnowledgeExpertAxis:
         Returns:
         - Dict containing the navigation results
         """
-        domain = kwargs.get('domain', 'general')
-        pillar_level = kwargs.get('pillar_level')
-        query = kwargs.get('query')
-        expertise_level = kwargs.get('expertise_level', 'expert')
-        include_reasoning = kwargs.get('include_reasoning', True)
+        domain = kwargs.get("domain", "general")
+        pillar_level = kwargs.get("pillar_level")
+        query = kwargs.get("query")
+        expertise_level = kwargs.get("expertise_level", "expert")
+        include_reasoning = kwargs.get("include_reasoning", True)
 
         # Build knowledge expert profile
         expert_profile = self._build_expert_profile(
-            domain=domain,
-            pillar_level=pillar_level,
-            expertise_level=expertise_level
+            domain=domain, pillar_level=pillar_level, expertise_level=expertise_level
         )
 
         # Process query if provided
@@ -72,7 +70,7 @@ class KnowledgeExpertAxis:
             response = self._query_expert(
                 query=query,
                 expert_profile=expert_profile,
-                include_reasoning=include_reasoning
+                include_reasoning=include_reasoning,
             )
 
         result_data = {
@@ -80,7 +78,7 @@ class KnowledgeExpertAxis:
             "name": self.axis_name,
             "persona_type": "knowledge_expert",
             "expert_profile": expert_profile,
-            "timestamp": datetime.now(UTC).isoformat()
+            "timestamp": datetime.now(UTC).isoformat(),
         }
 
         if response:
@@ -89,10 +87,7 @@ class KnowledgeExpertAxis:
         return result_data
 
     def _build_expert_profile(
-        self,
-        domain: str,
-        pillar_level: Optional[int],
-        expertise_level: str
+        self, domain: str, pillar_level: Optional[int], expertise_level: str
     ) -> Dict[str, Any]:
         """
         Build a knowledge expert profile.
@@ -110,7 +105,7 @@ class KnowledgeExpertAxis:
             "junior": (1, 3),
             "mid": (3, 7),
             "senior": (7, 12),
-            "expert": (12, 25)
+            "expert": (12, 25),
         }
 
         years_range = experience_map.get(expertise_level, (10, 20))
@@ -120,7 +115,7 @@ class KnowledgeExpertAxis:
             "pillar_level": pillar_level,
             "expertise_level": expertise_level,
             "years_experience_range": years_range,
-            "components": {}
+            "components": {},
         }
 
         # Build components
@@ -132,10 +127,7 @@ class KnowledgeExpertAxis:
         return profile
 
     def _build_component(
-        self,
-        component: str,
-        domain: str,
-        expertise_level: str
+        self, component: str, domain: str, expertise_level: str
     ) -> Dict[str, Any]:
         """
         Build a specific component of the expert profile.
@@ -151,48 +143,61 @@ class KnowledgeExpertAxis:
         component_data: dict[str, Any] = {
             "type": component,
             "domain": domain,
-            "expertise_level": expertise_level
+            "expertise_level": expertise_level,
         }
 
         if component == "job_role":
-            component_data["value"] = f"{expertise_level.capitalize()} {domain.replace('_', ' ').title()} Specialist"
+            component_data["value"] = (
+                f"{expertise_level.capitalize()} {domain.replace('_', ' ').title()} Specialist"
+            )
             component_data["description"] = f"Expert in {domain.replace('_', ' ')}"
 
         elif component == "education":
             if expertise_level in ["expert", "senior"]:
                 component_data["value"] = f"PhD in {domain.replace('_', ' ').title()}"
             elif expertise_level == "mid":
-                component_data["value"] = f"Master's degree in {domain.replace('_', ' ').title()}"
+                component_data["value"] = (
+                    f"Master's degree in {domain.replace('_', ' ').title()}"
+                )
             else:
-                component_data["value"] = f"Bachelor's degree in {domain.replace('_', ' ').title()}"
+                component_data["value"] = (
+                    f"Bachelor's degree in {domain.replace('_', ' ').title()}"
+                )
 
         elif component == "certifications":
-            component_data["value"] = f"Professional certifications in {domain.replace('_', ' ')}"
-            component_data["count"] = {"junior": 1, "mid": 2, "senior": 4, "expert": 6}[expertise_level]
+            component_data["value"] = (
+                f"Professional certifications in {domain.replace('_', ' ')}"
+            )
+            component_data["count"] = {"junior": 1, "mid": 2, "senior": 4, "expert": 6}[
+                expertise_level
+            ]
 
         elif component == "skills":
             component_data["value"] = f"Advanced {domain.replace('_', ' ')} skills"
             component_data["proficiency"] = expertise_level
 
         elif component == "training":
-            component_data["value"] = f"Specialized training in {domain.replace('_', ' ')}"
+            component_data["value"] = (
+                f"Specialized training in {domain.replace('_', ' ')}"
+            )
             component_data["continuous_learning"] = True
 
         elif component == "career_path":
-            component_data["value"] = f"{expertise_level.capitalize()} level in {domain.replace('_', ' ')}"
+            component_data["value"] = (
+                f"{expertise_level.capitalize()} level in {domain.replace('_', ' ')}"
+            )
             component_data["progression"] = True
 
         elif component == "related_jobs":
             component_data["value"] = f"Related positions in {domain.replace('_', ' ')}"
-            component_data["count"] = {"junior": 1, "mid": 2, "senior": 3, "expert": 5}[expertise_level]
+            component_data["count"] = {"junior": 1, "mid": 2, "senior": 3, "expert": 5}[
+                expertise_level
+            ]
 
         return component_data
 
     def _query_expert(
-        self,
-        query: str,
-        expert_profile: Dict[str, Any],
-        include_reasoning: bool
+        self, query: str, expert_profile: Dict[str, Any], include_reasoning: bool
     ) -> Dict[str, Any]:
         """
         Query the knowledge expert persona.
@@ -211,7 +216,7 @@ class KnowledgeExpertAxis:
             "domain": expert_profile["domain"],
             "confidence": 0.0,
             "answer": "",
-            "sources": []
+            "sources": [],
         }
 
         # Use persona engine if available
@@ -219,9 +224,7 @@ class KnowledgeExpertAxis:
             try:
                 # Query the knowledge persona
                 persona_response = self.persona_engine.query_persona(
-                    persona_type="knowledge",
-                    query=query,
-                    context=expert_profile
+                    persona_type="knowledge", query=query, context=expert_profile
                 )
 
                 response.update(persona_response)
@@ -231,7 +234,9 @@ class KnowledgeExpertAxis:
                 response["error"] = str(e)
         else:
             # Provide a simulated response
-            response["answer"] = f"As a {expert_profile['expertise_level']} knowledge expert in {expert_profile['domain']}, I would approach this query by analyzing the fundamental concepts and applying domain-specific expertise."
+            response["answer"] = (
+                f"As a {expert_profile['expertise_level']} knowledge expert in {expert_profile['domain']}, I would approach this query by analyzing the fundamental concepts and applying domain-specific expertise."
+            )
             response["confidence"] = 0.75
 
         if include_reasoning:
@@ -240,17 +245,14 @@ class KnowledgeExpertAxis:
                 "considerations": [
                     f"Expertise level: {expert_profile['expertise_level']}",
                     f"Domain focus: {expert_profile['domain']}",
-                    "Application of specialized knowledge"
-                ]
+                    "Application of specialized knowledge",
+                ],
             }
 
         return response
 
     def create_persona(
-        self,
-        domain: str,
-        expertise_level: str = "expert",
-        **kwargs
+        self, domain: str, expertise_level: str = "expert", **kwargs
     ) -> Dict[str, Any]:
         """
         Create a new knowledge expert persona.
@@ -273,11 +275,11 @@ class KnowledgeExpertAxis:
             "expertise_level": expertise_level,
             "profile": self._build_expert_profile(
                 domain=domain,
-                pillar_level=kwargs.get('pillar_level'),
-                expertise_level=expertise_level
+                pillar_level=kwargs.get("pillar_level"),
+                expertise_level=expertise_level,
             ),
             "created_at": datetime.now(UTC).isoformat(),
-            "metadata": kwargs
+            "metadata": kwargs,
         }
 
         return persona
@@ -295,5 +297,5 @@ class KnowledgeExpertAxis:
             "description": self.description,
             "persona_type": "knowledge_expert",
             "components": self.components,
-            "component_count": len(self.components)
+            "component_count": len(self.components),
         }

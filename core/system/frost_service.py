@@ -23,10 +23,12 @@ from core.security.integrity import (
 
 class DateTimeEncoder(json.JSONEncoder):
     """Custom JSON encoder for datetime objects."""
+
     def default(self, obj):
         if isinstance(obj, datetime):
             return obj.isoformat()
         return super().default(obj)
+
 
 class FROSTService:
     """
@@ -60,9 +62,9 @@ class FROSTService:
 
         # Delta store: target_id -> {base_id, delta}
         self.deltas: Dict[str, Dict[str, Any]] = {}
-        
+
         # Branching info
-        self.branches: Dict[str, str] = {} # branch_name -> last_snapshot_id
+        self.branches: Dict[str, str] = {}  # branch_name -> last_snapshot_id
 
         # HMAC secret used to seal snapshots.
         self._hmac_secret = resolve_hmac_secret(
@@ -75,13 +77,15 @@ class FROSTService:
         state_str = json.dumps(state, sort_keys=True, cls=DateTimeEncoder)
         return f"snap_{hashlib.sha256(state_str.encode()).hexdigest()[:16]}"
 
-    def snapshot(self, state: Dict[str, Any], metadata: Optional[Dict[str, Any]] = None) -> str:
+    def snapshot(
+        self, state: Dict[str, Any], metadata: Optional[Dict[str, Any]] = None
+    ) -> str:
         """
         Capture a snapshot of the current state.
         """
         snapshot_id = self._generate_id(state)
         state_copy = copy.deepcopy(state)
-        
+
         if snapshot_id not in self.snapshots:
             # Deep copy to ensure immutability
             self.snapshots[snapshot_id] = state_copy
@@ -95,7 +99,11 @@ class FROSTService:
             "metadata": metadata or {},
         }
         content_sha256 = sha256_hex(integrity_payload)
-        signature = hmac_sha256_hex(integrity_payload, self._hmac_secret) if self._hmac_secret else None
+        signature = (
+            hmac_sha256_hex(integrity_payload, self._hmac_secret)
+            if self._hmac_secret
+            else None
+        )
         self.snapshot_metadata[snapshot_id] = {
             "algorithm": "sha256+hmac-sha256" if signature else "sha256",
             "content_sha256": content_sha256,
@@ -131,7 +139,9 @@ class FROSTService:
                 if source_metadata.get(field) is not None:
                     metadata[field] = str(source_metadata[field])
             if self._object_store_getter is not None:
-                payload = json.dumps(bundle, sort_keys=True, cls=DateTimeEncoder).encode("utf-8")
+                payload = json.dumps(
+                    bundle, sort_keys=True, cls=DateTimeEncoder
+                ).encode("utf-8")
                 store = self._object_store_getter()
                 store.put(
                     "simulation-artifacts",
@@ -147,7 +157,9 @@ class FROSTService:
                     "status": "ready",
                 }
             else:
-                from backend.storage.artifact_materialization import persist_object_artifact
+                from backend.storage.artifact_materialization import (
+                    persist_object_artifact,
+                )
 
                 reference = persist_object_artifact(
                     entity_type="frost_snapshot",
@@ -187,20 +199,29 @@ class FROSTService:
         signature = integrity.get("hmac_signature")
         if signature:
             if not self._hmac_secret:
-                self.logger.error("Snapshot %s includes signature but no HMAC secret is configured", snapshot_id)
+                self.logger.error(
+                    "Snapshot %s includes signature but no HMAC secret is configured",
+                    snapshot_id,
+                )
                 return False
             if not verify_hmac_sha256(integrity_payload, self._hmac_secret, signature):
-                self.logger.error("Snapshot HMAC integrity check failed: %s", snapshot_id)
+                self.logger.error(
+                    "Snapshot HMAC integrity check failed: %s", snapshot_id
+                )
                 return False
         return True
 
-    def get_snapshot(self, snapshot_id: str, verify_integrity: bool = True) -> Optional[Dict[str, Any]]:
+    def get_snapshot(
+        self, snapshot_id: str, verify_integrity: bool = True
+    ) -> Optional[Dict[str, Any]]:
         """Retrieve a snapshot by ID."""
         snapshot = self.snapshots.get(snapshot_id)
         if snapshot is None:
             return None
         if verify_integrity and not self.verify_snapshot(snapshot_id):
-            raise ValueError(f"Snapshot integrity verification failed for {snapshot_id}")
+            raise ValueError(
+                f"Snapshot integrity verification failed for {snapshot_id}"
+            )
         return copy.deepcopy(snapshot)
 
     def diff(self, base_id: str, target_id: str) -> Dict[str, Any]:
@@ -210,27 +231,23 @@ class FROSTService:
         """
         if base_id not in self.snapshots or target_id not in self.snapshots:
             raise ValueError("Both snapshots must exist to compute diff")
-            
+
         base = self.snapshots[base_id]
         target = self.snapshots[target_id]
-        
+
         # Simple key-level diff
-        delta: dict[str, Any] = {
-            "added": {},
-            "modified": {},
-            "removed": []
-        }
-        
+        delta: dict[str, Any] = {"added": {}, "modified": {}, "removed": []}
+
         for k, v in target.items():
             if k not in base:
                 delta["added"][k] = v
             elif base[k] != v:
                 delta["modified"][k] = v
-                
+
         for k in base:
             if k not in target:
                 delta["removed"].append(k)
-                
+
         return delta
 
     def apply(self, base_id: str, delta: Dict[str, Any]) -> str:
@@ -239,17 +256,17 @@ class FROSTService:
         """
         if base_id not in self.snapshots:
             raise ValueError(f"Base snapshot {base_id} not found")
-            
+
         new_state = copy.deepcopy(self.snapshots[base_id])
-        
+
         # Apply additions/modifications
         new_state.update(delta.get("added", {}))
         new_state.update(delta.get("modified", {}))
-        
+
         # Apply removals
         for k in delta.get("removed", []):
             new_state.pop(k, None)
-            
+
         return self.snapshot(new_state)
 
     def branch(self, snapshot_id: str, branch_name: str) -> str:
@@ -258,7 +275,7 @@ class FROSTService:
         """
         if snapshot_id not in self.snapshots:
             raise ValueError(f"Snapshot {snapshot_id} not found")
-            
+
         self.branches[branch_name] = snapshot_id
         self._checkpoint_memory_graph(branch_name)
         self.logger.info(f"Created branch '{branch_name}' at {snapshot_id}")
@@ -270,7 +287,9 @@ class FROSTService:
             if self._memory_service_getter is not None:
                 get_unified_memory_service = self._memory_service_getter
             else:
-                from backend.memory import get_unified_memory_service  # inversion:ok — injected or lazy optional memory service
+                from backend.memory import (
+                    get_unified_memory_service,
+                )  # inversion:ok — injected or lazy optional memory service
 
             return get_unified_memory_service().restore(f"frost_branch:{branch_name}")
         except Exception as exc:  # pylint: disable=broad-except
@@ -282,34 +301,42 @@ class FROSTService:
             if self._memory_service_getter is not None:
                 get_unified_memory_service = self._memory_service_getter
             else:
-                from backend.memory import get_unified_memory_service  # inversion:ok — injected or lazy optional memory service
+                from backend.memory import (
+                    get_unified_memory_service,
+                )  # inversion:ok — injected or lazy optional memory service
 
             get_unified_memory_service().checkpoint(f"frost_branch:{branch_name}")
         except Exception as exc:  # pylint: disable=broad-except
             self.logger.debug("FROST memory checkpoint skipped: %s", exc)
 
-    def merge(self, base_id: str, branch_snapshots: List[str], policy: str = "latest wins") -> str:
+    def merge(
+        self, base_id: str, branch_snapshots: List[str], policy: str = "latest wins"
+    ) -> str:
         """
         Merge multiple branch snapshots back into a base state.
         """
         current_state = copy.deepcopy(self.snapshots[base_id])
-        
+
         for snap_id in branch_snapshots:
             if snap_id not in self.snapshots:
                 continue
-            
+
             branch_state = self.snapshots[snap_id]
             # Simple merge logic based on policy
             if policy == "latest wins":
                 current_state.update(branch_state)
             # Future policy: "consensus" or "refinement" would go here
-            
+
         return self.snapshot(current_state)
 
     def check_health(self) -> Dict[str, Any]:
         """System health check."""
-        signed = sum(1 for data in self.snapshot_metadata.values() if data.get("hmac_signature"))
-        verified = sum(1 for snapshot_id in self.snapshots if self.verify_snapshot(snapshot_id))
+        signed = sum(
+            1 for data in self.snapshot_metadata.values() if data.get("hmac_signature")
+        )
+        verified = sum(
+            1 for snapshot_id in self.snapshots if self.verify_snapshot(snapshot_id)
+        )
         return {
             "healthy": True,
             "snapshot_count": len(self.snapshots),

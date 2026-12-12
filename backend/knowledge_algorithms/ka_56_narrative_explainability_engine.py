@@ -2,6 +2,7 @@
 KA-056: Narrative Explainability Engine
 Purpose: Generate audience-safe, natural language explanations and rationale maps from complex execution traces and decision logs.
 """
+
 import logging
 import json
 import os
@@ -16,14 +17,20 @@ logger = logging.getLogger(__name__)
 class KA056Input(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    trace_dag: Dict[str, Any] = Field(default_factory=dict, description="The execution trace DAG to explain")
-    decision_log: List[Dict[str, Any]] = Field(default_factory=list, description="The log of decisions made during execution")
+    trace_dag: Dict[str, Any] = Field(
+        default_factory=dict, description="The execution trace DAG to explain"
+    )
+    decision_log: List[Dict[str, Any]] = Field(
+        default_factory=list, description="The log of decisions made during execution"
+    )
     audience: str = Field(default="operator", min_length=1, max_length=100)
+
 
 class KA056NarrativeExplainabilityEngine(KnowledgeAlgorithm):
     """
     KA-056: Explainability and rationale generation engine for human-readable insights.
     """
+
     input_schema = KA056Input
 
     def __init__(self, context: Dict[str, Any]):
@@ -33,7 +40,9 @@ class KA056NarrativeExplainabilityEngine(KnowledgeAlgorithm):
 
     def _load_config(self) -> Dict[str, Any]:
         try:
-            config_path = os.path.join(os.path.dirname(__file__), "config", "ka_56_config.json")
+            config_path = os.path.join(
+                os.path.dirname(__file__), "config", "ka_56_config.json"
+            )
             if os.path.exists(config_path):
                 with open(config_path, "r") as f:
                     return json.load(f)
@@ -44,8 +53,10 @@ class KA056NarrativeExplainabilityEngine(KnowledgeAlgorithm):
     def _run_logic(self, input_data: KA056Input) -> Dict[str, Any]:
         trace_dag = input_data.trace_dag
         decision_log = input_data.decision_log
-        self.log_execution_step("Generating Decision Rationale", {"decision_count": len(decision_log)})
-        
+        self.log_execution_step(
+            "Generating Decision Rationale", {"decision_count": len(decision_log)}
+        )
+
         explanations = []
         for index, decision in enumerate(
             sorted(decision_log, key=lambda row: str(row.get("step_id") or ""))
@@ -69,9 +80,8 @@ class KA056NarrativeExplainabilityEngine(KnowledgeAlgorithm):
             )
 
         path = trace_dag.get("summary_path")
-        summary = (
-            f"Explained {len(explanations)} recorded decision nodes"
-            + (f" across path {path}." if path else ".")
+        summary = f"Explained {len(explanations)} recorded decision nodes" + (
+            f" across path {path}." if path else "."
         )
         return {
             "success": True,
@@ -88,6 +98,7 @@ class KA056NarrativeExplainabilityEngine(KnowledgeAlgorithm):
                 "hidden reasoning."
             ),
         }
+
 
 def run(context: Dict[str, Any]) -> Dict[str, Any]:
     try:

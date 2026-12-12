@@ -45,14 +45,10 @@ class KA008SelfCritique(KnowledgeAlgorithm):
         content_tokens = normalized_tokens(content)
         query_tokens = normalized_tokens(input_data.query)
         required = [
-            point.strip()
-            for point in input_data.required_points
-            if point.strip()
+            point.strip() for point in input_data.required_points if point.strip()
         ]
         covered = [
-            point
-            for point in required
-            if normalized_tokens(point) <= content_tokens
+            point for point in required if normalized_tokens(point) <= content_tokens
         ]
         validation_decisions = [
             row
@@ -74,9 +70,7 @@ class KA008SelfCritique(KnowledgeAlgorithm):
             else overlap_ratio(query_tokens, content_tokens)
         )
         sentences = [
-            value.strip()
-            for value in SENTENCE_RE.split(content)
-            if value.strip()
+            value.strip() for value in SENTENCE_RE.split(content) if value.strip()
         ]
         average_sentence_words = (
             sum(len(value.split()) for value in sentences) / len(sentences)
@@ -94,20 +88,14 @@ class KA008SelfCritique(KnowledgeAlgorithm):
             "clarity": clarity,
             "compliance": compliance,
         }
-        measured = {
-            name: score for name, score in scores.items() if score is not None
-        }
+        measured = {name: score for name, score in scores.items() if score is not None}
         rubrics = self.config.get("rubrics", {})
         weights = {
-            name: float(rubrics.get(name, {}).get("weight", 1.0))
-            for name in measured
+            name: float(rubrics.get(name, {}).get("weight", 1.0)) for name in measured
         }
         total_weight = sum(weights.values())
         overall_score = round(
-            (
-                sum(measured[name] * weights[name] for name in measured)
-                / total_weight
-            )
+            (sum(measured[name] * weights[name] for name in measured) / total_weight)
             if total_weight
             else 0.0,
             6,

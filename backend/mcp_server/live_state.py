@@ -33,7 +33,9 @@ class RedisMCPLiveState:
             )
             client.ping()
         except Exception as exc:
-            raise MCPLiveStateUnavailable("Required Redis MCP live state is unavailable") from exc
+            raise MCPLiveStateUnavailable(
+                "Required Redis MCP live state is unavailable"
+            ) from exc
         return cls(client)
 
     @property

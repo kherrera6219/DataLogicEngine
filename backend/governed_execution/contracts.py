@@ -666,9 +666,7 @@ class GovernedContext:
             request_id=self.request.request_id,
             trace_id=self.trace_id,
         )
-        self.refinement_disposition = RefinementDisposition.for_mode(
-            self.request.mode
-        )
+        self.refinement_disposition = RefinementDisposition.for_mode(self.request.mode)
 
     def add_stage(
         self, name: str, stage_type: str, inputs: dict[str, Any] | None = None

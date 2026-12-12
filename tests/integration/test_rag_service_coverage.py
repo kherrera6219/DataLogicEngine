@@ -1,21 +1,20 @@
-
 import pytest
 import sys
 import types
 from unittest.mock import MagicMock, patch
 from backend.services.rag_service import RAGService
 
+
 class TestRAGService:
-    
     @pytest.fixture
     def mock_vector_store(self):
         store = MagicMock()
-        store.add_embeddings = MagicMock(side_effect=lambda **kwargs: kwargs['ids'])
-        store.search = MagicMock(return_value=[
-            MagicMock(id="1", text="match", score=0.9, metadata={})
-        ])
+        store.add_embeddings = MagicMock(side_effect=lambda **kwargs: kwargs["ids"])
+        store.search = MagicMock(
+            return_value=[MagicMock(id="1", text="match", score=0.9, metadata={})]
+        )
         return store
-    
+
     @pytest.fixture
     def rag_service(self, mock_vector_store):
         # Inject mock vector store directly
@@ -32,45 +31,62 @@ class TestRAGService:
             mock_get.assert_called_once()
 
     def test_default_embedding_layer1_openai(self, rag_service):
-        with patch.dict("os.environ", {
-                 "OPENAI_API_KEY": "sk-fake",
-                 "LLM_DEFAULT_PROVIDER": "openai",
-                 "AI_PROVIDER": "openai",
-             }), \
-             patch("openai.OpenAI") as MockOpenAI:
-            
+        with (
+            patch.dict(
+                "os.environ",
+                {
+                    "OPENAI_API_KEY": "sk-fake",
+                    "LLM_DEFAULT_PROVIDER": "openai",
+                    "AI_PROVIDER": "openai",
+                },
+            ),
+            patch("openai.OpenAI") as MockOpenAI,
+        ):
             mock_client = MockOpenAI.return_value
-            mock_client.embeddings.create.return_value.data = [MagicMock(embedding=[0.1, 0.2])]
-            
+            mock_client.embeddings.create.return_value.data = [
+                MagicMock(embedding=[0.1, 0.2])
+            ]
+
             result = rag_service._default_embedding("test")
             assert len(result) == 384
             MockOpenAI.assert_not_called()
 
     def test_default_embedding_layer2_google(self, rag_service):
         # Force OpenAI failure or missing key
-        with patch.dict("os.environ", {
-                 "OPENAI_API_KEY": "",
-                 "GOOGLE_API_KEY": "google-fake",
-                 "LLM_DEFAULT_PROVIDER": "google",
-                 "AI_PROVIDER": "google",
-             }), \
-             patch("google.genai.Client") as MockGenAI:
-            
+        with (
+            patch.dict(
+                "os.environ",
+                {
+                    "OPENAI_API_KEY": "",
+                    "GOOGLE_API_KEY": "google-fake",
+                    "LLM_DEFAULT_PROVIDER": "google",
+                    "AI_PROVIDER": "google",
+                },
+            ),
+            patch("google.genai.Client") as MockGenAI,
+        ):
             mock_client = MockGenAI.return_value
-            mock_client.models.embed_content.return_value.embeddings = [MagicMock(values=[0.3, 0.4])]
-            
+            mock_client.models.embed_content.return_value.embeddings = [
+                MagicMock(values=[0.3, 0.4])
+            ]
+
             result = rag_service._default_embedding("test")
             assert len(result) == 384
             MockGenAI.assert_not_called()
 
     def test_google_default_does_not_attempt_openai_embedding(self, rag_service):
-        with patch.dict("os.environ", {
-                 "OPENAI_API_KEY": "openai-fake",
-                 "GOOGLE_API_KEY": "google-fake",
-                 "LLM_DEFAULT_PROVIDER": "google",
-             }), \
-             patch("openai.OpenAI") as mock_openai, \
-             patch("google.genai.Client") as mock_google:
+        with (
+            patch.dict(
+                "os.environ",
+                {
+                    "OPENAI_API_KEY": "openai-fake",
+                    "GOOGLE_API_KEY": "google-fake",
+                    "LLM_DEFAULT_PROVIDER": "google",
+                },
+            ),
+            patch("openai.OpenAI") as mock_openai,
+            patch("google.genai.Client") as mock_google,
+        ):
             mock_google.return_value.models.embed_content.return_value.embeddings = [
                 MagicMock(values=[0.7, 0.8])
             ]
@@ -83,21 +99,28 @@ class TestRAGService:
         # Force API keys missing
         fake_sentence_transformers = types.ModuleType("sentence_transformers")
         fake_sentence_transformers.SentenceTransformer = MagicMock()
-        with patch.dict("os.environ", {
-                 "OPENAI_API_KEY": "",
-                 "GOOGLE_API_KEY": "",
-                 "GEMINI_API_KEY": "",
-                 "LLM_DEFAULT_PROVIDER": "",
-                 "AI_PROVIDER": "",
-             }), \
-             patch.dict(sys.modules, {"sentence_transformers": fake_sentence_transformers}), \
-             patch("sentence_transformers.SentenceTransformer") as MockST:
-             
+        with (
+            patch.dict(
+                "os.environ",
+                {
+                    "OPENAI_API_KEY": "",
+                    "GOOGLE_API_KEY": "",
+                    "GEMINI_API_KEY": "",
+                    "LLM_DEFAULT_PROVIDER": "",
+                    "AI_PROVIDER": "",
+                },
+            ),
+            patch.dict(
+                sys.modules, {"sentence_transformers": fake_sentence_transformers}
+            ),
+            patch("sentence_transformers.SentenceTransformer") as MockST,
+        ):
             mock_model = MockST.return_value
             # configure encode to return numpy array which calls tolist
             import numpy as np
+
             mock_model.encode.return_value = np.array([0.5, 0.6])
-            
+
             result = rag_service._default_embedding("test")
             assert len(result) == 384
             MockST.assert_not_called()
@@ -108,24 +131,32 @@ class TestRAGService:
         # (ALLOW_MOCK_EMBEDDINGS=true or a development/testing FLASK_ENV), so
         # enable that flag to exercise the development/testing fallback path.
         fake_sentence_transformers = types.ModuleType("sentence_transformers")
-        fake_sentence_transformers.SentenceTransformer = MagicMock(side_effect=ImportError)
-        with patch.dict("os.environ", {
-                 "OPENAI_API_KEY": "",
-                 "GOOGLE_API_KEY": "",
-                 "GEMINI_API_KEY": "",
-                 "LLM_DEFAULT_PROVIDER": "",
-                 "AI_PROVIDER": "",
-                 "ALLOW_MOCK_EMBEDDINGS": "true",
-             }), \
-             patch.dict(sys.modules, {"sentence_transformers": fake_sentence_transformers}):
-
+        fake_sentence_transformers.SentenceTransformer = MagicMock(
+            side_effect=ImportError
+        )
+        with (
+            patch.dict(
+                "os.environ",
+                {
+                    "OPENAI_API_KEY": "",
+                    "GOOGLE_API_KEY": "",
+                    "GEMINI_API_KEY": "",
+                    "LLM_DEFAULT_PROVIDER": "",
+                    "AI_PROVIDER": "",
+                    "ALLOW_MOCK_EMBEDDINGS": "true",
+                },
+            ),
+            patch.dict(
+                sys.modules, {"sentence_transformers": fake_sentence_transformers}
+            ),
+        ):
             result = rag_service._default_embedding("test")
-            assert len(result) == 384 # Mock embedding length
+            assert len(result) == 384  # Mock embedding length
 
     def test_chunk_text_basic(self, rag_service):
-        # Force basic chunking by disabling LlamaIndex flag (mocking at class level tricky, 
+        # Force basic chunking by disabling LlamaIndex flag (mocking at class level tricky,
         # but we can rely on _basic_chunk_text logic if LlamaIndex not present or failed)
-        
+
         # Test basic splitter logic directly
         text = "Hello world. " * 50
         chunks = rag_service._basic_chunk_text(text, chunk_size=100, overlap=10)
@@ -134,10 +165,12 @@ class TestRAGService:
 
     def test_ingest_document(self, rag_service, mock_vector_store):
         # Mock embedding provider to avoid complex logic
-        rag_service.set_embedding_provider(lambda x: [0.1]*384)
-        
-        count = rag_service.ingest_document("doc1", "content " * 100, {"source": "test"})
-        
+        rag_service.set_embedding_provider(lambda x: [0.1] * 384)
+
+        count = rag_service.ingest_document(
+            "doc1", "content " * 100, {"source": "test"}
+        )
+
         assert count > 0
         mock_vector_store.add_embeddings.assert_called_once()
         call_args = mock_vector_store.add_embeddings.call_args[1]
@@ -145,31 +178,41 @@ class TestRAGService:
         assert len(call_args["ids"]) == count
 
     def test_search_documents(self, rag_service, mock_vector_store):
-        rag_service.set_embedding_provider(lambda x: [0.1]*384)
-        
+        rag_service.set_embedding_provider(lambda x: [0.1] * 384)
+
         results = rag_service.search_documents("query")
-        
+
         assert len(results) == 1
         assert results[0]["id"] == "1"
         mock_vector_store.search.assert_called_once()
 
     def test_get_context_for_query(self, rag_service):
         # Mock search_documents
-        rag_service.search_documents = MagicMock(return_value=[
-            {"text": "Relevant info A", "score": 0.9, "metadata": {"filename": "a.txt"}},
-            {"text": "Relevant info B", "score": 0.8, "metadata": {"filename": "b.txt"}}
-        ])
-        
+        rag_service.search_documents = MagicMock(
+            return_value=[
+                {
+                    "text": "Relevant info A",
+                    "score": 0.9,
+                    "metadata": {"filename": "a.txt"},
+                },
+                {
+                    "text": "Relevant info B",
+                    "score": 0.8,
+                    "metadata": {"filename": "b.txt"},
+                },
+            ]
+        )
+
         context = rag_service.get_context_for_query("help", include_sources=True)
         assert "Relevant info A" in context
         assert "[Source: a.txt]" in context
         assert "Relevant info B" in context
 
     def test_store_chat_message(self, rag_service, mock_vector_store):
-        rag_service.set_embedding_provider(lambda x: [0.1]*384)
-        
+        rag_service.set_embedding_provider(lambda x: [0.1] * 384)
+
         success = rag_service.store_chat_message("sess_1", "msg_1", "user", "hello")
-        
+
         assert success is True
         mock_vector_store.add_embeddings.assert_called()
         call_args = mock_vector_store.add_embeddings.call_args[1]

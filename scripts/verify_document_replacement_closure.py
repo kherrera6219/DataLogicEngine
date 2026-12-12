@@ -26,11 +26,19 @@ except ModuleNotFoundError:
 
 
 DEFAULT_BASELINE = (
-    ROOT / "reports" / "production-readiness" / "2026" / "phase-16"
+    ROOT
+    / "reports"
+    / "production-readiness"
+    / "2026"
+    / "phase-16"
     / "document-replacement-baseline.json"
 )
 DEFAULT_REPORT = (
-    ROOT / "reports" / "production-readiness" / "2026" / "phase-16"
+    ROOT
+    / "reports"
+    / "production-readiness"
+    / "2026"
+    / "phase-16"
     / "document-replacement-closure.json"
 )
 LINK_RE = re.compile(r"(\[[^\]]+\]\()([^)]+)(\))")
@@ -60,8 +68,6 @@ def _sha256(path: Path, expected_hash: str | None = None) -> str:
         if h_crlf == expected_hash:
             return expected_hash
     return h1
-
-
 
 
 def _git_blob(path: str, root: Path) -> str | None:
@@ -213,12 +219,15 @@ def migrate_links(authority: dict[str, Any], *, root: Path = ROOT) -> dict[str, 
                 return match.group(0)
             target = routes[resolved]
             target_path = root / target
-            relative_target = os.path.relpath(target_path, path.parent).replace("\\", "/")
+            relative_target = os.path.relpath(target_path, path.parent).replace(
+                "\\", "/"
+            )
             changed_links += 1
             suffix = f"#{anchor}" if anchor else ""
             return f"{match.group(1)}{relative_target}{suffix}{match.group(3)}"
 
         updated = LINK_RE.sub(replace_link, original)
+
         def replace_backtick(match: re.Match[str]) -> str:
             nonlocal changed_refs
             value = match.group(1)
@@ -252,7 +261,9 @@ def _legacy_link_references(
         relative = path.relative_to(root).as_posix()
         if relative in source_paths or relative == "docs/DOCUMENTATION_CROSSWALK.md":
             continue
-        for line_number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        for line_number, line in enumerate(
+            path.read_text(encoding="utf-8").splitlines(), 1
+        ):
             for match in LINK_RE.finditer(line):
                 resolved, _ = _resolve_link(path, match.group(2), root)
                 if resolved in routes:
@@ -305,13 +316,19 @@ def verify(
         else:
             text = path.read_text(encoding="utf-8")
             missing_sections = [
-                section for section in reviews.get(target, []) if not _heading_present(text, section)
+                section
+                for section in reviews.get(target, [])
+                if not _heading_present(text, section)
             ]
-            errors.extend(f"missing_retained_section:{target}:{item}" for item in missing_sections)
+            errors.extend(
+                f"missing_retained_section:{target}:{item}" for item in missing_sections
+            )
         target_records.append(
             {
                 "target": target,
-                "technical_review": "verified" if not missing_sections and path.is_file() else "fail",
+                "technical_review": "verified"
+                if not missing_sections and path.is_file()
+                else "fail",
                 "required_sections": reviews.get(target, []),
                 "missing_sections": missing_sections,
             }
@@ -325,7 +342,9 @@ def verify(
     archived_count = 0
     for source, target in sorted(routes.items()):
         expected = baseline_rows.get(source, {})
-        archive_path = _archive_path(source, control.get("archive_root", "docs/archive/phase-16"))
+        archive_path = _archive_path(
+            source, control.get("archive_root", "docs/archive/phase-16")
+        )
         active = root / source
         archived = root / archive_path
         locations = [path for path in (active, archived) if path.is_file()]
@@ -349,7 +368,10 @@ def verify(
         )
         if not hash_verified:
             errors.append(f"retained_evidence_hash_mismatch:{source}")
-        if expected.get("target") != target or expected.get("archive_path") != archive_path:
+        if (
+            expected.get("target") != target
+            or expected.get("archive_path") != archive_path
+        ):
             errors.append(f"baseline_route_mismatch:{source}")
         source_records.append(
             {
@@ -370,7 +392,9 @@ def verify(
         f"unmigrated_link:{item['path']}:{item['line']}:{item['source']}"
         for item in legacy_links
     )
-    archive_authorized = authority.get("approval", {}).get("archive_delete_authorized") is True
+    archive_authorized = (
+        authority.get("approval", {}).get("archive_delete_authorized") is True
+    )
     if archived_count == len(routes) and active_count == 0:
         state = "pass"
     elif active_count == len(routes) and archived_count == 0 and not errors:
@@ -394,9 +418,13 @@ def verify(
             "active_source_count": active_count,
             "archived_source_count": archived_count,
             "target_count": len(routed_targets),
-            "verified_target_count": sum(not row["missing_sections"] for row in target_records),
+            "verified_target_count": sum(
+                not row["missing_sections"] for row in target_records
+            ),
             "unmigrated_link_count": len(legacy_links),
-            "retained_evidence_pass_count": sum(row["retained_evidence"] == "verified" for row in source_records),
+            "retained_evidence_pass_count": sum(
+                row["retained_evidence"] == "verified" for row in source_records
+            ),
         },
         "errors": sorted(set(errors)),
         "unmigrated_links": legacy_links,
@@ -405,10 +433,14 @@ def verify(
     }
 
 
-def archive_sources(authority: dict[str, Any], baseline: dict[str, Any], *, root: Path = ROOT) -> int:
+def archive_sources(
+    authority: dict[str, Any], baseline: dict[str, Any], *, root: Path = ROOT
+) -> int:
     preflight = verify(authority, baseline, root=root)
     if preflight["status"] != "ready_to_archive":
-        raise RuntimeError(f"Archive preflight is {preflight['status']}: {preflight['errors']}")
+        raise RuntimeError(
+            f"Archive preflight is {preflight['status']}: {preflight['errors']}"
+        )
     if authority.get("approval", {}).get("archive_delete_authorized") is not True:
         raise RuntimeError("Archive/delete authorization is not recorded")
     control = authority["replacement_control"]

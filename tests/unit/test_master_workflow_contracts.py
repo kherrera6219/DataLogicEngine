@@ -35,13 +35,27 @@ def test_trigger_system_all_conditions_actions_and_iterations():
     state = SharedStateManager()
     triggers = TriggerSystem(
         state,
-        {"confidence_threshold": 0.9, "max_refinement_iterations": 1, "conflict_variance_threshold": 0.3},
+        {
+            "confidence_threshold": 0.9,
+            "max_refinement_iterations": 1,
+            "conflict_variance_threshold": 0.3,
+        },
     )
-    assert triggers.evaluate_conditions({"confidence": 0.95}) == [TriggerCondition.ALL_CLEAR]
+    assert triggers.evaluate_conditions({"confidence": 0.95}) == [
+        TriggerCondition.ALL_CLEAR
+    ]
     assert triggers._check_persona_conflict({"personas_output": {"one": {}}}) is False
-    assert triggers._check_persona_conflict(
-        {"personas_output": {"one": {"status": "error"}, "two": {"status": "success"}}}
-    ) is False
+    assert (
+        triggers._check_persona_conflict(
+            {
+                "personas_output": {
+                    "one": {"status": "error"},
+                    "two": {"status": "success"},
+                }
+            }
+        )
+        is False
+    )
 
     context = {
         "confidence": 0.5,
@@ -56,7 +70,10 @@ def test_trigger_system_all_conditions_actions_and_iterations():
     assert TriggerCondition.PERSONA_CONFLICT_DETECTED in conditions
     assert TriggerCondition.COMPLIANCE_VIOLATION_DETECTED in conditions
     assert TriggerCondition.REFINEMENT_LOOP_INCOMPLETE in conditions
-    assert triggers.get_action(TriggerCondition.PERSONA_CONFLICT_DETECTED) is TriggerAction.PERSONA_ARBITRATION
+    assert (
+        triggers.get_action(TriggerCondition.PERSONA_CONFLICT_DETECTED)
+        is TriggerAction.PERSONA_ARBITRATION
+    )
 
     triggers.increment_iteration()
     context["compliance_check"] = {}
@@ -64,7 +81,10 @@ def test_trigger_system_all_conditions_actions_and_iterations():
     conditions = triggers.evaluate_conditions(context)
     assert TriggerCondition.THRESHOLD_NOT_MET_AFTER_MAX in conditions
     assert TriggerCondition.REFINEMENT_LOOP_INCOMPLETE not in conditions
-    assert triggers.get_action(TriggerCondition.THRESHOLD_NOT_MET_AFTER_MAX) is TriggerAction.MANUAL_REVIEW_ALERT
+    assert (
+        triggers.get_action(TriggerCondition.THRESHOLD_NOT_MET_AFTER_MAX)
+        is TriggerAction.MANUAL_REVIEW_ALERT
+    )
     assert triggers.get_action(None) is TriggerAction.MANUAL_REVIEW_ALERT
     triggers.reset_iteration()
     assert triggers.current_iteration == 0
@@ -96,7 +116,9 @@ def test_master_workflow_real_fallback_execution_completes():
 class PersonaEngine:
     def process_query(self, query):
         return {
-            "persona_responses": {"knowledge": {"status": "success", "confidence": 0.8}},
+            "persona_responses": {
+                "knowledge": {"status": "success", "confidence": 0.8}
+            },
             "response": {"text": query},
         }
 
@@ -106,7 +128,13 @@ class SimulationEngine:
         return {
             "simulation_id": "sim",
             "status": "completed",
-            "confidence": {"knowledge": 0.9, "sector": 0.8, "regulatory": 0.7, "compliance": 0.6, "overall": 0.85},
+            "confidence": {
+                "knowledge": 0.9,
+                "sector": 0.8,
+                "regulatory": 0.7,
+                "compliance": 0.6,
+                "overall": 0.85,
+            },
         }
 
 
@@ -139,7 +167,9 @@ def test_master_workflow_optional_subsystem_branches():
     orchestrator.layer2_engine = None
     orchestrator.layer3_engine = None
     orchestrator.simulation_engine = SimulationEngine()
-    simulation = orchestrator._step3_run_simulation_stack("query", {"axis_scores": {}}, personas)
+    simulation = orchestrator._step3_run_simulation_stack(
+        "query", {"axis_scores": {}}, personas
+    )
     assert simulation["simulation_id"] == "sim"
     assert len(simulation["layers_executed"]) == 7
     assert simulation["simulation_confidence"]["overall"] == 0.85
@@ -153,9 +183,23 @@ def test_master_workflow_optional_subsystem_branches():
     assert finalized["governance_check"]["status"] == "passed"
 
     orchestrator.refinement_orchestrator = RefinementEngine({"status": "error"})
-    assert len(orchestrator._step4_run_refinement_engine("query", simulation)["refinement_steps"]) == 12
+    assert (
+        len(
+            orchestrator._step4_run_refinement_engine("query", simulation)[
+                "refinement_steps"
+            ]
+        )
+        == 12
+    )
     orchestrator.refinement_orchestrator = RefinementEngine(fail=True)
-    assert len(orchestrator._step4_run_refinement_engine("query", simulation)["refinement_steps"]) == 12
+    assert (
+        len(
+            orchestrator._step4_run_refinement_engine("query", simulation)[
+                "refinement_steps"
+            ]
+        )
+        == 12
+    )
 
 
 def test_master_workflow_arbitration_rollback_and_manual_finalize_edges():
@@ -186,5 +230,7 @@ def test_master_workflow_arbitration_rollback_and_manual_finalize_edges():
     assert rollback["restored_context"] == {"safe": True}
     assert len(rollback["adjustments_made"]) == 2
 
-    fallback = orchestrator._step5_output_finalization("query", {"final_confidence": 0.75})
+    fallback = orchestrator._step5_output_finalization(
+        "query", {"final_confidence": 0.75}
+    )
     assert "75.0% confidence" in fallback["final_answer"]

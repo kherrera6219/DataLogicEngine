@@ -11,7 +11,11 @@ class DSQPRegistry:
     """Loads bundled DSQP question templates without network access."""
 
     def __init__(self, template_dir: str | Path | None = None):
-        self.template_dir = Path(template_dir) if template_dir else Path(__file__).with_name("templates")
+        self.template_dir = (
+            Path(template_dir)
+            if template_dir
+            else Path(__file__).with_name("templates")
+        )
 
     def template_for(self, persona_type: str) -> dict[str, Any]:
         candidate = self.template_dir / f"{persona_type}.json"

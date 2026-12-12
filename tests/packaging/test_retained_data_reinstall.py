@@ -48,9 +48,10 @@ def test_keep_data_reinstall_preserves_identity_and_versioned_memory(tmp_path):
     assert outcome["data_retained"] is True
     assert reinstalled.installation_id == original.installation_id
     assert adapter.probe_version() == "unified-memory.v1"
-    assert json.loads(memory_path.read_text(encoding="utf-8"))["vertices"][0][
-        "vertex_id"
-    ] == "retained-node"
+    assert (
+        json.loads(memory_path.read_text(encoding="utf-8"))["vertices"][0]["vertex_id"]
+        == "retained-node"
+    )
 
 
 def test_export_then_delete_requires_verified_portable_backup(tmp_path):
@@ -58,7 +59,9 @@ def test_export_then_delete_requires_verified_portable_backup(tmp_path):
     archive = tmp_path / "recovery.dlebackup"
     archive.write_bytes(b"encrypted-recovery-set")
 
-    with pytest.raises(UninstallRetentionError, match="verified_uninstall_backup_required"):
+    with pytest.raises(
+        UninstallRetentionError, match="verified_uninstall_backup_required"
+    ):
         apply_uninstall_data_choice(root, "export_then_delete", backup_path=archive)
 
     outcome = apply_uninstall_data_choice(
@@ -87,5 +90,7 @@ def test_uninstall_refuses_unowned_directory(tmp_path):
     unowned = tmp_path / "unowned"
     unowned.mkdir()
 
-    with pytest.raises(UninstallRetentionError, match="uninstall_runtime_identity_invalid"):
+    with pytest.raises(
+        UninstallRetentionError, match="uninstall_runtime_identity_invalid"
+    ):
         apply_uninstall_data_choice(unowned, "delete")

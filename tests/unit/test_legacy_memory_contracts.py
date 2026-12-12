@@ -10,7 +10,10 @@ from core.simulation.memory_manager import (
     MemoryStream,
     WorkingMemory,
 )
-from core.simulation.memory_simulation import MemorySimulationEngine, create_sample_simulation
+from core.simulation.memory_simulation import (
+    MemorySimulationEngine,
+    create_sample_simulation,
+)
 
 
 def test_memory_entry_stream_and_working_memory_round_trip():
@@ -83,7 +86,12 @@ def test_memory_manager_persistence_search_conversation_and_context(tmp_path):
         {"qualified": True},
     )
     assert memory_id
-    assert manager.find_memories("architecture evidence", ["missing", "custom"])["custom"][0].entry_id == memory_id
+    assert (
+        manager.find_memories("architecture evidence", ["missing", "custom"])["custom"][
+            0
+        ].entry_id
+        == memory_id
+    )
     assert manager.find_memories("not-present", ["custom"]) == {}
 
     insight_ids = manager.extract_insights(
@@ -104,7 +112,9 @@ def test_memory_manager_persistence_search_conversation_and_context(tmp_path):
         "conv-1", "user", "Architecture coverage question", {"turn": 1}
     )
     assert conversation_entry
-    assert manager.add_conversation_memory("conv-2", "assistant", "Created automatically")
+    assert manager.add_conversation_memory(
+        "conv-2", "assistant", "Created automatically"
+    )
     assert manager.get_conversation_memories("conv-1", 1)[0]["source"] == "user"
 
     context = manager.generate_memory_context("architecture evidence", "conv-1")
@@ -118,7 +128,11 @@ def test_memory_manager_persistence_search_conversation_and_context(tmp_path):
     saved = json.loads(storage_path.read_text(encoding="utf-8"))
     assert "custom" in saved["streams"]
     reloaded = MemoryManager(str(storage_path))
-    assert reloaded.get_memory_stream("custom").entries[memory_id].content.startswith("Release")
+    assert (
+        reloaded.get_memory_stream("custom")
+        .entries[memory_id]
+        .content.startswith("Release")
+    )
 
 
 def test_memory_manager_load_and_save_fail_closed(tmp_path):
@@ -167,7 +181,9 @@ def test_memory_simulation_complete_lifecycle_and_graph_queries():
     engine.graph.add_node("isolated-b", type="test", name="B")
     assert engine.get_path_between("isolated-a", "isolated-b")["status"] == "no_path"
 
-    search = engine.search_graph({"node_type": "sector", "axis": 2, "name_contains": "tech"})
+    search = engine.search_graph(
+        {"node_type": "sector", "axis": 2, "name_contains": "tech"}
+    )
     assert search["count"] == 1
     assert search["nodes"][0]["id"] == "TECH"
     assert engine.search_graph({"node_type": "unknown"})["count"] == 0
@@ -175,21 +191,30 @@ def test_memory_simulation_complete_lifecycle_and_graph_queries():
 
 def test_memory_simulation_validation_and_empty_branches():
     engine = MemorySimulationEngine()
-    assert engine.load_pillar_levels([{}, {"pillar_id": "P", "name": "P"}])["pillar_count"] == 1
-    assert engine.load_sectors(
-        [
-            {},
-            {"sector_code": "S", "name": "Parent"},
-            {"sector_code": "C", "name": "Child", "parent_sector_code": "S"},
-        ]
-    )["sector_count"] == 2
-    assert engine.load_domains(
-        [
-            {},
-            {"domain_code": "D", "name": "Parent", "sector_code": "S"},
-            {"domain_code": "DC", "name": "Child", "parent_domain_code": "D"},
-        ]
-    )["domain_count"] == 2
+    assert (
+        engine.load_pillar_levels([{}, {"pillar_id": "P", "name": "P"}])["pillar_count"]
+        == 1
+    )
+    assert (
+        engine.load_sectors(
+            [
+                {},
+                {"sector_code": "S", "name": "Parent"},
+                {"sector_code": "C", "name": "Child", "parent_sector_code": "S"},
+            ]
+        )["sector_count"]
+        == 2
+    )
+    assert (
+        engine.load_domains(
+            [
+                {},
+                {"domain_code": "D", "name": "Parent", "sector_code": "S"},
+                {"domain_code": "DC", "name": "Child", "parent_domain_code": "D"},
+            ]
+        )["domain_count"]
+        == 2
+    )
 
     pillar_connections = [
         {},
@@ -201,8 +226,12 @@ def test_memory_simulation_validation_and_empty_branches():
         {"domain_id": "missing", "pillar_id": "P"},
         {"domain_id": "D", "pillar_id": "P", "weight": 0.5},
     ]
-    assert engine.connect_pillars_to_sectors(pillar_connections)["connection_count"] == 1
-    assert engine.connect_domains_to_pillars(domain_connections)["connection_count"] == 1
+    assert (
+        engine.connect_pillars_to_sectors(pillar_connections)["connection_count"] == 1
+    )
+    assert (
+        engine.connect_domains_to_pillars(domain_connections)["connection_count"] == 1
+    )
 
     engine.start_simulation({"seed_activations": {"P": -1}})
     assert engine.run_simulation_step()["results"]["pillar_activations"]["P"] >= 0

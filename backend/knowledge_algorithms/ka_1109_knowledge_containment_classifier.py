@@ -13,9 +13,7 @@ class KnowledgeCandidate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     knowledge_id: str = Field(min_length=1, max_length=200)
-    declared_sensitivity: Literal[
-        "public", "internal", "restricted", "prohibited"
-    ]
+    declared_sensitivity: Literal["public", "internal", "restricted", "prohibited"]
     contains_personal_data: bool = False
     consent_verified: bool = False
     redistribution_allowed: bool = True
@@ -58,7 +56,10 @@ class KA1109Input(BaseModel):
         identifiers = [item.knowledge_id for item in self.candidates]
         if len(identifiers) != len(set(identifiers)):
             raise ValueError("knowledge IDs must be unique")
-        if self.dependency_results and set(self.dependency_results) != {"KA-024", "KA-1074"}:
+        if self.dependency_results and set(self.dependency_results) != {
+            "KA-024",
+            "KA-1074",
+        }:
             raise ValueError("KA-1109 requires exact KA-024 and KA-1074 results")
         return self
 
@@ -132,7 +133,9 @@ class KA1109KnowledgeContainmentClassifier(KnowledgeAlgorithm):
             "status": "knowledge_containment_classified",
             "decisions": decisions,
             "persistence_actions_applied": 0,
-            "dependencies_consumed": ["KA-024", "KA-1074"] if dependencies_present else [],
+            "dependencies_consumed": ["KA-024", "KA-1074"]
+            if dependencies_present
+            else [],
             "deterministic": True,
             "limitations": (
                 "This advisory classifier does not inspect raw content or apply "

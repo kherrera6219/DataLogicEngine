@@ -40,7 +40,9 @@ class TruthMemoryRetentionRouter:
             "category": category,
             "payload": payload,
             "archived_at": datetime.now(UTC).isoformat(),
-            "retention_until": (datetime.now(UTC) + timedelta(days=365 * self.retention_years)).isoformat(),
+            "retention_until": (
+                datetime.now(UTC) + timedelta(days=365 * self.retention_years)
+            ).isoformat(),
         }
         with gzip.open(path, "wt", encoding="utf-8") as handle:
             json.dump(archive_payload, handle, sort_keys=True)
@@ -58,4 +60,10 @@ class TruthMemoryRetentionRouter:
 
     @staticmethod
     def _safe_segment(value: str) -> str:
-        return "".join(ch if ch.isalnum() or ch in {"-", "_", "."} else "_" for ch in str(value))[:160] or "record"
+        return (
+            "".join(
+                ch if ch.isalnum() or ch in {"-", "_", "."} else "_"
+                for ch in str(value)
+            )[:160]
+            or "record"
+        )

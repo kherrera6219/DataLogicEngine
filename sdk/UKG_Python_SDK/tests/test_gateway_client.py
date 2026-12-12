@@ -88,10 +88,12 @@ def test_gateway_stream_parses_typed_sse_objects_without_idempotency_field() -> 
     client._client.close()
     client._client = httpx.Client(transport=httpx.MockTransport(handler))
     try:
-        events = list(client.gateway.stream(
-            [{"role": "user", "content": "hello"}],
-            request_id="request-stream",
-        ))
+        events = list(
+            client.gateway.stream(
+                [{"role": "user", "content": "hello"}],
+                request_id="request-stream",
+            )
+        )
     finally:
         client.close()
 

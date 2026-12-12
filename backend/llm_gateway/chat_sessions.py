@@ -103,7 +103,11 @@ def ensure_chat_session(
             return ChatSessionEnsureResult(session=concurrent, created=False)
         if concurrent is not None:
             raise ChatSessionNotFound("Chat session was not found") from exc
-        raise ChatSessionPersistenceError("Chat session could not be persisted") from exc
+        raise ChatSessionPersistenceError(
+            "Chat session could not be persisted"
+        ) from exc
     except SQLAlchemyError as exc:
         db_session.rollback()
-        raise ChatSessionPersistenceError("Chat session could not be persisted") from exc
+        raise ChatSessionPersistenceError(
+            "Chat session could not be persisted"
+        ) from exc

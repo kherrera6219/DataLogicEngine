@@ -78,7 +78,11 @@ def test_generate_relationships_structured_generic_duplicate_and_error_paths():
     relationships = generate_relationships(db, nodes, 45)
 
     assert len(relationships) >= 45
-    assert any(item["rel_type"] in {"related_to", "connected_with", "associated_with", "linked_to"} for item in relationships)
+    assert any(
+        item["rel_type"]
+        in {"related_to", "connected_with", "associated_with", "linked_to"}
+        for item in relationships
+    )
 
     sparse = {axis: [] for axis in range(1, 14)}
     sparse[1] = nodes[1]

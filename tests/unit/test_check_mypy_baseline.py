@@ -7,7 +7,9 @@ from scripts.dev import check_mypy_baseline as gate
 
 
 def _completed(returncode: int, stdout: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.CompletedProcess(args=[], returncode=returncode, stdout=stdout, stderr="")
+    return subprocess.CompletedProcess(
+        args=[], returncode=returncode, stdout=stdout, stderr=""
+    )
 
 
 def test_run_mypy_counts_errors_per_file_and_normalizes_windows_paths(monkeypatch):
@@ -24,7 +26,9 @@ def test_run_mypy_counts_errors_per_file_and_normalizes_windows_paths(monkeypatc
     assert counts == Counter({"backend/a.py": 2, "sdk/b.py": 1})
 
 
-@pytest.mark.parametrize("returncode,stdout", [(2, "mypy: error: bad config\n"), (1, "")])
+@pytest.mark.parametrize(
+    "returncode,stdout", [(2, "mypy: error: bad config\n"), (1, "")]
+)
 def test_run_mypy_refuses_to_treat_a_crash_as_a_count(monkeypatch, returncode, stdout):
     monkeypatch.setattr(
         gate.subprocess, "run", lambda *a, **k: _completed(returncode, stdout)
@@ -40,8 +44,14 @@ def test_compare_flags_increases_new_files_and_decreases():
 
     regressions, improvements = gate.compare(baseline, actual)
 
-    assert regressions == ["a.py: 3 errors (baseline 2)", "new.py: 1 errors (baseline 0)"]
-    assert improvements == ["b.py: 1 errors (baseline 3)", "gone.py: 0 errors (baseline 1)"]
+    assert regressions == [
+        "a.py: 3 errors (baseline 2)",
+        "new.py: 1 errors (baseline 0)",
+    ]
+    assert improvements == [
+        "b.py: 1 errors (baseline 3)",
+        "gone.py: 0 errors (baseline 1)",
+    ]
 
 
 def test_main_fails_on_regression_and_on_stale_baseline(monkeypatch):

@@ -24,17 +24,25 @@ class GoogleProvider(LLMProvider):
     provider_type = "google"
 
     def __init__(
-        self, *, api_key: str | None = None, base_url: str | None = None,
+        self,
+        *,
+        api_key: str | None = None,
+        base_url: str | None = None,
         timeout_seconds: float = 30.0,
     ) -> None:
-        resolved_key = api_key or os.environ.get("GOOGLE_API_KEY") or os.environ.get("GEMINI_API_KEY")
+        resolved_key = (
+            api_key
+            or os.environ.get("GOOGLE_API_KEY")
+            or os.environ.get("GEMINI_API_KEY")
+        )
         if not resolved_key:
             raise ValueError("Missing GOOGLE_API_KEY/GEMINI_API_KEY")
         from google import genai
         from google.genai import types
 
         endpoint = (
-            base_url or os.environ.get("GOOGLE_GEMINI_BASE_URL")
+            base_url
+            or os.environ.get("GOOGLE_GEMINI_BASE_URL")
             or "https://generativelanguage.googleapis.com/"
         )
         self.egress_policy = model_endpoint_policy(
@@ -113,7 +121,9 @@ class GoogleProvider(LLMProvider):
         usage_object = getattr(response, "usage_metadata", None)
         usage = {
             "prompt_tokens": int(getattr(usage_object, "prompt_token_count", 0) or 0),
-            "completion_tokens": int(getattr(usage_object, "candidates_token_count", 0) or 0),
+            "completion_tokens": int(
+                getattr(usage_object, "candidates_token_count", 0) or 0
+            ),
             "total_tokens": int(getattr(usage_object, "total_token_count", 0) or 0),
         }
         return LLMResponse(

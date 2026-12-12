@@ -39,7 +39,12 @@ DEFAULT_PARSER_TIMEOUT_SECONDS = 60
 
 
 def _is_desktop_mode() -> bool:
-    return os.environ.get("IS_DESKTOP_APP", "false").lower() in {"1", "true", "yes", "on"}
+    return os.environ.get("IS_DESKTOP_APP", "false").lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
 
 
 def _resolve_allowed_source(raw_path: str) -> Path:
@@ -48,7 +53,11 @@ def _resolve_allowed_source(raw_path: str) -> Path:
     if _is_desktop_mode():
         return source
 
-    root = Path(os.environ.get("DATALOGIC_INGESTION_ROOT", Path.cwd())).expanduser().resolve()
+    root = (
+        Path(os.environ.get("DATALOGIC_INGESTION_ROOT", Path.cwd()))
+        .expanduser()
+        .resolve()
+    )
     resolved_source = source.resolve()
     if resolved_source != root and root not in resolved_source.parents:
         raise ValueError(f"Source path must stay under {root}")
@@ -121,7 +130,9 @@ def _job_file_states(job: IngestionJob, *, limit: int = 100) -> list[dict]:
 
         def destination_status(destination: str) -> str:
             if not file_nodes:
-                return "not_applicable" if source_file.status == "rejected" else "pending"
+                return (
+                    "not_applicable" if source_file.status == "rejected" else "pending"
+                )
             observed = {
                 state_by_node_destination.get((node_uid, destination), "pending")
                 for node_uid in file_nodes
@@ -295,14 +306,20 @@ def ingest_local_path():
             user_id=getattr(current_user, "id", None),
             tenant_id=getattr(current_user, "tenant_id", None),
             source_label=data.get("source_label"),
-            metadata=data.get("metadata") if isinstance(data.get("metadata"), dict) else None,
+            metadata=data.get("metadata")
+            if isinstance(data.get("metadata"), dict)
+            else None,
         )
         return jsonify({"success": True, "data": result.to_dict()}), 201
     except ValueError as exc:
-        return jsonify({
-            "success": False,
-            "error": normalize_public_error_message(str(exc), "Invalid ingestion path"),
-        }), 400
+        return jsonify(
+            {
+                "success": False,
+                "error": normalize_public_error_message(
+                    str(exc), "Invalid ingestion path"
+                ),
+            }
+        ), 400
     except Exception:
         return jsonify({"success": False, "error": "Local ingestion failed"}), 500
 
@@ -380,18 +397,31 @@ def ingest_local_path_async():
             user_id=getattr(current_user, "id", None),
             tenant_id=getattr(current_user, "tenant_id", None),
             source_label=data.get("source_label"),
-            metadata=data.get("metadata") if isinstance(data.get("metadata"), dict) else None,
+            metadata=data.get("metadata")
+            if isinstance(data.get("metadata"), dict)
+            else None,
             sync_neo4j=bool(data.get("sync_neo4j", False)),
             flask_app=current_flask_app(),
         )
-        return jsonify({"success": True, "data": {"ingestion_id": ingestion_id, "status": "queued"}}), 202
+        return jsonify(
+            {
+                "success": True,
+                "data": {"ingestion_id": ingestion_id, "status": "queued"},
+            }
+        ), 202
     except ValueError as exc:
-        return jsonify({
-            "success": False,
-            "error": normalize_public_error_message(str(exc), "Invalid ingestion path"),
-        }), 400
+        return jsonify(
+            {
+                "success": False,
+                "error": normalize_public_error_message(
+                    str(exc), "Invalid ingestion path"
+                ),
+            }
+        ), 400
     except Exception:
-        return jsonify({"success": False, "error": "Failed to start async ingestion"}), 500
+        return jsonify(
+            {"success": False, "error": "Failed to start async ingestion"}
+        ), 500
 
 
 @ingestion_api.route("/status/<ingestion_id>", methods=["GET"])
@@ -406,9 +436,9 @@ def get_ingestion_status(ingestion_id: str):
     try:
         from backend.ingestion.jobs import get_ingestion_job_runner
 
-        live_state = get_ingestion_job_runner(
-            current_flask_app()
-        ).coordination_state(ingestion_id)
+        live_state = get_ingestion_job_runner(current_flask_app()).coordination_state(
+            ingestion_id
+        )
     except Exception:
         live_state = None
     if live_state:
@@ -445,7 +475,9 @@ def cancel_ingestion_job(ingestion_id: str):
     if job is None:
         return jsonify({"success": False, "error": "Ingestion run not found"}), 404
     if job.status not in {"queued", "running", "paused"}:
-        return jsonify({"success": False, "error": "Ingestion run is not cancellable"}), 409
+        return jsonify(
+            {"success": False, "error": "Ingestion run is not cancellable"}
+        ), 409
     from backend.ingestion.jobs import get_ingestion_job_runner
 
     runner = get_ingestion_job_runner(current_flask_app())
@@ -466,7 +498,9 @@ def pause_ingestion_job(ingestion_id: str):
     if job is None:
         return jsonify({"success": False, "error": "Ingestion run not found"}), 404
     if job.status not in {"queued", "running"}:
-        return jsonify({"success": False, "error": "Ingestion run is not pausable"}), 409
+        return jsonify(
+            {"success": False, "error": "Ingestion run is not pausable"}
+        ), 409
     from backend.ingestion.jobs import get_ingestion_job_runner
 
     runner = get_ingestion_job_runner(current_flask_app())
@@ -483,7 +517,9 @@ def _resume_or_retry_ingestion(ingestion_id: str, allowed: set[str]):
     if job is None:
         return jsonify({"success": False, "error": "Ingestion run not found"}), 404
     if job.status not in allowed:
-        return jsonify({"success": False, "error": "Ingestion run cannot be restarted"}), 409
+        return jsonify(
+            {"success": False, "error": "Ingestion run cannot be restarted"}
+        ), 409
     from backend.ingestion.jobs import get_ingestion_job_runner
 
     get_ingestion_job_runner(current_flask_app()).resume(job)
@@ -535,7 +571,9 @@ def delete_ingestion_job(ingestion_id: str):
     if job is None:
         return jsonify({"success": False, "error": "Ingestion run not found"}), 404
     if job.status not in {"completed", "materialization_pending", "failed"}:
-        return jsonify({"success": False, "error": "Ingestion run is not deletable"}), 409
+        return jsonify(
+            {"success": False, "error": "Ingestion run is not deletable"}
+        ), 409
     from backend.ingestion.reconciliation import IngestionCorpusReconciler
 
     result = IngestionCorpusReconciler().request_delete(job)

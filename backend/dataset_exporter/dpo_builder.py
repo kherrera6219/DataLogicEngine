@@ -27,9 +27,13 @@ class DPOBuilder:
         if not isinstance(rejected_trace, dict):
             rejected_trace = {}
 
-        rejected_answer_raw = rejected_trace.get("rejected_answer") or rejected_trace.get("draft_answer")
+        rejected_answer_raw = rejected_trace.get(
+            "rejected_answer"
+        ) or rejected_trace.get("draft_answer")
         rejected_reason_raw = rejected_trace.get("rejection_reason")
-        rejected_source_id = rejected_trace.get("rejected_source_id") or rejected_trace.get("run_id")
+        rejected_source_id = rejected_trace.get(
+            "rejected_source_id"
+        ) or rejected_trace.get("run_id")
         if not rejected_answer_raw or not rejected_reason_raw or not rejected_source_id:
             raise ValueError(
                 "DPO export requires a real rejected answer, rejection reason, and rejected source ID."
@@ -43,7 +47,9 @@ class DPOBuilder:
         ]
 
         # Chosen completion
-        chosen_answer = PrivacyRedactor.redact_text(str(chosen_trace.get("released_answer") or ""))
+        chosen_answer = PrivacyRedactor.redact_text(
+            str(chosen_trace.get("released_answer") or "")
+        )
         chosen_conf = float(chosen_trace.get("confidence", 0.98))
         chosen_content = (
             f"<process_summary>Released by governance (confidence: {chosen_conf:.3f})"
@@ -52,9 +58,7 @@ class DPOBuilder:
         chosen_messages = [ChatMessage(role="assistant", content=chosen_content)]
 
         # Rejected completion
-        rejected_answer = PrivacyRedactor.redact_text(
-            str(rejected_answer_raw)
-        )
+        rejected_answer = PrivacyRedactor.redact_text(str(rejected_answer_raw))
         rejected_reason = PrivacyRedactor.redact_text(str(rejected_reason_raw))
         if rejected_answer == chosen_answer:
             raise ValueError("DPO chosen and rejected answers must differ.")

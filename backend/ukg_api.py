@@ -12,22 +12,20 @@ from flask import Blueprint, request
 from backend.middleware import api_response
 from backend.auth.api_decorators import api_login_required, api_admin_required
 from extensions import db, cache
-from models import (
-    Node, Edge, PillarLevel,
-    Sector, Domain, KnowledgeNode
-)
+from models import Node, Edge, PillarLevel, Sector, Domain, KnowledgeNode
 
 # Set up logging
 logger = logging.getLogger(__name__)
 
 # Create Blueprint for UKG API
-ukg_api = Blueprint('ukg_api', __name__)
+ukg_api = Blueprint("ukg_api", __name__)
 
 # -------------------------------------------------------------------------
 # Axis 1: Knowledge - Pillar Levels
 # -------------------------------------------------------------------------
 
-@ukg_api.route('/pillars', methods=['GET'], endpoint='get_pillars')
+
+@ukg_api.route("/pillars", methods=["GET"], endpoint="get_pillars")
 @api_login_required
 @api_response
 @cache.cached(timeout=300)
@@ -36,7 +34,8 @@ def get_pillars():
     pillars = PillarLevel.query.all()
     return [pillar.to_dict() for pillar in pillars]
 
-@ukg_api.route('/pillars/<pillar_id>', methods=['GET'], endpoint='get_pillar')
+
+@ukg_api.route("/pillars/<pillar_id>", methods=["GET"], endpoint="get_pillar")
 @api_login_required
 @api_response
 def get_pillar(pillar_id):
@@ -44,35 +43,38 @@ def get_pillar(pillar_id):
     pillar = PillarLevel.query.filter_by(pillar_id=pillar_id).first_or_404()
     return pillar.to_dict()
 
-@ukg_api.route('/pillars', methods=['POST'], endpoint='create_pillar')
+
+@ukg_api.route("/pillars", methods=["POST"], endpoint="create_pillar")
 @api_admin_required
 @api_response
 def create_pillar():
     """Create a new pillar level."""
     data = request.json or {}
 
-    missing = [field for field in ('pillar_id', 'name') if not data.get(field)]
+    missing = [field for field in ("pillar_id", "name") if not data.get(field)]
     if missing:
         return {"error": f"Missing required field(s): {', '.join(missing)}"}, 400
 
     pillar = PillarLevel(
         uid=str(uuid.uuid4()),
-        pillar_id=data['pillar_id'],
-        name=data['name'],
-        description=data.get('description'),
-        sublevels=data.get('sublevels')
+        pillar_id=data["pillar_id"],
+        name=data["name"],
+        description=data.get("description"),
+        sublevels=data.get("sublevels"),
     )
-    
+
     db.session.add(pillar)
     db.session.commit()
-    
+
     return pillar.to_dict(), 201
+
 
 # -------------------------------------------------------------------------
 # Axis 2: Sectors
 # -------------------------------------------------------------------------
 
-@ukg_api.route('/sectors', methods=['GET'], endpoint='get_sectors')
+
+@ukg_api.route("/sectors", methods=["GET"], endpoint="get_sectors")
 @api_login_required
 @api_response
 @cache.cached(timeout=300)
@@ -81,7 +83,8 @@ def get_sectors():
     sectors = Sector.query.all()
     return [sector.to_dict() for sector in sectors]
 
-@ukg_api.route('/sectors/<sector_id>', methods=['GET'], endpoint='get_sector')
+
+@ukg_api.route("/sectors/<sector_id>", methods=["GET"], endpoint="get_sector")
 @api_login_required
 @api_response
 def get_sector(sector_id):
@@ -89,35 +92,38 @@ def get_sector(sector_id):
     sector = Sector.query.filter_by(id=sector_id).first_or_404()
     return sector.to_dict()
 
-@ukg_api.route('/sectors', methods=['POST'], endpoint='create_sector')
+
+@ukg_api.route("/sectors", methods=["POST"], endpoint="create_sector")
 @api_admin_required
 @api_response
 def create_sector():
     """Create a new sector."""
     data = request.json or {}
 
-    missing = [field for field in ('sector_code', 'name') if not data.get(field)]
+    missing = [field for field in ("sector_code", "name") if not data.get(field)]
     if missing:
         return {"error": f"Missing required field(s): {', '.join(missing)}"}, 400
 
     sector = Sector(
         uid=str(uuid.uuid4()),
-        sector_code=data['sector_code'],
-        name=data['name'],
-        description=data.get('description'),
-        parent_sector_id=data.get('parent_sector_id')
+        sector_code=data["sector_code"],
+        name=data["name"],
+        description=data.get("description"),
+        parent_sector_id=data.get("parent_sector_id"),
     )
-    
+
     db.session.add(sector)
     db.session.commit()
-    
+
     return sector.to_dict(), 201
+
 
 # -------------------------------------------------------------------------
 # Axis 3: Domains
 # -------------------------------------------------------------------------
 
-@ukg_api.route('/domains', methods=['GET'], endpoint='get_domains')
+
+@ukg_api.route("/domains", methods=["GET"], endpoint="get_domains")
 @api_login_required
 @api_response
 @cache.cached(timeout=300)
@@ -126,7 +132,8 @@ def get_domains():
     domains = Domain.query.all()
     return [domain.to_dict() for domain in domains]
 
-@ukg_api.route('/domains/<domain_id>', methods=['GET'], endpoint='get_domain')
+
+@ukg_api.route("/domains/<domain_id>", methods=["GET"], endpoint="get_domain")
 @api_login_required
 @api_response
 def get_domain(domain_id):
@@ -134,32 +141,35 @@ def get_domain(domain_id):
     domain = Domain.query.filter_by(id=domain_id).first_or_404()
     return domain.to_dict()
 
-@ukg_api.route('/domains', methods=['POST'], endpoint='create_domain')
+
+@ukg_api.route("/domains", methods=["POST"], endpoint="create_domain")
 @api_admin_required
 @api_response
 def create_domain():
     """Create a new domain."""
     data = request.json
-    
+
     domain = Domain(
         uid=str(uuid.uuid4()),
-        domain_code=data['domain_code'],
-        name=data['name'],
-        description=data.get('description'),
-        sector_id=data.get('sector_id'),
-        parent_domain_id=data.get('parent_domain_id')
+        domain_code=data["domain_code"],
+        name=data["name"],
+        description=data.get("description"),
+        sector_id=data.get("sector_id"),
+        parent_domain_id=data.get("parent_domain_id"),
     )
-    
+
     db.session.add(domain)
     db.session.commit()
-    
+
     return domain.to_dict(), 201
+
 
 # -------------------------------------------------------------------------
 # Knowledge Nodes
 # -------------------------------------------------------------------------
 
-@ukg_api.route('/knowledge', methods=['GET'], endpoint='get_knowledge_nodes')
+
+@ukg_api.route("/knowledge", methods=["GET"], endpoint="get_knowledge_nodes")
 @api_login_required
 @api_response
 def get_knowledge_nodes():
@@ -167,7 +177,8 @@ def get_knowledge_nodes():
     nodes = KnowledgeNode.query.all()
     return [node.to_dict() for node in nodes]
 
-@ukg_api.route('/knowledge/<node_id>', methods=['GET'], endpoint='get_knowledge_node')
+
+@ukg_api.route("/knowledge/<node_id>", methods=["GET"], endpoint="get_knowledge_node")
 @api_login_required
 @api_response
 def get_knowledge_node(node_id):
@@ -175,34 +186,37 @@ def get_knowledge_node(node_id):
     node = KnowledgeNode.query.filter_by(id=node_id).first_or_404()
     return node.to_dict()
 
-@ukg_api.route('/knowledge', methods=['POST'], endpoint='create_knowledge_node')
+
+@ukg_api.route("/knowledge", methods=["POST"], endpoint="create_knowledge_node")
 @api_admin_required
 @api_response
 def create_knowledge_node():
     """Create a new knowledge node."""
     data = request.json
-    
+
     node = KnowledgeNode(
         uid=str(uuid.uuid4()),
-        title=data['title'],
-        content=data['content'],
-        content_type=data['content_type'],
-        pillar_level_id=data.get('pillar_level_id'),
-        domain_id=data.get('domain_id'),
-        location_id=data.get('location_id'),
-        metadata=data.get('metadata')
+        title=data["title"],
+        content=data["content"],
+        content_type=data["content_type"],
+        pillar_level_id=data.get("pillar_level_id"),
+        domain_id=data.get("domain_id"),
+        location_id=data.get("location_id"),
+        metadata=data.get("metadata"),
     )
-    
+
     db.session.add(node)
     db.session.commit()
-    
+
     return node.to_dict(), 201
+
 
 # -------------------------------------------------------------------------
 # Knowledge Graph - Base Nodes and Edges
 # -------------------------------------------------------------------------
 
-@ukg_api.route('/nodes', methods=['GET'], endpoint='get_nodes')
+
+@ukg_api.route("/nodes", methods=["GET"], endpoint="get_nodes")
 @api_login_required
 @api_response
 def get_nodes():
@@ -210,7 +224,8 @@ def get_nodes():
     nodes = Node.query.all()
     return [node.to_dict() for node in nodes]
 
-@ukg_api.route('/nodes/<node_id>', methods=['GET'], endpoint='get_node')
+
+@ukg_api.route("/nodes/<node_id>", methods=["GET"], endpoint="get_node")
 @api_login_required
 @api_response
 def get_node(node_id):
@@ -218,28 +233,30 @@ def get_node(node_id):
     node = Node.query.filter_by(id=node_id).first_or_404()
     return node.to_dict()
 
-@ukg_api.route('/nodes', methods=['POST'], endpoint='create_node')
+
+@ukg_api.route("/nodes", methods=["POST"], endpoint="create_node")
 @api_admin_required
 @api_response
 def create_node():
     """Create a new node."""
     data = request.json
-    
+
     node = Node(
         uid=str(uuid.uuid4()),
-        node_type=data['node_type'],
-        label=data['label'],
-        axis_number=data['axis_number'],
-        description=data.get('description'),
-        attributes=data.get('attributes')
+        node_type=data["node_type"],
+        label=data["label"],
+        axis_number=data["axis_number"],
+        description=data.get("description"),
+        attributes=data.get("attributes"),
     )
-    
+
     db.session.add(node)
     db.session.commit()
-    
+
     return node.to_dict(), 201
 
-@ukg_api.route('/edges', methods=['GET'], endpoint='get_edges')
+
+@ukg_api.route("/edges", methods=["GET"], endpoint="get_edges")
 @api_login_required
 @api_response
 def get_edges():
@@ -247,7 +264,8 @@ def get_edges():
     edges = Edge.query.all()
     return [edge.to_dict() for edge in edges]
 
-@ukg_api.route('/edges/<edge_id>', methods=['GET'], endpoint='get_edge')
+
+@ukg_api.route("/edges/<edge_id>", methods=["GET"], endpoint="get_edge")
 @api_login_required
 @api_response
 def get_edge(edge_id):
@@ -255,26 +273,28 @@ def get_edge(edge_id):
     edge = Edge.query.filter_by(id=edge_id).first_or_404()
     return edge.to_dict()
 
-@ukg_api.route('/edges', methods=['POST'], endpoint='create_edge')
+
+@ukg_api.route("/edges", methods=["POST"], endpoint="create_edge")
 @api_admin_required
 @api_response
 def create_edge():
     """Create a new edge."""
     data = request.json
-    
+
     edge = Edge(
         uid=str(uuid.uuid4()),
-        edge_type=data['edge_type'],
-        weight=data.get('weight', 1.0),
-        source_node_id=data['source_node_id'],
-        target_node_id=data['target_node_id'],
-        attributes=data.get('attributes')
+        edge_type=data["edge_type"],
+        weight=data.get("weight", 1.0),
+        source_node_id=data["source_node_id"],
+        target_node_id=data["target_node_id"],
+        attributes=data.get("attributes"),
     )
-    
+
     db.session.add(edge)
     db.session.commit()
-    
+
     return edge.to_dict(), 201
+
 
 # -------------------------------------------------------------------------
 # Simulation
@@ -287,14 +307,15 @@ def create_edge():
 # Seed Data Functions (for development)
 # -------------------------------------------------------------------------
 
-@ukg_api.route('/seed/pillars', methods=['POST'], endpoint='seed_pillar_levels')
+
+@ukg_api.route("/seed/pillars", methods=["POST"], endpoint="seed_pillar_levels")
 @api_admin_required
 @api_response
 def seed_pillar_levels():
     """Seed initial pillar level data."""
     # Delete existing data
     PillarLevel.query.delete()
-    
+
     # Create seed data
     pillars = [
         PillarLevel(
@@ -302,149 +323,151 @@ def seed_pillar_levels():
             pillar_id="PL01",
             name="Data",
             description="Raw data, unprocessed information",
-            sublevels={"ranges": ["1-5"]}
+            sublevels={"ranges": ["1-5"]},
         ),
         PillarLevel(
             uid=str(uuid.uuid4()),
             pillar_id="PL10",
             name="Information",
             description="Organized data with structure",
-            sublevels={"ranges": ["6-15"]}
+            sublevels={"ranges": ["6-15"]},
         ),
         PillarLevel(
             uid=str(uuid.uuid4()),
             pillar_id="PL20",
             name="Knowledge",
             description="Information with context and meaning",
-            sublevels={"ranges": ["16-25"]}
+            sublevels={"ranges": ["16-25"]},
         ),
         PillarLevel(
             uid=str(uuid.uuid4()),
             pillar_id="PL30",
             name="Understanding",
             description="Knowledge with patterns and insights",
-            sublevels={"ranges": ["26-35"]}
+            sublevels={"ranges": ["26-35"]},
         ),
         PillarLevel(
             uid=str(uuid.uuid4()),
             pillar_id="PL40",
             name="Wisdom",
             description="Understanding with experience and judgment",
-            sublevels={"ranges": ["36-45"]}
+            sublevels={"ranges": ["36-45"]},
         ),
         PillarLevel(
             uid=str(uuid.uuid4()),
             pillar_id="PL50",
             name="Integration",
             description="Wisdom across multiple domains",
-            sublevels={"ranges": ["46-55"]}
+            sublevels={"ranges": ["46-55"]},
         ),
         PillarLevel(
             uid=str(uuid.uuid4()),
             pillar_id="PL60",
             name="Synthesis",
             description="Integration with creative combinations",
-            sublevels={"ranges": ["56-65"]}
+            sublevels={"ranges": ["56-65"]},
         ),
         PillarLevel(
             uid=str(uuid.uuid4()),
             pillar_id="PL70",
             name="Insight",
             description="Synthesis with novel applications",
-            sublevels={"ranges": ["66-75"]}
+            sublevels={"ranges": ["66-75"]},
         ),
         PillarLevel(
             uid=str(uuid.uuid4()),
             pillar_id="PL80",
             name="Innovation",
             description="Insights driving new paradigms",
-            sublevels={"ranges": ["76-85"]}
+            sublevels={"ranges": ["76-85"]},
         ),
         PillarLevel(
             uid=str(uuid.uuid4()),
             pillar_id="PL90",
             name="Transformation",
             description="Innovations changing knowledge systems",
-            sublevels={"ranges": ["86-95"]}
+            sublevels={"ranges": ["86-95"]},
         ),
         PillarLevel(
             uid=str(uuid.uuid4()),
             pillar_id="PL100",
             name="Transcendence",
             description="Transformations across all axes",
-            sublevels={"ranges": ["96-100"]}
-        )
+            sublevels={"ranges": ["96-100"]},
+        ),
     ]
-    
+
     for pillar in pillars:
         db.session.add(pillar)
-    
+
     db.session.commit()
-    
+
     return {"message": f"Seeded {len(pillars)} pillar levels"}
 
-@ukg_api.route('/seed/sectors', methods=['POST'], endpoint='seed_sectors')
+
+@ukg_api.route("/seed/sectors", methods=["POST"], endpoint="seed_sectors")
 @api_admin_required
 @api_response
 def seed_sectors():
     """Seed initial sector data."""
     # Delete existing data
     Sector.query.delete()
-    
+
     # Create seed data
     sectors = [
         Sector(
             uid=str(uuid.uuid4()),
             sector_code="GOV",
             name="Government",
-            description="Government and public administration sector"
+            description="Government and public administration sector",
         ),
         Sector(
             uid=str(uuid.uuid4()),
             sector_code="TECH",
             name="Technology",
-            description="Information technology sector"
+            description="Information technology sector",
         ),
         Sector(
             uid=str(uuid.uuid4()),
             sector_code="HEALTH",
             name="Healthcare",
-            description="Healthcare and medical sector"
+            description="Healthcare and medical sector",
         ),
         Sector(
             uid=str(uuid.uuid4()),
             sector_code="FIN",
             name="Finance",
-            description="Financial services sector"
+            description="Financial services sector",
         ),
         Sector(
             uid=str(uuid.uuid4()),
             sector_code="EDU",
             name="Education",
-            description="Education and research sector"
+            description="Education and research sector",
         ),
         Sector(
             uid=str(uuid.uuid4()),
             sector_code="MANUF",
             name="Manufacturing",
-            description="Manufacturing and production sector"
+            description="Manufacturing and production sector",
         ),
         Sector(
             uid=str(uuid.uuid4()),
             sector_code="ENERGY",
             name="Energy",
-            description="Energy and utilities sector"
-        )
+            description="Energy and utilities sector",
+        ),
     ]
-    
+
     for sector in sectors:
         db.session.add(sector)
-    
+
     db.session.commit()
-    
+
     return {"message": f"Seeded {len(sectors)} sectors"}
 
-@ukg_api.route('/seed/domains', methods=['POST'], endpoint='seed_domains')
+
+@ukg_api.route("/seed/domains", methods=["POST"], endpoint="seed_domains")
 @api_admin_required
 @api_response
 def seed_domains():
@@ -453,13 +476,13 @@ def seed_domains():
     sectors = Sector.query.all()
     if not sectors:
         return {"error": "Please seed sectors first"}, 400
-    
+
     # Delete existing data
     Domain.query.delete()
-    
+
     # Get sector mappings
     sector_map = {s.sector_code: s.id for s in sectors}
-    
+
     # Create seed data
     domains = [
         # Government domains
@@ -468,62 +491,61 @@ def seed_domains():
             domain_code="FEDGOV",
             name="Federal Government",
             description="Federal government agencies and operations",
-            sector_id=sector_map.get("GOV")
+            sector_id=sector_map.get("GOV"),
         ),
         Domain(
             uid=str(uuid.uuid4()),
             domain_code="STGOV",
             name="State Government",
             description="State government agencies and operations",
-            sector_id=sector_map.get("GOV")
+            sector_id=sector_map.get("GOV"),
         ),
-        
         # Technology domains
         Domain(
             uid=str(uuid.uuid4()),
             domain_code="CLOUD",
             name="Cloud Computing",
             description="Cloud infrastructure and services",
-            sector_id=sector_map.get("TECH")
+            sector_id=sector_map.get("TECH"),
         ),
         Domain(
             uid=str(uuid.uuid4()),
             domain_code="CSEC",
             name="Cybersecurity",
             description="Information security and cyber defense",
-            sector_id=sector_map.get("TECH")
+            sector_id=sector_map.get("TECH"),
         ),
         Domain(
             uid=str(uuid.uuid4()),
             domain_code="AI",
             name="Artificial Intelligence",
             description="Machine learning and AI technologies",
-            sector_id=sector_map.get("TECH")
+            sector_id=sector_map.get("TECH"),
         ),
-        
         # Healthcare domains
         Domain(
             uid=str(uuid.uuid4()),
             domain_code="HPROV",
             name="Healthcare Providers",
             description="Hospitals, clinics, and medical practices",
-            sector_id=sector_map.get("HEALTH")
+            sector_id=sector_map.get("HEALTH"),
         ),
         Domain(
             uid=str(uuid.uuid4()),
             domain_code="PHARMA",
             name="Pharmaceuticals",
             description="Pharmaceutical research and manufacturing",
-            sector_id=sector_map.get("HEALTH")
-        )
+            sector_id=sector_map.get("HEALTH"),
+        ),
     ]
-    
+
     for domain in domains:
         db.session.add(domain)
-    
+
     db.session.commit()
-    
+
     return {"message": f"Seeded {len(domains)} domains"}
+
 
 def register_api(app):
     """Register the API blueprint with the Flask application."""

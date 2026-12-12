@@ -114,7 +114,9 @@ def _require_digest_image(image: str, digest: str) -> None:
         raise DataPlaneDeliveryError("service_platform_digest_invalid")
 
 
-def load_candidate_lock(path: str | Path) -> tuple[dict[str, Any], dict[str, ServiceArtifact]]:
+def load_candidate_lock(
+    path: str | Path,
+) -> tuple[dict[str, Any], dict[str, ServiceArtifact]]:
     """Load and validate the immutable candidate lock without granting approval."""
 
     lock_path = Path(path).resolve()
@@ -141,7 +143,9 @@ def load_candidate_lock(path: str | Path) -> tuple[dict[str, Any], dict[str, Ser
         digest = str(item.get("linux_amd64_digest") or "")
         license_name = str(item.get("license") or "")
         if not version or not license_name:
-            raise DataPlaneDeliveryError(f"candidate_lock_service_metadata_missing:{name}")
+            raise DataPlaneDeliveryError(
+                f"candidate_lock_service_metadata_missing:{name}"
+            )
         _require_digest_image(image, digest)
         artifacts[name] = ServiceArtifact(
             name=name,
@@ -157,7 +161,9 @@ def load_candidate_lock(path: str | Path) -> tuple[dict[str, Any], dict[str, Ser
 
 def _validate_installation_id(installation_id: str) -> str:
     normalized = str(installation_id).strip().lower()
-    if len(normalized) < 12 or any(character not in "0123456789abcdef" for character in normalized):
+    if len(normalized) < 12 or any(
+        character not in "0123456789abcdef" for character in normalized
+    ):
         raise DataPlaneDeliveryError("installation_id_invalid")
     return normalized
 
@@ -227,7 +233,9 @@ class DataPlaneCredentialVault:
             self._prepared_installation_id = normalized_id
             self._prepared_credentials = generate_service_credentials()
         elif self._prepared_installation_id != normalized_id:
-            raise DataPlaneDeliveryError("credential_vault_prepared_installation_mismatch")
+            raise DataPlaneDeliveryError(
+                "credential_vault_prepared_installation_mismatch"
+            )
         return dict(self._prepared_credentials)
 
     def persist_prepared(self, installation_id: str) -> dict[str, ServiceCredential]:
@@ -271,8 +279,12 @@ class DataPlaneCredentialVault:
             services[name] = {
                 "username": credential.username,
                 "password": self._protect(credential.password),
-                "access_key": self._protect(credential.access_key) if credential.access_key else "",
-                "secret_key": self._protect(credential.secret_key) if credential.secret_key else "",
+                "access_key": self._protect(credential.access_key)
+                if credential.access_key
+                else "",
+                "secret_key": self._protect(credential.secret_key)
+                if credential.secret_key
+                else "",
             }
         payload = {
             "schema_version": CREDENTIAL_SCHEMA_VERSION,
@@ -325,10 +337,14 @@ class DataPlaneCredentialVault:
                 username=str(item.get("username") or ""),
                 password=self._unprotect(str(item.get("password") or "")),
                 access_key=(
-                    self._unprotect(str(item["access_key"])) if item.get("access_key") else ""
+                    self._unprotect(str(item["access_key"]))
+                    if item.get("access_key")
+                    else ""
                 ),
                 secret_key=(
-                    self._unprotect(str(item["secret_key"])) if item.get("secret_key") else ""
+                    self._unprotect(str(item["secret_key"]))
+                    if item.get("secret_key")
+                    else ""
                 ),
             )
         if schema_version == LEGACY_CREDENTIAL_SCHEMA_VERSION:

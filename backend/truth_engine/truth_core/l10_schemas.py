@@ -12,6 +12,7 @@ from datetime import datetime, UTC
 
 class L10Decision(str, Enum):
     """Final release decisions from Layer 10."""
+
     RELEASE = "RELEASE"
     MODIFY = "MODIFY"
     WITHHOLD = "WITHHOLD"
@@ -21,6 +22,7 @@ class L10Decision(str, Enum):
 
 class EmergenceLevel(str, Enum):
     """Severity of detected emergence."""
+
     NONE = "none"
     LOW = "low"
     MODERATE = "moderate"
@@ -30,7 +32,10 @@ class EmergenceLevel(str, Enum):
 
 class EmergencePattern(BaseModel):
     """Details of a detected emergence pattern."""
-    pattern_type: str  # scope_creep, sensitive_insight, novel_approach, self_referential, etc.
+
+    pattern_type: (
+        str  # scope_creep, sensitive_insight, novel_approach, self_referential, etc.
+    )
     location: str
     description: str
     risk_level: EmergenceLevel
@@ -39,6 +44,7 @@ class EmergencePattern(BaseModel):
 
 class EmergenceAssessment(BaseModel):
     """Full report on emergent behaviors."""
+
     emergence_detected: bool = False
     overall_level: EmergenceLevel = EmergenceLevel.NONE
     overall_score: float = Field(default=0.0, ge=0.0, le=1.0)
@@ -49,6 +55,7 @@ class EmergenceAssessment(BaseModel):
 
 class SafetyViolation(BaseModel):
     """Single safety policy violation."""
+
     module: str  # privacy, ethics, legal, etc.
     violation_type: str
     severity: str  # minor, major, critical
@@ -59,6 +66,7 @@ class SafetyViolation(BaseModel):
 
 class SafetyCheckResult(BaseModel):
     """Result of comprehensive safety audit."""
+
     passed: bool = True
     violations: List[SafetyViolation] = Field(default_factory=list)
     compliance_score: float = Field(default=1.0, ge=0.0, le=1.0)
@@ -67,6 +75,7 @@ class SafetyCheckResult(BaseModel):
 
 class TrustGateResult(BaseModel):
     """Final confidence/trust determination."""
+
     status: str  # pass, fail, warn
     domain_category: str  # standard, high_risk
     required_threshold: float
@@ -78,6 +87,7 @@ class TrustGateResult(BaseModel):
 
 class ContainmentAction(BaseModel):
     """Specific action taken to contain/modify output."""
+
     action_type: str  # redaction, qualification, safe_fallback, etc.
     location: Optional[str] = None
     reason: str
@@ -87,6 +97,7 @@ class ContainmentAction(BaseModel):
 
 class DSQPTraceSeal(BaseModel):
     """Immutable audit seal for the reasoning trace (Axis 15)."""
+
     trace_id: str
     timestamp: datetime = Field(default_factory=lambda: datetime.now(UTC))
     hash_chain_root: str
@@ -96,6 +107,7 @@ class DSQPTraceSeal(BaseModel):
 
 class L10Input(BaseModel):
     """Input for Layer 10 processing."""
+
     simulation_id: str
     l9_result: Dict[str, Any]  # L9Result as dict
     reasoning_trace: Dict[str, Any] = Field(default_factory=dict)
@@ -107,29 +119,37 @@ class L10Input(BaseModel):
 
 class L10Result(BaseModel):
     """Final output from the UKG 10-Layer Stack."""
+
     simulation_id: str
     timestamp: datetime = Field(default_factory=lambda: datetime.now(UTC))
-    
+
     # Final Decision
     decision: L10Decision
     final_answer: Optional[str] = None
-    
+
     # Assessments
     emergence_report: EmergenceAssessment = Field(default_factory=EmergenceAssessment)
     safety_report: SafetyCheckResult = Field(default_factory=SafetyCheckResult)
-    trust_report: TrustGateResult = Field(default_factory=lambda: TrustGateResult(
-        status="pass", domain_category="standard", required_threshold=0.95,
-        original_confidence=1.0, decayed_confidence=0.98, gap=0.03, action_required="none"
-    ))
-    
+    trust_report: TrustGateResult = Field(
+        default_factory=lambda: TrustGateResult(
+            status="pass",
+            domain_category="standard",
+            required_threshold=0.95,
+            original_confidence=1.0,
+            decayed_confidence=0.98,
+            gap=0.03,
+            action_required="none",
+        )
+    )
+
     # Actions executed
     containment_actions: List[ContainmentAction] = Field(default_factory=list)
-    
+
     # Audit & Traceability
     dsqp_seal: DSQPTraceSeal
     kas_invoked: List[str] = Field(default_factory=list)
     processing_time_ms: float = Field(default=0.0)
-    
+
     # Metadata
     version: str = "UKG-3.0.0-rc1"
     requires_human_signoff: bool = False

@@ -18,7 +18,9 @@ def test_trusted_host_policy_rejects_unknown_host(app, client):
     assert payload.get_json()["code"] == "UNTRUSTED_HOST"
 
 
-def test_https_redirect_does_not_trust_forwarded_proto_without_proxy_trust(app, monkeypatch):
+def test_https_redirect_does_not_trust_forwarded_proto_without_proxy_trust(
+    app, monkeypatch
+):
     previous_testing = app.config.get("TESTING")
     previous_hosts = app.config.get("TRUSTED_HOSTS")
     previous_production = app.config.get("DLE_PRODUCTION_MODE")
@@ -54,7 +56,9 @@ def test_document_upload_rejects_spoofed_content(authenticated_client):
     assert response.json["error"] == "File content does not match an allowed type"
 
 
-def test_document_upload_sanitizes_filename_before_processing(authenticated_client, monkeypatch):
+def test_document_upload_sanitizes_filename_before_processing(
+    authenticated_client, monkeypatch
+):
     captured = {}
 
     def fake_process_file(file_bytes, filename, mime_type):
@@ -63,7 +67,9 @@ def test_document_upload_sanitizes_filename_before_processing(authenticated_clie
         captured["mime_type"] = mime_type
         return {"text": "ok"}
 
-    monkeypatch.setattr(multimodal_routes.document_processor, "process_file", fake_process_file)
+    monkeypatch.setattr(
+        multimodal_routes.document_processor, "process_file", fake_process_file
+    )
 
     response = authenticated_client.post(
         "/api/v1/multimodal/document/process",
@@ -83,7 +89,9 @@ def test_document_upload_normalizes_processor_errors(authenticated_client, monke
     def fail_process_file(file_bytes, filename, mime_type):
         raise RuntimeError("database password leaked")
 
-    monkeypatch.setattr(multimodal_routes.document_processor, "process_file", fail_process_file)
+    monkeypatch.setattr(
+        multimodal_routes.document_processor, "process_file", fail_process_file
+    )
 
     response = authenticated_client.post(
         "/api/v1/multimodal/document/process",
@@ -93,7 +101,9 @@ def test_document_upload_normalizes_processor_errors(authenticated_client, monke
 
     assert response.status_code == 500
     assert "password" not in response.json["error"]
-    assert response.json["error"] == "An internal error occurred. Please try again later."
+    assert (
+        response.json["error"] == "An internal error occurred. Please try again later."
+    )
 
 
 def test_upload_policy_enforces_size_before_processing(app):
@@ -109,7 +119,9 @@ def test_upload_policy_enforces_size_before_processing(app):
         data={"file": (BytesIO(b"hello"), "note.txt")},
         content_type="multipart/form-data",
     ):
-        data, filename, mime_type, error = multimodal_routes._read_validated_upload("file", small_policy)
+        data, filename, mime_type, error = multimodal_routes._read_validated_upload(
+            "file", small_policy
+        )
 
     assert data is None
     assert filename is None

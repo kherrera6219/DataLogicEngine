@@ -27,7 +27,9 @@ def main() -> int:
         default=ROOT / "deploy" / "internal-data-plane.candidate-lock.json",
     )
     parser.add_argument("--product-version", default=PRODUCT_VERSION)
-    parser.add_argument("--profile", choices=("qualification", "production"), default="qualification")
+    parser.add_argument(
+        "--profile", choices=("qualification", "production"), default="qualification"
+    )
     parser.add_argument("--runtime", default="podman")
     args = parser.parse_args()
     secret = getpass.getpass("Portable recovery secret: ")

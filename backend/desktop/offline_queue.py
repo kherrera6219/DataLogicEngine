@@ -54,7 +54,9 @@ def _fallback_fernet() -> Fernet:
 
 
 def _encrypt_payload(payload: dict[str, Any]) -> tuple[str, str, int]:
-    serialized = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    serialized = json.dumps(
+        payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    )
     payload_bytes = serialized.encode("utf-8")
     if is_available():
         encrypted = encrypt_data(serialized)
@@ -74,7 +76,9 @@ def _decrypt_payload(item: dict[str, Any]) -> dict[str, Any]:
             raise ValueError("DPAPI replay queue decryption failed")
     elif encryption == "fernet:v1":
         try:
-            serialized = _fallback_fernet().decrypt(ciphertext.encode("ascii")).decode("utf-8")
+            serialized = (
+                _fallback_fernet().decrypt(ciphertext.encode("ascii")).decode("utf-8")
+            )
         except InvalidToken as exc:
             raise ValueError("Replay queue ciphertext failed authentication") from exc
     else:
@@ -101,7 +105,10 @@ def _read_items() -> list[dict[str, Any]]:
         payload = json.loads(path.read_text(encoding="utf-8"))
     except Exception:
         return []
-    if not isinstance(payload, dict) or payload.get("schema_version") != QUEUE_SCHEMA_VERSION:
+    if (
+        not isinstance(payload, dict)
+        or payload.get("schema_version") != QUEUE_SCHEMA_VERSION
+    ):
         return []
     items = [item for item in payload.get("items") or [] if isinstance(item, dict)]
     now = datetime.now(UTC)
@@ -125,7 +132,9 @@ def _write_items(items: list[dict[str, Any]]) -> None:
         indent=2,
         ensure_ascii=False,
     )
-    max_bytes = _bounded_env_int("DATALOGIC_OFFLINE_QUEUE_MAX_BYTES", 10_000_000, 1_024, 100_000_000)
+    max_bytes = _bounded_env_int(
+        "DATALOGIC_OFFLINE_QUEUE_MAX_BYTES", 10_000_000, 1_024, 100_000_000
+    )
     if len(serialized.encode("utf-8")) > max_bytes:
         raise ValueError("Offline replay queue size limit exceeded")
     temporary = path.with_suffix(path.suffix + ".tmp")
@@ -150,8 +159,13 @@ def enqueue_chat_request(
     if len(active_items) >= max_items:
         raise ValueError("Offline replay queue item limit exceeded")
 
-    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
-    idempotency_key = str(payload.get("request_id") or hashlib.sha256(canonical.encode("utf-8")).hexdigest())
+    canonical = json.dumps(
+        payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    )
+    idempotency_key = str(
+        payload.get("request_id")
+        or hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+    )
     duplicate = next(
         (
             item
@@ -165,7 +179,9 @@ def enqueue_chat_request(
 
     encryption, ciphertext, payload_bytes = _encrypt_payload(payload)
     now = datetime.now(UTC)
-    expiry_hours = _bounded_env_int("DATALOGIC_OFFLINE_QUEUE_EXPIRY_HOURS", 72, 1, 24 * 30)
+    expiry_hours = _bounded_env_int(
+        "DATALOGIC_OFFLINE_QUEUE_EXPIRY_HOURS", 72, 1, 24 * 30
+    )
     item = {
         "id": str(uuid4()),
         "kind": "gateway_chat",
@@ -185,7 +201,9 @@ def enqueue_chat_request(
     return _public_item(item)
 
 
-def _public_item(item: dict[str, Any], *, payload: dict[str, Any] | None = None) -> dict[str, Any]:
+def _public_item(
+    item: dict[str, Any], *, payload: dict[str, Any] | None = None
+) -> dict[str, Any]:
     public = {
         key: value
         for key, value in item.items()

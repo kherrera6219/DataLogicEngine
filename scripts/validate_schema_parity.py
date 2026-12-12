@@ -140,7 +140,9 @@ def validate_parity() -> List[ParityIssue]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Validate SQLite/Postgres model parity.")
+    parser = argparse.ArgumentParser(
+        description="Validate SQLite/Postgres model parity."
+    )
     parser.add_argument(
         "--report",
         default="reports/schema_parity_report.json",

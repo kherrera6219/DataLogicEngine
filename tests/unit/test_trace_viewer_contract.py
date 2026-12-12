@@ -81,7 +81,10 @@ def test_trace_bundle_endpoint_returns_aggregate_contract(app, authenticated_cli
                 draft_text="Persona position",
                 confidence=0.82,
                 objections=[{"detail": "Needs citation"}],
-                consensus_impact={"synthesis_weight": 0.4, "final_position": "Final position"},
+                consensus_impact={
+                    "synthesis_weight": 0.4,
+                    "final_position": "Final position",
+                },
             )
         )
         db.session.add(
@@ -121,7 +124,6 @@ def test_trace_bundle_endpoint_returns_aggregate_contract(app, authenticated_cli
     assert payload["personas"][0]["flagged_conflicts"] == ["Needs citation"]
     assert payload["ka_invocations"][0]["ka_id"] == "KA-018"
     assert payload["coordinate"]["coordinate_hash"] == "abc"
-
 
 
 def test_trace_runs_list_clamps_pagination_bounds(app, authenticated_client):

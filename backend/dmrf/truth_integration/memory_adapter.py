@@ -19,4 +19,3 @@ class TruthMemoryDMRFAdapter:
             event_data=result.export_bundle(),
             category="dmrf",
         )
-

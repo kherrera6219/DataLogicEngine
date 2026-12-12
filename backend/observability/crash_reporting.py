@@ -88,7 +88,9 @@ def capture_exception_with_fallback(
                         continue
                 provider_event_id = _SENTRY_SDK.capture_exception(exc)
         except Exception as capture_exc:  # noqa: BLE001
-            logger.error("Crash reporting provider capture failed", exc_info=capture_exc)
+            logger.error(
+                "Crash reporting provider capture failed", exc_info=capture_exc
+            )
 
     if provider_event_id:
         return str(provider_event_id)

@@ -245,9 +245,7 @@ def test_ingestion_owner_rejects_tampered_dependency_output_before_effects(
     class TamperedLifecycle:
         @staticmethod
         def execute_operation_sync(**kwargs):
-            execution = KnowledgeLifecycleCoordinator().execute_operation_sync(
-                **kwargs
-            )
+            execution = KnowledgeLifecycleCoordinator().execute_operation_sync(**kwargs)
             enriched = execution.results["KA-077"]["output"]["enriched_records"]
             enriched.append(dict(enriched[0]))
             return execution

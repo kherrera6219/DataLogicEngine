@@ -20,7 +20,12 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
-from core.security.egress_guard import EgressDenied, GuardedHTTPError, local_http_get, loopback_s3_client
+from core.security.egress_guard import (
+    EgressDenied,
+    GuardedHTTPError,
+    local_http_get,
+    loopback_s3_client,
+)
 
 from .data_plane_delivery import (
     DataPlaneCredentialVault,
@@ -109,7 +114,9 @@ class PodmanDataPlaneManager:
             self.installation_id,
             profile=self.profile,
         )
-        dpapi_required = os.name == "nt" if require_dpapi is None else bool(require_dpapi)
+        dpapi_required = (
+            os.name == "nt" if require_dpapi is None else bool(require_dpapi)
+        )
         self.vault = DataPlaneCredentialVault(
             self.runtime_root / "security" / "data-plane-credentials.json",
             require_dpapi=dpapi_required,
@@ -197,7 +204,9 @@ class PodmanDataPlaneManager:
             )
         }
 
-    def export_postgresql_logical_backup(self, destination: str | Path) -> dict[str, Any]:
+    def export_postgresql_logical_backup(
+        self, destination: str | Path
+    ) -> dict[str, Any]:
         """Create and verify a custom-format pg_dump with the migration identity."""
         target = Path(destination).expanduser().resolve()
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -277,7 +286,7 @@ class PodmanDataPlaneManager:
                     "PGPASSWORD=$(cat /run/secrets/postgres-password) "
                     "psql --username=dle_migration --dbname=datalogic "
                     "--tuples-only --no-align --command="
-                    "\"SELECT count(*) FROM information_schema.tables "
+                    '"SELECT count(*) FROM information_schema.tables '
                     "WHERE table_schema = 'public'\"",
                 ]
             ).stdout.strip()
@@ -332,11 +341,15 @@ class PodmanDataPlaneManager:
             try:
                 payload = json.loads(inspected.stdout)[0]
             except (IndexError, TypeError, ValueError) as exc:
-                raise PodmanDataPlaneError(f"service_artifact_metadata_invalid:{service}") from exc
+                raise PodmanDataPlaneError(
+                    f"service_artifact_metadata_invalid:{service}"
+                ) from exc
             digests = set(payload.get("RepoDigests") or [])
             expected_digest = artifact.image.rsplit("@", 1)[-1]
             if not any(item.endswith(f"@{expected_digest}") for item in digests):
-                raise PodmanDataPlaneError(f"service_artifact_digest_mismatch:{service}")
+                raise PodmanDataPlaneError(
+                    f"service_artifact_digest_mismatch:{service}"
+                )
             evidence[service] = {
                 "version": artifact.version,
                 "image": artifact.image,
@@ -373,7 +386,9 @@ class PodmanDataPlaneManager:
             for volume_name, _target in spec.volumes:
                 self._ensure_volume(volume_name, spec)
             for secret_name, target, secret_type in spec.secrets:
-                self._ensure_secret(secret_name, self._secret_payload(service, target), secret_type)
+                self._ensure_secret(
+                    secret_name, self._secret_payload(service, target), secret_type
+                )
 
             existing = self._inspect_container(spec.container_name)
             if existing is not None:
@@ -515,93 +530,187 @@ class PodmanDataPlaneManager:
 
         return {
             "postgresql": ServiceRuntimeSpec(
-                "postgresql", "postgresql", pg.container_name,
+                "postgresql",
+                "postgresql",
+                pg.container_name,
                 identity("postgresql", "postgresql"),
-                f"127.0.0.1:{pg.host_ports[0]}", ((pg.host_ports[0], 5432),),
-                pg.memory_bytes, pg.cpus, pg.pids_limit, "70:70",
+                f"127.0.0.1:{pg.host_ports[0]}",
+                ((pg.host_ports[0], 5432),),
+                pg.memory_bytes,
+                pg.cpus,
+                pg.pids_limit,
+                "70:70",
                 ((f"{self.prefix}-postgresql-data", "/var/lib/postgresql"),),
-                ((f"{self.prefix}-postgresql-password", "postgres-password", "mount"),
-                 (f"{self.prefix}-postgresql-init", "/docker-entrypoint-initdb.d/010-dle-roles.sql", "mount"),),
-                (("POSTGRES_USER", self.credentials["postgresql_migration"].username),
-                 ("POSTGRES_DB", "datalogic"),
-                 ("POSTGRES_PASSWORD_FILE", "/run/secrets/postgres-password"),
-                 ("POSTGRES_INITDB_ARGS", "--auth-host=scram-sha-256 --auth-local=scram-sha-256"),),
+                (
+                    (
+                        f"{self.prefix}-postgresql-password",
+                        "postgres-password",
+                        "mount",
+                    ),
+                    (
+                        f"{self.prefix}-postgresql-init",
+                        "/docker-entrypoint-initdb.d/010-dle-roles.sql",
+                        "mount",
+                    ),
+                ),
+                (
+                    (
+                        "POSTGRES_USER",
+                        self.credentials["postgresql_migration"].username,
+                    ),
+                    ("POSTGRES_DB", "datalogic"),
+                    ("POSTGRES_PASSWORD_FILE", "/run/secrets/postgres-password"),
+                    (
+                        "POSTGRES_INITDB_ARGS",
+                        "--auth-host=scram-sha-256 --auth-local=scram-sha-256",
+                    ),
+                ),
                 # Explicit private container tmpfs mounts; never host temporary paths.
-                ("/var/run/postgresql:rw,noexec,nosuid,nodev,size=16777216,mode=0777", "/tmp:rw,noexec,nosuid,nodev,size=67108864,mode=1777"),  # nosec B108
+                (
+                    "/var/run/postgresql:rw,noexec,nosuid,nodev,size=16777216,mode=0777",
+                    "/tmp:rw,noexec,nosuid,nodev,size=67108864,mode=1777",
+                ),  # nosec B108
                 (),
             ),
             "redis": ServiceRuntimeSpec(
-                "redis", "redis", redis.container_name,
+                "redis",
+                "redis",
+                redis.container_name,
                 identity("redis", "redis"),
-                f"127.0.0.1:{redis.host_ports[0]}", ((redis.host_ports[0], 6379),),
-                redis.memory_bytes, redis.cpus, redis.pids_limit, "999:999",
+                f"127.0.0.1:{redis.host_ports[0]}",
+                ((redis.host_ports[0], 6379),),
+                redis.memory_bytes,
+                redis.cpus,
+                redis.pids_limit,
+                "999:999",
                 ((f"{self.prefix}-redis-data", "/data"),),
                 ((f"{self.prefix}-redis-config", "redis.conf", "mount"),),
-                (), ("/tmp:rw,noexec,nosuid,nodev,size=33554432",),  # nosec B108
+                (),
+                ("/tmp:rw,noexec,nosuid,nodev,size=33554432",),  # nosec B108
                 ("redis-server", "/run/secrets/redis.conf"),
             ),
             "neo4j": ServiceRuntimeSpec(
-                "neo4j", "neo4j", neo4j.container_name,
+                "neo4j",
+                "neo4j",
+                neo4j.container_name,
                 identity("neo4j", "neo4j"),
                 f"127.0.0.1:{neo4j.host_ports[0]}",
                 ((neo4j.host_ports[0], 7687), (neo4j.host_ports[1], 7474)),
-                neo4j.memory_bytes, neo4j.cpus, neo4j.pids_limit, "7474:7474",
-                ((f"{self.prefix}-neo4j-data", "/data"),
-                 (f"{self.prefix}-neo4j-logs", "/logs"),
-                 (f"{self.prefix}-neo4j-conf", "/var/lib/neo4j/conf")),
+                neo4j.memory_bytes,
+                neo4j.cpus,
+                neo4j.pids_limit,
+                "7474:7474",
+                (
+                    (f"{self.prefix}-neo4j-data", "/data"),
+                    (f"{self.prefix}-neo4j-logs", "/logs"),
+                    (f"{self.prefix}-neo4j-conf", "/var/lib/neo4j/conf"),
+                ),
                 ((f"{self.prefix}-neo4j-auth", "NEO4J_AUTH", "env"),),
-                (("NEO4J_server_memory_heap_initial__size", "384m"),
-                 ("NEO4J_server_memory_heap_max__size", "768m"),
-                 ("NEO4J_server_memory_pagecache_size", "384m"),
-                 # The host publish remains loopback-only; this is the isolated container listener.
-                 ("NEO4J_server_default__listen__address", "0.0.0.0"),  # nosec B104
-                 ("NEO4J_dbms_usage__report_enabled", "false"),),
-                ("/tmp:rw,nosuid,nodev,size=268435456",), (),  # nosec B108
+                (
+                    ("NEO4J_server_memory_heap_initial__size", "384m"),
+                    ("NEO4J_server_memory_heap_max__size", "768m"),
+                    ("NEO4J_server_memory_pagecache_size", "384m"),
+                    # The host publish remains loopback-only; this is the isolated container listener.
+                    ("NEO4J_server_default__listen__address", "0.0.0.0"),  # nosec B104
+                    ("NEO4J_dbms_usage__report_enabled", "false"),
+                ),
+                ("/tmp:rw,nosuid,nodev,size=268435456",),
+                (),  # nosec B108
             ),
             "chroma": ServiceRuntimeSpec(
-                "chroma", "chromadb", chroma.container_name,
+                "chroma",
+                "chromadb",
+                chroma.container_name,
                 identity("chroma", "chromadb"),
-                f"127.0.0.1:{chroma.host_ports[0]}", ((chroma.host_ports[0], 8000),),
-                chroma.memory_bytes, chroma.cpus, chroma.pids_limit, "65534:65534",
-                ((f"{self.prefix}-chroma-data", "/data"),), (),
-                (("IS_PERSISTENT", "TRUE"), ("PERSIST_DIRECTORY", "/data"),
-                 ("ANONYMIZED_TELEMETRY", "FALSE"), ("ALLOW_RESET", "FALSE"),),
-                ("/tmp:rw,noexec,nosuid,nodev,size=134217728",), (),  # nosec B108
+                f"127.0.0.1:{chroma.host_ports[0]}",
+                ((chroma.host_ports[0], 8000),),
+                chroma.memory_bytes,
+                chroma.cpus,
+                chroma.pids_limit,
+                "65534:65534",
+                ((f"{self.prefix}-chroma-data", "/data"),),
+                (),
+                (
+                    ("IS_PERSISTENT", "TRUE"),
+                    ("PERSIST_DIRECTORY", "/data"),
+                    ("ANONYMIZED_TELEMETRY", "FALSE"),
+                    ("ALLOW_RESET", "FALSE"),
+                ),
+                ("/tmp:rw,noexec,nosuid,nodev,size=134217728",),
+                (),  # nosec B108
             ),
             "minio": ServiceRuntimeSpec(
-                "minio", "object_store_candidate", object_store.container_name,
+                "minio",
+                "object_store_candidate",
+                object_store.container_name,
                 identity("minio", "object_store_candidate"),
-                f"127.0.0.1:{object_store.host_ports[0]}", ((object_store.host_ports[0], 8333),),
-                object_store.memory_bytes, object_store.cpus, object_store.pids_limit, "1000:1000",
+                f"127.0.0.1:{object_store.host_ports[0]}",
+                ((object_store.host_ports[0], 8333),),
+                object_store.memory_bytes,
+                object_store.cpus,
+                object_store.pids_limit,
+                "1000:1000",
                 ((f"{self.prefix}-object-data", "/data"),),
-                ((f"{self.prefix}-object-s3-config", "dle-s3.json", "mount"),), (),
+                ((f"{self.prefix}-object-s3-config", "dle-s3.json", "mount"),),
+                (),
                 ("/tmp:rw,noexec,nosuid,nodev,size=67108864",),  # nosec B108
-                ("mini", "-dir=/data", f"-bucket={','.join(REQUIRED_OBJECT_BUCKETS)}",
-                 "-s3.config=/run/secrets/dle-s3.json", "-master.telemetry=false",
-                 "-webdav=false", "-admin.ui=false", "-filer.exposeDirectoryData=false",
-                 "-filer.disableDirListing=true", "-s3.iam=false", "-s3.port.iceberg=0",
-                 "-s3.allowDeleteBucketNotEmpty=false", "-s3.allowedOrigins=http://127.0.0.1",
-                 "-filer.allowedOrigins=http://127.0.0.1", "-s3.concurrentUploadLimitMB=64",
-                 "-s3.concurrentFileUploadLimit=8", "-volume.concurrentUploadLimitMB=64",
-                 "-volume.concurrentDownloadLimitMB=64", "-volume.fileSizeLimitMB=64",
-                 "-master.volumeSizeLimitMB=1024"),
+                (
+                    "mini",
+                    "-dir=/data",
+                    f"-bucket={','.join(REQUIRED_OBJECT_BUCKETS)}",
+                    "-s3.config=/run/secrets/dle-s3.json",
+                    "-master.telemetry=false",
+                    "-webdav=false",
+                    "-admin.ui=false",
+                    "-filer.exposeDirectoryData=false",
+                    "-filer.disableDirListing=true",
+                    "-s3.iam=false",
+                    "-s3.port.iceberg=0",
+                    "-s3.allowDeleteBucketNotEmpty=false",
+                    "-s3.allowedOrigins=http://127.0.0.1",
+                    "-filer.allowedOrigins=http://127.0.0.1",
+                    "-s3.concurrentUploadLimitMB=64",
+                    "-s3.concurrentFileUploadLimit=8",
+                    "-volume.concurrentUploadLimitMB=64",
+                    "-volume.concurrentDownloadLimitMB=64",
+                    "-volume.fileSizeLimitMB=64",
+                    "-master.volumeSizeLimitMB=1024",
+                ),
             ),
         }
 
     def _container_arguments(self, spec: ServiceRuntimeSpec) -> list[str]:
         artifact = self.artifacts[spec.lock_key]
         arguments = [
-            "run", "--detach", "--name", spec.container_name,
-            "--restart", "no", "--network", self.network_name,
-            "--label", "com.datalogicengine.owner=application",
-            "--label", f"com.datalogicengine.installation={self.installation_id}",
-            "--label", f"com.datalogicengine.service={spec.name}",
-            "--label", f"com.datalogicengine.identity={spec.identity}",
-            "--read-only", "--cap-drop", "all",
-            "--security-opt", "no-new-privileges",
-            "--user", spec.user,
-            "--pids-limit", str(spec.pids_limit),
-            "--memory", str(spec.memory_bytes), "--cpus", str(spec.cpus),
+            "run",
+            "--detach",
+            "--name",
+            spec.container_name,
+            "--restart",
+            "no",
+            "--network",
+            self.network_name,
+            "--label",
+            "com.datalogicengine.owner=application",
+            "--label",
+            f"com.datalogicengine.installation={self.installation_id}",
+            "--label",
+            f"com.datalogicengine.service={spec.name}",
+            "--label",
+            f"com.datalogicengine.identity={spec.identity}",
+            "--read-only",
+            "--cap-drop",
+            "all",
+            "--security-opt",
+            "no-new-privileges",
+            "--user",
+            spec.user,
+            "--pids-limit",
+            str(spec.pids_limit),
+            "--memory",
+            str(spec.memory_bytes),
+            "--cpus",
+            str(spec.cpus),
         ]
         for host_port, container_port in spec.publish:
             arguments.extend(["--publish", f"127.0.0.1:{host_port}:{container_port}"])
@@ -609,11 +718,13 @@ class PodmanDataPlaneManager:
             arguments.extend(["--volume", f"{volume_name}:{target}"])
         for secret_name, target, secret_type in spec.secrets:
             if secret_type == "env":
-                arguments.extend(["--secret", f"{secret_name},type=env,target={target}"])
+                arguments.extend(
+                    ["--secret", f"{secret_name},type=env,target={target}"]
+                )
             else:
-                arguments.extend([
-                    "--secret", f"{secret_name},type=mount,target={target},mode=0444"
-                ])
+                arguments.extend(
+                    ["--secret", f"{secret_name},type=mount,target={target},mode=0444"]
+                )
         for key, value in spec.environment:
             arguments.extend(["--env", f"{key}={value}"])
         for tmpfs in spec.tmpfs:
@@ -655,7 +766,7 @@ class PodmanDataPlaneManager:
                     "maxmemory 402653184",
                     "maxmemory-policy noeviction",
                     "dir /data",
-                    "logfile \"\"",
+                    'logfile ""',
                 ]
             )
         if service == "neo4j":
@@ -673,12 +784,19 @@ class PodmanDataPlaneManager:
                 "identities": [
                     {
                         "name": "dle-bootstrap",
-                        "credentials": [{"accessKey": bootstrap.access_key, "secretKey": bootstrap.secret_key}],
+                        "credentials": [
+                            {
+                                "accessKey": bootstrap.access_key,
+                                "secretKey": bootstrap.secret_key,
+                            }
+                        ],
                         "actions": ["Admin", "Read", "List", "Tagging", "Write"],
                     },
                     {
                         "name": "dle-application",
-                        "credentials": [{"accessKey": app.access_key, "secretKey": app.secret_key}],
+                        "credentials": [
+                            {"accessKey": app.access_key, "secretKey": app.secret_key}
+                        ],
                         "actions": actions,
                     },
                 ]
@@ -698,11 +816,16 @@ class PodmanDataPlaneManager:
             if owner != self.installation_id:
                 raise PodmanDataPlaneError("foreign_service_network")
             return
-        self._run([
-            "network", "create", "--internal",
-            "--label", f"com.datalogicengine.installation={self.installation_id}",
-            self.network_name,
-        ])
+        self._run(
+            [
+                "network",
+                "create",
+                "--internal",
+                "--label",
+                f"com.datalogicengine.installation={self.installation_id}",
+                self.network_name,
+            ]
+        )
 
     def _ensure_volume(self, name: str, spec: ServiceRuntimeSpec) -> None:
         result = self._run(["volume", "inspect", name], check=False)
@@ -715,18 +838,28 @@ class PodmanDataPlaneManager:
             if labels.get("com.datalogicengine.installation") != self.installation_id:
                 raise PodmanDataPlaneError("foreign_service_volume")
         else:
-            self._run([
-                "volume", "create",
-                "--label", f"com.datalogicengine.installation={self.installation_id}",
-                name,
-            ])
+            self._run(
+                [
+                    "volume",
+                    "create",
+                    "--label",
+                    f"com.datalogicengine.installation={self.installation_id}",
+                    name,
+                ]
+            )
         artifact = self.artifacts[spec.lock_key]
         self._run(
             [
-                "run", "--rm", "--entrypoint", "/bin/chown",
-                "--volume", f"{name}:/dle-volume",
+                "run",
+                "--rm",
+                "--entrypoint",
+                "/bin/chown",
+                "--volume",
+                f"{name}:/dle-volume",
                 artifact.image,
-                "-R", spec.user, "/dle-volume",
+                "-R",
+                spec.user,
+                "/dle-volume",
             ]
         )
 
@@ -747,18 +880,24 @@ class PodmanDataPlaneManager:
         except (IndexError, TypeError, ValueError) as exc:
             raise PodmanDataPlaneError("service_container_metadata_invalid") from exc
 
-    def _assert_owned_container(self, spec: ServiceRuntimeSpec, inspected: dict[str, Any]) -> None:
+    def _assert_owned_container(
+        self, spec: ServiceRuntimeSpec, inspected: dict[str, Any]
+    ) -> None:
         labels = inspected.get("Config", {}).get("Labels") or {}
         if labels.get("com.datalogicengine.installation") != self.installation_id:
             raise PodmanDataPlaneError(f"foreign_service_container:{spec.name}")
         if labels.get("com.datalogicengine.identity") != spec.identity:
-            raise PodmanDataPlaneError(f"service_container_identity_mismatch:{spec.name}")
+            raise PodmanDataPlaneError(
+                f"service_container_identity_mismatch:{spec.name}"
+            )
         expected_image = self.artifacts[spec.lock_key].image
         configured_image = str(inspected.get("Config", {}).get("Image") or "")
         if configured_image != expected_image:
             raise PodmanDataPlaneError(f"service_container_image_mismatch:{spec.name}")
 
-    def _assert_loopback_publication(self, spec: ServiceRuntimeSpec, inspected: dict[str, Any]) -> None:
+    def _assert_loopback_publication(
+        self, spec: ServiceRuntimeSpec, inspected: dict[str, Any]
+    ) -> None:
         bindings = inspected.get("HostConfig", {}).get("PortBindings") or {}
         expected = {f"{container}/tcp" for _host, container in spec.publish}
         observed = {key for key, value in bindings.items() if value}
@@ -792,14 +931,19 @@ class PodmanDataPlaneManager:
             try:
                 import psycopg2
 
-                with psycopg2.connect(settings["database_url"], connect_timeout=3) as connection:
+                with psycopg2.connect(
+                    settings["database_url"], connect_timeout=3
+                ) as connection:
                     with connection.cursor() as cursor:
                         cursor.execute("SELECT current_database(), current_user")
                         row = cursor.fetchone()
                 if row is None:
                     raise PodmanDataPlaneError("postgresql_identity_probe_failed")
                 database, user = row
-                if database != "datalogic" or user != self.credentials["postgresql"].username:
+                if (
+                    database != "datalogic"
+                    or user != self.credentials["postgresql"].username
+                ):
                     raise PodmanDataPlaneError("postgresql_identity_probe_failed")
                 return
             except ImportError as exc:
@@ -891,7 +1035,9 @@ class PodmanDataPlaneManager:
     def _safe_reason(exc: Exception) -> str:
         if isinstance(exc, (PodmanDataPlaneError, DataPlaneDeliveryError)):
             reason = str(exc).strip()
-            if reason and all(character.isalnum() or character in "_:,-." for character in reason):
+            if reason and all(
+                character.isalnum() or character in "_:,-." for character in reason
+            ):
                 return reason[:160]
         if isinstance(exc, (ConnectionError, TimeoutError, socket.timeout)):
             return "service_connection_failed"

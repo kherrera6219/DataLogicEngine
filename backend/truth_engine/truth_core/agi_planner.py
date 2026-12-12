@@ -20,12 +20,13 @@ from backend.security.ai_guardrail import AIGuardrailService
 
 logger = logging.getLogger(__name__)
 
+
 class AGIPlannerService:
     """
     Layer 7: Recursive AGI Planner.
     Uses LLM-driven decomposition and conflict arbitration to create
     robust, multi-step plans that align with held beliefs (Truths).
-    
+
     HARDENED: Includes Input Sanitization, Resource Limits, and Fail-Safe Logic.
     """
 
@@ -41,11 +42,27 @@ class AGIPlannerService:
         self.guardrail = guardrail_service or AIGuardrailService()
         self.max_depth = 3
         self.max_iterations = 5
-        self.max_total_goals = 50 # Resource Limit (DoS Protection)
+        self.max_total_goals = 50  # Resource Limit (DoS Protection)
         self.semantic_conflict_threshold = 0.52
-        self._negation_terms = {"not", "never", "no", "without", "avoid", "against", "cannot", "can't"}
-        self._explicit_conflict_terms = {"impossible", "violate", "contradict", "override"}
-        logger.info("AGIPlannerService (Layer 7) initialized with Security Hardening + KA Integration")
+        self._negation_terms = {
+            "not",
+            "never",
+            "no",
+            "without",
+            "avoid",
+            "against",
+            "cannot",
+            "can't",
+        }
+        self._explicit_conflict_terms = {
+            "impossible",
+            "violate",
+            "contradict",
+            "override",
+        }
+        logger.info(
+            "AGIPlannerService (Layer 7) initialized with Security Hardening + KA Integration"
+        )
 
     def plan(self, initial_goal: str, beliefs: list[dict[str, Any]]) -> AGIPlan:
         """
@@ -58,47 +75,47 @@ class AGIPlannerService:
                 is_safe, reason = self.guardrail.validate_input(initial_goal)
                 if not is_safe:
                     logger.warning(f"AGI Goal Rejected by Guardrail: {reason}")
-                    return self._create_failed_plan(initial_goal, f"Security Violation: {reason}")
-            
+                    return self._create_failed_plan(
+                        initial_goal, f"Security Violation: {reason}"
+                    )
+
             # 1. Initialize Context
             root_goal = AGIGoal(
                 id=str(uuid.uuid4()),
                 content=initial_goal,
                 depth=0,
-                probability_success=1.0
+                probability_success=1.0,
             )
-            
+
             typed_beliefs = [
-                AGIBelief(**b) if isinstance(b, dict) else b 
-                for b in beliefs
+                AGIBelief(**b) if isinstance(b, dict) else b for b in beliefs
             ]
 
-            context = AGIContext(
-                goals=[root_goal],
-                beliefs=typed_beliefs
-            )
+            context = AGIContext(goals=[root_goal], beliefs=typed_beliefs)
 
             conflicts = []
-            
+
             # 2. Recruitment / Decomposition Loop
             # We process goals queue-style (BFS)
             queue = [root_goal]
-            
+
             while queue:
                 current = queue.pop(0)
-                
+
                 # Stop if max depth
                 if current.depth >= self.max_depth:
                     continue
-                
+
                 # Resource Limit (DoS Prevention)
                 if len(context.goals) >= self.max_total_goals:
-                    logger.warning("AGI Plan exceeded max goal limit. Helper function stopping.")
+                    logger.warning(
+                        "AGI Plan exceeded max goal limit. Helper function stopping."
+                    )
                     break
-                    
+
                 # A. Decompose
                 subgoals = self._decompose_goal(current)
-                
+
                 # Sanitize Subgoals (Prevent Injection in Recursion)
                 valid_subgoals = []
                 for sg in subgoals:
@@ -108,21 +125,21 @@ class AGIPlannerService:
                             logger.info(f"Subgoal sanitized/blocked: {sg.content}")
                             continue
                     valid_subgoals.append(sg)
-                    context.goals.append(sg) # Track for resource limit
-                
+                    context.goals.append(sg)  # Track for resource limit
+
                 current.sub_goals = valid_subgoals
-                
+
                 # B. Conflict Detection
                 new_conflicts = self._detect_conflicts(current, context.beliefs)
                 conflicts.extend(new_conflicts)
-                
+
                 # C. Arbitration (Resolve immediately or optimize later? resolving now)
                 for conflict in new_conflicts:
                     self._arbitrate_conflict(conflict)
                     # If resolved, maybe update goal status
                     if conflict.resolved:
                         current.status = "realigned"
-                
+
                 # Add to queue
                 queue.extend(valid_subgoals)
 
@@ -139,7 +156,10 @@ class AGIPlannerService:
                                     "metric_name": "unresolved_conflict_count",
                                     "baseline_value": 0.0,
                                     "observed_value": float(
-                                        sum(not conflict.resolved for conflict in conflicts)
+                                        sum(
+                                            not conflict.resolved
+                                            for conflict in conflicts
+                                        )
                                     ),
                                     "tolerance": 0.0,
                                     "corroborating_trace_ids": [
@@ -152,7 +172,9 @@ class AGIPlannerService:
                         },
                     )
                     if require_output_field(ka021_result, "is_emergent"):
-                        logger.info("Layer 7: Emergence pattern detected, flagging for L8 escalation.")
+                        logger.info(
+                            "Layer 7: Emergence pattern detected, flagging for L8 escalation."
+                        )
                         # Could set a flag here for L8 escalation
                 except Exception as exc:
                     raise RuntimeError(
@@ -161,12 +183,12 @@ class AGIPlannerService:
 
             # 3. Finalize Plan
             convergence_score = self._calculate_convergence(conflicts)
-            
+
             return AGIPlan(
                 root_goal=root_goal,
                 conflicts=conflicts,
                 convergence_score=convergence_score,
-                iterations=1 # Simplified for MVP
+                iterations=1,  # Simplified for MVP
             )
 
         except Exception as e:
@@ -176,10 +198,12 @@ class AGIPlannerService:
     def _create_failed_plan(self, initial_content: str, reason: str) -> AGIPlan:
         """Returns a structural plan object indicating failure."""
         return AGIPlan(
-            root_goal=AGIGoal(id="failed", content=initial_content, depth=0, status="failed"),
+            root_goal=AGIGoal(
+                id="failed", content=initial_content, depth=0, status="failed"
+            ),
             conflicts=[],
             convergence_score=0.0,
-            iterations=0
+            iterations=0,
         )
 
     def _decompose_goal(self, goal: AGIGoal) -> list[AGIGoal]:
@@ -189,7 +213,7 @@ class AGIPlannerService:
         """
         subgoals = []
         execution_errors = []
-        
+
         # Try KA-002: Tree of Thought
         if self.ka_controller:
             try:
@@ -205,24 +229,24 @@ class AGIPlannerService:
                 if ka002_subgoals:
                     for item in ka002_subgoals:
                         sg_content = (
-                            item.get("label")
-                            if isinstance(item, dict)
-                            else str(item)
+                            item.get("label") if isinstance(item, dict) else str(item)
                         )
                         if not sg_content:
                             raise RuntimeError(
                                 "KA-002 returned a sub-goal without a label"
                             )
-                        subgoals.append(AGIGoal(
-                            id=str(uuid.uuid4()),
-                            content=sg_content,
-                            depth=goal.depth + 1,
-                            parent_id=goal.id
-                        ))
+                        subgoals.append(
+                            AGIGoal(
+                                id=str(uuid.uuid4()),
+                                content=sg_content,
+                                depth=goal.depth + 1,
+                                parent_id=goal.id,
+                            )
+                        )
                     return subgoals
             except Exception as exc:
                 execution_errors.append(f"KA-002: {exc}")
-        
+
         # Try KA-040: Hypothesis Generation
         if self.ka_controller:
             try:
@@ -246,16 +270,18 @@ class AGIPlannerService:
                             raise RuntimeError(
                                 "KA-040 returned a hypothesis without a statement"
                             )
-                        subgoals.append(AGIGoal(
-                            id=str(uuid.uuid4()),
-                            content=hypothesis,
-                            depth=goal.depth + 1,
-                            parent_id=goal.id
-                        ))
+                        subgoals.append(
+                            AGIGoal(
+                                id=str(uuid.uuid4()),
+                                content=hypothesis,
+                                depth=goal.depth + 1,
+                                parent_id=goal.id,
+                            )
+                        )
                     return subgoals
             except Exception as exc:
                 execution_errors.append(f"KA-040: {exc}")
-        
+
         if self.ka_controller:
             detail = "; ".join(execution_errors) or "no candidate output"
             raise RuntimeError(
@@ -263,18 +289,24 @@ class AGIPlannerService:
             )
         return []
 
-    def _detect_conflicts(self, goal: AGIGoal, beliefs: list[AGIBelief]) -> list[AGIConflict]:
+    def _detect_conflicts(
+        self, goal: AGIGoal, beliefs: list[AGIBelief]
+    ) -> list[AGIConflict]:
         """
         Checks if a goal contradicts any held belief.
         """
         conflicts = []
         normalized_goal = goal.content.lower()
         goal_tokens = self._tokenize(goal.content)
-        explicit_violation = any(term in normalized_goal for term in self._explicit_conflict_terms)
+        explicit_violation = any(
+            term in normalized_goal for term in self._explicit_conflict_terms
+        )
 
         for belief in beliefs:
             # Semantic check with safe fallback for environments without vector integrations.
-            semantic_similarity = self._semantic_similarity(goal.content, belief.content)
+            semantic_similarity = self._semantic_similarity(
+                goal.content, belief.content
+            )
             belief_tokens = self._tokenize(belief.content)
             shared_tokens = goal_tokens.intersection(belief_tokens)
             negates_belief = bool(goal_tokens.intersection(self._negation_terms))
@@ -288,14 +320,16 @@ class AGIPlannerService:
                 severity = min(1.0, 0.5 + (semantic_similarity * 0.4))
                 if explicit_violation:
                     severity = max(0.9, severity)
-                conflicts.append(AGIConflict(
-                    id=str(uuid.uuid4()),
-                    goal_id=goal.id,
-                    belief_id=belief.id,
-                    description=f"Goal '{goal.content}' violates Belief '{belief.content}'",
-                    severity=severity
-                ))
-                
+                conflicts.append(
+                    AGIConflict(
+                        id=str(uuid.uuid4()),
+                        goal_id=goal.id,
+                        belief_id=belief.id,
+                        description=f"Goal '{goal.content}' violates Belief '{belief.content}'",
+                        severity=severity,
+                    )
+                )
+
         return conflicts
 
     def _arbitrate_conflict(self, conflict: AGIConflict):
@@ -303,11 +337,15 @@ class AGIPlannerService:
         Resolves a conflict by modifying the goal or marking as failed.
         """
         llm_resolution = self._llm_arbitration_resolution(conflict)
-        conflict.resolution = llm_resolution or "Goal modified to align with belief constraints."
+        conflict.resolution = (
+            llm_resolution or "Goal modified to align with belief constraints."
+        )
         conflict.resolved = True
 
     def _tokenize(self, text: str) -> set[str]:
-        return {tok for tok in re.findall(r"[a-zA-Z0-9']+", text.lower()) if len(tok) > 1}
+        return {
+            tok for tok in re.findall(r"[a-zA-Z0-9']+", text.lower()) if len(tok) > 1
+        }
 
     def _semantic_similarity(self, text_a: str, text_b: str) -> float:
         """Compute similarity with optional external provider fallback."""
@@ -363,7 +401,7 @@ class AGIPlannerService:
             except Exception as e:
                 logger.debug(f"LLM arbitration skipped ({method_name}): {e}")
         return None
-        
+
     def _calculate_convergence(self, conflicts: list[AGIConflict]) -> float:
         if not conflicts:
             return 1.0

@@ -47,9 +47,7 @@ def _context(canonical_id: str) -> dict[str, Any]:
 def build_fixture(canonical_id: str) -> dict[str, Any]:
     reserved = canonical_id == "KA-033"
     positive_disposition = "denied" if reserved else "selected"
-    positive_reason = (
-        "reserved_disabled" if reserved else "explicit_capability_request"
-    )
+    positive_reason = "reserved_disabled" if reserved else "explicit_capability_request"
     negative_request: dict[str, Any]
     negative_expected: dict[str, Any]
     if reserved:
@@ -65,9 +63,7 @@ def build_fixture(canonical_id: str) -> dict[str, Any]:
         }
     else:
         denied_context = _context(canonical_id)
-        denied_context["policy_decisions"] = {
-            "denied_ka_ids": [canonical_id]
-        }
+        denied_context["policy_decisions"] = {"denied_ka_ids": [canonical_id]}
         negative_request = {
             "mode": "evaluation",
             "requested_ids": [canonical_id],
@@ -107,9 +103,7 @@ def _text(payload: dict[str, Any]) -> str:
 def write_or_check(*, check: bool) -> int:
     manifest = load_manifest()
     expected = {
-        OUTPUT_DIR / f"{_slug(canonical_id)}.json": _text(
-            build_fixture(canonical_id)
-        )
+        OUTPUT_DIR / f"{_slug(canonical_id)}.json": _text(build_fixture(canonical_id))
         for canonical_id in manifest.entries
     }
     stale: list[Path] = []

@@ -12,7 +12,9 @@ def test_gateway_duplicate_orchestration_helpers_are_absent():
 
 
 def test_sdk_overlay_contains_transport_only():
-    source = (ROOT / "sdk/UKG_Python_SDK/ukg_sdk/overlay.py").read_text(encoding="utf-8")
+    source = (ROOT / "sdk/UKG_Python_SDK/ukg_sdk/overlay.py").read_text(
+        encoding="utf-8"
+    )
 
     assert 'client.post("/gateway/chat"' in source
     assert "DMRFOrchestrator" not in source
@@ -38,9 +40,9 @@ def test_legacy_sdk_truth_engine_names_are_transport_only():
 
 
 def test_public_truthcore_process_uses_canonical_gateway_not_private_workflow():
-    source = (
-        ROOT / "backend/truth_engine/truth_core/engine.py"
-    ).read_text(encoding="utf-8")
+    source = (ROOT / "backend/truth_engine/truth_core/engine.py").read_text(
+        encoding="utf-8"
+    )
     process_body = source.split("    async def process(", 1)[1].split(
         "    def _refresh_graph_context", 1
     )[0]
@@ -51,9 +53,9 @@ def test_public_truthcore_process_uses_canonical_gateway_not_private_workflow():
 
 
 def test_governed_truthcore_adapter_uses_selector_not_legacy_preflight():
-    source = (
-        ROOT / "backend/dmrf/truth_integration/core_adapter.py"
-    ).read_text(encoding="utf-8")
+    source = (ROOT / "backend/dmrf/truth_integration/core_adapter.py").read_text(
+        encoding="utf-8"
+    )
 
     assert "plan_algorithms" in source
     assert "execute_algorithm_plan" in source
@@ -62,7 +64,9 @@ def test_governed_truthcore_adapter_uses_selector_not_legacy_preflight():
 
 
 def test_simulation_turns_cannot_recursively_call_gateway():
-    source = (ROOT / "backend/simulation/multi_agent_engine.py").read_text(encoding="utf-8")
+    source = (ROOT / "backend/simulation/multi_agent_engine.py").read_text(
+        encoding="utf-8"
+    )
 
     assert "gateway.process(" not in source
     assert "generate_simulation_turn" in source

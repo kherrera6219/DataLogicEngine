@@ -43,7 +43,9 @@ def detect_provider_model_drift(
 
 
 def provider_matrix_release_ready(matrix: Mapping[str, Any]) -> bool:
-    required = [row for row in matrix.get("combinations", []) if row.get("release_required")]
+    required = [
+        row for row in matrix.get("combinations", []) if row.get("release_required")
+    ]
     return bool(required) and all(
         row.get("automated_status") == "passed"
         and row.get("human_review_status") == "passed"

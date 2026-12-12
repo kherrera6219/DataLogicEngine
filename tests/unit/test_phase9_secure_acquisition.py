@@ -100,7 +100,9 @@ def test_acquisition_does_not_resolve_selected_source_before_link_check(
     )
 
     assert session.source == selected
-    with pytest.raises(ValueError, match="ingestion_source_link_or_reparse_not_allowed"):
+    with pytest.raises(
+        ValueError, match="ingestion_source_link_or_reparse_not_allowed"
+    ):
         session.acquire()
 
 

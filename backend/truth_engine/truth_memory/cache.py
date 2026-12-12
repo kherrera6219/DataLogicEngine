@@ -18,22 +18,20 @@ logger = logging.getLogger(__name__)
 class TruthCache:
     """
     LRU cache with TTL support.
-    
+
     Caches:
     - Personas: persona:{role_key}
     - Sessions: session:{request_id}
     - Citations: citation:{claim_id}
     """
-    
-    DEFAULT_TTL = {
-        'persona': 86400,
-        'session': 3600,
-        'citation': 604800
-    }
-    
+
+    DEFAULT_TTL = {"persona": 86400, "session": 3600, "citation": 604800}
+
     MAX_SIZE = 10000
 
-    def __init__(self, backend: str = 'memory', max_size: Optional[int] = None, redis_client=None):
+    def __init__(
+        self, backend: str = "memory", max_size: Optional[int] = None, redis_client=None
+    ):
         """Initialize cache with backend."""
         self.backend = backend
         self.max_size = max_size or self.MAX_SIZE
@@ -46,7 +44,9 @@ class TruthCache:
             self.redis_client = self._build_redis_client()
         if backend == "redis" and self.redis_client is None:
             self.backend = "memory"
-            logger.warning("Redis TruthCache unavailable; falling back to memory backend")
+            logger.warning(
+                "Redis TruthCache unavailable; falling back to memory backend"
+            )
         logger.info(f"TruthCache initialized with {self.backend} backend")
 
     @staticmethod
@@ -78,30 +78,30 @@ class TruthCache:
                 self._evict(key)
                 self.misses += 1
                 return None
-            
+
             self.cache.move_to_end(key)
             self.hits += 1
             return self.cache[key]
-        
+
         self.misses += 1
         return None
 
     def set(self, key: str, value: Any, ttl: Optional[int] = None) -> bool:
         """Set value in cache with optional TTL."""
         if ttl is None:
-            key_type = key.split(':')[0] if ':' in key else 'session'
+            key_type = key.split(":")[0] if ":" in key else "session"
             ttl = self.DEFAULT_TTL.get(key_type, 3600)
 
         if self._using_redis:
             return self._redis_set(key, value, ttl)
-        
+
         if len(self.cache) >= self.max_size:
             self._evict_oldest()
-        
+
         self.cache[key] = value
         self.cache.move_to_end(key)
         self.ttls[key] = time.time() + ttl
-        
+
         return True
 
     def delete(self, key: str) -> bool:
@@ -162,7 +162,11 @@ class TruthCache:
                 for key in self.redis_client.scan_iter(pattern):
                     deleted += int(self.redis_client.delete(key) or 0)
             except Exception as exc:
-                logger.warning("Redis TruthCache pattern invalidation failed for %s: %s", pattern, exc)
+                logger.warning(
+                    "Redis TruthCache pattern invalidation failed for %s: %s",
+                    pattern,
+                    exc,
+                )
             return deleted
 
         keys_to_delete = [k for k in self.cache.keys() if pattern in k]
@@ -170,12 +174,14 @@ class TruthCache:
             self._evict(key)
         return len(keys_to_delete)
 
-    def get_or_set(self, key: str, factory: Callable[[], Any], ttl: Optional[int] = None) -> Any:
+    def get_or_set(
+        self, key: str, factory: Callable[[], Any], ttl: Optional[int] = None
+    ) -> Any:
         """Get value or compute and cache it."""
         value = self.get(key)
         if value is not None:
             return value
-        
+
         value = factory()
         self.set(key, value, ttl)
         return value
@@ -187,23 +193,23 @@ class TruthCache:
         if self._using_redis:
             size = self._redis_key_count()
             return {
-                'backend': self.backend,
-                'size': size,
-                'max_size': self.max_size,
-                'hits': self.hits,
-                'misses': self.misses,
-                'hit_rate': hit_rate,
-                'utilization': min(size / self.max_size, 1.0),
+                "backend": self.backend,
+                "size": size,
+                "max_size": self.max_size,
+                "hits": self.hits,
+                "misses": self.misses,
+                "hit_rate": hit_rate,
+                "utilization": min(size / self.max_size, 1.0),
             }
-        
+
         return {
-            'backend': self.backend,
-            'size': len(self.cache),
-            'max_size': self.max_size,
-            'hits': self.hits,
-            'misses': self.misses,
-            'hit_rate': hit_rate,
-            'utilization': len(self.cache) / self.max_size
+            "backend": self.backend,
+            "size": len(self.cache),
+            "max_size": self.max_size,
+            "hits": self.hits,
+            "misses": self.misses,
+            "hit_rate": hit_rate,
+            "utilization": len(self.cache) / self.max_size,
         }
 
     def _redis_get(self, key: str) -> Optional[Any]:
@@ -221,10 +227,13 @@ class TruthCache:
 
     def _redis_set(self, key: str, value: Any, ttl: int) -> bool:
         try:
-            self.redis_client.hset(key, mapping={
-                "value": json.dumps(value, sort_keys=True, default=str),
-                "expires_at": str(time.time() + ttl),
-            })
+            self.redis_client.hset(
+                key,
+                mapping={
+                    "value": json.dumps(value, sort_keys=True, default=str),
+                    "expires_at": str(time.time() + ttl),
+                },
+            )
             self.redis_client.expire(key, ttl)
             return True
         except Exception as exc:
@@ -242,7 +251,9 @@ class TruthCache:
 
     def cache_persona(self, role_key: str, persona_data: Dict[str, Any]) -> bool:
         """Cache persona with default persona TTL."""
-        return self.set(f"persona:{role_key}", persona_data, self.DEFAULT_TTL['persona'])
+        return self.set(
+            f"persona:{role_key}", persona_data, self.DEFAULT_TTL["persona"]
+        )
 
     def get_persona(self, role_key: str) -> Optional[Dict[str, Any]]:
         """Get cached persona."""
@@ -250,7 +261,9 @@ class TruthCache:
 
     def cache_session(self, session_id: str, session_data: Dict[str, Any]) -> bool:
         """Cache session with default session TTL."""
-        return self.set(f"session:{session_id}", session_data, self.DEFAULT_TTL['session'])
+        return self.set(
+            f"session:{session_id}", session_data, self.DEFAULT_TTL["session"]
+        )
 
     def get_session(self, session_id: str) -> Optional[Dict[str, Any]]:
         """Get cached session."""
@@ -258,7 +271,9 @@ class TruthCache:
 
     def cache_citation(self, claim_id: str, citation_data: Dict[str, Any]) -> bool:
         """Cache citation with default citation TTL."""
-        return self.set(f"citation:{claim_id}", citation_data, self.DEFAULT_TTL['citation'])
+        return self.set(
+            f"citation:{claim_id}", citation_data, self.DEFAULT_TTL["citation"]
+        )
 
     def get_citation(self, claim_id: str) -> Optional[Dict[str, Any]]:
         """Get cached citation."""

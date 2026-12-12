@@ -11,42 +11,75 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PHASE = ROOT / "reports/production-readiness/2026/phase-00"
 DISCIPLINES = {
-    "product", "architecture", "application_security", "privacy", "data_integrity",
-    "internal_services", "ai_quality", "api_sdk_compatibility",
-    "accessibility_usability", "installer_signing", "documentation", "release", "support",
+    "product",
+    "architecture",
+    "application_security",
+    "privacy",
+    "data_integrity",
+    "internal_services",
+    "ai_quality",
+    "api_sdk_compatibility",
+    "accessibility_usability",
+    "installer_signing",
+    "documentation",
+    "release",
+    "support",
 }
 LEGAL_AREAS = {
-    "product_name_and_branding", "eula_and_terms", "privacy_notice_and_consent",
-    "openai_provider_terms", "google_provider_terms", "podman_and_bundled_services",
-    "open_source_notices", "export_and_commercial_distribution",
-    "microsoft_store_declarations", "code_signing_identity", "distribution_authority",
+    "product_name_and_branding",
+    "eula_and_terms",
+    "privacy_notice_and_consent",
+    "openai_provider_terms",
+    "google_provider_terms",
+    "podman_and_bundled_services",
+    "open_source_notices",
+    "export_and_commercial_distribution",
+    "microsoft_store_declarations",
+    "code_signing_identity",
+    "distribution_authority",
 }
 
 
 def collect_release_ownership(root: Path = ROOT) -> dict:
     phase = root / "reports/production-readiness/2026/phase-00"
-    ownership = json.loads((phase / "responsibility-approval.json").read_text(encoding="utf-8"))
-    legal = json.loads((phase / "legal-distribution-authority.json").read_text(encoding="utf-8"))
-    windows = json.loads((phase / "windows-support-matrix.json").read_text(encoding="utf-8"))
+    ownership = json.loads(
+        (phase / "responsibility-approval.json").read_text(encoding="utf-8")
+    )
+    legal = json.loads(
+        (phase / "legal-distribution-authority.json").read_text(encoding="utf-8")
+    )
+    windows = json.loads(
+        (phase / "windows-support-matrix.json").read_text(encoding="utf-8")
+    )
     errors: list[str] = []
     responsibilities = ownership.get("responsibilities", [])
     found_disciplines = {row.get("discipline") for row in responsibilities}
     for row in responsibilities:
-        if not row.get("responsible") or not row.get("approver") or not row.get("approval_status"):
+        if (
+            not row.get("responsible")
+            or not row.get("approver")
+            or not row.get("approval_status")
+        ):
             errors.append(f"incomplete responsibility: {row.get('discipline')}")
     if DISCIPLINES - found_disciplines:
         errors.append(f"missing disciplines: {sorted(DISCIPLINES - found_disciplines)}")
     register = legal.get("register", [])
     found_areas = {row.get("area") for row in register}
     for row in register:
-        if not row.get("authority") or not row.get("status") or "release_blocking" not in row:
+        if (
+            not row.get("authority")
+            or not row.get("status")
+            or "release_blocking" not in row
+        ):
             errors.append(f"incomplete legal authority: {row.get('area')}")
     if LEGAL_AREAS - found_areas:
         errors.append(f"missing legal areas: {sorted(LEGAL_AREAS - found_areas)}")
     for section in ("supported", "unsupported", "qualification_required"):
         if not windows.get(section):
             errors.append(f"Windows matrix missing {section}")
-    blocked_approvals = sum(row.get("approval_status") == "release-blocked" for row in responsibilities)
+    blocked_approvals = sum(
+        row.get("approval_status") == "release-blocked" for row in responsibilities
+    )
     blocked_legal = sum(bool(row.get("release_blocking")) for row in register)
     return {
         "schema_version": "dle.release-ownership-evidence.v1",
@@ -66,7 +99,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--report",
         type=Path,
-        default=Path("reports/production-readiness/2026/phase-14/distribution-authority.json"),
+        default=Path(
+            "reports/production-readiness/2026/phase-14/distribution-authority.json"
+        ),
     )
     parser.add_argument("--require-release-ready", action="store_true")
     args = parser.parse_args(argv)

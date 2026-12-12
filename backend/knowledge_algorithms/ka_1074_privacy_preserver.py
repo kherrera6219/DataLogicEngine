@@ -80,9 +80,7 @@ class KA1074PrivacyPreserver(KnowledgeAlgorithm):
             if strategy == "drop":
                 dropped.append(field.field_id)
             elif strategy == "redact":
-                protected[field.field_id] = (
-                    f"[REDACTED:{field.classification.upper()}]"
-                )
+                protected[field.field_id] = f"[REDACTED:{field.classification.upper()}]"
             else:
                 protected[field.field_id] = field.value
             applied.append(

@@ -4,6 +4,7 @@ Simplified implementation of the TruthGate component.
 The real TruthGate performs security, policy checks, dynamic tier selection and
 PII redaction.  This skeleton focuses on basic request construction and tier logic.
 """
+
 from __future__ import annotations
 
 from typing import Any, Dict
@@ -24,7 +25,7 @@ class TruthGate:
         self.pii_patterns = [
             # Very naive PII patterns (emails and credit card like numbers)
             (r"[\w\.-]+@[\w\.-]+", "[REDACTED_EMAIL]"),
-            (r"\b\d{4}[- ]?\d{4}[- ]?\d{4}[- ]?\d{4}\b", "[REDACTED_CARD]")
+            (r"\b\d{4}[- ]?\d{4}[- ]?\d{4}[- ]?\d{4}\b", "[REDACTED_CARD]"),
         ]
 
     def _redact_pii(self, text: str) -> str:
@@ -73,9 +74,4 @@ class TruthGate:
         request = self.create_request(query, context)
         tier = self.select_tier(request)
         # Skeleton implementation never vetos
-        return {
-            "veto": False,
-            "tier": tier,
-            "request": request,
-            "confidence": 1.0
-        }
+        return {"veto": False, "tier": tier, "request": request, "confidence": 1.0}

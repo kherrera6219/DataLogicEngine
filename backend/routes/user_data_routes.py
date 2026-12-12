@@ -16,17 +16,20 @@ import logging
 
 from extensions import db, limiter
 from models import SimulationSession
-from backend.auth.api_decorators import api_session_login_required, get_authenticated_principal
+from backend.auth.api_decorators import (
+    api_session_login_required,
+    get_authenticated_principal,
+)
 from backend.config.settings import settings
 from backend.storage.retention import DeletionSubject, RetentionDeleteError
 from backend.utils.responses import success_response, error_response, internal_error
 from backend.utils.validation import validate_json_body
 
 logger = logging.getLogger(__name__)
-user_data_bp = Blueprint('user_data', __name__, url_prefix='/api/v1/user/data')
+user_data_bp = Blueprint("user_data", __name__, url_prefix="/api/v1/user/data")
 
 
-@user_data_bp.route('/export', methods=['GET'])
+@user_data_bp.route("/export", methods=["GET"])
 @api_session_login_required
 @limiter.limit("5 per hour")  # Rate limit exports to prevent abuse
 def export_user_data() -> Union[Response, Tuple[Response, int]]:
@@ -49,7 +52,7 @@ def export_user_data() -> Union[Response, Tuple[Response, int]]:
             db.session.query(
                 SimulationSession.session_id,
                 SimulationSession.results,
-                SimulationSession.status
+                SimulationSession.status,
             )
             .filter(SimulationSession.user_id == user_id)
             .all()
@@ -64,12 +67,12 @@ def export_user_data() -> Union[Response, Tuple[Response, int]]:
                 {
                     "session_id": sim.session_id,
                     "status": sim.status,
-                    "results": sim.results
+                    "results": sim.results,
                 }
                 for sim in simulation_results
             ],
             "simulation_count": len(simulation_results),
-            "notice": "This export contains your local DataLogicEngine profile and results."
+            "notice": "This export contains your local DataLogicEngine profile and results.",
         }
 
         json_data = json.dumps(data, indent=2, default=str)
@@ -77,6 +80,7 @@ def export_user_data() -> Union[Response, Tuple[Response, int]]:
         # Log the export for audit
         try:
             from extensions import audit_logger
+
             audit_logger.log_audit_event(
                 event_type="DATA_EXPORT",
                 user_id=user_id,
@@ -84,18 +88,18 @@ def export_user_data() -> Union[Response, Tuple[Response, int]]:
                 status="success",
                 details={
                     "username": auth_user.username,
-                    "simulation_count": len(simulation_results)
-                }
+                    "simulation_count": len(simulation_results),
+                },
             )
         except Exception as e:
             logger.warning(f"Failed to log data export audit event: {e}")
 
         return Response(
             json_data,
-            mimetype='application/json',
+            mimetype="application/json",
             headers={
-                'Content-Disposition': f'attachment;filename=ukg_data_export_{auth_user.username}.json'
-            }
+                "Content-Disposition": f"attachment;filename=ukg_data_export_{auth_user.username}.json"
+            },
         )
 
     except SQLAlchemyError as e:
@@ -107,10 +111,10 @@ def export_user_data() -> Union[Response, Tuple[Response, int]]:
         return internal_error("Failed to serialize data export")
 
 
-@user_data_bp.route('/delete', methods=['POST'])
+@user_data_bp.route("/delete", methods=["POST"])
 @api_session_login_required
 @limiter.limit("1 per hour")  # Very strict - profile deletion is critical
-@validate_json_body(['confirm'])
+@validate_json_body(["confirm"])
 def delete_user_profile() -> Tuple[Response, int]:
     """
     Delete the current user's profile and all associated local data.
@@ -131,10 +135,10 @@ def delete_user_profile() -> Tuple[Response, int]:
         data = request.json
 
         # Confirmation gating (Security Shield)
-        if data.get('confirm') != 'DELETE':
+        if data.get("confirm") != "DELETE":
             return error_response(
                 "Confirmation required. Please provide 'confirm': 'DELETE' in request.",
-                400
+                400,
             )
 
         # Single-mode / OS-level auth: there is one owner and no ownership transfer,
@@ -143,9 +147,12 @@ def delete_user_profile() -> Tuple[Response, int]:
         # with roles (auth-deprecation Phase E).
 
         # Audit destructive action BEFORE deletion
-        sid = getattr(auth_user, 'windows_sid', getattr(auth_user, 'sid', 'LOCAL_FALLBACK'))
+        sid = getattr(
+            auth_user, "windows_sid", getattr(auth_user, "sid", "LOCAL_FALLBACK")
+        )
         try:
             from extensions import audit_logger
+
             audit_logger.log_audit_event(
                 event_type="DATA_DELETION",
                 user_id=user_id,
@@ -154,8 +161,8 @@ def delete_user_profile() -> Tuple[Response, int]:
                 details={
                     "username": username,
                     "windows_sid": sid,
-                    "scope": "FULL_PROFILE_AND_SIMULATIONS"
-                }
+                    "scope": "FULL_PROFILE_AND_SIMULATIONS",
+                },
             )
         except Exception as e:
             logger.warning(f"Failed to log deletion audit event: {e}")
@@ -183,6 +190,7 @@ def delete_user_profile() -> Tuple[Response, int]:
         # Final audit entry
         try:
             from extensions import audit_logger
+
             audit_logger.log_audit_event(
                 event_type="DATA_DELETION",
                 user_id=None,  # User no longer exists
@@ -192,7 +200,7 @@ def delete_user_profile() -> Tuple[Response, int]:
                     "deletion_id": str(tombstone.deletion_id),
                     "subject_digest": tombstone.subject_digest,
                     "policy_version": tombstone.policy_version,
-                }
+                },
             )
         except Exception as e:
             logger.warning(f"Failed to log deletion completion audit: {e}")
@@ -204,7 +212,7 @@ def delete_user_profile() -> Tuple[Response, int]:
                 "store_status": tombstone.store_status,
                 "postgresql_rows_deleted": postgres_deleted,
             },
-            "Your profile and associated data have been permanently deleted."
+            "Your profile and associated data have been permanently deleted.",
         )
 
     except RetentionDeleteError as e:
@@ -216,10 +224,12 @@ def delete_user_profile() -> Tuple[Response, int]:
     except SQLAlchemyError as e:
         db.session.rollback()
         logger.error(f"Database error during profile deletion: {e}", exc_info=True)
-        return internal_error("Deletion failed due to database error. Please try again.")
+        return internal_error(
+            "Deletion failed due to database error. Please try again."
+        )
 
 
-@user_data_bp.route('/summary', methods=['GET'])
+@user_data_bp.route("/summary", methods=["GET"])
 @api_session_login_required
 @limiter.limit(settings.API_RATE_LIMIT)
 def get_user_data_summary() -> Tuple[Response, int]:
@@ -244,25 +254,39 @@ def get_user_data_summary() -> Tuple[Response, int]:
 
         # Get status breakdown
         status_counts = (
-            db.session.query(SimulationSession.status, db.func.count(SimulationSession.id))
+            db.session.query(
+                SimulationSession.status, db.func.count(SimulationSession.id)
+            )
             .filter(SimulationSession.user_id == user_id)
             .group_by(SimulationSession.status)
             .all()
         )
 
-        return success_response({
-            "user_id": user_id,
-            "username": auth_user.username,
-            "account_created": auth_user.created_at.isoformat() if auth_user.created_at else None,
-            "data_summary": {
-                "total_simulations": simulation_count,
-                "simulations_by_status": dict(status_counts)
-            },
-            "available_actions": [
-                {"action": "export", "endpoint": "/api/v1/user/data/export", "method": "GET"},
-                {"action": "delete", "endpoint": "/api/v1/user/data/delete", "method": "POST"}
-            ]
-        })
+        return success_response(
+            {
+                "user_id": user_id,
+                "username": auth_user.username,
+                "account_created": auth_user.created_at.isoformat()
+                if auth_user.created_at
+                else None,
+                "data_summary": {
+                    "total_simulations": simulation_count,
+                    "simulations_by_status": dict(status_counts),
+                },
+                "available_actions": [
+                    {
+                        "action": "export",
+                        "endpoint": "/api/v1/user/data/export",
+                        "method": "GET",
+                    },
+                    {
+                        "action": "delete",
+                        "endpoint": "/api/v1/user/data/delete",
+                        "method": "POST",
+                    },
+                ],
+            }
+        )
 
     except SQLAlchemyError as e:
         logger.error(f"Database error getting data summary: {e}", exc_info=True)

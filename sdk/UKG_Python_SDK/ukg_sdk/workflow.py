@@ -57,20 +57,30 @@ class WorkflowRunner:
         if isinstance(tier_system, dict):
             tier_policies = tier_system.get("tiers") or {}
             if isinstance(tier_policies, dict):
-                return tier_policies.get(tier.value) or tier_policies.get(tier_name) or {}
+                return (
+                    tier_policies.get(tier.value) or tier_policies.get(tier_name) or {}
+                )
             if isinstance(tier_policies, list):
                 for policy in tier_policies:
                     if not isinstance(policy, dict):
                         continue
-                    candidate = str(policy.get("tier") or policy.get("name") or "").lower()
+                    candidate = str(
+                        policy.get("tier") or policy.get("name") or ""
+                    ).lower()
                     if candidate == tier_name:
                         return policy
 
         return {}
 
-    def choose_tier(self, *, complexity_score: float, stakes: str = "normal") -> ComplexityTier:
+    def choose_tier(
+        self, *, complexity_score: float, stakes: str = "normal"
+    ) -> ComplexityTier:
         if stakes in {"high", "critical"}:
-            return ComplexityTier.extreme if complexity_score >= 0.65 else ComplexityTier.hard
+            return (
+                ComplexityTier.extreme
+                if complexity_score >= 0.65
+                else ComplexityTier.hard
+            )
         if complexity_score < 0.15:
             return ComplexityTier.trivial
         if complexity_score < 0.35:
@@ -109,5 +119,9 @@ class WorkflowRunner:
             entropy=None,
             evidence=evidence,
             audit_events=[],
-            artifacts={"truth_engine": (self.truth_engine.summarize() if self.truth_engine else None)},
+            artifacts={
+                "truth_engine": (
+                    self.truth_engine.summarize() if self.truth_engine else None
+                )
+            },
         )

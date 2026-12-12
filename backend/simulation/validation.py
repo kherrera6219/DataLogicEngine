@@ -17,9 +17,7 @@ def validate_simulation_result(
 
     events = [item for item in result.get("events") or [] if isinstance(item, dict)]
     observed_agents = {
-        str(item.get("agent"))
-        for item in events
-        if str(item.get("action")) == "ARGUE"
+        str(item.get("agent")) for item in events if str(item.get("action")) == "ARGUE"
     }
     required_agents = set(scenario.plan.participants)
     usage = result.get("budget") or {}
@@ -39,7 +37,9 @@ def validate_simulation_result(
         },
         {
             "id": "nonempty_synthesis",
-            "status": "passed" if str(result.get("final_conclusion") or "").strip() else "failed",
+            "status": "passed"
+            if str(result.get("final_conclusion") or "").strip()
+            else "failed",
         },
     ]
     requested = set(scenario.input_corpus)
@@ -57,9 +57,7 @@ def validate_simulation_result(
             "required": len(requested),
         }
     )
-    structural_passed = all(
-        item["status"] == "passed" for item in validators[:3]
-    )
+    structural_passed = all(item["status"] == "passed" for item in validators[:3])
     if scenario.execution_mode == "fixed_seed_local":
         return {
             "status": "qualification_only",

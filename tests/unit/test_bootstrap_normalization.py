@@ -27,5 +27,7 @@ def test_production_startup_rejects_auto_create_schema(monkeypatch):
     monkeypatch.setenv("CORS_ORIGINS", "https://example.com")
 
     app_module = importlib.import_module("app")
-    with pytest.raises(RuntimeError, match="AUTO_CREATE_SCHEMA=true is not allowed in production"):
+    with pytest.raises(
+        RuntimeError, match="AUTO_CREATE_SCHEMA=true is not allowed in production"
+    ):
         app_module.create_app()

@@ -25,21 +25,11 @@ MIGRATED_CALLERS = {
     "truthcore": "backend/truth_engine/truth_core/engine.py",
     "layer6": "backend/truth_engine/truth_gate/quant.py",
     "layer7": "backend/truth_engine/truth_core/agi_planner.py",
-    "layer8": (
-        "backend/truth_engine/truth_gate/"
-        "trust_validation_gateway.py"
-    ),
-    "layer9": (
-        "backend/truth_engine/truth_core/"
-        "meta_reasoning_controller.py"
-    ),
-    "layer10": (
-        "backend/truth_engine/truth_core/emergence_controller.py"
-    ),
+    "layer8": ("backend/truth_engine/truth_gate/trust_validation_gateway.py"),
+    "layer9": ("backend/truth_engine/truth_core/meta_reasoning_controller.py"),
+    "layer10": ("backend/truth_engine/truth_core/emergence_controller.py"),
     "personas": "backend/truth_engine/truth_core/personas.py",
-    "refinement": (
-        "backend/truth_engine/truth_core/refinement_orchestrator.py"
-    ),
+    "refinement": ("backend/truth_engine/truth_core/refinement_orchestrator.py"),
     "core_engine_adapter": "core/engine/ka_engine.py",
     "core_loader_adapter": "core/knowledge_algorithm/ka_loader.py",
     "query_persona": "core/simulation/query_persona_engine.py",
@@ -100,8 +90,7 @@ def verify() -> dict[str, Any]:
 
     if legacy_calls:
         errors.append(
-            "legacy production KA result calls remain: "
-            + ", ".join(legacy_calls)
+            "legacy production KA result calls remain: " + ", ".join(legacy_calls)
         )
 
     caller_status: dict[str, dict[str, Any]] = {}
@@ -116,9 +105,7 @@ def verify() -> dict[str, Any]:
             }
             continue
         source = path.read_text(encoding="utf-8")
-        typed_boundary_present = any(
-            marker in source for marker in typed_markers
-        )
+        typed_boundary_present = any(marker in source for marker in typed_markers)
         if not typed_boundary_present:
             errors.append(f"{relative}: typed boundary missing")
         caller_status[subsystem] = {
@@ -127,9 +114,8 @@ def verify() -> dict[str, Any]:
         }
     for subsystem, (relative, marker) in EXTERNAL_TYPED_SURFACES.items():
         path = ROOT / relative
-        typed_boundary_present = (
-            path.is_file()
-            and marker in path.read_text(encoding="utf-8")
+        typed_boundary_present = path.is_file() and marker in path.read_text(
+            encoding="utf-8"
         )
         if not typed_boundary_present:
             errors.append(f"{relative}: canonical SDK result marker missing")

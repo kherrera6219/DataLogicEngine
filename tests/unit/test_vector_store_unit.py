@@ -58,7 +58,11 @@ class FakePineconeIndex:
     def query(self, **kwargs):
         return {
             "matches": [
-                {"id": "docs_id1", "score": 0.88, "metadata": {"text": "doc1", "collection": "docs", "tag": "x"}}
+                {
+                    "id": "docs_id1",
+                    "score": 0.88,
+                    "metadata": {"text": "doc1", "collection": "docs", "tag": "x"},
+                }
             ]
         }
 
@@ -140,7 +144,9 @@ def test_chat_session_index_deletion_verifies_no_remainder(monkeypatch, tmp_path
     collection = Collection()
     backend = ChromaDBBackend(persist_directory=str(tmp_path))
     backend._client = object()
-    monkeypatch.setattr(vector_store_module, "safe_get_collection", lambda *_a, **_k: collection)
+    monkeypatch.setattr(
+        vector_store_module, "safe_get_collection", lambda *_a, **_k: collection
+    )
     backend.delete_chat_session("session-1")
     assert collection.remaining == []
 
@@ -155,7 +161,9 @@ def test_chat_session_index_deletion_fails_if_records_remain(monkeypatch, tmp_pa
 
     backend = ChromaDBBackend(persist_directory=str(tmp_path))
     backend._client = object()
-    monkeypatch.setattr(vector_store_module, "safe_get_collection", lambda *_a, **_k: Collection())
+    monkeypatch.setattr(
+        vector_store_module, "safe_get_collection", lambda *_a, **_k: Collection()
+    )
     with pytest.raises(RuntimeError, match="chat_index_deletion_unverified"):
         backend.delete_chat_session("session-1")
 
@@ -224,7 +232,11 @@ def test_vector_store_backend_selection(monkeypatch):
         )
     )
 
-    monkeypatch.setattr(connection_manager_module, "get_connection_manager", lambda: SimpleNamespace(config=stale_external_config))
+    monkeypatch.setattr(
+        connection_manager_module,
+        "get_connection_manager",
+        lambda: SimpleNamespace(config=stale_external_config),
+    )
     store = VectorStore()
     assert isinstance(store._backend, ChromaDBBackend)
 

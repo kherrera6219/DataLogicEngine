@@ -44,6 +44,7 @@ TWELVE_STEP_WORKFLOW: List[Tuple[int, str]] = [
     (12, "Memory Patching & Offload"),
 ]
 
+
 def get_step_name(step_number: int) -> str:
     """Return the descriptive name for a given refinement step."""
     for num, name in TWELVE_STEP_WORKFLOW:

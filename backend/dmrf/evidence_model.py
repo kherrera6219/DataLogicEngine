@@ -33,7 +33,11 @@ class EvidenceModel:
 
     @staticmethod
     def _age_days(evidence: dict[str, Any]) -> float:
-        value = evidence.get("observed_at") or evidence.get("timestamp") or evidence.get("created_at")
+        value = (
+            evidence.get("observed_at")
+            or evidence.get("timestamp")
+            or evidence.get("created_at")
+        )
         if isinstance(value, datetime):
             observed = value if value.tzinfo else value.replace(tzinfo=UTC)
         elif isinstance(value, str) and value:
@@ -42,4 +46,3 @@ class EvidenceModel:
         else:
             return 0.0
         return max((datetime.now(UTC) - observed).total_seconds() / 86400, 0.0)
-

@@ -6,7 +6,9 @@ from scripts import dev_doctor
 def test_check_git_hooks_reports_configured_repo_path(tmp_path, monkeypatch):
     (tmp_path / ".githooks").mkdir()
 
-    monkeypatch.setattr(dev_doctor.shutil, "which", lambda name: "C:/Program Files/Git/bin/git.exe")
+    monkeypatch.setattr(
+        dev_doctor.shutil, "which", lambda name: "C:/Program Files/Git/bin/git.exe"
+    )
     monkeypatch.setattr(
         dev_doctor.subprocess,
         "run",
@@ -29,7 +31,9 @@ def test_check_git_hooks_reports_configured_repo_path(tmp_path, monkeypatch):
 def test_check_git_hooks_recommends_bootstrap_when_unset(tmp_path, monkeypatch):
     (tmp_path / ".githooks").mkdir()
 
-    monkeypatch.setattr(dev_doctor.shutil, "which", lambda name: "C:/Program Files/Git/bin/git.exe")
+    monkeypatch.setattr(
+        dev_doctor.shutil, "which", lambda name: "C:/Program Files/Git/bin/git.exe"
+    )
     monkeypatch.setattr(
         dev_doctor.subprocess,
         "run",
@@ -53,7 +57,9 @@ def test_main_allows_action_items_without_strict_mode(tmp_path, monkeypatch):
     monkeypatch.setattr(
         dev_doctor,
         "_collect_runtime_findings",
-        lambda **kwargs: [dev_doctor.Finding("runtime", "ACTION", "Set a provider key.")],
+        lambda **kwargs: [
+            dev_doctor.Finding("runtime", "ACTION", "Set a provider key.")
+        ],
     )
     monkeypatch.setattr(
         dev_doctor,
@@ -68,7 +74,9 @@ def test_main_allows_action_items_without_strict_mode(tmp_path, monkeypatch):
     monkeypatch.setattr(
         dev_doctor,
         "_check_git_hooks",
-        lambda root=dev_doctor.ROOT: [dev_doctor.Finding("git", "OK", "Hooks configured.")],
+        lambda root=dev_doctor.ROOT: [
+            dev_doctor.Finding("git", "OK", "Hooks configured.")
+        ],
     )
 
     report_path = tmp_path / "dev_doctor.json"
@@ -82,7 +90,9 @@ def test_main_fails_on_action_items_in_strict_mode(tmp_path, monkeypatch):
     monkeypatch.setattr(
         dev_doctor,
         "_collect_runtime_findings",
-        lambda **kwargs: [dev_doctor.Finding("runtime", "ACTION", "Set a provider key.")],
+        lambda **kwargs: [
+            dev_doctor.Finding("runtime", "ACTION", "Set a provider key.")
+        ],
     )
     monkeypatch.setattr(
         dev_doctor,
@@ -97,7 +107,9 @@ def test_main_fails_on_action_items_in_strict_mode(tmp_path, monkeypatch):
     monkeypatch.setattr(
         dev_doctor,
         "_check_git_hooks",
-        lambda root=dev_doctor.ROOT: [dev_doctor.Finding("git", "OK", "Hooks configured.")],
+        lambda root=dev_doctor.ROOT: [
+            dev_doctor.Finding("git", "OK", "Hooks configured.")
+        ],
     )
 
     report_path = tmp_path / "dev_doctor_strict.json"

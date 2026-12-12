@@ -144,7 +144,9 @@ class KA1071KnowledgeProvenanceTracker(KnowledgeAlgorithm):
             "ungrounded_claim_node_ids": ungrounded_claims,
             "dependency_source_matched": dependency_matches,
             "dependency_consumed": "KA-018" if source_measurement else None,
-            "hashed_node_count": sum(bool(node.content_sha256) for node in input_data.nodes),
+            "hashed_node_count": sum(
+                bool(node.content_sha256) for node in input_data.nodes
+            ),
             "provenance_persisted": False,
             "deterministic": True,
             "limitations": (

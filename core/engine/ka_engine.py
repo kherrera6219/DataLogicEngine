@@ -116,9 +116,7 @@ class KAEngine:
             ka_id,
             params,
             session_id=session_id,
-            production_workflow=bool(
-                (params or {}).get("_production_workflow", False)
-            ),
+            production_workflow=bool((params or {}).get("_production_workflow", False)),
         )
         return self._legacy_execution_record(result, params, session_id)
 
@@ -133,8 +131,7 @@ class KAEngine:
         """Execute through the canonical typed boundary for internal callers."""
         payload = dict(params or {})
         production_workflow = bool(
-            production_workflow
-            or payload.pop("_production_workflow", False)
+            production_workflow or payload.pop("_production_workflow", False)
         )
         return self.controller.execute(
             KAExecutionRequest(
@@ -182,9 +179,7 @@ class KAEngine:
         self.execution_history.append(record)
         self.stats["total_executions"] += 1
         self.stats[
-            "successful_executions"
-            if result.success
-            else "failed_executions"
+            "successful_executions" if result.success else "failed_executions"
         ] += 1
         return record
 
@@ -211,9 +206,7 @@ class KAEngine:
             ka_id = step.get("ka_id")
             if not ka_id:
                 result["overall_status"] = "failed"
-                result["error"] = (
-                    f"Pipeline step {index + 1} missing required 'ka_id'"
-                )
+                result["error"] = f"Pipeline step {index + 1} missing required 'ka_id'"
                 break
             execution_result = self.execute_typed(
                 ka_id,
@@ -226,23 +219,19 @@ class KAEngine:
                 session_id,
             )
             result["steps"].append(execution)
-            if (
-                execution["status"] == "failed"
-                and not step.get("continue_on_failure", False)
+            if execution["status"] == "failed" and not step.get(
+                "continue_on_failure", False
             ):
                 result["overall_status"] = "failed"
                 result["error"] = (
-                    f"Pipeline failed at step {index + 1}: "
-                    f"{execution.get('error')}"
+                    f"Pipeline failed at step {index + 1}: {execution.get('error')}"
                 )
                 break
         if result["overall_status"] != "failed":
             result["overall_status"] = "completed"
         completed_at = datetime.now(UTC)
         result["end_time"] = completed_at.isoformat()
-        result["duration_ms"] = (
-            completed_at - started_at
-        ).total_seconds() * 1000
+        result["duration_ms"] = (completed_at - started_at).total_seconds() * 1000
         return result
 
     def get_execution_history(
@@ -257,26 +246,18 @@ class KAEngine:
             normalized = normalize_ka_id(ka_id)
             rows = [row for row in rows if row.get("ka_id") == normalized]
         if session_id:
-            rows = [
-                row for row in rows if row.get("session_id") == session_id
-            ]
+            rows = [row for row in rows if row.get("session_id") == session_id]
         return [dict(row) for row in rows[offset : offset + limit]]
 
     def clear_execution_history(self) -> bool:
         self.execution_history = []
         return True
 
-    def get_algorithm_stats(
-        self, ka_id: str | None = None
-    ) -> dict[str, Any]:
+    def get_algorithm_stats(self, ka_id: str | None = None) -> dict[str, Any]:
         if not ka_id:
             return dict(self.stats)
         normalized = normalize_ka_id(ka_id)
-        rows = [
-            row
-            for row in self.execution_history
-            if row.get("ka_id") == normalized
-        ]
+        rows = [row for row in self.execution_history if row.get("ka_id") == normalized]
         successful = sum(row.get("status") == "completed" for row in rows)
         failed = sum(row.get("status") == "failed" for row in rows)
         durations = [float(row.get("duration_ms") or 0) for row in rows]
@@ -285,10 +266,6 @@ class KAEngine:
             "total_executions": len(rows),
             "successful_executions": successful,
             "failed_executions": failed,
-            "success_rate": (
-                (successful / len(rows)) * 100 if rows else 0
-            ),
-            "avg_duration_ms": (
-                sum(durations) / len(durations) if durations else 0
-            ),
+            "success_rate": ((successful / len(rows)) * 100 if rows else 0),
+            "avg_duration_ms": (sum(durations) / len(durations) if durations else 0),
         }

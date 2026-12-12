@@ -80,7 +80,9 @@ _OWNER_OPERATION = {
 
 def _assert_owner_path(canonical_id: str) -> dict:
     owner, operation = _OWNER_OPERATION[canonical_id]
-    execution = KnowledgeLifecycleCoordinator(workflow_phase="cp19k").execute_operation_sync(
+    execution = KnowledgeLifecycleCoordinator(
+        workflow_phase="cp19k"
+    ).execute_operation_sync(
         owner=owner,
         operation=operation,
         requested_ids=[canonical_id],

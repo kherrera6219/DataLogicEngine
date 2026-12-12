@@ -92,7 +92,9 @@ class TruthEngine:
         )
         data = _raw_value if isinstance(_raw_value := body.get("data"), dict) else body
         status = str(data.get("status") or "unavailable")
-        failure = _raw_value if isinstance(_raw_value := data.get("failure"), dict) else None
+        failure = (
+            _raw_value if isinstance(_raw_value := data.get("failure"), dict) else None
+        )
         return TruthResult(
             ok=status == "completed" and failure is None,
             verdict=status,

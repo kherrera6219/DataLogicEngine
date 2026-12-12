@@ -36,7 +36,9 @@ def verify_hmac_sha256(payload: Any, secret: str, signature: Optional[str]) -> b
     return hmac.compare_digest(expected, str(signature).strip().lower())
 
 
-def resolve_hmac_secret(primary_env: str, fallback_envs: Iterable[str] = ()) -> Optional[str]:
+def resolve_hmac_secret(
+    primary_env: str, fallback_envs: Iterable[str] = ()
+) -> Optional[str]:
     """
     Resolve an HMAC secret from environment variables.
 
@@ -48,4 +50,3 @@ def resolve_hmac_secret(primary_env: str, fallback_envs: Iterable[str] = ()) -> 
         if value and value.strip():
             return value.strip()
     return None
-

@@ -276,7 +276,9 @@ def persist_governed_trace(
             stage_by_name[name] = stage_id
             stage_record = db.session.get(TraceStage, stage_id)
             if stage_record is None:
-                stage_record = TraceStage(stage_id=stage_id, run_id=run.run_id, name=name)
+                stage_record = TraceStage(
+                    stage_id=stage_id, run_id=run.run_id, name=name
+                )
                 db.session.add(stage_record)
             started = gateway._parse_trace_datetime(item.get("start_time"))
             completed = gateway._parse_trace_datetime(item.get("end_time"))
@@ -331,7 +333,9 @@ def persist_governed_trace(
             evidence_id_map[external_evidence_id or source_id] = evidence_id
             evidence_record = db.session.get(TraceEvidence, evidence_id)
             if evidence_record is None:
-                evidence_record = TraceEvidence(evidence_id=evidence_id, run_id=run.run_id)
+                evidence_record = TraceEvidence(
+                    evidence_id=evidence_id, run_id=run.run_id
+                )
                 db.session.add(evidence_record)
             item_metadata = _mapping(item.get("metadata"))
             source = _mapping(item.get("source"))
@@ -352,7 +356,9 @@ def persist_governed_trace(
                 item.get("retrieved_at")
             )
             evidence_record.permissions = _mapping(source.get("permissions"))
-            evidence_record.transformation_chain = _objects(source.get("transformation_chain"))
+            evidence_record.transformation_chain = _objects(
+                source.get("transformation_chain")
+            )
             evidence_record.embedding_revision = source.get("embedding_revision")
             evidence_record.locator = _mapping(item.get("locator"))
             evidence_record.snippet = str(item.get("text") or "")
@@ -364,7 +370,9 @@ def persist_governed_trace(
             )
             evidence_record.relevance_score = _float_or_none(item.get("score"))
             evidence_record.quality_score = _float_or_none(item.get("quality_score"))
-            evidence_record.freshness_score = _float_or_none(item.get("freshness_score"))
+            evidence_record.freshness_score = _float_or_none(
+                item.get("freshness_score")
+            )
             evidence_record.provenance_completeness = _float_or_none(
                 item.get("provenance_completeness")
             )
@@ -372,7 +380,9 @@ def persist_governed_trace(
                 external_evidence_id or source_id, []
             )
             evidence_record.used_by_personas = []
-            evidence_record.used_by_stages = [str(retrieval_stage)] if retrieval_stage else []
+            evidence_record.used_by_stages = (
+                [str(retrieval_stage)] if retrieval_stage else []
+            )
             evidence_hashes.append(evidence_record.content_hash or "")
         run.evidence_pack_hash = (
             hashlib.sha256(
@@ -467,7 +477,9 @@ def persist_governed_trace(
             active_citations.add(citation_id)
             citation_record = db.session.get(TraceCitation, citation_id)
             if citation_record is None:
-                citation_record = TraceCitation(citation_id=citation_id, run_id=run.run_id)
+                citation_record = TraceCitation(
+                    citation_id=citation_id, run_id=run.run_id
+                )
                 db.session.add(citation_record)
             citation_record.run_id = run.run_id
             citation_record.claim_id = claim_id_map.get(str(item.get("claim_id") or ""))
@@ -485,11 +497,17 @@ def persist_governed_trace(
             active_validators.add(validator_id)
             validator_record = db.session.get(TraceValidator, validator_id)
             if validator_record is None:
-                validator_record = TraceValidator(validator_id=validator_id, run_id=run.run_id)
+                validator_record = TraceValidator(
+                    validator_id=validator_id, run_id=run.run_id
+                )
                 db.session.add(validator_record)
             validator_record.run_id = run.run_id
-            validator_record.claim_id = claim_id_map.get(str(item.get("claim_id") or ""))
-            validator_record.validator_type = str(item.get("validator_type") or "unknown")
+            validator_record.claim_id = claim_id_map.get(
+                str(item.get("claim_id") or "")
+            )
+            validator_record.validator_type = str(
+                item.get("validator_type") or "unknown"
+            )
             validator_record.version = str(item.get("version") or "unknown")
             validator_record.status = str(item.get("status") or "not_measured")
             validator_record.inputs = _mapping(item.get("inputs"))
@@ -570,11 +588,15 @@ def persist_governed_trace(
                 or item.get("name")
                 or f"Axis {axis_number} Persona"
             )
-            persona_record.status = "completed" if validation.get("valid", True) else "failed"
-            persona_record.evidence_ids = list(contribution.get("evidence_ids") or []) or [
-                str(value.get("source_id")) for value in evidence
-            ]
-            persona_record.context_scope = str(profile_metadata.get("coordinate_path") or "")
+            persona_record.status = (
+                "completed" if validation.get("valid", True) else "failed"
+            )
+            persona_record.evidence_ids = list(
+                contribution.get("evidence_ids") or []
+            ) or [str(value.get("source_id")) for value in evidence]
+            persona_record.context_scope = str(
+                profile_metadata.get("coordinate_path") or ""
+            )
             persona_record.draft_text = str(
                 contribution.get("finding") or item.get("description") or ""
             )
@@ -624,7 +646,9 @@ def persist_governed_trace(
             invocation_record.ka_id = ka_id
             invocation_record.ka_name = str(item.get("step") or ka_id)
             invocation_record.ka_version = str(item.get("version") or "runtime")
-            invocation_record.status = gateway._normalize_trace_status(item.get("status"))
+            invocation_record.status = gateway._normalize_trace_status(
+                item.get("status")
+            )
             invocation_record.duration_ms = _int(item.get("duration_ms"))
             invocation_record.inputs = _mapping(item.get("input"))
             invocation_record.outputs = _mapping(item.get("output"))
@@ -657,7 +681,9 @@ def persist_governed_trace(
             policy_record.rule_id = item.get("rule_id")
             policy_record.decision = str(item.get("decision") or "flag")
             policy_record.rationale = item.get("rationale")
-            policy_record.sensitivity_score = _float_or_none(item.get("sensitivity_score"))
+            policy_record.sensitivity_score = _float_or_none(
+                item.get("sensitivity_score")
+            )
             policy_record.modifications = (
                 item.get("modifications")
                 if isinstance(item.get("modifications"), list)

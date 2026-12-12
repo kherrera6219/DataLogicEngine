@@ -1236,7 +1236,9 @@ class GovernedExecutionOrchestrator:
                 "recommendation": context.query or request.query_text(),
                 "impact_scores": dict(
                     _raw_value
-                    if isinstance(_raw_value := request.metadata.get("impact_scores"), dict)
+                    if isinstance(
+                        _raw_value := request.metadata.get("impact_scores"), dict
+                    )
                     else {}
                 ),
             },
@@ -1247,17 +1249,29 @@ class GovernedExecutionOrchestrator:
                         "risk_level": risk_level,
                         "hazard_ids": list(
                             _raw_value
-                            if isinstance(_raw_value := request.metadata.get("hazard_ids"), list)
+                            if isinstance(
+                                _raw_value := request.metadata.get("hazard_ids"), list
+                            )
                             else []
                         ),
                         "required_safeguard_ids": list(
                             _raw_value
-                            if isinstance(_raw_value := request.metadata.get("required_safeguard_ids"), list)
+                            if isinstance(
+                                _raw_value := request.metadata.get(
+                                    "required_safeguard_ids"
+                                ),
+                                list,
+                            )
                             else []
                         ),
                         "verified_safeguard_ids": list(
                             _raw_value
-                            if isinstance(_raw_value := request.metadata.get("verified_safeguard_ids"), list)
+                            if isinstance(
+                                _raw_value := request.metadata.get(
+                                    "verified_safeguard_ids"
+                                ),
+                                list,
+                            )
                             else []
                         ),
                         "human_reviewed": bool(request.metadata.get("human_reviewed")),

@@ -58,7 +58,12 @@ def test_dpapi_reports_unavailable_without_win32crypt(monkeypatch):
 @pytest.mark.parametrize(
     "module_name, class_name, blocked, argument",
     [
-        ("ukg_sdk.memory.postgres", "PostgresMemoryAdapter", "asyncpg", "postgresql://x"),
+        (
+            "ukg_sdk.memory.postgres",
+            "PostgresMemoryAdapter",
+            "asyncpg",
+            "postgresql://x",
+        ),
         ("ukg_sdk.audit.postgres", "PostgresAuditStore", "asyncpg", "postgresql://x"),
         ("ukg_sdk.memory.redis", "RedisMemoryAdapter", "redis.asyncio", "redis://x"),
     ],

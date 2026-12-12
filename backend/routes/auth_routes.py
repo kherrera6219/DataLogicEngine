@@ -27,7 +27,7 @@ from backend.security.desktop_local_auth import (
 
 logger = logging.getLogger(__name__)
 
-auth_bp = Blueprint('auth_api', __name__, url_prefix='/api/v1/auth')
+auth_bp = Blueprint("auth_api", __name__, url_prefix="/api/v1/auth")
 
 
 def _is_loopback_request() -> bool:
@@ -37,7 +37,7 @@ def _is_loopback_request() -> bool:
 
 
 def _is_windows_desktop_host() -> bool:
-    return os.name == 'nt'
+    return os.name == "nt"
 
 
 def _validate_desktop_preconditions():
@@ -46,10 +46,14 @@ def _validate_desktop_preconditions():
 
     is_desktop_mode = os.environ.get("IS_DESKTOP_APP", "false").lower() == "true"
     if not is_desktop_mode:
-        return error_response("Desktop auto-login is disabled outside desktop mode", 403)
+        return error_response(
+            "Desktop auto-login is disabled outside desktop mode", 403
+        )
 
     if not _is_loopback_request():
-        return error_response("Desktop auto-login only allowed from local loopback", 403)
+        return error_response(
+            "Desktop auto-login only allowed from local loopback", 403
+        )
 
     desktop_header = (request.headers.get("X-DataLogic-Desktop") or "").lower()
     if desktop_header not in {"true", "1"}:
@@ -63,26 +67,32 @@ def error_response(message, status_code=400, code=None):
 
 
 def success_response(data=None, message="Operation successful", status_code=200):
-    return jsonify({"success": True, "message": message, "data": data or {}}), status_code
+    return jsonify(
+        {"success": True, "message": message, "data": data or {}}
+    ), status_code
 
 
-@auth_bp.route('/check', methods=['GET'])
+@auth_bp.route("/check", methods=["GET"])
 def check_auth():
     """Check current authentication status."""
     if current_user.is_authenticated:
-        return success_response(data={"user": current_user.to_dict(), "auth_mode": "session"})
+        return success_response(
+            data={"user": current_user.to_dict(), "auth_mode": "session"}
+        )
 
     desktop_auth, desktop_user = check_desktop_request_auth()
     if desktop_auth and desktop_user:
-        return success_response(data={
-            "user": desktop_user.to_dict(),
-            "auth_mode": "desktop",
-        })
+        return success_response(
+            data={
+                "user": desktop_user.to_dict(),
+                "auth_mode": "desktop",
+            }
+        )
 
     return jsonify({"authenticated": False}), 200
 
 
-@auth_bp.route('/csrf-token', methods=['GET'])
+@auth_bp.route("/csrf-token", methods=["GET"])
 def csrf_token():
     """Issue CSRF token for session-authenticated API mutations."""
     token = get_or_create_api_csrf_token()
@@ -100,7 +110,7 @@ def csrf_token():
     return response, status_code
 
 
-@auth_bp.route('/desktop/challenge', methods=['POST'])
+@auth_bp.route("/desktop/challenge", methods=["POST"])
 def desktop_auth_challenge():
     """Issue one-time desktop auth challenge nonce."""
     precondition_error = _validate_desktop_preconditions()
@@ -114,7 +124,7 @@ def desktop_auth_challenge():
     )
 
 
-@auth_bp.route('/desktop/auto-login', methods=['POST'])
+@auth_bp.route("/desktop/auto-login", methods=["POST"])
 def desktop_auto_login():
     """
     Auto-login based on Windows System Identity.
@@ -143,6 +153,7 @@ def desktop_auto_login():
         )
 
     from backend.auth.windows_identity import get_windows_user_identity
+
     try:
         identity = get_windows_user_identity()
     except Exception as e:
@@ -152,8 +163,8 @@ def desktop_auto_login():
     if identity.get("is_fallback"):
         return error_response("Untrusted Windows fallback identity rejected", 403)
 
-    sid = identity.get('sid')
-    username = identity.get('username')
+    sid = identity.get("sid")
+    username = identity.get("username")
 
     if not sid:
         return error_response("Could not resolve Windows identity", 500)
@@ -161,11 +172,12 @@ def desktop_auto_login():
     user = User.query.filter_by(sid=sid).first()
 
     if not user:
-        bootstrap_owner_enabled = os.environ.get(
-            "DESKTOP_AUTOLOGIN_BOOTSTRAP_OWNER", "false"
-        ).lower() == "true"
+        bootstrap_owner_enabled = (
+            os.environ.get("DESKTOP_AUTOLOGIN_BOOTSTRAP_OWNER", "false").lower()
+            == "true"
+        )
         total_users = User.query.count()
-        role = 'owner' if (total_users == 0 and bootstrap_owner_enabled) else 'user'
+        role = "owner" if (total_users == 0 and bootstrap_owner_enabled) else "user"
 
         base_username = username
         counter = 1
@@ -176,6 +188,7 @@ def desktop_auto_login():
         username = username_candidate
 
         import secrets
+
         user = User()
         user.username = username
         user.email = f"{username}@local.ukg"
@@ -188,19 +201,26 @@ def desktop_auto_login():
         db.session.commit()
 
         from models import AuditLog
+
         audit = AuditLog(
             windows_sid=sid,
             user_id=user.id,
-            action="FIRST_RUN_REGISTRATION" if role == 'owner' else "USER_AUTO_REGISTRATION",
-            details=f"User registered with role: {role}"
+            action="FIRST_RUN_REGISTRATION"
+            if role == "owner"
+            else "USER_AUTO_REGISTRATION",
+            details=f"User registered with role: {role}",
         )
         db.session.add(audit)
         db.session.commit()
 
         logger.info(
             "Auto-registered Windows user=%s role=%s bootstrap_owner_enabled=%s",
-            username, role, bootstrap_owner_enabled,
+            username,
+            role,
+            bootstrap_owner_enabled,
         )
 
     login_user(user, remember=True)
-    return success_response(message="Desktop auto-login successful", data={"user": user.to_dict()})
+    return success_response(
+        message="Desktop auto-login successful", data={"user": user.to_dict()}
+    )

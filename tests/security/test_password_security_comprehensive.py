@@ -78,7 +78,7 @@ class TestPasswordStrengthValidation:
         passwords_with_patterns = [
             "MyPassword123456!",  # Contains 123456
             "SecurePassword!123",  # Contains 'password'
-            "Qwerty!123456789",   # Contains 'qwerty'
+            "Qwerty!123456789",  # Contains 'qwerty'
             "MyAbc123!Password",  # Contains 'abc123'
         ]
 
@@ -127,15 +127,17 @@ class TestPasswordStrengthValidation:
 class TestPasswordBreachDetection:
     """Test password breach detection using Have I Been Pwned API"""
 
-    @patch('backend.security.password_security.breach_http.get')
+    @patch("backend.security.password_security.breach_http.get")
     def test_breached_password_detected(self, mock_get):
         """Test detection of breached password"""
         # Mock API response for a breached password
         mock_response = Mock()
         mock_response.status_code = 200
-        mock_response.text = "0018A45C4D1DEF81644B54AB7F969B88D65:3\r\n" \
-                            "00D4F6E8FA6EECAD2A3AA415EEC418D38EC:2\r\n" \
-                            "011053FD0102E94D6AE2F8B83D76FAF94F6:1"
+        mock_response.text = (
+            "0018A45C4D1DEF81644B54AB7F969B88D65:3\r\n"
+            "00D4F6E8FA6EECAD2A3AA415EEC418D38EC:2\r\n"
+            "011053FD0102E94D6AE2F8B83D76FAF94F6:1"
+        )
         mock_get.return_value = mock_response
 
         # Password that hashes to have suffix 0018A45C4D1DEF81644B54AB7F969B88D65
@@ -146,14 +148,16 @@ class TestPasswordBreachDetection:
         assert mock_get.called
         # Result depends on actual hash, but method should execute
 
-    @patch('backend.security.password_security.breach_http.get')
+    @patch("backend.security.password_security.breach_http.get")
     def test_non_breached_password(self, mock_get):
         """Test password not found in breaches"""
         # Mock API response without matching hash
         mock_response = Mock()
         mock_response.status_code = 200
-        mock_response.text = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA:1\r\n" \
-                            "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB:2"
+        mock_response.text = (
+            "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA:1\r\n"
+            "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB:2"
+        )
         mock_get.return_value = mock_response
 
         password = "UniqueSecureP@ssw0rd123"
@@ -163,7 +167,7 @@ class TestPasswordBreachDetection:
         assert is_breached is False
         assert count == 0
 
-    @patch('backend.security.password_security.breach_http.get')
+    @patch("backend.security.password_security.breach_http.get")
     def test_api_timeout_fails_open(self, mock_get):
         """Test API timeout fails open (doesn't block user)"""
         mock_get.side_effect = requests.exceptions.Timeout()
@@ -175,7 +179,7 @@ class TestPasswordBreachDetection:
         assert is_breached is False
         assert count is None
 
-    @patch('backend.security.password_security.breach_http.get')
+    @patch("backend.security.password_security.breach_http.get")
     def test_api_error_fails_open(self, mock_get):
         """Test API error fails open"""
         mock_response = Mock()
@@ -189,7 +193,7 @@ class TestPasswordBreachDetection:
         assert is_breached is False
         assert count is None
 
-    @patch('backend.security.password_security.breach_http.get')
+    @patch("backend.security.password_security.breach_http.get")
     def test_network_exception_fails_open(self, mock_get):
         """Test network exception fails open"""
         mock_get.side_effect = requests.exceptions.ConnectionError()
@@ -201,7 +205,7 @@ class TestPasswordBreachDetection:
         assert is_breached is False
         assert count is None
 
-    @patch('backend.security.password_security.breach_http.get')
+    @patch("backend.security.password_security.breach_http.get")
     def test_breach_check_uses_k_anonymity(self, mock_get):
         """Test that breach check uses k-anonymity (only sends hash prefix)"""
         mock_response = Mock()
@@ -219,7 +223,7 @@ class TestPasswordBreachDetection:
         hash_prefix = called_url.split("/range/")[1]
         assert len(hash_prefix) == 5
 
-    @patch('backend.security.password_security.breach_http.get')
+    @patch("backend.security.password_security.breach_http.get")
     def test_custom_timeout_parameter(self, mock_get):
         """Test custom timeout parameter is used"""
         mock_response = Mock()
@@ -234,14 +238,15 @@ class TestPasswordBreachDetection:
 
         # Verify timeout was passed
         call_kwargs = mock_get.call_args[1]
-        assert call_kwargs['timeout'] == custom_timeout
+        assert call_kwargs["timeout"] == custom_timeout
 
-    @patch('backend.security.password_security.breach_http.get')
+    @patch("backend.security.password_security.breach_http.get")
     def test_breach_count_parsed_correctly(self, mock_get):
         """Test breach count is parsed correctly from API response"""
         # Create a password and its expected hash
         password = "password"
         import hashlib
+
         sha1_hash = hashlib.sha1(password.encode()).hexdigest().upper()
         suffix = sha1_hash[5:]
 
@@ -278,7 +283,9 @@ class TestPasswordExpiration:
 
     def test_password_at_expiry_boundary(self):
         """Test password at exactly expiry days"""
-        last_changed = datetime.now(UTC) - timedelta(days=PasswordSecurity.PASSWORD_EXPIRY_DAYS)
+        last_changed = datetime.now(UTC) - timedelta(
+            days=PasswordSecurity.PASSWORD_EXPIRY_DAYS
+        )
 
         is_expired = PasswordSecurity.is_password_expired(last_changed)
 
@@ -290,7 +297,9 @@ class TestPasswordExpiration:
         last_changed = datetime.now(UTC) - timedelta(days=50)
         custom_expiry = 30
 
-        is_expired = PasswordSecurity.is_password_expired(last_changed, expiry_days=custom_expiry)
+        is_expired = PasswordSecurity.is_password_expired(
+            last_changed, expiry_days=custom_expiry
+        )
 
         assert is_expired is True
 
@@ -342,7 +351,9 @@ class TestDaysUntilExpiry:
         last_changed = datetime.now(UTC) - timedelta(days=10)
         custom_expiry = 30
 
-        days = PasswordSecurity.days_until_expiry(last_changed, expiry_days=custom_expiry)
+        days = PasswordSecurity.days_until_expiry(
+            last_changed, expiry_days=custom_expiry
+        )
 
         expected_days = 30 - 10
         assert days >= expected_days - 1
@@ -410,9 +421,15 @@ class TestPasswordStrengthScoring:
         medium_password = "Aa1!Bb2@Cc3#"  # 12 chars
         long_password = "Aa1!Bb2@Cc3#Dd4$Ee5%"  # 20 chars
 
-        short_score, _ = PasswordSecurity.calculate_password_strength_score(short_password)
-        medium_score, _ = PasswordSecurity.calculate_password_strength_score(medium_password)
-        long_score, _ = PasswordSecurity.calculate_password_strength_score(long_password)
+        short_score, _ = PasswordSecurity.calculate_password_strength_score(
+            short_password
+        )
+        medium_score, _ = PasswordSecurity.calculate_password_strength_score(
+            medium_password
+        )
+        long_score, _ = PasswordSecurity.calculate_password_strength_score(
+            long_password
+        )
 
         assert medium_score > short_score
         assert long_score > medium_score
@@ -436,7 +453,7 @@ class TestPasswordStrengthScoring:
     def test_unique_characters_bonus(self):
         """Test unique characters contribute to score"""
         repetitive = "Aa1!Aa1!Aa1!Aa1!"  # Few unique chars
-        diverse = "AbCd!@#$1234EfGh"     # Many unique chars
+        diverse = "AbCd!@#$1234EfGh"  # Many unique chars
 
         score1, _ = PasswordSecurity.calculate_password_strength_score(repetitive)
         score2, _ = PasswordSecurity.calculate_password_strength_score(diverse)
@@ -510,7 +527,7 @@ class TestPasswordSecurityEdgeCases:
         # Should handle long passwords
         assert isinstance(is_valid, bool)
 
-    @patch('backend.security.password_security.breach_http.get')
+    @patch("backend.security.password_security.breach_http.get")
     def test_malformed_api_response(self, mock_get):
         """Test handling of malformed API response"""
         mock_response = Mock()
@@ -557,7 +574,7 @@ class TestPasswordSecurityEdgeCases:
 
     def test_concurrent_breach_checks(self):
         """Test multiple concurrent breach checks don't interfere"""
-        with patch('backend.security.password_security.breach_http.get') as mock_get:
+        with patch("backend.security.password_security.breach_http.get") as mock_get:
             mock_response = Mock()
             mock_response.status_code = 200
             mock_response.text = ""
@@ -601,7 +618,7 @@ class TestPasswordPolicyConstants:
 class TestPasswordSecurityIntegration:
     """Integration tests combining multiple password security features"""
 
-    @patch('backend.security.password_security.breach_http.get')
+    @patch("backend.security.password_security.breach_http.get")
     def test_complete_password_validation_workflow(self, mock_get):
         """Test complete password validation workflow"""
         # Mock breach API

@@ -105,7 +105,8 @@ class KA1089PolicyEvolutionTracker(KnowledgeAlgorithm):
                     "changed_requirement_ids": sorted(
                         requirement_id
                         for requirement_id in before.keys() & after.keys()
-                        if before[requirement_id].strip() != after[requirement_id].strip()
+                        if before[requirement_id].strip()
+                        != after[requirement_id].strip()
                     ),
                     "source_refs": [previous.source_ref, current.source_ref],
                 }

@@ -82,10 +82,7 @@ async def test_governed_layer_plan_uses_manifest_selector_and_typed_results():
         ["KA-004"],
         ["KA-001", "KA-061"],
     ]
-    assert all(
-        item["status"] == "completed"
-        for item in result["steps_executed"]
-    )
+    assert all(item["status"] == "completed" for item in result["steps_executed"])
 
 
 @pytest.mark.asyncio

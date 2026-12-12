@@ -301,9 +301,7 @@ def test_ka_087_owning_path(tmp_path):
 def test_ka_088_owning_path(tmp_path):
     _service, record = _release_preparation(tmp_path)
 
-    assert record["experiment_proposal"]["analysis_status"] == (
-        "MEASUREMENT_REQUIRED"
-    )
+    assert record["experiment_proposal"]["analysis_status"] == ("MEASUREMENT_REQUIRED")
     assert record["experiment_proposal"]["routing_applied"] is False
     _assert_model_trace(record, "KA-088")
 
@@ -319,8 +317,6 @@ def test_ka_089_owning_path(tmp_path):
 def test_ka_090_owning_path(tmp_path):
     _service, record = _release_preparation(tmp_path)
 
-    assert record["quantization_proposal"][
-        "actual_size_measurement_required"
-    ] is True
+    assert record["quantization_proposal"]["actual_size_measurement_required"] is True
     assert record["quantization_proposal"]["quantization_applied"] is False
     _assert_model_trace(record, "KA-090")

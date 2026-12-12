@@ -16,6 +16,7 @@ import httpx
 
 from .egress import async_client
 
+
 class UKGOverlay:
     """Compatibility facade over the canonical DataLogicEngine gateway."""
 
@@ -99,7 +100,11 @@ class UKGOverlay:
             if self._owns_client:
                 await client.aclose()
 
-        data = body.get("data") if isinstance(body, dict) and isinstance(body.get("data"), dict) else body
+        data = (
+            body.get("data")
+            if isinstance(body, dict) and isinstance(body.get("data"), dict)
+            else body
+        )
         if not isinstance(data, dict):
             raise RuntimeError("Governed gateway returned an invalid response")
         return {

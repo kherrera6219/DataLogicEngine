@@ -92,7 +92,9 @@ def test_analysis_specific_general_high_confidence_and_auto_improve():
 def test_apply_improvements_uses_specific_fallback_general_and_basic_paths():
     memory = Memory()
     specific_ka = KAEngine(["KA_ENHANCE_KNOWLEDGE_JOB_ROLE"])
-    engine = SekreEngine(memory_manager=memory, united_system_manager=USM({"ka_engine": specific_ka}))
+    engine = SekreEngine(
+        memory_manager=memory, united_system_manager=USM({"ka_engine": specific_ka})
+    )
     result = engine.apply_improvements(
         [
             {
@@ -109,7 +111,9 @@ def test_apply_improvements_uses_specific_fallback_general_and_basic_paths():
     assert specific_ka.calls[0][0] == "KA_ENHANCE_KNOWLEDGE_JOB_ROLE"
 
     fallback_ka = KAEngine(["KA_ENHANCE_GENERAL"])
-    fallback = SekreEngine(memory_manager=memory, united_system_manager=USM({"ka_engine": fallback_ka}))
+    fallback = SekreEngine(
+        memory_manager=memory, united_system_manager=USM({"ka_engine": fallback_ka})
+    )
     assert fallback._enhance_knowledge("knowledge", "skills", "q", 0.1)["success"]
     assert fallback._enhance_general_knowledge("q", 0.1)["success"]
 
@@ -140,7 +144,9 @@ def test_basic_enhancement_and_error_paths_are_fail_closed():
     assert "error" in broken._enhance_general_knowledge("q", 0.2)
 
     original = engine._enhance_general_knowledge
-    engine._enhance_general_knowledge = lambda *_args, **_kwargs: (_ for _ in ()).throw(RuntimeError("x"))
+    engine._enhance_general_knowledge = lambda *_args, **_kwargs: (_ for _ in ()).throw(
+        RuntimeError("x")
+    )
     result = engine.apply_improvements(
         [{"type": "general_enhancement", "target": "overall", "query_pattern": "q"}]
     )
@@ -150,7 +156,9 @@ def test_basic_enhancement_and_error_paths_are_fail_closed():
 
 def test_feedback_storage_negative_analysis_positive_and_validation():
     memory = Memory()
-    simulation_engine = SimpleNamespace(get_simulation=lambda _simulation_id: low_simulation())
+    simulation_engine = SimpleNamespace(
+        get_simulation=lambda _simulation_id: low_simulation()
+    )
     engine = SekreEngine(
         {"sekre": {"auto_improve": True}},
         memory_manager=memory,

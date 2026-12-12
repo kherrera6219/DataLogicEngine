@@ -22,7 +22,9 @@ DEFAULT_OUTPUT_DIR = ROOT / "reports" / "support_bundles"
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Generate a support diagnostics bundle.")
+    parser = argparse.ArgumentParser(
+        description="Generate a support diagnostics bundle."
+    )
     parser.add_argument(
         "--output-dir",
         default=str(DEFAULT_OUTPUT_DIR),

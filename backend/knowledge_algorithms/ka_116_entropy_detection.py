@@ -44,7 +44,9 @@ class KA116EntropyDetection(KnowledgeAlgorithm):
         content = input_data.content
         if not content and input_data.claims:
             content = " ".join(str(claim) for claim in input_data.claims)
-        measurement = entropy_run({"content": content, "threshold": input_data.threshold})
+        measurement = entropy_run(
+            {"content": content, "threshold": input_data.threshold}
+        )
         entropy_score = float(measurement["entropy_score"])
         critical = entropy_score >= input_data.threshold
         return {

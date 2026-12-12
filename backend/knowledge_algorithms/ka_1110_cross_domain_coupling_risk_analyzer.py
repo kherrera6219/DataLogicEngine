@@ -67,12 +67,11 @@ class KA1110CrossDomainCouplingRiskAnalyzer(KnowledgeAlgorithm):
         self.ka_id = "KA-1110"
 
     def _run_logic(self, input_data: KA1110Input) -> dict[str, Any]:
-        boundary_allowed = input_data.dependency_results.get("KA-1107", {}).get(
-            "plan_allowed", True
-        ) is True
-        query_class = input_data.dependency_results.get("KA-005", {}).get(
-            "category"
+        boundary_allowed = (
+            input_data.dependency_results.get("KA-1107", {}).get("plan_allowed", True)
+            is True
         )
+        query_class = input_data.dependency_results.get("KA-005", {}).get("category")
         weights = {"low": 0.1, "medium": 0.35, "high": 0.7, "critical": 1.0}
         blocked_pairs = {
             tuple(sorted(pair)) for pair in input_data.blocked_capability_pairs
@@ -92,9 +91,7 @@ class KA1110CrossDomainCouplingRiskAnalyzer(KnowledgeAlgorithm):
                 score = 1.0
             used = sorted(set(item.planned_capability_ids))
             prohibited = sorted(
-                pair
-                for pair in blocked_pairs
-                if pair[0] in used and pair[1] in used
+                pair for pair in blocked_pairs if pair[0] in used and pair[1] in used
             )
             if prohibited:
                 reasons.append("blocked_capability_combination")

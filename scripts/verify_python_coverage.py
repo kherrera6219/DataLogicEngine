@@ -41,7 +41,9 @@ def measure_reports(report_paths: list[Path]) -> dict[str, tuple[int, int, float
     for scope, matches in SCOPES.items():
         paths = [path for path in statements_by_file if matches(path)]
         if not paths:
-            raise ValueError(f"Coverage reports contain no files for required scope: {scope}")
+            raise ValueError(
+                f"Coverage reports contain no files for required scope: {scope}"
+            )
         statements = sum(len(statements_by_file[path]) for path in paths)
         covered = sum(
             len(executed_by_file.get(path, set()) & statements_by_file[path])
@@ -76,7 +78,9 @@ def main() -> int:
     failures = []
     for scope, (covered, statements, percent) in measurements.items():
         state = "PASS" if percent >= args.minimum else "FAIL"
-        print(f"[{state}] {scope}: {percent:.2f}% ({covered:,}/{statements:,}); minimum {args.minimum:.2f}%")
+        print(
+            f"[{state}] {scope}: {percent:.2f}% ({covered:,}/{statements:,}); minimum {args.minimum:.2f}%"
+        )
         if percent < args.minimum:
             failures.append(scope)
 

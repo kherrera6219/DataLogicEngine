@@ -29,19 +29,31 @@ def test_qualifies_for_sekre_tier_gate():
     # No tier marker → run (SEKRE self-gates on confidence).
     assert SimulationEngine._qualifies_for_sekre({"context": {}, "params": {}}) is True
     # Explicit low tier → skip.
-    assert SimulationEngine._qualifies_for_sekre({"context": {"tier": "trivial"}}) is False
-    assert SimulationEngine._qualifies_for_sekre({"context": {"tier": "moderate"}}) is False
+    assert (
+        SimulationEngine._qualifies_for_sekre({"context": {"tier": "trivial"}}) is False
+    )
+    assert (
+        SimulationEngine._qualifies_for_sekre({"context": {"tier": "moderate"}})
+        is False
+    )
     # High tier → run.
     for tier in ("high_stakes", "extreme", "autonomous", "3", "4", "5"):
-        assert SimulationEngine._qualifies_for_sekre({"context": {"tier": tier}}) is True
+        assert (
+            SimulationEngine._qualifies_for_sekre({"context": {"tier": tier}}) is True
+        )
     # Tier in params also honored.
-    assert SimulationEngine._qualifies_for_sekre({"params": {"tier": "extreme"}}) is True
+    assert (
+        SimulationEngine._qualifies_for_sekre({"params": {"tier": "extreme"}}) is True
+    )
 
 
 def test_run_sekre_analysis_attaches_result_and_increments_stat():
     engine = SimulationEngine(config={})
     engine.sekre_engine = MagicMock()
-    engine.sekre_engine.analyze_simulation_results.return_value = {"suggestions": [], "confidence": 0.9}
+    engine.sekre_engine.analyze_simulation_results.return_value = {
+        "suggestions": [],
+        "confidence": 0.9,
+    }
 
     sim = {"status": "completed", "context": {"tier": "extreme"}, "passes": []}
     engine._run_sekre_analysis(sim)
@@ -94,11 +106,13 @@ def test_run_sekre_analysis_noop_when_engine_absent():
 def test_sekre_analyze_generates_suggestion_on_low_confidence():
     """The real SEKRE produces a suggestion when overall confidence is low."""
     sekre = SekreEngine(config={})
-    result = sekre.analyze_simulation_results({
-        "simulation_id": "sim-1",
-        "query": "complex regulatory question",
-        "passes": [],
-        "confidence": {"overall": 0.4},  # below default 0.75 threshold
-    })
+    result = sekre.analyze_simulation_results(
+        {
+            "simulation_id": "sim-1",
+            "query": "complex regulatory question",
+            "passes": [],
+            "confidence": {"overall": 0.4},  # below default 0.75 threshold
+        }
+    )
     assert result["suggestions"]
     assert result["suggestions"][0]["type"] == "general_enhancement"

@@ -16,6 +16,7 @@ logger = logging.getLogger(__name__)
 
 class TimeoutError(Exception):
     """Custom exception for request timeouts."""
+
     pass
 
 
@@ -50,28 +51,31 @@ class RequestTimeout:
         """Initialize the middleware with Flask app."""
         # Environment timeout applies only when caller did not pass one explicitly.
         if not self._timeout_explicit:
-            self.timeout = int(os.environ.get('REQUEST_TIMEOUT', self.timeout))
+            self.timeout = int(os.environ.get("REQUEST_TIMEOUT", self.timeout))
 
         # Configure timeout for gunicorn
-        app.config['REQUEST_TIMEOUT'] = self.timeout
+        app.config["REQUEST_TIMEOUT"] = self.timeout
 
         # Note: Signal-based timeout only works on Unix-like systems
         # For Windows or production with gunicorn, configure worker timeout instead
-        if hasattr(signal, 'SIGALRM'):
+        if hasattr(signal, "SIGALRM"):
             app.before_request(self.start_timeout)
             app.after_request(self.cancel_timeout)
         else:
-            logger.warning("Signal-based timeout not available on this platform. "
-                         "Configure gunicorn worker timeout instead: --timeout %d", self.timeout)
+            logger.warning(
+                "Signal-based timeout not available on this platform. "
+                "Configure gunicorn worker timeout instead: --timeout %d",
+                self.timeout,
+            )
 
     def start_timeout(self):
         """Start the timeout timer before processing request."""
         # Skip timeout for health check endpoints
-        if request.endpoint and request.endpoint in ['health', 'static']:
+        if request.endpoint and request.endpoint in ["health", "static"]:
             return
 
         # Only set timeout on Unix-like systems
-        if hasattr(signal, 'SIGALRM'):
+        if hasattr(signal, "SIGALRM"):
             try:
                 signal.signal(signal.SIGALRM, timeout_handler)
                 signal.alarm(self.timeout)
@@ -81,7 +85,7 @@ class RequestTimeout:
     def cancel_timeout(self, response):
         """Cancel the timeout timer after processing request."""
         # Only cancel timeout on Unix-like systems
-        if hasattr(signal, 'SIGALRM'):
+        if hasattr(signal, "SIGALRM"):
             try:
                 signal.alarm(0)  # Cancel the alarm
             except Exception as e:
@@ -107,11 +111,12 @@ def with_timeout(timeout_seconds=30):
     Returns:
         Decorated function with timeout
     """
+
     def decorator(f):
         @wraps(f)
         def wrapper(*args, **kwargs):
             # Only works on Unix-like systems
-            if not hasattr(signal, 'SIGALRM'):
+            if not hasattr(signal, "SIGALRM"):
                 logger.warning("Timeout decorator not available on this platform")
                 return f(*args, **kwargs)
 
@@ -126,13 +131,15 @@ def with_timeout(timeout_seconds=30):
                 result = f(*args, **kwargs)
             except TimeoutError as e:
                 logger.error(f"Timeout in {f.__name__}: {str(e)}")
-                return jsonify({
-                    'success': False,
-                    'error': {
-                        'code': 'REQUEST_TIMEOUT',
-                        'message': 'Request took too long to process. Please try again.'
+                return jsonify(
+                    {
+                        "success": False,
+                        "error": {
+                            "code": "REQUEST_TIMEOUT",
+                            "message": "Request took too long to process. Please try again.",
+                        },
                     }
-                }), 504  # Gateway Timeout
+                ), 504  # Gateway Timeout
             finally:
                 # Cancel the alarm and restore old handler
                 signal.alarm(0)
@@ -141,6 +148,7 @@ def with_timeout(timeout_seconds=30):
             return result
 
         return wrapper
+
     return decorator
 
 
@@ -160,7 +168,7 @@ def configure_gunicorn_timeout(app):
     Args:
         app: Flask application
     """
-    timeout = app.config.get('REQUEST_TIMEOUT', 30)
+    timeout = app.config.get("REQUEST_TIMEOUT", 30)
 
     # Log the configuration
     logger.info(f"Request timeout configured: {timeout} seconds")
@@ -171,8 +179,8 @@ def configure_gunicorn_timeout(app):
 
 # Export main classes and functions
 __all__ = [
-    'RequestTimeout',
-    'TimeoutError',
-    'with_timeout',
-    'configure_gunicorn_timeout',
+    "RequestTimeout",
+    "TimeoutError",
+    "with_timeout",
+    "configure_gunicorn_timeout",
 ]

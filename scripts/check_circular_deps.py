@@ -29,7 +29,9 @@ def _module_name(root: Path, path: Path) -> ModuleSource:
 def _resolve_from_module(source: ModuleSource, node: ast.ImportFrom) -> str:
     if node.level == 0:
         return node.module or ""
-    package_parts = source.name.split(".") if source.is_package else source.name.split(".")[:-1]
+    package_parts = (
+        source.name.split(".") if source.is_package else source.name.split(".")[:-1]
+    )
     keep = max(0, len(package_parts) - (node.level - 1))
     resolved = package_parts[:keep]
     if node.module:
@@ -68,7 +70,9 @@ def build_import_graph(
     parse_errors: list[dict[str, str]] = []
     for name, source in sources.items():
         try:
-            tree = ast.parse(source.path.read_text(encoding="utf-8"), filename=str(source.path))
+            tree = ast.parse(
+                source.path.read_text(encoding="utf-8"), filename=str(source.path)
+            )
         except (OSError, SyntaxError, UnicodeError) as exc:
             parse_errors.append(
                 {"module": name, "path": str(source.path), "error": str(exc)}

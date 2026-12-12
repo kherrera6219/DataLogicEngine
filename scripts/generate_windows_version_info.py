@@ -13,7 +13,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def render_version_info(authority: dict) -> str:
     product = authority["product"]
-    file_parts = tuple(int(part) for part in str(product["windows_file_version"]).split("."))
+    file_parts = tuple(
+        int(part) for part in str(product["windows_file_version"]).split(".")
+    )
     if len(file_parts) != 4:
         raise ValueError("windows_file_version must contain exactly four numeric parts")
     version = str(product["version"])
@@ -37,7 +39,7 @@ VSVersionInfo(
         [
           StringStruct('CompanyName', 'Kevin Herrera'),
           StringStruct('FileDescription', 'DataLogicEngine governed backend runtime'),
-          StringStruct('FileVersion', '{product['windows_file_version']}'),
+          StringStruct('FileVersion', '{product["windows_file_version"]}'),
           StringStruct('InternalName', 'DataLogic_Backend'),
           StringStruct('LegalCopyright', 'Copyright (c) 2026 Kevin Herrera'),
           StringStruct('OriginalFilename', 'DataLogic_Backend.exe'),

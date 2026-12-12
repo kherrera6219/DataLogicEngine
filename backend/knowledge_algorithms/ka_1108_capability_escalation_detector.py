@@ -42,9 +42,7 @@ class KA1108Input(BaseModel):
         },
     )
 
-    interactions: list[CapabilityInteraction] = Field(
-        min_length=1, max_length=100_000
-    )
+    interactions: list[CapabilityInteraction] = Field(min_length=1, max_length=100_000)
     dependency_results: dict[str, dict[str, Any]] = Field(default_factory=dict)
 
     @model_validator(mode="after")
@@ -64,13 +62,12 @@ class KA1108CapabilityEscalationDetector(KnowledgeAlgorithm):
         self.ka_id = "KA-1108"
 
     def _run_logic(self, input_data: KA1108Input) -> dict[str, Any]:
-        introspection_passed = input_data.dependency_results.get(
-            "KA-1112", {}
-        ).get("audit_passed", True) is True
+        introspection_passed = (
+            input_data.dependency_results.get("KA-1112", {}).get("audit_passed", True)
+            is True
+        )
         alerts = []
-        for item in sorted(
-            input_data.interactions, key=lambda row: row.interaction_id
-        ):
+        for item in sorted(input_data.interactions, key=lambda row: row.interaction_id):
             reasons = []
             if item.observed_invocations > item.authorized_invocations:
                 reasons.append("authorized_invocation_limit_exceeded")

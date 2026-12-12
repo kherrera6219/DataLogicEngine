@@ -10,9 +10,7 @@ def execute(ka_id: str, payload: dict):
 
 
 def test_batch_06_has_one_unique_implementation_owner_per_capability():
-    definitions = [
-        CanonicalKAController().get_definition(ka_id) for ka_id in BATCH_IDS
-    ]
+    definitions = [CanonicalKAController().get_definition(ka_id) for ka_id in BATCH_IDS]
     modules = [
         definition.implementation.entrypoint.module
         for definition in definitions

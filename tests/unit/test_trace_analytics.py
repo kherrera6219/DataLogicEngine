@@ -155,4 +155,3 @@ def test_trace_analytics_reports_authority_unavailable(
     assert payload["status"] == "unavailable"
     assert payload["error"]["code"] == "TRACE_ANALYTICS_UNAVAILABLE"
     assert "summary" not in payload
-

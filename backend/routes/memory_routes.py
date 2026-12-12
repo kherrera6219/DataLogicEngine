@@ -61,9 +61,7 @@ def compact_memory():
     return jsonify(
         {
             "success": True,
-            "data": get_unified_memory_service().compact(
-                max_working_vertices=limit
-            ),
+            "data": get_unified_memory_service().compact(max_working_vertices=limit),
         }
     )
 
@@ -83,5 +81,7 @@ def recover_memory():
     try:
         stats = get_unified_memory_service().recover_from_backup()
     except Exception:
-        return jsonify({"success": False, "error": "Verified memory backup unavailable"}), 409
+        return jsonify(
+            {"success": False, "error": "Verified memory backup unavailable"}
+        ), 409
     return jsonify({"success": True, "data": stats})

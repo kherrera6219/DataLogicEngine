@@ -49,10 +49,17 @@ def evaluate_latency_slos(
     thresholds = latency_slo_thresholds()
     min_samples = int(thresholds["min_samples"])
     ai = ai_snapshot if ai_snapshot is not None else ai_latency_metrics_snapshot()
-    connectors = connector_snapshot if connector_snapshot is not None else connector_metrics_snapshot()
+    connectors = (
+        connector_snapshot
+        if connector_snapshot is not None
+        else connector_metrics_snapshot()
+    )
 
     ai_results: Dict[str, Dict[str, Any]] = {}
-    for provider, metrics in {"all": ai.get("all", {}), **(ai.get("providers", {}) or {})}.items():
+    for provider, metrics in {
+        "all": ai.get("all", {}),
+        **(ai.get("providers", {}) or {}),
+    }.items():
         calls = int(metrics.get("calls", 0))
         p95 = float(metrics.get("p95_latency_ms", 0.0))
         p99 = float(metrics.get("p99_latency_ms", 0.0))
@@ -84,7 +91,13 @@ def evaluate_latency_slos(
         }
 
     connector_results["all"] = {
-        "calls": int(sum(int(item.get("calls", 0)) for item in connector_results.values() if isinstance(item, dict) and "calls" in item)),
+        "calls": int(
+            sum(
+                int(item.get("calls", 0))
+                for item in connector_results.values()
+                if isinstance(item, dict) and "calls" in item
+            )
+        ),
         "active": bool(connector_results),
         "p95_violation": any_p95,
         "p99_violation": any_p99,
@@ -121,14 +134,22 @@ def latency_slo_prometheus_lines(prefix: str = "datalogicengine") -> list[str]:
 
     for provider, data in sorted(evaluation["ai"].items()):
         labels = f'{{provider="{provider}",percentile="p95"}}'
-        lines.append(f"{prefix}_ai_latency_slo_violation{labels} {1 if data['p95_violation'] else 0}")
+        lines.append(
+            f"{prefix}_ai_latency_slo_violation{labels} {1 if data['p95_violation'] else 0}"
+        )
         labels = f'{{provider="{provider}",percentile="p99"}}'
-        lines.append(f"{prefix}_ai_latency_slo_violation{labels} {1 if data['p99_violation'] else 0}")
+        lines.append(
+            f"{prefix}_ai_latency_slo_violation{labels} {1 if data['p99_violation'] else 0}"
+        )
 
     for connector, data in sorted(evaluation["connectors"].items()):
         labels = f'{{connector="{connector}",percentile="p95"}}'
-        lines.append(f"{prefix}_connector_latency_slo_violation{labels} {1 if data['p95_violation'] else 0}")
+        lines.append(
+            f"{prefix}_connector_latency_slo_violation{labels} {1 if data['p95_violation'] else 0}"
+        )
         labels = f'{{connector="{connector}",percentile="p99"}}'
-        lines.append(f"{prefix}_connector_latency_slo_violation{labels} {1 if data['p99_violation'] else 0}")
+        lines.append(
+            f"{prefix}_connector_latency_slo_violation{labels} {1 if data['p99_violation'] else 0}"
+        )
 
     return lines

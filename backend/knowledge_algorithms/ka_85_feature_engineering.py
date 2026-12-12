@@ -32,7 +32,9 @@ class KA085FeatureInput(BaseModel):
                 raise ValueError("feature records exceed the 500-column limit")
             for key, value in record.items():
                 if not str(key).strip() or len(str(key)) > 200:
-                    raise ValueError("feature names must contain 1 through 200 characters")
+                    raise ValueError(
+                        "feature names must contain 1 through 200 characters"
+                    )
                 if isinstance(value, (dict, list, set, tuple)):
                     raise ValueError("feature values must be scalar")
                 if isinstance(value, float) and not math.isfinite(value):
@@ -50,9 +52,7 @@ class KA085FeatureEngineering(KnowledgeAlgorithm):
         self.ka_id = "KA-085"
 
     def _run_logic(self, input_data: KA085FeatureInput) -> dict[str, Any]:
-        columns = sorted(
-            {str(key) for record in input_data.raw_data for key in record}
-        )
+        columns = sorted({str(key) for record in input_data.raw_data for key in record})
         numeric_columns: list[str] = []
         categorical_columns: list[str] = []
         dropped_columns: list[dict[str, str]] = []
@@ -129,8 +129,7 @@ class KA085FeatureEngineering(KnowledgeAlgorithm):
             "engineered_records": engineered_records,
             "numeric_feature_stats": numeric_stats,
             "categorical_feature_counts": {
-                column: len(mapping)
-                for column, mapping in category_features.items()
+                column: len(mapping) for column, mapping in category_features.items()
             },
             "dropped_columns": dropped_columns,
             "operations_applied": [
@@ -165,9 +164,7 @@ class KA085FeatureEngineering(KnowledgeAlgorithm):
             ]
             median = statistics.median(values)
             imputed = [
-                float(record[column])
-                if cls._is_number(record.get(column))
-                else median
+                float(record[column]) if cls._is_number(record.get(column)) else median
                 for record in records
             ]
             mean = statistics.fmean(imputed)
@@ -190,10 +187,7 @@ class KA085FeatureEngineering(KnowledgeAlgorithm):
         output: dict[str, dict[str, str]] = {}
         for column in columns:
             categories = sorted(
-                {
-                    cls._category_key(record.get(column))
-                    for record in records
-                }
+                {cls._category_key(record.get(column)) for record in records}
             )
             output[column] = {
                 category: (

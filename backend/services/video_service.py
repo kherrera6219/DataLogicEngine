@@ -3,6 +3,7 @@ Video Service - PRODUCTION VERSION
 ----------------------------------
 Handles video analysis and frame extraction using OpenCV and Vision LLMs.
 """
+
 import importlib
 import logging
 import os
@@ -27,39 +28,44 @@ def _load_cv2():
                 sys.modules.pop(module_name, None)
             else:
                 sys.modules[module_name] = preserved_module
-        logger.warning("OpenCV is unavailable; video analysis features will be disabled", exc_info=exc)
+        logger.warning(
+            "OpenCV is unavailable; video analysis features will be disabled",
+            exc_info=exc,
+        )
         return None
 
 
 CV2 = None
 
+
 class VideoService:
     """
     Manages video processing pipelines using CV2 and Vision AI.
     """
-    
+
     def __init__(self, llm_gateway=None):
         if llm_gateway:
             self.llm_gateway = llm_gateway
         else:
             # Lazy import to avoid circular dependency
             from backend.llm_gateway.gateway import LLMGateway
+
             self.llm_gateway = LLMGateway()
-            
+
         logger.info("VideoService initialized (PRODUCTION MODE).")
 
     async def analyze_video(self, video_bytes: bytes) -> Dict[str, Any]:
         """
-        Perform complete analysis of a video file by extracting keyframes 
+        Perform complete analysis of a video file by extracting keyframes
         and sending them to a Vision LLM.
         """
         logger.info("Starting production video analysis...")
-        
+
         # 1. Extract Frames
         frames = self.extract_frames_sync(video_bytes, interval_sec=10, max_frames=5)
         if not frames:
             return {"error": "Failed to extract frames from video"}
-        
+
         # 2. Vision Analysis via Gateway
         try:
             # We use the existing LLM gateway if available, or fallback to direct OpenAI if needed
@@ -68,7 +74,7 @@ class VideoService:
         except Exception as e:
             logger.error(f"Vision analysis failed: {e}")
             summary = "Error performing visual analysis."
-            
+
         return {
             "duration_estimated": len(frames) * 10,
             "frame_count": len(frames),
@@ -76,11 +82,13 @@ class VideoService:
             "status": "completed",
             "metadata": {
                 "engine": "OpenCV + VisionLLM",
-                "extracted_frames": len(frames)
-            }
+                "extracted_frames": len(frames),
+            },
         }
 
-    def extract_frames_sync(self, video_bytes: bytes, interval_sec: int = 10, max_frames: int = 5) -> List[bytes]:
+    def extract_frames_sync(
+        self, video_bytes: bytes, interval_sec: int = 10, max_frames: int = 5
+    ) -> List[bytes]:
         """
         Extract keyframes from video bytes using OpenCV.
         """
@@ -89,11 +97,13 @@ class VideoService:
             CV2 = _load_cv2()
 
         if CV2 is None:
-            logger.warning("Video frame extraction requested but OpenCV is not available")
+            logger.warning(
+                "Video frame extraction requested but OpenCV is not available"
+            )
             return []
 
         frames_bytes: list[bytes] = []
-        
+
         # CV2 needs a file path, so we use a temp file
         with tempfile.NamedTemporaryFile(suffix=".mp4", delete=False) as tfile:
             tfile.write(video_bytes)
@@ -103,12 +113,12 @@ class VideoService:
             cap = CV2.VideoCapture(temp_path)
             fps = cap.get(CV2.CAP_PROP_FPS)
             if fps == 0:
-                fps = 30 # Fallback
-            
+                fps = 30  # Fallback
+
             frame_interval = int(fps * interval_sec)
             count = 0
             success, image = cap.read()
-            
+
             while success and len(frames_bytes) < max_frames:
                 if count % frame_interval == 0:
                     # Resize to stay within tool/LLM limits
@@ -117,15 +127,15 @@ class VideoService:
                     is_success, buffer = CV2.imencode(".jpg", image)
                     if is_success:
                         frames_bytes.append(buffer.tobytes())
-                
+
                 success, image = cap.read()
                 count += 1
-                
+
             cap.release()
         finally:
             if os.path.exists(temp_path):
                 os.remove(temp_path)
-                
+
         return frames_bytes
 
     async def _analyze_frames_with_llm(self, frames_bytes: List[bytes]) -> str:
@@ -133,28 +143,36 @@ class VideoService:
         Sends extracted frames to a vision model via the LLM Gateway.
         """
         if not self.llm_gateway:
-            logger.warning("LLM Gateway not provided to VideoService, returning mock summary.")
+            logger.warning(
+                "LLM Gateway not provided to VideoService, returning mock summary."
+            )
             return f"Video Analysis: Found {len(frames_bytes)} frames. (Gateway not connected)"
 
-        logger.info(f"Analyzing {len(frames_bytes)} frames with Vision LLM via Gateway...")
-        
+        logger.info(
+            f"Analyzing {len(frames_bytes)} frames with Vision LLM via Gateway..."
+        )
+
         # Format content for Vision API (OpenAI style)
         content: list[dict[str, Any]] = [
-            {"type": "text", "text": "Analyze these sequence of frames from a video. Describe the key actions, objects, and any text visible. Focus on compliance and security risks if any."}
+            {
+                "type": "text",
+                "text": "Analyze these sequence of frames from a video. Describe the key actions, objects, and any text visible. Focus on compliance and security risks if any.",
+            }
         ]
-        
+
         for frame in frames_bytes:
-            b64_frame = base64.b64encode(frame).decode('utf-8')
-            content.append({
-                "type": "image_url",
-                "image_url": {
-                    "url": f"data:image/jpeg;base64,{b64_frame}"
+            b64_frame = base64.b64encode(frame).decode("utf-8")
+            content.append(
+                {
+                    "type": "image_url",
+                    "image_url": {"url": f"data:image/jpeg;base64,{b64_frame}"},
                 }
-            })
+            )
 
         from backend.governed_execution import GovernedRequest
         from backend.governed_execution.contracts import GovernedMode
         from backend.llm_gateway.model_defaults import OPENAI_LATEST_MODEL
+
         request = GovernedRequest(
             messages=[{"role": "user", "content": content}],
             model=OPENAI_LATEST_MODEL,  # current OpenAI model (gpt-6-sol; multimodal/vision-capable)
@@ -174,6 +192,7 @@ class VideoService:
         except Exception as e:
             logger.error(f"Exception during gateway video analysis: {e}")
             return f"Vision analysis exception: {str(e)}"
+
 
 _fallback_video_service: VideoService | None = None
 

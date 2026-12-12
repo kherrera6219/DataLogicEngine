@@ -21,7 +21,7 @@ depends_on = None
 
 _AUDIT_COLUMNS = [
     ("tier", sa.String(10)),
-    ("coordinate17_id", sa.String(36)),   # UUID stored as string for SQLite compat
+    ("coordinate17_id", sa.String(36)),  # UUID stored as string for SQLite compat
     ("evidence_pack_hash", sa.String(64)),
     ("layers_executed", sa.JSON()),
     ("refinement_cycles", sa.Integer()),

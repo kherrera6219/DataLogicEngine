@@ -61,10 +61,14 @@ def begin_idempotent_request(
     now = datetime.now(UTC)
 
     def existing_record():
-        return session.query(model_cls).filter_by(
-            api_key_id=client_id,
-            idempotency_key=key,
-        ).first()
+        return (
+            session.query(model_cls)
+            .filter_by(
+                api_key_id=client_id,
+                idempotency_key=key,
+            )
+            .first()
+        )
 
     existing = existing_record()
     if existing is not None and _is_expired(existing, now):
@@ -74,7 +78,10 @@ def begin_idempotent_request(
     if existing is not None:
         if existing.request_sha256 != digest:
             return IdempotencyDecision("conflict", existing)
-        if existing.state in {"completed", "failed"} and existing.response_payload is not None:
+        if (
+            existing.state in {"completed", "failed"}
+            and existing.response_payload is not None
+        ):
             return IdempotencyDecision("replay", existing)
         return IdempotencyDecision("in_progress", existing)
 
@@ -97,7 +104,10 @@ def begin_idempotent_request(
             raise
         if raced.request_sha256 != digest:
             return IdempotencyDecision("conflict", raced)
-        if raced.state in {"completed", "failed"} and raced.response_payload is not None:
+        if (
+            raced.state in {"completed", "failed"}
+            and raced.response_payload is not None
+        ):
             return IdempotencyDecision("replay", raced)
         return IdempotencyDecision("in_progress", raced)
 

@@ -10,7 +10,9 @@ from backend.llm_gateway.external_contract import resolve_gateway_profile
 LOOPBACK_LISTENER_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
 
 
-def resolve_loopback_listener_host(raw_host: str | None, *, default: str = "127.0.0.1") -> str:
+def resolve_loopback_listener_host(
+    raw_host: str | None, *, default: str = "127.0.0.1"
+) -> str:
     """Return a qualified profile's host; all current profiles stay loopback."""
 
     # This validates desktop_loopback/same_host_gateway and rejects private mode

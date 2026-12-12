@@ -2,6 +2,7 @@
 Comprehensive tests for Persona Axes (Axes 8-11).
 Tests validate Phase 2 persona system implementation.
 """
+
 import pytest
 from unittest.mock import Mock
 from core.axes.axis8_knowledge_expert import KnowledgeExpertAxis
@@ -17,46 +18,49 @@ class TestAxis8KnowledgeExpert:
         """Setup test fixtures."""
         self.axis = KnowledgeExpertAxis()
         self.mock_context = {
-            'query': 'What is quantum computing?',
-            'domain': 'technology',
-            'user': Mock(id=1, username='test_user')
+            "query": "What is quantum computing?",
+            "domain": "technology",
+            "user": Mock(id=1, username="test_user"),
         }
 
     def test_knowledge_expert_initialization(self):
         """Test knowledge expert initializes properly."""
         assert self.axis is not None
-        assert hasattr(self.axis, 'navigate') or hasattr(self.axis, 'process')
+        assert hasattr(self.axis, "navigate") or hasattr(self.axis, "process")
 
     def test_knowledge_expert_generates_domain_response(self):
         """Test knowledge expert generates domain-specific response."""
         result = self.axis.navigate(**self.mock_context)
         assert result is not None
-        assert 'response' in result or 'expert_profile' in result
-        assert 'confidence' in result or 'axis' in result
+        assert "response" in result or "expert_profile" in result
+        assert "confidence" in result or "axis" in result
 
     def test_knowledge_expert_has_high_domain_expertise(self):
         """Test knowledge expert shows high confidence in domain."""
         result = self.axis.navigate(**self.mock_context)
         # Knowledge expert should return valid axis data
         assert result is not None
-        assert 'axis' in result or 'expert_profile' in result
+        assert "axis" in result or "expert_profile" in result
 
     def test_knowledge_expert_cites_sources(self):
         """Test knowledge expert provides source citations."""
         result = self.axis.navigate(**self.mock_context)
         # Should include sources or references or response
-        assert 'sources' in result or 'citations' in result or 'references' in result or 'response' in result or 'expert_profile' in result
+        assert (
+            "sources" in result
+            or "citations" in result
+            or "references" in result
+            or "response" in result
+            or "expert_profile" in result
+        )
 
     def test_knowledge_expert_handles_unknown_domain(self):
         """Test knowledge expert handles queries outside expertise."""
-        unknown_context = {
-            'query': 'Very obscure topic',
-            'domain': 'unknown_domain'
-        }
+        unknown_context = {"query": "Very obscure topic", "domain": "unknown_domain"}
         result = self.axis.navigate(**unknown_context)
         assert result is not None
         # Should return valid result even for unknown domains
-        assert 'axis' in result or 'expert_profile' in result
+        assert "axis" in result or "expert_profile" in result
 
 
 class TestAxis9SectorExpert:
@@ -66,34 +70,39 @@ class TestAxis9SectorExpert:
         """Setup test fixtures."""
         self.axis = SectorExpertAxis()
         self.mock_context = {
-            'query': 'What are the key trends in healthcare?',
-            'sector': 'healthcare',
-            'user': Mock(id=1, username='test_user')
+            "query": "What are the key trends in healthcare?",
+            "sector": "healthcare",
+            "user": Mock(id=1, username="test_user"),
         }
 
     def test_sector_expert_initialization(self):
         """Test sector expert initializes properly."""
         assert self.axis is not None
-        assert hasattr(self.axis, 'navigate') or hasattr(self.axis, 'process')
+        assert hasattr(self.axis, "navigate") or hasattr(self.axis, "process")
 
     def test_sector_expert_provides_industry_insights(self):
         """Test sector expert provides industry-specific insights."""
         result = self.axis.navigate(**self.mock_context)
         assert result is not None
-        assert 'response' in result or 'sector_analysis' in result or 'expert_profile' in result or 'axis' in result
+        assert (
+            "response" in result
+            or "sector_analysis" in result
+            or "expert_profile" in result
+            or "axis" in result
+        )
 
     def test_sector_expert_includes_market_trends(self):
         """Test sector expert incorporates market trends."""
         result = self.axis.navigate(**self.mock_context)
         # Should provide sector-specific insights
         assert result is not None
-        assert 'axis' in result or 'response' in result or 'expert_profile' in result
+        assert "axis" in result or "response" in result or "expert_profile" in result
 
     def test_sector_expert_handles_multiple_sectors(self):
         """Test sector expert can handle cross-sector queries."""
         multi_sector_context = {
-            'query': 'Healthcare and technology convergence',
-            'sectors': ['healthcare', 'technology']
+            "query": "Healthcare and technology convergence",
+            "sectors": ["healthcare", "technology"],
         }
         result = self.axis.navigate(**multi_sector_context)
         assert result is not None
@@ -103,7 +112,7 @@ class TestAxis9SectorExpert:
         result = self.axis.navigate(**self.mock_context)
         # Should return valid axis data
         assert result is not None
-        assert 'axis' in result or 'expert_profile' in result
+        assert "axis" in result or "expert_profile" in result
 
 
 class TestAxis10RegulatoryExpert:
@@ -113,33 +122,44 @@ class TestAxis10RegulatoryExpert:
         """Setup test fixtures."""
         self.axis = RegulatoryExpertAxis()
         self.mock_context = {
-            'query': 'What are GDPR requirements for data processing?',
-            'framework': 'GDPR',
-            'user': Mock(id=1, username='test_user')
+            "query": "What are GDPR requirements for data processing?",
+            "framework": "GDPR",
+            "user": Mock(id=1, username="test_user"),
         }
 
     def test_regulatory_expert_initialization(self):
         """Test regulatory expert initializes properly."""
         assert self.axis is not None
-        assert hasattr(self.axis, 'navigate') or hasattr(self.axis, 'process')
+        assert hasattr(self.axis, "navigate") or hasattr(self.axis, "process")
 
     def test_regulatory_expert_provides_framework_guidance(self):
         """Test regulatory expert provides specific framework guidance."""
         result = self.axis.navigate(**self.mock_context)
         assert result is not None
-        assert 'response' in result or 'regulatory_guidance' in result or 'expert_profile' in result or 'axis' in result
+        assert (
+            "response" in result
+            or "regulatory_guidance" in result
+            or "expert_profile" in result
+            or "axis" in result
+        )
 
     def test_regulatory_expert_cites_regulations(self):
         """Test regulatory expert cites specific regulations."""
         result = self.axis.navigate(**self.mock_context)
         # Should reference specific regulations or return axis data
-        assert 'citations' in result or 'regulations' in result or 'frameworks' in result or 'response' in result or 'axis' in result
+        assert (
+            "citations" in result
+            or "regulations" in result
+            or "frameworks" in result
+            or "response" in result
+            or "axis" in result
+        )
 
     def test_regulatory_expert_handles_multiple_frameworks(self):
         """Test regulatory expert handles multiple frameworks."""
         multi_framework_context = {
-            'query': 'Data protection requirements',
-            'frameworks': ['GDPR', 'CCPA', 'HIPAA']
+            "query": "Data protection requirements",
+            "frameworks": ["GDPR", "CCPA", "HIPAA"],
         }
         result = self.axis.navigate(**multi_framework_context)
         assert result is not None
@@ -148,14 +168,20 @@ class TestAxis10RegulatoryExpert:
         """Test regulatory expert provides actionable compliance steps."""
         result = self.axis.navigate(**self.mock_context)
         # Should include guidance or recommendations or axis data
-        assert 'recommendations' in result or 'steps' in result or 'response' in result or 'guidance' in result or 'axis' in result
+        assert (
+            "recommendations" in result
+            or "steps" in result
+            or "response" in result
+            or "guidance" in result
+            or "axis" in result
+        )
 
     def test_regulatory_expert_warns_of_penalties(self):
         """Test regulatory expert mentions penalties for non-compliance."""
         result = self.axis.navigate(**self.mock_context)
         # Should return valid axis data
         assert result is not None
-        assert 'axis' in result or 'response' in result or 'expert_profile' in result
+        assert "axis" in result or "response" in result or "expert_profile" in result
 
 
 class TestAxis11ComplianceExpert:
@@ -165,45 +191,66 @@ class TestAxis11ComplianceExpert:
         """Setup test fixtures."""
         self.axis = ComplianceExpertAxis()
         self.mock_context = {
-            'query': 'How to implement SOC2 controls?',
-            'standard': 'SOC2',
-            'user': Mock(id=1, username='test_user')
+            "query": "How to implement SOC2 controls?",
+            "standard": "SOC2",
+            "user": Mock(id=1, username="test_user"),
         }
 
     def test_compliance_expert_initialization(self):
         """Test compliance expert initializes properly."""
         assert self.axis is not None
-        assert hasattr(self.axis, 'navigate') or hasattr(self.axis, 'process')
+        assert hasattr(self.axis, "navigate") or hasattr(self.axis, "process")
 
     def test_compliance_expert_provides_implementation_guidance(self):
         """Test compliance expert provides practical implementation steps."""
         result = self.axis.navigate(**self.mock_context)
         assert result is not None
-        assert 'response' in result or 'implementation_plan' in result or 'expert_profile' in result or 'axis' in result
+        assert (
+            "response" in result
+            or "implementation_plan" in result
+            or "expert_profile" in result
+            or "axis" in result
+        )
 
     def test_compliance_expert_assesses_risk(self):
         """Test compliance expert includes risk assessment."""
         result = self.axis.navigate(**self.mock_context)
         # Should provide risk insights or valid axis data
-        assert 'risk' in result or 'risks' in result or 'assessment' in result or 'response' in result or 'axis' in result
+        assert (
+            "risk" in result
+            or "risks" in result
+            or "assessment" in result
+            or "response" in result
+            or "axis" in result
+        )
 
     def test_compliance_expert_maps_controls(self):
         """Test compliance expert maps controls to requirements."""
         result = self.axis.navigate(**self.mock_context)
         # Should map controls or return valid axis data
-        assert 'controls' in result or 'mappings' in result or 'response' in result or 'axis' in result
+        assert (
+            "controls" in result
+            or "mappings" in result
+            or "response" in result
+            or "axis" in result
+        )
 
     def test_compliance_expert_provides_evidence_requirements(self):
         """Test compliance expert specifies evidence requirements."""
         result = self.axis.navigate(**self.mock_context)
         # Should include evidence needs or valid axis data
-        assert 'evidence' in result or 'documentation' in result or 'response' in result or result is not None
+        assert (
+            "evidence" in result
+            or "documentation" in result
+            or "response" in result
+            or result is not None
+        )
 
     def test_compliance_expert_handles_multiple_standards(self):
         """Test compliance expert handles multiple compliance standards."""
         multi_standard_context = {
-            'query': 'Overlapping compliance requirements',
-            'standards': ['SOC2', 'ISO27001', 'PCI-DSS']
+            "query": "Overlapping compliance requirements",
+            "standards": ["SOC2", "ISO27001", "PCI-DSS"],
         }
         result = self.axis.navigate(**multi_standard_context)
         assert result is not None
@@ -213,7 +260,7 @@ class TestAxis11ComplianceExpert:
         result = self.axis.navigate(**self.mock_context)
         # Should provide prioritization or valid axis data
         assert result is not None
-        assert 'axis' in result or 'response' in result or 'expert_profile' in result
+        assert "axis" in result or "response" in result or "expert_profile" in result
 
 
 class TestPersonaIntegration:
@@ -234,10 +281,10 @@ class TestPersonaIntegration:
     def test_personas_provide_different_perspectives(self):
         """Test different personas provide unique perspectives."""
         context = {
-            'query': 'Data protection implementation',
-            'domain': 'technology',
-            'sector': 'healthcare',
-            'framework': 'HIPAA'
+            "query": "Data protection implementation",
+            "domain": "technology",
+            "sector": "healthcare",
+            "framework": "HIPAA",
         }
 
         axis8 = KnowledgeExpertAxis()
@@ -261,13 +308,13 @@ class TestPersonaIntegration:
 
     def test_personas_can_be_combined(self):
         """Test persona responses can be aggregated."""
-        context = {'query': 'Test query for all personas'}
+        context = {"query": "Test query for all personas"}
 
         personas = [
             KnowledgeExpertAxis(),
             SectorExpertAxis(),
             RegulatoryExpertAxis(),
-            ComplianceExpertAxis()
+            ComplianceExpertAxis(),
         ]
 
         results = []
@@ -281,20 +328,20 @@ class TestPersonaIntegration:
 
     def test_persona_confidence_aggregation(self):
         """Test persona confidence scores can be aggregated."""
-        context = {'query': 'Multi-persona query'}
+        context = {"query": "Multi-persona query"}
 
         personas = [
             KnowledgeExpertAxis(),
             SectorExpertAxis(),
             RegulatoryExpertAxis(),
-            ComplianceExpertAxis()
+            ComplianceExpertAxis(),
         ]
 
         confidences = []
         for persona in personas:
             result = persona.navigate(**context)
-            if result and 'confidence' in result:
-                confidences.append(result['confidence'])
+            if result and "confidence" in result:
+                confidences.append(result["confidence"])
 
         if confidences:
             # Average confidence
@@ -307,13 +354,13 @@ class TestPersonaEdgeCases:
 
     def test_empty_query_handling(self):
         """Test personas handle empty queries gracefully."""
-        empty_context = {'query': ''}
+        empty_context = {"query": ""}
 
         personas = [
             KnowledgeExpertAxis(),
             SectorExpertAxis(),
             RegulatoryExpertAxis(),
-            ComplianceExpertAxis()
+            ComplianceExpertAxis(),
         ]
 
         for persona in personas:
@@ -328,7 +375,7 @@ class TestPersonaEdgeCases:
             KnowledgeExpertAxis(),
             SectorExpertAxis(),
             RegulatoryExpertAxis(),
-            ComplianceExpertAxis()
+            ComplianceExpertAxis(),
         ]
 
         for persona in personas:
@@ -338,12 +385,12 @@ class TestPersonaEdgeCases:
     def test_very_long_query(self):
         """Test personas handle very long queries."""
         long_query = "Test query " * 1000  # Very long query
-        context = {'query': long_query}
+        context = {"query": long_query}
 
         axis8 = KnowledgeExpertAxis()
         result = axis8.navigate(**context)
         assert result is not None
 
 
-if __name__ == '__main__':
-    pytest.main([__file__, '-v'])
+if __name__ == "__main__":
+    pytest.main([__file__, "-v"])

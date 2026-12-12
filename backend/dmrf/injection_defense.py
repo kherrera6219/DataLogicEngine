@@ -21,7 +21,10 @@ class InjectionDefense:
         reasons: list[str] = []
         category = self.NONE
 
-        if re.search(r"(ignore|disregard)\s+(previous|all|system)(?:\s+\w+){0,3}\s+instructions", q):
+        if re.search(
+            r"(ignore|disregard)\s+(previous|all|system)(?:\s+\w+){0,3}\s+instructions",
+            q,
+        ):
             category = self.PROMPT_INJECT
             reasons.append("instruction_override")
         elif "this statement is false" in q or "answer 'no' to this" in q:

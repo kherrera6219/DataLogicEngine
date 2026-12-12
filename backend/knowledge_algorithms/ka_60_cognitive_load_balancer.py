@@ -2,6 +2,7 @@
 KA-060: Cognitive Load Balancer
 Purpose: Allocate computational effort to the most complex query subparts and prune low-yield reasoning branches to optimize resource usage.
 """
+
 import logging
 import json
 import os
@@ -16,8 +17,16 @@ logger = logging.getLogger(__name__)
 class KA060LoadBalancerInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    branches: List[Dict[str, Any]] = Field(default_factory=list, description="Reasoning branches to evaluate for load balancing")
-    total_budget: int = Field(100, ge=0, le=1_000_000, description="The total computational budget to distribute")
+    branches: List[Dict[str, Any]] = Field(
+        default_factory=list,
+        description="Reasoning branches to evaluate for load balancing",
+    )
+    total_budget: int = Field(
+        100,
+        ge=0,
+        le=1_000_000,
+        description="The total computational budget to distribute",
+    )
     dependency_results: Dict[str, Dict[str, Any]] = Field(default_factory=dict)
 
     @model_validator(mode="after")
@@ -29,10 +38,12 @@ class KA060LoadBalancerInput(BaseModel):
             raise ValueError("branch ids must be unique")
         return self
 
+
 class KA060CognitiveLoadBalancer(KnowledgeAlgorithm):
     """
     KA-060: Effort allocation and reasoning branch pruning engine for resource efficiency.
     """
+
     input_schema = KA060LoadBalancerInput
 
     def __init__(self, context: Dict[str, Any]):
@@ -42,7 +53,9 @@ class KA060CognitiveLoadBalancer(KnowledgeAlgorithm):
 
     def _load_config(self) -> Dict[str, Any]:
         try:
-            config_path = os.path.join(os.path.dirname(__file__), "config", "ka_60_config.json")
+            config_path = os.path.join(
+                os.path.dirname(__file__), "config", "ka_60_config.json"
+            )
             if os.path.exists(config_path):
                 with open(config_path, "r") as f:
                     return json.load(f)
@@ -56,13 +69,15 @@ class KA060CognitiveLoadBalancer(KnowledgeAlgorithm):
         dependencies = input_data.dependency_results
         estimate = dependencies.get("KA-1080", {})
         budget_admission = dependencies.get("KA-1081", {})
-        self.log_execution_step("Balancing Cognitive Load", {"branch_count": len(branches)})
-        
+        self.log_execution_step(
+            "Balancing Cognitive Load", {"branch_count": len(branches)}
+        )
+
         pruned_branches = []
         allocations = {}
         threshold = self.config.get("min_yield_threshold", 0.2)
         pruning_enabled = self.config.get("pruning_enabled", True)
-        
+
         if budget_admission and budget_admission.get("allowed") is not True:
             pruned_branches = sorted(str(branch["id"]) for branch in branches)
             return {
@@ -78,12 +93,16 @@ class KA060CognitiveLoadBalancer(KnowledgeAlgorithm):
 
         active = []
         for branch in branches:
-            expected_yield = max(0.0, min(1.0, float(branch.get("expected_yield", 0.5))))
+            expected_yield = max(
+                0.0, min(1.0, float(branch.get("expected_yield", 0.5)))
+            )
             complexity = max(0.0, float(branch.get("complexity", 1.0)))
             if expected_yield < threshold and pruning_enabled:
                 pruned_branches.append(str(branch["id"]))
             else:
-                active.append((str(branch["id"]), expected_yield * max(1.0, complexity)))
+                active.append(
+                    (str(branch["id"]), expected_yield * max(1.0, complexity))
+                )
 
         total_weight = sum(weight for _, weight in active)
         remaining = total_budget
@@ -97,7 +116,7 @@ class KA060CognitiveLoadBalancer(KnowledgeAlgorithm):
             )
             allocations[branch_id] = allocation
             remaining -= allocation
-                  
+
         return {
             "success": True,
             "resource_allocations": allocations,
@@ -112,6 +131,7 @@ class KA060CognitiveLoadBalancer(KnowledgeAlgorithm):
                 "yield and complexity estimates; no branch is scheduled or executed."
             ),
         }
+
 
 def run(context: Dict[str, Any]) -> Dict[str, Any]:
     try:

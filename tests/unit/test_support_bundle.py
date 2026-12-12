@@ -112,8 +112,12 @@ def test_preview_creates_no_archive_and_exposes_only_redacted_inventory(tmp_path
 def test_archive_is_redacted_allowlisted_and_hashed(tmp_path, monkeypatch):
     _seed_sensitive_files(tmp_path)
     output_dir = tmp_path / "output"
-    monkeypatch.setenv("DATABASE_URL", "postgresql://user:password@localhost:5432/dle?sslkey=secret")
-    monkeypatch.setenv("RATELIMIT_STORAGE_URI", "redis://user:password@localhost:6379/0")
+    monkeypatch.setenv(
+        "DATABASE_URL", "postgresql://user:password@localhost:5432/dle?sslkey=secret"
+    )
+    monkeypatch.setenv(
+        "RATELIMIT_STORAGE_URI", "redis://user:password@localhost:6379/0"
+    )
     monkeypatch.setenv("OPENAI_API_KEY", SECRET)
     monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
@@ -130,7 +134,9 @@ def test_archive_is_redacted_allowlisted_and_hashed(tmp_path, monkeypatch):
     assert archive_path.exists()
     assert sidecar_path.exists()
     digest = hashlib.sha256(archive_path.read_bytes()).hexdigest()
-    assert sidecar_path.read_text(encoding="ascii") == f"{digest}  {archive_path.name}\n"
+    assert (
+        sidecar_path.read_text(encoding="ascii") == f"{digest}  {archive_path.name}\n"
+    )
 
     with zipfile.ZipFile(archive_path) as archive:
         names = set(archive.namelist())
@@ -147,7 +153,10 @@ def test_archive_is_redacted_allowlisted_and_hashed(tmp_path, monkeypatch):
         environment = json.loads(archive.read("environment_sanitized.json"))
         assert environment["DATABASE_URL"] == "postgresql://localhost:5432/dle"
         assert environment["RATELIMIT_STORAGE_URI"] == "redis://localhost:6379/0"
-        assert environment["provider_keys_configured"] == {"openai": True, "google": False}
+        assert environment["provider_keys_configured"] == {
+            "openai": True,
+            "google": False,
+        }
 
         inventory = json.loads(archive.read("files.json"))
         for item in inventory:
@@ -159,7 +168,9 @@ def test_optional_encryption_removes_plaintext_archive(tmp_path):
     archive_path = tmp_path / "support.zip"
     archive_path.write_bytes(b"sensitive diagnostics")
 
-    encrypted_path = bundle.encrypt_archive(archive_path, "correct horse battery staple")
+    encrypted_path = bundle.encrypt_archive(
+        archive_path, "correct horse battery staple"
+    )
 
     assert not archive_path.exists()
     assert encrypted_path.suffix == ".enc"

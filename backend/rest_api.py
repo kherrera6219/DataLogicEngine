@@ -1,4 +1,3 @@
-
 """
 Universal Knowledge Graph (UKG) System - REST API
 
@@ -15,7 +14,8 @@ from backend.utils.error_normalization import normalize_public_error_message
 logger = logging.getLogger(__name__)
 
 # Create Blueprint for REST API
-rest_api = Blueprint('rest_api', __name__, url_prefix='/api/v1')
+rest_api = Blueprint("rest_api", __name__, url_prefix="/api/v1")
+
 
 # Standard response formatters
 def success_response(data, message="Operation successful", status_code=200):
@@ -24,9 +24,10 @@ def success_response(data, message="Operation successful", status_code=200):
         "success": True,
         "message": message,
         "data": data,
-        "timestamp": datetime.now(UTC).isoformat()
+        "timestamp": datetime.now(UTC).isoformat(),
     }
     return jsonify(response), status_code
+
 
 def error_response(message, error_code=None, status_code=400):
     """Format a standard error response."""
@@ -34,21 +35,22 @@ def error_response(message, error_code=None, status_code=400):
         "success": False,
         "message": message,
         "error_code": error_code,
-        "timestamp": datetime.now(UTC).isoformat()
+        "timestamp": datetime.now(UTC).isoformat(),
     }
     return jsonify(response), status_code
 
 
-
 # Knowledge Graph endpoints
-@rest_api.route('/graph/stats', methods=['GET'])
+@rest_api.route("/graph/stats", methods=["GET"])
 def get_graph_stats():
     """Get statistics about the knowledge graph."""
     try:
-        graph_manager = current_app.config.get('GRAPH_MANAGER')
+        graph_manager = current_app.config.get("GRAPH_MANAGER")
         if not graph_manager:
-            return error_response("Graph manager not initialized", "GRAPH_NOT_INIT", 500)
-        
+            return error_response(
+                "Graph manager not initialized", "GRAPH_NOT_INIT", 500
+            )
+
         stats = graph_manager.get_statistics()
         return success_response(stats)
     except Exception as e:
@@ -59,27 +61,26 @@ def get_graph_stats():
             500,
         )
 
+
 # Pillar Level endpoints - DEPRECATED: Handled by pillar_api.py
-
-
 
 
 # Sector endpoints - DEPRECATED: Handled by ukg_api.py
 
 
 # Query endpoints
-@rest_api.route('/query', methods=['POST'])
+@rest_api.route("/query", methods=["POST"])
 def process_query():
     """Process a query through the UKG system."""
     try:
         data = request.json
         if not data:
             return error_response("No data provided", "INVALID_REQUEST", 400)
-        
-        query = data.get('query')
+
+        query = data.get("query")
         if not query:
             return error_response("Query is required", "MISSING_FIELD", 400)
-        
+
         import asyncio
 
         from backend.governed_execution import GovernedRequest
@@ -105,16 +106,18 @@ def process_query():
                 (response.failure or {}).get("code", "QUERY_ERROR"),
                 503,
             )
-        
-        return success_response({
-            "response": response.content,
-            "run_id": response.run_id,
-            "contract_version": response.contract_version,
-            "status": response.status,
-            "confidence": response.confidence,
-            "provider_used": response.provider_used,
-            "model_used": response.model_used,
-        })
+
+        return success_response(
+            {
+                "response": response.content,
+                "run_id": response.run_id,
+                "contract_version": response.contract_version,
+                "status": response.status,
+                "confidence": response.confidence,
+                "provider_used": response.provider_used,
+                "model_used": response.model_used,
+            }
+        )
     except Exception as e:
         logger.error(f"Error processing query: {str(e)}")
         return error_response(
@@ -122,6 +125,7 @@ def process_query():
             "QUERY_ERROR",
             500,
         )
+
 
 # Simulation endpoints - DEPRECATED: Handled by routes/simulation_routes.py
 

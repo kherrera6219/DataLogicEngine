@@ -25,11 +25,19 @@ from .process_containment import (
     ProcessTreeGuard,
     attach_process_tree_guard,
 )
-from .isolated_process import IsolatedConnectorGuard, connector_grants, launch_isolated_connector
+from .isolated_process import (
+    IsolatedConnectorGuard,
+    connector_grants,
+    launch_isolated_connector,
+)
 
 from .mcp_protocol import (
-    MCPMessage, MCPClientInfo, MCPMethod,
-    MCPError, MCPErrorCode, MCPRequestHandler
+    MCPMessage,
+    MCPClientInfo,
+    MCPMethod,
+    MCPError,
+    MCPErrorCode,
+    MCPRequestHandler,
 )
 
 
@@ -93,8 +101,13 @@ class MCPClient(MCPRequestHandler):
         self.containment_status = "not_started"
 
         # Register protocol handlers
-        self.register_handler(MCPMethod.SAMPLING_CREATE_MESSAGE.value, self._handle_sampling_create_message)
-        self.register_handler(MCPMethod.RESOURCES_UPDATED.value, self._handle_resources_updated)
+        self.register_handler(
+            MCPMethod.SAMPLING_CREATE_MESSAGE.value,
+            self._handle_sampling_create_message,
+        )
+        self.register_handler(
+            MCPMethod.RESOURCES_UPDATED.value, self._handle_resources_updated
+        )
 
         logger.info(f"MCP Client '{self.name}' created with ID: {self.client_id}")
 
@@ -129,27 +142,44 @@ class MCPClient(MCPRequestHandler):
 
         # Do not pass the full parent environment to an untrusted connector.
         inherited_names = (
-            "SystemRoot", "WINDIR", "TEMP", "TMP", "LOCALAPPDATA", "APPDATA", "USERPROFILE"
+            "SystemRoot",
+            "WINDIR",
+            "TEMP",
+            "TMP",
+            "LOCALAPPDATA",
+            "APPDATA",
+            "USERPROFILE",
         )
-        sub_env = {key: os.environ[key] for key in inherited_names if os.environ.get(key)}
+        sub_env = {
+            key: os.environ[key] for key in inherited_names if os.environ.get(key)
+        }
         sub_env.update({"PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1"})
         if env:
             sub_env.update({str(key): str(value) for key, value in env.items()})
 
         creationflags = 0
         if os.name == "nt":
-            creationflags = getattr(__import__("subprocess"), "CREATE_NEW_PROCESS_GROUP", 0)
+            creationflags = getattr(
+                __import__("subprocess"), "CREATE_NEW_PROCESS_GROUP", 0
+            )
 
         try:
             if os.name == "nt":
                 if self.journal_dir is None:
-                    raise ConnectorIsolationError("Connector access journal is not configured")
+                    raise ConnectorIsolationError(
+                        "Connector access journal is not configured"
+                    )
                 grants = connector_grants(
-                    command, cwd=cwd, file_roots=file_roots or [],
+                    command,
+                    cwd=cwd,
+                    file_roots=file_roots or [],
                     approved_scopes=approved_scopes or [],
                 )
                 self.process, self.process_guard = await launch_isolated_connector(
-                    command, env=sub_env, cwd=cwd, grants=grants,
+                    command,
+                    env=sub_env,
+                    cwd=cwd,
+                    grants=grants,
                     journal_dir=self.journal_dir,
                     max_process_memory_mb=max_process_memory_mb,
                     limit=self.max_message_bytes + 1,
@@ -204,7 +234,7 @@ class MCPClient(MCPRequestHandler):
                 ) from exc
 
         self.connected = True
-        
+
         # Start stdio background readers
         self.read_task = asyncio.create_task(self._read_loop())
         self.stderr_task = asyncio.create_task(self._stderr_loop())
@@ -219,9 +249,9 @@ class MCPClient(MCPRequestHandler):
                 "capabilities": {},
                 "clientInfo": {
                     "name": client_info.name,
-                    "version": client_info.version
-                }
-            }
+                    "version": client_info.version,
+                },
+            },
         )
 
         try:
@@ -240,15 +270,14 @@ class MCPClient(MCPRequestHandler):
                 )
             self.server_info = _require_result(response).get("serverInfo")
             self.server_capabilities = _require_result(response).get("capabilities")
-            logger.info(f"Connected via stdio to external MCP server: {self.server_info.get('name') if self.server_info else 'Unknown'}")
-            
-            # Send initialized notification (standard protocol message)
-            initialized_msg = MCPMessage(
-                method=MCPMethod.INITIALIZED.value,
-                params={}
+            logger.info(
+                f"Connected via stdio to external MCP server: {self.server_info.get('name') if self.server_info else 'Unknown'}"
             )
+
+            # Send initialized notification (standard protocol message)
+            initialized_msg = MCPMessage(method=MCPMethod.INITIALIZED.value, params={})
             await self._write_message(initialized_msg)
-            
+
             return _require_result(response)
         except Exception as e:
             await self.disconnect_async()
@@ -271,31 +300,41 @@ class MCPClient(MCPRequestHandler):
             self.pending_requests[message.id] = future
             await self._write_message(message)
             try:
-                return await asyncio.wait_for(future, timeout=self.request_timeout_seconds)
+                return await asyncio.wait_for(
+                    future, timeout=self.request_timeout_seconds
+                )
             except asyncio.CancelledError:
                 self.pending_requests.pop(message.id, None)
-                await self._send_cancel_notification(message.id, "Owner cancelled the operation")
+                await self._send_cancel_notification(
+                    message.id, "Owner cancelled the operation"
+                )
                 raise
             except TimeoutError as exc:
                 self.pending_requests.pop(message.id, None)
-                await self._send_cancel_notification(message.id, "Request deadline exceeded")
+                await self._send_cancel_notification(
+                    message.id, "Request deadline exceeded"
+                )
                 raise MCPError(
                     MCPErrorCode.INTERNAL_ERROR,
                     "MCP request timed out",
                     {"reason": "MCP_REQUEST_TIMEOUT"},
                 ) from exc
-        
-        raise MCPError(MCPErrorCode.INTERNAL_ERROR, "No external subprocess transport active")
+
+        raise MCPError(
+            MCPErrorCode.INTERNAL_ERROR, "No external subprocess transport active"
+        )
 
     async def _send_cancel_notification(self, request_id: str, reason: str) -> None:
         """Best-effort MCP cancellation notification without request content."""
         if not self.connected or not self.process:
             return
         try:
-            await self._write_message(MCPMessage(
-                method="notifications/cancelled",
-                params={"requestId": request_id, "reason": reason},
-            ))
+            await self._write_message(
+                MCPMessage(
+                    method="notifications/cancelled",
+                    params={"requestId": request_id, "reason": reason},
+                )
+            )
         except Exception:
             logger.warning("MCP cancellation notification could not be delivered")
 
@@ -337,9 +376,13 @@ class MCPClient(MCPRequestHandler):
                     break
                 self.stderr_bytes_seen += len(line)
                 if self.stderr_bytes_seen > self.max_stderr_bytes:
-                    logger.warning("MCP server stderr limit exceeded; remaining stderr is suppressed")
+                    logger.warning(
+                        "MCP server stderr limit exceeded; remaining stderr is suppressed"
+                    )
                     break
-                err_msg = redact_sensitive_text(line.decode("utf-8", errors="replace").strip())
+                err_msg = redact_sensitive_text(
+                    line.decode("utf-8", errors="replace").strip()
+                )
                 logger.warning("[MCP-Server-Stderr] %s", err_msg[:2_000])
             except asyncio.CancelledError:
                 break
@@ -386,10 +429,7 @@ class MCPClient(MCPRequestHandler):
 
     async def initialize(self, server_handler: Any) -> Dict[str, Any]:
         """Initialize connection with an in-memory MCP server"""
-        client_info = MCPClientInfo(
-            name=self.name,
-            version=self.version
-        )
+        client_info = MCPClientInfo(name=self.name, version=self.version)
 
         message = MCPMessage(
             id=self._get_next_message_id(),
@@ -399,9 +439,9 @@ class MCPClient(MCPRequestHandler):
                 "capabilities": {},
                 "clientInfo": {
                     "name": client_info.name,
-                    "version": client_info.version
-                }
-            }
+                    "version": client_info.version,
+                },
+            },
         )
 
         response = await server_handler.handle_request(message)
@@ -409,14 +449,16 @@ class MCPClient(MCPRequestHandler):
         if response.error:
             raise MCPError(
                 response.error.get("code", MCPErrorCode.INTERNAL_ERROR),
-                response.error.get("message", "Unknown error")
+                response.error.get("message", "Unknown error"),
             )
 
         self.connected = True
         self.server_info = _require_result(response).get("serverInfo")
         self.server_capabilities = _require_result(response).get("capabilities")
 
-        logger.info(f"Connected to in-memory MCP server: {self.server_info.get('name') if self.server_info else 'Unknown'}")
+        logger.info(
+            f"Connected to in-memory MCP server: {self.server_info.get('name') if self.server_info else 'Unknown'}"
+        )
 
         return _require_result(response)
 
@@ -428,7 +470,7 @@ class MCPClient(MCPRequestHandler):
         message = MCPMessage(
             id=self._get_next_message_id(),
             method=MCPMethod.RESOURCES_LIST.value,
-            params={}
+            params={},
         )
 
         if self.process:
@@ -439,15 +481,13 @@ class MCPClient(MCPRequestHandler):
         if response.error:
             raise MCPError(
                 response.error.get("code", MCPErrorCode.INTERNAL_ERROR),
-                response.error.get("message", "Unknown error")
+                response.error.get("message", "Unknown error"),
             )
 
         return _require_result(response).get("resources", [])
 
     async def read_resource(
-        self,
-        server_handler: Any = None,
-        uri: str = ""
+        self, server_handler: Any = None, uri: str = ""
     ) -> Dict[str, Any]:
         """Read a resource from the server"""
         if not self.connected:
@@ -456,7 +496,7 @@ class MCPClient(MCPRequestHandler):
         message = MCPMessage(
             id=self._get_next_message_id(),
             method=MCPMethod.RESOURCES_READ.value,
-            params={"uri": uri}
+            params={"uri": uri},
         )
 
         if self.process:
@@ -467,15 +507,13 @@ class MCPClient(MCPRequestHandler):
         if response.error:
             raise MCPError(
                 response.error.get("code", MCPErrorCode.INTERNAL_ERROR),
-                response.error.get("message", "Unknown error")
+                response.error.get("message", "Unknown error"),
             )
 
         return _require_result(response)
 
     async def subscribe_resource(
-        self,
-        server_handler: Any = None,
-        uri: str = ""
+        self, server_handler: Any = None, uri: str = ""
     ) -> Dict[str, Any]:
         """Subscribe to resource updates"""
         if not self.connected:
@@ -484,7 +522,7 @@ class MCPClient(MCPRequestHandler):
         message = MCPMessage(
             id=self._get_next_message_id(),
             method=MCPMethod.RESOURCES_SUBSCRIBE.value,
-            params={"uri": uri}
+            params={"uri": uri},
         )
 
         if self.process:
@@ -495,16 +533,14 @@ class MCPClient(MCPRequestHandler):
         if response.error:
             raise MCPError(
                 response.error.get("code", MCPErrorCode.INTERNAL_ERROR),
-                response.error.get("message", "Unknown error")
+                response.error.get("message", "Unknown error"),
             )
 
         logger.info(f"Subscribed to resource: {uri}")
         return _require_result(response)
 
     async def unsubscribe_resource(
-        self,
-        server_handler: Any = None,
-        uri: str = ""
+        self, server_handler: Any = None, uri: str = ""
     ) -> Dict[str, Any]:
         """Unsubscribe from resource updates"""
         if not self.connected:
@@ -513,7 +549,7 @@ class MCPClient(MCPRequestHandler):
         message = MCPMessage(
             id=self._get_next_message_id(),
             method=MCPMethod.RESOURCES_UNSUBSCRIBE.value,
-            params={"uri": uri}
+            params={"uri": uri},
         )
 
         if self.process:
@@ -524,7 +560,7 @@ class MCPClient(MCPRequestHandler):
         if response.error:
             raise MCPError(
                 response.error.get("code", MCPErrorCode.INTERNAL_ERROR),
-                response.error.get("message", "Unknown error")
+                response.error.get("message", "Unknown error"),
             )
 
         logger.info(f"Unsubscribed from resource: {uri}")
@@ -549,7 +585,7 @@ class MCPClient(MCPRequestHandler):
         if response.error:
             raise MCPError(
                 response.error.get("code", MCPErrorCode.INTERNAL_ERROR),
-                response.error.get("message", "Unknown error")
+                response.error.get("message", "Unknown error"),
             )
 
         return _require_result(response).get("tools", [])
@@ -558,7 +594,7 @@ class MCPClient(MCPRequestHandler):
         self,
         server_handler: Any = None,
         name: str = "",
-        arguments: Optional[Dict[str, Any]] = None
+        arguments: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         """Call a tool on the server"""
         if not self.connected:
@@ -567,10 +603,7 @@ class MCPClient(MCPRequestHandler):
         message = MCPMessage(
             id=self._get_next_message_id(),
             method=MCPMethod.TOOLS_CALL.value,
-            params={
-                "name": name,
-                "arguments": arguments or {}
-            }
+            params={"name": name, "arguments": arguments or {}},
         )
 
         if self.process:
@@ -581,7 +614,7 @@ class MCPClient(MCPRequestHandler):
         if response.error:
             raise MCPError(
                 response.error.get("code", MCPErrorCode.INTERNAL_ERROR),
-                response.error.get("message", "Unknown error")
+                response.error.get("message", "Unknown error"),
             )
 
         return _require_result(response)
@@ -594,7 +627,7 @@ class MCPClient(MCPRequestHandler):
         message = MCPMessage(
             id=self._get_next_message_id(),
             method=MCPMethod.PROMPTS_LIST.value,
-            params={}
+            params={},
         )
 
         if self.process:
@@ -605,7 +638,7 @@ class MCPClient(MCPRequestHandler):
         if response.error:
             raise MCPError(
                 response.error.get("code", MCPErrorCode.INTERNAL_ERROR),
-                response.error.get("message", "Unknown error")
+                response.error.get("message", "Unknown error"),
             )
 
         return _require_result(response).get("prompts", [])
@@ -614,7 +647,7 @@ class MCPClient(MCPRequestHandler):
         self,
         server_handler: Any = None,
         name: str = "",
-        arguments: Optional[Dict[str, Any]] = None
+        arguments: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         """Get a prompt from the server"""
         if not self.connected:
@@ -623,10 +656,7 @@ class MCPClient(MCPRequestHandler):
         message = MCPMessage(
             id=self._get_next_message_id(),
             method=MCPMethod.PROMPTS_GET.value,
-            params={
-                "name": name,
-                "arguments": arguments or {}
-            }
+            params={"name": name, "arguments": arguments or {}},
         )
 
         if self.process:
@@ -637,7 +667,7 @@ class MCPClient(MCPRequestHandler):
         if response.error:
             raise MCPError(
                 response.error.get("code", MCPErrorCode.INTERNAL_ERROR),
-                response.error.get("message", "Unknown error")
+                response.error.get("message", "Unknown error"),
             )
 
         return _require_result(response)
@@ -710,7 +740,9 @@ class MCPClient(MCPRequestHandler):
                 fut.cancel()
         self.pending_requests.clear()
 
-        logger.info("Disconnected from MCP server and terminated all active subprocesses")
+        logger.info(
+            "Disconnected from MCP server and terminated all active subprocesses"
+        )
         if guard_error is not None:
             raise MCPError(
                 MCPErrorCode.INTERNAL_ERROR,
@@ -738,7 +770,9 @@ class MCPClient(MCPRequestHandler):
                 self.server_capabilities = None
                 self.containment_status = "stopped"
                 return
-            raise RuntimeError("MCP process disconnect requires its owning runtime loop")
+            raise RuntimeError(
+                "MCP process disconnect requires its owning runtime loop"
+            )
         if self._disconnect_task is None:
             self._disconnect_task = loop.create_task(self._disconnect_impl())
 
@@ -760,10 +794,15 @@ class MCPClient(MCPRequestHandler):
             "containment_status": self.containment_status,
         }
 
-    async def _handle_sampling_create_message(self, params: Dict[str, Any]) -> Dict[str, Any]:
+    async def _handle_sampling_create_message(
+        self, params: Dict[str, Any]
+    ) -> Dict[str, Any]:
         """Handle sampling createMessage request from server"""
         try:
-            from backend.mcp_server.sampling import sampling_service  # inversion:ok — lazy optional sampling backend
+            from backend.mcp_server.sampling import (
+                sampling_service,
+            )  # inversion:ok — lazy optional sampling backend
+
             return await sampling_service.create_message(params)
         except MCPError:
             raise

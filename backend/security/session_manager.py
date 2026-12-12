@@ -63,17 +63,17 @@ class SessionManager:
                 # Flask-Session stores binary payloads; UTF-8 decoding causes crashes.
                 decode_responses=False,
                 socket_connect_timeout=5,
-                socket_timeout=5
+                socket_timeout=5,
             )
 
         # Configure Flask-Session for Redis storage
-        app.config['SESSION_TYPE'] = 'redis'
-        app.config['SESSION_REDIS'] = self.redis_client
-        app.config['SESSION_PERMANENT'] = True
-        app.config['SESSION_USE_SIGNER'] = True
-        app.config['SESSION_KEY_PREFIX'] = 'session:'
-        app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(
-            minutes=int(os.environ.get('SESSION_LIFETIME_MINUTES', 15))
+        app.config["SESSION_TYPE"] = "redis"
+        app.config["SESSION_REDIS"] = self.redis_client
+        app.config["SESSION_PERMANENT"] = True
+        app.config["SESSION_USE_SIGNER"] = True
+        app.config["SESSION_KEY_PREFIX"] = "session:"
+        app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(
+            minutes=int(os.environ.get("SESSION_LIFETIME_MINUTES", 15))
         )
 
         # Initialize Flask-Session
@@ -83,15 +83,18 @@ class SessionManager:
         @app.before_request
         def check_session_rotation():
             """Check if session needs rotation"""
-            if 'user_id' in session:
-                last_rotation = session.get('last_rotation')
+            if "user_id" in session:
+                last_rotation = session.get("last_rotation")
                 if last_rotation:
                     last_rotation = datetime.fromisoformat(last_rotation)
-                    if datetime.now(UTC) - last_rotation > self.SESSION_ROTATION_INTERVAL:
+                    if (
+                        datetime.now(UTC) - last_rotation
+                        > self.SESSION_ROTATION_INTERVAL
+                    ):
                         self.rotate_session()
                 else:
                     # First time, set rotation timestamp
-                    session['last_rotation'] = datetime.now(UTC).isoformat()
+                    session["last_rotation"] = datetime.now(UTC).isoformat()
 
         logger.info("Session manager initialized with Redis backend")
 
@@ -112,7 +115,7 @@ class SessionManager:
             session[key] = value
 
         # Update rotation timestamp
-        session['last_rotation'] = datetime.now(UTC).isoformat()
+        session["last_rotation"] = datetime.now(UTC).isoformat()
         session.modified = True
 
         logger.debug("Session rotated successfully")
@@ -154,11 +157,14 @@ class SessionManager:
 
             # Store session metadata
             meta_key = f"session_meta:{session_id}"
-            self.redis_client.hmset(meta_key, {
-                'user_id': user_id,
-                'created_at': datetime.now(UTC).isoformat(),
-                'last_activity': datetime.now(UTC).isoformat()
-            })
+            self.redis_client.hmset(
+                meta_key,
+                {
+                    "user_id": user_id,
+                    "created_at": datetime.now(UTC).isoformat(),
+                    "last_activity": datetime.now(UTC).isoformat(),
+                },
+            )
             self.redis_client.expire(meta_key, 86400)
 
             # Enforce concurrent session limit
@@ -203,7 +209,9 @@ class SessionManager:
                     meta_key = f"session_meta:{sid}"
                     meta = self.redis_client.hgetall(meta_key)
                     if meta:
-                        created_at = datetime.fromisoformat(meta.get('created_at', datetime.now(UTC).isoformat()))
+                        created_at = datetime.fromisoformat(
+                            meta.get("created_at", datetime.now(UTC).isoformat())
+                        )
                         session_ages.append((sid, created_at))
 
                 # Sort by age (oldest first)
@@ -214,7 +222,9 @@ class SessionManager:
                 for i in range(sessions_to_remove):
                     old_session_id = session_ages[i][0]
                     self.invalidate_session(old_session_id)
-                    logger.info(f"Removed old session for user {user_id} (limit enforcement)")
+                    logger.info(
+                        f"Removed old session for user {user_id} (limit enforcement)"
+                    )
 
         except Exception as e:
             logger.error(f"Error enforcing session limit: {str(e)}")
@@ -232,7 +242,7 @@ class SessionManager:
             meta = self.redis_client.hgetall(meta_key)
 
             if meta:
-                user_id = meta.get('user_id')
+                user_id = meta.get("user_id")
                 if user_id:
                     self.remove_user_session(int(user_id), session_id)
 
@@ -255,7 +265,7 @@ class SessionManager:
         """
         try:
             sessions = self.get_user_sessions(user_id)
-            current_session_id = session.get('session_id') if except_current else None
+            current_session_id = session.get("session_id") if except_current else None
 
             for session_id in sessions:
                 if session_id != current_session_id:
@@ -294,7 +304,9 @@ class SessionManager:
         """
         try:
             meta_key = f"session_meta:{session_id}"
-            self.redis_client.hset(meta_key, 'last_activity', datetime.now(UTC).isoformat())
+            self.redis_client.hset(
+                meta_key, "last_activity", datetime.now(UTC).isoformat()
+            )
 
         except Exception as e:
             logger.error(f"Error updating session activity: {str(e)}")
@@ -308,12 +320,15 @@ class SessionManager:
             user_id: User ID whose password changed
         """
         from flask import current_app
-        session_manager = current_app.extensions.get('session_manager')
+
+        session_manager = current_app.extensions.get("session_manager")
 
         if session_manager:
             # Invalidate all sessions except current
             session_manager.invalidate_all_user_sessions(user_id, except_current=True)
-            logger.info(f"Sessions invalidated for user {user_id} due to password change")
+            logger.info(
+                f"Sessions invalidated for user {user_id} due to password change"
+            )
 
     @staticmethod
     def on_account_locked(user_id: int):
@@ -324,12 +339,15 @@ class SessionManager:
             user_id: User ID whose account was locked
         """
         from flask import current_app
-        session_manager = current_app.extensions.get('session_manager')
+
+        session_manager = current_app.extensions.get("session_manager")
 
         if session_manager:
             # Invalidate all sessions including current
             session_manager.invalidate_all_user_sessions(user_id, except_current=False)
-            logger.info(f"All sessions invalidated for user {user_id} due to account lock")
+            logger.info(
+                f"All sessions invalidated for user {user_id} due to account lock"
+            )
 
 
 def configure_session_manager(app, redis_client=None):
@@ -348,6 +366,6 @@ def configure_session_manager(app, redis_client=None):
         configure_session_manager(app)
     """
     session_manager = SessionManager(app, redis_client)
-    app.extensions['session_manager'] = session_manager
+    app.extensions["session_manager"] = session_manager
     logger.info("Session manager configured")
     return session_manager

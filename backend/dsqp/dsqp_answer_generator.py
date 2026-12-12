@@ -49,14 +49,24 @@ _REQUIRED_FIELD: dict[str, str] = {
     "related_jobs": "overlapping_roles",
 }
 
-_LIST_FIELDS = {"list", "items", "modules", "stages", "overlapping_roles", "blind_spot_coverage", "constraints"}
+_LIST_FIELDS = {
+    "list",
+    "items",
+    "modules",
+    "stages",
+    "overlapping_roles",
+    "blind_spot_coverage",
+    "constraints",
+}
 
 # Generation sits in the persona-construction path (4 axes, run concurrently by
 # the orchestrator); keep the per-axis budget bounded so a slow model degrades
 # to the deterministic scaffold rather than stalling a chat turn. Tunable via
 # DSQP_GENERATION_TIMEOUT for slower local hardware.
 try:
-    _GENERATION_TIMEOUT_SECONDS = max(3, int(os.environ.get("DSQP_GENERATION_TIMEOUT", "15")))
+    _GENERATION_TIMEOUT_SECONDS = max(
+        3, int(os.environ.get("DSQP_GENERATION_TIMEOUT", "15"))
+    )
 except (TypeError, ValueError):
     _GENERATION_TIMEOUT_SECONDS = 15
 

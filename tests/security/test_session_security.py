@@ -30,12 +30,12 @@ def test_session_cookie_security_defaults(monkeypatch, tmp_path):
         "production",
         {
             "SQLALCHEMY_DATABASE_URI": "postgresql://test:test@127.0.0.1:5432/test",
-                "DLE_INITIALIZE_STORES": False,
-                "DLE_START_MANAGED_SERVICES": False,
-                "DLE_REQUIRED_SERVICES": "",
-                "DLE_DATA_PLANE_PROFILE": "qualification",
-                "DLE_RUNTIME_ROOT": str(tmp_path),
-            },
+            "DLE_INITIALIZE_STORES": False,
+            "DLE_START_MANAGED_SERVICES": False,
+            "DLE_REQUIRED_SERVICES": "",
+            "DLE_DATA_PLANE_PROFILE": "qualification",
+            "DLE_RUNTIME_ROOT": str(tmp_path),
+        },
         start_runtime=False,
     )
 
@@ -60,7 +60,9 @@ def test_api_session_mutation_blocks_untrusted_origin(app, client, monkeypatch):
     assert payload["success"] is False
 
 
-def test_api_session_mutation_requires_csrf_token_when_enforced(app, client, monkeypatch):
+def test_api_session_mutation_requires_csrf_token_when_enforced(
+    app, client, monkeypatch
+):
     seed_login_session(client, app, username="csrf_token_user")
     monkeypatch.setitem(app.config, "TESTING", False)
     monkeypatch.setenv("ENFORCE_API_CSRF_TOKENS", "true")
@@ -77,7 +79,9 @@ def test_api_session_mutation_requires_csrf_token_when_enforced(app, client, mon
     assert payload["error"] == "CSRF session token missing"
 
 
-def test_api_session_mutation_accepts_valid_csrf_token_when_enforced(app, client, monkeypatch):
+def test_api_session_mutation_accepts_valid_csrf_token_when_enforced(
+    app, client, monkeypatch
+):
     seed_login_session(client, app, username="csrf_valid_user")
     monkeypatch.setitem(app.config, "TESTING", False)
     monkeypatch.setenv("ENFORCE_API_CSRF_TOKENS", "true")
@@ -101,7 +105,9 @@ def test_api_session_mutation_accepts_valid_csrf_token_when_enforced(app, client
     assert payload["settings"]["ai_processing_enabled"] is False
 
 
-def test_signed_desktop_mutation_prefers_desktop_auth_over_stale_session(app, client, monkeypatch):
+def test_signed_desktop_mutation_prefers_desktop_auth_over_stale_session(
+    app, client, monkeypatch
+):
     user_id = seed_login_session(client, app, username="desktop_csrf_user")
     monkeypatch.setitem(app.config, "TESTING", False)
     monkeypatch.setenv("ENFORCE_API_CSRF_TOKENS", "true")

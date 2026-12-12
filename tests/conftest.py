@@ -11,21 +11,23 @@ from dotenv import load_dotenv
 load_dotenv()
 
 # Force in-memory storage for tests to avoid Redis dependencies
-os.environ['IS_DESKTOP_APP'] = 'false'
-os.environ['RATELIMIT_STORAGE_URI'] = 'memory://'
-os.environ['REDIS_URL'] = 'redis://localhost:6379/0' # Keep URL but we'll disable it
-os.environ['USE_REDIS'] = 'False'
-os.environ['SESSION_TYPE'] = 'null' # Disable flask-session for tests if possible
+os.environ["IS_DESKTOP_APP"] = "false"
+os.environ["RATELIMIT_STORAGE_URI"] = "memory://"
+os.environ["REDIS_URL"] = "redis://localhost:6379/0"  # Keep URL but we'll disable it
+os.environ["USE_REDIS"] = "False"
+os.environ["SESSION_TYPE"] = "null"  # Disable flask-session for tests if possible
 # DSQP persona construction must not reach a live local model during tests:
 # the suite validates the deterministic scaffold, and the LLM-assisted path is
 # covered separately with an injected stub client. (A machine with Ollama
 # listening but a slow/unloadable model would otherwise add a 20s timeout per
 # persona axis.) Tests that exercise the LLM path set this flag themselves.
-os.environ['DSQP_LLM_ASSISTED'] = 'false'
-os.environ.setdefault('ENCRYPTION_KEK_SECRET', 'pytest-only-encryption-kek-secret-32-bytes')
+os.environ["DSQP_LLM_ASSISTED"] = "false"
 os.environ.setdefault(
-    'UKG_KEY_DIR',
-    str(Path(__file__).resolve().parent.parent / '.pytest_cache' / 'security_keys'),
+    "ENCRYPTION_KEK_SECRET", "pytest-only-encryption-kek-secret-32-bytes"
+)
+os.environ.setdefault(
+    "UKG_KEY_DIR",
+    str(Path(__file__).resolve().parent.parent / ".pytest_cache" / "security_keys"),
 )
 
 # Ensure repository root is on the Python path for tests
@@ -39,8 +41,8 @@ if str(ROOT_DIR) not in sys.path:
 # installation identity.  Keep the default application proxy in the same
 # process-scoped disposable root as explicit test app factories.
 os.environ.setdefault(
-    'DLE_RUNTIME_ROOT',
-    str(Path(_TEST_RUNTIME.name) / 'default'),
+    "DLE_RUNTIME_ROOT",
+    str(Path(_TEST_RUNTIME.name) / "default"),
 )
 
 import pytest
@@ -72,9 +74,7 @@ flask_app = create_app(
     "testing",
     {
         "SQLALCHEMY_DATABASE_URI": TEST_DATABASE_URL,
-        "DLE_RUNTIME_ROOT": str(
-            Path(_TEST_RUNTIME.name) / "app"
-        ),
+        "DLE_RUNTIME_ROOT": str(Path(_TEST_RUNTIME.name) / "app"),
         "DLE_INITIALIZE_SCHEMA": False,
         "DLE_INITIALIZE_STORES": False,
         "DLE_START_MANAGED_SERVICES": False,
@@ -91,7 +91,9 @@ def _cleanup_test_runtime():
         return
     owned_root = Path(_TEST_RUNTIME.name).resolve()
     for candidate in gc.get_objects():
-        if isinstance(candidate, ApplicationRuntime) and candidate.runtime_root.resolve().is_relative_to(owned_root):
+        if isinstance(
+            candidate, ApplicationRuntime
+        ) and candidate.runtime_root.resolve().is_relative_to(owned_root):
             candidate.shutdown()
     _TEST_RUNTIME.cleanup()
     _TEST_RUNTIME_CLEANED = True
@@ -140,23 +142,25 @@ def _stop_test_background_workers() -> None:
 @pytest.fixture
 def app():
     """Provide app fixture for tests that need app context."""
-    flask_app.config['TESTING'] = True
-    flask_app.config['SQLALCHEMY_DATABASE_URI'] = TEST_DATABASE_URL
-    flask_app.config['WTF_CSRF_ENABLED'] = False
-    flask_app.config['CACHE_TYPE'] = 'NullCache'
-    flask_app.config['RATELIMIT_ENABLED'] = False
-    flask_app.config['CORS_ORIGINS'] = "*"
-    flask_app.config['CORS_RESOURCES'] = {r"/*": {"origins": "*"}}
-    
+    flask_app.config["TESTING"] = True
+    flask_app.config["SQLALCHEMY_DATABASE_URI"] = TEST_DATABASE_URL
+    flask_app.config["WTF_CSRF_ENABLED"] = False
+    flask_app.config["CACHE_TYPE"] = "NullCache"
+    flask_app.config["RATELIMIT_ENABLED"] = False
+    flask_app.config["CORS_ORIGINS"] = "*"
+    flask_app.config["CORS_RESOURCES"] = {r"/*": {"origins": "*"}}
+
     # Remove Limiter from before_request_funcs to avoid Redis connection
     for key in list(flask_app.before_request_funcs.keys()):
         flask_app.before_request_funcs[key] = [
-            f for f in flask_app.before_request_funcs[key]
-            if 'check_request_limit' not in getattr(f, '__name__', '')
+            f
+            for f in flask_app.before_request_funcs[key]
+            if "check_request_limit" not in getattr(f, "__name__", "")
         ]
-    
+
     from limits.storage.memory import MemoryStorage
-    limiter._storage = MemoryStorage() 
+
+    limiter._storage = MemoryStorage()
     limiter.enabled = False
 
     from models import User
@@ -202,6 +206,7 @@ def _final_engine_cleanup():
     if compatibility_app is not None:
         compatibility_app.extensions["dle_runtime"].shutdown()
     _cleanup_test_runtime()
+
 
 @pytest.fixture
 def client(app):
@@ -256,8 +261,16 @@ def create_test_user(
     return user.id
 
 
-def seed_login_session(client, app, *, username='testuser', email=None,
-                       role='user', is_admin=False, sid=None):
+def seed_login_session(
+    client,
+    app,
+    *,
+    username="testuser",
+    email=None,
+    role="user",
+    is_admin=False,
+    sid=None,
+):
     """Provision a local user and seed a Flask-Login session.
 
     Route-independent test login helper. The app is local-first / desktop-only;
@@ -266,13 +279,13 @@ def seed_login_session(client, app, *, username='testuser', email=None,
     ``flask_login.login_user(user)``. This helper reproduces that end state
     without depending on removed routes or Windows identity resolution.
     """
-    email = email or f'{username}@local.ukg'
-    sid = sid or f'S-1-5-21-{username.upper()}'
+    email = email or f"{username}@local.ukg"
+    sid = sid or f"S-1-5-21-{username.upper()}"
     with app.app_context():
         user_id = create_test_user(
             username=username,
             email=email,
-            password='SecureTest789$#@',
+            password="SecureTest789$#@",
             role=role,
             is_admin=is_admin,
             sid=sid,
@@ -320,5 +333,5 @@ def authenticated_client(app, client):
     directly via :func:`seed_login_session`. This is route-independent and
     matches the session a successful desktop auto-login would produce.
     """
-    seed_login_session(client, app, username='testuser', email='test@example.com')
+    seed_login_session(client, app, username="testuser", email="test@example.com")
     return client

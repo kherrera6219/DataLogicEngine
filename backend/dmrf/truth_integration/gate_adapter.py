@@ -13,7 +13,9 @@ class TruthGateDMRFAdapter:
     def __init__(self, gateway: TruthGateGateway | None = None):
         self.gateway = gateway or TruthGateGateway()
 
-    def evaluate(self, query: str, context: dict[str, Any] | None = None) -> dict[str, Any]:
+    def evaluate(
+        self, query: str, context: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
         context = context or {}
         return self.gateway.evaluate(
             {
@@ -23,4 +25,3 @@ class TruthGateDMRFAdapter:
                 "budget_limit": context.get("budget_limit", 100.0),
             }
         )
-
