@@ -1129,29 +1129,46 @@ commit-bound remediation baseline before CR-A1 is treated as open work.
 - [ ] **CR-C1 - CR-C4 — local API hardening:** loopback-default binding,
       authentication on every request including localhost, **audit chain
       verified on read** (not only written), least-privilege runtime check.
-- [ ] **CR-D1/CR-D2 — governance score honesty:** `confidence_calculator.py`
-      returns `0.5` on every failure path behind a blanket
-      `except Exception as exc` (lines 83-85, 93, 96, 124, 132, 135) while
-      `0.995` gates healthcare/finance/legal/safety. Rename to a
-      non-probabilistic term and make failures propagate. **Owner decision
-      required: the new name.** Do not implement the spec'd sigmoid formula
-      before CR-F3 exists.
+- [ ] **CR-D1/CR-D2 — governance score honesty:** **Name decided
+      2026-12-12: `governance_score`.** Verified on `main` `da12385`: the
+      product's live score is `calculate_confidence()` in
+      `backend/governed_execution/quality.py` (`dle-confidence.v1`), which
+      already reports `not_measured` instead of a default. The legacy
+      `backend/truth_engine/confidence_calculator.py` (blanket `except
+      Exception`, `0.5`/`0.8` defaults) has no production caller; only one unit
+      test and the benchmark script import it. Rename the live path first and
+      retire the legacy calculator (retiring its test is owner-gated). Open
+      finding: when the live score is not measured, the L8 OPA call in
+      `ten_layers.py` substitutes the L8 binary policy signal (`1.0` when no
+      validator failed), so a not-measured run passes the `0.995`
+      healthcare/finance/legal/safety gate. Do not implement the spec'd sigmoid
+      formula before CR-F3 exists. Detail: `docs/compliance/REMEDIATION_PLAN.md`,
+      "December 12 Phase D verify-first checkpoint".
 - [ ] **CR-D3 — archive `core/simulation/`:** its constructor imports
       `backend.knowledge_algorithm` (singular), which does not exist; the
       `except` always fires and `axis_mapper`/`truth_engine`/`workflow_loader`
       are permanently `None`, so workflow-step loading and 17-axis computation
-      are silent no-ops. Confirmed still present 2026-08-20 at
-      `simulation_engine.py:45,48,51` and `refinement_workflow.py:31,34,35`.
-- [ ] **CR-D4 — evidence every suppression:** 19 `# inversion:ok` comments
-      across 8 files assert safety without proof; at least three document a
-      permanently broken import as design intent. Each gets a test reference or
-      is removed. Record verdicts in `reports/remediation/D4_SUPPRESSIONS.md`.
-- [ ] **CR-D5 — capability manifest honesty:** ~211 of 213 marked
-      "production-enabled" against ~20 on the live L1-L10 default path.
-      Introduce honest state values and generate the manifest from code.
+      are silent no-ops. Re-confirmed 2026-12-12 at `simulation_engine.py`
+      and `refinement_workflow.py`. Scope is larger than first stated: 24 test
+      files and three non-test modules (`backend/location_context_engine.py`,
+      `core/orchestration/master_workflow.py`,
+      `core/system/system_initializer.py`) import `core.simulation`.
+- [ ] **CR-D4 — evidence every suppression:** 15 `# inversion:ok` comments
+      across 8 files (re-counted 2026-12-12; the August count was 19) assert
+      safety without proof; six sit in `core/simulation/` and go away with
+      CR-D3. Each remaining one gets a test reference or is removed. Record
+      verdicts in `reports/remediation/D4_SUPPRESSIONS.md`.
+- [ ] **CR-D5 — capability manifest honesty:** half done. The manifest is
+      generated from code by `scripts/build_ka_runtime_manifest.py --check`.
+      Still open: 211 of 213 entries carry `admission.production_enabled:
+      true`. Introduce honest state values (the existing
+      `integration.required_or_optional` field already separates 16
+      stage-required from 196 conditional capabilities).
 - [ ] **CR-D6 — supersede the January standards assessment:** it scores 86%
       enterprise-ready and marks confidence calibration (Brier) as covered; no
       code computes it. Re-header as target-state or supersede. **Owner-only.**
+      The `.docx` is not in this repository or the local clone, so the action
+      happens wherever Kevin keeps it.
 - [x] **CR-E1 — SBOM generation:** already satisfied. Implemented 2026-02-16 in
       `.github/workflows/release-installer-signing.yml` ("Generate release
       SBOMs and normalized content inventory").
