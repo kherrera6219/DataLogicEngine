@@ -614,8 +614,8 @@ class PodmanDataPlaneManager:
                     ("NEO4J_server_default__listen__address", "0.0.0.0"),  # nosec B104
                     ("NEO4J_dbms_usage__report_enabled", "false"),
                 ),
-                ("/tmp:rw,nosuid,nodev,size=268435456",),
-                (),  # nosec B108
+                ("/tmp:rw,nosuid,nodev,size=268435456",),  # nosec B108
+                (),
             ),
             "chroma": ServiceRuntimeSpec(
                 "chroma",
@@ -636,8 +636,8 @@ class PodmanDataPlaneManager:
                     ("ANONYMIZED_TELEMETRY", "FALSE"),
                     ("ALLOW_RESET", "FALSE"),
                 ),
-                ("/tmp:rw,noexec,nosuid,nodev,size=134217728",),
-                (),  # nosec B108
+                ("/tmp:rw,noexec,nosuid,nodev,size=134217728",),  # nosec B108
+                (),
             ),
             "minio": ServiceRuntimeSpec(
                 "minio",
