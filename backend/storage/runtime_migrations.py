@@ -37,6 +37,7 @@ ROOT = Path(__file__).resolve().parents[2]
 POSTGRESQL_TARGET_REVISION = CONTRACT_VERSIONS["data_plane_schema"]
 POSTGRESQL_PROVIDER_DEFAULT_SOURCE_REVISION = "0a1b2c3d4e5f"
 POSTGRESQL_PREVIOUS_TARGET_REVISION = "b2c3d4e5f6a7"
+POSTGRESQL_RELEASED_TARGET_REVISION = "c3d4e5f6a7b8"
 SUPPORTED_RUNTIME_MIGRATION_PATHS = {
     (
         "postgresql",
@@ -48,10 +49,16 @@ SUPPORTED_RUNTIME_MIGRATION_PATHS = {
         POSTGRESQL_PREVIOUS_TARGET_REVISION,
         POSTGRESQL_TARGET_REVISION,
     ),
+    (
+        "postgresql",
+        POSTGRESQL_RELEASED_TARGET_REVISION,
+        POSTGRESQL_TARGET_REVISION,
+    ),
 }
-# These revisions only substitute retired provider-default identifiers.
-# Alembic applies them transactionally and their downgrades restore those identifiers,
-# so it is authorized as lossless and does not require a coordinated recovery set.
+# These revisions only substitute retired provider-default identifiers or add
+# the new nullable ukg_time_contexts.attributes column. Alembic applies them
+# transactionally and their downgrades restore the prior state, so they are
+# authorized as lossless and do not require a coordinated recovery set.
 BACKUP_REQUIRED_RUNTIME_MIGRATION_PATHS: set[tuple[str, str, str]] = set()
 MANAGED_STORE_TARGETS = {
     "chroma": "dle.chroma.v1",

@@ -20,6 +20,15 @@
 
 ## Unreleased source after 4.4.6 - 2026-11-13
 
+- Add a nullable `attributes` JSON column to `ukg_time_contexts`
+  (Alembic `d4e5f6a7b8c9`, lossless, authorized for runtime upgrade from
+  `c3d4e5f6a7b8`). Axis 13 now stores time type, granularity, recurrence,
+  parent and tags there; it previously queried columns that never existed.
+- Fix defects found by the mypy cleanup: MCP tool calls are audited again,
+  uncached graph reads no longer raise, the SDK raises `UKGHTTPError` for
+  HTTP errors, axis 12 lists top-level locations, KA validation failures
+  keep their E400 entry, and the UKG database manager matches the current
+  node, edge and algorithm schema.
 - Update Soup Sieve to 4.0 for CVE-2026-126190, CVE-2026-126191, and
   CVE-2026-126193. Source and build environments require Python 3.11.5
   or newer. Release builds use the 3.11 series.

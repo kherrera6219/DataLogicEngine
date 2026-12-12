@@ -3198,6 +3198,9 @@ class TimeContext(Model):
     name = db.Column(db.String(255), nullable=False)
     start_time = db.Column(db.DateTime, nullable=True)
     end_time = db.Column(db.DateTime, nullable=True)
+    # Axis 13 keeps time_type, granularity, recurring, parent_time_id and
+    # free-form tags here (migration d4e5f6a7b8c9).
+    attributes = db.Column(db.JSON, nullable=True)
     tenant_id = db.Column(db.String(64), index=True)
     created_at = db.Column(db.DateTime, default=lambda: datetime.now(UTC))
 
@@ -3208,6 +3211,7 @@ class TimeContext(Model):
             'name': self.name,
             'start_time': self.start_time.isoformat() if self.start_time else None,
             'end_time': self.end_time.isoformat() if self.end_time else None,
+            'attributes': self.attributes or {},
             'tenant_id': self.tenant_id
         }
 

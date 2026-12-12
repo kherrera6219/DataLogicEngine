@@ -1,7 +1,5 @@
 {
   "description": "Per-file mypy error counts allowed by scripts/dev/check_mypy_baseline.py. Counts may only go down. Regenerate with --update after fixing errors.",
-  "total": 25,
-  "files": {
-    "core/axes/axis13_time.py": 25
-  }
+  "total": 0,
+  "files": {}
 }

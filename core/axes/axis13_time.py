@@ -16,6 +16,45 @@ from models import TimeContext, KnowledgeNode
 
 logger = logging.getLogger(__name__)
 
+# Axis 13 descriptors kept in TimeContext.attributes (the table's columns are
+# name, start_time, end_time and tenant_id).
+DESCRIPTOR_FIELDS = ("time_type", "granularity", "recurring", "parent_time_id")
+
+
+def _attributes(time_context: TimeContext) -> Dict[str, Any]:
+    value = time_context.attributes
+    return dict(value) if isinstance(value, dict) else {}
+
+
+def _as_datetime(value: Any) -> Any:
+    return datetime.fromisoformat(value) if isinstance(value, str) else value
+
+
+def _context_dict(time_context: TimeContext) -> Dict[str, Any]:
+    """Serialize a time context with the axis-13 field names callers use."""
+    result = time_context.to_dict()
+    attributes = _attributes(time_context)
+    for field in DESCRIPTOR_FIELDS:
+        result[field] = attributes.get(field)
+    result["start_date"] = result["start_time"]
+    result["end_date"] = result["end_time"]
+    return result
+
+
+def _matches(time_context: TimeContext, **expected: Any) -> bool:
+    attributes = _attributes(time_context)
+    return all(attributes.get(key) == value for key, value in expected.items())
+
+
+def _merged_attributes(base: Dict[str, Any], data: Dict[str, Any]) -> Dict[str, Any]:
+    merged = dict(base)
+    if isinstance(data.get("attributes"), dict):
+        merged.update(data["attributes"])
+    for field in DESCRIPTOR_FIELDS:
+        if field in data:
+            merged[field] = data[field]
+    return merged
+
 class TimeAxis:
     """Handler for Axis 13: Time - Temporal Context"""
     
@@ -42,7 +81,7 @@ class TimeAxis:
     def navigate(self, **kwargs) -> Dict[str, Any]:
         """
         Navigate the Time axis based on provided parameters.
-        
+
         Parameters:
         - time_id (int): ID of a specific time context
         - time_type (str): Type of time context (e.g., "historical", "project", "career_stage")
@@ -51,11 +90,10 @@ class TimeAxis:
         - reference_date (datetime): Reference date for relative time queries
         - granularity (str): Time granularity (e.g., "year", "month", "day")
         - include_nodes (bool): Whether to include associated knowledge nodes
-        
+
         Returns:
         - Dict containing the navigation results
         """
-        # Extract parameters
         time_id = kwargs.get('time_id')
         time_type = kwargs.get('time_type')
         start_date = kwargs.get('start_date')
@@ -63,64 +101,43 @@ class TimeAxis:
         reference_date = kwargs.get('reference_date', datetime.now(UTC))
         granularity = kwargs.get('granularity')
         include_nodes = kwargs.get('include_nodes', False)
-        
-        # Build query for time contexts
-        from flask import current_app
-        if not current_app:
-             logger.error("Working outside of application context in TimeAxis.navigate")
-             return {
-                "axis": self.axis_number,
-                "name": self.axis_name,
-                "error": "Working outside of application context"
-             }
 
-        query = db.session.query(TimeContext)
-        
-        # Apply filters based on provided parameters
-        if time_id is not None:
-            query = query.filter(TimeContext.id == time_id)
-        
-        if time_type is not None:
-            query = query.filter(TimeContext.time_type == time_type)
-        
-        if start_date is not None:
-            query = query.filter(TimeContext.end_date >= start_date)
-        
-        if end_date is not None:
-            query = query.filter(TimeContext.start_date <= end_date)
-        
-        if granularity is not None:
-            query = query.filter(TimeContext.granularity == granularity)
-        
-        # Execute query
         try:
-            time_contexts = query.all()
-            
-            # Convert to dictionary format
-            result_data = {
+            query = db.session.query(TimeContext)
+            if time_id is not None:
+                query = query.filter(TimeContext.id == time_id)
+            if start_date is not None:
+                query = query.filter(TimeContext.end_time >= start_date)
+            if end_date is not None:
+                query = query.filter(TimeContext.start_time <= end_date)
+
+            descriptors = {
+                key: value
+                for key, value in (("time_type", time_type), ("granularity", granularity))
+                if value is not None
+            }
+            time_contexts = [
+                tc for tc in query.order_by(TimeContext.start_time).all()
+                if _matches(tc, **descriptors)
+            ]
+
+            result_data: Dict[str, Any] = {
                 "axis": self.axis_number,
                 "name": self.axis_name,
-                "time_contexts": [tc.to_dict() for tc in time_contexts],
+                "time_contexts": [_context_dict(tc) for tc in time_contexts],
                 "count": len(time_contexts),
                 "reference_date": reference_date.isoformat() if reference_date else None
             }
-            
-            # Include associated knowledge nodes if requested
+
             if include_nodes and time_contexts:
-                # Get all time context IDs
-                time_context_ids = [tc.id for tc in time_contexts]
-                
-                # Query for associated knowledge nodes
-                nodes_query = db.session.query(KnowledgeNode).filter(
-                    KnowledgeNode.time_context_id.in_(time_context_ids)
-                )
-                
-                nodes = nodes_query.all()
+                nodes = db.session.query(KnowledgeNode).filter(
+                    KnowledgeNode.time_context_id.in_([tc.id for tc in time_contexts])
+                ).all()
                 result_data["knowledge_nodes"] = [node.to_dict() for node in nodes]
                 result_data["node_count"] = len(nodes)
-            
+
             return result_data
-            
+
         except Exception as e:
             logger.error(f"Error navigating Time axis: {str(e)}")
             return {
@@ -128,79 +145,51 @@ class TimeAxis:
                 "name": self.axis_name,
                 "error": str(e)
             }
-    
+
     def get_time_context(self, time_id: int) -> Optional[Dict[str, Any]]:
-        """
-        Retrieve a specific time context by its ID.
-        
-        Parameters:
-        - time_id (int): The time context ID
-        
-        Returns:
-        - Optional[Dict]: The time context data or None if not found
-        """
+        """Retrieve a specific time context by its ID."""
         try:
-            time_context = db.session.query(TimeContext).get(time_id)
-            
-            if time_context:
-                return time_context.to_dict()
-            return None
-            
+            time_context = db.session.get(TimeContext, time_id)
+            return _context_dict(time_context) if time_context else None
         except Exception as e:
             logger.error(f"Error retrieving time context {time_id}: {str(e)}")
             return None
-    
+
     def create_time_context(self, data: Dict[str, Any]) -> Dict[str, Any]:
         """
         Create a new time context.
-        
-        Parameters:
-        - data (Dict): Data for the new time context
-        
-        Returns:
-        - Dict: Result of the creation operation
+
+        Required: name, time_type, start_date. Optional: end_date,
+        granularity (default "day"), recurring, parent_time_id, attributes.
         """
         try:
-            # Check for required fields
-            required_fields = ['name', 'time_type', 'start_date']
-            for field in required_fields:
+            for field in ('name', 'time_type', 'start_date'):
                 if field not in data:
                     return {
                         "success": False,
                         "error": f"Missing required field: {field}"
                     }
-            
-            # Ensure dates are in proper format
-            start_date = data['start_date']
-            end_date = data.get('end_date')
-            
-            if isinstance(start_date, str):
-                start_date = datetime.fromisoformat(start_date)
-            
-            if end_date and isinstance(end_date, str):
-                end_date = datetime.fromisoformat(end_date)
-            
-            # Create new time context
+
+            attributes = _merged_attributes(
+                {"granularity": "day", "recurring": False},
+                data,
+            )
             time_context = TimeContext(
                 uid=str(uuid.uuid4()),
                 name=data['name'],
-                time_type=data['time_type'],
-                start_date=start_date,
-                end_date=end_date,
-                granularity=data.get('granularity', 'day'),
-                recurring=data.get('recurring', False),
-                parent_time_id=data.get('parent_time_id'),
-                attributes=data.get('attributes')
+                start_time=_as_datetime(data['start_date']),
+                end_time=_as_datetime(data.get('end_date')),
+                attributes=attributes,
             )
-            
+
             db.session.add(time_context)
             db.session.commit()
-            
+
             return {
                 "success": True,
-                "time_context": time_context.to_dict()
+                "time_context": _context_dict(time_context)
             }
-            
+
         except Exception as e:
             db.session.rollback()
             logger.error(f"Error creating time context: {str(e)}")
@@ -208,50 +197,33 @@ class TimeAxis:
                 "success": False,
                 "error": str(e)
             }
-    
+
     def update_time_context(self, time_id: int, data: Dict[str, Any]) -> Dict[str, Any]:
-        """
-        Update an existing time context.
-        
-        Parameters:
-        - time_id (int): ID of the time context to update
-        - data (Dict): Updated data
-        
-        Returns:
-        - Dict: Result of the update operation
-        """
+        """Update name, dates, descriptors or attributes of a time context."""
         try:
-            # Find the time context
-            time_context = db.session.query(TimeContext).get(time_id)
-            
+            time_context = db.session.get(TimeContext, time_id)
             if not time_context:
                 return {
                     "success": False,
                     "error": f"Time context with ID {time_id} not found"
                 }
-            
-            # Update fields
-            updateable_fields = [
-                'name', 'time_type', 'start_date', 'end_date',
-                'granularity', 'recurring', 'parent_time_id', 'attributes'
-            ]
-            
-            for field in updateable_fields:
-                if field in data:
-                    # Handle date fields
-                    if field in ['start_date', 'end_date'] and data[field] and isinstance(data[field], str):
-                        data[field] = datetime.fromisoformat(data[field])
-                    
-                    setattr(time_context, field, data[field])
-            
-            # Save changes
+
+            if 'name' in data:
+                time_context.name = data['name']
+            if 'start_date' in data:
+                time_context.start_time = _as_datetime(data['start_date'])
+            if 'end_date' in data:
+                time_context.end_time = _as_datetime(data['end_date'])
+            if 'attributes' in data or any(field in data for field in DESCRIPTOR_FIELDS):
+                time_context.attributes = _merged_attributes(_attributes(time_context), data)
+
             db.session.commit()
-            
+
             return {
                 "success": True,
-                "time_context": time_context.to_dict()
+                "time_context": _context_dict(time_context)
             }
-            
+
         except Exception as e:
             db.session.rollback()
             logger.error(f"Error updating time context {time_id}: {str(e)}")
@@ -259,172 +231,119 @@ class TimeAxis:
                 "success": False,
                 "error": str(e)
             }
-    
+
+    def _contexts(self, **expected: Any) -> List[TimeContext]:
+        """Time contexts whose attributes match, ordered by start time."""
+        rows = db.session.query(TimeContext).order_by(TimeContext.start_time).all()
+        return [row for row in rows if _matches(row, **expected)]
+
     def get_career_timeline(self, persona_id: str, include_nodes: bool = False) -> Dict[str, Any]:
-        """
-        Get a timeline of career stages for a specific persona.
-        
-        Parameters:
-        - persona_id (str): ID of the persona
-        - include_nodes (bool): Whether to include associated knowledge nodes
-        
-        Returns:
-        - Dict: Career timeline data
-        """
+        """Get a timeline of career stages for a specific persona."""
         try:
-            # Query for career stage time contexts for this persona
-            query = db.session.query(TimeContext).filter(
-                TimeContext.time_type == 'career_stage',
-                TimeContext.attributes.contains({'persona_id': persona_id})
-            ).order_by(TimeContext.start_date)
-            
-            career_stages = query.all()
-            
-            # Build timeline data
-            timeline_data = {
+            career_stages = self._contexts(time_type='career_stage', persona_id=persona_id)
+            now = datetime.now(UTC).replace(tzinfo=None)
+
+            timeline_data: Dict[str, Any] = {
                 "persona_id": persona_id,
-                "career_stages": [stage.to_dict() for stage in career_stages],
+                "career_stages": [_context_dict(stage) for stage in career_stages],
                 "total_years": sum(
-                    ((stage.end_date or datetime.now(UTC)) - stage.start_date).days / 365
-                    for stage in career_stages if stage.start_date
+                    ((stage.end_time or now) - stage.start_time).days / 365
+                    for stage in career_stages if stage.start_time
                 ),
                 "stage_count": len(career_stages)
             }
-            
-            # Include associated knowledge nodes if requested
+
             if include_nodes and career_stages:
-                stage_ids = [stage.id for stage in career_stages]
-                
-                nodes_query = db.session.query(KnowledgeNode).filter(
-                    KnowledgeNode.time_context_id.in_(stage_ids)
-                )
-                
-                nodes = nodes_query.all()
+                nodes = db.session.query(KnowledgeNode).filter(
+                    KnowledgeNode.time_context_id.in_([stage.id for stage in career_stages])
+                ).all()
                 timeline_data["knowledge_nodes"] = [node.to_dict() for node in nodes]
-            
+
             return {
                 "success": True,
                 "timeline": timeline_data
             }
-            
+
         except Exception as e:
             logger.error(f"Error getting career timeline for persona {persona_id}: {str(e)}")
             return {
                 "success": False,
                 "error": str(e)
             }
-    
+
     def get_project_timeline(self, project_id: str) -> Dict[str, Any]:
-        """
-        Get a timeline for a specific project, including tasks and milestones.
-        
-        Parameters:
-        - project_id (str): ID of the project
-        
-        Returns:
-        - Dict: Project timeline data
-        """
+        """Get a timeline for a specific project, including tasks and milestones."""
         try:
-            # Get project time context
-            project = db.session.query(TimeContext).filter(
-                TimeContext.time_type == 'project',
-                TimeContext.attributes.contains({'project_id': project_id})
-            ).first()
-            
-            if not project:
+            projects = self._contexts(time_type='project', project_id=project_id)
+            if not projects:
                 return {
                     "success": False,
                     "error": f"Project with ID {project_id} not found"
                 }
-            
-            # Get tasks and milestones
-            tasks_and_milestones = db.session.query(TimeContext).filter(
-                TimeContext.time_type.in_(['task', 'milestone']),
-                TimeContext.parent_time_id == project.id
-            ).order_by(TimeContext.start_date).all()
-            
-            # Build timeline data
+            project = projects[0]
+
+            items = [
+                item for item in self._contexts(parent_time_id=project.id)
+                if _attributes(item).get('time_type') in ('task', 'milestone')
+            ]
+            tasks = [item for item in items if _attributes(item).get('time_type') == 'task']
+            milestones = [item for item in items if _attributes(item).get('time_type') == 'milestone']
+            now = datetime.now(UTC).replace(tzinfo=None)
+
             timeline_data = {
-                "project": project.to_dict(),
-                "tasks": [item.to_dict() for item in tasks_and_milestones if item.time_type == 'task'],
-                "milestones": [item.to_dict() for item in tasks_and_milestones if item.time_type == 'milestone'],
+                "project": _context_dict(project),
+                "tasks": [_context_dict(item) for item in tasks],
+                "milestones": [_context_dict(item) for item in milestones],
                 "duration_days": (
-                    (project.end_date or datetime.now(UTC)) - project.start_date
-                ).days if project.start_date else None,
-                "completion_percentage": self._calculate_project_completion(project, tasks_and_milestones)
+                    (project.end_time or now) - project.start_time
+                ).days if project.start_time else None,
+                "completion_percentage": self._calculate_project_completion(project, items)
             }
-            
+
             return {
                 "success": True,
                 "timeline": timeline_data
             }
-            
+
         except Exception as e:
             logger.error(f"Error getting project timeline for {project_id}: {str(e)}")
             return {
                 "success": False,
                 "error": str(e)
             }
-    
+
     def _calculate_project_completion(self, project: TimeContext, tasks: List[TimeContext]) -> float:
-        """
-        Calculate project completion percentage based on completed tasks.
-        
-        Parameters:
-        - project: The project time context
-        - tasks: List of task time contexts
-        
-        Returns:
-        - float: Completion percentage (0-100)
-        """
+        """Calculate project completion percentage (0-100) from completed tasks."""
         if not tasks:
             return 0.0
-        
+
         completed_tasks = [
-            task for task in tasks 
-            if task.attributes and task.attributes.get('status') == 'completed'
+            task for task in tasks
+            if _attributes(task).get('status') == 'completed'
         ]
-        
+
         return (len(completed_tasks) / len(tasks)) * 100
-    
-    def get_historical_periods(self, start_year: Optional[int] = None, 
+
+    def get_historical_periods(self, start_year: Optional[int] = None,
                                end_year: Optional[int] = None) -> Dict[str, Any]:
-        """
-        Get historical time periods within an optional year range.
-        
-        Parameters:
-        - start_year (Optional[int]): Start year (inclusive)
-        - end_year (Optional[int]): End year (inclusive)
-        
-        Returns:
-        - Dict: Historical periods data
-        """
+        """Get historical time periods within an optional year range."""
         try:
-            # Build query for historical time contexts
-            query = db.session.query(TimeContext).filter(
-                TimeContext.time_type == 'historical'
-            )
-            
-            # Apply year range filters if provided
-            if start_year is not None:
-                start_date = datetime(start_year, 1, 1)
-                query = query.filter(TimeContext.end_date >= start_date)
-            
-            if end_year is not None:
-                end_date = datetime(end_year, 12, 31)
-                query = query.filter(TimeContext.start_date <= end_date)
-            
-            # Execute query and order by start date
-            periods = query.order_by(TimeContext.start_date).all()
-            
+            range_start = datetime(start_year, 1, 1) if start_year is not None else None
+            range_end = datetime(end_year, 12, 31) if end_year is not None else None
+            periods = [
+                period for period in self._contexts(time_type='historical')
+                if (range_start is None or (period.end_time is not None and period.end_time >= range_start))
+                and (range_end is None or (period.start_time is not None and period.start_time <= range_end))
+            ]
+
             return {
                 "success": True,
-                "periods": [period.to_dict() for period in periods],
+                "periods": [_context_dict(period) for period in periods],
                 "count": len(periods),
                 "start_year": start_year,
                 "end_year": end_year
             }
-            
+
         except Exception as e:
             logger.error(f"Error getting historical periods: {str(e)}")
             return {
