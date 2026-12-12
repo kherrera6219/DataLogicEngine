@@ -54,6 +54,7 @@ from backend.runtime import (
     ServiceState,
     get_application_runtime,
 )
+from backend.axis_runtime import install_axis_system
 from backend.runtime.application import default_runtime_root
 from backend.storage.retained_data import discover_retained_data
 from backend.security.secret_resolver import (
@@ -2275,6 +2276,7 @@ def create_app(
     application.config["DLE_RETAINED_SOURCE_VERSION"] = retained_data.get("source_version")
     _configure_runtime_services(application, runtime)
     _configure_caching_and_extensions(application)
+    install_axis_system(application)
     application.register_blueprint(core_bp)
     _register_application_routes(application)
     _register_runtime_callbacks(application, runtime)
