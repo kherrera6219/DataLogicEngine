@@ -1320,3 +1320,46 @@ async def test_provider_success_is_not_released_when_trace_persistence_fails(
     assert result.answer == ""
     assert result.failure.code == "TRACE_PERSISTENCE_FAILURE"
     assert result.failure.details["provider_succeeded"] is True
+
+
+class _HighStakesDMRFResult(_DMRFResult):
+    def export_bundle(self):
+        bundle = super().export_bundle()
+        bundle["axis_vector"]["axes"]["15"] = {"value": "healthcare"}
+        return bundle
+
+
+class _HighStakesDMRF(_DMRF):
+    async def process(self, *args, **kwargs):
+        return _HighStakesDMRFResult(ok=self.ok)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("dmrf", "expected_status"),
+    [(_DMRF, "completed"), (_HighStakesDMRF, "policy_block")],
+)
+async def test_unmeasured_governance_score_blocks_only_high_stakes_requests(
+    monkeypatch, dmrf, expected_status
+):
+    import backend.governed_execution.orchestrator as module
+
+    monkeypatch.setattr(module, "retrieve_evidence", lambda *args, **kwargs: ([], []))
+    orchestrator = GovernedExecutionOrchestrator(
+        _PIIGateway(),
+        dmrf_factory=lambda **kwargs: dmrf(),
+        dsqp_factory=lambda **kwargs: _DSQP(),
+        truthcore=_TruthCore(),
+    )
+
+    result = await orchestrator.execute(_request(mode=GovernedMode.STANDARD))
+
+    assert result.confidence_measurement is not None
+    assert result.confidence_measurement.status == "not_measured"
+    assert result.status == expected_status
+    recorded = repr(result.to_dict())
+    if expected_status == "policy_block":
+        assert result.ok is False
+        assert "governance_score_not_measured" in recorded
+    else:
+        assert "governance_score_not_measured" not in recorded

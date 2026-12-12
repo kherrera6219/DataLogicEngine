@@ -1,7 +1,10 @@
 """Shared confidence display states must not invent a numeric score."""
 
-from backend.governed_execution.contracts import ConfidenceMeasurement, ValidatorRecord
-from backend.governed_execution.quality import build_confidence_display
+from backend.governed_execution.contracts import (
+    GovernanceScoreMeasurement,
+    ValidatorRecord,
+)
+from backend.governed_execution.quality import build_governance_score_display
 
 
 def _measurement(
@@ -9,8 +12,8 @@ def _measurement(
     status: str,
     value: float | None,
     missing: list[str] | None = None,
-) -> ConfidenceMeasurement:
-    return ConfidenceMeasurement(
+) -> GovernanceScoreMeasurement:
+    return GovernanceScoreMeasurement(
         formula_version="dle-confidence.v1",
         value=value,
         status=status,
@@ -20,7 +23,7 @@ def _measurement(
 
 
 def test_measured_confidence_display_preserves_formula_value():
-    display = build_confidence_display(
+    display = build_governance_score_display(
         _measurement(status="measured", value=0.82),
         validators=[],
         evidence_count=2,
@@ -32,7 +35,7 @@ def test_measured_confidence_display_preserves_formula_value():
 
 
 def test_unmeasured_confidence_display_explains_missing_component():
-    display = build_confidence_display(
+    display = build_governance_score_display(
         _measurement(status="not_measured", value=None, missing=["freshness"]),
         validators=[],
         evidence_count=2,
@@ -45,7 +48,7 @@ def test_unmeasured_confidence_display_explains_missing_component():
 
 
 def test_no_evidence_has_a_distinct_insufficient_evidence_state():
-    display = build_confidence_display(
+    display = build_governance_score_display(
         _measurement(
             status="not_measured",
             value=None,
@@ -61,7 +64,7 @@ def test_no_evidence_has_a_distinct_insufficient_evidence_state():
 
 
 def test_failed_validator_suppresses_numeric_confidence_display():
-    display = build_confidence_display(
+    display = build_governance_score_display(
         _measurement(status="measured", value=0.91),
         validators=[
             ValidatorRecord(

@@ -1,14 +1,14 @@
 from backend.governed_execution.contracts import (
     ClaimRecord,
-    ConfidenceMeasurement,
+    GovernanceScoreMeasurement,
     GovernedMode,
     ValidatorRecord,
 )
 from backend.governed_execution.quality import decide_convergence
 
 
-def _confidence(value: float | None = 0.9) -> ConfidenceMeasurement:
-    return ConfidenceMeasurement(
+def _confidence(value: float | None = 0.9) -> GovernanceScoreMeasurement:
+    return GovernanceScoreMeasurement(
         formula_version="dle-confidence.v1",
         value=value,
         status="measured" if value is not None else "not_measured",
