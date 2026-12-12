@@ -95,7 +95,7 @@ export function DetailedResponseView({ message }: DetailedResponseViewProps) {
           role="region"
           aria-label="Validation metrics"
         >
-          <h3 className="text-xs font-bold text-slate-500 dark:text-gray-500 uppercase tracking-wider mb-3 flex items-center gap-2">
+          <h3 className="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-2">
             <Activity className="h-3 w-3" aria-hidden="true" /> Validation Metrics
           </h3>
           <div className="grid grid-cols-3 gap-3" role="list" aria-label="Validation metric scores">
@@ -119,7 +119,7 @@ export function DetailedResponseView({ message }: DetailedResponseViewProps) {
                 >
                   {toPercent(metric.score).toFixed(1)}%
                 </div>
-                <div className="text-[10px] text-slate-500 dark:text-gray-500 truncate">{metric.details}</div>
+                <div className="text-[10px] text-slate-500 dark:text-gray-400 truncate">{metric.details}</div>
               </div>
             ))}
           </div>
@@ -157,7 +157,7 @@ export function DetailedResponseView({ message }: DetailedResponseViewProps) {
                     <div className="p-1 rounded bg-white/70 dark:bg-white/5 border border-slate-200 dark:border-white/10">{personaIcon(persona)}</div>
                     <div>
                       <div className="text-sm font-bold text-slate-900 dark:text-gray-200 group-hover:text-slate-950 dark:group-hover:text-white">{persona.name}</div>
-                      <div className="text-[10px] text-slate-500 dark:text-gray-500">{persona.role}</div>
+                      <div className="text-[10px] text-slate-500 dark:text-gray-400">{persona.role}</div>
                     </div>
                   </div>
                   <div className="text-right">
@@ -171,7 +171,7 @@ export function DetailedResponseView({ message }: DetailedResponseViewProps) {
                     >
                       {toPercent(persona.confidence).toFixed(1)}%
                     </div>
-                    <div className="text-[9px] text-slate-500 dark:text-gray-600 uppercase">Confidence</div>
+                    <div className="text-[9px] text-slate-500 dark:text-gray-400 uppercase">Confidence</div>
                   </div>
                 </div>
                 <p className="text-xs text-slate-600 dark:text-gray-400 pl-9 border-l-2 border-slate-300 dark:border-white/10 ml-2">

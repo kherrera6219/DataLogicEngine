@@ -59,7 +59,7 @@ export default function ProfilePage() {
     return (
       <PageLayout
         title="Authenticated Identity"
-        description="Enterprise profile and security credentials."
+        description="Your local profile and sign-in details for this installation."
         breadcrumbs={[{ label: "User Management" }, { label: "Profile" }]}
       >
         <div className="py-12 text-sm text-muted-foreground">Loading profile...</div>
@@ -71,7 +71,7 @@ export default function ProfilePage() {
     return (
       <PageLayout
         title="Authenticated Identity"
-        description="Enterprise profile and security credentials."
+        description="Your local profile and sign-in details for this installation."
         breadcrumbs={[{ label: "User Management" }, { label: "Profile" }]}
       >
         <div className="py-12 text-sm text-muted-foreground">No authenticated user context was found.</div>
@@ -82,7 +82,7 @@ export default function ProfilePage() {
   return (
     <PageLayout
       title="Authenticated Identity"
-      description="Enterprise profile and security credentials."
+      description="Your local profile and sign-in details for this installation."
       breadcrumbs={[{ label: "User Management" }, { label: "Profile" }]}
     >
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">

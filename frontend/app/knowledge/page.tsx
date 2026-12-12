@@ -15,7 +15,7 @@ export default function KnowledgePage() {
           </div>
           <div>
             <h1 className="text-title font-bold">Knowledge Base</h1>
-            <p className="text-xs text-slate-500">Source, revision, materialization, and retrieval authority</p>
+            <p className="text-xs text-slate-600 dark:text-gray-400">Source, revision, materialization, and retrieval authority</p>
           </div>
         </div>
       </header>

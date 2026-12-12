@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Search, Settings, LayoutGrid, Download, HelpCircle } from 'lucide-react';
+import { Search, Settings, LayoutGrid, Download, HelpCircle, User } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -54,12 +54,12 @@ export function CommandBar() {
         <div className="h-6 w-px bg-gray-800" aria-hidden="true" />
         <div className="flex flex-col">
           <h2 className="text-[10px] font-bold text-white tracking-widest uppercase opacity-70">
-            DataLogic <span className="text-blue-500">Engine</span>
+            DataLogic <span className="text-blue-300">Engine</span>
           </h2>
           <Breadcrumbs items={getBreadcrumbs()} />
         </div>
-        <Badge variant="outline" className="bg-emerald-500/10 text-emerald-500 border-emerald-500/20 text-[10px] px-1.5 font-bold ml-2">
-           PROD
+        <Badge variant="outline" className="bg-emerald-500/10 text-emerald-500 border-emerald-500/20 text-[10px] px-1.5 font-bold ml-2" title="Running on this device">
+           LOCAL
         </Badge>
       </div>
 
@@ -107,10 +107,10 @@ export function CommandBar() {
           <button
             type="button"
             className="h-9 w-9 rounded-xl bg-blue-600 flex items-center justify-center text-white text-xs font-bold cursor-pointer"
-            aria-label="User Profile: Admin User"
+            aria-label="Open profile"
             onClick={() => router.push('/profile')}
           >
-             AD
+             <User className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
       </div>

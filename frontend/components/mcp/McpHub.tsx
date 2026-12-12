@@ -100,7 +100,7 @@ export function McpHub() {
               </div>
               <div>
                 <h3 className="text-lg font-bold text-white">Manage MCP Connectors</h3>
-                <p className="text-sm text-gray-400 mt-2">Register exact local commands, review granular access, and control their lifecycle.</p>
+                <p className="text-sm text-slate-600 dark:text-gray-400 mt-2">Register exact local commands, review granular access, and control their lifecycle.</p>
               </div>
               <Button variant="outline" className="w-full border-white/10 hover:bg-white/10" onClick={(e) => { e.stopPropagation(); router.push('/admin/mcp/servers'); }}>
                 Manage Connectors <ExternalLink className="ml-2 h-4 w-4" />
@@ -115,7 +115,7 @@ export function McpHub() {
               </div>
               <div>
                 <h3 className="text-lg font-bold text-white">Inspect Discovered Capabilities</h3>
-                <p className="text-sm text-gray-400 mt-2">Review tools, resources, and prompts reported by approved running connectors.</p>
+                <p className="text-sm text-slate-600 dark:text-gray-400 mt-2">Review tools, resources, and prompts reported by approved running connectors.</p>
               </div>
               <Button variant="outline" className="w-full border-white/10 hover:bg-white/10" onClick={(e) => { e.stopPropagation(); router.push('/mcp?tab=server'); }}>
                 Inspect Inventory <ExternalLink className="ml-2 h-4 w-4" />
@@ -130,7 +130,7 @@ export function McpHub() {
               </div>
               <div>
                 <h3 className="text-lg font-bold text-white">Analyze MCP Traffic</h3>
-                <p className="text-sm text-gray-400 mt-2">Review runtime trends, top tools, and server health telemetry.</p>
+                <p className="text-sm text-slate-600 dark:text-gray-400 mt-2">Review runtime trends, top tools, and server health telemetry.</p>
               </div>
               <Button variant="outline" className="w-full border-white/10 hover:bg-white/10" onClick={(e) => { e.stopPropagation(); router.push('/mcp?tab=analytics'); }}>
                 Open Analytics <ExternalLink className="ml-2 h-4 w-4" />

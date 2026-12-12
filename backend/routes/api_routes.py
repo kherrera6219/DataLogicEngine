@@ -15,7 +15,7 @@ from flask import Blueprint, request, jsonify, g
 from flask_login import current_user
 from sqlalchemy import text, select
 
-from extensions import db
+from extensions import db, limiter
 from models import SimulationSession
 from models import (
     Domain,
@@ -59,6 +59,9 @@ def _run_async(coro):
 
 
 @api_bp.route('/health')
+# The renderer polls this every 30 s; like /health and /live it must not count
+# against the global per-hour limit, or the app rate-limits itself offline.
+@limiter.exempt
 def api_health():
     """API health check endpoint."""
     try:

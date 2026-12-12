@@ -103,7 +103,7 @@ export default function TruthEnginePage() {
               <CardDescription className="text-blue-100/70">Measured confidence in up to 30 recent traces; not a measure of factual accuracy.</CardDescription>
             </CardHeader>
             <CardContent className="relative z-10">
-              <div className="text-6xl font-bold mb-4 tracking-tighter">
+              <div className={`font-bold mb-4 tracking-tighter break-words ${metrics.truthScore === null || error ? 'text-3xl' : 'text-6xl'}`}>
                 {loading ? '--' : error ? 'Unavailable' : metrics.truthScore === null ? 'Not measured' : `${metrics.truthScore.toFixed(1)}%`}
               </div>
               <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 w-fit text-xs font-bold backdrop-blur-md border border-white/10">
@@ -115,12 +115,12 @@ export default function TruthEnginePage() {
 
           <Card className="fluent-acrylic border-white/10 shadow-xl hover:bg-white/5 transition-all">
             <CardHeader>
-              <CardTitle className="text-gray-100 text-sm font-bold tracking-wider uppercase">Recent Trace Records</CardTitle>
-              <CardDescription className="text-gray-500">Up to 30 recent run records, including completed runs.</CardDescription>
+              <CardTitle className="text-slate-900 dark:text-gray-100 text-sm font-bold tracking-wider uppercase">Recent Trace Records</CardTitle>
+              <CardDescription className="text-slate-600 dark:text-gray-400">Up to 30 recent run records, including completed runs.</CardDescription>
             </CardHeader>
             <CardContent>
               <div className="text-4xl font-bold mb-2 text-white">{loading ? '--' : error ? 'Unavailable' : metrics.recentRuns}</div>
-              <div className="flex items-center gap-2 text-xs text-blue-400 font-mono">
+              <div className="flex items-center gap-2 text-xs text-blue-700 dark:text-blue-400 font-mono">
                 <span className="animate-pulse">●</span>
                 trace/run inventory
               </div>
@@ -129,12 +129,12 @@ export default function TruthEnginePage() {
 
           <Card className="fluent-acrylic border-white/10 shadow-xl hover:bg-white/5 transition-all">
             <CardHeader>
-              <CardTitle className="text-gray-100 text-sm font-bold tracking-wider uppercase">Failed Run Rate</CardTitle>
-              <CardDescription className="text-gray-500">Runs that ended with an operational failure status.</CardDescription>
+              <CardTitle className="text-slate-900 dark:text-gray-100 text-sm font-bold tracking-wider uppercase">Failed Run Rate</CardTitle>
+              <CardDescription className="text-slate-600 dark:text-gray-400">Runs that ended with an operational failure status.</CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="text-4xl font-bold mb-2 text-yellow-500">{loading ? '--' : error ? 'Unavailable' : metrics.conflictRate === null ? 'Not measured' : `${metrics.conflictRate.toFixed(1)}%`}</div>
-              <div className="flex items-center gap-2 text-xs text-gray-500 font-mono">
+              <div className="text-3xl font-bold mb-2 break-words text-amber-700 dark:text-yellow-500">{loading ? '--' : error ? 'Unavailable' : metrics.conflictRate === null ? 'Not measured' : `${metrics.conflictRate.toFixed(1)}%`}</div>
+              <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-gray-400 font-mono">
                 {error ? 'Trace data unavailable' : `${metrics.recentRuns} recent run records in denominator`}
               </div>
             </CardContent>
@@ -143,18 +143,18 @@ export default function TruthEnginePage() {
 
         <Card className="fluent-acrylic border-white/10 overflow-hidden shadow-2xl">
           <CardHeader className="border-b border-white/5 bg-white/5">
-            <CardTitle className="text-gray-100">Validation Log</CardTitle>
-            <CardDescription className="text-gray-500">Recent trace validations from `/api/v1/trace/runs`.</CardDescription>
+            <CardTitle className="text-slate-900 dark:text-gray-100">Validation Log</CardTitle>
+            <CardDescription className="text-slate-600 dark:text-gray-400">Recent trace validations from `/api/v1/trace/runs`.</CardDescription>
           </CardHeader>
           <CardContent className="p-0">
             <Table>
               <TableHeader className="bg-white/5">
                 <TableRow className="hover:bg-transparent border-white/5">
-                  <TableHead className="text-gray-400 font-bold text-xs uppercase tracking-wider">Run ID</TableHead>
-                  <TableHead className="text-gray-400 font-bold text-xs uppercase tracking-wider">Input Claim</TableHead>
-                  <TableHead className="text-gray-400 font-bold text-xs uppercase tracking-wider">Status</TableHead>
-                  <TableHead className="text-gray-400 font-bold text-xs uppercase tracking-wider">Verdict</TableHead>
-                  <TableHead className="text-right text-gray-400 font-bold text-xs uppercase tracking-wider">Confidence</TableHead>
+                  <TableHead className="text-slate-600 dark:text-gray-400 font-bold text-xs uppercase tracking-wider">Run ID</TableHead>
+                  <TableHead className="text-slate-600 dark:text-gray-400 font-bold text-xs uppercase tracking-wider">Input Claim</TableHead>
+                  <TableHead className="text-slate-600 dark:text-gray-400 font-bold text-xs uppercase tracking-wider">Status</TableHead>
+                  <TableHead className="text-slate-600 dark:text-gray-400 font-bold text-xs uppercase tracking-wider">Verdict</TableHead>
+                  <TableHead className="text-right text-slate-600 dark:text-gray-400 font-bold text-xs uppercase tracking-wider">Confidence</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -163,15 +163,15 @@ export default function TruthEnginePage() {
                   const confidence = typeof entry.scores?.confidence === 'number' && Number.isFinite(entry.scores.confidence) ? `${(entry.scores.confidence * 100).toFixed(1)}%` : '--';
                   return (
                     <TableRow key={entry.run_id} className="border-white/5 hover:bg-white/5 transition-colors group">
-                      <TableCell className="font-mono text-[10px] text-gray-500">
-                        <Link href={`/runs/view?id=${entry.run_id}`} className="text-blue-400 hover:text-blue-300 transition-colors">
+                      <TableCell className="font-mono text-[10px] text-slate-600 dark:text-gray-400">
+                        <Link href={`/runs/view?id=${entry.run_id}`} className="text-blue-700 dark:text-blue-400 hover:text-blue-300 transition-colors">
                           {entry.run_id.slice(0, 8)}
                         </Link>
                       </TableCell>
-                      <TableCell className="font-medium text-gray-200">
+                      <TableCell className="font-medium text-slate-800 dark:text-gray-200">
                         {(entry.input_message || 'No captured input').slice(0, 96)}
                       </TableCell>
-                      <TableCell className="text-xs text-gray-400 font-mono">{entry.status || 'unknown'}</TableCell>
+                      <TableCell className="text-xs text-slate-600 dark:text-gray-400 font-mono">{entry.status || 'unknown'}</TableCell>
                       <TableCell>
                         <Badge
                           variant="outline"
@@ -179,26 +179,26 @@ export default function TruthEnginePage() {
                             "px-2 py-0 h-5 text-[10px] font-bold border-none",
                              verdict === 'Allowed' ? 'bg-green-500/20 text-green-400' :
                              verdict === 'Blocked' ? 'bg-red-500/20 text-red-400' :
-                             verdict === 'Review' ? 'bg-yellow-500/20 text-yellow-400' : 'bg-gray-500/20 text-gray-400'
+                             verdict === 'Review' ? 'bg-yellow-500/20 text-amber-700 dark:text-yellow-400' : 'bg-gray-500/20 text-slate-600 dark:text-gray-400'
                           )}
                         >
                           {verdict.toUpperCase()}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-right font-mono text-xs text-blue-400 font-bold">{confidence}</TableCell>
+                      <TableCell className="text-right font-mono text-xs text-blue-700 dark:text-blue-400 font-bold">{confidence}</TableCell>
                     </TableRow>
                   );
                 })}
                 {!loading && !error && runs.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={5} className="text-sm text-gray-500 p-6">
+                    <TableCell colSpan={5} className="text-sm text-slate-600 dark:text-gray-400 p-6">
                       No trace runs available yet.
                     </TableCell>
                   </TableRow>
                 )}
                 {loading && (
                   <TableRow>
-                    <TableCell colSpan={5} className="text-sm text-gray-500 p-6">
+                    <TableCell colSpan={5} className="text-sm text-slate-600 dark:text-gray-400 p-6">
                       Loading trace runs...
                     </TableCell>
                   </TableRow>
