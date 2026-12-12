@@ -3,6 +3,7 @@ from typing import Dict, Optional
 from sqlalchemy.exc import SQLAlchemyError
 from models import Node
 from extensions import db, cache
+from backend.ukg_db import NODE_ATTRIBUTE_FIELDS, attribute_field, with_attribute_fields
 
 logger = logging.getLogger(__name__)
 
@@ -23,10 +24,11 @@ class NodeRepository:
                 node_type=node_data.get('node_type'),
                 label=node_data.get('label'),
                 description=node_data.get('description'),
-                original_id=node_data.get('original_id'),
                 axis_number=node_data.get('axis_number'),
-                level=node_data.get('level'),
-                attributes=node_data.get('attributes'),
+                attributes=with_attribute_fields(
+                    node_data.get('attributes'),
+                    {key: node_data.get(key) for key in NODE_ATTRIBUTE_FIELDS},
+                ),
                 tenant_id=self.tenant_id
             )
             
@@ -80,9 +82,9 @@ class NodeRepository:
             'node_type': node.node_type,
             'label': node.label,
             'description': node.description,
-            'original_id': node.original_id,
+            'original_id': attribute_field(node, 'original_id'),
             'axis_number': node.axis_number,
-            'level': node.level,
+            'level': attribute_field(node, 'level'),
             'attributes': node.attributes,
             'created_at': node.created_at.isoformat() if node.created_at else None,
             'updated_at': node.updated_at.isoformat() if node.updated_at else None
