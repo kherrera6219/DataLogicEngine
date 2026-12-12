@@ -96,7 +96,13 @@ class KnowledgeAlgorithm(ABC, Generic[InputT]):
             
         except ValidationError as ve:
             self.logger.error(f"Validation failed: {ve}")
-            error_list.append(KAErrorInfo(code="E400", message="Input Validation Failed", details=ve.errors()))
+            error_list.append(
+                KAErrorInfo(
+                    code="E400",
+                    message="Input Validation Failed",
+                    details={"errors": ve.errors(include_url=False, include_context=False)},
+                )
+            )
         except KAError as ke:
             self.logger.error(f"KA Logic Error [{ke.error_code}]: {ke.message}")
             error_list.append(KAErrorInfo(code=ke.error_code, message=ke.message, details=ke.details))
@@ -129,6 +135,8 @@ class KnowledgeAlgorithm(ABC, Generic[InputT]):
         # class attribute to the type parameter, hence the casts.
         if isinstance(input_data, self.input_schema):
             return cast(InputT, input_data)
+        if isinstance(input_data, BaseModel):
+            input_data = input_data.model_dump()
         return cast(InputT, self.input_schema(**input_data))
 
     def _record_telemetry(self, result: KAResult):
