@@ -54,7 +54,7 @@ class BlockchainAdapter:
     """
     
     def __init__(self, rpc_url: Optional[str] = None, private_key: Optional[str] = None):
-        configured_url: str = rpc_url or os.getenv("BLOCKCHAIN_RPC_URL", "http://127.0.0.1:8545")
+        configured_url = rpc_url if rpc_url else os.getenv("BLOCKCHAIN_RPC_URL", "http://127.0.0.1:8545")
         self.rpc_url, session = loopback_requests_session(configured_url)
         self.private_key = private_key or os.getenv("BLOCKCHAIN_PRIVATE_KEY")
         

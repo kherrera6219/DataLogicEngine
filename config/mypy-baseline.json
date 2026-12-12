@@ -1,9 +1,8 @@
 {
   "description": "Per-file mypy error counts allowed by scripts/dev/check_mypy_baseline.py. Counts may only go down. Regenerate with --update after fixing errors.",
-  "total": 27,
+  "total": 26,
   "files": {
     "backend/llm_gateway/schemas.py": 1,
-    "backend/truth_engine/truth_link/blockchain_adapter.py": 1,
     "core/axes/axis13_time.py": 25
   }
 }
