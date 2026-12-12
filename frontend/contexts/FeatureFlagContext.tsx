@@ -129,6 +129,9 @@ export function FeatureFlagProvider({ children }: { children: React.ReactNode })
         setRemoteOverrides(remote);
       })
       .catch((error: unknown) => {
+        // An unmounted provider has nobody to report to (and in tests the
+        // environment may already be torn down).
+        if (cancelled) return;
         // Flags fall back to build-time and local values; say so rather than hide it.
         console.warn('Feature flags could not be loaded from the local backend; using built-in values.', error);
       });
