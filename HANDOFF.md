@@ -1016,7 +1016,7 @@ Read these documents in order before changing code or making a readiness claim:
 10. `reports/production-readiness/2026/phase-18/cp18-d-ka-subsystem-wiring-audit.md`.
 11. `reports/production-readiness/2026/phase-18/phase-18-closeout-and-phase-19-transfer.md`.
 12. `docs/SECURITY_ARCHITECTURE.md`.
-13. `CODEX_WORK_QUEUE_2026-08-10.md` (supporting review input, not authority).
+13. `docs/archive/session-history/CODEX_WORK_QUEUE_2026-08-10.md` (completed queue, archived history).
 14. `docs/archive/session-history/ALGORITHMS_PAGE_REMEDIATION_PLAN_2026-08-10.md` (completed historical plan).
 
 Installed behavior and reproducible production-path evidence take precedence
@@ -2440,7 +2440,7 @@ release **NO-GO**. Open work is tracked in `TODO.md` under
 
 | Document | Location |
 |---|---|
-| Codex work queue | `CODEX_WORK_QUEUE_2026-08-10.md` |
+| Codex work queue | `docs/archive/session-history/CODEX_WORK_QUEUE_2026-08-10.md` |
 | Algorithms page plan | `docs/archive/session-history/ALGORITHMS_PAGE_REMEDIATION_PLAN_2026-08-10.md` |
 | Spec vs app findings | `docs/audits/UKG_Spec_vs_App_Findings_2026-08-10.md` |
 | AL-10 backfill proposal | `reports/production-readiness/2026/phase-19/al10-metadata-backfill-proposal.md` |
@@ -2839,7 +2839,7 @@ a broad line-ending rewrite as part of this runtime fix.
    gap-analysis Docs, or manually move them to the created archive folder; the
    current replacement exports are already published.
 10. Before changing API surface or reopening Phase 8: re-read the consolidated
-   update plan and this checkpoint. `CODEX_WORK_QUEUE_2026-08-10.md` is
+   update plan and this checkpoint. `docs/archive/session-history/CODEX_WORK_QUEUE_2026-08-10.md` is
    supporting history only.
 
 ## Phase rules

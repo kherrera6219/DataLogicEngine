@@ -8,7 +8,7 @@
 >
 > Companion documents:
 > `docs/archive/session-history/ALGORITHMS_PAGE_REMEDIATION_PLAN_2026-08-10.md` (completed Algorithms page plan),
-> `CODEX_WORK_QUEUE_2026-08-10.md` (full remediation queue),
+> `docs/archive/session-history/CODEX_WORK_QUEUE_2026-08-10.md` (full remediation queue),
 > `docs/audits/UKG_Spec_vs_App_Findings_2026-08-10.md` (evidence),
 > `reports/production-readiness/2026/phase-19/al10-metadata-backfill-proposal.md`
 > (AL-10 proposal and completion record).

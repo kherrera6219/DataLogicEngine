@@ -22,7 +22,7 @@
 > says `Sector Expert Persona`, and F-13 requires resolved-route/spec mapping
 > rather than decorator counting. See
 > `reports/production-readiness/2026/phase-19/supporting-plan-validation-2026-08-10.md`
-> and `CODEX_WORK_QUEUE_2026-08-10.md` for current dispositions.
+> and `docs/archive/session-history/CODEX_WORK_QUEUE_2026-08-10.md` for current dispositions.
 > F-09 was subsequently resolved on 2026-08-11 by retiring the disconnected
 > fail-open supervisor; the existing gateway guardrails and canonical TruthGate
 > admission remain the tested live authorities.

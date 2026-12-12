@@ -1988,7 +1988,7 @@ before further Algorithms, manifest, security-wiring, API-contract, or axis work
 
 | Document | Location | Purpose |
 |---|---|---|
-| Codex work queue | `CODEX_WORK_QUEUE_2026-08-10.md` | Full remediation queue: Groups V (verify), D (owner decisions), C (code), S (spec exports), H (hygiene), AL (Algorithms page) |
+| Codex work queue | `docs/archive/session-history/CODEX_WORK_QUEUE_2026-08-10.md` | Completed and archived remediation queue: Groups V (verify), D (owner decisions), C (code), S (spec exports), H (hygiene), AL (Algorithms page) |
 | Algorithms page plan | `docs/archive/session-history/ALGORITHMS_PAGE_REMEDIATION_PLAN_2026-08-10.md` | Completed AL-1 to AL-10 plan and validation record |
 | Spec vs app findings | `docs/audits/UKG_Spec_vs_App_Findings_2026-08-10.md` | Evidence: canonical UKG specification compared against live code |
 | AL-10 backfill record | `reports/production-readiness/2026/phase-19/al10-metadata-backfill-proposal.md` (+ `.csv`, 99 rows) | Approved derivation policy and completion record |

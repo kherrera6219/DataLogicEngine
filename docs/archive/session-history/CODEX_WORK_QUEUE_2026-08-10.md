@@ -1,5 +1,9 @@
 # Codex Work Queue — Spec vs. App Findings Remediation
 
+> **Archived 2026-12-11.** Every group is complete or dispositioned. H-1's three
+> worktrees no longer exist, and H-3 is an owner action outside the repository.
+> Moved here from the repository root as historical record.
+
 > **Codex handoff document.** This is a *supporting review input*, not a phase
 > authority. `PRODUCTION_COMPLETION_PLAN_2026.md` remains the sole active
 > execution plan, and nothing here changes any release gate or the standing
@@ -8,7 +12,7 @@
 >
 > Companion documents:
 > `docs/archive/session-history/ALGORITHMS_PAGE_REMEDIATION_PLAN_2026-08-10.md` (completed Algorithms page plan),
-> `CODEX_WORK_QUEUE_2026-08-10.md` (full remediation queue),
+> `docs/archive/session-history/CODEX_WORK_QUEUE_2026-08-10.md` (full remediation queue),
 > `docs/audits/UKG_Spec_vs_App_Findings_2026-08-10.md` (evidence),
 > `reports/production-readiness/2026/phase-19/al10-metadata-backfill-proposal.md`
 > (AL-10 proposal and completion record).
