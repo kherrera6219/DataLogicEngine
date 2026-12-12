@@ -5,10 +5,15 @@ from typing import Any
 
 from .base import AuditEvent, AuditStore
 
-try:
-    import asyncpg  # type: ignore
-except Exception:  # pragma: no cover
-    asyncpg = None
+def _require_asyncpg() -> Any:
+    """Import the optional asyncpg driver, failing loudly when it is missing."""
+    try:
+        import asyncpg
+    except ImportError as exc:
+        raise ImportError(
+            "asyncpg is required for PostgresAuditStore. Install with: pip install ukg-sdk[postgres]"
+        ) from exc
+    return asyncpg
 
 
 CREATE_TABLE_SQL = """CREATE TABLE IF NOT EXISTS ukg_audit_events (
@@ -29,13 +34,12 @@ CREATE_TABLE_SQL = """CREATE TABLE IF NOT EXISTS ukg_audit_events (
 
 class PostgresAuditStore(AuditStore):
     def __init__(self, dsn: str):
-        if asyncpg is None:
-            raise ImportError("asyncpg is required for PostgresAuditStore. Install with: pip install ukg-sdk[postgres]")
+        self._asyncpg = _require_asyncpg()
         self.dsn = dsn
         self._pool: Any = None
 
     async def connect(self) -> None:
-        self._pool = await asyncpg.create_pool(dsn=self.dsn, min_size=1, max_size=10)
+        self._pool = await self._asyncpg.create_pool(dsn=self.dsn, min_size=1, max_size=10)
         async with self._pool.acquire() as conn:
             await conn.execute(CREATE_TABLE_SQL)
 

@@ -22,38 +22,18 @@ from typing import Dict, List, Any, Optional
 import threading
 import uuid
 
-# ---------------------------------------------------------------------------
-# Optional backend service imports — kept at module level so tests can patch
-# them directly as ``backend.security.compliance_manager.<name>``.
-# Each import is guarded by a broad try/except so this module remains
-# importable without a Flask app context (e.g. during unit tests).
-# ---------------------------------------------------------------------------
+# Backend service imports stay at module level so tests can patch them as
+# ``backend.security.compliance_manager.<name>``. They are required
+# dependencies: a missing one fails the import instead of silently turning a
+# compliance check into a no-op.
+from alembic.config import Config as AlembicConfig
+from alembic.runtime.migration import MigrationContext
+from alembic.script import ScriptDirectory
 
-try:
-    from backend.security.encryption_manager import get_encryption_manager
-except Exception:  # noqa: BLE001
-    get_encryption_manager = None  # type: ignore[assignment]
-
-try:
-    from extensions import db
-except Exception:  # noqa: BLE001
-    db = None  # type: ignore[assignment]
-
-try:
-    from alembic.config import Config as AlembicConfig
-    from alembic.runtime.migration import MigrationContext
-    from alembic.script import ScriptDirectory
-except Exception:  # noqa: BLE001
-    AlembicConfig = None  # type: ignore[assignment]
-    MigrationContext = None  # type: ignore[assignment]
-    ScriptDirectory = None  # type: ignore[assignment]
-
-try:
-    from models import TruthAuditEvent
-    from backend.truth_engine.truth_memory.audit import TruthAuditRecorder
-except Exception:  # noqa: BLE001
-    TruthAuditEvent = None  # type: ignore[assignment]
-    TruthAuditRecorder = None  # type: ignore[assignment]
+from backend.security.encryption_manager import get_encryption_manager
+from backend.truth_engine.truth_memory.audit import TruthAuditRecorder
+from extensions import db
+from models import TruthAuditEvent
 
 logger = logging.getLogger("UKG-Compliance")
 
@@ -220,8 +200,6 @@ class SOC2ComplianceManager:
 
         # --- 2. Key rotation not overdue --------------------------------
         try:
-            if get_encryption_manager is None:
-                raise RuntimeError("encryption_manager module not available")
             key_status = get_encryption_manager().get_key_status()
             if key_status.get("rotation_needed"):
                 days_overdue = abs(key_status.get("days_until_rotation", 0))
@@ -260,8 +238,6 @@ class SOC2ComplianceManager:
 
         # --- 1. Database connection live --------------------------------
         try:
-            if db is None:
-                raise RuntimeError("extensions.db not available")
             with db.engine.connect() as conn:
                 conn.execute(db.text("SELECT 1"))
         except Exception as exc:
@@ -301,9 +277,6 @@ class SOC2ComplianceManager:
 
         # --- 1. Migration at head ---------------------------------------
         try:
-            if any(x is None for x in (AlembicConfig, MigrationContext, ScriptDirectory, db)):
-                raise RuntimeError("Alembic or db not available")
-
             migrations_ini = os.path.join(os.getcwd(), "migrations", "alembic.ini")
             alembic_cfg = AlembicConfig(migrations_ini)
             alembic_cfg.set_main_option(
@@ -327,9 +300,6 @@ class SOC2ComplianceManager:
 
         # --- 2. Audit hash chain valid ----------------------------------
         try:
-            if any(x is None for x in (db, TruthAuditEvent, TruthAuditRecorder)):
-                raise RuntimeError("DB or audit models not available")
-
             latest = (
                 db.session.query(TruthAuditEvent)
                 .order_by(TruthAuditEvent.id.desc())

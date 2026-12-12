@@ -237,8 +237,9 @@ class GraphStore:
             "text": str(text or "").strip().lower(),
             "limit": int(limit),
         }
-        runner = self.cached_run_query if cached else self.run_query
-        return runner(query, params, cache_key_prefix="subgraph", timeout=300)
+        if not cached:
+            return self.run_query(query, params)
+        return self.cached_run_query(query, params, cache_key_prefix="subgraph", timeout=300)
 
     def get_subgraph(
         self,
@@ -257,8 +258,9 @@ class GraphStore:
         LIMIT $limit
         """
         params = {"uid": uid, "depth": max(0, int(depth)), "limit": int(limit)}
-        runner = self.cached_run_query if cached else self.run_query
-        return runner(query, params, cache_key_prefix="subgraph", timeout=300)
+        if not cached:
+            return self.run_query(query, params)
+        return self.cached_run_query(query, params, cache_key_prefix="subgraph", timeout=300)
 
     def get_knowledge_relationships(
         self,
@@ -278,13 +280,15 @@ class GraphStore:
         LIMIT $limit
         """
         params = {"uid": str(uid), "limit": max(1, min(int(limit), 50))}
-        runner = self.cached_run_query if cached else self.run_query
-        records = runner(
-            query,
-            params,
-            cache_key_prefix="retrieval-relationships",
-            timeout=300,
-        )
+        if cached:
+            records = self.cached_run_query(
+                query,
+                params,
+                cache_key_prefix="retrieval-relationships",
+                timeout=300,
+            )
+        else:
+            records = self.run_query(query, params)
         return [
             {
                 "relationship_type": str(record.get("relationship_type") or "RELATED_TO"),

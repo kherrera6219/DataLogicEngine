@@ -21,8 +21,8 @@ class _Model:
     tenant_id = _Column()
     node_type = _Column()
     edge_type = _Column()
-    source_id = _Column()
-    target_id = _Column()
+    source_node_id = _Column()
+    target_node_id = _Column()
     ka_id = _Column()
     status = _Column()
     session_id = _Column()
@@ -41,7 +41,7 @@ class _Model:
             "uid": f"uid-{self.id}", "node_type": "concept", "label": "Record",
             "description": "Description", "original_id": None, "axis_number": 1,
             "level": 1, "attributes": {}, "tenant_id": "tenant-a", "edge_type": "related",
-            "source_id": 1, "target_id": 2, "weight": 1.0, "ka_id": "KA-001",
+            "source_node_id": 1, "target_node_id": 2, "weight": 1.0, "ka_id": "KA-001",
             "name": "Algorithm", "input_schema": {}, "output_schema": {}, "version": "1",
             "status": "completed", "input_data": {}, "output_data": {}, "error_message": None,
             "execution_time_ms": 10, "started_at": datetime(2026, 1, 1, tzinfo=UTC),
@@ -193,7 +193,7 @@ def test_edge_create_update_listing_traversal_and_delete_contracts():
     manager, session = _manager()
     source = _Model(id=1, uid="source")
     target = _Model(id=2, uid="target")
-    edge = _Model(id=10, uid="edge-1", source_id=1, target_id=2)
+    edge = _Model(id=10, uid="edge-1", source_node_id=1, target_node_id=2)
 
     session.queries = [_Query(first=source), _Query(first=target)]
     created = manager.create_edge({
@@ -302,8 +302,8 @@ def test_session_memory_search_neighbors_and_raw_query_contracts():
     assert searched[0]["created_at"].startswith("2026-01-01")
 
     start = _Model(id=1, uid="start")
-    outgoing = _Model(id=10, source_id=1, target_id=2)
-    incoming = _Model(id=11, source_id=3, target_id=1)
+    outgoing = _Model(id=10, source_node_id=1, target_node_id=2)
+    incoming = _Model(id=11, source_node_id=3, target_node_id=1)
     nodes = [start, _Model(id=2, uid="two"), _Model(id=3, uid="three")]
     session.queries = [
         _Query(first=start), _Query(rows=[outgoing]), _Query(rows=[incoming]),

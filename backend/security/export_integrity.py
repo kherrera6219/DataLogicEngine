@@ -11,17 +11,14 @@ import os
 from datetime import UTC, datetime
 from typing import Any, Dict
 
+from cryptography.fernet import Fernet
+
 from backend.security.integrity import (
     canonical_json,
     hmac_sha256_hex,
     resolve_hmac_secret,
     sha256_hex,
 )
-
-try:
-    from cryptography.fernet import Fernet
-except Exception:  # pragma: no cover - optional dependency guard
-    Fernet = None
 
 
 def _resolve_export_hmac_secret() -> str | None:
@@ -85,8 +82,6 @@ def build_trace_export_document(
     encryption_key = _resolve_export_encryption_key()
     if not encryption_key:
         raise ValueError("TRACE_EXPORT_FERNET_KEY (or TRACE_EXPORT_ENCRYPTION_KEY) is required when encrypt_bundle=true")
-    if Fernet is None:
-        raise ValueError("cryptography.fernet is unavailable; cannot encrypt export payload")
 
     payload_plaintext = canonical_json(bundle).encode("utf-8")
     encrypted_payload = Fernet(encryption_key.encode("utf-8")).encrypt(payload_plaintext).decode("utf-8")

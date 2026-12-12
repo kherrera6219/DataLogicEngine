@@ -1,11 +1,7 @@
 import logging
 import base64
+import importlib.util
 import os
-
-try:
-    import win32crypt
-except ImportError:
-    win32crypt = None
 
 logger = logging.getLogger("UKG-DPAPI")
 
@@ -16,7 +12,7 @@ ENTROPY = os.environ.get("UKG_DPAPI_ENTROPY", _DEFAULT_ENTROPY).encode('utf-8')
 
 def is_available() -> bool:
     """Returns True if DPAPI (win32crypt) is available."""
-    return win32crypt is not None
+    return importlib.util.find_spec("win32crypt") is not None
 
 def encrypt_data(data: str) -> str:
     """
@@ -30,6 +26,8 @@ def encrypt_data(data: str) -> str:
         logger.error("DPAPI not available on this platform")
         return ""
     try:
+        import win32crypt
+
         data_bytes = data.encode('utf-8')
         # CryptProtectData(data, description, entropy, reserved, prompt, flags)
         encrypted_bytes = win32crypt.CryptProtectData(data_bytes, "UKG_Data", ENTROPY, None, None, 0)
@@ -49,6 +47,8 @@ def decrypt_data(encrypted_data_b64: str) -> str:
         logger.error("DPAPI not available on this platform")
         return ""
     try:
+        import win32crypt
+
         encrypted_bytes = base64.b64decode(encrypted_data_b64.encode('utf-8'))
         # CryptUnprotectData(data, entropy, reserved, prompt, flags)
         description, decrypted_bytes = win32crypt.CryptUnprotectData(encrypted_bytes, ENTROPY, None, None, 0)

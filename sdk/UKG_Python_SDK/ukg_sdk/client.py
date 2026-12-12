@@ -92,7 +92,7 @@ class UKGClient:
                     detail = resp.text
             else:
                 detail = resp.text
-            raise UKGHTTPError(resp.status_code, resp.reason_phrase, detail=detail)
+            raise UKGHTTPError(resp.reason_phrase, resp.status_code, detail=detail)
 
         if "application/json" in content_type:
             data = resp.json()

@@ -19,6 +19,7 @@ from backend.storage.runtime_migrations import (
     BACKUP_REQUIRED_RUNTIME_MIGRATION_PATHS,
     POSTGRESQL_PROVIDER_DEFAULT_SOURCE_REVISION,
     POSTGRESQL_PREVIOUS_TARGET_REVISION,
+    POSTGRESQL_RELEASED_TARGET_REVISION,
     POSTGRESQL_TARGET_REVISION,
     SUPPORTED_RUNTIME_MIGRATION_PATHS,
 )
@@ -31,12 +32,12 @@ ROOT = Path(__file__).resolve().parents[2]
 def test_alembic_revision_graph_has_one_ordered_base_and_head():
     graph = inventory_alembic_revisions(ROOT / "migrations" / "versions")
 
-    assert len(graph["revisions"]) == 28
+    assert len(graph["revisions"]) == 29
     assert graph["bases"] == ["000000000001"]
-    assert graph["heads"] == ["c3d4e5f6a7b8"]
+    assert graph["heads"] == ["d4e5f6a7b8c9"]
     assert graph["errors"] == []
     assert graph["linear_order"][0] == "000000000001"
-    assert graph["linear_order"][-1] == "c3d4e5f6a7b8"
+    assert graph["linear_order"][-1] == "d4e5f6a7b8c9"
 
 
 def test_empty_database_upgrades_from_frozen_baseline(tmp_path):
@@ -73,7 +74,7 @@ def test_empty_database_upgrades_from_frozen_baseline(tmp_path):
         "cancellation_requested",
     } <= ka_run_columns
     assert "uq_ka_product_run_principal_idempotency" in ka_run_constraints
-    assert current == "c3d4e5f6a7b8"
+    assert current == "d4e5f6a7b8c9"
 
 
 def test_provider_default_migration_updates_only_known_retired_models(tmp_path):
@@ -138,6 +139,11 @@ def test_runtime_authorizes_only_the_lossless_provider_default_revision():
         (
             "postgresql",
             POSTGRESQL_PREVIOUS_TARGET_REVISION,
+            POSTGRESQL_TARGET_REVISION,
+        ),
+        (
+            "postgresql",
+            POSTGRESQL_RELEASED_TARGET_REVISION,
             POSTGRESQL_TARGET_REVISION,
         ),
     }

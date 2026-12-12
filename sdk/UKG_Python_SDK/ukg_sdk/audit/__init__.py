@@ -1,16 +1,14 @@
 from .base import AuditEvent, AuditStore, InMemoryAuditStore
 from .file_store import FileAuditStore
 
+# The Postgres store imports asyncpg when constructed, so importing it here
+# works without the optional extra installed.
+from .postgres import PostgresAuditStore
+
 __all__ = [
     "AuditEvent",
     "AuditStore",
     "FileAuditStore",
     "InMemoryAuditStore",
+    "PostgresAuditStore",
 ]
-
-# Optional store
-try:  # pragma: no cover
-    from .postgres import PostgresAuditStore  # type: ignore
-    __all__.append("PostgresAuditStore")
-except Exception:
-    PostgresAuditStore = None  # type: ignore

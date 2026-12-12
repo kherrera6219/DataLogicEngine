@@ -9,6 +9,30 @@ from sqlalchemy.exc import SQLAlchemyError
 from models import Node, Edge, KnowledgeAlgorithm, KAExecution, UkgSession as Session, MemoryEntry
 from extensions import db, cache
 
+# Fields older callers send that the current schema keeps inside the
+# attributes JSON column rather than as columns of their own.
+NODE_ATTRIBUTE_FIELDS = ("original_id", "level")
+EDGE_ATTRIBUTE_FIELDS = ("label",)
+
+
+def with_attribute_fields(attributes: Any, values: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """Return a new attributes dict with the given non-None values merged in."""
+    merged: Dict[str, Any] = dict(attributes or {})
+    for key, value in values.items():
+        if value is not None:
+            merged[key] = value
+    return merged or (attributes if attributes is not None else None)
+
+
+def attribute_field(record: Any, key: str) -> Any:
+    attributes = getattr(record, "attributes", None)
+    return attributes.get(key) if isinstance(attributes, dict) else None
+
+
+def _algorithm_schema(algorithm: Any, key: str) -> Any:
+    schemas = getattr(algorithm, "config_schema", None)
+    return schemas.get(key) if isinstance(schemas, dict) else None
+
 class UkgDatabaseManager:
     """
     UKG Database Manager
@@ -69,14 +93,15 @@ class UkgDatabaseManager:
         try:
             # Create a new Node object
             node = self.Node(
-                uid=node_data.get('uid'),
+                uid=node_data.get('uid') or str(uuid.uuid4()),
                 node_type=node_data.get('node_type'),
                 label=node_data.get('label'),
                 description=node_data.get('description'),
-                original_id=node_data.get('original_id'),
                 axis_number=node_data.get('axis_number'),
-                level=node_data.get('level'),
-                attributes=node_data.get('attributes'),
+                attributes=with_attribute_fields(
+                    node_data.get('attributes'),
+                    {key: node_data.get(key) for key in NODE_ATTRIBUTE_FIELDS},
+                ),
                 tenant_id=self.tenant_id
             )
             
@@ -90,9 +115,9 @@ class UkgDatabaseManager:
                 'node_type': node.node_type,
                 'label': node.label,
                 'description': node.description,
-                'original_id': node.original_id,
+                'original_id': attribute_field(node, 'original_id'),
                 'axis_number': node.axis_number,
-                'level': node.level,
+                'level': attribute_field(node, 'level'),
                 'attributes': node.attributes,
                 'created_at': node.created_at.isoformat() if node.created_at else None,
                 'updated_at': node.updated_at.isoformat() if node.updated_at else None
@@ -163,14 +188,13 @@ class UkgDatabaseManager:
                 node.label = updates['label']
             if 'description' in updates:
                 node.description = updates['description']
-            if 'original_id' in updates:
-                node.original_id = updates['original_id']
             if 'axis_number' in updates:
                 node.axis_number = updates['axis_number']
-            if 'level' in updates:
-                node.level = updates['level']
             if 'attributes' in updates:
                 node.attributes = updates['attributes']
+            moved = {key: updates[key] for key in NODE_ATTRIBUTE_FIELDS if key in updates}
+            if moved:
+                node.attributes = with_attribute_fields(node.attributes, moved)
             
             # Update timestamp
             node.updated_at = datetime.now(UTC)
@@ -253,9 +277,9 @@ class UkgDatabaseManager:
                     'node_type': node.node_type,
                     'label': node.label,
                     'description': node.description,
-                    'original_id': node.original_id,
+                    'original_id': attribute_field(node, 'original_id'),
                     'axis_number': node.axis_number,
-                    'level': node.level,
+                    'level': attribute_field(node, 'level'),
                     'attributes': node.attributes,
                     'created_at': node.created_at.isoformat() if node.created_at else None,
                     'updated_at': node.updated_at.isoformat() if node.updated_at else None
@@ -297,13 +321,15 @@ class UkgDatabaseManager:
             
             # Create a new Edge object
             edge = self.Edge(
-                uid=edge_data.get('uid'),
+                uid=edge_data.get('uid') or str(uuid.uuid4()),
                 edge_type=edge_data.get('edge_type'),
-                source_id=source_node.id,
-                target_id=target_node.id,
-                label=edge_data.get('label'),
+                source_node_id=source_node.id,
+                target_node_id=target_node.id,
                 weight=edge_data.get('weight', 1.0),
-                attributes=edge_data.get('attributes'),
+                attributes=with_attribute_fields(
+                    edge_data.get('attributes'),
+                    {key: edge_data.get(key) for key in EDGE_ATTRIBUTE_FIELDS},
+                ),
                 tenant_id=self.tenant_id
             )
             
@@ -383,12 +409,12 @@ class UkgDatabaseManager:
             # Apply updates
             if 'edge_type' in updates:
                 edge.edge_type = updates['edge_type']
-            if 'label' in updates:
-                edge.label = updates['label']
             if 'weight' in updates:
                 edge.weight = updates['weight']
             if 'attributes' in updates:
                 edge.attributes = updates['attributes']
+            if 'label' in updates:
+                edge.attributes = with_attribute_fields(edge.attributes, {'label': updates['label']})
             
             # Update source/target IDs if UIDs provided
             if 'source_uid' in updates:
@@ -397,7 +423,7 @@ class UkgDatabaseManager:
                     source_query = source_query.filter(self.Node.tenant_id == self.tenant_id)
                 source_node = source_query.first()
                 if source_node:
-                    edge.source_id = source_node.id
+                    edge.source_node_id = source_node.id
             
             if 'target_uid' in updates:
                 target_query = self.db.session.query(self.Node).filter(self.Node.uid == updates['target_uid'])
@@ -405,7 +431,7 @@ class UkgDatabaseManager:
                     target_query = target_query.filter(self.Node.tenant_id == self.tenant_id)
                 target_node = target_query.first()
                 if target_node:
-                    edge.target_id = target_node.id
+                    edge.target_node_id = target_node.id
             
             # Update timestamp
             edge.updated_at = datetime.now(UTC)
@@ -484,8 +510,8 @@ class UkgDatabaseManager:
             results: list[dict[str, Any]] = []
             for edge in edges:
                 # Get source and target node UIDs
-                source_node = self.db.session.query(self.Node).filter(self.Node.id == edge.source_id).first()
-                target_node = self.db.session.query(self.Node).filter(self.Node.id == edge.target_id).first()
+                source_node = self.db.session.query(self.Node).filter(self.Node.id == edge.source_node_id).first()
+                target_node = self.db.session.query(self.Node).filter(self.Node.id == edge.target_node_id).first()
                 
                 source_uid = source_node.uid if source_node else None
                 target_uid = target_node.uid if target_node else None
@@ -495,7 +521,7 @@ class UkgDatabaseManager:
                     'edge_type': edge.edge_type,
                     'source_uid': source_uid,
                     'target_uid': target_uid,
-                    'label': edge.label,
+                    'label': attribute_field(edge, 'label'),
                     'weight': edge.weight,
                     'attributes': edge.attributes,
                     'created_at': edge.created_at.isoformat() if edge.created_at else None,
@@ -529,7 +555,7 @@ class UkgDatabaseManager:
                 return []
             
             # Query outgoing edges with tenant isolation
-            edge_query = self.db.session.query(self.Edge).filter(self.Edge.source_id == node.id)
+            edge_query = self.db.session.query(self.Edge).filter(self.Edge.source_node_id == node.id)
             if self.tenant_id:
                 edge_query = edge_query.filter(self.Edge.tenant_id == self.tenant_id)
             edges = edge_query.all()
@@ -538,7 +564,7 @@ class UkgDatabaseManager:
             results: list[dict[str, Any]] = []
             for edge in edges:
                 # Get target node
-                target_node = self.db.session.query(self.Node).filter(self.Node.id == edge.target_id).first()
+                target_node = self.db.session.query(self.Node).filter(self.Node.id == edge.target_node_id).first()
                 target_uid = target_node.uid if target_node else None
                 
                 results.append({
@@ -546,7 +572,7 @@ class UkgDatabaseManager:
                     'edge_type': edge.edge_type,
                     'source_uid': node_uid,
                     'target_uid': target_uid,
-                    'label': edge.label,
+                    'label': attribute_field(edge, 'label'),
                     'weight': edge.weight,
                     'attributes': edge.attributes,
                     'created_at': edge.created_at.isoformat() if edge.created_at else None,
@@ -580,7 +606,7 @@ class UkgDatabaseManager:
                 return []
             
             # Query incoming edges with tenant isolation
-            edge_query = self.db.session.query(self.Edge).filter(self.Edge.target_id == node.id)
+            edge_query = self.db.session.query(self.Edge).filter(self.Edge.target_node_id == node.id)
             if self.tenant_id:
                 edge_query = edge_query.filter(self.Edge.tenant_id == self.tenant_id)
             edges = edge_query.all()
@@ -589,7 +615,7 @@ class UkgDatabaseManager:
             results: list[dict[str, Any]] = []
             for edge in edges:
                 # Get source node
-                source_node = self.db.session.query(self.Node).filter(self.Node.id == edge.source_id).first()
+                source_node = self.db.session.query(self.Node).filter(self.Node.id == edge.source_node_id).first()
                 source_uid = source_node.uid if source_node else None
                 
                 results.append({
@@ -597,7 +623,7 @@ class UkgDatabaseManager:
                     'edge_type': edge.edge_type,
                     'source_uid': source_uid,
                     'target_uid': node_uid,
-                    'label': edge.label,
+                    'label': attribute_field(edge, 'label'),
                     'weight': edge.weight,
                     'attributes': edge.attributes,
                     'created_at': edge.created_at.isoformat() if edge.created_at else None,
@@ -624,12 +650,17 @@ class UkgDatabaseManager:
         """
         try:
             # Create a new KnowledgeAlgorithm object
+            schemas = {
+                key: algorithm_data[key]
+                for key in ('input_schema', 'output_schema')
+                if algorithm_data.get(key) is not None
+            }
             algorithm = self.KnowledgeAlgorithm(
+                uid=algorithm_data.get('uid') or str(uuid.uuid4()),
                 ka_id=algorithm_data.get('ka_id'),
                 name=algorithm_data.get('name'),
                 description=algorithm_data.get('description'),
-                input_schema=algorithm_data.get('input_schema'),
-                output_schema=algorithm_data.get('output_schema'),
+                config_schema=schemas or None,
                 version=algorithm_data.get('version'),
                 tenant_id=self.tenant_id
             )
@@ -644,16 +675,17 @@ class UkgDatabaseManager:
                 'ka_id': algorithm.ka_id,
                 'name': algorithm.name,
                 'description': algorithm.description,
-                'input_schema': algorithm.input_schema,
-                'output_schema': algorithm.output_schema,
+                'input_schema': _algorithm_schema(algorithm, 'input_schema'),
+                'output_schema': _algorithm_schema(algorithm, 'output_schema'),
                 'version': algorithm.version,
                 'created_at': algorithm.created_at.isoformat() if algorithm.created_at else None,
-                'updated_at': algorithm.updated_at.isoformat() if algorithm.updated_at else None
+                'updated_at': None,  # the schema records creation time only
             }
             
             return result
             
         except SQLAlchemyError as e:
+            self.db.session.rollback()
             logging.error(f"UKGDB: Error creating knowledge algorithm: {str(e)}")
             return None
     
@@ -684,11 +716,11 @@ class UkgDatabaseManager:
                 'ka_id': algorithm.ka_id,
                 'name': algorithm.name,
                 'description': algorithm.description,
-                'input_schema': algorithm.input_schema,
-                'output_schema': algorithm.output_schema,
+                'input_schema': _algorithm_schema(algorithm, 'input_schema'),
+                'output_schema': _algorithm_schema(algorithm, 'output_schema'),
                 'version': algorithm.version,
                 'created_at': algorithm.created_at.isoformat() if algorithm.created_at else None,
-                'updated_at': algorithm.updated_at.isoformat() if algorithm.updated_at else None
+                'updated_at': None,  # the schema records creation time only
             }
             
             return result
@@ -1130,7 +1162,7 @@ class UkgDatabaseManager:
                 next_node_ids = set()
                 
                 if direction in ('outgoing', 'both'):
-                    edge_query = self.db.session.query(self.Edge).filter(self.Edge.source_id.in_(current_node_ids))
+                    edge_query = self.db.session.query(self.Edge).filter(self.Edge.source_node_id.in_(current_node_ids))
                     if self.tenant_id:
                         edge_query = edge_query.filter(self.Edge.tenant_id == self.tenant_id)
                     if edge_types:
@@ -1139,10 +1171,10 @@ class UkgDatabaseManager:
                     edges = edge_query.all()
                     for edge in edges:
                         edge_ids.add(edge.id)
-                        next_node_ids.add(edge.target_id)
+                        next_node_ids.add(edge.target_node_id)
                 
                 if direction in ('incoming', 'both'):
-                    edge_query = self.db.session.query(self.Edge).filter(self.Edge.target_id.in_(current_node_ids))
+                    edge_query = self.db.session.query(self.Edge).filter(self.Edge.target_node_id.in_(current_node_ids))
                     if self.tenant_id:
                         edge_query = edge_query.filter(self.Edge.tenant_id == self.tenant_id)
                     if edge_types:
@@ -1151,7 +1183,7 @@ class UkgDatabaseManager:
                     edges = edge_query.all()
                     for edge in edges:
                         edge_ids.add(edge.id)
-                        next_node_ids.add(edge.source_id)
+                        next_node_ids.add(edge.source_node_id)
                 
                 node_ids.update(next_node_ids)
                 current_node_ids = next_node_ids

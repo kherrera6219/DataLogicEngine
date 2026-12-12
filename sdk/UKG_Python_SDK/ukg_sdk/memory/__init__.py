@@ -1,21 +1,15 @@
 from .base import MemoryAdapter, MemoryRecord
 from .in_memory import InMemoryMemoryAdapter
 
+# The Postgres and Redis adapters import their drivers when constructed, so
+# importing them here works without the optional extras installed.
+from .postgres import PostgresMemoryAdapter
+from .redis import RedisMemoryAdapter
+
 __all__ = [
     "MemoryAdapter",
     "MemoryRecord",
     "InMemoryMemoryAdapter",
+    "PostgresMemoryAdapter",
+    "RedisMemoryAdapter",
 ]
-
-# Optional adapters (may require extras)
-try:  # pragma: no cover
-    from .postgres import PostgresMemoryAdapter  # type: ignore
-    __all__.append("PostgresMemoryAdapter")
-except Exception:
-    PostgresMemoryAdapter = None  # type: ignore
-
-try:  # pragma: no cover
-    from .redis import RedisMemoryAdapter  # type: ignore
-    __all__.append("RedisMemoryAdapter")
-except Exception:
-    RedisMemoryAdapter = None  # type: ignore

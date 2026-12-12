@@ -55,7 +55,7 @@ class MCPServer(MCPRequestHandler):
         self.server_id = str(uuid.uuid4())
         self.initialized = False
         self.client_info = None
-        self.client_callback = None
+        self.client_callback: Optional[Callable] = None
 
         # Resource, tool, and prompt registries
         self.resources: Dict[str, MCPResource] = {}
@@ -273,25 +273,7 @@ class MCPServer(MCPRequestHandler):
                 raise MCPError(MCPErrorCode.TOOL_EXECUTION_ERROR, str(exc)) from exc
             success = True
 
-            # Audit Log (Enterprise)
-            try:
-                from extensions import audit_logger
-                if audit_logger:
-                    audit_logger.log_event(
-                        event_type='mcp_tool_execution',
-                        user_id='system',
-                        details={
-                            'server': self.name,
-                            'tool': tool_name,
-                            'arguments_sha256': hashlib.sha256(
-                                json.dumps(arguments, sort_keys=True, default=str).encode('utf-8')
-                            ).hexdigest(),
-                            'status': 'success'
-                        },
-                        ip_address='127.0.0.1'
-                    )
-            except Exception as audit_err:
-                logger.warning(f"Failed to audit tool call: {audit_err}")
+            self._audit_tool_call(tool_name, arguments, execution_context, status="success")
 
             return {
                 "content": [
@@ -302,26 +284,13 @@ class MCPServer(MCPRequestHandler):
                 ]
             }
         except Exception as e:
-            # Audit Log Failure
-            try:
-                from extensions import audit_logger
-                if audit_logger:
-                    audit_logger.log_event(
-                        event_type='mcp_tool_execution',
-                        user_id='system',
-                        details={
-                            'server': self.name,
-                            'tool': tool_name,
-                            'arguments_sha256': hashlib.sha256(
-                                json.dumps(arguments, sort_keys=True, default=str).encode('utf-8')
-                            ).hexdigest(),
-                            'status': 'failure',
-                            'error_code': type(e).__name__,
-                        },
-                        ip_address='127.0.0.1'
-                    )
-            except Exception:
-                pass
+            self._audit_tool_call(
+                tool_name,
+                arguments,
+                execution_context,
+                status="failure",
+                error_code=type(e).__name__,
+            )
 
             logger.error("Tool execution error (%s): %s", tool_name, type(e).__name__)
             raise MCPError(MCPErrorCode.TOOL_EXECUTION_ERROR, "Tool execution failed") from e
@@ -391,6 +360,45 @@ class MCPServer(MCPRequestHandler):
         self.resources[uri] = resource
         self.resource_handlers[uri] = handler
         logger.info(f"Registered resource: {uri}")
+
+    def _audit_tool_call(
+        self,
+        tool_name: str,
+        arguments: Any,
+        execution_context: Any,
+        *,
+        status: str,
+        error_code: Optional[str] = None,
+    ) -> None:
+        """Record one MCP tool execution in the enterprise audit log.
+
+        Audit failures are logged but never change the tool result.
+        """
+        details: Dict[str, Any] = {
+            "server": self.name,
+            "tool": tool_name,
+            "arguments_sha256": hashlib.sha256(
+                json.dumps(arguments, sort_keys=True, default=str).encode("utf-8")
+            ).hexdigest(),
+            "status": status,
+        }
+        if error_code is not None:
+            details["error_code"] = error_code
+        user_id = getattr(execution_context, "user_id", None)
+        try:
+            from extensions import audit_logger
+
+            audit_logger.log_audit_event(
+                event_type="mcp_tool_execution",
+                user_id=str(user_id) if user_id is not None else "system",
+                resource_id=tool_name,
+                action="TOOL_CALL",
+                status=status,
+                details=details,
+                ip_address="127.0.0.1",
+            )
+        except Exception as audit_err:
+            logger.warning("Failed to audit MCP tool call %s: %s", tool_name, type(audit_err).__name__)
 
     def register_tool(
         self,
