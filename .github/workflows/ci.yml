@@ -304,6 +304,24 @@ jobs:
         cd frontend
         npm run test:e2e -- tests/e2e/route-sidebar-smoke.spec.ts
 
+    # The desktop app serves the static export through electron/app-protocol.ts.
+    # This builds that export and clicks through the sidebar over the same
+    # resolution rules, which next dev (used by the smoke above) cannot exercise.
+    - name: Build Electron static export
+      run: |
+        cd frontend
+        npm run build
+      env:
+        BUILD_MODE: electron
+        NEXT_TELEMETRY_DISABLED: 1
+
+    - name: Run static export sidebar navigation test
+      run: |
+        cd frontend
+        npm run test:export
+      env:
+        PLAYWRIGHT_CHANNEL: chromium
+
     - name: Run Frontend Visual Regression Smoke (create missing baselines)
       continue-on-error: true
       run: |

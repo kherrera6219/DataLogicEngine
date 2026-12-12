@@ -22,6 +22,7 @@ import {
 import { envFlag } from './env-flag';
 import { isLocalServiceRequest } from './local-request-origin';
 import { desktopContentSecurityPolicy } from './content-security-policy';
+import { resolveAppRequest } from './app-protocol';
 
 // GUI launches do not guarantee that inherited stdout/stderr handles remain
 // writable. A closed parent pipe must never crash the Electron main process.
@@ -952,86 +953,19 @@ app.on('ready', async () => {
 
   // Register protocol handler for 'app://'
   protocol.handle('app', async (request) => {
-    const url = new URL(request.url);
-    const appPath = path.join(__dirname, '../out');
-    const hostSegment =
-      url.hostname && url.hostname !== '-' ? `/${decodeURIComponent(url.hostname)}` : '';
-    const logicalPathname = `${hostSegment}${url.pathname || '/'}`.replace(/\/{2,}/g, '/');
-
-    const cleanSegments = logicalPathname.split('/').filter(Boolean);
-    if (
-      cleanSegments.length === 2 &&
-      cleanSegments[0] === 'projects' &&
-      cleanSegments[1] !== 'view'
-    ) {
-      const legacyId = decodeURIComponent(cleanSegments[1]);
-      const redirected = `app://-/projects/view?id=${encodeURIComponent(legacyId)}`;
-      return Response.redirect(redirected, 302);
+    const resolution = resolveAppRequest(path.join(__dirname, '../out'), request.url);
+    if (resolution.kind === 'redirect') {
+      return Response.redirect(resolution.location, 302);
     }
-
-    const resolveFilePath = (rawPathname: string): string => {
-      const decodedPath = decodeURIComponent(rawPathname || '/');
-      const stripped = decodedPath.replace(/^\/+/, '').replace(/\/+$/, '');
-      const normalized = path.normalize(stripped || 'index').replace(/^(\.\.(\/|\\|$))+/, '');
-      const hasExtension = path.extname(normalized).length > 0;
-
-      const resolvedAppPath = path.resolve(appPath);
-      const candidatePaths: string[] = [path.join(appPath, normalized)];
-      if (!hasExtension) {
-        candidatePaths.push(path.join(appPath, `${normalized}.html`));
-        candidatePaths.push(path.join(appPath, normalized, 'index.html'));
-      }
-      candidatePaths.push(path.join(appPath, 'index.html'));
-
-      for (const candidate of candidatePaths) {
-        // Security: reject any resolved path that escapes the app output directory.
-        const resolvedCandidate = path.resolve(candidate);
-        if (
-          resolvedCandidate !== resolvedAppPath &&
-          !resolvedCandidate.startsWith(resolvedAppPath + path.sep)
-        ) {
-          continue;
-        }
-        try {
-          const stats = fs.statSync(resolvedCandidate);
-          if (stats.isFile()) {
-            return resolvedCandidate;
-          }
-          if (stats.isDirectory()) {
-            const directoryIndex = path.join(resolvedCandidate, 'index.html');
-            if (fs.existsSync(directoryIndex) && fs.statSync(directoryIndex).isFile()) {
-              return directoryIndex;
-            }
-          }
-        } catch {
-          // Ignore and continue to next candidate.
-        }
-      }
-
-      return path.join(appPath, 'index.html');
-    };
-
-    const finalPath = resolveFilePath(logicalPathname);
-
+    if (resolution.kind === 'not-found') {
+      return new Response('Not Found', { status: 404 });
+    }
     try {
-        const data = await fs.promises.readFile(finalPath);
-        const extension = path.extname(finalPath).toLowerCase();
-        let mimeType = 'text/html';
-
-        if (extension === '.js') mimeType = 'text/javascript';
-        else if (extension === '.css') mimeType = 'text/css';
-        else if (extension === '.json') mimeType = 'application/json';
-        else if (extension === '.png') mimeType = 'image/png';
-        else if (extension === '.jpg' || extension === '.jpeg') mimeType = 'image/jpeg';
-        else if (extension === '.svg') mimeType = 'image/svg+xml';
-        else if (extension === '.ico') mimeType = 'image/x-icon';
-
-        return new Response(data, {
-            headers: { 'content-type': mimeType }
-        });
+      const data = await fs.promises.readFile(resolution.filePath);
+      return new Response(data, { headers: { 'content-type': resolution.mimeType } });
     } catch (error) {
-        console.error('Failed to read file:', finalPath, error);
-        return new Response('Not Found', { status: 404 });
+      appendDesktopLog('ERROR', `app:// failed to read ${resolution.filePath}: ${String(error)}`);
+      return new Response('Not Found', { status: 404 });
     }
   });
 
