@@ -5,10 +5,6 @@ from typing import Optional
 
 from .base import MemoryAdapter, MemoryRecord
 
-try:
-    import redis.asyncio as redis  # type: ignore
-except Exception:  # pragma: no cover
-    redis = None
 
 
 class RedisMemoryAdapter(MemoryAdapter):
@@ -20,8 +16,12 @@ class RedisMemoryAdapter(MemoryAdapter):
     """
 
     def __init__(self, url: str, *, prefix: str = "ukg:mem:"):
-        if redis is None:
-            raise ImportError("redis is required for RedisMemoryAdapter. Install with: pip install ukg-sdk[redis]")
+        try:
+            import redis.asyncio as redis
+        except ImportError as exc:
+            raise ImportError(
+                "redis is required for RedisMemoryAdapter. Install with: pip install ukg-sdk[redis]"
+            ) from exc
         self.url = url
         self.prefix = prefix
         self._client = redis.from_url(url)

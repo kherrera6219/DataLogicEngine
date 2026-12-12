@@ -1,13 +1,6 @@
 import logging
 import os
 
-try:
-    import win32api
-    import win32security
-except ImportError:
-    win32api = None
-    win32security = None
-
 logger = logging.getLogger(__name__)
 
 
@@ -45,7 +38,10 @@ def get_windows_user_identity():
     Retrieves the current Windows user's name and SID (Security Identifier).
     Returns a dictionary with 'username', 'sid', 'domain', and 'is_fallback'.
     """
-    if win32api is None or win32security is None:
+    try:
+        import win32api
+        import win32security
+    except ImportError:
         return _fallback_or_raise("Windows identity APIs unavailable and fallback is disabled")
 
     try:

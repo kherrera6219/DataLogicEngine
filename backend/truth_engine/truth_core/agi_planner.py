@@ -16,10 +16,7 @@ from backend.truth_engine.truth_core.l7_schemas import (
     AGIPlan,
 )
 
-try:
-    from backend.security.ai_guardrail import AIGuardrailService
-except ImportError:
-    AIGuardrailService = None
+from backend.security.ai_guardrail import AIGuardrailService
 
 logger = logging.getLogger(__name__)
 
@@ -41,7 +38,7 @@ class AGIPlannerService:
 
             ka_controller = get_controller()
         self.ka_controller = ka_controller
-        self.guardrail = guardrail_service or (AIGuardrailService() if AIGuardrailService else None)
+        self.guardrail = guardrail_service or AIGuardrailService()
         self.max_depth = 3
         self.max_iterations = 5
         self.max_total_goals = 50 # Resource Limit (DoS Protection)

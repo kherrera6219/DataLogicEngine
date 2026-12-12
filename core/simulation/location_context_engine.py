@@ -8,13 +8,7 @@ within the UKG system.
 import logging
 from datetime import datetime
 from typing import Dict, List, Optional
-try:
-    from models import Node as UkgNode, Edge as UkgEdge
-    from extensions import db as ukg_db
-except ImportError:
-    UkgNode = None
-    UkgEdge = None
-    ukg_db = None
+from models import Edge as UkgEdge, Node as UkgNode
 
 
 class LocationContextEngine:
@@ -147,13 +141,13 @@ class LocationContextEngine:
                         pass
                 
                 # Check SQL DB if no graph or if graph failed
-                if not parent_uid and UkgNode and UkgEdge and ukg_db:
+                if not parent_uid:
                     try:
                         node = UkgNode.query.filter_by(uid=current_uid).first()
                         if node:
-                            edge = UkgEdge.query.filter_by(target_id=node.id, edge_type='contains_sub_location').first()
+                            edge = UkgEdge.query.filter_by(target_node_id=node.id, edge_type='contains_sub_location').first()
                             if edge:
-                                parent_node = UkgNode.query.get(edge.source_id)
+                                parent_node = UkgNode.query.get(edge.source_node_id)
                                 if parent_node:
                                     parent_uid = parent_node.uid
                     except Exception:

@@ -20,10 +20,7 @@ from .coordinates17 import CoordinateResolver17, Coordinate17
 
 __version__ = "0.7.0"
 
-try:
-    from .dsqp import DSQPClient
-except Exception:  # pragma: no cover - optional local package surface
-    DSQPClient = None
+from .dsqp import DSQPClient
 
 __all__ = [
     # API Clients

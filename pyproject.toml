@@ -41,6 +41,7 @@ module = [
     "pandas.*",
     "pyarrow.*",
     "PyPDF2.*",
+    "asyncpg.*",
     "pytesseract.*",
     "replit_auth.*",
 ]
