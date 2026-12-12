@@ -32,7 +32,16 @@ def _get_compliance_manager():
 
 
 def _compliance_unavailable():
-    """Standard 503 response when the compliance manager has not initialised."""
+    """Standard 503 response when the compliance manager has not initialised.
+
+    Logged at WARNING so an operator can see from app.log why the Compliance
+    page has no standards; the 503 used to leave no trace there.
+    """
+    current_app.logger.warning(
+        "Compliance standards request refused (503): the axis-7 compliance manager "
+        "is not initialised (app.config['AXIS_SYSTEM'] has no axis 7). path=%s",
+        request.path,
+    )
     return jsonify(
         {
             "status": "error",

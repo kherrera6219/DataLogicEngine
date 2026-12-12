@@ -10,6 +10,7 @@ import {
   FeatureFlagSources,
   FeatureFlagState,
 } from '@/lib/feature-flags/definitions';
+import { request } from '@/lib/api/client';
 import { getLocalStorageItem, setLocalStorageItem } from '@/lib/state/storage';
 
 const LOCAL_FEATURE_FLAGS_KEY = 'dle_feature_flags';
@@ -113,9 +114,11 @@ export function FeatureFlagProvider({ children }: { children: React.ReactNode })
 
   useEffect(() => {
     let cancelled = false;
-    fetch('/api/v1/feature-flags', { credentials: 'include' })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data: { flags?: Record<string, { value: boolean; is_locked: boolean }> } | null) => {
+    // The renderer is served from app:// in the desktop app, so a relative URL
+    // would never reach the backend; request() targets the local API base and
+    // adds the desktop request signature.
+    request<{ flags?: Record<string, { value: boolean; is_locked: boolean }> }>('/api/v1/feature-flags')
+      .then((data) => {
         if (cancelled || !data?.flags) return;
         const remote: Partial<FeatureFlagState> = {};
         for (const key of FEATURE_FLAG_KEYS) {
@@ -125,7 +128,10 @@ export function FeatureFlagProvider({ children }: { children: React.ReactNode })
         }
         setRemoteOverrides(remote);
       })
-      .catch(() => { /* non-fatal — fall back to env / defaults */ });
+      .catch((error: unknown) => {
+        // Flags fall back to build-time and local values; say so rather than hide it.
+        console.warn('Feature flags could not be loaded from the local backend; using built-in values.', error);
+      });
     return () => { cancelled = true; };
   }, []);
 

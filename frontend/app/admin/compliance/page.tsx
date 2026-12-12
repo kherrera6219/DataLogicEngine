@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { api } from '@/lib/api';
+import { ApiError } from '@/lib/api/client';
 import useSWR from 'swr';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -16,14 +17,24 @@ export default function ComplianceDashboard() {
   const [exporting, setExporting] = useState(false);
   const [days, setDays] = useState(30);
 
-  // Fetch standards (just to show dashboard is alive)
-  const { data: standards, error } = useSWR('compliance.standards', () => api.compliance.standards());
+  const { data: standardsResponse, error } = useSWR('compliance.standards', () => api.compliance.standards());
+  // 503 means the axis-7 compliance registry is not initialised in this build,
+  // which is different from a request that failed.
+  const registryUnavailable = error instanceof ApiError && error.status === 503;
+  const standards = Object.entries(standardsResponse?.hierarchy ?? {}).map(([id, entry]) => ({
+    id,
+    name: String(entry.standard?.name ?? entry.standard?.id ?? id),
+  }));
 
   const handleExport = async () => {
     try {
       setExporting(true);
-      await api.compliance.exportAuditLogs(days);
-      toast('Audit log export started successfully.', 'success');
+      const result = await api.compliance.exportAuditLogs(days);
+      if (result.kind === 'downloaded') {
+        toast(`Saved ${result.filename}.`, 'success');
+      } else {
+        toast(result.message, 'info');
+      }
     } catch (e) {
       console.error('Export failed', e);
       toast('Failed to trigger export. Please try again.', 'error');
@@ -100,25 +111,28 @@ export default function ComplianceDashboard() {
              </CardDescription>
           </CardHeader>
           <CardContent>
-             {error ? (
-                <div className="p-4 rounded-md bg-destructive/10 text-destructive text-sm">
-                   Could not load standards data.
+             {registryUnavailable ? (
+                <div className="p-4 rounded-md border border-border bg-muted text-sm text-foreground">
+                   The compliance standards registry is not available in this build, so no standards are
+                   configured. Audit log export above is unaffected.
                 </div>
-             ) : !standards ? (
+             ) : error ? (
+                <div className="p-4 rounded-md bg-destructive/10 text-destructive text-sm">
+                   Could not load standards data: {error instanceof Error ? error.message : 'unknown error'}
+                </div>
+             ) : !standardsResponse ? (
                 <div className="text-sm text-muted-foreground">Loading compliance data...</div>
+             ) : standards.length > 0 ? (
+                <div className="space-y-2">
+                   {standards.map((standard) => (
+                      <div key={standard.id} className="flex justify-between items-center p-2 rounded-md border">
+                         <span className="font-medium">{standard.name}</span>
+                         <Badge variant="outline">Configured</Badge>
+                      </div>
+                   ))}
+                </div>
              ) : (
-                 <div className="space-y-2">
-                    {(standards as Record<string, unknown>[]) && (standards as Record<string, unknown>[]).length > 0 ? (
-                        (standards as Record<string, unknown>[]).map((child: Record<string, unknown>, idx: number) => (
-                            <div key={(child.uid as string) || `fallback-${idx}`} className="flex justify-between items-center p-2 rounded-md border">
-                               <span className="font-medium">{(child.name || child.id) as string}</span>
-                               <Badge variant="outline">Configured</Badge>
-                            </div>
-                        ))
-                    ) : (
-                        <div className="text-sm text-muted-foreground">No standards are configured.</div>
-                    )}
-                 </div>
+                <div className="text-sm text-muted-foreground">No standards are configured.</div>
              )}
           </CardContent>
         </Card>

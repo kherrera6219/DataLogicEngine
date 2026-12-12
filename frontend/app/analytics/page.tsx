@@ -97,7 +97,7 @@ export default function AnalyticsPage() {
           </div>
           <div>
             <h1 className="text-title font-bold">Analytics</h1>
-            <p className="text-xs text-slate-500">Persisted governed-run authority</p>
+            <p className="text-xs text-slate-600 dark:text-gray-400">Persisted governed-run authority</p>
           </div>
         </div>
       </header>
@@ -173,7 +173,7 @@ export default function AnalyticsPage() {
               </CardHeader>
               <CardContent className="space-y-3">
                 {data.runs.length === 0 ? (
-                  <p className="rounded-lg border border-dashed p-6 text-center text-sm text-slate-500">No governed runs match these filters.</p>
+                  <p className="rounded-lg border border-dashed p-6 text-center text-sm text-slate-600 dark:text-gray-400">No governed runs match these filters.</p>
                 ) : data.runs.map((run) => <RunRow key={run.run_id} run={run} />)}
               </CardContent>
             </Card>

@@ -169,7 +169,7 @@ export default function SimulationsPage() {
                   </div>
                 )}
               </div>
-              <div className="text-[10px] text-slate-500 dark:text-gray-500 font-mono uppercase tracking-widest">UKG Enterprise Validation Framework</div>
+              <div className="text-[10px] text-slate-500 dark:text-gray-400 font-mono uppercase tracking-widest">UKG Enterprise Validation Framework</div>
             </div>
           </div>
           <Button
@@ -300,9 +300,9 @@ export default function SimulationsPage() {
              <div className="flex items-center justify-between">
                <div>
                   <CardTitle className="text-slate-900 dark:text-gray-100 text-lg">Active Sessions</CardTitle>
-                  <CardDescription className="text-slate-600 dark:text-gray-500">Durable simulation sessions and live progress when execution is available.</CardDescription>
+                  <CardDescription className="text-slate-600 dark:text-gray-400">Durable simulation sessions and live progress when execution is available.</CardDescription>
                </div>
-               <div className="flex gap-2 text-[10px] font-mono text-gray-600">
+               <div className="flex gap-2 text-[10px] font-mono text-slate-600 dark:text-gray-400">
                   <span>ACTIVE: {activeSimulations}</span>
                   <span>•</span>
                   <span>TOTAL: {totalSimulations}</span>
@@ -313,12 +313,12 @@ export default function SimulationsPage() {
             <Table>
                 <TableHeader className="bg-white/5">
                 <TableRow className="hover:bg-transparent border-white/5">
-                    <TableHead className="text-gray-400 font-bold text-xs uppercase tracking-wider">UID</TableHead>
-                    <TableHead className="text-gray-400 font-bold text-xs uppercase tracking-wider">Name</TableHead>
-                    <TableHead className="text-gray-400 font-bold text-xs uppercase tracking-wider">Status</TableHead>
-                    <TableHead className="text-gray-400 font-bold text-xs uppercase tracking-wider">Steps</TableHead>
-                    <TableHead className="text-gray-400 font-bold text-xs uppercase tracking-wider">Created</TableHead>
-                    <TableHead className="text-right text-gray-400 font-bold text-xs uppercase tracking-wider">Actions</TableHead>
+                    <TableHead className="text-slate-600 dark:text-gray-400 font-bold text-xs uppercase tracking-wider">UID</TableHead>
+                    <TableHead className="text-slate-600 dark:text-gray-400 font-bold text-xs uppercase tracking-wider">Name</TableHead>
+                    <TableHead className="text-slate-600 dark:text-gray-400 font-bold text-xs uppercase tracking-wider">Status</TableHead>
+                    <TableHead className="text-slate-600 dark:text-gray-400 font-bold text-xs uppercase tracking-wider">Steps</TableHead>
+                    <TableHead className="text-slate-600 dark:text-gray-400 font-bold text-xs uppercase tracking-wider">Created</TableHead>
+                    <TableHead className="text-right text-slate-600 dark:text-gray-400 font-bold text-xs uppercase tracking-wider">Actions</TableHead>
                 </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -335,7 +335,7 @@ export default function SimulationsPage() {
 
                 {!isLoading && !error && simulations?.length === 0 && (
                     <TableRow className="hover:bg-transparent">
-                        <TableCell colSpan={6} className="text-center py-24 text-gray-500">
+                        <TableCell colSpan={6} className="text-center py-24 text-slate-600 dark:text-gray-400">
                             <div className="flex flex-col items-center gap-3">
                               <RefreshCw className="h-8 w-8 text-slate-300 dark:text-white/10" />
                               <p>No active simulations. Create one to begin data synthesis.</p>
@@ -396,7 +396,7 @@ export default function SimulationsPage() {
                               </div>
                             );
                           })() : (
-                        <span className="text-gray-400">{sim.current_step}/{sim.plan?.max_provider_calls ?? sim.total_steps ?? '—'}</span>
+                        <span className="text-slate-600 dark:text-gray-400">{sim.current_step}/{sim.plan?.max_provider_calls ?? sim.total_steps ?? '—'}</span>
                       )}
                     </TableCell>
                     <TableCell className="text-gray-500 text-xs">
@@ -439,7 +439,7 @@ export default function SimulationsPage() {
         </Card>
 
         {/* System Diagnostics Footer */}
-        <div className="flex justify-between items-center text-[10px] text-slate-500 dark:text-gray-600 font-mono pt-4 border-t border-white/5">
+        <div className="flex justify-between items-center text-[10px] text-slate-500 dark:text-gray-400 font-mono pt-4 border-t border-white/5">
            <div className="flex gap-4">
               <span>TOTAL_SIMULATIONS: {totalSimulations}</span>
               <span>COMPLETED: {completedSimulations}</span>

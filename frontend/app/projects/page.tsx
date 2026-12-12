@@ -104,7 +104,7 @@ export default function ProjectsPage() {
           </div>
           <div>
             <h1 className="text-xl font-bold text-slate-900 dark:text-gray-100 tracking-tight">Session Library</h1>
-            <div className="text-[10px] text-slate-500 dark:text-gray-500 font-mono uppercase tracking-widest">Durable Chat Session History</div>
+            <div className="text-[10px] text-slate-500 dark:text-gray-400 font-mono uppercase tracking-widest">Durable Chat Session History</div>
           </div>
         </div>
         <Button
@@ -118,7 +118,7 @@ export default function ProjectsPage() {
       <div className="max-w-[1600px] w-full mx-auto p-8 space-y-8">
         <div className="flex items-center justify-between bg-white/70 dark:bg-white/5 p-2 rounded-2xl border border-slate-200 dark:border-white/5 backdrop-blur-md shadow-inner">
           <div className="relative w-96">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-500 dark:text-gray-500" />
+            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-500 dark:text-gray-400" />
             <Input
               aria-label="Search sessions"
               placeholder="Search sessions..."
@@ -168,11 +168,11 @@ export default function ProjectsPage() {
                         <Badge className="bg-white/70 dark:bg-white/5 border-none text-slate-600 dark:text-gray-400 text-[9px] font-bold uppercase tracking-widest px-2 py-0">
                           {modeLabel}
                         </Badge>
-                        <span className="text-[10px] text-slate-500 dark:text-gray-600 font-mono">#{session.id.slice(0, 8)}</span>
+                        <span className="text-[10px] text-slate-500 dark:text-gray-400 font-mono">#{session.id.slice(0, 8)}</span>
                       </div>
 
                       <div className="space-y-4 pt-4 border-t border-white/5">
-                        <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-gray-500">
+                        <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-gray-400">
                           <div className="flex items-center gap-2">
                             <FileText className="h-3.5 w-3.5" />
                             <span>{messageCount} Messages</span>
@@ -194,7 +194,7 @@ export default function ProjectsPage() {
             )}
 
             <button
-              className="border border-dashed border-slate-300 dark:border-white/10 rounded-2xl flex flex-col items-center justify-center p-8 text-slate-500 dark:text-gray-500 hover:text-blue-400 hover:border-blue-500/40 hover:bg-blue-500/5 transition-all group h-full min-h-[260px] relative overflow-hidden"
+              className="border border-dashed border-slate-300 dark:border-white/10 rounded-2xl flex flex-col items-center justify-center p-8 text-slate-500 dark:text-gray-400 hover:text-blue-400 hover:border-blue-500/40 hover:bg-blue-500/5 transition-all group h-full min-h-[260px] relative overflow-hidden"
               onClick={() => router.push('/chat')}
             >
               <div className="absolute inset-0 bg-gradient-to-br from-blue-500/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none"></div>
@@ -202,13 +202,13 @@ export default function ProjectsPage() {
                 <Plus className="h-8 w-8" />
               </div>
               <div className="font-bold text-sm tracking-wide uppercase">New Session</div>
-              <div className="text-[10px] text-slate-500 dark:text-gray-600 mt-2 font-mono">OPEN CHAT</div>
+              <div className="text-[10px] text-slate-500 dark:text-gray-400 mt-2 font-mono">OPEN CHAT</div>
             </button>
           </div>
         )}
       </div>
 
-      <div className="mt-auto border-t border-white/5 px-8 py-4 bg-white/70 dark:bg-white/5 flex justify-between items-center text-[10px] text-slate-500 dark:text-gray-600 font-mono">
+      <div className="mt-auto border-t border-white/5 px-8 py-4 bg-white/70 dark:bg-white/5 flex justify-between items-center text-[10px] text-slate-500 dark:text-gray-400 font-mono">
         <div className="flex gap-6">
           <div className="flex items-center gap-2">
             <div className="h-1.5 w-1.5 rounded-full bg-blue-500"></div>

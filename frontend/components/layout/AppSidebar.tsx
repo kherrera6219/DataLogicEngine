@@ -127,7 +127,7 @@ export function AppSidebar() {
            {!isCollapsed && (
               <div className="animate-in fade-in slide-in-from-left-2 duration-300">
                  <h2 className="font-bold text-sm tracking-wide text-white">UKG<span className="text-gray-300 mx-1">/</span>REGISTRY</h2>
-                 <div className="text-[10px] text-gray-300 font-mono tracking-wider">ENTERPRISE v2.4</div>
+                 <div className="text-[10px] text-gray-300 font-mono tracking-wider">{process.env.NEXT_PUBLIC_APP_VERSION ? `DESKTOP v${process.env.NEXT_PUBLIC_APP_VERSION}` : "DESKTOP"}</div>
               </div>
            )}
         </div>

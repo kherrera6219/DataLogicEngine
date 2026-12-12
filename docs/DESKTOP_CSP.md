@@ -3,17 +3,18 @@
 | Field | Value |
 |---|---|
 | Date | 2026-09-27 |
-| Code | `frontend/electron/main.ts` (`onHeadersReceived`) |
+| Code | `frontend/electron/content-security-policy.ts`, applied in `frontend/electron/main.ts` (`onHeadersReceived`) |
 
 ## Current policy (packaged renderer)
 
 - `default-src 'self' app:`
 - `script-src 'self' 'unsafe-inline' app:`
 - `style-src 'self' 'unsafe-inline' app:`
-- `connect-src` limited to self + loopback API (`localhost:5000` / `127.0.0.1:5000`) + `app:`
-- `img-src 'self' data: https: app:` currently permits remote HTTPS image
-  loads in the packaged renderer. This is a residual exposure, not proof that
-  outbound egress is restricted to owner-configured model endpoints.
+- `connect-src` limited to self + loopback API over HTTP and WebSocket
+  (`http://` and `ws://` on `localhost:5000` / `127.0.0.1:5000`) + `app:`.
+  The `ws:` sources carry Socket.IO live updates (Simulations, chat run
+  progress); without them the renderer showed `SOCKET: OFFLINE`.
+- `img-src 'self' data: app:` (no remote image origins).
 
 ## Why `'unsafe-inline'` remains
 
