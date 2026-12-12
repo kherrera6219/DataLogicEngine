@@ -99,12 +99,24 @@ class PersonaProfile:
     
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> 'PersonaProfile':
-        """Create a persona profile from a dictionary."""
+        """Create a persona profile from a dictionary.
+
+        Raises ValueError when axis_number, persona_type or name is missing.
+        """
+        axis_number = data.get("axis_number")
+        persona_type = data.get("persona_type")
+        name = data.get("name")
+        if not isinstance(axis_number, int) or isinstance(axis_number, bool):
+            raise ValueError("persona axis_number must be an integer")
+        if not isinstance(persona_type, str) or not persona_type:
+            raise ValueError("persona persona_type is required")
+        if not isinstance(name, str) or not name:
+            raise ValueError("persona name is required")
         profile = cls(
             persona_id=data.get("persona_id", str(uuid.uuid4())),
-            axis_number=data.get("axis_number"),
-            persona_type=data.get("persona_type"),
-            name=data.get("name"),
+            axis_number=axis_number,
+            persona_type=persona_type,
+            name=name,
             description=data.get("description")
         )
         

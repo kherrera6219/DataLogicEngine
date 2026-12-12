@@ -63,7 +63,11 @@ class PersonaLoader:
                         logger.warning(f"Skipping persona with invalid type: {persona_type}")
                         continue
                     
-                    profile = PersonaProfile.from_dict(persona_data)
+                    try:
+                        profile = PersonaProfile.from_dict(persona_data)
+                    except ValueError as exc:
+                        logger.warning(f"Skipping invalid persona: {exc}")
+                        continue
                     self.personas_by_type[persona_type][profile.persona_id] = profile
                 
                 # Load domain mappings
@@ -378,7 +382,11 @@ class PersonaLoader:
                     logger.warning(f"Skipping persona with invalid type: {persona_type}")
                     continue
                 
-                profile = PersonaProfile.from_dict(persona_data)
+                try:
+                    profile = PersonaProfile.from_dict(persona_data)
+                except ValueError as exc:
+                    logger.warning(f"Skipping invalid persona: {exc}")
+                    continue
                 self.personas_by_type[persona_type][profile.persona_id] = profile
                 count += 1
             
