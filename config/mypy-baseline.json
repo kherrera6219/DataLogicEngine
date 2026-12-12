@@ -1,6 +1,6 @@
 {
   "description": "Per-file mypy error counts allowed by scripts/dev/check_mypy_baseline.py. Counts may only go down. Regenerate with --update after fixing errors.",
-  "total": 76,
+  "total": 70,
   "files": {
     "backend/auth/windows_identity.py": 2,
     "backend/llm_gateway/schemas.py": 1,
@@ -8,7 +8,6 @@
     "backend/security/compliance_manager.py": 5,
     "backend/security/dpapi_store.py": 1,
     "backend/security/export_integrity.py": 2,
-    "backend/storage/graph_store.py": 6,
     "backend/truth_engine/truth_core/agi_planner.py": 3,
     "backend/truth_engine/truth_link/blockchain_adapter.py": 1,
     "backend/ukg_db.py": 9,
