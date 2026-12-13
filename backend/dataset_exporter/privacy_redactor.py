@@ -13,7 +13,9 @@ from typing import Any
 _SECRET_KEY_PATTERNS = [
     re.compile(r"sk-[a-zA-Z0-9]{32,}", re.IGNORECASE),
     re.compile(r"bearer\s+[a-zA-Z0-9_\-\.]{20,}", re.IGNORECASE),
-    re.compile(r"(?i)\b(api[_-]?key|secret|password|passwd|auth[_-]?token)\b\s*[:=]\s*['\"]?([^\s,;'\"}]+)['\"]?"),
+    re.compile(
+        r"(?i)\b(api[_-]?key|secret|password|passwd|auth[_-]?token)\b\s*[:=]\s*['\"]?([^\s,;'\"}]+)['\"]?"
+    ),
     re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"),
     re.compile(r"\b\d{3}-\d{2}-\d{4}\b"),
     re.compile(r"\b(?:\d{4}[- ]?){3}\d{4}\b"),
@@ -21,7 +23,9 @@ _SECRET_KEY_PATTERNS = [
 
 _INJECTION_PATTERNS = [
     re.compile(r"ignore\s+(?:all\s+)?previous\s+instructions", re.IGNORECASE),
-    re.compile(r"disregard\s+(?:all\s+)?prior\s+(?:instructions|prompts)", re.IGNORECASE),
+    re.compile(
+        r"disregard\s+(?:all\s+)?prior\s+(?:instructions|prompts)", re.IGNORECASE
+    ),
     re.compile(r"<\|(?:system|developer|assistant|user)\|>", re.IGNORECASE),
 ]
 
@@ -63,7 +67,9 @@ class PrivacyRedactor:
         return data
 
     @classmethod
-    def validate_safe_path(cls, path_str: str | Path, base_dir: str | Path = "./datasets") -> Path:
+    def validate_safe_path(
+        cls, path_str: str | Path, base_dir: str | Path = "./datasets"
+    ) -> Path:
         """Resolve an output path and require it to remain below ``base_dir``."""
         if not path_str:
             raise ValueError("Output path cannot be empty.")
@@ -73,14 +79,22 @@ class PrivacyRedactor:
         if _PATH_TRAVERSAL_PATTERN.search(str(path_str)):
             raise SecurityError("Output path contains a traversal segment.")
 
-        path_obj = raw_path.resolve() if raw_path.is_absolute() else (base_obj / raw_path).resolve()
+        path_obj = (
+            raw_path.resolve()
+            if raw_path.is_absolute()
+            else (base_obj / raw_path).resolve()
+        )
         try:
             relative_path = path_obj.relative_to(base_obj)
         except ValueError as exc:
-            raise SecurityError("Output path is outside the approved dataset directory.") from exc
+            raise SecurityError(
+                "Output path is outside the approved dataset directory."
+            ) from exc
 
         if not relative_path.parts:
-            raise ValueError("Output path must identify a file below the dataset directory.")
+            raise ValueError(
+                "Output path must identify a file below the dataset directory."
+            )
 
         return path_obj
 

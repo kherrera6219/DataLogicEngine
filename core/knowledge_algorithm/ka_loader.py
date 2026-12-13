@@ -85,9 +85,7 @@ class KALoader:
             "findings": output,
             "error_message": result.error.message if result.error else None,
             "error_code": result.error.code.value if result.error else None,
-            "execution_time": (
-                datetime.now(UTC) - started_at
-            ).total_seconds(),
+            "execution_time": (datetime.now(UTC) - started_at).total_seconds(),
             "trace_id": result.trace_id,
             "canonical_result": result.model_dump(
                 mode="json",

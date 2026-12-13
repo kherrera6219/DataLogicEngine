@@ -1,4 +1,3 @@
-
 import pytest
 import yaml
 import importlib
@@ -8,19 +7,31 @@ from contextlib import nullcontext
 from unittest.mock import MagicMock, patch
 
 # Ensure backend can be imported
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '../../')))
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../")))
+
 
 def get_ka_registry():
-    registry_path = os.path.abspath(os.path.join(os.path.dirname(__file__), '../../backend/knowledge_algorithms/ka_registry.yaml'))
+    registry_path = os.path.abspath(
+        os.path.join(
+            os.path.dirname(__file__),
+            "../../backend/knowledge_algorithms/ka_registry.yaml",
+        )
+    )
     if not os.path.exists(registry_path):
         return []
-    with open(registry_path, 'r') as f:
+    with open(registry_path, "r") as f:
         data = yaml.safe_load(f)
-        return [(k, v) for k, v in data.get('ka_registry', {}).items() if not k.startswith("L10")]
+        return [
+            (k, v)
+            for k, v in data.get("ka_registry", {}).items()
+            if not k.startswith("L10")
+        ]
+
 
 # Parameterize over all KAs (excluding L10 if they have different structure, or include them)
 # I included L10 check to be safe, but registry seems to list them with "backend..." paths too.
 # The filter `if not k.startswith("L10")` might be too aggressive if variables allow, but let's test Core first.
+
 
 @pytest.mark.parametrize("ka_id, impl_path", get_ka_registry())
 def test_ka_instantiation_and_run(ka_id, impl_path):
@@ -32,16 +43,16 @@ def test_ka_instantiation_and_run(ka_id, impl_path):
     3. run() accepts standard context without crashing.
     4. Returns a valid result dict.
     """
-    
+
     # Parse path (e.g. backend.knowledge_algorithms.ka_01_algorithm_of_thought.run)
     try:
-        module_path, func_name = impl_path.rsplit('.', 1)
+        module_path, func_name = impl_path.rsplit(".", 1)
     except ValueError:
         pytest.fail(f"Invalid implementation path format: {impl_path}")
 
     # Mock common external dependencies that might cause import side-effects
     # (Ad-hoc patching if we discover specific failures)
-    
+
     try:
         module = importlib.import_module(module_path)
     except ImportError as e:
@@ -57,14 +68,14 @@ def test_ka_instantiation_and_run(ka_id, impl_path):
         "query": "Test Query for Smoke Test",
         "data": {"sample": "value"},
         "metadata": {"trace_id": "test-trace-001"},
-        "user_id": "test-user"
+        "user_id": "test-user",
     }
 
     # Execute with patching to prevent side effects (network, IO)
     io_guard = (
         nullcontext()
         if ka_id == "KA-Master"
-        else patch('builtins.open', new_callable=MagicMock)
+        else patch("builtins.open", new_callable=MagicMock)
     )
     with io_guard:
         # Mock generic IO just in case
@@ -86,4 +97,3 @@ def test_ka_instantiation_and_run(ka_id, impl_path):
         # Some KAs might return different structure?
         # Phase 2 standards say they should return `KAResult` dict (success, output, etc.)
         pytest.warns(UserWarning, match=f"KA {ka_id} result missing 'success' key")
-    

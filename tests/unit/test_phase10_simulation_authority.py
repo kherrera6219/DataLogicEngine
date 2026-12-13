@@ -79,7 +79,9 @@ def test_scenario_rejects_unbounded_query_and_duplicate_participants():
                 SimulationParticipant(id="same", role="challenge"),
             ],
         )
-    with pytest.raises(ValueError, match="expected_artifacts_must_be_transcript_and_result"):
+    with pytest.raises(
+        ValueError, match="expected_artifacts_must_be_transcript_and_result"
+    ):
         SimulationScenario(
             query="valid",
             expected_artifacts=[SimulationExpectedArtifact(type="result")],
@@ -112,8 +114,7 @@ def test_custom_participants_and_context_reach_bounded_turn_prompts():
     engine = MultiAgentSimulationEngine(llm_gateway=adapter)
     context = dict(scenario.context)
     context["_simulation_participants"] = [
-        participant.model_dump(mode="json")
-        for participant in scenario.participants
+        participant.model_dump(mode="json") for participant in scenario.participants
     ]
     simulation_id = engine.create_simulation(
         scenario.query,
@@ -183,7 +184,9 @@ def test_provider_adapter_enforces_hard_call_ceiling():
         await adapter.generate_simulation_turn(
             prompt="first", persona="analyst", max_tokens=20
         )
-        with pytest.raises(RuntimeError, match="SIMULATION_PROVIDER_CALL_BUDGET_EXHAUSTED"):
+        with pytest.raises(
+            RuntimeError, match="SIMULATION_PROVIDER_CALL_BUDGET_EXHAUSTED"
+        ):
             await adapter.generate_simulation_turn(
                 prompt="second", persona="critic", max_tokens=20
             )
@@ -410,19 +413,26 @@ def test_fixed_seed_job_persists_steps_calls_checkpoints_and_artifacts(app):
                 SimulationCheckpoint.query.filter_by(session_id=simulation_id).count()
                 == 4
             )
-            assert SimulationArtifact.query.filter_by(session_id=simulation_id).count() == 2
-            progress = SimulationEventRecord.query.filter_by(
-                session_id=simulation_id,
-                event_type="step.completed",
-            ).order_by(SimulationEventRecord.sequence).all()
+            assert (
+                SimulationArtifact.query.filter_by(session_id=simulation_id).count()
+                == 2
+            )
+            progress = (
+                SimulationEventRecord.query.filter_by(
+                    session_id=simulation_id,
+                    event_type="step.completed",
+                )
+                .order_by(SimulationEventRecord.sequence)
+                .all()
+            )
             assert [event.progress_current for event in progress] == [1, 2, 3, 4]
             assert all(event.progress_total == 4 for event in progress)
-            artifacts = SimulationArtifact.query.filter_by(session_id=simulation_id).all()
+            artifacts = SimulationArtifact.query.filter_by(
+                session_id=simulation_id
+            ).all()
             assert all(artifact.state == "ready" for artifact in artifacts)
             result_artifact = next(
-                artifact
-                for artifact in artifacts
-                if artifact.artifact_type == "result"
+                artifact for artifact in artifacts if artifact.artifact_type == "result"
             )
             from backend.storage import get_object_store
 
@@ -491,21 +501,34 @@ def test_pause_and_resume_continue_from_last_verified_checkpoint(app):
     try:
         runner.run_now(simulation_id)
         with app.app_context():
-            simulation = SimulationSession.query.filter_by(session_id=simulation_id).one()
+            simulation = SimulationSession.query.filter_by(
+                session_id=simulation_id
+            ).one()
             assert simulation.status == "paused"
             assert simulation.checkpoint_sequence == 1
-            assert SimulationProviderCall.query.filter_by(session_id=simulation_id).count() == 1
+            assert (
+                SimulationProviderCall.query.filter_by(session_id=simulation_id).count()
+                == 1
+            )
             simulation.status = "queued"
             simulation.pause_requested_at = None
             db.session.commit()
 
         runner.run_now(simulation_id)
         with app.app_context():
-            simulation = SimulationSession.query.filter_by(session_id=simulation_id).one()
+            simulation = SimulationSession.query.filter_by(
+                session_id=simulation_id
+            ).one()
             assert simulation.status == "completed"
             assert simulation.checkpoint_sequence == 4
-            assert SimulationProviderCall.query.filter_by(session_id=simulation_id).count() == 4
-            assert SimulationCheckpoint.query.filter_by(session_id=simulation_id).count() == 4
+            assert (
+                SimulationProviderCall.query.filter_by(session_id=simulation_id).count()
+                == 4
+            )
+            assert (
+                SimulationCheckpoint.query.filter_by(session_id=simulation_id).count()
+                == 4
+            )
     finally:
         app.extensions.pop("dle_simulation_provider_factory", None)
         runner.stop()
@@ -557,7 +580,9 @@ def test_restart_marks_uncheckpointed_provider_admission_retry_unsafe(app):
     try:
         runner.start()
         with app.app_context():
-            simulation = SimulationSession.query.filter_by(session_id=simulation_id).one()
+            simulation = SimulationSession.query.filter_by(
+                session_id=simulation_id
+            ).one()
             assert simulation.status == "failed"
             assert simulation.last_error_code == "SIMULATION_INTERRUPTED_RETRY_UNSAFE"
     finally:

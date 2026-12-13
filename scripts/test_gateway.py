@@ -8,6 +8,7 @@ Tests the gateway API endpoints without requiring external services.
 import json
 import sys
 import os
+
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from app import app
@@ -16,7 +17,7 @@ from app import app
 def test_gateway_health():
     """Test gateway health endpoint."""
     with app.test_client() as client:
-        response = client.get('/api/v1/gateway/health')
+        response = client.get("/api/v1/gateway/health")
         print(f"GET /api/v1/gateway/health -> {response.status_code}")
         data = response.get_json()
         print(json.dumps(data, indent=2))
@@ -26,7 +27,7 @@ def test_gateway_health():
 def test_gateway_providers():
     """Test provider listing (requires auth)."""
     with app.test_client() as client:
-        response = client.get('/api/v1/gateway/providers')
+        response = client.get("/api/v1/gateway/providers")
         print(f"GET /api/v1/gateway/providers -> {response.status_code}")
         if response.status_code == 200:
             data = response.get_json()
@@ -40,9 +41,9 @@ def test_gateway_chat_no_auth():
     """Test chat endpoint without auth (should fail)."""
     with app.test_client() as client:
         response = client.post(
-            '/api/v1/gateway/chat',
+            "/api/v1/gateway/chat",
             json={"messages": [{"role": "user", "content": "Hello"}]},
-            content_type='application/json'
+            content_type="application/json",
         )
         print(f"POST /api/v1/gateway/chat (no auth) -> {response.status_code}")
         data = response.get_json()
@@ -53,7 +54,7 @@ def test_gateway_chat_no_auth():
 def test_admin_providers():
     """Test admin providers endpoint."""
     with app.test_client() as client:
-        response = client.get('/api/v1/admin/gateway/providers')
+        response = client.get("/api/v1/admin/gateway/providers")
         print(f"GET /api/v1/admin/gateway/providers -> {response.status_code}")
         if response.status_code == 401:
             print("Expected 401 (login required)")
@@ -65,14 +66,14 @@ def run_all_tests():
     print("\n" + "=" * 60)
     print("LLM GATEWAY API TESTS")
     print("=" * 60 + "\n")
-    
+
     tests = [
         ("Health Check", test_gateway_health),
         ("List Providers (auth check)", test_gateway_providers),
         ("Chat without Auth", test_gateway_chat_no_auth),
         ("Admin Providers (auth check)", test_admin_providers),
     ]
-    
+
     results = []
     for name, test_func in tests:
         print(f"\n--- {name} ---")
@@ -82,7 +83,7 @@ def run_all_tests():
         except Exception as e:
             print(f"ERROR: {e}")
             results.append((name, "ERROR"))
-    
+
     print("\n" + "=" * 60)
     print("RESULTS")
     print("=" * 60)

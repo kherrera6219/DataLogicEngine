@@ -59,14 +59,18 @@ class PodOrchestrator:
         if not scaling_decision.should_expand:
             logger.info("Quad-only mode: Skipping pod expansion")
             state.update_status("completed", "quad_only")
-            state.final_confidence = self._calculate_base_confidence(base_persona_results)
+            state.final_confidence = self._calculate_base_confidence(
+                base_persona_results
+            )
             state.threshold_met = state.final_confidence >= self.confidence_threshold
             return state
 
         try:
             expansion_plan = scaling_decision.expansion_plan
             if expansion_plan is None:
-                raise ValueError("scaling decision requested expansion without an expansion plan")
+                raise ValueError(
+                    "scaling decision requested expansion without an expansion plan"
+                )
             pods = self._spawn_pods(expansion_plan, context)
             for pod in pods:
                 state.add_pod(pod)
@@ -84,7 +88,10 @@ class PodOrchestrator:
             state.cross_pod_conflicts = conflicts
             state.deconfliction_passes = 1
 
-            while not all_resolved and state.deconfliction_passes < state.max_deconfliction_passes:
+            while (
+                not all_resolved
+                and state.deconfliction_passes < state.max_deconfliction_passes
+            ):
                 state.deconfliction_passes += 1
                 conflicts, all_resolved = self.deconfliction.deconflict(state.pods)
                 state.cross_pod_conflicts = conflicts
@@ -103,7 +110,9 @@ class PodOrchestrator:
 
         return state
 
-    def _spawn_pods(self, expansion_plan: ExpansionPlan, context: Dict[str, Any]) -> List[PodState]:
+    def _spawn_pods(
+        self, expansion_plan: ExpansionPlan, context: Dict[str, Any]
+    ) -> List[PodState]:
         """Spawn pods based on expansion plan."""
         pods = []
 
@@ -130,7 +139,9 @@ class PodOrchestrator:
                 pod.add_persona(default_persona)
 
             pods.append(pod)
-            logger.info(f"Spawned {pod_type.value} pod with {pod.persona_count} personas")
+            logger.info(
+                f"Spawned {pod_type.value} pod with {pod.persona_count} personas"
+            )
 
         return pods
 
@@ -184,8 +195,10 @@ class PodOrchestrator:
         context: Dict[str, Any],
     ) -> str:
         """Generate response for a persona (simulated for now)."""
-        return f"[{persona.name}] Analysis of: {query[:100]}... " \
-               f"Based on expertise in {persona.description}."
+        return (
+            f"[{persona.name}] Analysis of: {query[:100]}... "
+            f"Based on expertise in {persona.description}."
+        )
 
     def _calculate_persona_confidence(
         self,
@@ -210,7 +223,9 @@ class PodOrchestrator:
 
         return min(0.99, max(0.5, base_confidence + variation))
 
-    def _calculate_base_confidence(self, base_results: Optional[Dict[str, Dict[str, Any]]]) -> float:
+    def _calculate_base_confidence(
+        self, base_results: Optional[Dict[str, Dict[str, Any]]]
+    ) -> float:
         """Calculate confidence from base quad results."""
         if not base_results:
             return 0.5

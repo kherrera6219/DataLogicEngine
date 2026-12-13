@@ -56,10 +56,14 @@ class DSQPClient:
                 raise
             except Exception as exc:
                 return {
-                    **self._construct_offline(query, coordinate or {}, axis_number, coordinate_path),
+                    **self._construct_offline(
+                        query, coordinate or {}, axis_number, coordinate_path
+                    ),
                     "live_backend_error": str(exc),
                 }
-        return self._construct_offline(query, coordinate or {}, axis_number, coordinate_path)
+        return self._construct_offline(
+            query, coordinate or {}, axis_number, coordinate_path
+        )
 
     def _construct_live(
         self,
@@ -75,7 +79,12 @@ class DSQPClient:
         with sync_client(backend_url, timeout=10) as client:
             response = client.post(
                 f"{backend_url.rstrip('/')}/api/v1/gateway/dsqp-persona-profiles",
-                json={"query": query, "coordinate": coordinate, "axis_number": axis_number, "coordinate_path": coordinate_path},
+                json={
+                    "query": query,
+                    "coordinate": coordinate,
+                    "axis_number": axis_number,
+                    "coordinate_path": coordinate_path,
+                },
             )
         response.raise_for_status()
         payload = response.json()
@@ -112,7 +121,9 @@ class DSQPClient:
         ).hexdigest()[:12]
         keywords = self._keywords(query, coordinate_path)
         components = {
-            key: self._answer_component(key, persona_type, query, coordinate_path, keywords)
+            key: self._answer_component(
+                key, persona_type, query, coordinate_path, keywords
+            )
             for key in COMPONENT_KEYS
         }
         chain = [
@@ -147,35 +158,89 @@ class DSQPClient:
 
     @staticmethod
     def _keywords(query: str, coordinate_path: str) -> list[str]:
-        terms = [term.strip(".,:;!?()[]{}").lower() for term in f"{query} {coordinate_path}".split()]
+        terms = [
+            term.strip(".,:;!?()[]{}").lower()
+            for term in f"{query} {coordinate_path}".split()
+        ]
         return [term for term in terms if len(term) > 2][:8] or ["analysis"]
 
     @staticmethod
-    def _answer_component(component_key: str, persona_type: str, query: str, coordinate_path: str, keywords: list[str]) -> dict[str, Any]:
+    def _answer_component(
+        component_key: str,
+        persona_type: str,
+        query: str,
+        coordinate_path: str,
+        keywords: list[str],
+    ) -> dict[str, Any]:
         label = coordinate_path.replace("_", " ").replace(".", " / ")
         title_words = " ".join(word.title() for word in keywords[:3])
         if component_key == "job_role":
-            return {"title": f"Lead {persona_type.title()} Analyst", "focus_area": label, "query_mission": query[:240]}
+            return {
+                "title": f"Lead {persona_type.title()} Analyst",
+                "focus_area": label,
+                "query_mission": query[:240],
+            }
         if component_key == "education":
-            return {"degree": f"Advanced {persona_type.title()} domain training", "focus": label}
+            return {
+                "degree": f"Advanced {persona_type.title()} domain training",
+                "focus": label,
+            }
         if component_key == "certifications":
-            return {"list": [f"UKG {persona_type.title()} Practitioner", "Evidence Review Lead"]}
+            return {
+                "list": [
+                    f"UKG {persona_type.title()} Practitioner",
+                    "Evidence Review Lead",
+                ]
+            }
         if component_key == "skills":
-            return {"items": sorted(set([title_words or "Analysis", "Verification", "Risk Review"]))}
+            return {
+                "items": sorted(
+                    set([title_words or "Analysis", "Verification", "Risk Review"])
+                )
+            }
         if component_key == "training":
-            return {"modules": ["DSQP Role Activation", "UKG 17-Axis Reasoning", f"{persona_type.title()} Evidence Review"]}
+            return {
+                "modules": [
+                    "DSQP Role Activation",
+                    "UKG 17-Axis Reasoning",
+                    f"{persona_type.title()} Evidence Review",
+                ]
+            }
         if component_key == "career_path":
-            return {"stages": ["Analyst", f"{persona_type.title()} Specialist", f"Lead {persona_type.title()} Analyst"]}
-        return {"overlapping_roles": ["Risk Manager", "Technical Lead", f"{persona_type.title()} Reviewer"]}
+            return {
+                "stages": [
+                    "Analyst",
+                    f"{persona_type.title()} Specialist",
+                    f"Lead {persona_type.title()} Analyst",
+                ]
+            }
+        return {
+            "overlapping_roles": [
+                "Risk Manager",
+                "Technical Lead",
+                f"{persona_type.title()} Reviewer",
+            ]
+        }
 
     @staticmethod
     def _template_for(persona_type: str) -> dict[str, Any]:
-        path = Path(__file__).resolve().parent / "data" / "dsqp_templates" / f"{persona_type}.json"
-        fallback = Path(__file__).resolve().parent / "data" / "dsqp_templates" / "default.json"
+        path = (
+            Path(__file__).resolve().parent
+            / "data"
+            / "dsqp_templates"
+            / f"{persona_type}.json"
+        )
+        fallback = (
+            Path(__file__).resolve().parent / "data" / "dsqp_templates" / "default.json"
+        )
         for candidate in (path, fallback):
             try:
                 if candidate.exists():
                     return json.loads(candidate.read_text(encoding="utf-8"))
             except Exception:
                 pass
-        return {"questions": {key: f"What {key} activates this persona?" for key in COMPONENT_KEYS}}
+        return {
+            "questions": {
+                key: f"What {key} activates this persona?" for key in COMPONENT_KEYS
+            }
+        }

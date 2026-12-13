@@ -21,8 +21,23 @@ _CITATION_PATTERN = re.compile(r"\[(S\d+)\]")
 _SENTENCE_PATTERN = re.compile(r"[^.!?\n]+(?:[.!?]|$)")
 _WORD_PATTERN = re.compile(r"[a-z0-9][a-z0-9_-]{2,}", re.IGNORECASE)
 _STOP_WORDS = {
-    "the", "and", "that", "this", "with", "from", "into", "for", "are",
-    "was", "were", "will", "would", "should", "could", "answer", "source",
+    "the",
+    "and",
+    "that",
+    "this",
+    "with",
+    "from",
+    "into",
+    "for",
+    "are",
+    "was",
+    "were",
+    "will",
+    "would",
+    "should",
+    "could",
+    "answer",
+    "source",
 }
 
 
@@ -36,7 +51,9 @@ def validate_output(
     """Validate returned text using observed structure and evidence links."""
 
     mode = GovernedMode.normalize(mode)
-    moderated, classification, governance_warnings = governance_engine.apply_output_controls(answer)
+    moderated, classification, governance_warnings = (
+        governance_engine.apply_output_controls(answer)
+    )
     known = {item.citation_label: item for item in evidence}
     cited_labels = _CITATION_PATTERN.findall(moderated)
     unknown = sorted(set(cited_labels) - set(known))
@@ -111,9 +128,10 @@ def _claims(
             continue
         start = sentence_match.start() + leading
         end = start + len(trailing_text)
-        claim_id = "claim_" + sha256(
-            f"{start}:{end}:{trailing_text}".encode("utf-8")
-        ).hexdigest()[:16]
+        claim_id = (
+            "claim_"
+            + sha256(f"{start}:{end}:{trailing_text}".encode("utf-8")).hexdigest()[:16]
+        )
         links: list[EvidenceLinkRecord] = []
         claim_citation_ids: list[str] = []
 
@@ -122,7 +140,9 @@ def _claims(
             evidence = evidence_by_label.get(label)
             if evidence is None or evidence.evidence_id is None:
                 continue
-            relationship, support_score, rationale = _relationship(trailing_text, evidence)
+            relationship, support_score, rationale = _relationship(
+                trailing_text, evidence
+            )
             validator_id = stable_validator_id("claim_support", claim_id)
             links.append(
                 EvidenceLinkRecord(
@@ -136,9 +156,14 @@ def _claims(
             )
             citation_start = start + citation_match.start()
             citation_end = start + citation_match.end()
-            citation_id = "citation_" + sha256(
-                f"{claim_id}:{evidence.evidence_id}:{citation_start}".encode("utf-8")
-            ).hexdigest()[:16]
+            citation_id = (
+                "citation_"
+                + sha256(
+                    f"{claim_id}:{evidence.evidence_id}:{citation_start}".encode(
+                        "utf-8"
+                    )
+                ).hexdigest()[:16]
+            )
             citations.append(
                 CitationRecord(
                     citation_id=citation_id,
@@ -160,7 +185,9 @@ def _claims(
         else:
             status = "insufficient"
         evidence_ids = [
-            link.evidence_id for link in links if link.relationship in {"supports", "contradicts"}
+            link.evidence_id
+            for link in links
+            if link.relationship in {"supports", "contradicts"}
         ]
         claim = ClaimRecord(
             claim_id=claim_id,
@@ -195,7 +222,9 @@ def _claims(
                     "claim_status": status,
                     "relationships": [link.to_dict() for link in links],
                 },
-                missing_inputs=["supporting_evidence"] if status == "insufficient" else [],
+                missing_inputs=["supporting_evidence"]
+                if status == "insufficient"
+                else [],
             )
         )
         if len(claims) >= 50:
@@ -203,21 +232,43 @@ def _claims(
     return claims, citations, validators
 
 
-def _relationship(claim_text: str, evidence: EvidenceRecord) -> tuple[str, float | None, str]:
+def _relationship(
+    claim_text: str, evidence: EvidenceRecord
+) -> tuple[str, float | None, str]:
     explicit = str(evidence.metadata.get("claim_relationship") or "").strip().lower()
     if explicit in {"contradicts", "contradicting", "conflicts"}:
-        return "contradicts", None, "Source metadata explicitly marks contradictory evidence."
+        return (
+            "contradicts",
+            None,
+            "Source metadata explicitly marks contradictory evidence.",
+        )
     if explicit in {"insufficient", "unrelated"}:
-        return "insufficient", None, "Source metadata explicitly marks insufficient evidence."
+        return (
+            "insufficient",
+            None,
+            "Source metadata explicitly marks insufficient evidence.",
+        )
 
     claim_terms = _terms(_CITATION_PATTERN.sub("", claim_text))
     evidence_terms = _terms(evidence.text)
     if not claim_terms:
-        return "insufficient", None, "No factual terms were available for support validation."
+        return (
+            "insufficient",
+            None,
+            "No factual terms were available for support validation.",
+        )
     overlap = round(len(claim_terms & evidence_terms) / len(claim_terms), 4)
     if overlap >= 0.2:
-        return "supports", overlap, "Citation resolved and met the deterministic term-support threshold."
-    return "insufficient", overlap, "Citation resolved but did not meet the term-support threshold."
+        return (
+            "supports",
+            overlap,
+            "Citation resolved and met the deterministic term-support threshold.",
+        )
+    return (
+        "insufficient",
+        overlap,
+        "Citation resolved but did not meet the term-support threshold.",
+    )
 
 
 def _terms(text: str) -> set[str]:
@@ -230,7 +281,9 @@ def _terms(text: str) -> set[str]:
 
 def _claim_type(text: str) -> str:
     lowered = text.lower()
-    if lowered.startswith(("i cannot", "i can't", "no provider answer", "local review completed")):
+    if lowered.startswith(
+        ("i cannot", "i can't", "no provider answer", "local review completed")
+    ):
         return "process"
     return "factual"
 

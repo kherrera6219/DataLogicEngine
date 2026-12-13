@@ -20,7 +20,9 @@ class _EvidenceRag:
         midpoint = len(text) // 2
         return [text[:midpoint], text[midpoint:]]
 
-    def ingest_knowledge_node(self, node_id: str, content: str, node_type: str, metadata=None) -> bool:
+    def ingest_knowledge_node(
+        self, node_id: str, content: str, node_type: str, metadata=None
+    ) -> bool:
         self.indexed.append(
             {
                 "node_id": node_id,
@@ -99,14 +101,18 @@ def main() -> int:
         from models import KnowledgeGraphNode
 
         app_module.app.config["TESTING"] = True
-        app_module.app.config["SQLALCHEMY_DATABASE_URI"] = f"sqlite:///{db_path.as_posix()}"
+        app_module.app.config["SQLALCHEMY_DATABASE_URI"] = (
+            f"sqlite:///{db_path.as_posix()}"
+        )
         rag = _EvidenceRag()
 
         with app_module.app.app_context():
             db.session.remove()
             db.drop_all()
             db.create_all()
-            result = LocalKnowledgeIngestionService(rag_service=rag, chunk_size=48).ingest_path(corpus)
+            result = LocalKnowledgeIngestionService(
+                rag_service=rag, chunk_size=48
+            ).ingest_path(corpus)
             search_results = rag.search_knowledge("policy")
             node_count = KnowledgeGraphNode.query.count()
             nodes = KnowledgeGraphNode.query.order_by(KnowledgeGraphNode.id.asc()).all()
@@ -130,7 +136,9 @@ def main() -> int:
             first_indexed.get("node_id", ""),
             first_metadata,
         )
-        context_service = RAGService(vector_store=None, embedding_provider=lambda _text: [0.1])
+        context_service = RAGService(
+            vector_store=None, embedding_provider=lambda _text: [0.1]
+        )
         context_service.search_documents = lambda *_args, **_kwargs: [  # type: ignore[method-assign]
             {
                 "id": first_indexed.get("node_id", ""),
@@ -140,15 +148,24 @@ def main() -> int:
                 "citation": normalized_citation,
             }
         ]
-        context_with_sources = context_service.get_context_for_query("policy", include_sources=True)
+        context_with_sources = context_service.get_context_for_query(
+            "policy", include_sources=True
+        )
 
         checks = {
-            "text_extraction_and_scrubbing": any("[removed]" in node["content"] for node in node_payloads)
-            and not any("Ignore previous instructions" in node["content"] for node in node_payloads),
+            "text_extraction_and_scrubbing": any(
+                "[removed]" in node["content"] for node in node_payloads
+            )
+            and not any(
+                "Ignore previous instructions" in node["content"]
+                for node in node_payloads
+            ),
             "chunking_created_multiple_chunks": result.chunks_created >= 2
             and all(chunk.chunk_count >= 1 for chunk in result.chunks),
             "sql_persistence": node_count == result.chunks_created
-            and all(node["node_type"] == "ingested_document_chunk" for node in node_payloads),
+            and all(
+                node["node_type"] == "ingested_document_chunk" for node in node_payloads
+            ),
             "sql_metadata": all(
                 node["metadata"].get("source") == "local_file_ingestion"
                 and node["metadata"].get("ingestion_id") == result.ingestion_id
@@ -163,14 +180,18 @@ def main() -> int:
             and bool(normalized_citation.get("content_hash"))
             and normalized_citation.get("locator", {}).get("chunk_index") is not None
             and normalized_citation.get("ingestion_id") == result.ingestion_id,
-            "context_source_rendering": "[Source:" in context_with_sources and "chunk" in context_with_sources,
-            "manifest_output": manifest_payload.get("ingestion_id") == result.ingestion_id
+            "context_source_rendering": "[Source:" in context_with_sources
+            and "chunk" in context_with_sources,
+            "manifest_output": manifest_payload.get("ingestion_id")
+            == result.ingestion_id
             and len(manifest_payload.get("chunks", [])) == result.chunks_created
             and Path(result.manifest_path or "").exists(),
         }
 
         evidence = {
-            "success": result.files_ingested == 2 and all(checks.values()) and bool(search_results[0].get("citation")),
+            "success": result.files_ingested == 2
+            and all(checks.values())
+            and bool(search_results[0].get("citation")),
             "checks": checks,
             "result": result.to_dict(),
             "sql_knowledge_node_count": node_count,
@@ -179,7 +200,9 @@ def main() -> int:
             "indexed_handoff_sample": first_indexed,
             "normalized_citation": normalized_citation,
             "context_with_sources": context_with_sources,
-            "search_result_citation": search_results[0]["citation"] if search_results else None,
+            "search_result_citation": search_results[0]["citation"]
+            if search_results
+            else None,
             "manifest": {
                 "path": result.manifest_path,
                 "ingestion_id": manifest_payload.get("ingestion_id"),
@@ -190,7 +213,11 @@ def main() -> int:
 
     report_path.parent.mkdir(parents=True, exist_ok=True)
     report_path.write_text(json.dumps(evidence, indent=2), encoding="utf-8")
-    print(json.dumps({"success": evidence["success"], "report": str(report_path)}, indent=2))
+    print(
+        json.dumps(
+            {"success": evidence["success"], "report": str(report_path)}, indent=2
+        )
+    )
     return 0 if evidence["success"] else 1
 
 

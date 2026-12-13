@@ -32,7 +32,9 @@ def test_desktop_listener_rejects_untrusted_host(monkeypatch):
         {"DLE_DESKTOP_MODE": True, "DLE_INITIALIZE_STORES": False},
         start_runtime=False,
     )
-    response = application.test_client().get("/health", headers={"Host": "attacker.example"})
+    response = application.test_client().get(
+        "/health", headers={"Host": "attacker.example"}
+    )
     assert response.status_code == 400
     assert response.get_json()["code"] == "UNTRUSTED_DESKTOP_HOST"
 

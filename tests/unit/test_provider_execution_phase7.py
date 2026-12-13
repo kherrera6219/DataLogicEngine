@@ -10,7 +10,11 @@ from backend.desktop.offline_queue import (
     enqueue_chat_request,
     list_queue,
 )
-from backend.governed_execution.contracts import GovernedContext, GovernedMode, GovernedRequest
+from backend.governed_execution.contracts import (
+    GovernedContext,
+    GovernedMode,
+    GovernedRequest,
+)
 from backend.llm_gateway.provider_budget import ProviderBudgetPolicy
 from backend.llm_gateway.provider_errors import (
     ProviderFailureClass,
@@ -29,16 +33,48 @@ class _HTTPError(Exception):
 @pytest.mark.parametrize(
     ("error", "failure_class", "retryable", "replayable"),
     [
-        (_HTTPError("invalid API key", 401), ProviderFailureClass.INVALID_KEY, False, False),
-        (_HTTPError("model not found", 404), ProviderFailureClass.INVALID_MODEL, False, False),
-        (_HTTPError("rate limit", 429), ProviderFailureClass.RATE_LIMITED, False, False),
-        (_HTTPError("service unavailable", 503), ProviderFailureClass.PROVIDER_OUTAGE, True, True),
+        (
+            _HTTPError("invalid API key", 401),
+            ProviderFailureClass.INVALID_KEY,
+            False,
+            False,
+        ),
+        (
+            _HTTPError("model not found", 404),
+            ProviderFailureClass.INVALID_MODEL,
+            False,
+            False,
+        ),
+        (
+            _HTTPError("rate limit", 429),
+            ProviderFailureClass.RATE_LIMITED,
+            False,
+            False,
+        ),
+        (
+            _HTTPError("service unavailable", 503),
+            ProviderFailureClass.PROVIDER_OUTAGE,
+            True,
+            True,
+        ),
         (TimeoutError("timed out"), ProviderFailureClass.TIMEOUT, True, True),
-        (ConnectionError("DNS resolution failed"), ProviderFailureClass.NETWORK, True, True),
-        (RuntimeError("unexpected contract bug"), ProviderFailureClass.UNKNOWN, False, False),
+        (
+            ConnectionError("DNS resolution failed"),
+            ProviderFailureClass.NETWORK,
+            True,
+            True,
+        ),
+        (
+            RuntimeError("unexpected contract bug"),
+            ProviderFailureClass.UNKNOWN,
+            False,
+            False,
+        ),
     ],
 )
-def test_provider_failure_classification_is_explicit(error, failure_class, retryable, replayable):
+def test_provider_failure_classification_is_explicit(
+    error, failure_class, retryable, replayable
+):
     result = classify_provider_failure(error)
     assert result.failure_class is failure_class
     assert result.retryable is retryable
@@ -108,15 +144,24 @@ async def test_google_adapter_uses_async_generate_content(monkeypatch):
 
 
 def test_standard_and_enhanced_call_budgets_cannot_be_raised_by_renderer():
-    assert ProviderBudgetPolicy.request_call_limit(
-        GovernedMode.STANDARD, {"max_provider_calls": 99}
-    ) == 1
-    assert ProviderBudgetPolicy.request_call_limit(
-        GovernedMode.ENHANCED, {"max_provider_calls": 99}
-    ) == 2
-    assert ProviderBudgetPolicy.request_call_limit(
-        GovernedMode.ENHANCED, {"max_provider_calls": 1}
-    ) == 1
+    assert (
+        ProviderBudgetPolicy.request_call_limit(
+            GovernedMode.STANDARD, {"max_provider_calls": 99}
+        )
+        == 1
+    )
+    assert (
+        ProviderBudgetPolicy.request_call_limit(
+            GovernedMode.ENHANCED, {"max_provider_calls": 99}
+        )
+        == 2
+    )
+    assert (
+        ProviderBudgetPolicy.request_call_limit(
+            GovernedMode.ENHANCED, {"max_provider_calls": 1}
+        )
+        == 1
+    )
 
 
 def test_request_budget_counts_retries_as_provider_calls():
@@ -200,7 +245,9 @@ def test_spend_warning_requires_explicit_owner_confirmation(monkeypatch):
     assert confirmed.allowed is True
 
 
-def test_offline_queue_encrypts_payload_deduplicates_and_hides_content(tmp_path, monkeypatch):
+def test_offline_queue_encrypts_payload_deduplicates_and_hides_content(
+    tmp_path, monkeypatch
+):
     path = tmp_path / "offline_queue.json"
     monkeypatch.setenv("DATALOGIC_OFFLINE_QUEUE_PATH", str(path))
     monkeypatch.setenv("IS_DESKTOP_APP", "false")
@@ -223,8 +270,12 @@ def test_offline_queue_encrypts_payload_deduplicates_and_hides_content(tmp_path,
     assert list_queue()["items"] == []
 
 
-@pytest.mark.parametrize("failure_class", ["invalid_key", "rate_limited", "policy_block", "internal_error"])
-def test_offline_queue_rejects_non_transient_failure_classes(tmp_path, monkeypatch, failure_class):
+@pytest.mark.parametrize(
+    "failure_class", ["invalid_key", "rate_limited", "policy_block", "internal_error"]
+)
+def test_offline_queue_rejects_non_transient_failure_classes(
+    tmp_path, monkeypatch, failure_class
+):
     monkeypatch.setenv("DATALOGIC_OFFLINE_QUEUE_PATH", str(tmp_path / "queue.json"))
     with pytest.raises(ValueError, match="not replayable"):
         enqueue_chat_request(

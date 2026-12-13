@@ -11,7 +11,9 @@ def test_provider_model_rows_are_separate_and_match_current_product_defaults():
     defaults = {"openai": OPENAI_LATEST_MODEL, "google": GOOGLE_PRIMARY_MODEL}
     rows = matrix["combinations"]
 
-    assert len({(row["provider"], row["model"], row["workflow"]) for row in rows}) == len(rows)
+    assert len(
+        {(row["provider"], row["model"], row["workflow"]) for row in rows}
+    ) == len(rows)
     assert detect_provider_model_drift(matrix, defaults) == []
 
 

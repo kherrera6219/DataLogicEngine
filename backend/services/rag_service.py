@@ -28,6 +28,7 @@ class RetrievalError(RuntimeError):
 @dataclass
 class DocumentChunk:
     """A chunk of a document for embedding."""
+
     id: str
     text: str
     metadata: Dict[str, Any]
@@ -37,13 +38,13 @@ class DocumentChunk:
 class RAGService:
     """
     Retrieval Augmented Generation service.
-    
+
     Uses VectorStore and a deterministic local chunker for:
     - Bounded sentence-based document chunking
     - Semantic search
     - Context retrieval for LLM prompts
     """
-    
+
     COLLECTION_DOCUMENTS = "documents"
     chunking_revision = CHUNKING_REVISION
     COLLECTION_KNOWLEDGE = "knowledge_nodes"
@@ -59,7 +60,7 @@ class RAGService:
         "BEGIN PROMPT",
         "END PROMPT",
     )
-    
+
     def __init__(
         self,
         vector_store=None,
@@ -70,7 +71,7 @@ class RAGService:
     ):
         """
         Initialize RAG service.
-        
+
         Args:
             vector_store: VectorStore instance (uses global if None)
             embedding_provider: Function to generate embeddings (uses mock if None)
@@ -90,22 +91,25 @@ class RAGService:
         if local_model is not None:
             from backend.services.model_text_chunking import CHUNKING_REVISION
 
-            self.embedding_revision = str(embedding_revision or
-                f"local-minilm:{local_model.expected_manifest_sha256}:{CHUNKING_REVISION}")
+            self.embedding_revision = str(
+                embedding_revision
+                or f"local-minilm:{local_model.expected_manifest_sha256}:{CHUNKING_REVISION}"
+            )
         self.embedding_dimensions = max(1, int(embedding_dimensions))
         self._initialized = False
-        
+
     def _get_vector_store(self):
         """Lazy load vector store."""
         if self._vector_store is None:
             try:
                 from backend.storage import get_vector_store
+
                 self._vector_store = get_vector_store()
             except Exception as e:
                 logger.warning(f"VectorStore not available: {e}")
                 return None
         return self._vector_store
-    
+
     def _default_embedding(self, text: str) -> List[float]:
         """
         Generate a local deterministic projection without provider egress.
@@ -128,7 +132,12 @@ class RAGService:
 
     @staticmethod
     def _redis_embedding_client():
-        if os.environ.get("USE_REDIS", "false").lower() not in {"1", "true", "yes", "on"}:
+        if os.environ.get("USE_REDIS", "false").lower() not in {
+            "1",
+            "true",
+            "yes",
+            "on",
+        }:
             return None
         from backend.storage.runtime_endpoints import runtime_redis_url
 
@@ -167,14 +176,17 @@ class RAGService:
             return
         try:
             ttl = 3600
-            client.hset(cache_key, mapping={
-                "value": json.dumps(embedding),
-                "expires_at": str(time.time() + ttl),
-            })
+            client.hset(
+                cache_key,
+                mapping={
+                    "value": json.dumps(embedding),
+                    "expires_at": str(time.time() + ttl),
+                },
+            )
             client.expire(cache_key, ttl)
         except Exception as exc:
             logger.debug("Embedding Redis cache set failed for %s: %s", cache_key, exc)
-    
+
     def _deterministic_embedding(self, text: str) -> List[float]:
         """Generate a stable 384-dimension local projection."""
         hash_bytes = hashlib.sha256(text.encode()).digest()
@@ -186,7 +198,7 @@ class RAGService:
 
     # Test compatibility alias; production code uses the explicit name above.
     _mock_embedding = _deterministic_embedding
-    
+
     def set_embedding_provider(self, provider):
         """Set the embedding provider function."""
         self._embedding_provider = provider
@@ -213,35 +225,56 @@ class RAGService:
         if not chunks:
             raise RetrievalError("vector_item_text_empty")
         parent_id = str(item_id)
-        ids = [parent_id if i == 0 else f"{parent_id}:chunk:{i}" for i in range(len(chunks))]
+        ids = [
+            parent_id if i == 0 else f"{parent_id}:chunk:{i}"
+            for i in range(len(chunks))
+        ]
         vectors = [local_model(chunk) for chunk in chunks]
         from backend.services.model_text_chunking import CHUNKING_REVISION
-        proof = {"dle_embedding_manifest":local_model.expected_manifest_sha256,
-                 "embedding_revision":self.embedding_revision,
-                 "dle_embedding_weights":local_model.expected_weights_sha256,
-                 "dle_embedding_dimensions":local_model.dimensions,
-                 "dle_chunking_revision":CHUNKING_REVISION}
+
+        proof = {
+            "dle_embedding_manifest": local_model.expected_manifest_sha256,
+            "embedding_revision": self.embedding_revision,
+            "dle_embedding_weights": local_model.expected_weights_sha256,
+            "dle_embedding_dimensions": local_model.dimensions,
+            "dle_chunking_revision": CHUNKING_REVISION,
+        }
         metas = []
         for i, (chunk, start, end) in enumerate(spans):
-            meta = {**self._metadata_for_chroma(metadata), **proof,
-                    "vector_parent_id": parent_id,
-                    "vector_chunk_index": i, "vector_chunk_count": len(chunks),
-                    "source_span_start": start, "source_span_end": end,
-                    "source_span_sha256": hashlib.sha256(chunk.encode("utf-8")).hexdigest(),
-                    "source_parent_sha256": hashlib.sha256(text.encode("utf-8")).hexdigest()}
+            meta = {
+                **self._metadata_for_chroma(metadata),
+                **proof,
+                "vector_parent_id": parent_id,
+                "vector_chunk_index": i,
+                "vector_chunk_count": len(chunks),
+                "source_span_start": start,
+                "source_span_end": end,
+                "source_span_sha256": hashlib.sha256(chunk.encode("utf-8")).hexdigest(),
+                "source_parent_sha256": hashlib.sha256(
+                    text.encode("utf-8")
+                ).hexdigest(),
+            }
             if not parent_id.startswith("ki_"):
                 meta.update(chunk_index=i, chunk_count=len(chunks))
             metas.append(meta)
-        stored = store.replace_embeddings(collection, parent_id, ids=ids, texts=chunks,
-                                          embeddings=vectors, metadata=metas)
+        stored = store.replace_embeddings(
+            collection,
+            parent_id,
+            ids=ids,
+            texts=chunks,
+            embeddings=vectors,
+            metadata=metas,
+        )
         if stored != ids:
             raise RetrievalError("vector_item_write_unacknowledged")
         return len(chunks)
-        
-    def chunk_text(self, text: str, chunk_size: int = 512, overlap: int | None = None) -> List[str]:
+
+    def chunk_text(
+        self, text: str, chunk_size: int = 512, overlap: int | None = None
+    ) -> List[str]:
         """
         Split text into chunks for embedding.
-        
+
         Uses the selected local model's tokenizer limit, or sentence units
         for the existing deterministic projection.
         """
@@ -252,24 +285,28 @@ class RAGService:
 
         if isinstance(self._embedding_provider, LocalSentenceEmbedding):
             return self._embedding_provider.chunk_text(
-                text, max_tokens=chunk_size, overlap_tokens=overlap,
+                text,
+                max_tokens=chunk_size,
+                overlap_tokens=overlap,
             )
-        
+
         resolved_overlap = min(50, chunk_size // 10) if overlap is None else overlap
         return split_text(text, chunk_size, resolved_overlap)
-    
-    def _basic_chunk_text(self, text: str, chunk_size: int = 512, overlap: int = 50) -> List[str]:
+
+    def _basic_chunk_text(
+        self, text: str, chunk_size: int = 512, overlap: int = 50
+    ) -> List[str]:
         """Basic character-based text chunking with sentence boundary awareness."""
         if len(text) <= chunk_size:
             return [text]
-        
+
         chunks = []
         start = 0
         while start < len(text):
             end = start + chunk_size
             # Try to break at sentence boundary
             if end < len(text):
-                for sep in ['. ', '.\n', '! ', '? ', '\n\n', '\n', ' ']:
+                for sep in [". ", ".\n", "! ", "? ", "\n\n", "\n", " "]:
                     last_sep = text.rfind(sep, start + chunk_size // 2, end)
                     if last_sep > start:
                         end = last_sep + len(sep)
@@ -279,23 +316,23 @@ class RAGService:
                 chunks.append(chunk)
             start = end - overlap if end < len(text) else end
         return chunks
-    
+
     def ingest_document(
         self,
         doc_id: str,
         text: str,
         metadata: Optional[Dict[str, Any]] = None,
-        chunk_size: int = 512
+        chunk_size: int = 512,
     ) -> int:
         """
         Ingest a document into the vector store.
-        
+
         Args:
             doc_id: Unique document identifier
             text: Full document text
             metadata: Document metadata
             chunk_size: Size of text chunks
-            
+
         Returns:
             Number of chunks ingested
         """
@@ -306,17 +343,21 @@ class RAGService:
 
         if self._uses_local_model() and text.strip():
             try:
-                return self._store_local_item(self.COLLECTION_DOCUMENTS, doc_id, text,
-                                              {**(metadata or {}), "doc_id":str(doc_id)})
+                return self._store_local_item(
+                    self.COLLECTION_DOCUMENTS,
+                    doc_id,
+                    text,
+                    {**(metadata or {}), "doc_id": str(doc_id)},
+                )
             except Exception as exc:
                 raise RetrievalError("document_vector_write_failed") from exc
-        
+
         chunks = self.chunk_text(text, chunk_size)
-        
+
         if not chunks:
             logger.warning(f"No chunks generated for document {doc_id}")
             return 0
-        
+
         try:
             ids = []
             texts = []
@@ -328,19 +369,21 @@ class RAGService:
                 ids.append(chunk_id)
                 texts.append(chunk_text)
                 embeddings.append(self._embedding_provider(chunk_text))
-                chunk_metadata.append({
-                    **(metadata or {}),
-                    "doc_id": doc_id,
-                    "chunk_index": i,
-                    "chunk_count": len(chunks)
-                })
+                chunk_metadata.append(
+                    {
+                        **(metadata or {}),
+                        "doc_id": doc_id,
+                        "chunk_index": i,
+                        "chunk_count": len(chunks),
+                    }
+                )
 
             stored_ids = store.add_embeddings(
                 collection=self.COLLECTION_DOCUMENTS,
                 ids=ids,
                 texts=texts,
                 embeddings=embeddings,
-                metadata=chunk_metadata
+                metadata=chunk_metadata,
             )
             if (
                 not isinstance(stored_ids, list)
@@ -355,23 +398,23 @@ class RAGService:
         except Exception as exc:
             logger.error("Document ingestion failed")
             raise RetrievalError("document_index_unavailable") from exc
-    
+
     def search_documents(
         self,
         query: str,
         k: int = 5,
         filters: Optional[Dict[str, Any]] = None,
-        collection: Optional[str] = None
+        collection: Optional[str] = None,
     ) -> List[Dict[str, Any]]:
         """
         Search for relevant document chunks.
-        
+
         Args:
             query: Search query text
             k: Number of results to return
             filters: Optional metadata filters
             collection: Collection to search (default: documents)
-            
+
         Returns:
             List of matching chunks with scores
         """
@@ -386,13 +429,13 @@ class RAGService:
             logger.error("Embedding generation failed for retrieval query")
             raise RetrievalError("query_embedding_unavailable") from e
         target_collection = collection or self.COLLECTION_DOCUMENTS
-        
+
         try:
             results = store.search(
                 collection=target_collection,
                 query_embedding=query_embedding,
                 k=k,
-                filters=filters
+                filters=filters,
             )
             return [
                 {
@@ -407,66 +450,79 @@ class RAGService:
         except Exception as e:
             logger.error("Vector retrieval failed")
             raise RetrievalError("vector_search_unavailable") from e
-    
+
     def get_context_for_query(
         self,
         query: str,
         max_tokens: int = 2000,
         k: int = 5,
-        include_sources: bool = False
+        include_sources: bool = False,
     ) -> str:
         """
         Get relevant context for a query (for LLM).
-        
+
         Args:
             query: User query
             max_tokens: Approximate max tokens for context
             k: Number of chunks to retrieve
             include_sources: Whether to include source document references
-            
+
         Returns:
             Formatted context string
         """
         results = self.search_documents(query, k=k)
-        
+
         if not results:
             return ""
-        
+
         context_parts = []
         char_count = 0
         max_chars = max_tokens * 4  # Approximate chars per token
         min_score = float(os.environ.get("RAG_MIN_SCORE", "0.15"))
-        
+
         for r in results:
             text = r.get("text", "")
             score = float(r.get("score", 0.0) or 0.0)
             lowered = text.lower()
             if score < min_score:
                 continue
-            if any(marker.lower() in lowered for marker in self.SUSPICIOUS_RETRIEVAL_MARKERS):
-                logger.warning("Skipping suspicious retrieval chunk id=%s", r.get("id", "unknown"))
+            if any(
+                marker.lower() in lowered
+                for marker in self.SUSPICIOUS_RETRIEVAL_MARKERS
+            ):
+                logger.warning(
+                    "Skipping suspicious retrieval chunk id=%s", r.get("id", "unknown")
+                )
                 continue
             if char_count + len(text) > max_chars:
                 break
-            
+
             if include_sources:
                 citation = r.get("citation") or self._citation_from_result(
                     str(r.get("id", "")),
                     r.get("metadata", {}),
                 )
-                source = citation.get("source_title") or citation.get("source_path") or "Unknown"
+                source = (
+                    citation.get("source_title")
+                    or citation.get("source_path")
+                    or "Unknown"
+                )
                 locator = citation.get("locator") or {}
                 chunk = locator.get("chunk_index")
                 chunk_count = locator.get("chunk_count")
-                chunk_suffix = f" chunk {chunk + 1}/{chunk_count}" if isinstance(chunk, int) and chunk_count else ""
+                chunk_suffix = (
+                    f" chunk {chunk + 1}/{chunk_count}"
+                    if isinstance(chunk, int) and chunk_count
+                    else ""
+                )
                 context_parts.append(f"[Source: {source}{chunk_suffix}]\n{text}")
             else:
                 context_parts.append(text)
-            
+
             char_count += len(text)
-        
+
         return "\n\n---\n\n".join(context_parts)
-    
+
     def store_chat_message(
         self,
         session_id: str,
@@ -479,11 +535,15 @@ class RAGService:
         store = self._get_vector_store()
         if store is None:
             return False
-        
+
         try:
             if self._uses_local_model():
-                self._store_local_item(self.COLLECTION_CHAT_HISTORY, message_id, content,
-                    {"session_id":session_id, "role":role, "user_id":user_id or ""})
+                self._store_local_item(
+                    self.COLLECTION_CHAT_HISTORY,
+                    message_id,
+                    content,
+                    {"session_id": session_id, "role": role, "user_id": user_id or ""},
+                )
                 return True
             embedding = self._embedding_provider(content)
             stored_ids = store.add_embeddings(
@@ -491,17 +551,19 @@ class RAGService:
                 ids=[message_id],
                 texts=[content],
                 embeddings=[embedding],
-                metadata=[{
-                    "session_id": session_id,
-                    "role": role,
-                    "user_id": user_id or "",
-                }]
+                metadata=[
+                    {
+                        "session_id": session_id,
+                        "role": role,
+                        "user_id": user_id or "",
+                    }
+                ],
             )
             return message_id in stored_ids
         except Exception:
             logger.error("Failed to store chat message")
             return False
-    
+
     def delete_chat_session(self, session_id: str) -> None:
         """Remove and verify one session's indexed chat records."""
         try:
@@ -517,17 +579,14 @@ class RAGService:
             raise RetrievalError("chat_index_deletion_unavailable") from exc
 
     def search_chat_history(
-        self,
-        session_id: str,
-        query: str,
-        k: int = 5
+        self, session_id: str, query: str, k: int = 5
     ) -> List[Dict[str, Any]]:
         """Search chat history semantically."""
         return self.search_documents(
             query,
             k=k,
             filters={"session_id": session_id},
-            collection=self.COLLECTION_CHAT_HISTORY
+            collection=self.COLLECTION_CHAT_HISTORY,
         )
 
     def search_user_chat_history(
@@ -540,19 +599,22 @@ class RAGService:
         """Search semantically relevant chat history across all sessions for a user."""
         filters: Dict[str, Any] = {"user_id": user_id}
         if exclude_session_id:
-            filters = {"$and": [
-                {"user_id": {"$eq": user_id}},
-                {"session_id": {"$ne": exclude_session_id}},
-            ]}
+            filters = {
+                "$and": [
+                    {"user_id": {"$eq": user_id}},
+                    {"session_id": {"$ne": exclude_session_id}},
+                ]
+            }
         results = self.search_documents(
-            query,
-            k=k,
-            filters=filters,
-            collection=self.COLLECTION_CHAT_HISTORY
+            query, k=k, filters=filters, collection=self.COLLECTION_CHAT_HISTORY
         )
         if not exclude_session_id:
             return results
-        return [r for r in results if r.get("metadata", {}).get("session_id") != exclude_session_id]
+        return [
+            r
+            for r in results
+            if r.get("metadata", {}).get("session_id") != exclude_session_id
+        ]
 
     @staticmethod
     def _metadata_for_chroma(metadata: Optional[Dict[str, Any]]) -> Dict[str, Any]:
@@ -580,11 +642,20 @@ class RAGService:
             return value
 
     @classmethod
-    def _citation_from_result(cls, result_id: str, metadata: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    def _citation_from_result(
+        cls, result_id: str, metadata: Optional[Dict[str, Any]]
+    ) -> Dict[str, Any]:
         """Build trace-friendly citation metadata from a vector search hit."""
-        raw = {key: cls._loads_json_like(value) for key, value in (metadata or {}).items()}
+        raw = {
+            key: cls._loads_json_like(value) for key, value in (metadata or {}).items()
+        }
         source_path = raw.get("source_path") or raw.get("filename") or raw.get("source")
-        source_title = raw.get("title") or raw.get("file_name") or raw.get("node_id") or source_path
+        source_title = (
+            raw.get("title")
+            or raw.get("file_name")
+            or raw.get("node_id")
+            or source_path
+        )
         return {
             "evidence_id": result_id,
             "source_type": raw.get("source") or "vector",
@@ -600,17 +671,17 @@ class RAGService:
             },
             "ingestion_id": raw.get("ingestion_id"),
         }
-    
+
     def ingest_knowledge_node(
         self,
         node_id: str,
         content: str,
         node_type: str,
-        metadata: Optional[Dict[str, Any]] = None
+        metadata: Optional[Dict[str, Any]] = None,
     ) -> bool:
         """
         Ingest a knowledge graph node for semantic search.
-        
+
         Args:
             node_id: Node identifier
             content: Node content/description
@@ -622,8 +693,12 @@ class RAGService:
             return False
         try:
             if self._uses_local_model():
-                self._store_local_item(self.COLLECTION_KNOWLEDGE, node_id, content,
-                    {**self._metadata_for_chroma(metadata), "node_type":node_type})
+                self._store_local_item(
+                    self.COLLECTION_KNOWLEDGE,
+                    node_id,
+                    content,
+                    {**self._metadata_for_chroma(metadata), "node_type": node_type},
+                )
                 return True
             embedding = self._embedding_provider(content)
             stored_ids = store.add_embeddings(
@@ -631,10 +706,9 @@ class RAGService:
                 ids=[node_id],
                 texts=[content],
                 embeddings=[embedding],
-                metadata=[{
-                    **self._metadata_for_chroma(metadata),
-                    "node_type": node_type
-                }]
+                metadata=[
+                    {**self._metadata_for_chroma(metadata), "node_type": node_type}
+                ],
             )
             if stored_ids != [node_id]:
                 logger.error("Knowledge node index write was not acknowledged")
@@ -657,20 +731,14 @@ class RAGService:
         except Exception:
             logger.error("Failed to delete knowledge node")
             return False
-    
+
     def search_knowledge(
-        self,
-        query: str,
-        k: int = 5,
-        node_type: Optional[str] = None
+        self, query: str, k: int = 5, node_type: Optional[str] = None
     ) -> List[Dict[str, Any]]:
         """Search knowledge graph nodes semantically."""
         filters = {"node_type": node_type} if node_type else None
         return self.search_documents(
-            query,
-            k=k,
-            filters=filters,
-            collection=self.COLLECTION_KNOWLEDGE
+            query, k=k, filters=filters, collection=self.COLLECTION_KNOWLEDGE
         )
 
     def ingest_text(

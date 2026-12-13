@@ -80,12 +80,14 @@ class KA1086KnowledgeUsageAnalytics(KnowledgeAlgorithm):
                     "event_count": len(events),
                     "successful_event_count": successful,
                     "success_ratio": round(successful / len(events), 8),
-                    "unique_session_count": len(
-                        {event.session_id for event in events}
-                    ),
+                    "unique_session_count": len({event.session_id for event in events}),
                     "action_counts": action_counts,
-                    "first_used_at": min(event.occurred_at for event in events).isoformat(),
-                    "last_used_at": max(event.occurred_at for event in events).isoformat(),
+                    "first_used_at": min(
+                        event.occurred_at for event in events
+                    ).isoformat(),
+                    "last_used_at": max(
+                        event.occurred_at for event in events
+                    ).isoformat(),
                 }
             )
         analytics.sort(key=lambda item: (-item["event_count"], item["knowledge_id"]))

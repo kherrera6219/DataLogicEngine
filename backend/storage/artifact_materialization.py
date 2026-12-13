@@ -43,9 +43,7 @@ def persist_object_artifact(
         payload_body: dict[str, Any] = {"body_path": str(spool_path)}
     elif isinstance(body, bytes):
         encoded_body = body
-        payload_body = {
-            "body_base64": base64.b64encode(body).decode("ascii")
-        }
+        payload_body = {"body_base64": base64.b64encode(body).decode("ascii")}
         body_hash = hashlib.sha256(encoded_body).hexdigest()
         size_bytes = len(encoded_body)
     else:
@@ -53,7 +51,9 @@ def persist_object_artifact(
         payload_body = {"body": body}
         body_hash = hashlib.sha256(encoded_body).hexdigest()
         size_bytes = len(encoded_body)
-    object_metadata = {str(name): str(value) for name, value in (metadata or {}).items()}
+    object_metadata = {
+        str(name): str(value) for name, value in (metadata or {}).items()
+    }
     reference = {
         "bucket": str(bucket),
         "key": str(key),
@@ -90,7 +90,9 @@ def persist_object_artifact(
                 db.session.flush()
         except Exception as exc:
             db.session.rollback()
-            raise RuntimeError("required_object_materialization_enqueue_failed") from exc
+            raise RuntimeError(
+                "required_object_materialization_enqueue_failed"
+            ) from exc
         return {**reference, "status": "pending"}
 
     if encoded_body is None:

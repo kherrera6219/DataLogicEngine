@@ -19,7 +19,7 @@ from backend.auth.api_decorators import (
 
 logger = logging.getLogger(__name__)
 
-feature_flag_bp = Blueprint('feature_flags', __name__)
+feature_flag_bp = Blueprint("feature_flags", __name__)
 
 
 def _admin_required(fn):
@@ -29,42 +29,50 @@ def _admin_required(fn):
     @wraps(fn)
     def wrapper(*args, **kwargs):
         user = get_authenticated_principal()
-        if not getattr(user, 'is_authenticated', True) or not current_user_is_owner():
-            return jsonify({'error': 'Admin access required'}), 403
+        if not getattr(user, "is_authenticated", True) or not current_user_is_owner():
+            return jsonify({"error": "Admin access required"}), 403
         return fn(*args, **kwargs)
 
     return wrapper
 
 
-@feature_flag_bp.route('/api/v1/feature-flags', methods=['GET'])
+@feature_flag_bp.route("/api/v1/feature-flags", methods=["GET"])
 @api_session_login_required
 def get_feature_flags():
     """Return the current feature flag state for the authenticated user."""
     from models import FeatureFlag
+
     flags = FeatureFlag.query.all()
     user = get_authenticated_principal()
-    user_role = getattr(user, 'role', 'user')
+    user_role = getattr(user, "role", "user")
 
     result = {}
     for flag in flags:
         # Evaluate target_roles restriction.
         target_roles = flag.target_roles
-        if target_roles and isinstance(target_roles, list) and user_role not in target_roles:
+        if (
+            target_roles
+            and isinstance(target_roles, list)
+            and user_role not in target_roles
+        ):
             continue
         result[flag.flag_key] = {
-            'value': flag.value,
-            'is_locked': flag.is_locked,
-            'rollout_percentage': flag.rollout_percentage,
+            "value": flag.value,
+            "is_locked": flag.is_locked,
+            "rollout_percentage": flag.rollout_percentage,
         }
-    return jsonify({'success': True, 'flags': result})
+    return jsonify({"success": True, "flags": result})
 
 
-@feature_flag_bp.route('/api/v1/admin/feature-flags/<string:flag_key>', methods=['PATCH'])
+@feature_flag_bp.route(
+    "/api/v1/admin/feature-flags/<string:flag_key>", methods=["PATCH"]
+)
 @api_session_login_required
 @_admin_required
 def update_feature_flag(flag_key: str):
     """Toggle or update a feature flag (admin only)."""
     from models import FeatureFlag, FeatureFlagAuditEvent
+
     data = request.get_json() or {}
     user = get_authenticated_principal()
 
@@ -76,17 +84,19 @@ def update_feature_flag(flag_key: str):
 
     old_value = flag.value
 
-    if 'value' in data:
-        flag.value = bool(data['value'])
-    if 'rollout_percentage' in data:
-        pct = int(data['rollout_percentage'])
+    if "value" in data:
+        flag.value = bool(data["value"])
+    if "rollout_percentage" in data:
+        pct = int(data["rollout_percentage"])
         flag.rollout_percentage = max(0, min(100, pct))
-    if 'target_roles' in data:
-        flag.target_roles = data['target_roles'] if isinstance(data['target_roles'], list) else None
-    if 'is_locked' in data:
-        flag.is_locked = bool(data['is_locked'])
-    if 'description' in data:
-        flag.description = str(data['description'])
+    if "target_roles" in data:
+        flag.target_roles = (
+            data["target_roles"] if isinstance(data["target_roles"], list) else None
+        )
+    if "is_locked" in data:
+        flag.is_locked = bool(data["is_locked"])
+    if "description" in data:
+        flag.description = str(data["description"])
 
     flag.updated_by = user.id
 
@@ -96,28 +106,31 @@ def update_feature_flag(flag_key: str):
         old_value=old_value,
         new_value=flag.value,
         actor_id=user.id,
-        actor_username=getattr(user, 'username', None),
-        change_reason=data.get('reason'),
-        source='api',
+        actor_username=getattr(user, "username", None),
+        change_reason=data.get("reason"),
+        source="api",
     )
     db.session.add(audit)
     db.session.commit()
 
-    return jsonify({'success': True, 'flag': flag.to_dict()})
+    return jsonify({"success": True, "flag": flag.to_dict()})
 
 
-@feature_flag_bp.route('/api/v1/admin/feature-flags/audit', methods=['GET'])
+@feature_flag_bp.route("/api/v1/admin/feature-flags/audit", methods=["GET"])
 @api_session_login_required
 @_admin_required
 def get_feature_flag_audit():
     """Return the audit trail for all feature flag changes (admin only)."""
     from models import FeatureFlagAuditEvent
-    limit = min(int(request.args.get('limit', 100)), 500)
-    flag_key = request.args.get('flag_key')
 
-    query = FeatureFlagAuditEvent.query.order_by(FeatureFlagAuditEvent.created_at.desc())
+    limit = min(int(request.args.get("limit", 100)), 500)
+    flag_key = request.args.get("flag_key")
+
+    query = FeatureFlagAuditEvent.query.order_by(
+        FeatureFlagAuditEvent.created_at.desc()
+    )
     if flag_key:
         query = query.filter_by(flag_key=flag_key)
 
     events = query.limit(limit).all()
-    return jsonify({'success': True, 'events': [e.to_dict() for e in events]})
+    return jsonify({"success": True, "events": [e.to_dict() for e in events]})

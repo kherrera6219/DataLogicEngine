@@ -30,9 +30,18 @@ class MemoryAdapter(ABC):
     @abstractmethod
     async def set(self, record: MemoryRecord) -> None: ...
 
-    async def upsert(self, key: str, value: Dict[str, Any], *, tier: str = "short", coordinate: str | None = None) -> None:
+    async def upsert(
+        self,
+        key: str,
+        value: Dict[str, Any],
+        *,
+        tier: str = "short",
+        coordinate: str | None = None,
+    ) -> None:
         rec = MemoryRecord(key=key, value=value, tier=tier, coordinate=coordinate)
         await self.set(rec)
 
-    async def search(self, *, coordinate: str | None = None, tier: str | None = None, limit: int = 50) -> list[MemoryRecord]:
+    async def search(
+        self, *, coordinate: str | None = None, tier: str | None = None, limit: int = 50
+    ) -> list[MemoryRecord]:
         return []

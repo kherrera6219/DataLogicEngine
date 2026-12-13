@@ -12,7 +12,9 @@ def test_top_level_hierarchy_returns_parentless_locations(app):
         root = Location(uid=f"loc-{uuid.uuid4()}", name="Country")
         db.session.add(root)
         db.session.flush()
-        child = Location(uid=f"loc-{uuid.uuid4()}", name="City", parent_location_id=root.id)
+        child = Location(
+            uid=f"loc-{uuid.uuid4()}", name="City", parent_location_id=root.id
+        )
         db.session.add(child)
         db.session.commit()
 

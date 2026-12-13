@@ -32,33 +32,73 @@ APP_SOURCE_ROOTS = ("_internal/backend/", "_internal/core/")
 
 def verify_payload(backend_root: Path, electron_compile_root: Path) -> dict[str, Any]:
     issues: list[dict[str, str]] = []
-    backend_files = sorted(path for path in backend_root.rglob("*") if path.is_file()) if backend_root.is_dir() else []
-    relative_files = [path.relative_to(backend_root).as_posix() for path in backend_files]
+    backend_files = (
+        sorted(path for path in backend_root.rglob("*") if path.is_file())
+        if backend_root.is_dir()
+        else []
+    )
+    relative_files = [
+        path.relative_to(backend_root).as_posix() for path in backend_files
+    ]
     relative_set = set(relative_files)
 
     if not backend_root.is_dir():
-        issues.append({"check": "backend_root", "path": str(backend_root), "detail": "Backend payload root is missing."})
+        issues.append(
+            {
+                "check": "backend_root",
+                "path": str(backend_root),
+                "detail": "Backend payload root is missing.",
+            }
+        )
     for required in REQUIRED_BACKEND_FILES:
         if required not in relative_set:
-            issues.append({"check": "required_runtime_asset", "path": required, "detail": "Required runtime asset is missing."})
+            issues.append(
+                {
+                    "check": "required_runtime_asset",
+                    "path": required,
+                    "detail": "Required runtime asset is missing.",
+                }
+            )
 
     for relative in relative_files:
         parts = {part.lower() for part in Path(relative).parts}
         if parts.intersection(FORBIDDEN_PARTS):
-            issues.append({"check": "development_tree", "path": relative, "detail": "Test or cache content is forbidden in the release payload."})
-        if relative.lower().endswith((".py", ".pyc")) and relative.startswith(APP_SOURCE_ROOTS):
-            issues.append({"check": "application_source", "path": relative, "detail": "Application source is forbidden in the frozen payload."})
+            issues.append(
+                {
+                    "check": "development_tree",
+                    "path": relative,
+                    "detail": "Test or cache content is forbidden in the release payload.",
+                }
+            )
+        if relative.lower().endswith((".py", ".pyc")) and relative.startswith(
+            APP_SOURCE_ROOTS
+        ):
+            issues.append(
+                {
+                    "check": "application_source",
+                    "path": relative,
+                    "detail": "Application source is forbidden in the frozen payload.",
+                }
+            )
 
     compiled_files = (
         sorted(path for path in electron_compile_root.rglob("*") if path.is_file())
         if electron_compile_root.is_dir()
         else []
     )
-    compiled_relative = [path.relative_to(electron_compile_root).as_posix() for path in compiled_files]
+    compiled_relative = [
+        path.relative_to(electron_compile_root).as_posix() for path in compiled_files
+    ]
     for relative in compiled_relative:
         lower = relative.lower()
         if lower.endswith((".test.js", ".spec.js", ".test.js.map", ".spec.js.map")):
-            issues.append({"check": "electron_test_bundle", "path": relative, "detail": "Compiled Electron tests are forbidden in the release payload."})
+            issues.append(
+                {
+                    "check": "electron_test_bundle",
+                    "path": relative,
+                    "detail": "Compiled Electron tests are forbidden in the release payload.",
+                }
+            )
 
     return {
         "schema_version": "dle.release-payload-verification.v1",
@@ -77,8 +117,14 @@ def verify_payload(backend_root: Path, electron_compile_root: Path) -> dict[str,
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--backend-root", type=Path, default=ROOT / "dist" / "DataLogic_Backend")
-    parser.add_argument("--electron-compile-root", type=Path, default=ROOT / "frontend" / "dist-electron")
+    parser.add_argument(
+        "--backend-root", type=Path, default=ROOT / "dist" / "DataLogic_Backend"
+    )
+    parser.add_argument(
+        "--electron-compile-root",
+        type=Path,
+        default=ROOT / "frontend" / "dist-electron",
+    )
     parser.add_argument("--report", type=Path, required=True)
     args = parser.parse_args(argv)
 

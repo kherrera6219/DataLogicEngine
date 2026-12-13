@@ -37,7 +37,9 @@ def _sqlite_url(path: Path) -> str:
 
 def _write_report(path: Path, payload: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    path.write_text(
+        json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    )
 
 
 async def _run(args: argparse.Namespace) -> int:
@@ -54,8 +56,12 @@ async def _run(args: argparse.Namespace) -> int:
     provider = args.provider.lower()
     if provider == "openai" and not os.getenv("OPENAI_API_KEY"):
         raise RuntimeError("OPENAI_API_KEY is required for --provider openai")
-    if provider == "google" and not (os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")):
-        raise RuntimeError("GOOGLE_API_KEY or GEMINI_API_KEY is required for --provider google")
+    if provider == "google" and not (
+        os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")
+    ):
+        raise RuntimeError(
+            "GOOGLE_API_KEY or GEMINI_API_KEY is required for --provider google"
+        )
 
     from app import create_app
     from backend.llm_gateway.gateway import GatewayRequest, LLMGateway
@@ -113,12 +119,20 @@ async def _run(args: argparse.Namespace) -> int:
         )
 
         after = db.session.query(TruthAuditEvent).count()
-        latest = db.session.query(TruthAuditEvent).order_by(TruthAuditEvent.id.desc()).first()
+        latest = (
+            db.session.query(TruthAuditEvent)
+            .order_by(TruthAuditEvent.id.desc())
+            .first()
+        )
         footer_present = "[UKG Audit Trace]" in (response.content or "")
         tier = str(response.tier or "")
         audit_row_created = after > before
         latest_event_data = latest.event_data if latest else {}
-        dsqp_chain = latest_event_data.get("dsqp_chain") if isinstance(latest_event_data, dict) else None
+        dsqp_chain = (
+            latest_event_data.get("dsqp_chain")
+            if isinstance(latest_event_data, dict)
+            else None
+        )
         dsqp_profiles = {}
         if isinstance(dsqp_chain, dict):
             for stage_payload in dsqp_chain.values():
@@ -183,8 +197,12 @@ def main() -> int:
     parser.add_argument("--query", default=DEFAULT_QUERY)
     parser.add_argument("--max-tokens", type=int, default=256)
     parser.add_argument("--user-id", type=int, default=1)
-    parser.add_argument("--database-path", default="reports/phase1_provider_staging.sqlite")
-    parser.add_argument("--report-path", default="reports/phase1_provider_staging_report.json")
+    parser.add_argument(
+        "--database-path", default="reports/phase1_provider_staging.sqlite"
+    )
+    parser.add_argument(
+        "--report-path", default="reports/phase1_provider_staging_report.json"
+    )
     parser.add_argument("--reset-database", action="store_true")
     parser.add_argument("--require-dsqp-chain", action="store_true")
     args = parser.parse_args()

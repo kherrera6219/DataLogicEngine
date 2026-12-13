@@ -46,7 +46,10 @@ def test_start_postgres_initializes_and_starts(tmp_path):
     fake_proc = Mock()
     with patch.object(manager, "is_port_in_use", return_value=False):
         with patch("backend.storage.database_manager.subprocess.run") as mock_run:
-            with patch("backend.storage.database_manager.subprocess.Popen", return_value=fake_proc) as mock_popen:
+            with patch(
+                "backend.storage.database_manager.subprocess.Popen",
+                return_value=fake_proc,
+            ) as mock_popen:
                 manager.start_postgres()
 
     assert mock_run.called
@@ -63,7 +66,10 @@ def test_start_postgres_skips_when_port_in_use(tmp_path):
 
     mock_popen.assert_not_called()
     assert result is False
-    assert manager.last_failure_reasons["postgresql"] == "foreign_listener_on_configured_port"
+    assert (
+        manager.last_failure_reasons["postgresql"]
+        == "foreign_listener_on_configured_port"
+    )
 
 
 def test_start_redis_creates_data_dir_and_starts(tmp_path):
@@ -73,7 +79,9 @@ def test_start_redis_creates_data_dir_and_starts(tmp_path):
 
     fake_proc = Mock()
     with patch.object(manager, "is_port_in_use", return_value=False):
-        with patch("backend.storage.database_manager.subprocess.Popen", return_value=fake_proc) as mock_popen:
+        with patch(
+            "backend.storage.database_manager.subprocess.Popen", return_value=fake_proc
+        ) as mock_popen:
             manager.start_redis()
 
     assert Path(manager.redis_data).exists()
@@ -87,7 +95,9 @@ def test_start_neo4j_sets_neo4j_home(tmp_path):
     _touch(neo4j_exe)
 
     with patch.object(manager, "is_port_in_use", return_value=False):
-        with patch("backend.storage.database_manager.subprocess.Popen", return_value=Mock()) as mock_popen:
+        with patch(
+            "backend.storage.database_manager.subprocess.Popen", return_value=Mock()
+        ) as mock_popen:
             manager.start_neo4j()
 
     kwargs = mock_popen.call_args.kwargs
@@ -113,7 +123,10 @@ def test_stop_all_terminates_and_kills_on_timeout(tmp_path):
     manager = _build_manager(tmp_path)
 
     timed_out_proc = Mock()
-    timed_out_proc.wait.side_effect = [subprocess.TimeoutExpired(cmd="x", timeout=10), None]
+    timed_out_proc.wait.side_effect = [
+        subprocess.TimeoutExpired(cmd="x", timeout=10),
+        None,
+    ]
     quick_proc = Mock()
     quick_proc.wait.return_value = None
 

@@ -178,7 +178,9 @@ class TestEmailEncryption:
         """Test email property decrypts stored email"""
         with app.app_context():
             mock_encryption = MagicMock()
-            monkeypatch.setitem(app.extensions, "dle_encryption_manager", mock_encryption)
+            monkeypatch.setitem(
+                app.extensions, "dle_encryption_manager", mock_encryption
+            )
             mock_encryption.decrypt.return_value = "test@example.com"
 
             user = User(username="testuser")
@@ -187,20 +189,26 @@ class TestEmailEncryption:
             result = user.email
 
             assert result == "test@example.com"
-            mock_encryption.decrypt.assert_called_once_with("encrypted_email_data", field_name='email')
+            mock_encryption.decrypt.assert_called_once_with(
+                "encrypted_email_data", field_name="email"
+            )
 
     def test_email_setter_encrypts(self, app, client, monkeypatch):
         """Test email property encrypts email"""
         with app.app_context():
             mock_encryption = MagicMock()
-            monkeypatch.setitem(app.extensions, "dle_encryption_manager", mock_encryption)
+            monkeypatch.setitem(
+                app.extensions, "dle_encryption_manager", mock_encryption
+            )
             mock_encryption.encrypt.return_value = "encrypted_email_data"
 
             user = User(username="testuser")
             user.email = "test@example.com"
 
             assert user._email == "encrypted_email_data"
-            mock_encryption.encrypt.assert_called_once_with("test@example.com", field_name='email')
+            mock_encryption.encrypt.assert_called_once_with(
+                "test@example.com", field_name="email"
+            )
 
     def test_email_setter_none_value(self, app, client):
         """Test setting email to None"""
@@ -222,7 +230,9 @@ class TestEmailEncryption:
         """Test email decryption falls back to plaintext"""
         with app.app_context():
             mock_encryption = MagicMock()
-            monkeypatch.setitem(app.extensions, "dle_encryption_manager", mock_encryption)
+            monkeypatch.setitem(
+                app.extensions, "dle_encryption_manager", mock_encryption
+            )
             mock_encryption.decrypt.side_effect = ValueError("Decryption failed")
 
             user = User(username="testuser")
@@ -250,15 +260,15 @@ class TestUserSerialization:
 
             result = user.to_dict()
 
-            assert 'id' in result
-            assert 'username' in result
-            assert 'email' in result
-            assert 'active' in result
+            assert "id" in result
+            assert "username" in result
+            assert "email" in result
+            assert "active" in result
             # Single-mode: to_dict reports the owner constants.
-            assert result['is_admin'] is True
-            assert result['role'] == 'owner'
-            assert 'created_at' in result
-            assert 'last_login' in result
+            assert result["is_admin"] is True
+            assert result["role"] == "owner"
+            assert "created_at" in result
+            assert "last_login" in result
 
     def test_to_dict_values_correct(self, app, client):
         """Test to_dict returns correct values"""
@@ -272,13 +282,13 @@ class TestUserSerialization:
 
             result = user.to_dict()
 
-            assert result['id'] == 123
-            assert result['username'] == "johndo"
-            assert result['email'] == "john@example.com"
-            assert result['active'] is True
+            assert result["id"] == 123
+            assert result["username"] == "johndo"
+            assert result["email"] == "john@example.com"
+            assert result["active"] is True
             # Single-mode: every user reports as the owner/admin.
-            assert result['is_admin'] is True
-            assert result['role'] == "owner"
+            assert result["is_admin"] is True
+            assert result["role"] == "owner"
 
     def test_to_dict_datetime_iso_format(self, app, client):
         """Test to_dict converts datetime to ISO format"""
@@ -288,8 +298,8 @@ class TestUserSerialization:
 
             result = user.to_dict()
 
-            assert isinstance(result['created_at'], str)
-            assert 'T' in result['created_at']  # ISO format indicator
+            assert isinstance(result["created_at"], str)
+            assert "T" in result["created_at"]  # ISO format indicator
 
     def test_to_dict_none_datetime(self, app, client):
         """Test to_dict handles None datetime"""
@@ -299,51 +309,48 @@ class TestUserSerialization:
 
             result = user.to_dict()
 
-            assert result['last_login'] is None
+            assert result["last_login"] is None
 
     def test_from_dict_creates_user(self, app, client):
         """Test from_dict creates User instance"""
         with app.app_context():
             data = {
-                'username': 'newuser',
-                'email': 'new@example.com',
-                'active': True,
+                "username": "newuser",
+                "email": "new@example.com",
+                "active": True,
             }
 
             user = User.from_dict(data)
 
             assert isinstance(user, User)
-            assert user.username == 'newuser'
-            assert user.email == 'new@example.com'
+            assert user.username == "newuser"
+            assert user.email == "new@example.com"
             assert user.active is True
 
     def test_from_dict_partial_data(self, app, client):
         """Test from_dict with partial data"""
         with app.app_context():
-            data = {
-                'username': 'partial',
-                'email': 'partial@example.com'
-            }
+            data = {"username": "partial", "email": "partial@example.com"}
 
             user = User.from_dict(data)
 
-            assert user.username == 'partial'
-            assert user.email == 'partial@example.com'
+            assert user.username == "partial"
+            assert user.email == "partial@example.com"
             # Other fields should be defaults or None
 
     def test_from_dict_ignores_extra_fields(self, app, client):
         """Test from_dict ignores fields not in whitelist"""
         with app.app_context():
             data = {
-                'username': 'testuser',
-                'email': 'test@example.com',
-                'password_hash': 'should_be_ignored',
-                'extra_field': 'should_be_ignored'
+                "username": "testuser",
+                "email": "test@example.com",
+                "password_hash": "should_be_ignored",
+                "extra_field": "should_be_ignored",
             }
 
             user = User.from_dict(data)
 
-            assert user.username == 'testuser'
+            assert user.username == "testuser"
             assert user.password_hash is None  # Should not be set from dict
 
     def test_round_trip_serialization(self, app, client):
@@ -376,7 +383,7 @@ class TestUserRepresentation:
 
             result = repr(user)
 
-            assert result == '<User testuser>'
+            assert result == "<User testuser>"
 
     def test_repr_different_usernames(self, app, client):
         """Test __repr__ with different usernames"""
@@ -384,8 +391,8 @@ class TestUserRepresentation:
             user1 = User(username="alice", email="alice@example.com")
             user2 = User(username="bob", email="bob@example.com")
 
-            assert repr(user1) == '<User alice>'
-            assert repr(user2) == '<User bob>'
+            assert repr(user1) == "<User alice>"
+            assert repr(user2) == "<User bob>"
 
 
 class TestUserDefaults:
@@ -568,9 +575,8 @@ class TestUserIntegration:
 
             # Serialize
             user_dict = retrieved.to_dict()
-            assert user_dict['username'] == "lifecycle_user"
+            assert user_dict["username"] == "lifecycle_user"
 
             # Cleanup
             db.session.delete(retrieved)
             db.session.commit()
-

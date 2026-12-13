@@ -22,9 +22,15 @@ class MCPSamplingService:
         self.provider = provider
 
     async def create_message(self, params: dict[str, Any]) -> dict[str, Any]:
-        messages = _raw_value if isinstance(_raw_value := params.get("messages"), list) else []
+        messages = (
+            _raw_value if isinstance(_raw_value := params.get("messages"), list) else []
+        )
         prompt = self._prompt_from_messages(messages)
-        model_preferences = _raw_value if isinstance(_raw_value := params.get("modelPreferences"), dict) else {}
+        model_preferences = (
+            _raw_value
+            if isinstance(_raw_value := params.get("modelPreferences"), dict)
+            else {}
+        )
         model = model_preferences.get("model") or params.get("model")
 
         if not self.provider:
@@ -68,7 +74,9 @@ class MCPSamplingService:
                 parts.append(content)
         return "\n".join(part for part in parts if part).strip()
 
-    async def _call_provider(self, prompt: str, *, model: str, params: dict[str, Any]) -> str:
+    async def _call_provider(
+        self, prompt: str, *, model: str, params: dict[str, Any]
+    ) -> str:
         if self.provider is not None and hasattr(self.provider, "complete"):
             result = self.provider.complete(prompt=prompt, model=model, **params)
             if hasattr(result, "__await__"):

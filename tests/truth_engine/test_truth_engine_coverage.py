@@ -1,16 +1,17 @@
-
 import pytest
 from unittest.mock import AsyncMock, MagicMock, patch
 from backend.truth_engine.truth_core.engine import TruthCoreEngine
+
 
 class TestTruthCoreEngine:
     @pytest.fixture
     def mock_ka_controller(self):
         controller = MagicMock()
+
         # Setup execute_algorithm to return decent mocks
         async def async_execute(*args, **kwargs):
             return {"output": "mock_result", "confidence": 0.9}
-        
+
         # KA-005 Tiering mock
         def execute_side_effect(ka_id, params):
             if ka_id == "KA-005":
@@ -26,18 +27,21 @@ class TestTruthCoreEngine:
     @pytest.fixture
     def engine(self, mock_ka_controller):
         # Mocking optional service imports if they fail or to control them
-        with patch.dict("sys.modules", {
+        with patch.dict(
+            "sys.modules",
+            {
                 "backend.truth_engine.truth_gate.quant": MagicMock(),
                 "backend.truth_engine.truth_core.agi_planner": MagicMock(),
                 "backend.truth_engine.truth_gate.trust_validation_gateway": MagicMock(),
                 "backend.truth_engine.truth_core.meta_reasoning_controller": MagicMock(),
                 "backend.truth_engine.truth_core.emergence_controller": MagicMock(),
-                "models": MagicMock()
-            }):
-            
-            with patch("backend.truth_engine.truth_core.engine.PersonaEnhancer"), \
-                 patch("backend.truth_engine.truth_core.engine.RefinementOrchestrator"):
-                 
+                "models": MagicMock(),
+            },
+        ):
+            with (
+                patch("backend.truth_engine.truth_core.engine.PersonaEnhancer"),
+                patch("backend.truth_engine.truth_core.engine.RefinementOrchestrator"),
+            ):
                 # Initialize with mocks
                 engine = TruthCoreEngine(ka_controller=mock_ka_controller)
                 return engine
@@ -46,12 +50,17 @@ class TestTruthCoreEngine:
     async def test_determine_tier_heuristic(self, engine):
         # Force KA controller to fail/be None to test heuristic
         engine.ka_controller = None
-        
+
         # Short query -> trivial
         assert await engine.determine_tier("hi") == "trivial"
-        
+
         # Risk keyword -> high_stakes (must be > 5 words to pass trivial check)
-        assert await engine.determine_tier("legal assessment regarding the new compliance regulations") == "high_stakes"
+        assert (
+            await engine.determine_tier(
+                "legal assessment regarding the new compliance regulations"
+            )
+            == "high_stakes"
+        )
 
     @pytest.mark.asyncio
     async def test_create_session(self, engine):
@@ -106,4 +115,3 @@ class TestTruthCoreEngine:
             (6, "octopus-bridge"),
             (17, "public"),
         ]
-

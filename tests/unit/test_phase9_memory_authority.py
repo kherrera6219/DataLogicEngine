@@ -10,9 +10,7 @@ def test_owner_memory_review_compact_export_delete_and_recovery_routes(
     trusted = service.record_release_commit(
         content="validated owner memory", simulation_id="validated-run"
     )
-    service.consolidate(
-        "working memory", metadata={"session_id": "working-session"}
-    )
+    service.consolidate("working memory", metadata={"session_id": "working-session"})
     service.save()
     app.extensions["dle_unified_memory_service"] = service
 

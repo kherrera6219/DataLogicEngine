@@ -26,11 +26,17 @@ def inspect_retirement(root: Path) -> list[RetirementFinding]:
     try:
         policy = json.loads(policy_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
-        return [RetirementFinding("ERROR", "policy", f"Invalid retirement policy: {exc}")]
+        return [
+            RetirementFinding("ERROR", "policy", f"Invalid retirement policy: {exc}")
+        ]
     if policy.get("schema_version") != "dle.legacy-retirement.v1":
-        findings.append(RetirementFinding("ERROR", "policy", "Unsupported policy schema."))
+        findings.append(
+            RetirementFinding("ERROR", "policy", "Unsupported policy schema.")
+        )
     else:
-        findings.append(RetirementFinding("OK", "policy", "Retirement policy schema is valid."))
+        findings.append(
+            RetirementFinding("OK", "policy", "Retirement policy schema is valid.")
+        )
 
     builder = (root / "frontend" / "electron-builder.yml").read_text(encoding="utf-8")
     package = (root / "frontend" / "package.json").read_text(encoding="utf-8")
@@ -46,18 +52,32 @@ def inspect_retirement(root: Path) -> list[RetirementFinding]:
     for check, token in forbidden_tokens.items():
         if token in release_surfaces:
             findings.append(
-                RetirementFinding("ERROR", check, f"Forbidden release token remains reachable: {token}")
+                RetirementFinding(
+                    "ERROR",
+                    check,
+                    f"Forbidden release token remains reachable: {token}",
+                )
             )
         else:
-            findings.append(RetirementFinding("OK", check, f"Release surfaces exclude {token}."))
+            findings.append(
+                RetirementFinding("OK", check, f"Release surfaces exclude {token}.")
+            )
 
     if 'artifactName: "DataLogicEngine Setup ${version}.${ext}"' in builder:
         findings.append(
-            RetirementFinding("OK", "artifact authority", "Only the versioned NSIS artifact is configured.")
+            RetirementFinding(
+                "OK",
+                "artifact authority",
+                "Only the versioned NSIS artifact is configured.",
+            )
         )
     else:
         findings.append(
-            RetirementFinding("ERROR", "artifact authority", "Versioned NSIS artifact authority is missing.")
+            RetirementFinding(
+                "ERROR",
+                "artifact authority",
+                "Versioned NSIS artifact authority is missing.",
+            )
         )
     return findings
 
@@ -68,7 +88,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--report",
         type=Path,
-        default=Path("reports/production-readiness/2026/phase-14/legacy-retirement.json"),
+        default=Path(
+            "reports/production-readiness/2026/phase-14/legacy-retirement.json"
+        ),
     )
     args = parser.parse_args(argv)
     findings = inspect_retirement(args.repo_root.resolve())

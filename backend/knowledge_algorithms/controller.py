@@ -40,9 +40,7 @@ class CanonicalKAController:
     def get_definition(
         self, ka_id: str, *, allow_scoped_alias: bool = False
     ) -> KADefinition:
-        return self.manifest.get(
-            ka_id, allow_scoped_alias=allow_scoped_alias
-        )
+        return self.manifest.get(ka_id, allow_scoped_alias=allow_scoped_alias)
 
     def execute(
         self,
@@ -338,8 +336,7 @@ class CanonicalKAController:
         return KAExecutionResult(
             canonical_id=canonical_id
             or (definition.canonical_id if definition else request.ka_id),
-            ka_version=version
-            or (definition.version if definition else "unknown"),
+            ka_version=version or (definition.version if definition else "unknown"),
             manifest_version=self.manifest.manifest_version,
             state=state,
             outcome_type=outcome,

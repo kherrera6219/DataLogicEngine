@@ -55,7 +55,9 @@ def verify(*, write_generated: bool = False) -> dict[str, Any]:
                 str(PHASE_DIR / "product-version-parity.json"),
             ],
         ),
-        _run("openapi_compatibility", ["scripts/check_gateway_openapi_compatibility.py"]),
+        _run(
+            "openapi_compatibility", ["scripts/check_gateway_openapi_compatibility.py"]
+        ),
     ]
     generator = ["scripts/generate_documentation_contract_index.py"]
     if not write_generated:
@@ -65,9 +67,15 @@ def verify(*, write_generated: bool = False) -> dict[str, Any]:
         [
             _run("documentation_authority", ["scripts/verify_doc_authority.py"]),
             _run("documentation_bom", ["scripts/verify_documentation_bom.py"]),
-            _run("phase16_replacement", ["scripts/verify_document_replacement_closure.py"]),
+            _run(
+                "phase16_replacement",
+                ["scripts/verify_document_replacement_closure.py"],
+            ),
             _run("phase17_history", ["scripts/consolidate_phase17_history.py"]),
-            _run("requirements_traceability", ["scripts/verify_requirements_traceability.py"]),
+            _run(
+                "requirements_traceability",
+                ["scripts/verify_requirements_traceability.py"],
+            ),
             _run("documentation_references", ["scripts/verify_docs_references.py"]),
         ]
     )

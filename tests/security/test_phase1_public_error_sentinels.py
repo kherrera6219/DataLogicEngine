@@ -21,7 +21,9 @@ def test_graphql_execution_error_is_normalized(authenticated_client, monkeypatch
         ),
     )
 
-    response = authenticated_client.post("/graphql", json={"query": "query { users { id } }"})
+    response = authenticated_client.post(
+        "/graphql", json={"query": "query { users { id } }"}
+    )
 
     assert response.status_code == 200
     assert SENTINEL not in response.get_data(as_text=True)

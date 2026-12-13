@@ -7,6 +7,7 @@ Coverage:
 - Event logging, filtering, and state persistence
 - Report generation
 """
+
 from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -112,7 +113,10 @@ def test_security_check_compliant(manager, tmp_path, monkeypatch):
     """SC-1 passes when key is set, rotation not needed, and audit dir is writable."""
     monkeypatch.setenv("ENCRYPTION_KEK_SECRET", "a-strong-32-char-production-key!")
     mock_mgr = MagicMock()
-    mock_mgr.get_key_status.return_value = {"rotation_needed": False, "days_until_rotation": 45}
+    mock_mgr.get_key_status.return_value = {
+        "rotation_needed": False,
+        "days_until_rotation": 45,
+    }
 
     # get_encryption_manager is a module-level name — patchable directly
     monkeypatch.setattr(compliance_module, "get_encryption_manager", lambda: mock_mgr)
@@ -266,7 +270,9 @@ def test_processing_integrity_check_compliant(manager, tmp_path, monkeypatch):
     assert manager.compliance_state["processing_integrity"]["status"] == "compliant"
 
 
-def test_processing_integrity_check_non_compliant_migration(manager, monkeypatch, tmp_path):
+def test_processing_integrity_check_non_compliant_migration(
+    manager, monkeypatch, tmp_path
+):
     """SC-3 fails when the migration is behind head."""
     mock_script = MagicMock()
     mock_script.get_current_head.return_value = "newerhead"
@@ -298,7 +304,9 @@ def test_processing_integrity_check_non_compliant_migration(manager, monkeypatch
     assert any("not at head" in i for i in issues)
 
 
-def test_processing_integrity_check_non_compliant_broken_chain(manager, monkeypatch, tmp_path):
+def test_processing_integrity_check_non_compliant_broken_chain(
+    manager, monkeypatch, tmp_path
+):
     """SC-3 fails when the audit hash chain is broken."""
     _mock_alembic_at_head(monkeypatch, tmp_path)
 
@@ -314,11 +322,17 @@ def test_processing_integrity_check_non_compliant_broken_chain(manager, monkeypa
 
     mock_db = _mock_db_ok()
     mock_db.session = MagicMock()
-    mock_db.session.query.return_value.order_by.return_value.first.return_value = mock_latest
+    mock_db.session.query.return_value.order_by.return_value.first.return_value = (
+        mock_latest
+    )
 
     with (
         patch("backend.security.compliance_manager.db", mock_db, create=True),
-        patch("backend.security.compliance_manager.TruthAuditEvent", MagicMock(), create=True),
+        patch(
+            "backend.security.compliance_manager.TruthAuditEvent",
+            MagicMock(),
+            create=True,
+        ),
         patch(
             "backend.security.compliance_manager.TruthAuditRecorder",
             return_value=mock_recorder,
@@ -405,7 +419,9 @@ def test_privacy_check_non_compliant_missing_delete_endpoint(manager, tmp_path):
     """SC-5 fails when the delete endpoint is missing from the route file."""
     routes_dir = tmp_path / "routes"
     routes_dir.mkdir()
-    (routes_dir / "user_data_routes.py").write_text("@bp.route('/export')\n")  # no /delete
+    (routes_dir / "user_data_routes.py").write_text(
+        "@bp.route('/export')\n"
+    )  # no /delete
 
     backend_routes = tmp_path / "backend" / "routes"
     backend_routes.mkdir(parents=True)
@@ -445,7 +461,10 @@ def test_check_methods_update_state_and_log(manager, tmp_path, monkeypatch):
 
     # SC-1: encryption manager key rotation not needed
     mock_em = MagicMock()
-    mock_em.get_key_status.return_value = {"rotation_needed": False, "days_until_rotation": 30}
+    mock_em.get_key_status.return_value = {
+        "rotation_needed": False,
+        "days_until_rotation": 30,
+    }
 
     # SC-2 / SC-3: live DB
     mock_db = _mock_db_ok()
@@ -524,7 +543,9 @@ def test_log_compliance_state_and_status(manager):
 
 
 def test_log_event_and_filtered_event_retrieval(manager):
-    security_id = manager.log_compliance_event("security", "check", "security check complete")
+    security_id = manager.log_compliance_event(
+        "security", "check", "security check complete"
+    )
     privacy_id = manager.log_compliance_event("privacy", "violation", "privacy event")
     assert security_id is not None
     assert privacy_id is not None
@@ -554,9 +575,24 @@ def test_get_compliance_events_handles_parse_errors(manager):
 def test_generate_compliance_report_with_counts(manager):
     now = datetime.now()
     sample_events = [
-        {"timestamp": now.isoformat(), "category": "security", "type": "check", "details": "ok"},
-        {"timestamp": now.isoformat(), "category": "security", "type": "violation", "details": "issue"},
-        {"timestamp": now.isoformat(), "category": "availability", "type": "check", "details": "ok"},
+        {
+            "timestamp": now.isoformat(),
+            "category": "security",
+            "type": "check",
+            "details": "ok",
+        },
+        {
+            "timestamp": now.isoformat(),
+            "category": "security",
+            "type": "violation",
+            "details": "issue",
+        },
+        {
+            "timestamp": now.isoformat(),
+            "category": "availability",
+            "type": "check",
+            "details": "ok",
+        },
     ]
 
     with patch.object(manager, "get_compliance_events", return_value=sample_events):

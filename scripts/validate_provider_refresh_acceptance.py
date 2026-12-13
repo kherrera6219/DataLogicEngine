@@ -132,7 +132,9 @@ async def _run_case(
                 "status": "pass" if text.strip() else "fail",
                 "response_model": str(response.model or ""),
                 "response_text_length": len(text),
-                "response_text_sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(),
+                "response_text_sha256": hashlib.sha256(
+                    text.encode("utf-8")
+                ).hexdigest(),
                 "latency_ms": round((perf_counter() - started) * 1000, 2),
                 "usage": {
                     "prompt_tokens": int(usage.get("prompt_tokens", 0) or 0),
@@ -191,7 +193,9 @@ async def _run(args: argparse.Namespace) -> int:
     report = {
         "schema_version": "dle.cp19m-provider-refresh-live-acceptance.v1",
         "generated_at": datetime.now(UTC).isoformat(),
-        "status": "source_live_provider_pass" if passed else "source_live_provider_fail",
+        "status": "source_live_provider_pass"
+        if passed
+        else "source_live_provider_fail",
         "source_binding": _git_state(),
         "prompt_sha256": hashlib.sha256(PROMPT.encode("utf-8")).hexdigest(),
         "provider_calls_bounded_to": len(providers),
@@ -204,18 +208,24 @@ async def _run(args: argparse.Namespace) -> int:
     }
     report_path = (REPO_ROOT / args.report_path).resolve()
     report_path.parent.mkdir(parents=True, exist_ok=True)
-    report_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    report_path.write_text(
+        json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    )
 
     for case in cases:
         suffix = case.get("failure_class") or f"{case.get('latency_ms', 0)} ms"
-        print(f"{case['provider']} / {case['requested_model']}: {case['status']} ({suffix})")
+        print(
+            f"{case['provider']} / {case['requested_model']}: {case['status']} ({suffix})"
+        )
     print(f"Report: {report_path.relative_to(REPO_ROOT)}")
     return 0 if passed else 1
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--provider", choices=["both", "google", "openai"], default="both")
+    parser.add_argument(
+        "--provider", choices=["both", "google", "openai"], default="both"
+    )
     parser.add_argument("--timeout-seconds", type=float, default=45.0)
     parser.add_argument("--max-tokens", type=int, default=256)
     parser.add_argument(

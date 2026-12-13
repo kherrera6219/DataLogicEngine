@@ -12,7 +12,10 @@ from dataclasses import dataclass, field
 from abc import ABC, abstractmethod
 
 from backend.storage.chroma_http import ChromaHttpClient
-from backend.storage.chroma_security import safe_get_collection, safe_get_or_create_collection
+from backend.storage.chroma_security import (
+    safe_get_collection,
+    safe_get_or_create_collection,
+)
 from core.security.egress_guard import EgressDenied
 
 logger = logging.getLogger(__name__)
@@ -33,6 +36,7 @@ class VectorWriteError(RuntimeError):
 @dataclass
 class SearchResult:
     """Result from vector search."""
+
     id: str
     score: float
     text: Optional[str] = None
@@ -42,7 +46,7 @@ class SearchResult:
 
 class VectorBackend(ABC):
     """Abstract base class for vector storage backends."""
-    
+
     @abstractmethod
     def add_embeddings(
         self,
@@ -50,27 +54,27 @@ class VectorBackend(ABC):
         ids: List[str],
         texts: List[str],
         embeddings: List[List[float]],
-        metadata: Optional[List[Dict[str, Any]]] = None
+        metadata: Optional[List[Dict[str, Any]]] = None,
     ) -> List[str]:
         """Add embeddings to the store."""
         pass
-    
+
     @abstractmethod
     def search(
         self,
         collection: str,
         query_embedding: List[float],
         k: int = 10,
-        filters: Optional[Dict[str, Any]] = None
+        filters: Optional[Dict[str, Any]] = None,
     ) -> List[SearchResult]:
         """Search for similar vectors."""
         pass
-    
+
     @abstractmethod
     def delete(self, collection: str, ids: List[str]) -> bool:
         """Delete vectors by ID."""
         pass
-    
+
     @abstractmethod
     def get_collection_stats(self, collection: str) -> Dict[str, Any]:
         """Get statistics about a collection."""
@@ -80,12 +84,12 @@ class VectorBackend(ABC):
     def list_collection_stats(self) -> Dict[str, Dict[str, Any]]:
         """Get statistics for all required collections."""
         pass
-    
+
     @abstractmethod
     def create_collection(self, collection: str, dimension: int = 1536) -> bool:
         """Create a new collection."""
         pass
-    
+
     @abstractmethod
     def delete_collection(self, collection: str) -> bool:
         """Delete a collection."""
@@ -94,7 +98,7 @@ class VectorBackend(ABC):
 
 class ChromaDBBackend(VectorBackend):
     """Vector backend for the supervised app-owned Chroma Rust service."""
-    
+
     def __init__(
         self,
         persist_directory: str = "./databases/chroma",
@@ -107,7 +111,6 @@ class ChromaDBBackend(VectorBackend):
         self.port = port
         self._client = None
         self._collections: Dict[str, Any] = {}
-        
 
     @property
     def client(self):
@@ -122,7 +125,7 @@ class ChromaDBBackend(VectorBackend):
             self._client.heartbeat()
             logger.info("Connected to supervisor-owned ChromaDB Rust service")
         return self._client
-    
+
     def _get_collection(self, name: str):
         """Get or create a collection."""
         if name not in self._collections:
@@ -131,14 +134,14 @@ class ChromaDBBackend(VectorBackend):
                 name=name,
             )
         return self._collections[name]
-    
+
     def add_embeddings(
         self,
         collection: str,
         ids: List[str],
         texts: List[str],
         embeddings: List[List[float]],
-        metadata: Optional[List[Dict[str, Any]]] = None
+        metadata: Optional[List[Dict[str, Any]]] = None,
     ) -> List[str]:
         """Add embeddings to ChromaDB."""
         try:
@@ -148,47 +151,58 @@ class ChromaDBBackend(VectorBackend):
                 ids=ids,
                 documents=texts,
                 embeddings=embeddings,
-                metadatas=metadata or [{}] * len(ids)
+                metadatas=metadata or [{}] * len(ids),
             )
             logger.debug(f"Added {len(ids)} embeddings to collection {collection}")
             return ids
         except Exception:
             logger.error("Failed to add embeddings")
             return []
-    
+
     def search(
         self,
         collection: str,
         query_embedding: List[float],
         k: int = 10,
-        filters: Optional[Dict[str, Any]] = None
+        filters: Optional[Dict[str, Any]] = None,
     ) -> List[SearchResult]:
         """Search for similar vectors in ChromaDB."""
         try:
             coll = self._get_collection(collection)
-            
+
             results = coll.query(
                 query_embeddings=[query_embedding],
                 n_results=k,
                 where=filters,
-                include=["documents", "metadatas", "distances"]
+                include=["documents", "metadatas", "distances"],
             )
-            
+
             search_results = []
-            if results and results['ids'] and results['ids'][0]:
-                for i, id_ in enumerate(results['ids'][0]):
-                    search_results.append(SearchResult(
-                        id=id_,
-                        score=1.0 - (results['distances'][0][i] if results['distances'] else 0),
-                        text=results['documents'][0][i] if results['documents'] else None,
-                        metadata=results['metadatas'][0][i] if results['metadatas'] else {}
-                    ))
-            
+            if results and results["ids"] and results["ids"][0]:
+                for i, id_ in enumerate(results["ids"][0]):
+                    search_results.append(
+                        SearchResult(
+                            id=id_,
+                            score=1.0
+                            - (
+                                results["distances"][0][i]
+                                if results["distances"]
+                                else 0
+                            ),
+                            text=results["documents"][0][i]
+                            if results["documents"]
+                            else None,
+                            metadata=results["metadatas"][0][i]
+                            if results["metadatas"]
+                            else {},
+                        )
+                    )
+
             return search_results
         except Exception as exc:
             logger.error("Vector search failed")
             raise VectorSearchError("vector_search_unavailable") from exc
-    
+
     def delete(self, collection: str, ids: List[str]) -> bool:
         """Delete vectors from ChromaDB."""
         try:
@@ -227,29 +241,55 @@ class ChromaDBBackend(VectorBackend):
         if not isinstance(parent_id, str) or not parent_id or len(parent_id) > 255:
             raise VectorDeleteError("vector_family_parent_invalid")
         try:
-            self._delete_parent(safe_get_collection(self.client, name=collection), parent_id)
+            self._delete_parent(
+                safe_get_collection(self.client, name=collection), parent_id
+            )
         except VectorDeleteError:
             raise
         except Exception as exc:
             raise VectorDeleteError("vector_family_deletion_unavailable") from exc
 
-    def replace_embeddings(self, collection: str, parent_id: str, *, ids, texts, embeddings, metadata):
+    def replace_embeddings(
+        self, collection: str, parent_id: str, *, ids, texts, embeddings, metadata
+    ):
         """Replace a parent family; partial failure is an explicit retryable error."""
         import json
         import math
 
-        if (not isinstance(parent_id, str) or not parent_id or len(parent_id) > 255
-            or not isinstance(ids, list) or not ids
-            or any(not isinstance(value, str) or not value or len(value) > 512 for value in ids)
+        if (
+            not isinstance(parent_id, str)
+            or not parent_id
+            or len(parent_id) > 255
+            or not isinstance(ids, list)
+            or not ids
+            or any(
+                not isinstance(value, str) or not value or len(value) > 512
+                for value in ids
+            )
             or len(set(ids)) != len(ids)
-            or any(not isinstance(values, list) or len(values) != len(ids) for values in (texts, embeddings, metadata))
+            or any(
+                not isinstance(values, list) or len(values) != len(ids)
+                for values in (texts, embeddings, metadata)
+            )
             or any(not isinstance(text, str) or not text.strip() for text in texts)
-            or any(not isinstance(meta, dict) or meta.get("vector_parent_id") != parent_id for meta in metadata)
-            or any(not isinstance(vector, list) or not vector for vector in embeddings)):
+            or any(
+                not isinstance(meta, dict) or meta.get("vector_parent_id") != parent_id
+                for meta in metadata
+            )
+            or any(not isinstance(vector, list) or not vector for vector in embeddings)
+        ):
             raise VectorWriteError("vector_family_input_invalid")
         dimension = len(embeddings[0])
-        if any(len(vector) != dimension or any(isinstance(value, bool) or not isinstance(value, (float, int))
-            or not math.isfinite(value) for value in vector) for vector in embeddings):
+        if any(
+            len(vector) != dimension
+            or any(
+                isinstance(value, bool)
+                or not isinstance(value, (float, int))
+                or not math.isfinite(value)
+                for value in vector
+            )
+            for vector in embeddings
+        ):
             raise VectorWriteError("vector_family_input_invalid")
         try:
             json.dumps(metadata, allow_nan=False)
@@ -261,27 +301,31 @@ class ChromaDBBackend(VectorBackend):
             for start in range(0, len(ids), 500):
                 end = start + 500
                 batch_ids = ids[start:end]
-                target.upsert(ids=batch_ids, documents=texts[start:end],
-                              embeddings=embeddings[start:end], metadatas=metadata[start:end])
+                target.upsert(
+                    ids=batch_ids,
+                    documents=texts[start:end],
+                    embeddings=embeddings[start:end],
+                    metadatas=metadata[start:end],
+                )
                 result = target.get(ids=batch_ids, include=["metadatas"])
-                if (not isinstance(result, dict) or not isinstance(result.get("ids"), list)
-                    or len(result["ids"]) != len(batch_ids) or set(result["ids"]) != set(batch_ids)):
+                if (
+                    not isinstance(result, dict)
+                    or not isinstance(result.get("ids"), list)
+                    or len(result["ids"]) != len(batch_ids)
+                    or set(result["ids"]) != set(batch_ids)
+                ):
                     raise VectorWriteError("vector_family_write_unverified")
             return ids
         except VectorWriteError:
             raise
         except Exception as exc:
             raise VectorWriteError("vector_family_write_unavailable") from exc
-    
+
     def get_collection_stats(self, collection: str) -> Dict[str, Any]:
         """Get collection statistics from ChromaDB."""
         try:
             coll = self._get_collection(collection)
-            return {
-                "name": collection,
-                "count": coll.count(),
-                "backend": "chromadb"
-            }
+            return {"name": collection, "count": coll.count(), "backend": "chromadb"}
         except Exception:
             logger.error("Failed to get collection stats")
             return {"name": collection, "count": 0, "error": "vector_store_unavailable"}
@@ -289,7 +333,7 @@ class ChromaDBBackend(VectorBackend):
     def list_collection_stats(self) -> Dict[str, Dict[str, Any]]:
         """Get statistics for the required ChromaDB collections."""
         return {name: self.get_collection_stats(name) for name in REQUIRED_COLLECTIONS}
-    
+
     def create_collection(self, collection: str, dimension: int = 1536) -> bool:
         """Create a new collection in ChromaDB."""
         try:
@@ -298,7 +342,7 @@ class ChromaDBBackend(VectorBackend):
         except Exception:
             logger.error("Failed to create collection")
             return False
-    
+
     def delete_collection(self, collection: str) -> bool:
         """Delete a collection from ChromaDB."""
         try:
@@ -313,41 +357,41 @@ class ChromaDBBackend(VectorBackend):
 
 class PineconeBackend(VectorBackend):
     """Pinecone backend for cloud vector storage."""
-    
+
     def __init__(self, api_key: str, environment: str, index_name: str = "datalogic"):
         self.api_key = api_key
         self.environment = environment
         self.index_name = index_name
         self._index = None
-    
+
     @property
     def index(self):
         """Lazy initialization of Pinecone index."""
         if self._index is None:
-            raise EgressDenied("External vector storage is blocked by the egress policy")
+            raise EgressDenied(
+                "External vector storage is blocked by the egress policy"
+            )
         return self._index
-    
+
     def add_embeddings(
         self,
         collection: str,
         ids: List[str],
         texts: List[str],
         embeddings: List[List[float]],
-        metadata: Optional[List[Dict[str, Any]]] = None
+        metadata: Optional[List[Dict[str, Any]]] = None,
     ) -> List[str]:
         """Add embeddings to Pinecone."""
         try:
             vectors = []
             for i, (id_, emb) in enumerate(zip(ids, embeddings)):
                 meta = (metadata[i] if metadata else {}).copy()
-                meta['text'] = texts[i]
-                meta['collection'] = collection
-                vectors.append({
-                    'id': f"{collection}_{id_}",
-                    'values': emb,
-                    'metadata': meta
-                })
-            
+                meta["text"] = texts[i]
+                meta["collection"] = collection
+                vectors.append(
+                    {"id": f"{collection}_{id_}", "values": emb, "metadata": meta}
+                )
+
             self.index.upsert(vectors=vectors)
             return ids
         except EgressDenied:
@@ -355,41 +399,45 @@ class PineconeBackend(VectorBackend):
         except Exception as e:
             logger.error(f"Pinecone upsert failed: {e}")
             return []
-    
+
     def search(
         self,
         collection: str,
         query_embedding: List[float],
         k: int = 10,
-        filters: Optional[Dict[str, Any]] = None
+        filters: Optional[Dict[str, Any]] = None,
     ) -> List[SearchResult]:
         """Search Pinecone index."""
         try:
             filter_dict = filters.copy() if filters else {}
-            filter_dict['collection'] = collection
-            
+            filter_dict["collection"] = collection
+
             results = self.index.query(
                 vector=query_embedding,
                 top_k=k,
                 filter=filter_dict,
-                include_metadata=True
+                include_metadata=True,
             )
-            
+
             return [
                 SearchResult(
-                    id=match['id'].replace(f"{collection}_", ""),
-                    score=match['score'],
-                    text=match.get('metadata', {}).get('text'),
-                    metadata={k: v for k, v in match.get('metadata', {}).items() if k not in ['text', 'collection']}
+                    id=match["id"].replace(f"{collection}_", ""),
+                    score=match["score"],
+                    text=match.get("metadata", {}).get("text"),
+                    metadata={
+                        k: v
+                        for k, v in match.get("metadata", {}).items()
+                        if k not in ["text", "collection"]
+                    },
                 )
-                for match in results.get('matches', [])
+                for match in results.get("matches", [])
             ]
         except EgressDenied:
             raise
         except Exception as e:
             logger.error(f"Pinecone search failed: {e}")
             return []
-    
+
     def delete(self, collection: str, ids: List[str]) -> bool:
         """Delete from Pinecone."""
         try:
@@ -401,15 +449,15 @@ class PineconeBackend(VectorBackend):
         except Exception as e:
             logger.error(f"Pinecone delete failed: {e}")
             return False
-    
+
     def get_collection_stats(self, collection: str) -> Dict[str, Any]:
         """Get Pinecone index stats."""
         try:
             stats = self.index.describe_index_stats()
             return {
                 "name": collection,
-                "total_count": stats.get('total_vector_count', 0),
-                "backend": "pinecone"
+                "total_count": stats.get("total_vector_count", 0),
+                "backend": "pinecone",
             }
         except EgressDenied:
             raise
@@ -420,11 +468,11 @@ class PineconeBackend(VectorBackend):
     def list_collection_stats(self) -> Dict[str, Dict[str, Any]]:
         """Get statistics for the required logical collections."""
         return {name: self.get_collection_stats(name) for name in REQUIRED_COLLECTIONS}
-    
+
     def create_collection(self, collection: str, dimension: int = 1536) -> bool:
         """Collections are virtual in Pinecone (using metadata filtering)."""
         return True
-    
+
     def delete_collection(self, collection: str) -> bool:
         """Delete all vectors in a collection."""
         try:
@@ -444,13 +492,13 @@ class VectorStore:
     Runtime selection is intentionally fixed to the app-owned ChromaDB Rust service.
     A Windows VM deployment uses the same internal storage model as desktop.
     """
-    
+
     def __init__(self, backend: Optional[VectorBackend] = None):
         if backend:
             self._backend = backend
         else:
             self._backend = self._create_backend()
-    
+
     def _create_backend(self) -> VectorBackend:
         """Create appropriate backend based on configuration.
 
@@ -466,9 +514,7 @@ class VectorStore:
         if forced in {"pinecone", "qdrant", "weaviate"} and (
             desktop or os.environ.get("FLASK_ENV", "").lower() == "production"
         ):
-            raise RuntimeError(
-                f"vector_backend_forbidden_on_desktop_profile:{forced}"
-            )
+            raise RuntimeError(f"vector_backend_forbidden_on_desktop_profile:{forced}")
 
         config = get_connection_manager().config.vector
 
@@ -479,28 +525,30 @@ class VectorStore:
             host=getattr(config, "host", None) if port is not None else None,
             port=port,
         )
-    
+
     def add_embeddings(
         self,
         collection: str,
         ids: List[str],
         texts: List[str],
         embeddings: List[List[float]],
-        metadata: Optional[List[Dict[str, Any]]] = None
+        metadata: Optional[List[Dict[str, Any]]] = None,
     ) -> List[str]:
         """Add embeddings to the store."""
-        return self._backend.add_embeddings(collection, ids, texts, embeddings, metadata)
-    
+        return self._backend.add_embeddings(
+            collection, ids, texts, embeddings, metadata
+        )
+
     def search(
         self,
         collection: str,
         query_embedding: List[float],
         k: int = 10,
-        filters: Optional[Dict[str, Any]] = None
+        filters: Optional[Dict[str, Any]] = None,
     ) -> List[SearchResult]:
         """Search for similar vectors."""
         return self._backend.search(collection, query_embedding, k, filters)
-    
+
     def delete(self, collection: str, ids: List[str]) -> bool:
         """Delete vectors by ID."""
         return self._backend.delete(collection, ids)
@@ -512,19 +560,27 @@ class VectorStore:
             raise VectorDeleteError("chat_index_deletion_unsupported")
         delete_session(session_id)
 
-    def replace_embeddings(self, collection, parent_id, *, ids, texts, embeddings, metadata):
+    def replace_embeddings(
+        self, collection, parent_id, *, ids, texts, embeddings, metadata
+    ):
         replace = getattr(self._backend, "replace_embeddings", None)
         if not callable(replace):
             raise VectorWriteError("vector_family_replacement_unsupported")
-        return replace(collection, parent_id, ids=ids, texts=texts,
-                       embeddings=embeddings, metadata=metadata)
+        return replace(
+            collection,
+            parent_id,
+            ids=ids,
+            texts=texts,
+            embeddings=embeddings,
+            metadata=metadata,
+        )
 
     def delete_parent_embeddings(self, collection, parent_id) -> None:
         delete = getattr(self._backend, "delete_parent_embeddings", None)
         if not callable(delete):
             raise VectorDeleteError("vector_family_deletion_unsupported")
         delete(collection, parent_id)
-    
+
     def get_collection_stats(self, collection: str) -> Dict[str, Any]:
         """Get collection statistics."""
         return self._backend.get_collection_stats(collection)
@@ -532,11 +588,11 @@ class VectorStore:
     def list_collection_stats(self) -> Dict[str, Dict[str, Any]]:
         """Get statistics for all required collections."""
         return self._backend.list_collection_stats()
-    
+
     def create_collection(self, collection: str, dimension: int = 1536) -> bool:
         """Create a new collection."""
         return self._backend.create_collection(collection, dimension)
-    
+
     def delete_collection(self, collection: str) -> bool:
         """Delete a collection."""
         return self._backend.delete_collection(collection)

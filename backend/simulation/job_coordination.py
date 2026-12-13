@@ -24,7 +24,9 @@ class RedisSimulationJobCoordinator:
 
     def __init__(self, redis_client: Any, *, prefix: str = "simulation:jobs") -> None:
         if redis_client is None:
-            raise SimulationJobCoordinatorUnavailable("Redis simulation client is unavailable")
+            raise SimulationJobCoordinatorUnavailable(
+                "Redis simulation client is unavailable"
+            )
         self.redis = redis_client
         self.prefix = str(prefix).strip() or "simulation:jobs"
 
@@ -62,12 +64,18 @@ class RedisSimulationJobCoordinator:
 
     def enqueue(self, simulation_id: str) -> None:
         try:
-            self.redis.zadd(self.queue_key, {str(simulation_id): int(time.time())}, nx=True)
+            self.redis.zadd(
+                self.queue_key, {str(simulation_id): int(time.time())}, nx=True
+            )
             self.record_state(simulation_id, "queued", 0, 0)
         except Exception as exc:
-            raise SimulationJobCoordinatorUnavailable("Simulation queue update failed") from exc
+            raise SimulationJobCoordinatorUnavailable(
+                "Simulation queue update failed"
+            ) from exc
 
-    def acquire(self, simulation_id: str, *, worker_id: str, lease_seconds: int) -> bool:
+    def acquire(
+        self, simulation_id: str, *, worker_id: str, lease_seconds: int
+    ) -> bool:
         try:
             acquired = bool(
                 self.redis.set(
@@ -96,7 +104,9 @@ class RedisSimulationJobCoordinator:
                 )
             )
         except Exception as exc:
-            raise SimulationJobCoordinatorUnavailable("Simulation lease release failed") from exc
+            raise SimulationJobCoordinatorUnavailable(
+                "Simulation lease release failed"
+            ) from exc
 
     def record_state(
         self,
@@ -122,7 +132,9 @@ class RedisSimulationJobCoordinator:
             pipe.xadd(self.events_key, event, maxlen=10_000, approximate=True)
             pipe.execute()
         except Exception as exc:
-            raise SimulationJobCoordinatorUnavailable("Simulation state update failed") from exc
+            raise SimulationJobCoordinatorUnavailable(
+                "Simulation state update failed"
+            ) from exc
 
     def get_state(self, simulation_id: str) -> dict[str, str] | None:
         try:
@@ -130,7 +142,9 @@ class RedisSimulationJobCoordinator:
             payload = json.loads(raw) if raw else None
             return payload if isinstance(payload, dict) else None
         except Exception as exc:
-            raise SimulationJobCoordinatorUnavailable("Simulation state read failed") from exc
+            raise SimulationJobCoordinatorUnavailable(
+                "Simulation state read failed"
+            ) from exc
 
     def request_control(self, simulation_id: str, action: str) -> None:
         normalized = str(action).strip().lower()
@@ -139,7 +153,9 @@ class RedisSimulationJobCoordinator:
         try:
             self.redis.set(self._key(simulation_id, normalized), "1", ex=86400)
         except Exception as exc:
-            raise SimulationJobCoordinatorUnavailable("Simulation control update failed") from exc
+            raise SimulationJobCoordinatorUnavailable(
+                "Simulation control update failed"
+            ) from exc
 
     def requested_control(self, simulation_id: str) -> str | None:
         try:
@@ -149,7 +165,9 @@ class RedisSimulationJobCoordinator:
                 return "pause"
             return None
         except Exception as exc:
-            raise SimulationJobCoordinatorUnavailable("Simulation control read failed") from exc
+            raise SimulationJobCoordinatorUnavailable(
+                "Simulation control read failed"
+            ) from exc
 
     def clear_controls(self, simulation_id: str) -> None:
         try:
@@ -158,4 +176,6 @@ class RedisSimulationJobCoordinator:
                 self._key(simulation_id, "pause"),
             )
         except Exception as exc:
-            raise SimulationJobCoordinatorUnavailable("Simulation control cleanup failed") from exc
+            raise SimulationJobCoordinatorUnavailable(
+                "Simulation control cleanup failed"
+            ) from exc

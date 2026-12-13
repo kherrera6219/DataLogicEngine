@@ -22,10 +22,18 @@ def main() -> int:
         from backend.llm_gateway.api import _audit_trail_for_run
         from backend.tracing.api import _build_trace_bundle
         from extensions import db
-        from models import TraceEvidence, TraceKAInvocation, TracePersona, TraceRun, TraceStage
+        from models import (
+            TraceEvidence,
+            TraceKAInvocation,
+            TracePersona,
+            TraceRun,
+            TraceStage,
+        )
 
         app_module.app.config["TESTING"] = True
-        app_module.app.config["SQLALCHEMY_DATABASE_URI"] = f"sqlite:///{db_path.as_posix()}"
+        app_module.app.config["SQLALCHEMY_DATABASE_URI"] = (
+            f"sqlite:///{db_path.as_posix()}"
+        )
 
         run_id = uuid.uuid4()
         with app_module.app.app_context():
@@ -111,7 +119,11 @@ def main() -> int:
 
     report_path.parent.mkdir(parents=True, exist_ok=True)
     report_path.write_text(json.dumps(evidence, indent=2), encoding="utf-8")
-    print(json.dumps({"success": evidence["success"], "report": str(report_path)}, indent=2))
+    print(
+        json.dumps(
+            {"success": evidence["success"], "report": str(report_path)}, indent=2
+        )
+    )
     return 0 if evidence["success"] else 1
 
 

@@ -58,7 +58,9 @@ def test_desktop_auto_login_rejects_fallback_identity(app, client, monkeypatch):
     assert payload["success"] is False
 
 
-def test_desktop_auto_login_rejects_invalid_challenge_signature(app, client, monkeypatch):
+def test_desktop_auto_login_rejects_invalid_challenge_signature(
+    app, client, monkeypatch
+):
     monkeypatch.setenv("IS_DESKTOP_APP", "true")
     monkeypatch.setenv("DESKTOP_INSTALL_SECRET", "test-install-secret")
     monkeypatch.setattr("backend.routes.auth_routes.os.name", "nt", raising=False)
@@ -75,7 +77,9 @@ def test_desktop_auto_login_rejects_invalid_challenge_signature(app, client, mon
     assert payload["code"] == "DESKTOP_AUTH_CHALLENGE_FAILED"
 
 
-def test_desktop_auto_login_defaults_first_user_to_standard_role(app, client, monkeypatch):
+def test_desktop_auto_login_defaults_first_user_to_standard_role(
+    app, client, monkeypatch
+):
     monkeypatch.setenv("IS_DESKTOP_APP", "true")
     monkeypatch.setenv("DESKTOP_INSTALL_SECRET", "test-install-secret")
     monkeypatch.setenv("DESKTOP_AUTOLOGIN_BOOTSTRAP_OWNER", "false")
@@ -106,7 +110,9 @@ def test_desktop_auto_login_defaults_first_user_to_standard_role(app, client, mo
         assert user is not None
 
 
-def test_desktop_auto_login_accepts_stateless_app_protocol_challenge(app, client, monkeypatch):
+def test_desktop_auto_login_accepts_stateless_app_protocol_challenge(
+    app, client, monkeypatch
+):
     monkeypatch.setenv("IS_DESKTOP_APP", "true")
     monkeypatch.setenv("DESKTOP_INSTALL_SECRET", "test-install-secret")
     monkeypatch.setenv("DESKTOP_AUTOLOGIN_BOOTSTRAP_OWNER", "true")
@@ -136,7 +142,9 @@ def test_desktop_auto_login_accepts_stateless_app_protocol_challenge(app, client
     assert payload["data"]["user"]["username"] == "stateless-desktop"
 
 
-def test_desktop_auto_login_can_bootstrap_owner_when_explicitly_enabled(app, client, monkeypatch):
+def test_desktop_auto_login_can_bootstrap_owner_when_explicitly_enabled(
+    app, client, monkeypatch
+):
     monkeypatch.setenv("IS_DESKTOP_APP", "true")
     monkeypatch.setenv("DESKTOP_INSTALL_SECRET", "test-install-secret")
     monkeypatch.setenv("DESKTOP_AUTOLOGIN_BOOTSTRAP_OWNER", "true")

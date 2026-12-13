@@ -25,7 +25,6 @@ def test_database_connection_and_migration_history():
     assert "version" in history[0]
 
 
-
 def test_migration_history_empty_when_table_missing():
     app = create_test_app()
     history = db_migration.get_migration_history(app)

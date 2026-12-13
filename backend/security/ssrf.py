@@ -49,7 +49,9 @@ def _is_disallowed_ip(
 ) -> bool:
     if ip_obj.is_multicast or ip_obj.is_reserved or ip_obj.is_unspecified:
         return True
-    if not allow_private_hosts and (ip_obj.is_private or ip_obj.is_loopback or ip_obj.is_link_local):
+    if not allow_private_hosts and (
+        ip_obj.is_private or ip_obj.is_loopback or ip_obj.is_link_local
+    ):
         return True
     if allow_private_hosts and ip_obj.is_link_local:
         return True
@@ -83,23 +85,33 @@ def validate_outbound_url(
 
     allowlist = normalize_host_tokens(allowed_hosts)
     if not _host_allowed(hostname, allowlist):
-        raise SSRFProtectionError(f"Outbound hostname '{hostname}' is not in the allowlist.")
+        raise SSRFProtectionError(
+            f"Outbound hostname '{hostname}' is not in the allowlist."
+        )
 
     resolved_ips: Set[str] = set()
     try:
-        addr_info = socket.getaddrinfo(hostname, parsed.port or 443, proto=socket.IPPROTO_TCP)
+        addr_info = socket.getaddrinfo(
+            hostname, parsed.port or 443, proto=socket.IPPROTO_TCP
+        )
     except socket.gaierror as exc:
-        raise SSRFProtectionError(f"Unable to resolve outbound hostname '{hostname}'.") from exc
+        raise SSRFProtectionError(
+            f"Unable to resolve outbound hostname '{hostname}'."
+        ) from exc
 
     for record in addr_info:
         ip_str = str(record[4][0])
         ip_obj = ipaddress.ip_address(ip_str)
         if _is_disallowed_ip(ip_obj, allow_private_hosts=allow_private_hosts):
-            raise SSRFProtectionError(f"Outbound hostname '{hostname}' resolved to disallowed address '{ip_str}'.")
+            raise SSRFProtectionError(
+                f"Outbound hostname '{hostname}' resolved to disallowed address '{ip_str}'."
+            )
         resolved_ips.add(ip_str)
 
     if not resolved_ips:
-        raise SSRFProtectionError(f"Outbound hostname '{hostname}' did not resolve to usable addresses.")
+        raise SSRFProtectionError(
+            f"Outbound hostname '{hostname}' did not resolve to usable addresses."
+        )
 
     return OutboundURLValidationResult(
         url=url,
@@ -115,4 +127,6 @@ def assert_safe_outbound_url(
     allow_private_hosts: bool = False,
 ) -> None:
     """Raise SSRFProtectionError if URL fails validation."""
-    validate_outbound_url(url, allowed_hosts=allowed_hosts, allow_private_hosts=allow_private_hosts)
+    validate_outbound_url(
+        url, allowed_hosts=allowed_hosts, allow_private_hosts=allow_private_hosts
+    )

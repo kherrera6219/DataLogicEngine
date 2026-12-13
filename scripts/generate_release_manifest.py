@@ -17,7 +17,9 @@ from typing import Any
 
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_OUTPUT = ROOT / "reports/production-readiness/2026/phase-14/release-manifest.json"
+DEFAULT_OUTPUT = (
+    ROOT / "reports/production-readiness/2026/phase-14/release-manifest.json"
+)
 BUILD_INPUTS = (
     "config/product-versions.json",
     "config/dependency-authority.json",
@@ -55,17 +57,14 @@ def _python_runtime_matches(required: str, detected: str) -> bool:
     current = re.fullmatch(r"(\d+)\.(\d+)(?:\.(\d+))?", detected)
     if minimum is None or current is None:
         return False
-    return (
-        current.groups()[:2] == minimum.groups()[:2]
-        and int(current.group(3) or 0) >= int(minimum.group(3) or 0)
-    )
+    return current.groups()[:2] == minimum.groups()[:2] and int(
+        current.group(3) or 0
+    ) >= int(minimum.group(3) or 0)
 
 
 def _node_runtime_matches(required_major: int, detected: str | None) -> bool:
     match = re.fullmatch(r"v(\d+)(?:\.\d+){2}", detected or "")
     return bool(match and int(match.group(1)) == required_major)
-
-
 
 
 def _json(path: Path) -> dict[str, Any]:
@@ -99,7 +98,9 @@ def _run(root: Path, command: list[str]) -> str | None:
 
 def _python_lock_versions(path: Path) -> dict[str, str]:
     versions: dict[str, str] = {}
-    for match in re.finditer(r"(?m)^([A-Za-z0-9_.-]+)==([^\\\s;]+)", path.read_text(encoding="utf-8")):
+    for match in re.finditer(
+        r"(?m)^([A-Za-z0-9_.-]+)==([^\\\s;]+)", path.read_text(encoding="utf-8")
+    ):
         name = re.sub(r"[-_.]+", "-", match.group(1)).lower()
         versions[name] = match.group(2)
     return versions
@@ -128,7 +129,9 @@ def _artifact_inventory(root: Path, expected_installer: str) -> dict[str, Any]:
             }
         )
     backend = root / "dist" / "DataLogic_Backend" / "DataLogic_Backend.exe"
-    portable = root / "frontend" / "dist" / "win-unpacked" / "DataLogicEngine Desktop.exe"
+    portable = (
+        root / "frontend" / "dist" / "win-unpacked" / "DataLogicEngine Desktop.exe"
+    )
     return {
         "expected_installer": expected_installer,
         "installers": rows,
@@ -180,9 +183,13 @@ def build_manifest(root: Path) -> dict[str, Any]:
     release_blockers: list[str] = []
     if status_lines:
         release_blockers.append("source_worktree_not_clean")
-    if not _python_runtime_matches(dependencies["python"]["python_version"], detected_python):
+    if not _python_runtime_matches(
+        dependencies["python"]["python_version"], detected_python
+    ):
         release_blockers.append("release_python_runtime_mismatch")
-    if not _node_runtime_matches(dependencies["node"]["release_build_node_major"], detected_node):
+    if not _node_runtime_matches(
+        dependencies["node"]["release_build_node_major"], detected_node
+    ):
         release_blockers.append("release_node_runtime_mismatch")
     if not any(row["canonical_version"] for row in artifacts["installers"]):
         release_blockers.append("canonical_versioned_installer_not_built")
@@ -225,7 +232,9 @@ def build_manifest(root: Path) -> dict[str, Any]:
     manifest = {
         "schema_version": "dle.release-manifest.v1",
         "generated_at": datetime.now(UTC).isoformat(),
-        "status": "release_ready" if not release_blockers else "engineering_only_blocked_for_release",
+        "status": "release_ready"
+        if not release_blockers
+        else "engineering_only_blocked_for_release",
         "authority": {
             "product_versions": "config/product-versions.json",
             "dependencies": "config/dependency-authority.json",
@@ -246,7 +255,9 @@ def build_manifest(root: Path) -> dict[str, Any]:
             "release_python": dependencies["python"]["python_version"],
             "detected_python": detected_python,
             "detected_python_executable": sys.executable,
-            "release_build_node_major": dependencies["node"]["release_build_node_major"],
+            "release_build_node_major": dependencies["node"][
+                "release_build_node_major"
+            ],
             "detected_node": detected_node,
             "detected_npm": _run(root, ["npm", "--version"]),
             "electron": {

@@ -21,11 +21,8 @@ def test_no_route_collisions_on_default_v1_surface(uniqueness_app):
     assert app.config.get("DLE_LEGACY_API_PREFIXES") in (False, None) or (
         app.config.get("DLE_LEGACY_API_PREFIXES") is False
     )
-    assert collisions == [], (
-        "Overlapping Flask routes detected:\n"
-        + "\n".join(
-            f"{c['method']} {c['path']} -> {c['endpoints']}" for c in collisions
-        )
+    assert collisions == [], "Overlapping Flask routes detected:\n" + "\n".join(
+        f"{c['method']} {c['path']} -> {c['endpoints']}" for c in collisions
     )
 
 
@@ -37,9 +34,9 @@ def test_compliance_prefix_owned_by_compliance_api_only(uniqueness_app):
         if rule.rule.startswith("/api/v1/compliance")
     }
     # Must not include regulatory_api endpoints under /api/v1/compliance
-    assert all(
-        not ep.startswith("regulatory_api") for ep in compliance_endpoints
-    ), compliance_endpoints
+    assert all(not ep.startswith("regulatory_api") for ep in compliance_endpoints), (
+        compliance_endpoints
+    )
 
 
 def test_gateway_admin_namespaced_under_admin_gateway(uniqueness_app):

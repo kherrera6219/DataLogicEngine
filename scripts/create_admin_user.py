@@ -27,6 +27,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from dotenv import load_dotenv
+
 load_dotenv()
 
 from app import app, db
@@ -48,14 +49,14 @@ def generate_secure_password(length=24):
     lowercase = string.ascii_lowercase
     uppercase = string.ascii_uppercase
     digits = string.digits
-    symbols = '!@#$%^&*()-_=+[]{}|;:,.<>?'
+    symbols = "!@#$%^&*()-_=+[]{}|;:,.<>?"
 
     # Ensure at least one of each character type
     password = [
         secrets.choice(uppercase),
         secrets.choice(lowercase),
         secrets.choice(digits),
-        secrets.choice(symbols)
+        secrets.choice(symbols),
     ]
 
     # Fill remaining length with random characters
@@ -65,7 +66,7 @@ def generate_secure_password(length=24):
     # Shuffle to avoid predictable pattern
     secrets.SystemRandom().shuffle(password)
 
-    return ''.join(password)
+    return "".join(password)
 
 
 def validate_username(username):
@@ -87,8 +88,16 @@ def validate_username(username):
 
     # Check for weak usernames
     weak_usernames = {
-        'admin', 'administrator', 'root', 'test', 'user',
-        'demo', 'guest', 'superuser', 'sysadmin', 'sa'
+        "admin",
+        "administrator",
+        "root",
+        "test",
+        "user",
+        "demo",
+        "guest",
+        "superuser",
+        "sysadmin",
+        "sa",
     }
 
     if username.lower() in weak_usernames:
@@ -96,8 +105,12 @@ def validate_username(username):
 
     # Check for valid characters (alphanumeric, underscore, hyphen, dot)
     import re
-    if not re.match(r'^[a-zA-Z0-9._-]+$', username):
-        return False, "Username can only contain letters, numbers, periods, hyphens, and underscores"
+
+    if not re.match(r"^[a-zA-Z0-9._-]+$", username):
+        return (
+            False,
+            "Username can only contain letters, numbers, periods, hyphens, and underscores",
+        )
 
     return True, None
 
@@ -115,7 +128,7 @@ def create_admin_user():
         if existing_admin:
             print(f"⚠️  WARNING: A local user already exists: {existing_admin.username}")
             response = input("Do you want to create another admin user? (yes/no): ")
-            if response.lower() not in ['yes', 'y']:
+            if response.lower() not in ["yes", "y"]:
                 print("Aborted.")
                 return
 
@@ -126,7 +139,7 @@ def create_admin_user():
         while True:
             username = input("Enter username (or 'generate' for random): ").strip()
 
-            if username.lower() == 'generate':
+            if username.lower() == "generate":
                 username = f"admin_{secrets.token_hex(4)}"
                 print(f"Generated username: {username}")
 
@@ -147,7 +160,7 @@ def create_admin_user():
         while True:
             email = input("Enter email address: ").strip()
 
-            if not email or '@' not in email:
+            if not email or "@" not in email:
                 print("❌ Error: Please enter a valid email address")
                 continue
 
@@ -171,7 +184,7 @@ def create_admin_user():
 
         use_generated = input("Generate secure random password? (yes/no): ")
 
-        if use_generated.lower() in ['yes', 'y']:
+        if use_generated.lower() in ["yes", "y"]:
             password = generate_secure_password()
             print()
             print("=" * 70)
@@ -234,7 +247,7 @@ def create_admin_user():
             sys.exit(1)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     try:
         create_admin_user()
     except KeyboardInterrupt:

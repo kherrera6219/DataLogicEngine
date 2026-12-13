@@ -30,7 +30,9 @@ def load_version_authority(path: str | Path | None = None) -> dict[str, Any]:
         candidates: tuple[Path, ...] = (Path(path),)
     else:
         candidates = _authority_candidates()
-    authority_path = next((candidate for candidate in candidates if candidate.is_file()), None)
+    authority_path = next(
+        (candidate for candidate in candidates if candidate.is_file()), None
+    )
     if authority_path is None:
         raise RuntimeError("product_version_authority_missing")
 
@@ -44,7 +46,11 @@ def load_version_authority(path: str | Path | None = None) -> dict[str, Any]:
     product = payload.get("product")
     contracts = payload.get("contracts")
     sdks = payload.get("sdks")
-    if not isinstance(product, dict) or not isinstance(contracts, dict) or not isinstance(sdks, dict):
+    if (
+        not isinstance(product, dict)
+        or not isinstance(contracts, dict)
+        or not isinstance(sdks, dict)
+    ):
         raise RuntimeError("product_version_authority_incomplete")
     product_version = str(product.get("version") or "")
     if not _SEMVER.fullmatch(product_version):
@@ -74,7 +80,10 @@ SDK_VERSIONS: Mapping[str, str] = MappingProxyType(
     {key: str(value) for key, value in VERSION_AUTHORITY["sdks"].items()}
 )
 SUPPORTED_UPGRADE_SOURCES = tuple(
-    str(value) for value in VERSION_AUTHORITY.get("upgrade", {}).get("supported_product_sources", [])
+    str(value)
+    for value in VERSION_AUTHORITY.get("upgrade", {}).get(
+        "supported_product_sources", []
+    )
 )
 
 

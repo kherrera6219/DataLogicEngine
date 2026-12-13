@@ -49,7 +49,11 @@ def test_project_and_career_timelines(app):
                 "attributes": {"project_id": "p-1"},
             }
         )["time_context"]
-        for name, kind, status in (("Build", "task", "completed"), ("Ship", "task", "open"), ("GA", "milestone", None)):
+        for name, kind, status in (
+            ("Build", "task", "completed"),
+            ("Ship", "task", "open"),
+            ("GA", "milestone", None),
+        ):
             attributes = {"status": status} if status else {}
             assert axis.create_time_context(
                 {
@@ -63,7 +67,10 @@ def test_project_and_career_timelines(app):
 
         timeline = axis.get_project_timeline("p-1")
         assert timeline["success"] is True, timeline
-        assert sorted(item["name"] for item in timeline["timeline"]["tasks"]) == ["Build", "Ship"]
+        assert sorted(item["name"] for item in timeline["timeline"]["tasks"]) == [
+            "Build",
+            "Ship",
+        ]
         assert [item["name"] for item in timeline["timeline"]["milestones"]] == ["GA"]
         assert axis.get_project_timeline("missing")["success"] is False
 

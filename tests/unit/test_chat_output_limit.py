@@ -44,9 +44,7 @@ async def test_chat_output_default_preserves_explicit_and_external_limits(monkey
     monkeypatch.setattr(api, "UserAIPreferences", SimpleNamespace(query=lookup))
     gateway = SimpleNamespace(
         _get_eligible_providers=AsyncMock(
-            return_value=[
-                SimpleNamespace(provider_type="openai", model_id="gpt-6-sol")
-            ]
+            return_value=[SimpleNamespace(provider_type="openai", model_id="gpt-6-sol")]
         )
     )
 
@@ -102,23 +100,32 @@ def test_openai_adapter_uses_gpt_6_sol_high_with_full_output_limit():
 def test_model_input_budgets_match_declared_capabilities():
     openai = provider_model_definition("openai", "gpt-6-sol")
     google = provider_model_definition("google", "gemini-3.8-flash")
-    assert (openai.max_context_tokens, openai.max_input_tokens, openai.max_output_tokens) == (
-        1_050_000, 1_050_000, 128_000
-    )
-    assert (google.max_context_tokens, google.max_input_tokens, google.max_output_tokens) == (
-        None, 1_048_576, 65_536
-    )
+    assert (
+        openai.max_context_tokens,
+        openai.max_input_tokens,
+        openai.max_output_tokens,
+    ) == (1_050_000, 1_050_000, 128_000)
+    assert (
+        google.max_context_tokens,
+        google.max_input_tokens,
+        google.max_output_tokens,
+    ) == (None, 1_048_576, 65_536)
 
 
 def test_context_planner_accepts_model_sized_message():
-    element = ContextElement(element_id="large-user-turn", token_count=1_048_576, relevance=1)
+    element = ContextElement(
+        element_id="large-user-turn", token_count=1_048_576, relevance=1
+    )
     assert element.token_count == 1_048_576
 
 
 def test_desktop_input_does_not_inherit_public_gateway_message_limits():
     long_message = {"role": "user", "content": "A" * 200_001}
     many_messages = [{"role": "user", "content": "context"}] * 65
-    assert DesktopGatewayChatRequest(messages=[long_message]).messages[0].content == long_message["content"]
+    assert (
+        DesktopGatewayChatRequest(messages=[long_message]).messages[0].content
+        == long_message["content"]
+    )
     assert len(DesktopGatewayChatRequest(messages=many_messages).messages) == 65
     with pytest.raises(ValueError):
         GatewayChatRequest(messages=[long_message])

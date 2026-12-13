@@ -6,6 +6,7 @@ backend service is unavailable.  They are intentionally excluded from this
 report — structural inversions are module-level hard imports that fire at
 ``import`` time and are NOT annotated.
 """
+
 import os
 from collections import defaultdict
 
@@ -23,7 +24,7 @@ for root, dirs, files in os.walk("core"):
             # stripped). Substring matching also flagged prose/docstrings that
             # merely mention a backend module (e.g. "Consolidated here from
             # backend.truth_engine…" in sufficiency.py), which are not imports.
-            if (s.startswith("from backend") or s.startswith("import backend")):
+            if s.startswith("from backend") or s.startswith("import backend"):
                 if "# inversion:ok" in s:
                     continue  # approved lazy-import pattern — documented exception
                 results.append((path, line_no, s))
@@ -34,7 +35,7 @@ for p, line_no, s in results:
 
 out = []
 for p, items in sorted(by_file.items()):
-    out.append(f"{p}  ({len(items)} inversion{'s' if len(items)>1 else ''})")
+    out.append(f"{p}  ({len(items)} inversion{'s' if len(items) > 1 else ''})")
     for line_no, s in items:
         out.append(f"  L{line_no}: {s[:110]}")
 

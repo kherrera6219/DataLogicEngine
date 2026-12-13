@@ -24,7 +24,9 @@ def _validated_runtime_root(runtime_root: str | Path) -> Path:
         identity = json.loads(identity_path.read_text(encoding="utf-8"))
     except (OSError, TypeError, ValueError) as exc:
         raise UninstallRetentionError("uninstall_runtime_identity_invalid") from exc
-    if identity.get("product") != "DataLogicEngine" or not identity.get("installation_id"):
+    if identity.get("product") != "DataLogicEngine" or not identity.get(
+        "installation_id"
+    ):
         raise UninstallRetentionError("uninstall_runtime_identity_invalid")
     if root == Path(root.anchor) or root == Path.home().resolve():
         raise UninstallRetentionError("uninstall_runtime_root_unsafe")
@@ -57,7 +59,9 @@ def apply_uninstall_data_choice(
         try:
             verified = bool(backup_verifier(archive))
         except Exception as exc:
-            raise UninstallRetentionError("uninstall_backup_verification_failed") from exc
+            raise UninstallRetentionError(
+                "uninstall_backup_verification_failed"
+            ) from exc
         if not verified:
             raise UninstallRetentionError("uninstall_backup_verification_failed")
 

@@ -9,11 +9,23 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_INPUT = ROOT / "reports/production-readiness/2026/phase-00/requirements-traceability.json"
+DEFAULT_INPUT = (
+    ROOT / "reports/production-readiness/2026/phase-00/requirements-traceability.json"
+)
 REQUIRED = {
-    "id", "product_intent", "ui_surface", "contract", "owning_service_or_store",
-    "implementation", "automated_tests", "manual_tests", "evidence",
-    "user_documentation", "target_phase", "status", "acceptance_authority",
+    "id",
+    "product_intent",
+    "ui_surface",
+    "contract",
+    "owning_service_or_store",
+    "implementation",
+    "automated_tests",
+    "manual_tests",
+    "evidence",
+    "user_documentation",
+    "target_phase",
+    "status",
+    "acceptance_authority",
 }
 
 
@@ -34,7 +46,10 @@ def main() -> int:
         if not identifier or identifier in identifiers:
             errors.append(f"row {index}: missing or duplicate id {identifier!r}")
         identifiers.add(identifier)
-        if not isinstance(row.get("target_phase"), int) or not 0 <= row["target_phase"] <= 18:
+        if (
+            not isinstance(row.get("target_phase"), int)
+            or not 0 <= row["target_phase"] <= 18
+        ):
             errors.append(f"{identifier}: invalid target phase")
         for field in REQUIRED - {"target_phase"}:
             if field in row and row[field] in (None, "", []):

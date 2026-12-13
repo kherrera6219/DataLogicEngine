@@ -12,9 +12,11 @@ Output:
 
 import secrets
 
+
 def generate_secret(length=32):
     """Generate a cryptographically secure secret key."""
     return secrets.token_hex(length)
+
 
 def main():
     print("=" * 80)
@@ -38,16 +40,27 @@ def main():
     # Display in .env format
     print("Add these lines to your .env.production file:")
     print()
-    print("# ============================================================================")
-    print("# SECURITY SETTINGS - Generated on", __import__('datetime').datetime.now(UTC).strftime('%Y-%m-%d %H:%M:%S UTC'))
-    print("# ============================================================================")
+    print(
+        "# ============================================================================"
+    )
+    print(
+        "# SECURITY SETTINGS - Generated on",
+        __import__("datetime").datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S UTC"),
+    )
+    print(
+        "# ============================================================================"
+    )
     print(f"SECRET_KEY={secret_key}")
     print(f"JWT_SECRET_KEY={jwt_secret_key}")
     print(f"SESSION_SECRET={session_secret}")
     print()
-    print("# ============================================================================")
+    print(
+        "# ============================================================================"
+    )
     print("# ADMIN CREDENTIALS - CHANGE THESE!")
-    print("# ============================================================================")
+    print(
+        "# ============================================================================"
+    )
     print("# Generate strong admin credentials:")
     admin_username = f"admin_{secrets.token_hex(4)}"
     admin_password = secrets.token_urlsafe(24)  # 24 characters, URL-safe
@@ -56,9 +69,13 @@ def main():
     print()
 
     # Additional security tokens
-    print("# ============================================================================")
+    print(
+        "# ============================================================================"
+    )
     print("# OPTIONAL: Additional Security Tokens")
-    print("# ============================================================================")
+    print(
+        "# ============================================================================"
+    )
     csrf_key = generate_secret(32)
     encryption_key = generate_secret(32)
     print(f"WTF_CSRF_SECRET_KEY={csrf_key}")
@@ -77,7 +94,9 @@ def main():
     print("6. Run: python scripts/validate_production_config.py")
     print("=" * 80)
 
+
 if __name__ == "__main__":
     # Import datetime for timestamp
     from datetime import UTC
+
     main()

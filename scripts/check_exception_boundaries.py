@@ -25,7 +25,9 @@ MAX_BROAD_CATCH_FILES = 321
 def _is_broad_handler(handler: ast.ExceptHandler) -> bool:
     if handler.type is None:
         return True
-    exception_types = handler.type.elts if isinstance(handler.type, ast.Tuple) else [handler.type]
+    exception_types = (
+        handler.type.elts if isinstance(handler.type, ast.Tuple) else [handler.type]
+    )
     return any(
         isinstance(exception_type, ast.Name)
         and exception_type.id in {"Exception", "BaseException"}
@@ -76,7 +78,8 @@ def audit_source_tree(
         "broad_catch_site_ceiling": broad_site_count <= max_broad_catch_sites,
         "broad_catch_file_ceiling": len(broad_by_file) <= max_broad_catch_files,
         "module_root_logging_owned_by_entrypoint": not basic_config_sites,
-        "typed_error_categories_complete": implemented_categories == required_categories,
+        "typed_error_categories_complete": implemented_categories
+        == required_categories,
         "all_sources_parse": not parse_errors,
     }
     return {
@@ -89,7 +92,9 @@ def audit_source_tree(
         "broad_catch_by_file": dict(sorted(broad_by_file.items())),
         "basic_config_sites": basic_config_sites,
         "typed_error_categories": sorted(implemented_categories),
-        "missing_error_categories": sorted(required_categories - implemented_categories),
+        "missing_error_categories": sorted(
+            required_categories - implemented_categories
+        ),
         "parse_errors": parse_errors,
         "checks": checks,
         "passed": all(checks.values()),

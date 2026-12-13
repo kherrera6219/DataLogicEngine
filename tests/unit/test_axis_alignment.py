@@ -48,7 +48,9 @@ def test_axis_managers_resolve_canonical_phase_b_contexts():
     assert "KA-024" in axis14["ka_hooks"]
     assert "KA-029" in axis14["ka_hooks"]
 
-    axis15 = axis_system.axis_managers[15].resolve_context("security compliance audit risk")
+    axis15 = axis_system.axis_managers[15].resolve_context(
+        "security compliance audit risk"
+    )
     assert set(axis15["dimensions"]) == {
         "technical",
         "security",
@@ -59,7 +61,9 @@ def test_axis_managers_resolve_canonical_phase_b_contexts():
     }
     assert axis15["composite_score"] > 0
 
-    axis16 = axis_system.axis_managers[16].resolve_context("critical regulated patient workflow")
+    axis16 = axis_system.axis_managers[16].resolve_context(
+        "critical regulated patient workflow"
+    )
     assert axis16["criticality"] == "CRITICAL"
     assert axis16["requires_human_review"] is True
 
@@ -89,7 +93,10 @@ def test_truthcore_accepts_axis17_frost_mode_bridge():
     engine = TruthCoreEngine()
     steps = engine.get_workflow_steps(
         "moderate",
-        axis17_context={"truth_engine_mode": "regulatory_strict", "frost_layer_depth": 7},
+        axis17_context={
+            "truth_engine_mode": "regulatory_strict",
+            "frost_layer_depth": 7,
+        },
     )
 
     assert "trust_validation" in steps

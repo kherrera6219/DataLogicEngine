@@ -105,7 +105,8 @@ def evaluate_soak(
         "limit": profile.required_duration_seconds,
     }
     checks["sample_integrity"] = {
-        "passed": len(samples) >= 2 and all(not item.get("sample_error") for item in samples),
+        "passed": len(samples) >= 2
+        and all(not item.get("sample_error") for item in samples),
         "observed": len(samples),
         "limit": "at_least_2_error_free_samples",
     }
@@ -167,7 +168,10 @@ def _growth_check(
     numeric = [value for value in values if isinstance(value, int)]
     growth = max((value - numeric[0] for value in numeric), default=None)
     checks[f"{field}_growth"] = {
-        "passed": len(numeric) == len(samples) and len(numeric) >= 2 and growth is not None and growth <= limit,
+        "passed": len(numeric) == len(samples)
+        and len(numeric) >= 2
+        and growth is not None
+        and growth <= limit,
         "observed": growth,
         "limit": limit,
     }
@@ -247,13 +251,22 @@ def _windows_process_measurements() -> dict[str, int | None]:
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
     psapi = ctypes.WinDLL("psapi", use_last_error=True)
     kernel32.GetCurrentProcess.restype = wintypes.HANDLE
-    kernel32.GetProcessHandleCount.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
+    kernel32.GetProcessHandleCount.argtypes = [
+        wintypes.HANDLE,
+        ctypes.POINTER(wintypes.DWORD),
+    ]
     kernel32.GetProcessHandleCount.restype = wintypes.BOOL
     kernel32.CreateToolhelp32Snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]
     kernel32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
-    kernel32.Process32FirstW.argtypes = [wintypes.HANDLE, ctypes.POINTER(ProcessEntry32W)]
+    kernel32.Process32FirstW.argtypes = [
+        wintypes.HANDLE,
+        ctypes.POINTER(ProcessEntry32W),
+    ]
     kernel32.Process32FirstW.restype = wintypes.BOOL
-    kernel32.Process32NextW.argtypes = [wintypes.HANDLE, ctypes.POINTER(ProcessEntry32W)]
+    kernel32.Process32NextW.argtypes = [
+        wintypes.HANDLE,
+        ctypes.POINTER(ProcessEntry32W),
+    ]
     kernel32.Process32NextW.restype = wintypes.BOOL
     kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
     kernel32.CloseHandle.restype = wintypes.BOOL
@@ -309,7 +322,9 @@ def _proc_process_measurements(proc_root: Path) -> dict[str, int | None]:
     # os.sysconf is POSIX-only; typeshed omits it when checking as Windows.
     page_size = getattr(os, "sysconf")("SC_PAGE_SIZE")
     rss_bytes = int(statm[1]) * int(page_size)
-    status_lines = (proc_root / "self" / "status").read_text(encoding="ascii").splitlines()
+    status_lines = (
+        (proc_root / "self" / "status").read_text(encoding="ascii").splitlines()
+    )
     thread_count = next(
         int(line.split(":", 1)[1].strip())
         for line in status_lines

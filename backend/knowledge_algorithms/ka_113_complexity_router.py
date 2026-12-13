@@ -11,15 +11,45 @@ logger = logging.getLogger(__name__)
 # Signal vocabularies for the weighted complexity heuristic. Kept module-level
 # so they are easy to extend; the per-signal weights live in ka_13... config.
 _AMBIGUITY_TERMS = (
-    "maybe", "might", "unclear", "ambiguous", "approximately", "possibly",
-    "versus", " vs ", "compare", "trade-off", "tradeoff", "pros and cons",
-    "or should", "either", "depends",
+    "maybe",
+    "might",
+    "unclear",
+    "ambiguous",
+    "approximately",
+    "possibly",
+    "versus",
+    " vs ",
+    "compare",
+    "trade-off",
+    "tradeoff",
+    "pros and cons",
+    "or should",
+    "either",
+    "depends",
 )
 _DOMAIN_TERMS = (
-    "regulation", "regulatory", "compliance", "statute", "clause", "hipaa",
-    "sox", "gdpr", "clinical", "patient", "diagnosis", "financial", "audit",
-    "sql", "api", "algorithm", "encryption", "kubernetes", "architecture",
-    "liability", "jurisdiction", "actuarial",
+    "regulation",
+    "regulatory",
+    "compliance",
+    "statute",
+    "clause",
+    "hipaa",
+    "sox",
+    "gdpr",
+    "clinical",
+    "patient",
+    "diagnosis",
+    "financial",
+    "audit",
+    "sql",
+    "api",
+    "algorithm",
+    "encryption",
+    "kubernetes",
+    "architecture",
+    "liability",
+    "jurisdiction",
+    "actuarial",
 )
 
 
@@ -27,10 +57,12 @@ class KA113Input(BaseModel):
     query: str = ""
     dependency_results: Dict[str, Dict[str, Any]] = Field(default_factory=dict)
 
+
 class KA113ComplexityRouter(KnowledgeAlgorithm):
     """
     KA-113: Query complexity analysis and pipeline routing engine.
     """
+
     input_schema = KA113Input
 
     def __init__(self, context: Dict[str, Any]):
@@ -40,7 +72,9 @@ class KA113ComplexityRouter(KnowledgeAlgorithm):
 
     def _load_config(self) -> Dict[str, Any]:
         try:
-            config_path = os.path.join(os.path.dirname(__file__), "config", "ka_113_config.json")
+            config_path = os.path.join(
+                os.path.dirname(__file__), "config", "ka_113_config.json"
+            )
             if os.path.exists(config_path):
                 with open(config_path, "r") as f:
                     return json.load(f)
@@ -58,21 +92,42 @@ class KA113ComplexityRouter(KnowledgeAlgorithm):
             else input_data.query
         )
         signals = self._complexity_signals(query)
-        self.log_execution_step("Analyzing Query Complexity", {"len": len(query), "signals": signals})
+        self.log_execution_step(
+            "Analyzing Query Complexity", {"len": len(query), "signals": signals}
+        )
 
         # Weighted blend of the three signals the config declares. Falls back to
         # the documented defaults; weights are normalized so the score stays 0–1.
-        weights = self.config.get("heuristic_weights", {
-            "query_length": 0.2, "semantic_ambiguity": 0.5, "domain_specificity": 0.3,
-        })
+        weights = self.config.get(
+            "heuristic_weights",
+            {
+                "query_length": 0.2,
+                "semantic_ambiguity": 0.5,
+                "domain_specificity": 0.3,
+            },
+        )
         total_weight = sum(float(w) for w in weights.values()) or 1.0
-        complexity_score = round(min(1.0, max(0.0, (
-            weights.get("query_length", 0.2) * signals["query_length"]
-            + weights.get("semantic_ambiguity", 0.5) * signals["semantic_ambiguity"]
-            + weights.get("domain_specificity", 0.3) * signals["domain_specificity"]
-        ) / total_weight)), 4)
+        complexity_score = round(
+            min(
+                1.0,
+                max(
+                    0.0,
+                    (
+                        weights.get("query_length", 0.2) * signals["query_length"]
+                        + weights.get("semantic_ambiguity", 0.5)
+                        * signals["semantic_ambiguity"]
+                        + weights.get("domain_specificity", 0.3)
+                        * signals["domain_specificity"]
+                    )
+                    / total_weight,
+                ),
+            ),
+            4,
+        )
 
-        thresholds = self.config.get("complexity_thresholds", {"low": 0.3, "medium": 0.7})
+        thresholds = self.config.get(
+            "complexity_thresholds", {"low": 0.3, "medium": 0.7}
+        )
         if complexity_score < thresholds.get("low", 0.3):
             tier = "low"
         elif complexity_score < thresholds.get("medium", 0.7):
@@ -122,6 +177,7 @@ class KA113ComplexityRouter(KnowledgeAlgorithm):
             "semantic_ambiguity": round(ambiguity_sig, 4),
             "domain_specificity": round(domain_sig, 4),
         }
+
 
 def run(context: Dict[str, Any]) -> Dict[str, Any]:
     try:

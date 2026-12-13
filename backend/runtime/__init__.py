@@ -2,7 +2,12 @@
 
 from .application import ApplicationRuntime, get_application_runtime
 from .models import LifecycleResult, RuntimePhase, ServiceState, ServiceStatus
-from .ownership import InstallationIdentity, RuntimeLock, RuntimeOwnership, RuntimeOwnershipError
+from .ownership import (
+    InstallationIdentity,
+    RuntimeLock,
+    RuntimeOwnership,
+    RuntimeOwnershipError,
+)
 from .podman_data_plane import (
     APP_SERVICE_KEYS,
     PodmanDataPlaneError,

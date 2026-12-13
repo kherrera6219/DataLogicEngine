@@ -22,12 +22,16 @@ class RequestMetrics:
             self.total_requests += 1
             self.inflight_requests += 1
 
-    def record_request(self, method: str, route: str, status_code: int, duration_ms: float) -> None:
+    def record_request(
+        self, method: str, route: str, status_code: int, duration_ms: float
+    ) -> None:
         status_family = f"{status_code // 100}xx"
         with self._condition:
             self.inflight_requests = max(0, self.inflight_requests - 1)
             status_key = (method.upper(), route, status_family)
-            self.route_status_totals[status_key] = self.route_status_totals.get(status_key, 0) + 1
+            self.route_status_totals[status_key] = (
+                self.route_status_totals.get(status_key, 0) + 1
+            )
             latency_key = (method.upper(), route)
             latency = self.route_latency_ms.setdefault(
                 latency_key,
@@ -57,7 +61,6 @@ class RequestMetrics:
                 "inflight": self.inflight_requests,
                 "route_status_totals": dict(self.route_status_totals),
                 "route_latency_ms": {
-                    key: value.copy()
-                    for key, value in self.route_latency_ms.items()
+                    key: value.copy() for key, value in self.route_latency_ms.items()
                 },
             }

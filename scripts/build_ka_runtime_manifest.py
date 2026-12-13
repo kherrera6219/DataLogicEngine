@@ -1503,9 +1503,7 @@ def _implementation_purpose(row: dict[str, Any]) -> str | None:
         )
         if id_prefix:
             candidate = id_prefix.group(1).strip()
-            candidate_key = re.sub(
-                r"[^a-z0-9]+", " ", candidate.lower()
-            ).strip()
+            candidate_key = re.sub(r"[^a-z0-9]+", " ", candidate.lower()).strip()
             if candidate_key != name_key:
                 return candidate
             continue
@@ -1583,9 +1581,7 @@ def build_manifest() -> dict[str, Any]:
             else row["effect_class"]
         )
         metadata = _contract_metadata(row, integration, effect_class)
-        purpose_key = re.sub(
-            r"[^a-z0-9]+", " ", metadata["purpose"].lower()
-        ).strip()
+        purpose_key = re.sub(r"[^a-z0-9]+", " ", metadata["purpose"].lower()).strip()
         prior_purpose_owner = purpose_owners.get(purpose_key)
         if prior_purpose_owner and prior_purpose_owner != row["canonical_id"]:
             metadata["purpose"] = (

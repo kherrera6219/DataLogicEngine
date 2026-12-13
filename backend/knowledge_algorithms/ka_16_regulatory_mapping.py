@@ -59,7 +59,9 @@ class KA016RegulatoryMapping(KnowledgeAlgorithm):
         return frameworks if isinstance(frameworks, dict) else {}
 
     def _run_logic(self, input_data: KA016Input) -> dict[str, Any]:
-        requested = sorted({item.strip() for item in input_data.frameworks if item.strip()})
+        requested = sorted(
+            {item.strip() for item in input_data.frameworks if item.strip()}
+        )
         mappings = []
         for framework_id in requested:
             catalog_key = next(
@@ -94,9 +96,11 @@ class KA016RegulatoryMapping(KnowledgeAlgorithm):
             bool(jurisdiction.get("matches"))
             and provenance.get("status") == "provenance_measured"
         )
-        complete = bool(mappings) and all(
-            row["status"] == "mapped" for row in mappings
-        ) and dependency_context_ready
+        complete = (
+            bool(mappings)
+            and all(row["status"] == "mapped" for row in mappings)
+            and dependency_context_ready
+        )
         return {
             "success": True,
             "status": (

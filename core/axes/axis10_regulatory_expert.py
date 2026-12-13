@@ -36,14 +36,26 @@ class RegulatoryExpertAxis:
             "skills",
             "training",
             "career_path",
-            "related_jobs"
+            "related_jobs",
         ]
 
         # Regulatory frameworks
         self.frameworks = [
-            "SOC2", "HIPAA", "GDPR", "PCI-DSS", "ISO27001",
-            "NIST", "FISMA", "FedRAMP", "CCPA", "SOX",
-            "GLBA", "FERPA", "COPPA", "ITAR", "EAR"
+            "SOC2",
+            "HIPAA",
+            "GDPR",
+            "PCI-DSS",
+            "ISO27001",
+            "NIST",
+            "FISMA",
+            "FedRAMP",
+            "CCPA",
+            "SOX",
+            "GLBA",
+            "FERPA",
+            "COPPA",
+            "ITAR",
+            "EAR",
         ]
 
     def navigate(self, **kwargs) -> Dict[str, Any]:
@@ -61,18 +73,18 @@ class RegulatoryExpertAxis:
         Returns:
         - Dict containing the navigation results
         """
-        framework = kwargs.get('framework', 'SOC2')
-        jurisdiction = kwargs.get('jurisdiction', 'United States')
-        query = kwargs.get('query')
-        expertise_level = kwargs.get('expertise_level', 'expert')
-        include_requirements = kwargs.get('include_requirements', True)
-        include_risks = kwargs.get('include_risks', True)
+        framework = kwargs.get("framework", "SOC2")
+        jurisdiction = kwargs.get("jurisdiction", "United States")
+        query = kwargs.get("query")
+        expertise_level = kwargs.get("expertise_level", "expert")
+        include_requirements = kwargs.get("include_requirements", True)
+        include_risks = kwargs.get("include_risks", True)
 
         # Build regulatory expert profile
         expert_profile = self._build_expert_profile(
             framework=framework,
             jurisdiction=jurisdiction,
-            expertise_level=expertise_level
+            expertise_level=expertise_level,
         )
 
         # Process query if provided
@@ -82,7 +94,7 @@ class RegulatoryExpertAxis:
                 query=query,
                 expert_profile=expert_profile,
                 include_requirements=include_requirements,
-                include_risks=include_risks
+                include_risks=include_risks,
             )
 
         result_data = {
@@ -90,7 +102,7 @@ class RegulatoryExpertAxis:
             "name": self.axis_name,
             "persona_type": "regulatory_expert",
             "expert_profile": expert_profile,
-            "timestamp": datetime.now(UTC).isoformat()
+            "timestamp": datetime.now(UTC).isoformat(),
         }
 
         if response:
@@ -99,17 +111,14 @@ class RegulatoryExpertAxis:
         return result_data
 
     def _build_expert_profile(
-        self,
-        framework: str,
-        jurisdiction: str,
-        expertise_level: str
+        self, framework: str, jurisdiction: str, expertise_level: str
     ) -> Dict[str, Any]:
         """Build a regulatory expert profile."""
         experience_map = {
             "junior": (2, 4),
             "mid": (4, 8),
             "senior": (8, 15),
-            "expert": (15, 30)
+            "expert": (15, 30),
         }
 
         years_range = experience_map.get(expertise_level, (10, 20))
@@ -119,7 +128,7 @@ class RegulatoryExpertAxis:
             "jurisdiction": jurisdiction,
             "expertise_level": expertise_level,
             "years_experience_range": years_range,
-            "components": {}
+            "components": {},
         }
 
         # Build components
@@ -131,22 +140,20 @@ class RegulatoryExpertAxis:
         return profile
 
     def _build_component(
-        self,
-        component: str,
-        framework: str,
-        jurisdiction: str,
-        expertise_level: str
+        self, component: str, framework: str, jurisdiction: str, expertise_level: str
     ) -> Dict[str, Any]:
         """Build a specific component of the expert profile."""
         component_data: dict[str, Any] = {
             "type": component,
             "framework": framework,
             "jurisdiction": jurisdiction,
-            "expertise_level": expertise_level
+            "expertise_level": expertise_level,
         }
 
         if component == "job_role":
-            component_data["value"] = f"{expertise_level.capitalize()} {framework} Regulatory Compliance Officer"
+            component_data["value"] = (
+                f"{expertise_level.capitalize()} {framework} Regulatory Compliance Officer"
+            )
 
         elif component == "education":
             if expertise_level in ["expert", "senior"]:
@@ -159,7 +166,7 @@ class RegulatoryExpertAxis:
             component_data["certifications"] = [
                 f"Certified {framework} Professional",
                 "Certified Compliance Officer",
-                "Certified Information Systems Auditor (CISA)"
+                "Certified Information Systems Auditor (CISA)",
             ]
 
         elif component == "skills":
@@ -168,14 +175,16 @@ class RegulatoryExpertAxis:
                 "compliance assessment",
                 "regulatory interpretation",
                 "audit management",
-                "risk assessment"
+                "risk assessment",
             ]
 
         elif component == "training":
             component_data["value"] = f"Specialized {framework} training"
 
         elif component == "career_path":
-            component_data["value"] = f"{expertise_level.capitalize()} regulatory compliance professional"
+            component_data["value"] = (
+                f"{expertise_level.capitalize()} regulatory compliance professional"
+            )
 
         elif component == "related_jobs":
             component_data["value"] = "Compliance and audit roles"
@@ -187,7 +196,7 @@ class RegulatoryExpertAxis:
         query: str,
         expert_profile: Dict[str, Any],
         include_requirements: bool,
-        include_risks: bool
+        include_risks: bool,
     ) -> Dict[str, Any]:
         """Query the regulatory expert persona."""
         response = {
@@ -197,23 +206,23 @@ class RegulatoryExpertAxis:
             "jurisdiction": expert_profile["jurisdiction"],
             "confidence": 0.0,
             "answer": "",
-            "compliance_guidance": {}
+            "compliance_guidance": {},
         }
 
         # Use persona engine if available
         if self.persona_engine:
             try:
                 persona_response = self.persona_engine.query_persona(
-                    persona_type="regulatory",
-                    query=query,
-                    context=expert_profile
+                    persona_type="regulatory", query=query, context=expert_profile
                 )
                 response.update(persona_response)
             except Exception as e:
                 logger.error(f"Error querying regulatory expert persona: {e}")
                 response["error"] = str(e)
         else:
-            response["answer"] = f"As a {expert_profile['expertise_level']} regulatory expert specializing in {expert_profile['framework']}, I assess this from a compliance perspective."
+            response["answer"] = (
+                f"As a {expert_profile['expertise_level']} regulatory expert specializing in {expert_profile['framework']}, I assess this from a compliance perspective."
+            )
             response["confidence"] = 0.85
 
         if include_requirements:
@@ -223,13 +232,13 @@ class RegulatoryExpertAxis:
                     "Access control",
                     "Data protection",
                     "Audit logging",
-                    "Incident response"
+                    "Incident response",
                 ],
                 "documentation_needed": [
                     "Policy documentation",
                     "Procedure documentation",
-                    "Evidence collection"
-                ]
+                    "Evidence collection",
+                ],
             }
 
         if include_risks:
@@ -237,14 +246,14 @@ class RegulatoryExpertAxis:
                 "compliance_risks": [
                     "Non-compliance penalties",
                     "Audit findings",
-                    "Regulatory changes"
+                    "Regulatory changes",
                 ],
                 "mitigation_strategies": [
                     "Regular compliance assessments",
                     "Staff training",
                     "Process documentation",
-                    "Continuous monitoring"
-                ]
+                    "Continuous monitoring",
+                ],
             }
 
         return response
@@ -254,7 +263,7 @@ class RegulatoryExpertAxis:
         framework: str,
         jurisdiction: str = "United States",
         expertise_level: str = "expert",
-        **kwargs
+        **kwargs,
     ) -> Dict[str, Any]:
         """Create a new regulatory expert persona."""
         persona_id = str(uuid.uuid4())
@@ -269,10 +278,10 @@ class RegulatoryExpertAxis:
             "profile": self._build_expert_profile(
                 framework=framework,
                 jurisdiction=jurisdiction,
-                expertise_level=expertise_level
+                expertise_level=expertise_level,
             ),
             "created_at": datetime.now(UTC).isoformat(),
-            "metadata": kwargs
+            "metadata": kwargs,
         }
 
         return persona
@@ -285,5 +294,5 @@ class RegulatoryExpertAxis:
             "description": self.description,
             "persona_type": "regulatory_expert",
             "components": self.components,
-            "supported_frameworks": self.frameworks
+            "supported_frameworks": self.frameworks,
         }

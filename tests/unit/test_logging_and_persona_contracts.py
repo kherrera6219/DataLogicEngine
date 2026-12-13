@@ -19,13 +19,21 @@ def test_structured_formatter_redacts_context_extras_and_exceptions():
     except ValueError:
         exc_info = sys.exc_info()
     record = logging.LogRecord(
-        "component", logging.ERROR, __file__, 10, "User email test@example.com", (), exc_info,
+        "component",
+        logging.ERROR,
+        __file__,
+        10,
+        "User email test@example.com",
+        (),
+        exc_info,
     )
     record.event = "contract_test"
     record.api_key = "secret-key"
     record.payload = {"email": "person@example.com"}
     record.duration_ms = 12
-    with app.test_request_context("/users/test@example.com", headers={"User-Agent": "agent"}):
+    with app.test_request_context(
+        "/users/test@example.com", headers={"User-Agent": "agent"}
+    ):
         g.correlation_id = "corr-1"
         parsed = json.loads(formatter.format(record))
     assert parsed["correlation_id"] == "corr-1"
@@ -107,8 +115,12 @@ def test_configure_structured_logging_replaces_managed_handlers(monkeypatch, tmp
     security.addHandler(stale_security)
     audit.addHandler(stale_audit)
     module.configure_structured_logging(app)
-    assert any(getattr(handler, "_dle_managed_handler", False) for handler in security.handlers)
-    assert any(getattr(handler, "_dle_managed_handler", False) for handler in audit.handlers)
+    assert any(
+        getattr(handler, "_dle_managed_handler", False) for handler in security.handlers
+    )
+    assert any(
+        getattr(handler, "_dle_managed_handler", False) for handler in audit.handlers
+    )
     for logger in (security, audit):
         for handler in list(logger.handlers):
             if getattr(handler, "_dle_managed_handler", False):
@@ -121,12 +133,24 @@ def test_persona_enhancement_synthesis_metadata_and_specialists(monkeypatch):
 
     enhancer = PersonaEnhancer()
     enhancer.integration_function = SimpleNamespace(
-        integrate_text=lambda outputs, context: ("Integrated response", {**context, "count": len(outputs)})
+        integrate_text=lambda outputs, context: (
+            "Integrated response",
+            {**context, "count": len(outputs)},
+        )
     )
-    monkeypatch.setattr(enhancer, "_get_persona_response", lambda name, config, query, context: {
-        "persona": name, "role": config["role"], "response": f"{name}: {query}", "confidence": 0.8,
-    })
-    result = enhancer.enhance_query("Question", {"context": True}, ["knowledge_expert", "unknown"])
+    monkeypatch.setattr(
+        enhancer,
+        "_get_persona_response",
+        lambda name, config, query, context: {
+            "persona": name,
+            "role": config["role"],
+            "response": f"{name}: {query}",
+            "confidence": 0.8,
+        },
+    )
+    result = enhancer.enhance_query(
+        "Question", {"context": True}, ["knowledge_expert", "unknown"]
+    )
     assert result["synthesized_response"]["content"] == "Integrated response"
     assert list(result["persona_responses"]) == ["knowledge_expert"]
     assert enhancer.get_persona_info("knowledge_expert")["axis_alignment"] == 8
@@ -149,7 +173,9 @@ def test_persona_quad_and_ka_response_paths(monkeypatch):
             return {"response": "Quad answer", "confidence": 0.9}
 
     enhancer = module.PersonaEnhancer(Quad())
-    quad = asyncio.run(enhancer._get_persona_response("knowledge_expert", config, "Q", {}))
+    quad = asyncio.run(
+        enhancer._get_persona_response("knowledge_expert", config, "Q", {})
+    )
     assert quad["source"] == "quad_persona_engine"
 
     class BrokenQuad:
@@ -162,20 +188,39 @@ def test_persona_quad_and_ka_response_paths(monkeypatch):
     )
     monkeypatch.setattr(module, "get_controller", lambda: object())
     monkeypatch.setattr(module, "execute_required_ka", lambda *_args, **_kwargs: result)
-    monkeypatch.setattr(module, "require_output_field", lambda *_args: [
-        {"persona_type": "knowledge", "response": "KA answer", "confidence": 0.7, "measurement_status": "measured"},
-    ])
+    monkeypatch.setattr(
+        module,
+        "require_output_field",
+        lambda *_args: [
+            {
+                "persona_type": "knowledge",
+                "response": "KA answer",
+                "confidence": 0.7,
+                "measurement_status": "measured",
+            },
+        ],
+    )
     enhancer = module.PersonaEnhancer(BrokenQuad())
-    ka = asyncio.run(enhancer._get_persona_response("knowledge_expert", config, "Q", {}))
+    ka = asyncio.run(
+        enhancer._get_persona_response("knowledge_expert", config, "Q", {})
+    )
     assert ka["source"] == "KA-012" and ka["trace_id"] == "trace-1"
 
     monkeypatch.setattr(module, "require_output_field", lambda *_args: [])
-    failed = asyncio.run(enhancer._get_persona_response("knowledge_expert", config, "Q", {}))
+    failed = asyncio.run(
+        enhancer._get_persona_response("knowledge_expert", config, "Q", {})
+    )
     assert failed["source"] == "ka_failure"
-    monkeypatch.setattr(module, "require_output_field", lambda *_args: [
-        {"persona_type": "knowledge", "response": "", "confidence": "unknown"},
-    ])
-    failed = asyncio.run(enhancer._get_persona_response("knowledge_expert", config, "Q", {}))
+    monkeypatch.setattr(
+        module,
+        "require_output_field",
+        lambda *_args: [
+            {"persona_type": "knowledge", "response": "", "confidence": "unknown"},
+        ],
+    )
+    failed = asyncio.run(
+        enhancer._get_persona_response("knowledge_expert", config, "Q", {})
+    )
     assert failed["measurement_status"] == "failed"
 
 
@@ -190,12 +235,21 @@ def test_persona_async_resolution_and_synthesis_fallback():
 
     enhancer = PersonaEnhancer()
     enhancer.integration_function = SimpleNamespace(
-        integrate_text=lambda *_args: (_ for _ in ()).throw(RuntimeError("integration failed"))
+        integrate_text=lambda *_args: (_ for _ in ()).throw(
+            RuntimeError("integration failed")
+        )
     )
-    synthesized = enhancer._synthesize_responses({
-        "knowledge_expert": {"role": "Knowledge", "response": "One", "confidence": 2.0},
-        "sector_expert": {"role": "Sector", "response": "Two", "confidence": 0.5},
-    }, {"knowledge_expert": 1.0, "sector_expert": 0.5})
+    synthesized = enhancer._synthesize_responses(
+        {
+            "knowledge_expert": {
+                "role": "Knowledge",
+                "response": "One",
+                "confidence": 2.0,
+            },
+            "sector_expert": {"role": "Sector", "response": "Two", "confidence": 0.5},
+        },
+        {"knowledge_expert": 1.0, "sector_expert": 0.5},
+    )
     assert "**Knowledge**" in synthesized["content"]
     assert synthesized["confidence"] == 1.0
 
@@ -209,9 +263,13 @@ def test_persona_pod_parallel_execution_and_synthesis(monkeypatch):
                 raise RuntimeError("specialist failed")
             return {"role": name, "response": "answer", "confidence": 0.8}
 
-    pod = PersonaPod("sector", [
-        {"role": "Working Specialist"}, {"role": "Broken Specialist"},
-    ])
+    pod = PersonaPod(
+        "sector",
+        [
+            {"role": "Working Specialist"},
+            {"role": "Broken Specialist"},
+        ],
+    )
     asyncio.run(pod.execute("Q", {}, SimpleNamespace(persona_enhancer=Enhancer())))
     assert len(pod.results) == 1
     synthesis = pod.synthesize()

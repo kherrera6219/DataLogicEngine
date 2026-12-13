@@ -17,8 +17,13 @@ def test_artifact_inventory_marks_only_canonical_installer(tmp_path):
 
     inventory = _artifact_inventory(tmp_path, canonical.name)
 
-    assert [row["canonical_version"] for row in inventory["installers"]] == [True, False]
-    assert inventory["installers"][0]["sha256"] == hashlib.sha256(b"canonical").hexdigest()
+    assert [row["canonical_version"] for row in inventory["installers"]] == [
+        True,
+        False,
+    ]
+    assert (
+        inventory["installers"][0]["sha256"] == hashlib.sha256(b"canonical").hexdigest()
+    )
 
 
 def test_python_lock_versions_extracts_exact_components(tmp_path):
@@ -32,8 +37,6 @@ def test_python_lock_versions_extracts_exact_components(tmp_path):
 
     assert versions["pyinstaller"] == "6.18.0"
     assert versions["redis"] == "7.3.0"
-
-
 
 
 def test_release_runtime_matching_is_exact_to_required_line():
@@ -53,6 +56,6 @@ def test_release_runtime_matching_enforces_minimum_patch_in_required_line():
 
 def test_json_accepts_windows_powershell_utf8_bom(tmp_path):
     report = tmp_path / "report.json"
-    report.write_bytes(b"\xef\xbb\xbf{\"status\": \"pass\"}")
+    report.write_bytes(b'\xef\xbb\xbf{"status": "pass"}')
 
     assert _json(report)["status"] == "pass"

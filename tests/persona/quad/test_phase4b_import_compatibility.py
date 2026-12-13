@@ -108,15 +108,26 @@ def test_phase4b_public_exports_point_to_new_locations():
     from core.persona.quad.persona_scaling import PersonaSufficiencyTool
     from core.persona.quad.pod_orchestrator import PersonaBuilder, PodOrchestrator
 
-    assert DynamicWeightFunctions.__module__ == "core.persona.quad.mathematical_framework.weights"
-    assert StructuredMemoryGraph.__module__ == "core.persona.quad.mathematical_framework.memory_graph"
+    assert (
+        DynamicWeightFunctions.__module__
+        == "core.persona.quad.mathematical_framework.weights"
+    )
+    assert (
+        StructuredMemoryGraph.__module__
+        == "core.persona.quad.mathematical_framework.memory_graph"
+    )
     assert (
         QuadPersonaMathematicalSystem.__module__
         == "core.persona.quad.mathematical_framework.integration"
     )
-    assert PersonaSufficiencyTool.__module__ == "core.persona.quad.persona_scaling.sufficiency"
+    assert (
+        PersonaSufficiencyTool.__module__
+        == "core.persona.quad.persona_scaling.sufficiency"
+    )
     assert PersonaBuilder.__module__ == "core.persona.quad.pod_orchestrator.builder"
-    assert PodOrchestrator.__module__ == "core.persona.quad.pod_orchestrator.orchestrator"
+    assert (
+        PodOrchestrator.__module__ == "core.persona.quad.pod_orchestrator.orchestrator"
+    )
 
 
 def test_phase4b_sufficiency_to_orchestrator_wiring():
@@ -131,10 +142,18 @@ def test_phase4b_sufficiency_to_orchestrator_wiring():
             "updates, mission computer integration, secure datalink changes, and "
             "airworthiness certification concerns."
         ),
-        context={"query_id": "phase4b-smoke", "domain": "defense", "sector": "aerospace"},
+        context={
+            "query_id": "phase4b-smoke",
+            "domain": "defense",
+            "sector": "aerospace",
+        },
         axis_vector={1: "PL16", 2: "336411", 8: True, 9: True, 10: True, 11: True},
         persona_results={
-            "knowledge": {"response": "technical", "confidence": 0.65, "has_gaps": True},
+            "knowledge": {
+                "response": "technical",
+                "confidence": 0.65,
+                "has_gaps": True,
+            },
             "sector": {"response": "sector", "confidence": 0.70, "has_gaps": True},
             "regulatory": {"response": "regulatory", "confidence": 0.85},
             "compliance": {"response": "compliance", "confidence": 0.80},
@@ -146,7 +165,11 @@ def test_phase4b_sufficiency_to_orchestrator_wiring():
     orchestrator = create_pod_orchestrator({"max_workers": 1})
     state = orchestrator.orchestrate(
         query="Plan an F-22 modernization with radar, EW, datalink, and airworthiness work.",
-        context={"query_id": "phase4b-smoke", "domain": "defense", "sector": "aerospace"},
+        context={
+            "query_id": "phase4b-smoke",
+            "domain": "defense",
+            "sector": "aerospace",
+        },
         scaling_decision=decision,
         base_persona_results=None,
     )

@@ -12,7 +12,9 @@ from models import CrossStoreMaterializationState, CrossStoreOutboxEvent
 from backend.dsqp import DSQPOrchestrator
 from backend.storage.artifact_materialization import persist_object_artifact
 from backend.storage.outbox import CrossStoreOutbox
-from backend.storage.materialization_dispatcher import CrossStoreMaterializationDispatcher
+from backend.storage.materialization_dispatcher import (
+    CrossStoreMaterializationDispatcher,
+)
 
 
 def _app() -> Flask:
@@ -249,7 +251,9 @@ def test_knowledge_index_unacknowledged_write_is_retryable(monkeypatch):
         assert db.session.get(CrossStoreOutboxEvent, event.id).status == "succeeded"
 
 
-def test_required_frost_snapshot_is_queued_without_direct_cross_store_write(monkeypatch):
+def test_required_frost_snapshot_is_queued_without_direct_cross_store_write(
+    monkeypatch,
+):
     app = _app()
     app.config["DLE_DATA_PLANE_DRIVER"] = "podman"
     with app.app_context():
@@ -342,7 +346,9 @@ def test_parallel_dsqp_construction_queues_four_deliverables_without_session_rac
 
         assert result["failures"] == {}
         assert set(result["profiles"]) == {"8", "9", "10", "11"}
-        events = CrossStoreOutboxEvent.query.order_by(CrossStoreOutboxEvent.entity_id).all()
+        events = CrossStoreOutboxEvent.query.order_by(
+            CrossStoreOutboxEvent.entity_id
+        ).all()
         assert len(events) == 4
         assert {event.entity_type for event in events} == {"dsqp_deliverable"}
         assert {event.status for event in events} == {"pending"}
@@ -375,7 +381,9 @@ def test_simulation_artifact_hash_mismatch_cannot_complete_session(monkeypatch):
         from models import SimulationArtifact, SimulationSession, User
 
         monkeypatch.setattr(storage_package, "get_object_store", _ObjectStore)
-        user = User(username="simulation-hash", _email="simulation-hash@local", active=True)
+        user = User(
+            username="simulation-hash", _email="simulation-hash@local", active=True
+        )
         db.session.add(user)
         db.session.flush()
         simulation = SimulationSession(

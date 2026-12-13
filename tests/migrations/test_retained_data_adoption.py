@@ -6,7 +6,16 @@ import json
 import sqlite3
 
 import pytest
-from sqlalchemy import Column, Integer, JSON, MetaData, String, Table, create_engine, select
+from sqlalchemy import (
+    Column,
+    Integer,
+    JSON,
+    MetaData,
+    String,
+    Table,
+    create_engine,
+    select,
+)
 
 from backend.runtime.data_plane_delivery import DataPlaneCredentialVault
 from backend.runtime.ownership import RuntimeOwnership
@@ -24,7 +33,9 @@ from app import _runtime_encryption_key_root
 
 def _legacy_sqlite(path):
     connection = sqlite3.connect(path)
-    connection.execute("CREATE TABLE users (id INTEGER PRIMARY KEY, username TEXT NOT NULL)")
+    connection.execute(
+        "CREATE TABLE users (id INTEGER PRIMARY KEY, username TEXT NOT NULL)"
+    )
     connection.execute("INSERT INTO users (id, username) VALUES (1, 'owner')")
     connection.commit()
     connection.close()
@@ -70,8 +81,17 @@ def test_discovery_classifies_retained_sqlite_before_identity_mutation(tmp_path)
 def test_verified_recovery_copy_keeps_adoption_receipt_valid_after_wal_drift(tmp_path):
     source = tmp_path / "ukg_database.db"
     _legacy_sqlite(source)
-    source_sha = __import__("hashlib").sha256(source.name.encode() + source.read_bytes()).hexdigest()
-    backup = tmp_path / "recovery" / "retained-data" / f"ukg-database-{source_sha[:16]}.sqlite3"
+    source_sha = (
+        __import__("hashlib")
+        .sha256(source.name.encode() + source.read_bytes())
+        .hexdigest()
+    )
+    backup = (
+        tmp_path
+        / "recovery"
+        / "retained-data"
+        / f"ukg-database-{source_sha[:16]}.sqlite3"
+    )
     backup.parent.mkdir(parents=True)
     backup.write_bytes(source.read_bytes())
     backup_sha = __import__("hashlib").sha256(backup.read_bytes()).hexdigest()
@@ -109,7 +129,10 @@ def test_runtime_identity_is_prepared_in_memory_and_persisted_only_after_lock(tm
     ownership.acquire()
     try:
         assert ownership.identity_path.is_file()
-        assert json.loads(ownership.identity_path.read_text(encoding="utf-8"))["version"] == "0.1.1"
+        assert (
+            json.loads(ownership.identity_path.read_text(encoding="utf-8"))["version"]
+            == "0.1.1"
+        )
     finally:
         ownership.release()
 
@@ -168,7 +191,10 @@ def test_sqlite_adoption_requires_backup_and_preserves_source(monkeypatch, tmp_p
     assert imported == {"users": 1}
     assert repeated == imported
     with target.connect() as connection:
-        assert connection.execute(select(users.c.id, users.c.username)).one() == (1, "owner")
+        assert connection.execute(select(users.c.id, users.c.username)).one() == (
+            1,
+            "owner",
+        )
     assert source.read_bytes() == source_before
 
 

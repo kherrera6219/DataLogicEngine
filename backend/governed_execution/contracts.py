@@ -379,7 +379,7 @@ class ValidatorRecord:
 
 
 @dataclass(slots=True)
-class ConfidenceMeasurement:
+class GovernanceScoreMeasurement:
     formula_version: str
     value: float | None
     status: str
@@ -630,7 +630,7 @@ class GovernedContext:
     claims: list[ClaimRecord] = field(default_factory=list)
     citations: list[CitationRecord] = field(default_factory=list)
     validators: list[ValidatorRecord] = field(default_factory=list)
-    confidence_measurement: ConfidenceMeasurement | None = None
+    confidence_measurement: GovernanceScoreMeasurement | None = None
     convergence_decisions: list[ConvergenceDecision] = field(default_factory=list)
     refinement_cycles: int = 0
     policy_decisions: list[GovernedPolicyDecision] = field(default_factory=list)
@@ -666,9 +666,7 @@ class GovernedContext:
             request_id=self.request.request_id,
             trace_id=self.trace_id,
         )
-        self.refinement_disposition = RefinementDisposition.for_mode(
-            self.request.mode
-        )
+        self.refinement_disposition = RefinementDisposition.for_mode(self.request.mode)
 
     def add_stage(
         self, name: str, stage_type: str, inputs: dict[str, Any] | None = None
@@ -698,7 +696,7 @@ class GovernedResult:
     claims: list[ClaimRecord] = field(default_factory=list)
     citations: list[CitationRecord] = field(default_factory=list)
     validators: list[ValidatorRecord] = field(default_factory=list)
-    confidence_measurement: ConfidenceMeasurement | None = None
+    confidence_measurement: GovernanceScoreMeasurement | None = None
     convergence: ConvergenceDecision | None = None
     warnings: list[str] = field(default_factory=list)
     failure: GovernedFailure | None = None

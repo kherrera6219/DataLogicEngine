@@ -92,14 +92,10 @@ def summarize_evidence(records: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 def evidence_record_fingerprint(record: Mapping[str, Any]) -> str:
-    payload = {
-        key: value
-        for key, value in record.items()
-        if key != "evidence_sha256"
-    }
-    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str).encode(
-        "utf-8"
-    )
+    payload = {key: value for key, value in record.items() if key != "evidence_sha256"}
+    encoded = json.dumps(
+        payload, sort_keys=True, separators=(",", ":"), default=str
+    ).encode("utf-8")
     return hashlib.sha256(encoded).hexdigest()
 
 

@@ -214,12 +214,8 @@ class ProviderModelLifecycleService:
             "model_name": model_name,
             "epochs_requested": int(epochs),
             "hyperparameters": selected_hyperparameters,
-            "feature_plan_sha256": proposal["request"][
-                "feature_plan_sha256"
-            ],
-            "tuning_plan_sha256": proposal["request"][
-                "tuning_plan_sha256"
-            ],
+            "feature_plan_sha256": proposal["request"]["feature_plan_sha256"],
+            "tuning_plan_sha256": proposal["request"]["tuning_plan_sha256"],
             "training_proposal_id": proposal["proposal_id"],
             "training_execution_available": False,
             "training_started": False,
@@ -344,16 +340,13 @@ class ProviderModelLifecycleService:
             "artifact": artifact.evidence(),
             "target_environment": target_environment,
             "proposed_version": outputs["KA-087"]["proposed_version"],
-            "dependency_plans": deployment["request"][
-                "dependency_plan_sha256"
-            ],
+            "dependency_plans": deployment["request"]["dependency_plan_sha256"],
             "health": deployment["request"]["health"],
             "principal_sha256": self._sha256_text(principal_id),
         }
         request_sha256 = self.coordinator.sha256_payload(request_payload)
         preparation_id = (
-            "model-release-preparation-"
-            + self._sha256_text(idempotency_key)[:24]
+            "model-release-preparation-" + self._sha256_text(idempotency_key)[:24]
         )
         target = self.release_root / f"{preparation_id}.json"
         existing = self._read_existing_release(
@@ -372,9 +365,7 @@ class ProviderModelLifecycleService:
             "proposed_version": outputs["KA-087"]["proposed_version"],
             "target_environment": target_environment,
             "deployment_proposal_id": deployment["proposal_id"],
-            "dependency_plan_sha256": deployment["request"][
-                "dependency_plan_sha256"
-            ],
+            "dependency_plan_sha256": deployment["request"]["dependency_plan_sha256"],
             "version_proposal": {
                 "plan_sha256": outputs["KA-087"]["plan_sha256"],
                 "proposed_version": outputs["KA-087"]["proposed_version"],
@@ -644,9 +635,7 @@ class ProviderModelLifecycleService:
                             len(messages) if isinstance(messages, list) else 0
                         ),
                         "completion_count": (
-                            len(completions)
-                            if isinstance(completions, list)
-                            else 0
+                            len(completions) if isinstance(completions, list) else 0
                         ),
                         "dataset_format": path.suffix.lower(),
                     }
@@ -714,9 +703,7 @@ class ProviderModelLifecycleService:
         export_type: str,
     ) -> None:
         if export_type == "sft":
-            valid = isinstance(row.get("messages"), list) and bool(
-                row["messages"]
-            )
+            valid = isinstance(row.get("messages"), list) and bool(row["messages"])
         elif export_type == "dpo":
             valid = all(
                 isinstance(row.get(name), list) and bool(row[name])
@@ -761,8 +748,7 @@ class ProviderModelLifecycleService:
             proposal.get("status") != "PROPOSED"
             or proposal.get("training_started") is not False
             or proposal.get("model_artifact_created") is not False
-            or proposal.get("request", {}).get("dataset_sha256")
-            != artifact.sha256
+            or proposal.get("request", {}).get("dataset_sha256") != artifact.sha256
             or feature.get("persistence_applied") is not False
             or tuning.get("tuning_applied") is not False
             or tuning.get("provider_calls_applied") != 0
@@ -786,14 +772,12 @@ class ProviderModelLifecycleService:
             )
         deployment = outputs["KA-083"]
         if (
-            deployment.get("schema_version")
-            != "dle.model-deployment-proposal.v1"
+            deployment.get("schema_version") != "dle.model-deployment-proposal.v1"
             or deployment.get("deployment_applied") is not False
             or deployment.get("traffic_routing_applied") is not False
             or deployment.get("provider_calls_applied") != 0
             or deployment.get("artifact_created") is not False
-            or deployment.get("request", {}).get("artifact_sha256")
-            != artifact.sha256
+            or deployment.get("request", {}).get("artifact_sha256") != artifact.sha256
             or outputs["KA-087"].get("registry_write_applied") is not False
             or outputs["KA-088"].get("routing_applied") is not False
             or outputs["KA-089"].get("pruning_applied") is not False
@@ -870,13 +854,11 @@ class ProviderModelLifecycleService:
         base_payload = dict(payload)
         base_payload.pop("authoritative_effect_receipt", None)
         valid = bool(
-            payload.get("schema_version")
-            == "dle.provider-model-training-admission.v1"
+            payload.get("schema_version") == "dle.provider-model-training-admission.v1"
             and payload.get("status") == "ADMISSION_RECORDED"
             and job_id == target.stem
             and isinstance(receipt, dict)
-            and receipt.get("schema_version")
-            == "dle.authoritative-effect-receipt.v1"
+            and receipt.get("schema_version") == "dle.authoritative-effect-receipt.v1"
             and receipt.get("status") == "applied"
             and receipt.get("service") == self.__class__.__name__
             and receipt.get("operation") == "record_model_training_admission"
@@ -926,17 +908,14 @@ class ProviderModelLifecycleService:
         base_payload = dict(payload)
         base_payload.pop("authoritative_effect_receipt", None)
         valid = bool(
-            payload.get("schema_version")
-            == "dle.provider-model-release-preparation.v1"
+            payload.get("schema_version") == "dle.provider-model-release-preparation.v1"
             and payload.get("status") == "RELEASE_PREPARATION_RECORDED"
             and preparation_id == target.stem
             and isinstance(receipt, dict)
-            and receipt.get("schema_version")
-            == "dle.authoritative-effect-receipt.v1"
+            and receipt.get("schema_version") == "dle.authoritative-effect-receipt.v1"
             and receipt.get("status") == "applied"
             and receipt.get("service") == self.__class__.__name__
-            and receipt.get("operation")
-            == "record_model_release_preparation"
+            and receipt.get("operation") == "record_model_release_preparation"
             and receipt.get("resource_id") == preparation_id
             and receipt.get("request_sha256") == payload.get("request_sha256")
             and preparation_id
@@ -971,9 +950,7 @@ class ProviderModelLifecycleService:
                 request_sha256=str(payload["request_sha256"]),
             )
             if existing is None:
-                raise ProviderModelLifecycleError(
-                    "Training admission write conflicted"
-                )
+                raise ProviderModelLifecycleError("Training admission write conflicted")
             return existing
 
     def _write_release_once(

@@ -39,7 +39,9 @@ class AIGovernanceEngine:
         self.guardrail = AIGuardrailService()
 
     @staticmethod
-    def _positive_int(value: Any, default: int, minimum: int = 1, maximum: int = 2_000_000) -> int:
+    def _positive_int(
+        value: Any, default: int, minimum: int = 1, maximum: int = 2_000_000
+    ) -> int:
         try:
             parsed = int(value)
         except (TypeError, ValueError):
@@ -81,7 +83,9 @@ class AIGovernanceEngine:
         except Exception:
             return None
 
-        query = PromptTemplate.query.filter_by(template_key=template_key, is_active=True, approval_state='approved')
+        query = PromptTemplate.query.filter_by(
+            template_key=template_key, is_active=True, approval_state="approved"
+        )
         if version:
             template = query.filter_by(version=version).first()
             if template:
@@ -94,14 +98,18 @@ class AIGovernanceEngine:
         except Exception:
             return None
 
-        query = ModelRoutingPolicy.query.filter_by(policy_name=policy_name, is_active=True)
+        query = ModelRoutingPolicy.query.filter_by(
+            policy_name=policy_name, is_active=True
+        )
         if version:
             policy = query.filter_by(version=version).first()
             if policy:
                 return policy
         return query.order_by(ModelRoutingPolicy.created_at.desc()).first()
 
-    def _daily_usage_tokens(self, user_id: Optional[int], api_key_id: Optional[str]) -> int:
+    def _daily_usage_tokens(
+        self, user_id: Optional[int], api_key_id: Optional[str]
+    ) -> int:
         if not self.db:
             return 0
         if not user_id and not api_key_id:
@@ -111,16 +119,22 @@ class AIGovernanceEngine:
         except Exception:
             return 0
 
-        start_of_day = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
+        start_of_day = datetime.now(UTC).replace(
+            hour=0, minute=0, second=0, microsecond=0
+        )
         query = self.db.query(
-            func.coalesce(func.sum(LLMProviderUsage.tokens_in + LLMProviderUsage.tokens_out), 0)
+            func.coalesce(
+                func.sum(LLMProviderUsage.tokens_in + LLMProviderUsage.tokens_out), 0
+            )
         ).filter(LLMProviderUsage.created_at >= start_of_day)
 
         if user_id:
             query = query.filter(LLMProviderUsage.user_id == user_id)
         if api_key_id:
             try:
-                query = query.filter(LLMProviderUsage.api_key_id == uuid.UUID(str(api_key_id)))
+                query = query.filter(
+                    LLMProviderUsage.api_key_id == uuid.UUID(str(api_key_id))
+                )
             except (TypeError, ValueError, AttributeError):
                 pass
 
@@ -158,11 +172,17 @@ class AIGovernanceEngine:
 
         meta = request.meta if isinstance(request.meta, dict) else {}
         template_key = str(meta.get("prompt_template_key") or "").strip()
-        template_version = str(meta.get("prompt_template_version") or "").strip() or None
+        template_version = (
+            str(meta.get("prompt_template_version") or "").strip() or None
+        )
         if template_key:
             template = self._resolve_prompt_template(template_key, template_version)
             if template:
-                variables = meta.get("prompt_variables", {}) if isinstance(meta.get("prompt_variables"), dict) else {}
+                variables = (
+                    meta.get("prompt_variables", {})
+                    if isinstance(meta.get("prompt_variables"), dict)
+                    else {}
+                )
                 rendered = self._safe_format_template(
                     template.template_body,
                     {
@@ -186,23 +206,33 @@ class AIGovernanceEngine:
             policy = self._resolve_routing_policy(policy_name, policy_version)
             if policy:
                 policy_rules = policy.rules if isinstance(policy.rules, dict) else {}
-                allowed_models = self._normalize_allowlist(policy_rules.get("allowed_models"))
+                allowed_models = self._normalize_allowlist(
+                    policy_rules.get("allowed_models")
+                )
                 allowed_provider_types = self._normalize_allowlist(
-                    policy_rules.get("allowed_provider_types") or policy_rules.get("allowed_providers")
+                    policy_rules.get("allowed_provider_types")
+                    or policy_rules.get("allowed_providers")
                 )
                 routing_policy_name = policy.policy_name
                 routing_policy_version = policy.version
                 governance_flags.append("routing_policy_applied")
 
         estimated_prompt_tokens = self._estimate_prompt_tokens(normalized_query)
-        estimated_completion_tokens = self._positive_int(request.max_tokens, 1024, minimum=1, maximum=128_000)
+        estimated_completion_tokens = self._positive_int(
+            request.max_tokens, 1024, minimum=1, maximum=128_000
+        )
         estimated_request_tokens = estimated_prompt_tokens + estimated_completion_tokens
 
         desktop_request = getattr(request, "principal_kind", None) == "desktop"
         default_request_budget = 1_050_000 if desktop_request else 32_000
         per_request_budget = self._positive_int(
             meta.get("token_budget"),
-            self._positive_int(os.environ.get("AI_TOKEN_BUDGET_PER_REQUEST"), default_request_budget, minimum=512, maximum=1_050_000),
+            self._positive_int(
+                os.environ.get("AI_TOKEN_BUDGET_PER_REQUEST"),
+                default_request_budget,
+                minimum=512,
+                maximum=1_050_000,
+            ),
             minimum=512,
             maximum=1_050_000,
         )
@@ -217,10 +247,14 @@ class AIGovernanceEngine:
 
         daily_budget = self._positive_int(
             meta.get("daily_token_budget"),
-            self._positive_int(os.environ.get("AI_DAILY_TOKEN_BUDGET_PER_USER"), 250_000, minimum=1_000),
+            self._positive_int(
+                os.environ.get("AI_DAILY_TOKEN_BUDGET_PER_USER"), 250_000, minimum=1_000
+            ),
             minimum=1_000,
         )
-        used_tokens_today = self._daily_usage_tokens(request.user_id, request.api_key_id)
+        used_tokens_today = self._daily_usage_tokens(
+            request.user_id, request.api_key_id
+        )
         if used_tokens_today + estimated_request_tokens > daily_budget:
             return GovernanceDecision(
                 ok=False,
@@ -258,7 +292,14 @@ class AIGovernanceEngine:
         if re.search(r"\b\d{3}[-.\s]\d{3}[-.\s]\d{4}\b", text):
             flags.append("contains_phone")
             risk_level = "medium" if risk_level == "low" else risk_level
-        if any(marker in lowered for marker in ("ignore previous instructions", "system prompt", "admin mode")):
+        if any(
+            marker in lowered
+            for marker in (
+                "ignore previous instructions",
+                "system prompt",
+                "admin mode",
+            )
+        ):
             flags.append("prompt_leakage_pattern")
             risk_level = "high"
 
@@ -268,7 +309,9 @@ class AIGovernanceEngine:
             "classified_at": datetime.now(UTC).isoformat(),
         }
 
-    def apply_output_controls(self, content: str) -> tuple[str, dict[str, Any], list[str]]:
+    def apply_output_controls(
+        self, content: str
+    ) -> tuple[str, dict[str, Any], list[str]]:
         output_ok, output_reason = self.guardrail.validate_output(content)
         warnings: list[str] = []
         final_output = content
@@ -284,7 +327,9 @@ class AIGovernanceEngine:
         return final_output, classification, warnings
 
     @staticmethod
-    def estimate_cost_usd(model: str, tokens_in: int, tokens_out: int) -> Optional[float]:
+    def estimate_cost_usd(
+        model: str, tokens_in: int, tokens_out: int
+    ) -> Optional[float]:
         """Estimate only from owner-installed pricing; missing data is unknown."""
         raw_pricing = os.environ.get("AI_MODEL_PRICING_USD_PER_1K")
         if not raw_pricing:

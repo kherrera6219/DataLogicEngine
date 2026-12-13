@@ -23,28 +23,32 @@ class GatewayProfile(str, Enum):
     PRIVATE_WINDOWS_GATEWAY = "private_windows_gateway"
 
 
-CLIENT_SCOPES = frozenset({
-    "chat",
-    "stream",
-    "run:create",
-    "run:read",
-    "run:cancel",
-    "trace:read",
-    "evidence:read",
-    "models:read",
-    "routing:override",
-    "ka:read",
-    "ka:plan",
-    "ka:execute",
-    "ka:cancel",
-})
+CLIENT_SCOPES = frozenset(
+    {
+        "chat",
+        "stream",
+        "run:create",
+        "run:read",
+        "run:cancel",
+        "trace:read",
+        "evidence:read",
+        "models:read",
+        "routing:override",
+        "ka:read",
+        "ka:plan",
+        "ka:execute",
+        "ka:cancel",
+    }
+)
 
-ADMINISTRATIVE_SCOPES = frozenset({
-    "gateway:admin",
-    "provider:admin",
-    "storage:admin",
-    "policy:admin",
-})
+ADMINISTRATIVE_SCOPES = frozenset(
+    {
+        "gateway:admin",
+        "provider:admin",
+        "storage:admin",
+        "policy:admin",
+    }
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -115,19 +119,24 @@ def _effective_virtual_models() -> tuple[VirtualModelPolicy, ...]:
         if has_app_context():
             from models import GatewayVirtualModel
 
-            rows = GatewayVirtualModel.query.filter_by(is_active=True).order_by(
-                GatewayVirtualModel.id.asc()
-            ).all()
+            rows = (
+                GatewayVirtualModel.query.filter_by(is_active=True)
+                .order_by(GatewayVirtualModel.id.asc())
+                .all()
+            )
             if isinstance(rows, list) and rows:
-                return tuple(VirtualModelPolicy(
-                    id=row.id,
-                    label=row.label,
-                    mode=row.mode,
-                    max_provider_calls=int(row.max_provider_calls),
-                    provider_backed=bool(row.provider_backed),
-                    description=row.description,
-                    policy=dict(row.policy or {}),
-                ) for row in rows)
+                return tuple(
+                    VirtualModelPolicy(
+                        id=row.id,
+                        label=row.label,
+                        mode=row.mode,
+                        max_provider_calls=int(row.max_provider_calls),
+                        provider_backed=bool(row.provider_backed),
+                        description=row.description,
+                        policy=dict(row.policy or {}),
+                    )
+                    for row in rows
+                )
             if current_app.config.get("DLE_PRODUCTION_MODE"):
                 raise RuntimeError("gateway_virtual_model_authority_unavailable")
     except RuntimeError:
@@ -150,11 +159,15 @@ def _effective_virtual_models() -> tuple[VirtualModelPolicy, ...]:
 def resolve_gateway_profile(raw_profile: str | None = None) -> GatewayProfile:
     """Resolve a supported profile and keep private exposure fail-closed."""
 
-    requested = str(
-        raw_profile
-        or os.environ.get("DLE_GATEWAY_PROFILE")
-        or GatewayProfile.DESKTOP_LOOPBACK.value
-    ).strip().lower()
+    requested = (
+        str(
+            raw_profile
+            or os.environ.get("DLE_GATEWAY_PROFILE")
+            or GatewayProfile.DESKTOP_LOOPBACK.value
+        )
+        .strip()
+        .lower()
+    )
     try:
         profile = GatewayProfile(requested)
     except ValueError as exc:
@@ -254,22 +267,26 @@ def normalize_client_scopes(permissions: Mapping[str, Any] | None) -> frozenset[
     # Migration compatibility only. Read never grants model execution.
     migrated: set[str] = set()
     if values.get("read"):
-        migrated.update({
-            "run:read",
-            "trace:read",
-            "evidence:read",
-            "models:read",
-            "ka:read",
-        })
+        migrated.update(
+            {
+                "run:read",
+                "trace:read",
+                "evidence:read",
+                "models:read",
+                "ka:read",
+            }
+        )
     if values.get("write") or values.get("chat"):
         migrated.update({"chat", "run:create"})
     if values.get("write"):
-        migrated.update({
-            "routing:override",
-            "ka:plan",
-            "ka:execute",
-            "ka:cancel",
-        })
+        migrated.update(
+            {
+                "routing:override",
+                "ka:plan",
+                "ka:execute",
+                "ka:cancel",
+            }
+        )
     if values.get("stream"):
         migrated.add("stream")
     if values.get("run_cancel"):
@@ -280,10 +297,13 @@ def normalize_client_scopes(permissions: Mapping[str, Any] | None) -> frozenset[
 def validate_client_scopes(raw_scopes: Any) -> tuple[str, ...]:
     """Validate scopes accepted when an owner creates or rotates a client key."""
 
-    normalized = tuple(dict.fromkeys(
-        str(scope).strip().lower() for scope in _scope_values(raw_scopes)
-        if str(scope).strip()
-    ))
+    normalized = tuple(
+        dict.fromkeys(
+            str(scope).strip().lower()
+            for scope in _scope_values(raw_scopes)
+            if str(scope).strip()
+        )
+    )
     unknown = sorted(set(normalized) - CLIENT_SCOPES)
     if unknown:
         raise ValueError(f"Unsupported client scopes: {', '.join(unknown)}")

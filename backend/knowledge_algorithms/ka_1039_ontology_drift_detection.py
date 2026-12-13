@@ -106,7 +106,9 @@ class KA1039OntologyDriftDetection(KnowledgeAlgorithm):
                 after.definition,
             )
             definition_drift = round(1 - definition_similarity, 8)
-            label_changed = before.label.casefold().strip() != after.label.casefold().strip()
+            label_changed = (
+                before.label.casefold().strip() != after.label.casefold().strip()
+            )
             parents_added = sorted(set(after.parent_ids) - set(before.parent_ids))
             parents_removed = sorted(set(before.parent_ids) - set(after.parent_ids))
             material = (
@@ -122,8 +124,7 @@ class KA1039OntologyDriftDetection(KnowledgeAlgorithm):
                         "label_changed": label_changed,
                         "definition_drift": definition_drift,
                         "definition_threshold_exceeded": (
-                            definition_drift
-                            >= input_data.definition_drift_threshold
+                            definition_drift >= input_data.definition_drift_threshold
                         ),
                         "parents_added": parents_added,
                         "parents_removed": parents_removed,

@@ -2,6 +2,7 @@
 KA-061: Adversarial Input Shield
 Purpose: Detect and neutralize malicious or adversarial inputs early in the pipeline to protect the knowledge engine.
 """
+
 import json
 import logging
 import os
@@ -27,6 +28,7 @@ class KA061AdversarialInputShield(KnowledgeAlgorithm):
     """
     KA-061: Input sanitation and threat detection engine for neutralizing malicious queries.
     """
+
     input_schema = KA061Input
 
     def __init__(self, context: dict[str, Any]):
@@ -36,7 +38,11 @@ class KA061AdversarialInputShield(KnowledgeAlgorithm):
 
     def _default_config(self) -> dict[str, Any]:
         return {
-            "block_patterns": [r"(?i)DROP\s+TABLE", r"(?i)DELETE\s+FROM", r"(?i)<script>"],
+            "block_patterns": [
+                r"(?i)DROP\s+TABLE",
+                r"(?i)DELETE\s+FROM",
+                r"(?i)<script>",
+            ],
             "enable_veto_on_threat": True,
         }
 
@@ -56,7 +62,9 @@ class KA061AdversarialInputShield(KnowledgeAlgorithm):
                         **defaults,
                         **loaded,
                         "block_patterns": list(
-                            dict.fromkeys(defaults["block_patterns"] + configured_patterns)
+                            dict.fromkeys(
+                                defaults["block_patterns"] + configured_patterns
+                            )
                         ),
                     }
             return self._default_config()

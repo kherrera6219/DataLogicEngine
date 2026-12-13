@@ -1,4 +1,5 @@
 """KA-005: deterministic local query intent and domain classification."""
+
 import json
 import logging
 import os
@@ -14,10 +15,12 @@ logger = logging.getLogger(__name__)
 class KA005Input(BaseModel):
     query: str = Field(..., description="The query to classify")
 
+
 class KA005QueryClassification(KnowledgeAlgorithm):
     """
     KA-005: Classifies queries into logical categories.
     """
+
     input_schema = KA005Input
 
     def __init__(self, context: dict[str, Any]):
@@ -27,7 +30,9 @@ class KA005QueryClassification(KnowledgeAlgorithm):
 
     def _load_config(self) -> dict[str, Any]:
         try:
-            config_path = os.path.join(os.path.dirname(__file__), "config", "ka_05_config.json")
+            config_path = os.path.join(
+                os.path.dirname(__file__), "config", "ka_05_config.json"
+            )
             if os.path.exists(config_path):
                 with open(config_path, "r") as f:
                     return json.load(f)
@@ -37,16 +42,16 @@ class KA005QueryClassification(KnowledgeAlgorithm):
 
     def _run_logic(self, input_data: KA005Input) -> dict[str, Any]:
         query = input_data.query
-        
+
         # 1. Local Rule-based Classification
         local_category, local_conf = self._perform_local_classification(query)
-        
+
         # Provider calls from inside a KA would recursively enter the governed
         # pipeline and make the call budget untraceable. Phase 5 keeps this KA
         # deterministic; a future validator may request an explicitly budgeted
         # refinement at the canonical orchestrator boundary.
         sdk_result: dict[str, Any] = {}
-        
+
         final_category = sdk_result.get("category", local_category)
         final_conf = sdk_result.get("confidence", local_conf)
         suggested_tier = self._tier_for_category(final_category)
@@ -61,10 +66,7 @@ class KA005QueryClassification(KnowledgeAlgorithm):
             # to the heuristic. Config-overridable via "category_tier_map".
             "suggested_tier": suggested_tier,
             "tier": suggested_tier,
-            "metadata": {
-                "local_guess": local_category,
-                "sdk_response": sdk_result
-            }
+            "metadata": {"local_guess": local_category, "sdk_response": sdk_result},
         }
 
     def _tier_for_category(self, category: str) -> str:
@@ -75,19 +77,22 @@ class KA005QueryClassification(KnowledgeAlgorithm):
             "RESEARCH": "moderate",
             "GENERAL": "trivial",
         }
-        tier_map = {k.upper(): v for k, v in self.config.get("category_tier_map", default_map).items()}
+        tier_map = {
+            k.upper(): v
+            for k, v in self.config.get("category_tier_map", default_map).items()
+        }
         return tier_map.get(str(category).upper(), "moderate")
 
     def _perform_local_classification(self, query: str) -> tuple[str, float]:
         if not query:
             return "GENERAL", 0.0
-            
+
         categories = self.config.get("categories", {})
         query_lower = query.lower()
-        
+
         best_cat = self.config.get("fallback_category", "GENERAL")
         best_conf = categories.get(best_cat, {}).get("default_confidence", 0.5)
-        
+
         for cat_name, info in categories.items():
             keywords = info.get("keywords", [])
             for kw in keywords:
@@ -102,6 +107,7 @@ class KA005QueryClassification(KnowledgeAlgorithm):
     def _delegate_to_sdk(self, data: dict[str, Any]) -> dict[str, Any]:
         """Compatibility shim; classification is intentionally local."""
         return {}
+
 
 def run(context: dict[str, Any]) -> dict[str, Any]:
     try:

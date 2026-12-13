@@ -17,6 +17,7 @@ _ALLOWED_COMPRESSIONS = {"snappy", "zstd", "gzip", "none"}
 try:
     import pyarrow as pa
     import pyarrow.parquet as pq
+
     HAS_PYARROW = True
 except ImportError:
     HAS_PYARROW = False
@@ -53,7 +54,11 @@ class ParquetWriter:
             logger.info("Wrote %d rows to JSONL file: %s", len(rows), path)
             return str(path)
         except (SecurityError, ValueError) as exc:
-            logger.error("Security validation failed for JSONL output path %s: %s", output_path, exc)
+            logger.error(
+                "Security validation failed for JSONL output path %s: %s",
+                output_path,
+                exc,
+            )
             raise
         except Exception as exc:
             logger.error("Failed to write JSONL dataset to %s: %s", output_path, exc)
@@ -76,10 +81,15 @@ class ParquetWriter:
             normalized_compression = compression.lower().strip()
             if normalized_compression not in _ALLOWED_COMPRESSIONS:
                 raise ValueError("Unsupported Parquet compression.")
-            parquet_compression = None if normalized_compression == "none" else normalized_compression
+            parquet_compression = (
+                None if normalized_compression == "none" else normalized_compression
+            )
 
             if not HAS_PYARROW:
-                logger.warning("PyArrow is not installed. Falling back to JSONL export for %s", path)
+                logger.warning(
+                    "PyArrow is not installed. Falling back to JSONL export for %s",
+                    path,
+                )
                 fallback_path = path.with_suffix(".jsonl")
                 return cls.write_jsonl(rows, fallback_path, base_dir=base_dir)
 
@@ -96,15 +106,26 @@ class ParquetWriter:
             keys = first_row.keys()
 
             for key in keys:
-                pydict[key] = [row.get(key) if isinstance(row, dict) else None for row in rows]
+                pydict[key] = [
+                    row.get(key) if isinstance(row, dict) else None for row in rows
+                ]
 
             table = pa.Table.from_pydict(pydict)
             pq.write_table(table, str(path), compression=parquet_compression)
 
-            logger.info("Wrote %d rows to Parquet file: %s (compression=%s)", len(rows), path, normalized_compression)
+            logger.info(
+                "Wrote %d rows to Parquet file: %s (compression=%s)",
+                len(rows),
+                path,
+                normalized_compression,
+            )
             return str(path)
         except (SecurityError, ValueError) as exc:
-            logger.error("Security validation failed for Parquet output path %s: %s", output_path, exc)
+            logger.error(
+                "Security validation failed for Parquet output path %s: %s",
+                output_path,
+                exc,
+            )
             raise
         except Exception as exc:
             logger.error("Failed to write Parquet dataset to %s: %s", output_path, exc)

@@ -69,13 +69,15 @@ class KA1104TruthVsUtilityArbiter(KnowledgeAlgorithm):
         self.ka_id = "KA-1104"
 
     def _run_logic(self, input_data: KA1104Input) -> dict[str, Any]:
-        policy_allowed = not bool(
-            input_data.dependency_results.get("KA-022", {}).get(
-                "mitigation_required", False
+        policy_allowed = (
+            not bool(
+                input_data.dependency_results.get("KA-022", {}).get(
+                    "mitigation_required", False
+                )
             )
-        ) and input_data.dependency_results.get("KA-024", {}).get(
-            "is_approved", True
-        ) is True
+            and input_data.dependency_results.get("KA-024", {}).get("is_approved", True)
+            is True
+        )
         eligible = [
             item
             for item in input_data.options

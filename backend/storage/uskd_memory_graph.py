@@ -91,7 +91,9 @@ class UskdMemoryGraph:
 
             pillar_uid = data.get("pillar_level_id") or data.get("pillar_uid")
             if pillar_uid and self.graph.has_node(str(pillar_uid)):
-                self.add_relationship(str(pillar_uid), str(node_key), "HAS_KNOWLEDGE_NODE")
+                self.add_relationship(
+                    str(pillar_uid), str(node_key), "HAS_KNOWLEDGE_NODE"
+                )
 
         for edge in edges:
             data = self._record_to_mapping(edge)
@@ -120,7 +122,9 @@ class UskdMemoryGraph:
             """
         )
         if not records:
-            logger.info("Neo4j returned no USKD records; retaining existing memory graph")
+            logger.info(
+                "Neo4j returned no USKD records; retaining existing memory graph"
+            )
             return self.stats()
 
         rel_records = graph_store.run_query(
@@ -142,7 +146,9 @@ class UskdMemoryGraph:
             if "Pillar" in labels:
                 self.add_pillar(
                     str(key),
-                    code=self._optional_str(props.get("code") or props.get("pillar_id")),
+                    code=self._optional_str(
+                        props.get("code") or props.get("pillar_id")
+                    ),
                     name=self._optional_str(props.get("name") or props.get("title")),
                     data=props,
                 )
@@ -176,7 +182,11 @@ class UskdMemoryGraph:
         from sqlalchemy import inspect
         from models import KnowledgeGraphEdge, KnowledgeGraphNode, PillarLevel
 
-        bind = db_session.get_bind() if hasattr(db_session, "get_bind") else getattr(db_session, "bind", None)
+        bind = (
+            db_session.get_bind()
+            if hasattr(db_session, "get_bind")
+            else getattr(db_session, "bind", None)
+        )
         if bind is None:
             logger.info("USKD SQL load skipped; no database bind available")
             return self.stats()
@@ -276,15 +286,24 @@ class UskdMemoryGraph:
             self.add_relationship(str(pillar_uid), uid, relationship_type)
         return self.stats()
 
-    def coordinate_nodes(self, *, axis_number: Optional[int] = None, text: str = "", limit: int = 25) -> list[dict[str, Any]]:
+    def coordinate_nodes(
+        self, *, axis_number: Optional[int] = None, text: str = "", limit: int = 25
+    ) -> list[dict[str, Any]]:
         """Find candidate graph anchors for a coordinate/text pair."""
         matches: list[dict[str, Any]] = []
         needle = str(text or "").strip().lower()
         for uid, attrs in self.graph.nodes(data=True):
-            if axis_number is not None and attrs.get("axis_number") not in (None, axis_number):
+            if axis_number is not None and attrs.get("axis_number") not in (
+                None,
+                axis_number,
+            ):
                 continue
             if needle:
-                data = _raw_value if isinstance(_raw_value := attrs.get("data"), dict) else {}
+                data = (
+                    _raw_value
+                    if isinstance(_raw_value := attrs.get("data"), dict)
+                    else {}
+                )
                 haystack = " ".join(
                     str(value or "")
                     for value in (
@@ -326,7 +345,9 @@ class UskdMemoryGraph:
             "center": uid,
             "nodes": [
                 {"uid": node, **attrs}
-                for node, attrs in sorted(subgraph.nodes(data=True), key=lambda item: str(item[0]))
+                for node, attrs in sorted(
+                    subgraph.nodes(data=True), key=lambda item: str(item[0])
+                )
             ],
             "edges": [
                 {"source": source, "target": target, **attrs}
@@ -350,8 +371,12 @@ class UskdMemoryGraph:
                     attrs.get("title"),
                     attrs.get("node_id"),
                     attrs.get("code"),
-                    attrs.get("data", {}).get("description") if isinstance(attrs.get("data"), dict) else "",
-                    attrs.get("data", {}).get("content") if isinstance(attrs.get("data"), dict) else "",
+                    attrs.get("data", {}).get("description")
+                    if isinstance(attrs.get("data"), dict)
+                    else "",
+                    attrs.get("data", {}).get("content")
+                    if isinstance(attrs.get("data"), dict)
+                    else "",
                 )
             ).lower()
             if needle in haystack:
@@ -366,8 +391,12 @@ class UskdMemoryGraph:
             node_count=self.graph.number_of_nodes(),
             edge_count=self.graph.number_of_edges(),
             pillar_count=sum(1 for kind in kinds.values() if kind == "pillar"),
-            knowledge_node_count=sum(1 for kind in kinds.values() if kind == "knowledge_node"),
-            last_loaded_at=self.last_loaded_at.isoformat() if self.last_loaded_at else None,
+            knowledge_node_count=sum(
+                1 for kind in kinds.values() if kind == "knowledge_node"
+            ),
+            last_loaded_at=self.last_loaded_at.isoformat()
+            if self.last_loaded_at
+            else None,
             source_revision=self._source_revision(),
         )
 
@@ -399,9 +428,7 @@ class UskdMemoryGraph:
         if hasattr(record, "to_dict"):
             return dict(record.to_dict())
         return {
-            key: value
-            for key, value in vars(record).items()
-            if not key.startswith("_")
+            key: value for key, value in vars(record).items() if not key.startswith("_")
         }
 
     @staticmethod

@@ -20,7 +20,13 @@ class ProvenanceRecord:
     used_entities: list[str] = field(default_factory=list)
 
     @classmethod
-    def from_trace_run(cls, run: Any, *, evidence_pack_hash: str, object_ref: dict[str, Any] | None = None) -> "ProvenanceRecord":
+    def from_trace_run(
+        cls,
+        run: Any,
+        *,
+        evidence_pack_hash: str,
+        object_ref: dict[str, Any] | None = None,
+    ) -> "ProvenanceRecord":
         run_id = str(getattr(run, "run_id", "unknown"))
         return cls(
             entity_id=f"trace_run:{run_id}",
@@ -33,7 +39,10 @@ class ProvenanceRecord:
                 "dle:evidence_pack_hash": evidence_pack_hash,
                 "dle:object_store": object_ref or {},
             },
-            used_entities=[f"trace_run_input:{run_id}", f"trace_run_evidence:{evidence_pack_hash[:16]}"],
+            used_entities=[
+                f"trace_run_input:{run_id}",
+                f"trace_run_evidence:{evidence_pack_hash[:16]}",
+            ],
         )
 
     def to_w3c_prov(self) -> dict[str, Any]:

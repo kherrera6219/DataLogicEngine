@@ -69,7 +69,10 @@ def main() -> int:
         ("secureWindowsAclBestEffort", "electron-secret-acl"),
         ("waitForBackendReady", "electron-core-readiness-wait"),
         ("http://127.0.0.1:5000/ready", "electron-ready-probe"),
-        ("notifyBackendLifecycleEvent('shutdown')", "electron-graceful-backend-shutdown"),
+        (
+            "notifyBackendLifecycleEvent('shutdown')",
+            "electron-graceful-backend-shutdown",
+        ),
         ("app.on('before-quit'", "electron-bounded-before-quit"),
         ("DLE_RUNTIME_ROOT", "electron-runtime-root-handoff"),
         ("AUTO_CREATE_SCHEMA: 'False'", "electron-no-production-auto-schema"),
@@ -86,15 +89,29 @@ def main() -> int:
         newest_source = max(MAIN.stat().st_mtime, PRELOAD.stat().st_mtime)
         for artifact in artifacts:
             if not artifact.exists():
-                findings.append({"rule": "packaged-renderer-artifact", "path": str(artifact.relative_to(ROOT))})
+                findings.append(
+                    {
+                        "rule": "packaged-renderer-artifact",
+                        "path": str(artifact.relative_to(ROOT)),
+                    }
+                )
             elif artifact.stat().st_mtime < newest_source:
-                findings.append({"rule": "stale-packaged-renderer-artifact", "path": str(artifact.relative_to(ROOT))})
+                findings.append(
+                    {
+                        "rule": "stale-packaged-renderer-artifact",
+                        "path": str(artifact.relative_to(ROOT)),
+                    }
+                )
 
     main_channels = set(re.findall(r"ipcMain\.handle\(\s*['\"]([^'\"]+)", main_source))
-    preload_channels = set(re.findall(r"invokeWithTimeout\(\s*['\"]([^'\"]+)", preload_source))
+    preload_channels = set(
+        re.findall(r"invokeWithTimeout\(\s*['\"]([^'\"]+)", preload_source)
+    )
     for channel in sorted(preload_channels - main_channels):
         findings.append({"rule": "preload-channel-without-handler", "channel": channel})
-    for match in re.finditer(r"ipcMain\.handle\(\s*['\"]([^'\"]+)[\s\S]*?\n\}\);", main_source):
+    for match in re.finditer(
+        r"ipcMain\.handle\(\s*['\"]([^'\"]+)[\s\S]*?\n\}\);", main_source
+    ):
         channel, block = match.group(1), match.group(0)
         if "assertTrustedIpc" not in block:
             findings.append({"rule": "ipc-sender-validation", "channel": channel})

@@ -16,10 +16,14 @@ def test_budget_manager_in_memory_paths():
     estimated = manager.estimate_cost("moderate", token_count=2000)
     assert estimated > 0.01
 
-    charged = manager.charge("tenant-a", amount=9.6, tier="high_stakes", session_id="s-1")
+    charged = manager.charge(
+        "tenant-a", amount=9.6, tier="high_stakes", session_id="s-1"
+    )
     assert charged["kill_switch_triggered"] is True
 
-    can_proceed = manager.check_can_proceed("tenant-a", tier="extreme", estimated_tokens=1000)
+    can_proceed = manager.check_can_proceed(
+        "tenant-a", tier="extreme", estimated_tokens=1000
+    )
     assert can_proceed["can_proceed"] is False
     assert can_proceed["recommended_tier"] == "trivial"
 
@@ -42,9 +46,16 @@ def test_budget_manager_fallback_tier_logic():
         "created_at": datetime.now(UTC).isoformat(),
     }
 
-    decision = manager.check_can_proceed("tenant-b", tier="extreme", estimated_tokens=1000)
+    decision = manager.check_can_proceed(
+        "tenant-b", tier="extreme", estimated_tokens=1000
+    )
     assert decision["requested_tier"] == "extreme"
-    assert decision["recommended_tier"] in {"trivial", "moderate", "high_stakes", "extreme"}
+    assert decision["recommended_tier"] in {
+        "trivial",
+        "moderate",
+        "high_stakes",
+        "extreme",
+    }
 
 
 def test_budget_manager_db_error_paths():
@@ -52,7 +63,9 @@ def test_budget_manager_db_error_paths():
     failing_query = failing_session.query.return_value.filter_by.return_value
     failing_query.first.side_effect = RuntimeError("db failure")
 
-    manager = budget_module.BudgetManager(db_session=failing_session, default_budget=5.0)
+    manager = budget_module.BudgetManager(
+        db_session=failing_session, default_budget=5.0
+    )
     budget = manager.get_budget("tenant-db")
     assert budget["tenant_id"] == "tenant-db"
     failing_session.rollback.assert_called()
@@ -109,9 +122,13 @@ def test_compliance_enforcer_db_paths_and_errors():
     with patch("models.TruthAuditEvent", create=True) as truth_event_cls:
         truth_event_cls.id.desc.return_value = "id-desc"
         truth_event_cls.timestamp = datetime.now(UTC)
-        enforcer = compliance_module.ComplianceEnforcer(db_session=db_session, retention_years=2)
+        enforcer = compliance_module.ComplianceEnforcer(
+            db_session=db_session, retention_years=2
+        )
 
-        result = enforcer.enforce({"query": "safe query", "tier": "trivial"}, session_id="session-db")
+        result = enforcer.enforce(
+            {"query": "safe query", "tier": "trivial"}, session_id="session-db"
+        )
         assert result["article_53"]["logged"] is True
         assert result["article_53"]["result"] == "passed"
         db_session.add.assert_called()
@@ -125,7 +142,9 @@ def test_compliance_enforcer_db_paths_and_errors():
         "insert fail"
     )
     enforcer = compliance_module.ComplianceEnforcer(db_session=failing_session)
-    enforce_result = enforcer.enforce({"query": "safe", "tier": "moderate"}, session_id="bad-session")
+    enforce_result = enforcer.enforce(
+        {"query": "safe", "tier": "moderate"}, session_id="bad-session"
+    )
     assert enforce_result["article_53"]["logged"] is False
     assert enforce_result["article_53"]["result"] == "failed"
     assert enforce_result["overall_check_result"] == "checks_failed"

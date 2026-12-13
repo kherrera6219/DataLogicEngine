@@ -106,6 +106,7 @@ def _flatten_single_subdir(parent: str) -> None:
 # PostgreSQL
 # ---------------------------------------------------------------------------
 
+
 def setup_postgresql() -> bool:
     pg_dir = os.path.join(DATABASES_DIR, "postgresql")
     bin_name = "postgres.exe" if IS_WINDOWS else "postgres"
@@ -141,6 +142,7 @@ def setup_postgresql() -> bool:
 # ---------------------------------------------------------------------------
 # Redis
 # ---------------------------------------------------------------------------
+
 
 def setup_redis() -> bool:
     redis_dir = os.path.join(DATABASES_DIR, "redis")
@@ -178,6 +180,7 @@ def setup_redis() -> bool:
 # Neo4j
 # ---------------------------------------------------------------------------
 
+
 def setup_neo4j() -> bool:
     neo4j_dir = os.path.join(DATABASES_DIR, "neo4j")
     bin_name = "neo4j.bat" if IS_WINDOWS else "neo4j"
@@ -204,6 +207,7 @@ def setup_neo4j() -> bool:
             _extract_zip(archive_path, neo4j_dir)
         else:
             import tarfile
+
             os.makedirs(neo4j_dir, exist_ok=True)
             with tarfile.open(archive_path, "r:gz") as tf:
                 tf.extractall(neo4j_dir)
@@ -250,25 +254,47 @@ def setup_jre() -> bool:
 # Verification
 # ---------------------------------------------------------------------------
 
+
 def verify() -> None:
     """Check whether expected binaries exist and ports are reachable."""
     import socket
 
     checks = [
-        ("PostgreSQL binary", os.path.join(DATABASES_DIR, "postgresql", "bin",
-                                            "postgres.exe" if IS_WINDOWS else "postgres")),
-        ("Redis binary",      os.path.join(DATABASES_DIR, "redis",
-                                            "redis-server.exe" if IS_WINDOWS else "redis-server")),
-        ("Neo4j binary",      os.path.join(DATABASES_DIR, "neo4j", "bin",
-                                            "neo4j.bat" if IS_WINDOWS else "neo4j")),
-        ("Java 17 JRE",       os.path.join(DATABASES_DIR, "jre", "bin",
-                                            "java.exe" if IS_WINDOWS else "java")),
+        (
+            "PostgreSQL binary",
+            os.path.join(
+                DATABASES_DIR,
+                "postgresql",
+                "bin",
+                "postgres.exe" if IS_WINDOWS else "postgres",
+            ),
+        ),
+        (
+            "Redis binary",
+            os.path.join(
+                DATABASES_DIR,
+                "redis",
+                "redis-server.exe" if IS_WINDOWS else "redis-server",
+            ),
+        ),
+        (
+            "Neo4j binary",
+            os.path.join(
+                DATABASES_DIR, "neo4j", "bin", "neo4j.bat" if IS_WINDOWS else "neo4j"
+            ),
+        ),
+        (
+            "Java 17 JRE",
+            os.path.join(
+                DATABASES_DIR, "jre", "bin", "java.exe" if IS_WINDOWS else "java"
+            ),
+        ),
     ]
 
     port_checks = [
         ("PostgreSQL", int(os.environ.get("POSTGRES_LOCAL_PORT", "5432"))),
-        ("Redis",      int(os.environ.get("REDIS_LOCAL_PORT", "6379"))),
-        ("Neo4j",      int(os.environ.get("NEO4J_LOCAL_PORT", "7687"))),
+        ("Redis", int(os.environ.get("REDIS_LOCAL_PORT", "6379"))),
+        ("Neo4j", int(os.environ.get("NEO4J_LOCAL_PORT", "7687"))),
     ]
 
     print("\n--- Binary presence ---")
@@ -289,26 +315,33 @@ def verify() -> None:
 # Entry point
 # ---------------------------------------------------------------------------
 
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="Download portable database binaries for DataLogicEngine local mode"
     )
-    parser.add_argument("--pg",     action="store_true", help="Install PostgreSQL")
-    parser.add_argument("--redis",  action="store_true", help="Install Redis")
-    parser.add_argument("--neo4j",  action="store_true", help="Install Neo4j")
-    parser.add_argument("--jre",    action="store_true", help="Install Eclipse Temurin Java 17 JRE")
-    parser.add_argument("--all",    action="store_true", help="Install all three")
-    parser.add_argument("--verify", action="store_true", help="Check installed binaries and service ports")
+    parser.add_argument("--pg", action="store_true", help="Install PostgreSQL")
+    parser.add_argument("--redis", action="store_true", help="Install Redis")
+    parser.add_argument("--neo4j", action="store_true", help="Install Neo4j")
+    parser.add_argument(
+        "--jre", action="store_true", help="Install Eclipse Temurin Java 17 JRE"
+    )
+    parser.add_argument("--all", action="store_true", help="Install all three")
+    parser.add_argument(
+        "--verify",
+        action="store_true",
+        help="Check installed binaries and service ports",
+    )
     args = parser.parse_args()
 
     if args.verify:
         verify()
         return
 
-    do_pg    = args.pg    or args.all
+    do_pg = args.pg or args.all
     do_redis = args.redis or args.all
     do_neo4j = args.neo4j or args.all
-    do_jre   = args.jre   or args.all
+    do_jre = args.jre or args.all
 
     if not (do_pg or do_redis or do_neo4j or do_jre):
         parser.print_help()

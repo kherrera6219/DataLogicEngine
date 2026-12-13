@@ -27,7 +27,9 @@ def upgrade():
         sa.Column("request_sha256", sa.String(length=64), nullable=False),
         sa.Column("api_key_id", sa.UUID(), nullable=True),
         sa.Column("user_id", sa.Integer(), nullable=False),
-        sa.Column("status", sa.String(length=24), nullable=False, server_default="queued"),
+        sa.Column(
+            "status", sa.String(length=24), nullable=False, server_default="queued"
+        ),
         sa.Column("virtual_model", sa.String(length=64), nullable=False),
         sa.Column("request_encryption", sa.String(length=32), nullable=False),
         sa.Column("request_ciphertext", sa.Text(), nullable=False),
@@ -47,14 +49,21 @@ def upgrade():
         sa.Column("run_id", sa.String(length=36), nullable=True),
         sa.Column("error_code", sa.String(length=100), nullable=True),
         sa.Column("error_message", sa.String(length=500), nullable=True),
-        sa.Column("cancellation_requested", sa.Boolean(), nullable=False, server_default=sa.false()),
+        sa.Column(
+            "cancellation_requested",
+            sa.Boolean(),
+            nullable=False,
+            server_default=sa.false(),
+        ),
         sa.Column("attempt_count", sa.Integer(), nullable=False, server_default="0"),
         sa.Column("created_at", sa.DateTime(), nullable=False),
         sa.Column("updated_at", sa.DateTime(), nullable=False),
         sa.Column("started_at", sa.DateTime(), nullable=True),
         sa.Column("completed_at", sa.DateTime(), nullable=True),
         sa.Column("expires_at", sa.DateTime(), nullable=False),
-        sa.ForeignKeyConstraint(["api_key_id"], ["external_api_keys.id"], ondelete="SET NULL"),
+        sa.ForeignKeyConstraint(
+            ["api_key_id"], ["external_api_keys.id"], ondelete="SET NULL"
+        ),
         sa.ForeignKeyConstraint(["user_id"], ["users.id"]),
         sa.PrimaryKeyConstraint("id"),
         sa.UniqueConstraint(

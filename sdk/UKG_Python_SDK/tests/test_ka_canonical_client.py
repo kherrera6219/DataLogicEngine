@@ -27,9 +27,7 @@ def test_sdk_ka_executor_calls_the_installed_service():
             "output": {"is_valid": True},
             "execution_time_ms": 4,
             "trace_id": "trace-1",
-            "canonical_result": {
-                "schema_version": "dle.ka-execution-result.v1"
-            },
+            "canonical_result": {"schema_version": "dle.ka-execution-result.v1"},
         },
     }
     executor = KAExecutor(transport)

@@ -10,8 +10,13 @@ client = UKGClient(
     api_key=os.environ["DATALOGICENGINE_API_KEY"],
 )
 
-result = client.gateway.chat([
-    {"role": "user", "content": "Explain the governed result and cite its approved evidence."}
-])
+result = client.gateway.chat(
+    [
+        {
+            "role": "user",
+            "content": "Explain the governed result and cite its approved evidence.",
+        }
+    ]
+)
 print(result.response)
 print(result.run_id)

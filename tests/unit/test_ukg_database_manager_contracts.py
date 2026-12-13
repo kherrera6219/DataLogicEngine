@@ -38,15 +38,34 @@ class _Model:
         self.created_at = values.pop("created_at", datetime(2026, 1, 1, tzinfo=UTC))
         self.updated_at = values.pop("updated_at", None)
         defaults = {
-            "uid": f"uid-{self.id}", "node_type": "concept", "label": "Record",
-            "description": "Description", "original_id": None, "axis_number": 1,
-            "level": 1, "attributes": {}, "tenant_id": "tenant-a", "edge_type": "related",
-            "source_node_id": 1, "target_node_id": 2, "weight": 1.0, "ka_id": "KA-001",
-            "name": "Algorithm", "input_schema": {}, "output_schema": {}, "version": "1",
-            "status": "completed", "input_data": {}, "output_data": {}, "error_message": None,
-            "execution_time_ms": 10, "started_at": datetime(2026, 1, 1, tzinfo=UTC),
-            "completed_at": datetime(2026, 1, 1, tzinfo=UTC), "session_id": "session-1",
-            "entry_type": "fact", "pass_num": 1,
+            "uid": f"uid-{self.id}",
+            "node_type": "concept",
+            "label": "Record",
+            "description": "Description",
+            "original_id": None,
+            "axis_number": 1,
+            "level": 1,
+            "attributes": {},
+            "tenant_id": "tenant-a",
+            "edge_type": "related",
+            "source_node_id": 1,
+            "target_node_id": 2,
+            "weight": 1.0,
+            "ka_id": "KA-001",
+            "name": "Algorithm",
+            "input_schema": {},
+            "output_schema": {},
+            "version": "1",
+            "status": "completed",
+            "input_data": {},
+            "output_data": {},
+            "error_message": None,
+            "execution_time_ms": 10,
+            "started_at": datetime(2026, 1, 1, tzinfo=UTC),
+            "completed_at": datetime(2026, 1, 1, tzinfo=UTC),
+            "session_id": "session-1",
+            "entry_type": "fact",
+            "pass_num": 1,
         }
         defaults.update(values)
         for key, value in defaults.items():
@@ -154,8 +173,12 @@ def _manager(tenant="tenant-a"):
 
     session = _Session()
     models = SimpleNamespace(
-        Node=_Model, Edge=_Model, KnowledgeAlgorithm=_Model, KAExecution=_Model,
-        UkgSession=_Model, MemoryEntry=_Model,
+        Node=_Model,
+        Edge=_Model,
+        KnowledgeAlgorithm=_Model,
+        KAExecution=_Model,
+        UkgSession=_Model,
+        MemoryEntry=_Model,
     )
     manager = UkgDatabaseManager(
         tenant_id=tenant,
@@ -178,10 +201,18 @@ def test_node_listing_cache_update_and_delete_contracts():
     assert manager.get_node_by_uid("node-1")["uid"] == "node-1"
 
     session.queries = [_Query(first=node)]
-    updated = manager.update_node("node-1", {
-        "node_type": "axis", "label": "Updated", "description": "New",
-        "original_id": "old", "axis_number": 2, "level": 3, "attributes": {"x": 1},
-    })
+    updated = manager.update_node(
+        "node-1",
+        {
+            "node_type": "axis",
+            "label": "Updated",
+            "description": "New",
+            "original_id": "old",
+            "axis_number": 2,
+            "level": 3,
+            "attributes": {"x": 1},
+        },
+    )
     assert updated["label"] == "Updated"
     session.queries = [_Query(first=node)]
     assert manager.delete_node("node-1") is True
@@ -196,19 +227,35 @@ def test_edge_create_update_listing_traversal_and_delete_contracts():
     edge = _Model(id=10, uid="edge-1", source_node_id=1, target_node_id=2)
 
     session.queries = [_Query(first=source), _Query(first=target)]
-    created = manager.create_edge({
-        "uid": "edge-new", "edge_type": "related", "source_uid": "source",
-        "target_uid": "target", "label": "relates", "weight": 0.7, "attributes": {"a": 1},
-    })
+    created = manager.create_edge(
+        {
+            "uid": "edge-new",
+            "edge_type": "related",
+            "source_uid": "source",
+            "target_uid": "target",
+            "label": "relates",
+            "weight": 0.7,
+            "attributes": {"a": 1},
+        }
+    )
     assert created["uid"] == "edge-new"
     session.queries = [_Query(first=None), _Query(first=target)]
-    assert manager.create_edge({"source_uid": "missing", "target_uid": "target"}) is None
+    assert (
+        manager.create_edge({"source_uid": "missing", "target_uid": "target"}) is None
+    )
 
     session.queries = [_Query(first=edge), _Query(first=source), _Query(first=target)]
-    updated = manager.update_edge("edge-1", {
-        "edge_type": "supports", "label": "supports", "weight": 0.9,
-        "attributes": {"b": 2}, "source_uid": "source", "target_uid": "target",
-    })
+    updated = manager.update_edge(
+        "edge-1",
+        {
+            "edge_type": "supports",
+            "label": "supports",
+            "weight": 0.9,
+            "attributes": {"b": 2},
+            "source_uid": "source",
+            "target_uid": "target",
+        },
+    )
     assert updated["edge_type"] == "supports"
     manager.cache.values["edge:cached:tenant-a"] = {"uid": "cached"}
     assert manager.get_edge_by_uid("cached") == {"uid": "cached"}
@@ -236,10 +283,16 @@ def test_edge_create_update_listing_traversal_and_delete_contracts():
 def test_algorithm_execution_helpers_and_queries():
     manager, session = _manager()
     algorithm = _Model(id=7, ka_id="KA-007")
-    created = manager.create_knowledge_algorithm({
-        "ka_id": "KA-007", "name": "Algorithm", "description": "D",
-        "input_schema": {"type": "object"}, "output_schema": {}, "version": "2",
-    })
+    created = manager.create_knowledge_algorithm(
+        {
+            "ka_id": "KA-007",
+            "name": "Algorithm",
+            "description": "D",
+            "input_schema": {"type": "object"},
+            "output_schema": {},
+            "version": "2",
+        }
+    )
     assert created["ka_id"] == "KA-007"
     session.queries = [_Query(first=algorithm)]
     assert manager.get_knowledge_algorithm("KA-007")["id"] == 7
@@ -257,23 +310,42 @@ def test_algorithm_execution_helpers_and_queries():
     assert manager._coerce_datetime("2026-01-01T00:00:00Z").tzinfo is not None
     assert manager._coerce_datetime("bad") is None
     assert manager._coerce_datetime(3) is None
-    assert manager._execution_input_data({"params": {"x": 1}, "session_id": "s"}) == {"x": 1, "session_id": "s"}
-    assert manager._execution_input_data({"input_data": "raw", "session_id": "s"}) == {"value": "raw", "session_id": "s"}
+    assert manager._execution_input_data({"params": {"x": 1}, "session_id": "s"}) == {
+        "x": 1,
+        "session_id": "s",
+    }
+    assert manager._execution_input_data({"input_data": "raw", "session_id": "s"}) == {
+        "value": "raw",
+        "session_id": "s",
+    }
     assert manager._execution_input_data({"session_id": "s"}) == {"session_id": "s"}
 
     session.queries = [_Query(first=None)]
-    execution = manager.create_ka_execution({
-        "ka_id": "KA-008", "execution_id": "exec-1", "status": "success",
-        "params": {"x": 1}, "results": {"ok": True}, "duration_ms": 8,
-        "start_time": "2026-01-01T00:00:00Z", "end_time": "2026-01-01T00:00:01Z",
-        "session_id": "session-1",
-    })
+    execution = manager.create_ka_execution(
+        {
+            "ka_id": "KA-008",
+            "execution_id": "exec-1",
+            "status": "success",
+            "params": {"x": 1},
+            "results": {"ok": True},
+            "duration_ms": 8,
+            "start_time": "2026-01-01T00:00:00Z",
+            "end_time": "2026-01-01T00:00:01Z",
+            "session_id": "session-1",
+        }
+    )
     assert execution["execution_id"] == "exec-1" and session.flushes == 1
     assert manager.create_ka_execution({}) is None
 
     row = _Model(uid="exec-2", input_data={"session_id": "session-1"})
-    session.queries = [_Query(rows=[row, _Model(uid="other", input_data={"session_id": "other"})])]
-    rows = manager.get_ka_executions({"ka_id": "KA-001", "status": "completed", "session_id": "session-1"}, limit="bad", offset="bad")
+    session.queries = [
+        _Query(rows=[row, _Model(uid="other", input_data={"session_id": "other"})])
+    ]
+    rows = manager.get_ka_executions(
+        {"ka_id": "KA-001", "status": "completed", "session_id": "session-1"},
+        limit="bad",
+        offset="bad",
+    )
     assert [item["uid"] for item in rows] == ["exec-2"]
 
 
@@ -295,9 +367,14 @@ def test_session_memory_search_neighbors_and_raw_query_contracts():
     assert manager.add_memory_entry("missing", "fact") is None
     entry = _Model(entry_type="fact", session_id="session-1")
     session.queries = [_Query(rows=[entry])]
-    assert manager.get_memory_entries("session-1", "fact", pass_num=1)[0]["entry_type"] == "fact"
+    assert (
+        manager.get_memory_entries("session-1", "fact", pass_num=1)[0]["entry_type"]
+        == "fact"
+    )
 
-    session.execute_result = _Result([_Row(uid="node-1", created_at=datetime(2026, 1, 1, tzinfo=UTC))])
+    session.execute_result = _Result(
+        [_Row(uid="node-1", created_at=datetime(2026, 1, 1, tzinfo=UTC))]
+    )
     searched = manager.search_nodes("record", ["concept"], [1, 2], limit=5)
     assert searched[0]["created_at"].startswith("2026-01-01")
 
@@ -306,15 +383,22 @@ def test_session_memory_search_neighbors_and_raw_query_contracts():
     incoming = _Model(id=11, source_node_id=3, target_node_id=1)
     nodes = [start, _Model(id=2, uid="two"), _Model(id=3, uid="three")]
     session.queries = [
-        _Query(first=start), _Query(rows=[outgoing]), _Query(rows=[incoming]),
-        _Query(rows=nodes), _Query(rows=[outgoing, incoming]),
+        _Query(first=start),
+        _Query(rows=[outgoing]),
+        _Query(rows=[incoming]),
+        _Query(rows=nodes),
+        _Query(rows=[outgoing, incoming]),
     ]
-    neighbors = manager.get_neighbors("start", ["related"], direction="both", max_depth=1)
+    neighbors = manager.get_neighbors(
+        "start", ["related"], direction="both", max_depth=1
+    )
     assert len(neighbors["nodes"]) == 3 and len(neighbors["edges"]) == 2
     session.queries = [_Query(first=None)]
     assert manager.get_neighbors("missing") == {"nodes": [], "edges": []}
 
-    session.execute_result = _Result([_Row(value=1, at=datetime(2026, 1, 1, tzinfo=UTC))])
+    session.execute_result = _Result(
+        [_Row(value=1, at=datetime(2026, 1, 1, tzinfo=UTC))]
+    )
     raw = manager.execute_raw_query("SELECT 1")
     assert raw[0]["at"].startswith("2026-01-01")
     assert manager.close() is None

@@ -20,7 +20,9 @@ class InMemoryMemoryAdapter(MemoryAdapter):
         record.updated_at = now
         self._store[record.key] = record
 
-    async def search(self, *, coordinate: str | None = None, tier: str | None = None, limit: int = 50) -> list[MemoryRecord]:
+    async def search(
+        self, *, coordinate: str | None = None, tier: str | None = None, limit: int = 50
+    ) -> list[MemoryRecord]:
         out = list(self._store.values())
         if coordinate is not None:
             out = [r for r in out if r.coordinate == coordinate]

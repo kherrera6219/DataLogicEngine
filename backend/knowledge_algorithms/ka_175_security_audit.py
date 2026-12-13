@@ -43,9 +43,7 @@ class KA175Input(BaseModel):
         },
     )
 
-    controls: list[SecurityControlEvidence] = Field(
-        min_length=1, max_length=100_000
-    )
+    controls: list[SecurityControlEvidence] = Field(min_length=1, max_length=100_000)
 
 
 class KA175SecurityAudit(KnowledgeAlgorithm):

@@ -22,4 +22,3 @@ class FROSTBridge:
 
     def status(self) -> dict[str, Any]:
         return self.frost.check_health()
-

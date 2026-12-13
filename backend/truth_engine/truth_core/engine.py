@@ -689,7 +689,11 @@ class TruthCoreEngine:
         seen = set()
         deduped = []
         for node in nodes:
-            props = _raw_value if isinstance(_raw_value := node.get("props"), dict) else node
+            props = (
+                _raw_value
+                if isinstance(_raw_value := node.get("props"), dict)
+                else node
+            )
             key = (
                 props.get("uid")
                 or props.get("node_id")

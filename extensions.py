@@ -46,11 +46,12 @@ else:
 from sqlalchemy import event
 from sqlalchemy.engine import Engine
 
+
 @event.listens_for(Engine, "connect")
 def set_sqlite_pragma(dbapi_connection, connection_record):
     """Enable WAL mode and Foreign Keys for SQLite connections."""
     # Check if we are really dealing with a sqlite3 connection
-    if type(dbapi_connection).__module__ == 'sqlite3':
+    if type(dbapi_connection).__module__ == "sqlite3":
         cursor = dbapi_connection.cursor()
         try:
             cursor.execute("PRAGMA journal_mode=WAL")
@@ -59,6 +60,8 @@ def set_sqlite_pragma(dbapi_connection, connection_record):
             cursor.close()
         except Exception:
             pass
+
+
 login_manager = LoginManager()
 csrf = CSRFProtect()
 migrate = Migrate()
@@ -83,8 +86,8 @@ def _current_encryption_manager():
 audit_logger = cast("AuditLogger", LocalProxy(_current_audit_logger))
 encryption_manager = cast("EncryptionManager", LocalProxy(_current_encryption_manager))
 
-login_manager.login_message = 'Please log in to access this page'
-login_manager.login_message_category = 'info'
+login_manager.login_message = "Please log in to access this page"
+login_manager.login_message_category = "info"
 
 # Initialize Limiter with key_func but deferred app init
 from flask_limiter import Limiter

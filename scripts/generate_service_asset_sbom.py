@@ -92,7 +92,9 @@ def build_service_sbom(lock: dict[str, Any], product_version: str) -> dict[str, 
                 {"name": "dle.lockStatus", "value": str(lock["status"])},
                 {
                     "name": "dle.productionProvisioningAuthorized",
-                    "value": str(bool(lock["production_provisioning_authorized"])).lower(),
+                    "value": str(
+                        bool(lock["production_provisioning_authorized"])
+                    ).lower(),
                 },
                 {
                     "name": "dle.architectureChangeAuthorized",
@@ -114,11 +116,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--output",
         type=Path,
-        default=Path("reports/production-readiness/2026/phase-14/sbom-services.cdx.json"),
+        default=Path(
+            "reports/production-readiness/2026/phase-14/sbom-services.cdx.json"
+        ),
     )
     args = parser.parse_args(argv)
     lock = json.loads(args.lock.read_text(encoding="utf-8"))
-    product = json.loads((ROOT / "config" / "product-versions.json").read_text(encoding="utf-8"))
+    product = json.loads(
+        (ROOT / "config" / "product-versions.json").read_text(encoding="utf-8")
+    )
     payload = build_service_sbom(lock, str(product["product"]["version"]))
     output = args.output if args.output.is_absolute() else ROOT / args.output
     output.parent.mkdir(parents=True, exist_ok=True)

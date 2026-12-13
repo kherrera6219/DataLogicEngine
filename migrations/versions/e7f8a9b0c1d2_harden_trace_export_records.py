@@ -37,7 +37,9 @@ def _column_exists(inspector, table, col):
 
 def _index_exists(inspector, table, index_name):
     try:
-        return any(idx.get("name") == index_name for idx in inspector.get_indexes(table))
+        return any(
+            idx.get("name") == index_name for idx in inspector.get_indexes(table)
+        )
     except Exception:
         return False
 

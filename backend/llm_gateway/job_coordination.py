@@ -38,7 +38,9 @@ class RedisGatewayJobCoordinator:
 
     def __init__(self, redis_client: Any, *, prefix: str = "gateway:jobs") -> None:
         if redis_client is None:
-            raise GatewayJobCoordinatorUnavailable("Redis gateway job client is unavailable")
+            raise GatewayJobCoordinatorUnavailable(
+                "Redis gateway job client is unavailable"
+            )
         self.redis = redis_client
         self.prefix = str(prefix).strip() or "gateway:jobs"
 
@@ -73,25 +75,33 @@ class RedisGatewayJobCoordinator:
 
     def acquire(self, job_id: str, *, worker_id: str, lease_seconds: int) -> bool:
         try:
-            return bool(self.redis.set(
-                self._key(job_id, "lease"),
-                str(worker_id),
-                nx=True,
-                ex=max(5, int(lease_seconds)),
-            ))
+            return bool(
+                self.redis.set(
+                    self._key(job_id, "lease"),
+                    str(worker_id),
+                    nx=True,
+                    ex=max(5, int(lease_seconds)),
+                )
+            )
         except Exception as exc:
-            raise GatewayJobCoordinatorUnavailable("Gateway job lease acquisition failed") from exc
+            raise GatewayJobCoordinatorUnavailable(
+                "Gateway job lease acquisition failed"
+            ) from exc
 
     def release(self, job_id: str, *, worker_id: str) -> bool:
         try:
-            return bool(self.redis.eval(
-                _RELEASE_LEASE_LUA,
-                1,
-                self._key(job_id, "lease"),
-                str(worker_id),
-            ))
+            return bool(
+                self.redis.eval(
+                    _RELEASE_LEASE_LUA,
+                    1,
+                    self._key(job_id, "lease"),
+                    str(worker_id),
+                )
+            )
         except Exception as exc:
-            raise GatewayJobCoordinatorUnavailable("Gateway job lease release failed") from exc
+            raise GatewayJobCoordinatorUnavailable(
+                "Gateway job lease release failed"
+            ) from exc
 
     def renew(
         self,
@@ -101,13 +111,15 @@ class RedisGatewayJobCoordinator:
         lease_seconds: int,
     ) -> bool:
         try:
-            return bool(self.redis.eval(
-                _RENEW_LEASE_LUA,
-                1,
-                self._key(job_id, "lease"),
-                str(worker_id),
-                max(5, int(lease_seconds)),
-            ))
+            return bool(
+                self.redis.eval(
+                    _RENEW_LEASE_LUA,
+                    1,
+                    self._key(job_id, "lease"),
+                    str(worker_id),
+                    max(5, int(lease_seconds)),
+                )
+            )
         except Exception as exc:
             raise GatewayJobCoordinatorUnavailable(
                 "Gateway job lease renewal failed"
@@ -130,14 +142,23 @@ class RedisGatewayJobCoordinator:
         try:
             key = self._key(job_id, "state")
             pipe = self.redis.pipeline(transaction=True)
-            pipe.set(key, json.dumps({
-                "job_id": event.job_id,
-                "state": event.state,
-                "updated_at_epoch": event.updated_at_epoch,
-            }, sort_keys=True), ex=max(60, int(retention_seconds)))
+            pipe.set(
+                key,
+                json.dumps(
+                    {
+                        "job_id": event.job_id,
+                        "state": event.state,
+                        "updated_at_epoch": event.updated_at_epoch,
+                    },
+                    sort_keys=True,
+                ),
+                ex=max(60, int(retention_seconds)),
+            )
             pipe.execute()
         except Exception as exc:
-            raise GatewayJobCoordinatorUnavailable("Gateway job state update failed") from exc
+            raise GatewayJobCoordinatorUnavailable(
+                "Gateway job state update failed"
+            ) from exc
 
     def request_cancel(self, job_id: str, *, retention_seconds: int) -> None:
         try:
@@ -147,10 +168,14 @@ class RedisGatewayJobCoordinator:
                 ex=max(60, int(retention_seconds)),
             )
         except Exception as exc:
-            raise GatewayJobCoordinatorUnavailable("Gateway job cancellation update failed") from exc
+            raise GatewayJobCoordinatorUnavailable(
+                "Gateway job cancellation update failed"
+            ) from exc
 
     def is_cancel_requested(self, job_id: str) -> bool:
         try:
             return self.redis.exists(self._key(job_id, "cancel")) == 1
         except Exception as exc:
-            raise GatewayJobCoordinatorUnavailable("Gateway job cancellation read failed") from exc
+            raise GatewayJobCoordinatorUnavailable(
+                "Gateway job cancellation read failed"
+            ) from exc

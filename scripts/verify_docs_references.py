@@ -28,7 +28,10 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 def is_external_link(target: str) -> bool:
     """Return True if the target points to an external site, protocol, or template domain."""
     target_lower = target.strip().lower()
-    if any(target_lower.startswith(proto) for proto in ("http://", "https://", "mailto:", "ftp:")):
+    if any(
+        target_lower.startswith(proto)
+        for proto in ("http://", "https://", "mailto:", "ftp:")
+    ):
         return True
     return False
 
@@ -37,7 +40,7 @@ def exists_case_sensitive(path: Path) -> bool:
     """Check if a path exists on disk with exact case-sensitivity match (prevents CI Linux failures)."""
     if not path.exists():
         return False
-    
+
     current = path.resolve()
     # Traverse directory tree upwards, checking exact spelling/case in each directory listing
     while current != current.parent:
@@ -64,12 +67,12 @@ def collect_active_markdown_files(root: Path) -> list[Path]:
     - Auto-generated inventory assets: docs/GENERATED_STRUCTURE.md, docs/FILE_INVENTORY.csv.
     """
     md_files: list[Path] = []
-    
+
     # Scan root folder
     for path in root.glob("*.md"):
         if path.is_file():
             md_files.append(path)
-            
+
     # Scan docs folder recursively
     docs_dir = root / "docs"
     if docs_dir.is_dir():
@@ -82,7 +85,7 @@ def collect_active_markdown_files(root: Path) -> list[Path]:
             if path.name == "GENERATED_STRUCTURE.md":
                 continue
             md_files.append(path)
-            
+
     return sorted(md_files)
 
 
@@ -129,7 +132,7 @@ def validate_headings(lines: list[str]) -> list[str]:
     h1_count = 0
     prev_level = 0
     in_fence = False
-    
+
     for idx, line in enumerate(lines, start=1):
         stripped = line.lstrip()
         if stripped.startswith(("```", "~~~")):
@@ -150,7 +153,7 @@ def validate_headings(lines: list[str]) -> list[str]:
                     f"Line {idx}: Skipped heading level from h{prev_level} to h{level} (e.g. ## directly to ####)"
                 )
             prev_level = level
-            
+
     if h1_count > 1:
         warnings.append(
             f"Multiple h1 headings found ({h1_count}). Document should ideally contain exactly one top-level h1 heading."
@@ -160,23 +163,23 @@ def validate_headings(lines: list[str]) -> list[str]:
 
 def main() -> int:
     active_files = collect_active_markdown_files(ROOT_DIR)
-    
+
     strict_errors: list[str] = []
     style_warnings: list[str] = []
-    
+
     print(f"Discovered {len(active_files)} active markdown files for validation.")
-    
+
     for file_path in active_files:
         rel_path = file_path.relative_to(ROOT_DIR)
-        
+
         try:
             content = file_path.read_text(encoding="utf-8")
         except OSError as exc:
             strict_errors.append(f"{rel_path}: failed to read file: {exc}")
             continue
-            
+
         lines = content.splitlines()
-        
+
         # 1. Backtick reference validation across every active document. Phase 16
         # consolidation proved that limiting this check to index pages can leave
         # runtime and assurance documents pointing at moved source files.
@@ -196,7 +199,7 @@ def main() -> int:
                 strict_errors.append(
                     f"{rel_path}:{line_no}: missing/casing-incorrect referenced file `{ref}`"
                 )
-        
+
         # 2. Markdown Links Target Validation (Full link verification)
         for line_no, target in collect_markdown_links(lines):
             # Ignore external links or anchor only links
@@ -205,43 +208,47 @@ def main() -> int:
             if target.startswith("#"):
                 # Inside-document anchor; skip checking on files
                 continue
-                
+
             # Split target file from anchor (e.g. docs/API.md#authentication -> docs/API.md)
             target_file = target.split("#")[0].strip()
             if not target_file:
                 continue
-                
+
             # Resolve relative to the source file containing the link
             resolved = (file_path.parent / target_file).resolve()
-            
+
             # Fallback check relative to repo root
             if not resolved.exists():
                 resolved = (ROOT_DIR / target_file).resolve()
-                
+
             if not exists_case_sensitive(resolved):
                 strict_errors.append(
                     f"{rel_path}:{line_no}: broken local link target `{target}`"
                 )
-                
+
         # 3. Document Headings Check
         headings_warnings = validate_headings(lines)
         for warn in headings_warnings:
             style_warnings.append(f"{rel_path}: {warn}")
-            
+
     # Output Report
     if style_warnings:
         print("\nStyle & Heading Structure Warnings:")
         for warn in style_warnings:
             print(f" [WARN] {warn}")
-            
+
     if strict_errors:
         print("\nBroken Link & Reference Errors:")
         for err in strict_errors:
             print(f" [ERR]  {err}")
-        print(f"\nDocumentation validation failed: {len(strict_errors)} errors, {len(style_warnings)} warnings.")
+        print(
+            f"\nDocumentation validation failed: {len(strict_errors)} errors, {len(style_warnings)} warnings."
+        )
         return 1
-        
-    print(f"\nDocumentation validation passed: 0 errors, {len(style_warnings)} warnings.")
+
+    print(
+        f"\nDocumentation validation passed: 0 errors, {len(style_warnings)} warnings."
+    )
     return 0
 
 

@@ -4,7 +4,10 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from backend.simulation.multi_agent_engine import MultiAgentSimulationEngine as SimulationEngine, create_multi_agent_simulation_engine as create_simulation_engine
+from backend.simulation.multi_agent_engine import (
+    MultiAgentSimulationEngine as SimulationEngine,
+    create_multi_agent_simulation_engine as create_simulation_engine,
+)
 
 
 def test_create_simulation_engine_factory():
@@ -48,7 +51,9 @@ def test_create_simulation_rate_limit():
 @pytest.mark.asyncio
 async def test_run_simulation_success_quick_depth():
     engine = SimulationEngine()
-    sim_id = engine.create_simulation("How should we store records?", {"tenant": "acme"})
+    sim_id = engine.create_simulation(
+        "How should we store records?", {"tenant": "acme"}
+    )
 
     responses = [
         "context analysis",
@@ -142,7 +147,9 @@ def test_process_query_without_running_loop():
     expected = {"status": "completed", "final_conclusion": "ok"}
 
     with patch.object(engine, "create_simulation", return_value="sim-1"):
-        with patch.object(engine, "run_simulation", new=AsyncMock(return_value=expected)):
+        with patch.object(
+            engine, "run_simulation", new=AsyncMock(return_value=expected)
+        ):
             result = engine.process_query("q", {})
 
     assert result == expected
@@ -154,7 +161,9 @@ async def test_process_query_with_running_loop():
     expected = {"status": "completed", "final_conclusion": "async-ok"}
 
     with patch.object(engine, "create_simulation", return_value="sim-2"):
-        with patch.object(engine, "run_simulation", new=AsyncMock(return_value=expected)):
+        with patch.object(
+            engine, "run_simulation", new=AsyncMock(return_value=expected)
+        ):
             result = engine.process_query("q", {})
 
     assert result == expected

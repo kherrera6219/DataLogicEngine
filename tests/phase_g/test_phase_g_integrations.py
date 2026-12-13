@@ -67,8 +67,16 @@ def test_provenance_record_exports_w3c_prov_json():
 
 
 def test_truthmemory_commit_stores_w3c_prov(app, monkeypatch):
-    monkeypatch.setattr(TruthMemoryCommitService, "_write_audit_bundle_object", staticmethod(lambda run, bundle: {}))
-    monkeypatch.setattr(TruthMemoryCommitService, "_anchor_merkle_root", staticmethod(lambda run, merkle_root: {}))
+    monkeypatch.setattr(
+        TruthMemoryCommitService,
+        "_write_audit_bundle_object",
+        staticmethod(lambda run, bundle: {}),
+    )
+    monkeypatch.setattr(
+        TruthMemoryCommitService,
+        "_anchor_merkle_root",
+        staticmethod(lambda run, merkle_root: {}),
+    )
 
     with app.app_context():
         run = TraceRun(
@@ -85,7 +93,9 @@ def test_truthmemory_commit_stores_w3c_prov(app, monkeypatch):
 
         TruthMemoryCommitService().commit(run, db.session)
 
-        event = TruthAuditEvent.query.filter_by(event_type="audit_bundle_commit").first()
+        event = TruthAuditEvent.query.filter_by(
+            event_type="audit_bundle_commit"
+        ).first()
         assert event is not None
         assert event.event_data["w3c_prov"]["entity"]
 
@@ -102,7 +112,10 @@ def test_mcp_router_does_not_advertise_sampling_or_resource_subscription():
                 "method": "sampling/createMessage",
                 "params": {
                     "messages": [
-                        {"role": "user", "content": {"type": "text", "text": "Summarize the trace."}}
+                        {
+                            "role": "user",
+                            "content": {"type": "text", "text": "Summarize the trace."},
+                        }
                     ]
                 },
             },
@@ -143,7 +156,9 @@ def test_sdk_v070_dsqp_and_coordinate_resolver_work_offline():
 
     assert ukg_sdk.__version__ == "0.7.0"
     coordinate = CoordinateResolver17().resolve("compliance audit risk").to_dict()
-    persona = DSQPClient().construct("compliance audit risk", coordinate, axis_number=10)
+    persona = DSQPClient().construct(
+        "compliance audit risk", coordinate, axis_number=10
+    )
 
     assert coordinate["axis_17"] == "high_stakes"
     assert persona["success"] is True

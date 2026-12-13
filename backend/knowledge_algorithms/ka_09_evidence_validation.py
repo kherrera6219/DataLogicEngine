@@ -108,7 +108,9 @@ def run(context: dict[str, Any]) -> dict[str, Any]:
     try:
         algo = KA009EvidenceValidation(context)
         result = algo.run(context)
-        output = _raw_value if isinstance(_raw_value := result.get("output"), dict) else {}
+        output = (
+            _raw_value if isinstance(_raw_value := result.get("output"), dict) else {}
+        )
         if output.get("status"):
             result["status"] = output["status"]
         return result

@@ -35,4 +35,3 @@ class DMRFDesktopConfig:
             return {**DEFAULT_CONFIG, **data}
         except Exception:
             return dict(DEFAULT_CONFIG)
-

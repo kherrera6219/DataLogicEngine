@@ -92,21 +92,14 @@ def test_real_controller_layer9_consumes_actual_canonical_outputs():
     result = MetaReasoningController(controller).evaluate(
         L9Input(
             simulation_id="cp19-b-l9",
-            problem_spec={
-                "original_query": "How should this deployment be validated?"
-            },
+            problem_spec={"original_query": "How should this deployment be validated?"},
             l8_gate_result={
                 "overall_confidence": 0.98,
-                "domain_confidences": [
-                    {"domain": "operations", "confidence": 0.99}
-                ],
-                "quantum_summary": (
-                    "Validate the deployment with bounded tests."
-                ),
+                "domain_confidences": [{"domain": "operations", "confidence": 0.99}],
+                "quantum_summary": ("Validate the deployment with bounded tests."),
             },
             reasoning_trace={
-                f"layer{number}": {"output": "ok"}
-                for number in range(1, 9)
+                f"layer{number}": {"output": "ok"} for number in range(1, 9)
             },
             risk_domain="standard",
         )
@@ -131,9 +124,7 @@ def test_real_controller_layer10_uses_corrected_canonical_identities():
             l9_result={
                 "readiness_score": 0.99,
                 "epistemic_report": {
-                    "current_output": (
-                        "Use a staged and validated deployment."
-                    )
+                    "current_output": ("Use a staged and validated deployment.")
                 },
             },
             risk_domain="standard",
@@ -148,9 +139,7 @@ def test_real_controller_layer10_uses_corrected_canonical_identities():
         "KA-1079",
         *EmergenceDetectionController.L10_KAS,
     }.issubset(result.kas_invoked)
-    assert {"KA-108", "KA-109", "KA-079"}.isdisjoint(
-        result.kas_invoked
-    )
+    assert {"KA-108", "KA-109", "KA-079"}.isdisjoint(result.kas_invoked)
 
 
 def test_real_simulation_consumers_read_typed_outputs():
@@ -203,9 +192,7 @@ def test_real_pov_consumers_read_named_canonical_outputs():
 
 
 def test_production_callers_do_not_invoke_legacy_result_methods():
-    forbidden = re.compile(
-        r"\.(?:execute_algorithm|execute_legacy|execute_ka)\s*\("
-    )
+    forbidden = re.compile(r"\.(?:execute_algorithm|execute_legacy|execute_ka)\s*\(")
     findings = []
     for source_root in ("backend", "core"):
         for path in (REPO_ROOT / source_root).rglob("*.py"):
@@ -214,9 +201,7 @@ def test_production_callers_do_not_invoke_legacy_result_methods():
                 start=1,
             ):
                 if forbidden.search(line):
-                    findings.append(
-                        f"{path.relative_to(REPO_ROOT)}:{line_number}"
-                    )
+                    findings.append(f"{path.relative_to(REPO_ROOT)}:{line_number}")
 
     assert findings == []
 

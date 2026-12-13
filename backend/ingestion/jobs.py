@@ -185,7 +185,9 @@ class IngestionJobRunner:
                     source_label=source_label,
                     metadata=(
                         _raw_value
-                        if isinstance(_raw_value := request_options.get("_request_metadata"), dict)
+                        if isinstance(
+                            _raw_value := request_options.get("_request_metadata"), dict
+                        )
                         else None
                     ),
                     ingestion_id=job_id,
@@ -199,7 +201,8 @@ class IngestionJobRunner:
                     summary = dict(durable_job.result_summary or result.to_dict())
                     summary["neo4j_sync"] = (
                         {"status": "pending_outbox"}
-                        if request_options.get("_sync_neo4j") and result.chunks_created > 0
+                        if request_options.get("_sync_neo4j")
+                        and result.chunks_created > 0
                         else None
                     )
                     durable_job.result_summary = summary

@@ -23,7 +23,9 @@ def upgrade():
         sa.Column("idempotency_key", sa.String(length=128), nullable=False),
         sa.Column("request_sha256", sa.String(length=64), nullable=False),
         sa.Column("request_id", sa.String(length=128), nullable=False),
-        sa.Column("state", sa.String(length=24), nullable=False, server_default="pending"),
+        sa.Column(
+            "state", sa.String(length=24), nullable=False, server_default="pending"
+        ),
         sa.Column("response_status", sa.Integer(), nullable=True),
         sa.Column("response_payload", sa.JSON(), nullable=True),
         sa.Column("run_id", sa.String(length=36), nullable=True),

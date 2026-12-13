@@ -34,6 +34,12 @@ vi.mock('@/lib/api', () => ({
   },
 }));
 
+vi.mock('@/lib/api/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/api/client')>()),
+  // FeatureFlagProvider fetches flags on mount; keep it off the network.
+  request: vi.fn().mockResolvedValue({ flags: {} }),
+}));
+
 vi.mock('@/lib/socket', () => {
   const mSocket = {
     on: vi.fn(),
