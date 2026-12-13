@@ -20,6 +20,12 @@
 
 ## Unreleased source after 4.4.6 - 2026-11-13
 
+- The TruthGate policy (`policies/truthgate.rego` and its Python fallback)
+  now treats `high_risk`, `high` and `critical` as critical domains. Layer 8
+  sends `high_risk` for every high-stakes request, so before this a measured
+  governance score below 0.995 on a healthcare, finance, legal or safety
+  request was never blocked. Expect more high-stakes answers to be blocked
+  until their evidence support reaches 0.995.
 - Rename the governed confidence score to the governance score. It is a
   weighted evidence-support coverage ratio, not a probability that an answer
   is correct. Gateway chat responses add `governance_score` and

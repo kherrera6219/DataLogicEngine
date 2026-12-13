@@ -133,3 +133,61 @@ def test_policy_gate_keeps_validator_signal_for_unmeasured_standard_score():
         policy_signal=1.0,
         minimum_score=risk_domain_threshold("standard"),
     ) == (1.0, False)
+
+
+def test_python_policy_blocks_measured_high_risk_score_below_threshold():
+    from backend.governed_execution.l8_security_controls import risk_domain_threshold
+
+    result = OPAPolicyEvaluator().evaluate(
+        {
+            "risk_domain": "high_risk",
+            "overall_confidence": 0.9,
+            "minimum_confidence": risk_domain_threshold("high_risk"),
+        }
+    )
+
+    assert result["allow"] is False
+    assert "critical_domain_confidence_below_0_995" in result["violations"]
+
+
+def test_python_policy_allows_high_risk_score_at_threshold():
+    from backend.governed_execution.l8_security_controls import risk_domain_threshold
+
+    result = OPAPolicyEvaluator().evaluate(
+        {
+            "risk_domain": "high_risk",
+            "overall_confidence": 0.995,
+            "minimum_confidence": risk_domain_threshold("high_risk"),
+        }
+    )
+
+    assert result["allow"] is True
+
+
+def test_python_policy_leaves_standard_domain_threshold_to_layer8():
+    result = OPAPolicyEvaluator().evaluate(
+        {
+            "risk_domain": "standard",
+            "overall_confidence": 0.5,
+            "minimum_confidence": 0.95,
+        }
+    )
+
+    assert result["allow"] is True
+
+
+def test_rego_and_python_policy_list_the_same_critical_domains():
+    import re
+    from pathlib import Path
+
+    from backend.truth_engine.truth_gate.opa_policy import CRITICAL_RISK_DOMAINS
+
+    rego = (
+        Path(__file__).resolve().parents[2] / "policies" / "truthgate.rego"
+    ).read_text(encoding="utf-8")
+    rego_domains = set(
+        re.findall(r'critical_domain if input\.risk_domain == "([a-z_]+)"', rego)
+    )
+
+    assert rego_domains == set(CRITICAL_RISK_DOMAINS)
+    assert "high_risk" in rego_domains
