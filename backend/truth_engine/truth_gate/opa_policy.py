@@ -9,6 +9,13 @@ import subprocess
 from typing import Any
 
 
+# Must match the critical_domain rules in policies/truthgate.rego. Layer 8
+# sends "high_risk" for every high-stakes request, so it has to be listed.
+CRITICAL_RISK_DOMAINS = frozenset(
+    {"healthcare", "finance", "legal", "safety", "high_risk", "high", "critical"}
+)
+
+
 class OPAPolicyEvaluator:
     """Evaluate TruthGate policy offline through OPA when available."""
 
@@ -87,10 +94,7 @@ class OPAPolicyEvaluator:
         confidence = float(input_data.get("overall_confidence") or 0.0)
         minimum_confidence = float(input_data.get("minimum_confidence") or 0.995)
         violations = []
-        if (
-            risk_domain in {"healthcare", "finance", "legal", "safety"}
-            and confidence < minimum_confidence
-        ):
+        if risk_domain in CRITICAL_RISK_DOMAINS and confidence < minimum_confidence:
             threshold_label = f"{minimum_confidence:.3f}".replace(".", "_")
             violations.append(f"critical_domain_confidence_below_{threshold_label}")
         if input_data.get("axis_17_requires_human") and not input_data.get(

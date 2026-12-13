@@ -20,6 +20,12 @@
 
 ## Unreleased source after 4.4.6 - 2026-11-13
 
+- The TruthGate policy (`policies/truthgate.rego` and its Python fallback)
+  now treats `high_risk`, `high` and `critical` as critical domains. Layer 8
+  sends `high_risk` for every high-stakes request, so before this a measured
+  governance score below 0.995 on a healthcare, finance, legal or safety
+  request was never blocked. Expect more high-stakes answers to be blocked
+  until their evidence support reaches 0.995.
 - Move the owner-selected cloud models to the December 2026 flagships:
   OpenAI `gpt-6.3-astra` (Responses API, High reasoning) and Google
   `gemini-4-carbon` (1,048,576-token unified context, 65,536 default output).
