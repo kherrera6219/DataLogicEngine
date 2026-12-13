@@ -660,6 +660,7 @@ def _gateway_result_payload(response, data: dict) -> tuple[dict, int]:
                 fallback="Gateway failed to generate a response",
             ),
             "code": code,
+            "governance_score_measurement": confidence_measurement,
             "confidence_measurement": confidence_measurement,
             "convergence": convergence,
         }, status
@@ -676,7 +677,9 @@ def _gateway_result_payload(response, data: dict) -> tuple[dict, int]:
         "usage": response.usage,
         "trace_summary": _trace_summary_for_response(response),
         "coordinates": response.coordinate,
+        "governance_score": confidence_score,
         "confidence_score": confidence_score,
+        "governance_score_measurement": confidence_measurement,
         "confidence_measurement": confidence_measurement,
         "convergence": convergence,
         "claims": response.claims if isinstance(response.claims, list) else [],
@@ -1360,6 +1363,9 @@ async def openai_compatible_chat_completions():
                 "request_id": request_id,
                 "run_id": native_payload.get("run_id"),
                 "trace": native_payload.get("audit_trail"),
+                "governance_score_measurement": native_payload.get(
+                    "confidence_measurement"
+                ),
                 "confidence_measurement": native_payload.get("confidence_measurement"),
                 "provider_used": native_payload.get("provider_used"),
                 "model_used": native_payload.get("model_used"),
@@ -1554,6 +1560,7 @@ async def gateway_chat():
                     "virtual_model": data.get("virtual_model"),
                     "status": response.status,
                     "failure": response.failure,
+                    "governance_score_measurement": confidence_measurement,
                     "confidence_measurement": confidence_measurement,
                     "convergence": convergence,
                 }
@@ -1596,7 +1603,9 @@ async def gateway_chat():
         "usage": response.usage,
         "trace_summary": _trace_summary_for_response(response),
         "coordinates": response.coordinate,
+        "governance_score": confidence_score,
         "confidence_score": confidence_score,
+        "governance_score_measurement": confidence_measurement,
         "confidence_measurement": confidence_measurement,
         "convergence": convergence,
         "claims": claims,

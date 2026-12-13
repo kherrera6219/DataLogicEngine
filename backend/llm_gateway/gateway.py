@@ -742,6 +742,7 @@ class LLMGateway:
             "event_id": sequence,
             "delivery_mode": "validated_output",
             "run_id": response.run_id,
+            "governance_score_measurement": response.confidence_measurement,
             "confidence_measurement": response.confidence_measurement,
             "convergence": response.convergence,
         }

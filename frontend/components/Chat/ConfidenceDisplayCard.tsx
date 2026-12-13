@@ -28,7 +28,7 @@ export function ConfidenceDisplayCard({ display, compact = false }: ConfidenceDi
   return (
     <div className={`rounded-lg border border-slate-200 bg-white/70 dark:border-white/10 dark:bg-white/5 ${compact ? 'p-2' : 'p-3'}`}>
       <div className="flex items-center justify-between gap-3">
-        <span className="text-xs font-medium text-slate-600 dark:text-slate-300">Evidence support</span>
+        <span className="text-xs font-medium text-slate-600 dark:text-slate-300">Governance score</span>
         <span className="font-semibold">{valueLabel}</span>
       </div>
       {statusLabel !== valueLabel && (

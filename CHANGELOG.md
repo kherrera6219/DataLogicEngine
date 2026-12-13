@@ -20,6 +20,17 @@
 
 ## Unreleased source after 4.4.6 - 2026-11-13
 
+- Rename the governed confidence score to the governance score. It is a
+  weighted evidence-support coverage ratio, not a probability that an answer
+  is correct. Gateway chat responses add `governance_score` and
+  `governance_score_measurement`. The existing `confidence_score` and
+  `confidence_measurement` fields still carry the same values but are
+  deprecated. The chat UI card now reads "Governance score". The formula
+  identifier stays `dle-confidence.v1` and the trace database is unchanged.
+- Layer 8 now blocks a high-stakes request (healthcare, finance, legal,
+  safety, high or critical risk) when its governance score could not be
+  measured, recording `governance_score_not_measured`. Previously such a run
+  passed the 0.995 gate on the binary validator signal.
 - Add a nullable `attributes` JSON column to `ukg_time_contexts`
   (Alembic `d4e5f6a7b8c9`, lossless, authorized for runtime upgrade from
   `c3d4e5f6a7b8`). Axis 13 now stores time type, granularity, recurrence,

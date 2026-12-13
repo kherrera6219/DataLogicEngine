@@ -156,6 +156,10 @@ def test_api_key_auth_header(app_client):
     )
     assert resp.json["audit_trail"]["download_url"] == "/api/v1/trace/runs/run1/export"
     assert resp.json["confidence_score"] == 0.91
+    assert resp.json["governance_score"] == 0.91
+    assert (
+        resp.json["governance_score_measurement"] == resp.json["confidence_measurement"]
+    )
     assert resp.json["trace_summary"]["steps"][0]["status"] == "completed"
     assert resp.json["gateway_contract_version"] == "dle-gateway.v1"
     assert resp.json["virtual_model"] == "dle-standard"

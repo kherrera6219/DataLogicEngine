@@ -40,7 +40,7 @@ from backend.governed_execution.knowledge_lifecycle import (
 from backend.governed_execution.prompt import build_refinement_messages
 from backend.governed_execution.public_trace import present_stage_event
 from backend.governed_execution.quality import (
-    build_confidence_display,
+    build_governance_score_display,
     measure_evidence,
 )
 from backend.governed_execution.refinement import CanonicalRefinementWorkflow
@@ -2993,7 +2993,7 @@ class GovernedExecutionOrchestrator:
             "confidence_measurement": context.confidence_measurement.to_dict()
             if context.confidence_measurement
             else None,
-            "confidence_display": build_confidence_display(
+            "confidence_display": build_governance_score_display(
                 context.confidence_measurement,
                 validators=context.validators,
                 evidence_count=len(context.evidence),
