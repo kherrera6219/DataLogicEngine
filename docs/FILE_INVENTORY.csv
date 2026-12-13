@@ -856,14 +856,11 @@ deploy\aws\task-definition.json,1149,.json,2026-10-26 15:26:21 UTC
 deploy\azure\azure-pipelines.yml,1619,.yml,2026-10-26 15:26:21 UTC
 deploy\azure\startup.sh,478,.sh,2026-10-26 15:26:21 UTC
 deploy\backup_database.sh,2218,.sh,2026-10-26 15:26:21 UTC
-deploy\DEPLOYMENT_CHECKLIST.md,5296,.md,2026-10-27 03:06:04 UTC
 deploy\DISASTER_RECOVERY.md,4302,.md,2026-10-27 03:06:04 UTC
 deploy\gcp\cloudbuild.yaml,848,.yaml,2026-10-26 15:26:21 UTC
 deploy\internal-data-plane.candidate-lock.json,4967,.json,2026-10-26 15:26:21 UTC
 deploy\nginx.conf,3680,.conf,2026-10-26 15:26:21 UTC
-deploy\PHASE1_DEPLOYMENT_CHECKLIST.md,12479,.md,2026-10-26 15:26:21 UTC
 deploy\seaweedfs\Dockerfile,1655,,2026-10-26 15:26:21 UTC
-deploy\SENTRY_ALERTS.md,828,.md,2026-10-26 15:26:21 UTC
 deploy\setup_ssl.sh,1890,.sh,2026-10-26 15:26:21 UTC
 deploy\UPTIME_MONITORING.md,1283,.md,2026-10-27 03:06:04 UTC
 deploy\validate_production.py,5351,.py,2026-10-26 15:26:21 UTC
@@ -1002,9 +999,29 @@ docs\archive\research\CROSS_USER_TESTING.md,8875,.md,2026-10-26 15:26:21 UTC
 docs\archive\research\K8S_OPERATOR_DESIGN.md,3094,.md,2026-10-26 15:26:21 UTC
 docs\archive\research\REACT_NATIVE_RESEARCH.md,4342,.md,2026-10-26 15:26:21 UTC
 docs\archive\research\RELEASE_NOTES_v2.5.0.md,8101,.md,2026-10-26 15:26:21 UTC
+docs\archive\retired-2026-12-13\deploy\DEPLOYMENT_CHECKLIST.md,5304,.md,2026-12-13 07:34:43 UTC
+docs\archive\retired-2026-12-13\deploy\PHASE1_DEPLOYMENT_CHECKLIST.md,12269,.md,2026-12-13 07:34:43 UTC
+docs\archive\retired-2026-12-13\deploy\SENTRY_ALERTS.md,1036,.md,2026-12-13 07:34:43 UTC
+docs\archive\retired-2026-12-13\README.md,1777,.md,2026-12-13 07:34:43 UTC
+docs\archive\retired-2026-12-13\reports\app-readiness\ui-placeholder-audit.md,2164,.md,2026-12-13 07:34:43 UTC
+docs\archive\retired-2026-12-13\reports\ci_repair_2026-07-11.md,4254,.md,2026-12-13 07:34:43 UTC
+docs\archive\retired-2026-12-13\reports\code_scanning_alerts_2026-07-08.md,4368,.md,2026-12-13 07:34:43 UTC
+docs\archive\retired-2026-12-13\reports\code_scanning_alerts_2026-07-15.md,5599,.md,2026-12-13 07:34:43 UTC
+docs\archive\retired-2026-12-13\reports\dependabot_alerts_2026-07-07.md,1716,.md,2026-12-13 07:34:43 UTC
+docs\archive\retired-2026-12-13\reports\dependency-alert-remediation-2026-08-01.md,2427,.md,2026-12-13 07:34:43 UTC
+docs\archive\retired-2026-12-13\reports\first_run_qc_2026-07-07.md,12370,.md,2026-12-13 07:34:43 UTC
+docs\archive\retired-2026-12-13\reports\MICROSOFT_ENTERPRISE_PRODUCTION_CODE_REVIEW_2026-02-08.md,11797,.md,2026-12-13 07:34:43 UTC
+docs\archive\retired-2026-12-13\reports\production-code-review-2026-05-23.md,9588,.md,2026-12-13 07:34:43 UTC
+docs\archive\retired-2026-12-13\reports\release-readiness\local-first-phase1-completion-2026-05-25.md,2605,.md,2026-12-13 07:34:43 UTC
+docs\archive\retired-2026-12-13\reports\release-readiness\local-release-evidence-2026-05-23.md,16738,.md,2026-12-13 07:34:43 UTC
+docs\archive\retired-2026-12-13\tests\COMPLETE_TEST_COVERAGE_SUMMARY.md,13501,.md,2026-12-13 07:34:43 UTC
+docs\archive\retired-2026-12-13\tests\PHASE_2_SUMMARY.md,14376,.md,2026-12-13 07:34:43 UTC
+docs\archive\retired-2026-12-13\tests\TEST_IMPROVEMENTS_SUMMARY.md,11886,.md,2026-12-13 07:34:43 UTC
 docs\archive\session-history\ALGORITHMS_PAGE_REMEDIATION_PLAN_2026-08-10.md,11607,.md,2026-10-26 15:26:21 UTC
+docs\archive\session-history\HANDOFF_2026-07-13_through_2026-12-10.md,182205,.md,2026-12-13 07:34:43 UTC
 docs\archive\session-history\HANDOFF_through_2026-07-12.md,113580,.md,2026-10-26 15:26:21 UTC
 docs\archive\session-history\README.md,708,.md,2026-10-26 15:26:21 UTC
+docs\archive\session-history\TODO_history_2026-07-13_through_2026-12-13.md,33071,.md,2026-12-13 07:34:43 UTC
 docs\archive\session-history\TODO_through_2026-07-12.md,166844,.md,2026-10-26 15:26:21 UTC
 docs\archive\whitepapers\4D_Database_Solution Metadata acquation knowleagde graph.pdf,293190,.pdf,2026-10-26 15:26:21 UTC
 docs\archive\whitepapers\Algorithm of Thoughts- Enhancing Exploration of Ideas in Large Language Models.pdf,404266,.pdf,2026-10-26 15:26:21 UTC
@@ -1535,23 +1552,15 @@ reports\app-readiness\a11y-ci-report.json,5614,.json,2026-10-26 15:26:21 UTC
 reports\app-readiness\keyboard-navigation-report.json,621,.json,2026-10-26 15:26:21 UTC
 reports\app-readiness\nvda-manual-checklist.md,1176,.md,2026-10-26 15:26:21 UTC
 reports\app-readiness\playwright-app-readiness-report.json,1367,.json,2026-10-26 15:26:21 UTC
-reports\app-readiness\ui-placeholder-audit.md,1962,.md,2026-10-26 15:26:21 UTC
-reports\ci_repair_2026-07-11.md,4089,.md,2026-10-26 15:26:21 UTC
-reports\code_scanning_alerts_2026-07-08.md,4201,.md,2026-10-26 15:26:21 UTC
-reports\code_scanning_alerts_2026-07-15.md,5458,.md,2026-10-26 15:26:21 UTC
 reports\codesigning_certificate_health.json,1068,.json,2026-10-26 15:26:21 UTC
-reports\dependabot_alerts_2026-07-07.md,1546,.md,2026-10-26 15:26:21 UTC
-reports\dependency-alert-remediation-2026-08-01.md,2251,.md,2026-10-26 15:26:21 UTC
 reports\dev_doctor_report.json,4576,.json,2026-10-26 15:26:21 UTC
 reports\dmrf_phase_f_validation.json,1357,.json,2026-10-26 15:26:21 UTC
 reports\dsqp_benchmark.json,324,.json,2026-10-27 19:40:27 UTC
 reports\dsqp_provider_audit_report.json,33136,.json,2026-10-26 15:26:21 UTC
-reports\first_run_qc_2026-07-07.md,12309,.md,2026-10-26 15:26:21 UTC
 reports\installer_integrity_report.json,623,.json,2026-10-26 15:26:21 UTC
 reports\installer_integrity_validation_report.json,463,.json,2026-10-26 15:26:21 UTC
 reports\installer_signature_report.json,1039,.json,2026-10-26 15:26:21 UTC
 reports\ki_ingestion_evidence.json,8922,.json,2026-10-26 15:26:21 UTC
-reports\MICROSOFT_ENTERPRISE_PRODUCTION_CODE_REVIEW_2026-02-08.md,11751,.md,2026-10-26 15:26:21 UTC
 reports\packaging_resources_report.json,1033,.json,2026-10-26 16:29:20 UTC
 reports\packaging_smoke_report.json,1760,.json,2026-10-26 15:26:21 UTC
 reports\performance_benchmark_report.json,2788,.json,2026-10-26 15:26:21 UTC
@@ -1559,7 +1568,6 @@ reports\phase06_evidence.json,529,.json,2026-10-26 15:26:21 UTC
 reports\phase07_evidence.json,816,.json,2026-10-26 15:26:21 UTC
 reports\phase1_provider_staging_report.json,1671,.json,2026-10-26 15:26:21 UTC
 reports\phase_h_desktop_evidence.json,1152,.json,2026-10-26 15:26:21 UTC
-reports\production-code-review-2026-05-23.md,9514,.md,2026-10-26 15:26:21 UTC
 reports\production-readiness\2026\phase-00\artifacts.json,4634,.json,2026-10-26 15:26:21 UTC
 reports\production-readiness\2026\phase-00\checks.json,4106,.json,2026-10-26 15:26:21 UTC
 reports\production-readiness\2026\phase-00\docs-reviewed.md,1763,.md,2026-10-26 15:26:21 UTC
@@ -1923,8 +1931,6 @@ reports\production-readiness\2026\phase-19\provider-refresh-rebuild\release-cont
 reports\production-readiness\2026\phase-19\provider-refresh-rebuild\release-payload-verification.json,935,.json,2026-10-26 15:26:22 UTC
 reports\production-readiness\2026\phase-19\supporting-plan-validation-2026-08-10.md,5769,.md,2026-10-26 15:26:22 UTC
 reports\release-payload-4.4.6.json,935,.json,2026-10-26 16:29:12 UTC
-reports\release-readiness\local-first-phase1-completion-2026-05-25.md,2412,.md,2026-10-26 15:26:22 UTC
-reports\release-readiness\local-release-evidence-2026-05-23.md,16652,.md,2026-10-26 15:26:22 UTC
 reports\release_governance_report.json,3727,.json,2026-10-26 15:26:22 UTC
 reports\release_payload_report.json,935,.json,2026-10-26 15:26:22 UTC
 reports\remediation\README.md,2524,.md,2026-10-26 15:26:22 UTC
@@ -2156,7 +2162,6 @@ sdk\UKG_Python_SDK\docs\specs\PL-1-107 with members.xlsx,14935,.xlsx,2026-10-26 
 sdk\UKG_Python_SDK\docs\specs\UKG_KA_1_to_114_Enterprise_Registry_with_Libraries.xlsx,41067,.xlsx,2026-10-26 15:26:22 UTC
 sdk\UKG_Python_SDK\examples\basic_overlay.py,433,.py,2026-10-26 15:26:22 UTC
 sdk\UKG_Python_SDK\examples\quickstart.py,668,.py,2026-10-26 15:26:22 UTC
-sdk\UKG_Python_SDK\HOW_TO_USE.md,64,.md,2026-10-26 15:26:22 UTC
 sdk\UKG_Python_SDK\LICENSE,38,,2026-10-26 15:26:22 UTC
 sdk\UKG_Python_SDK\pyproject.toml,502,.toml,2026-10-26 15:26:22 UTC
 sdk\UKG_Python_SDK\pytest.ini,45,.ini,2026-10-26 15:26:22 UTC
@@ -2238,7 +2243,6 @@ tests\axes\test_persona_axes.py,14260,.py,2026-10-26 15:26:22 UTC
 tests\backend\test_dataset_exporter.py,27083,.py,2026-10-26 15:26:22 UTC
 tests\backend\test_runtime_capture.py,8123,.py,2026-10-26 15:26:22 UTC
 tests\benchmarks\test_dsqp_benchmark.py,2418,.py,2026-10-26 15:26:22 UTC
-tests\COMPLETE_TEST_COVERAGE_SUMMARY.md,13692,.md,2026-10-26 15:26:22 UTC
 tests\compliance\test_fullstack_compliance.py,5897,.py,2026-10-26 15:26:22 UTC
 tests\compliance\test_gdpr_comprehensive.py,28132,.py,2026-10-26 15:26:22 UTC
 tests\conftest.py,11414,.py,2026-10-27 01:09:37 UTC
@@ -2583,7 +2587,6 @@ tests\performance\locustfile.py,575,.py,2026-10-26 15:26:22 UTC
 tests\persona\quad\test_persona_scaling.py,21439,.py,2026-10-26 15:26:22 UTC
 tests\persona\quad\test_phase4b_import_compatibility.py,6479,.py,2026-10-26 15:26:22 UTC
 tests\persona\quad\test_phase5_correctness.py,3285,.py,2026-10-26 15:26:22 UTC
-tests\PHASE_2_SUMMARY.md,14627,.md,2026-10-26 15:26:22 UTC
 tests\phase_g\test_advanced_mcp.py,5874,.py,2026-10-26 15:26:22 UTC
 tests\phase_g\test_phase_g_integrations.py,5315,.py,2026-10-26 15:26:22 UTC
 tests\phase_g\test_phase_gb_integrations.py,4774,.py,2026-10-26 15:26:22 UTC
@@ -2631,7 +2634,6 @@ tests\test_e2e_phases.py,7423,.py,2026-10-26 15:26:22 UTC
 tests\test_final_assembly.py,4675,.py,2026-10-26 15:26:22 UTC
 tests\test_hardening_assembly.py,4181,.py,2026-10-26 15:26:22 UTC
 tests\test_health_endpoint.py,4034,.py,2026-10-26 15:26:22 UTC
-tests\TEST_IMPROVEMENTS_SUMMARY.md,12108,.md,2026-10-26 15:26:22 UTC
 tests\test_password_policy.py,2765,.py,2026-10-26 15:26:22 UTC
 tests\test_production_fidelity.py,3116,.py,2026-10-26 15:26:22 UTC
 tests\test_security_hardening.py,2885,.py,2026-10-26 15:26:22 UTC

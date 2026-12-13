@@ -30,7 +30,7 @@ the draft audit revision, and an unpublished observer prototype:
 | Local observer prototype | Five focused tests passed. The local working tree with the prototype passed 3,811 Windows tests, with 18 skips and no failures or setup/collection errors. The privileged Windows observer and actual product traffic have yet to be observed by the hosted workflow. |
 
 Source and CI results leave the Phase B exit gate and installed qualification
-open. The [handoff](../HANDOFF.md#november-25-restart-point) records the next
+open. The [November 25 handoff](../docs/archive/session-history/HANDOFF_2026-07-13_through_2026-12-10.md#november-25-restart-point) records the next
 diagnostic and the audit, air-gap and network observation limits.
 
 The October 29 R-3 Windows source run passed **3,534 tests, 19 skipped,

@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-USER-001 |
 | Title | User guide |
-| Document version | v4.2.5 |
+| Document version | v4.3.0 |
 | Product version | 4.4.6 |
 | Status | release_blocked |
 | Audience | Analysts, operators, pilot users, evaluators, and professional reviewers |
@@ -14,7 +14,7 @@
 | Approver | Kevin Herrera, Product Owner |
 | Source of authority | Approved product boundary, live user workflows, and acceptance evidence |
 | Confidentiality | Public |
-| Last reviewed | 2026-11-06 |
+| Last reviewed | 2026-12-13 |
 | Next-review trigger | User workflow, UI, supported provider, installation, or release-status change |
 | Requirements and evidence | Root plan, product requirements, UI code, and acceptance evidence |
 
@@ -32,6 +32,14 @@ for the recorded decision. Missing chat metrics do not mean a layer was skipped.
 Mechanism questions (“how does … work”) request comprehensive breadth without
 adding an attempt. Answers without governed sources remain allowed; review
 the evidence-support disclosure before relying on their factual claims.
+
+Each answer shows a **Governance score**. It measures how much of the answer
+is supported by governed evidence; it is not a probability that the answer is
+correct. For high-stakes requests (healthcare, finance, legal, safety, or high
+or critical risk), the answer is blocked when the score is below 0.995 or
+cannot be measured. Gemini (`gemini-4-carbon`) is the default model; OpenAI
+(`gpt-6.3-astra`) is used when it is the only configured key or when you
+select it.
 
 The candidate chat/provider update adds an opt-in fallback for desktop chat.
 In **AI Model Controls**, choose a configured primary provider, enable the

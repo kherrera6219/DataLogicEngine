@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-002 |
 | Title | Product change log |
-| Document version | v1.13.5 |
+| Document version | v1.14.0 |
 | Product version | 4.4.6 |
 | Status | active |
 | Audience | Users, operators, integrators, maintainers, and release reviewers |
@@ -14,11 +14,11 @@
 | Approver | Kevin Herrera, Product Owner |
 | Source of authority | Merged source history, release manifests, and validated phase evidence |
 | Confidentiality | Public |
-| Last reviewed | 2026-11-13 |
+| Last reviewed | 2026-12-13 |
 | Next-review trigger | Any user-visible, operational, security, migration, or compatibility change |
 | Requirements and evidence | Commit history and `reports/production-readiness/2026/` |
 
-## Unreleased source after 4.4.6 - 2026-11-13
+## Unreleased source after 4.4.6 - 2026-12-13
 
 - The TruthGate policy (`policies/truthgate.rego` and its Python fallback)
   now treats `high_risk`, `high` and `critical` as critical domains. Layer 8
@@ -57,6 +57,41 @@
   HTTP errors, axis 12 lists top-level locations, KA validation failures
   keep their E400 entry, and the UKG database manager matches the current
   node, edge and algorithm schema.
+- Desktop QC fixes (PR #125). Sidebar navigation works in the installed app;
+  the `app://` handler maps Next 16.5 segment-data paths and returns 404 for
+  missing assets. The renderer CSP allows the loopback WebSocket on port 5000
+  only. Packaged builds refuse `--remote-debugging-port` and `--inspect*`
+  switches, and Electron fuses disable RunAsNode, `NODE_OPTIONS` and CLI
+  inspection. Dark and light themes meet WCAG AA contrast. `/api/v1/health`
+  is exempt from the global rate limit.
+- Diagnostics reports `api_gateway` and `workers` as ready once they are
+  running instead of showing them stopped (PR #126). The backend now starts
+  through `backend/desktop_server.py`, which never enables the Werkzeug
+  debugger in a frozen build and sets a 120-second socket timeout that works
+  on Windows. The Compliance page has a standards registry seeded with NIST
+  CSF 2.0 and SP 800-53 Rev. 5; the Regulatory and Methods APIs now answer
+  instead of returning 503.
+- Apply `ruff format` to the whole Python tree; CI now runs
+  `ruff format --check .` alongside `ruff check .` (PR #124).
+- Move Next.js to 16.5.1 for its security release, and add a mypy ratchet gate
+  to CI (`scripts/dev/check_mypy_baseline.py`). mypy is at zero errors
+  (PRs #121, #122).
+- Local API hardening, compliance Phase C (PR #119). The packaged listener
+  accepts loopback only. Audit-log reads verify the hash chain and raise
+  `AuditChainError` on a broken log, and the new `--verify-audit-log` option
+  exits 0, 1 or 2 for verified, broken or unavailable. The backend logs a
+  warning when it runs elevated. A failed TruthMemory write now raises. KA
+  plan per-node timeouts are 10 times the estimate with a 5-second floor,
+  which fixes a recurring "no measurement" CI failure. LangChain moved to 1.6
+  to clear the orjson advisories.
+- Effective egress configuration readout (PR #118): the owner-only
+  `GET /api/v1/admin/gateway/egress-configuration` endpoint and the
+  `--print-egress-configuration` option report allowed model origins and
+  air-gap and egress-audit state without keys. CI runs the full
+  `ruff check .`.
+
+## Unreleased source after 4.4.6 - 2026-11-13
+
 - Update Soup Sieve to 4.0 for CVE-2026-126190, CVE-2026-126191, and
   CVE-2026-126193. Source and build environments require Python 3.11.5
   or newer. Release builds use the 3.11 series.
@@ -1139,7 +1174,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   dropped.
 
 ### Changed
-- Added first-run QC evidence in `reports/first_run_qc_2026-07-07.md`, covering installed-app service health, internal database connectivity, desktop API-key save/test failure analysis, DSQP idle polling analysis, frozen-backend dependency packaging, focused validation, and remaining reinstall/provider validation steps.
+- Added first-run QC evidence in `docs/archive/retired-2026-12-13/reports/first_run_qc_2026-07-07.md`, covering installed-app service health, internal database connectivity, desktop API-key save/test failure analysis, DSQP idle polling analysis, frozen-backend dependency packaging, focused validation, and remaining reinstall/provider validation steps.
 - Replaced explicit KA stub behavior in `KA-011`, `KA-033`, `KA-039`, `KA-048`, `KA-077`, `KA-109`, and `KA-Master` with deterministic local implementations and focused tests.
 - **Documentation accuracy sweep (v2.0 audit)**: reviewed and corrected the
   `docs/` tree, its diagrams, and root docs against the post-audit

@@ -32,8 +32,14 @@ disposition remain open. Other phase dependencies and human gates are unchanged.
 **November 25 restart:** Main includes the connector and CI repair and the
 experimental loopback model restriction. The current audit work is in draft
 PR #116, with a Linux failure at implementation commit `71dcd9e5`.
-See the [restart handoff](../../HANDOFF.md#november-25-restart-point) before
+See the [November 25 handoff](../../docs/archive/session-history/HANDOFF_2026-07-13_through_2026-12-10.md#november-25-restart-point) before
 continuing. Phase A disposition and the Phase B exit gate remain open.
+
+**December 13 status:** Phase C (CR-C1 to CR-C4) merged in PR #119.
+CR-D1/CR-D2 merged in PRs #127 and #130: the score is `governance_score`, and
+high-stakes requests that are unmeasured or below 0.995 are blocked. CR-D3 to
+CR-D6 and the Phase B proof tasks remain open. See the
+[December 13 restart point](../../HANDOFF.md#december-13-restart-point).
 
 **December 12 Phase D checkpoint:** Kevin named the score `governance_score`.
 A verify-first pass over CR-D1 to CR-D6 found that the live score is

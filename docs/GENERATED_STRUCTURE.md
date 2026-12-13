@@ -1699,9 +1699,7 @@ tests/
 │   └── verify_registry.ps1
 ├── _helpers.py
 ├── AGENTS.override.md
-├── COMPLETE_TEST_COVERAGE_SUMMARY.md
 ├── conftest.py
-├── PHASE_2_SUMMARY.md
 ├── test_app_security.py
 ├── test_config.py
 ├── test_critical_fixes.py

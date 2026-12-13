@@ -1,3 +1,5 @@
+> **Archived 2026-12-13.** Historical record moved out of the active tree during the December 2026 documentation cleanup. It is not current guidance; see [`docs/README.md`](../../../README.md) for current documentation.
+
 # Dependency alert remediation - 2026-08-01
 
 ## Scope and result
