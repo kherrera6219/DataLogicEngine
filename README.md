@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-001 |
 | Title | Product entry point |
-| Document version | v1.13.17 |
+| Document version | v1.13.18 |
 | Product version | 4.4.6 |
 | Status | release_blocked |
 | Audience | Users, evaluators, integrators, and professional reviewers |
@@ -14,7 +14,7 @@
 | Approver | Kevin Herrera, Product Owner |
 | Source of authority | `PRODUCTION_COMPLETION_PLAN_2026.md`, `config/product-versions.json`, and release evidence |
 | Confidentiality | Public |
-| Last reviewed | 2026-12-10 |
+| Last reviewed | 2026-12-12 |
 | Next-review trigger | Product scope, supported workflow, packaging, or release-status change |
 | Requirements and evidence | Root plan, `TODO.md`, and `reports/production-readiness/2026/` |
 
@@ -50,16 +50,37 @@ update check, crash-reporting egress, or phone-home.
 > installed-system, accessibility, provider, recovery, independent-review,
 > pilot, and soak acceptance remain release gates.
 
-**December 10 progress.** The Phase B egress audit chain (PR #116) and the
-dependency fixes (PR #117) are merged; GitHub reports zero open dependency
-alerts. PR #118 adds an owner-only, read-only view of the effective egress
-configuration (`GET /api/v1/admin/gateway/egress-configuration` and the
-`--print-egress-configuration` backend option), the CR-B3 egress-audit
-exit-gate tests, and a clean full Ruff check that CI now enforces. Phase B
-still requires whole-product air-gap evidence, outbound network observation and
-a dated egress attestation; model egress auditing remains opt-in. The current
-commits, test results, and restart steps are in the
-[project handoff](HANDOFF.md#december-10-restart-point).
+**December 12 progress.** The following pull requests are merged:
+
+- **Local API hardening (Phase C, PR #119).** The packaged listener accepts
+  loopback only. Audit-log export verifies the hash chain and fails loudly
+  on a broken log. A new `--verify-audit-log` command checks the log. The app
+  warns when it runs elevated. LangChain moved to 1.6 to clear the orjson
+  advisories.
+- **Frontend and type safety (PRs #121, #122).** Next.js moved to 16.5.1 for
+  its security release. mypy is now at zero errors under a CI ratchet gate.
+  The 79 real bugs it exposed are fixed, including MCP tool-call auditing.
+  Axis 13 time contexts gained an `attributes` column (Alembic
+  `d4e5f6a7b8c9`).
+- **Docs (PRs #120, #123).** The documentation was brought in line with the
+  code, and the Phase D verify-first checkpoint is recorded.
+- **Desktop QC fixes (PR #125).**
+  - Sidebar navigation works in the installed app.
+  - The renderer CSP allows the loopback WebSocket for live updates.
+  - Installed builds refuse remote debugging and Node inspection.
+  - Text contrast meets WCAG AA in both themes.
+  - The health check is no longer rate-limited.
+- **Formatting (PR #124).** The whole Python tree is `ruff format`-clean, and
+  CI enforces both `ruff check` and `ruff format --check`.
+- **Governance score (PR #127).** The governed confidence score is renamed
+  `governance_score`, because it is a weighted evidence-support ratio, not a
+  probability. The API adds `governance_score` fields and keeps the old
+  `confidence_*` fields as deprecated aliases. A high-stakes request whose
+  score cannot be measured is now blocked at Layer 8.
+
+Phase B still requires whole-product air-gap evidence, outbound network
+observation and a dated egress attestation. The current restart steps are in
+the [project handoff](HANDOFF.md).
 
 An owner-requested chat/provider source update adds an
 opt-in desktop fallback between configured providers and clearer recorded-model,
@@ -71,7 +92,7 @@ Live-provider and full installed acceptance remain
 open. After a post-merge scan reported `CVE-2026-49272` in `oauthlib` 4.0.0,
 the source lock was updated to 4.0.1 and the local and GitHub security audits
 passed; the full Windows source suite passed 3,546 tests with 19 skipped.
-Repository-wide formatting and type-check debt also remains (the full Ruff lint check is clean as of December 10). See the [chat provider checkpoint](docs/audits/CHAT_PROVIDER_EXPERIENCE_2026-11-02.md)
+See the [chat provider checkpoint](docs/audits/CHAT_PROVIDER_EXPERIENCE_2026-11-02.md)
 for the exact results and remaining gates.
 
 The post-merge Windows suite at `7351b3d5` reported one intermittent
