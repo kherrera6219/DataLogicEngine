@@ -37,7 +37,11 @@ export interface ChatResponse {
   queue_item?: unknown;
   provider_used?: string | null;
   model_used?: string;
+  governance_score?: number | null;
+  governance_score_measurement?: ConfidenceMeasurement | null;
+  /** @deprecated Use governance_score. */
   confidence_score?: number | null;
+  /** @deprecated Use governance_score_measurement. */
   confidence_measurement?: ConfidenceMeasurement | null;
   convergence?: Record<string, unknown> | null;
   evidence_count?: number;
