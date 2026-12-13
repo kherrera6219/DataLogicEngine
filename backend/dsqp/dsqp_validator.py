@@ -26,18 +26,26 @@ class DSQPValidator:
         self.minimum_coverage = minimum_coverage
 
     def validate(self, persona: Any) -> dict[str, Any]:
-        payload = persona.to_dict() if hasattr(persona, "to_dict") else dict(persona or {})
+        payload = (
+            persona.to_dict() if hasattr(persona, "to_dict") else dict(persona or {})
+        )
         components = payload.get("components") or {}
         missing = [
             key
             for key in COMPONENT_KEYS
             if not isinstance(components.get(key), dict)
-            or not any(value not in (None, "", [], {}) for value in components[key].values())
+            or not any(
+                value not in (None, "", [], {}) for value in components[key].values()
+            )
         ]
-        coverage_score = round((len(COMPONENT_KEYS) - len(missing)) / len(COMPONENT_KEYS), 4)
+        coverage_score = round(
+            (len(COMPONENT_KEYS) - len(missing)) / len(COMPONENT_KEYS), 4
+        )
         coverage_valid = coverage_score >= self.minimum_coverage
 
-        process_valid, process_issues = self._validate_process(payload.get("dsqp_chain"))
+        process_valid, process_issues = self._validate_process(
+            payload.get("dsqp_chain")
+        )
 
         return {
             "valid": coverage_valid and process_valid,

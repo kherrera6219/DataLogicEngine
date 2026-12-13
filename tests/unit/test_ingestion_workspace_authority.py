@@ -91,4 +91,3 @@ def test_ingestion_workspace_denies_foreign_lifecycle_actions(
     ):
         response = authenticated_client.post(path)
         assert response.status_code == 404, path
-

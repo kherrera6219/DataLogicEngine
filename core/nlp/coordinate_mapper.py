@@ -16,221 +16,363 @@ logger = logging.getLogger(__name__)
 class NLCoordinateMapper:
     """
     Natural Language to 17-Axis Coordinate Mapper
-    
+
     Converts natural language queries into 17-dimensional coordinate
     representations using AI-powered analysis.
     """
-    
+
     AXIS_DEFINITIONS = {
         1: {
-            'name': 'Temporal',
-            'description': 'Time context (when events occur; dates, times, sequences)',
-            'extraction_prompt': 'Extract any temporal information: dates, times, periods, deadlines, schedules'
+            "name": "Temporal",
+            "description": "Time context (when events occur; dates, times, sequences)",
+            "extraction_prompt": "Extract any temporal information: dates, times, periods, deadlines, schedules",
         },
         2: {
-            'name': 'Spatial',
-            'description': 'Geographic/Location context (where events occur)',
-            'extraction_prompt': 'Extract location information: countries, cities, regions, facilities'
+            "name": "Spatial",
+            "description": "Geographic/Location context (where events occur)",
+            "extraction_prompt": "Extract location information: countries, cities, regions, facilities",
         },
         3: {
-            'name': 'Semantic',
-            'description': 'Conceptual/Ontological context (definitions, concepts)',
-            'extraction_prompt': 'Identify key concepts, definitions, and semantic relationships'
+            "name": "Semantic",
+            "description": "Conceptual/Ontological context (definitions, concepts)",
+            "extraction_prompt": "Identify key concepts, definitions, and semantic relationships",
         },
         4: {
-            'name': 'Procedural',
-            'description': 'Process & Methods context (how things are done)',
-            'extraction_prompt': 'Identify processes, procedures, workflows, methods mentioned'
+            "name": "Procedural",
+            "description": "Process & Methods context (how things are done)",
+            "extraction_prompt": "Identify processes, procedures, workflows, methods mentioned",
         },
         5: {
-            'name': 'Analytical',
-            'description': 'Quantitative analysis & models',
-            'extraction_prompt': 'Extract analytical requirements: statistics, predictions, data analysis'
+            "name": "Analytical",
+            "description": "Quantitative analysis & models",
+            "extraction_prompt": "Extract analytical requirements: statistics, predictions, data analysis",
         },
         6: {
-            'name': 'Normative',
-            'description': 'Policies, rules & standards',
-            'extraction_prompt': 'Identify policies, standards, guidelines, best practices referenced'
+            "name": "Normative",
+            "description": "Policies, rules & standards",
+            "extraction_prompt": "Identify policies, standards, guidelines, best practices referenced",
         },
         7: {
-            'name': 'Risk/Impact',
-            'description': 'Risks, threats & consequences',
-            'extraction_prompt': 'Identify risks, threats, impacts, consequences mentioned'
+            "name": "Risk/Impact",
+            "description": "Risks, threats & consequences",
+            "extraction_prompt": "Identify risks, threats, impacts, consequences mentioned",
         },
         8: {
-            'name': 'Performance',
-            'description': 'Performance & efficiency metrics',
-            'extraction_prompt': 'Extract performance requirements: KPIs, metrics, efficiency goals'
+            "name": "Performance",
+            "description": "Performance & efficiency metrics",
+            "extraction_prompt": "Extract performance requirements: KPIs, metrics, efficiency goals",
         },
         9: {
-            'name': 'Expertise',
-            'description': 'Expert knowledge & authority',
-            'extraction_prompt': 'Identify expertise areas, credentials, specialist knowledge needed'
+            "name": "Expertise",
+            "description": "Expert knowledge & authority",
+            "extraction_prompt": "Identify expertise areas, credentials, specialist knowledge needed",
         },
         10: {
-            'name': 'Ethical',
-            'description': 'Ethical considerations',
-            'extraction_prompt': 'Identify ethical considerations, values, moral principles'
+            "name": "Ethical",
+            "description": "Ethical considerations",
+            "extraction_prompt": "Identify ethical considerations, values, moral principles",
         },
         11: {
-            'name': 'Regulatory',
-            'description': 'External laws & regulations',
-            'extraction_prompt': 'Identify regulations, laws, legal requirements (FAR, HIPAA, GDPR, etc.)'
+            "name": "Regulatory",
+            "description": "External laws & regulations",
+            "extraction_prompt": "Identify regulations, laws, legal requirements (FAR, HIPAA, GDPR, etc.)",
         },
         12: {
-            'name': 'Compliance',
-            'description': 'Internal policy adherence',
-            'extraction_prompt': 'Identify internal compliance requirements, policies, controls'
+            "name": "Compliance",
+            "description": "Internal policy adherence",
+            "extraction_prompt": "Identify internal compliance requirements, policies, controls",
         },
         13: {
-            'name': 'Simulation',
-            'description': 'Hypothetical scenarios & modeling',
-            'extraction_prompt': 'Identify what-if scenarios, simulations, hypotheticals'
+            "name": "Simulation",
+            "description": "Hypothetical scenarios & modeling",
+            "extraction_prompt": "Identify what-if scenarios, simulations, hypotheticals",
         },
         14: {
-            'name': 'AI-Generated',
-            'description': 'AI/Synthetic knowledge',
-            'extraction_prompt': 'Identify AI/ML components, synthetic data, automated analysis needs'
+            "name": "AI-Generated",
+            "description": "AI/Synthetic knowledge",
+            "extraction_prompt": "Identify AI/ML components, synthetic data, automated analysis needs",
         },
         15: {
-            'name': 'Cultural/Social',
-            'description': 'Cultural and social context',
-            'extraction_prompt': 'Identify cultural factors, social context, stakeholder considerations'
+            "name": "Cultural/Social",
+            "description": "Cultural and social context",
+            "extraction_prompt": "Identify cultural factors, social context, stakeholder considerations",
         },
         16: {
-            'name': 'Innovation',
-            'description': 'Innovation & emerging trends',
-            'extraction_prompt': 'Identify innovation aspects, emerging technologies, research frontiers'
+            "name": "Innovation",
+            "description": "Innovation & emerging trends",
+            "extraction_prompt": "Identify innovation aspects, emerging technologies, research frontiers",
         },
         17: {
-            'name': 'Learning',
-            'description': 'Meta-learning & self-improvement',
-            'extraction_prompt': 'Identify learning requirements, improvement goals, adaptation needs'
-        }
+            "name": "Learning",
+            "description": "Meta-learning & self-improvement",
+            "extraction_prompt": "Identify learning requirements, improvement goals, adaptation needs",
+        },
     }
-    
+
     def __init__(self, config: Optional[Dict] = None):
         """
         Initialize the NL Coordinate Mapper.
-        
+
         Args:
             config: Configuration dictionary
         """
         self.config = config or {}
         self.cache = {}
-        
-        self.stats = {
-            'queries_mapped': 0,
-            'ai_calls': 0,
-            'cache_hits': 0
-        }
-        
+
+        self.stats = {"queries_mapped": 0, "ai_calls": 0, "cache_hits": 0}
+
         logger.info(f"[{datetime.now()}] NLCoordinateMapper initialized")
-    
+
     def map_query(self, query: str, use_ai: bool = True) -> Dict[str, Any]:
         """
         Map a natural language query to 17-axis coordinates.
-        
+
         Args:
             query: Natural language query
             use_ai: Whether to use AI for mapping (if available)
-            
+
         Returns:
             Mapping result with coordinates for each axis
         """
         start_time = datetime.now(UTC)
-        
+
         logger.info(f"[{start_time}] Mapping query to 17-axis coordinates")
-        
+
         cache_key = hash(query)
         if cache_key in self.cache:
-            self.stats['cache_hits'] += 1
+            self.stats["cache_hits"] += 1
             return self.cache[cache_key]
-        
+
         result = {
-            'query': query,
-            'mapping_method': 'keyword',
-            'coordinates': {},
-            'axis_values': {},
-            'confidence': 0.0,
-            'mapped_at': start_time.isoformat()
+            "query": query,
+            "mapping_method": "keyword",
+            "coordinates": {},
+            "axis_values": {},
+            "confidence": 0.0,
+            "mapped_at": start_time.isoformat(),
         }
-        
+
         del use_ai  # Compatibility argument; provider work is not allowed here.
         fallback = self._map_with_keywords(query)
-        result['coordinates'] = fallback['coordinates']
-        result['axis_values'] = fallback['axis_values']
-        result['confidence'] = fallback['confidence']
-        
-        result['processing_duration_ms'] = (datetime.now(UTC) - start_time).total_seconds() * 1000
-        
+        result["coordinates"] = fallback["coordinates"]
+        result["axis_values"] = fallback["axis_values"]
+        result["confidence"] = fallback["confidence"]
+
+        result["processing_duration_ms"] = (
+            datetime.now(UTC) - start_time
+        ).total_seconds() * 1000
+
         self.cache[cache_key] = result
-        self.stats['queries_mapped'] += 1
-        
-        logger.info(f"[{datetime.now()}] Query mapped with confidence {result['confidence']:.2f}")
-        
+        self.stats["queries_mapped"] += 1
+
+        logger.info(
+            f"[{datetime.now()}] Query mapped with confidence {result['confidence']:.2f}"
+        )
+
         return result
-    
+
     def _map_with_keywords(self, query: str) -> Dict[str, Any]:
         """
         Map query using keyword matching (fallback method).
-        
+
         Args:
             query: The query to map
-            
+
         Returns:
             Keyword-based mapping
         """
         axis_keywords = {
-            1: ['when', 'date', 'time', 'deadline', 'schedule', 'year', 'month', 'day', '2024', '2025'],
-            2: ['where', 'location', 'city', 'country', 'region', 'site', 'facility', 'address'],
-            3: ['what', 'define', 'meaning', 'concept', 'is', 'are', 'explain', 'describe'],
-            4: ['how', 'process', 'procedure', 'method', 'steps', 'workflow', 'guide', 'implement'],
-            5: ['analyze', 'data', 'statistics', 'measure', 'quantify', 'predict', 'model', 'calculate'],
-            6: ['policy', 'standard', 'guideline', 'best practice', 'should', 'recommended', 'principle'],
-            7: ['risk', 'threat', 'impact', 'danger', 'vulnerability', 'consequence', 'mitigation'],
-            8: ['performance', 'kpi', 'metric', 'efficiency', 'effectiveness', 'outcome', 'result'],
-            9: ['expert', 'specialist', 'professional', 'credential', 'certification', 'qualified'],
-            10: ['ethical', 'moral', 'fair', 'bias', 'integrity', 'responsible', 'values'],
-            11: ['regulation', 'law', 'legal', 'far', 'dfars', 'hipaa', 'gdpr', 'sox', 'compliance'],
-            12: ['internal', 'policy', 'control', 'audit', 'governance', 'procedure', 'requirement'],
-            13: ['scenario', 'what-if', 'simulate', 'hypothetical', 'projection', 'forecast'],
-            14: ['ai', 'machine learning', 'artificial intelligence', 'automated', 'ml', 'algorithm'],
-            15: ['culture', 'social', 'community', 'stakeholder', 'public', 'society', 'people'],
-            16: ['innovation', 'emerging', 'new', 'novel', 'research', 'frontier', 'cutting-edge'],
-            17: ['learn', 'improve', 'adapt', 'optimize', 'feedback', 'continuous', 'evolve']
+            1: [
+                "when",
+                "date",
+                "time",
+                "deadline",
+                "schedule",
+                "year",
+                "month",
+                "day",
+                "2024",
+                "2025",
+            ],
+            2: [
+                "where",
+                "location",
+                "city",
+                "country",
+                "region",
+                "site",
+                "facility",
+                "address",
+            ],
+            3: [
+                "what",
+                "define",
+                "meaning",
+                "concept",
+                "is",
+                "are",
+                "explain",
+                "describe",
+            ],
+            4: [
+                "how",
+                "process",
+                "procedure",
+                "method",
+                "steps",
+                "workflow",
+                "guide",
+                "implement",
+            ],
+            5: [
+                "analyze",
+                "data",
+                "statistics",
+                "measure",
+                "quantify",
+                "predict",
+                "model",
+                "calculate",
+            ],
+            6: [
+                "policy",
+                "standard",
+                "guideline",
+                "best practice",
+                "should",
+                "recommended",
+                "principle",
+            ],
+            7: [
+                "risk",
+                "threat",
+                "impact",
+                "danger",
+                "vulnerability",
+                "consequence",
+                "mitigation",
+            ],
+            8: [
+                "performance",
+                "kpi",
+                "metric",
+                "efficiency",
+                "effectiveness",
+                "outcome",
+                "result",
+            ],
+            9: [
+                "expert",
+                "specialist",
+                "professional",
+                "credential",
+                "certification",
+                "qualified",
+            ],
+            10: [
+                "ethical",
+                "moral",
+                "fair",
+                "bias",
+                "integrity",
+                "responsible",
+                "values",
+            ],
+            11: [
+                "regulation",
+                "law",
+                "legal",
+                "far",
+                "dfars",
+                "hipaa",
+                "gdpr",
+                "sox",
+                "compliance",
+            ],
+            12: [
+                "internal",
+                "policy",
+                "control",
+                "audit",
+                "governance",
+                "procedure",
+                "requirement",
+            ],
+            13: [
+                "scenario",
+                "what-if",
+                "simulate",
+                "hypothetical",
+                "projection",
+                "forecast",
+            ],
+            14: [
+                "ai",
+                "machine learning",
+                "artificial intelligence",
+                "automated",
+                "ml",
+                "algorithm",
+            ],
+            15: [
+                "culture",
+                "social",
+                "community",
+                "stakeholder",
+                "public",
+                "society",
+                "people",
+            ],
+            16: [
+                "innovation",
+                "emerging",
+                "new",
+                "novel",
+                "research",
+                "frontier",
+                "cutting-edge",
+            ],
+            17: [
+                "learn",
+                "improve",
+                "adapt",
+                "optimize",
+                "feedback",
+                "continuous",
+                "evolve",
+            ],
         }
-        
+
         query_lower = query.lower()
         coordinates = {}
         axis_values = {}
-        
+
         for axis_num, keywords in axis_keywords.items():
             matches = sum(1 for kw in keywords if kw in query_lower)
             relevance = min(1.0, matches / max(1, len(keywords) * 0.3))
             coordinates[axis_num] = relevance
-            
+
             if relevance > 0.3:
                 matched_keywords = [kw for kw in keywords if kw in query_lower]
                 if matched_keywords:
                     axis_values[axis_num] = {
-                        'value': ', '.join(matched_keywords[:3]),
-                        'confidence': min(0.8, relevance)
+                        "value": ", ".join(matched_keywords[:3]),
+                        "confidence": min(0.8, relevance),
                     }
-        
+
         max_relevance = max(coordinates.values()) if coordinates else 0
         overall_confidence = min(0.7, max_relevance * 0.8)
-        
+
         return {
-            'coordinates': coordinates,
-            'axis_values': axis_values,
-            'confidence': overall_confidence
+            "coordinates": coordinates,
+            "axis_values": axis_values,
+            "confidence": overall_confidence,
         }
-    
+
     def get_axis_definitions(self) -> Dict[int, Dict[str, str]]:
         """Get the axis definitions."""
         return self.AXIS_DEFINITIONS.copy()
-    
+
     def get_stats(self) -> Dict[str, Any]:
         """Get mapping statistics."""
         return self.stats.copy()
@@ -241,68 +383,73 @@ class QueryToCoordinatePipeline:
     End-to-end pipeline for processing queries through coordinate mapping
     and into the simulation system.
     """
-    
+
     def __init__(self, config: Optional[Dict] = None):
         """
         Initialize the pipeline.
-        
+
         Args:
             config: Configuration dictionary
         """
         self.config = config or {}
         self.mapper = NLCoordinateMapper(config)
         self.orchestrator = None
-        
+
         self._initialize_orchestrator()
-        
+
         logger.info("QueryToCoordinatePipeline initialized")
-    
+
     def _initialize_orchestrator(self) -> None:
         """Initialize the master workflow orchestrator."""
         try:
             from core.orchestration.master_workflow import MasterWorkflowOrchestrator
+
             self.orchestrator = MasterWorkflowOrchestrator(self.config)
         except ImportError as e:
             logger.warning(f"Could not initialize orchestrator: {e}")
-    
-    def process_query(self, query: str, context: Optional[Dict] = None) -> Dict[str, Any]:
+
+    def process_query(
+        self, query: str, context: Optional[Dict] = None
+    ) -> Dict[str, Any]:
         """
         Process a query through the complete pipeline.
-        
+
         Args:
             query: Natural language query
             context: Optional additional context
-            
+
         Returns:
             Complete processing result
         """
         start_time = datetime.now(UTC)
-        
+
         logger.info(f"[{start_time}] Processing query through pipeline")
-        
+
         mapping_result = self.mapper.map_query(query)
-        
+
         pipeline_context = {
-            'query': query,
-            'coordinates': mapping_result['coordinates'],
-            'axis_values': mapping_result['axis_values'],
-            'mapping_confidence': mapping_result['confidence']
+            "query": query,
+            "coordinates": mapping_result["coordinates"],
+            "axis_values": mapping_result["axis_values"],
+            "mapping_confidence": mapping_result["confidence"],
         }
-        
+
         if context:
             pipeline_context.update(context)
-        
+
         if self.orchestrator:
             result = self.orchestrator.execute(query, pipeline_context)
         else:
             result = {
-                'status': 'partial',
-                'message': 'Orchestrator not available, returning mapping only',
-                'mapping': mapping_result
+                "status": "partial",
+                "message": "Orchestrator not available, returning mapping only",
+                "mapping": mapping_result,
             }
-        
-        result['pipeline_processing_time_ms'] = (datetime.now(UTC) - start_time).total_seconds() * 1000
-        
+
+        result["pipeline_processing_time_ms"] = (
+            datetime.now(UTC) - start_time
+        ).total_seconds() * 1000
+
         return result
 
 

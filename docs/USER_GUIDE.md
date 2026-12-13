@@ -48,8 +48,8 @@ unsupported-claims warning means the recorded evidence check did not establish
 support; it does not by itself prove a claim false. Equations shown as LaTeX
 are text and are not yet typeset.
 
-The 4.4.6 source selects OpenAI `gpt-6-sol` with High reasoning and Google
-`gemini-3.8-flash`. The unsigned 4.4.6 engineering installer includes the
+The 4.4.6 source selects OpenAI `gpt-6.3-astra` with High reasoning and Google
+`gemini-4-carbon`. The unsigned 4.4.6 engineering installer includes the
 provider migration and October dependency/chat repair; its payload checks pass.
 Local and GitHub Python/NPM audits and replacement backend tests pass without
 exceptions. The installer has not passed installed or live-provider acceptance.
@@ -138,7 +138,7 @@ the local desktop trust boundary.
 8. If the test fails, use the specific reason: invalid key, unauthorized/invalid
    model, quota/rate/billing, network/outage, or timeout.
 
-**Choose a cloud model:** the app uses one user-selected cloud model. In **Settings → AI/Model**, pick **OpenAI** (`gpt-6-sol`, High reasoning) or **Google** (`gemini-3.8-flash`) and save its API key. Every request is then served by that model. An API key and internet connection are required for reasoning.
+**Choose a cloud model:** the app uses one user-selected cloud model. In **Settings → AI/Model**, pick **OpenAI** (`gpt-6.3-astra`, High reasoning) or **Google** (`gemini-4-carbon`) and save its API key. Every request is then served by that model. An API key and internet connection are required for reasoning.
 
 ### 2. Start governed AI chat
 

@@ -19,7 +19,8 @@ class KA093NotificationInput(BaseModel):
     message: str = Field(min_length=1, max_length=100_000)
     severity: Literal["info", "warning", "critical"] = "info"
     allowed_channels: list[NotificationChannel] = Field(
-        default_factory=lambda: list[NotificationChannel](["email", "webhook"]), max_length=4
+        default_factory=lambda: list[NotificationChannel](["email", "webhook"]),
+        max_length=4,
     )
     recipient_refs: list[str] = Field(min_length=1, max_length=1_000)
 

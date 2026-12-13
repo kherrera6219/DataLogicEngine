@@ -56,7 +56,10 @@ def ai_latency_metrics_snapshot() -> Dict[str, Any]:
     with _LOCK:
         return {
             "all": _summarize(_GLOBAL_METRICS),
-            "providers": {provider: _summarize(state) for provider, state in _PROVIDER_METRICS.items()},
+            "providers": {
+                provider: _summarize(state)
+                for provider, state in _PROVIDER_METRICS.items()
+            },
         }
 
 
@@ -125,7 +128,9 @@ def _summarize(state: Dict[str, Any]) -> Dict[str, float]:
     }
 
 
-def _render_prometheus_row(prefix: str, provider: str, data: Dict[str, float]) -> list[str]:
+def _render_prometheus_row(
+    prefix: str, provider: str, data: Dict[str, float]
+) -> list[str]:
     labels = f'{{provider="{provider}"}}'
     return [
         f"{prefix}_ai_requests_total{labels} {int(data['calls'])}",
@@ -157,4 +162,3 @@ def _normalize_provider_label(provider: Optional[str]) -> str:
     if cleaned in KNOWN_PROVIDER_LABELS:
         return cleaned
     return "other"
-

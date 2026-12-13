@@ -2,6 +2,7 @@
 KA-006: Deep Planning
 Purpose: Decompose complex problems into detailed, hierarchical execution plans.
 """
+
 import logging
 import json
 import os
@@ -18,10 +19,18 @@ logger = logging.getLogger(__name__)
 class KA006Input(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    problem: str = Field(..., description="The complex problem to decompose into a plan")
-    requested_depth: int = Field(1, ge=1, le=5, description="The hierarchical depth of the plan")
-    active_rules: List[str] = Field(default_factory=list, description="Optional active rules to incorporate")
-    user_role: str = Field("standard", description="User role context for access gating")
+    problem: str = Field(
+        ..., description="The complex problem to decompose into a plan"
+    )
+    requested_depth: int = Field(
+        1, ge=1, le=5, description="The hierarchical depth of the plan"
+    )
+    active_rules: List[str] = Field(
+        default_factory=list, description="Optional active rules to incorporate"
+    )
+    user_role: str = Field(
+        "standard", description="User role context for access gating"
+    )
     dependency_results: Dict[str, Dict[str, Any]] = Field(default_factory=dict)
 
 
@@ -29,6 +38,7 @@ class KA006DeepPlanning(KnowledgeAlgorithm):
     """
     KA-006: Hierarchical planner that creates a structured execution graph.
     """
+
     input_schema = KA006Input
 
     def __init__(self, context: Dict[str, Any]):
@@ -38,7 +48,9 @@ class KA006DeepPlanning(KnowledgeAlgorithm):
 
     def _load_config(self) -> Dict[str, Any]:
         try:
-            config_path = os.path.join(os.path.dirname(__file__), "config", "ka_06_config.json")
+            config_path = os.path.join(
+                os.path.dirname(__file__), "config", "ka_06_config.json"
+            )
             if os.path.exists(config_path):
                 with open(config_path, "r") as f:
                     return json.load(f)
@@ -50,9 +62,11 @@ class KA006DeepPlanning(KnowledgeAlgorithm):
         problem = input_data.problem
         depth = input_data.requested_depth
         active_rules = input_data.active_rules
-        
-        self.log_execution_step("Generating Deep Plan", {"problem": problem, "depth": depth})
-        
+
+        self.log_execution_step(
+            "Generating Deep Plan", {"problem": problem, "depth": depth}
+        )
+
         dependencies = input_data.dependency_results
         gap_result = dependencies.get("KA-003", {})
         classification = dependencies.get("KA-005", {})
@@ -66,7 +80,9 @@ class KA006DeepPlanning(KnowledgeAlgorithm):
             problem,
             depth,
             active_rules,
-            gaps=list(gap_result.get("identified_gaps") or gap_result.get("gaps") or []),
+            gaps=list(
+                gap_result.get("identified_gaps") or gap_result.get("gaps") or []
+            ),
             query_type=query_type,
         )
         plan_identity = {
@@ -75,7 +91,7 @@ class KA006DeepPlanning(KnowledgeAlgorithm):
             "rules": sorted(set(active_rules)),
             "steps": plan,
         }
-        
+
         return {
             "success": True,
             "plan_id": stable_identifier("plan", plan_identity),
@@ -101,7 +117,9 @@ class KA006DeepPlanning(KnowledgeAlgorithm):
         query_type: str = "unclassified",
     ) -> List[Dict[str, Any]]:
         query = problem.lower()
-        rules = sorted({str(rule).strip() for rule in active_rules or [] if str(rule).strip()})
+        rules = sorted(
+            {str(rule).strip() for rule in active_rules or [] if str(rule).strip()}
+        )
         normalized_gaps = sorted(
             {
                 str(gap.get("gap") or gap.get("description") or gap)
@@ -187,7 +205,7 @@ class KA006DeepPlanning(KnowledgeAlgorithm):
                 "depends_on": ["s4", *(step["id"] for step in review_steps)],
             }
         )
-        
+
         # Expand sub-steps based on depth parameter
         if depth > 1:
             for step in steps:
@@ -205,7 +223,7 @@ class KA006DeepPlanning(KnowledgeAlgorithm):
         for step in steps:
             step["estimated_duration_ms"] = default_duration
             step["status"] = "PROPOSED"
-            
+
         return steps
 
     def _estimate_complexity(self, plan: List[Dict[str, Any]]) -> float:

@@ -47,7 +47,9 @@ def check_connection_manager() -> Check:
         status = get_connection_manager().get_status_report()
         mode = status.get("mode", "unknown")
         services = status.get("services", {})
-        summary = ", ".join(f"{k}={'up' if v.get('healthy') else 'down'}" for k, v in services.items())
+        summary = ", ".join(
+            f"{k}={'up' if v.get('healthy') else 'down'}" for k, v in services.items()
+        )
         return Check("ConnectionManager", True, f"mode={mode}; {summary}")
     except Exception as e:
         return Check("ConnectionManager", False, str(e))
@@ -60,8 +62,16 @@ def check_rag_orchestration_packages() -> Check:
         required = ["backend.services.text_chunking", "langchain", "langgraph", "httpx"]
         missing = [name for name in required if importlib.util.find_spec(name) is None]
         if missing:
-            return Check("RAG/Orchestration Packages", False, f"Missing packages: {', '.join(missing)}")
-        return Check("RAG/Orchestration Packages", True, "Local sentence chunking, langchain, langgraph, and the restricted HTTP transport are installed.")
+            return Check(
+                "RAG/Orchestration Packages",
+                False,
+                f"Missing packages: {', '.join(missing)}",
+            )
+        return Check(
+            "RAG/Orchestration Packages",
+            True,
+            "Local sentence chunking, langchain, langgraph, and the restricted HTTP transport are installed.",
+        )
     except Exception as e:
         return Check("RAG/Orchestration Packages", False, str(e))
 
@@ -94,9 +104,13 @@ def check_redis() -> Check:
     try:
         import redis
 
-        client = redis.from_url(redis_url, socket_timeout=5, socket_connect_timeout=5, decode_responses=True)
+        client = redis.from_url(
+            redis_url, socket_timeout=5, socket_connect_timeout=5, decode_responses=True
+        )
         pong = client.ping()
-        return Check("Redis", bool(pong), "PING succeeded." if pong else "PING returned false.")
+        return Check(
+            "Redis", bool(pong), "PING succeeded." if pong else "PING returned false."
+        )
     except Exception as e:
         return Check("Redis", False, str(e))
 
@@ -161,10 +175,17 @@ def check_vector_store() -> Check:
             embeddings=[vector],
             metadata=[{"scope": "healthcheck"}],
         )
-        results = store.search(collection=collection, query_embedding=vector, k=1, filters={"scope": "healthcheck"})
+        results = store.search(
+            collection=collection,
+            query_embedding=vector,
+            k=1,
+            filters={"scope": "healthcheck"},
+        )
         store.delete(collection=collection, ids=[vec_id])
         if not results:
-            return Check("Vector Store", False, "No results returned for self-similarity query.")
+            return Check(
+                "Vector Store", False, "No results returned for self-similarity query."
+            )
         return Check("Vector Store", True, "Add/search/delete round-trip succeeded.")
     except Exception as e:
         return Check("Vector Store", False, str(e))
@@ -191,8 +212,12 @@ def check_rag_chat_memory() -> Check:
             exclude_session_id="session-b",
         )
         if not hits:
-            return Check("RAG Chat Memory", False, "No semantic results for user chat memory.")
-        return Check("RAG Chat Memory", True, "Cross-thread semantic lookup path is active.")
+            return Check(
+                "RAG Chat Memory", False, "No semantic results for user chat memory."
+            )
+        return Check(
+            "RAG Chat Memory", True, "Cross-thread semantic lookup path is active."
+        )
     except Exception as e:
         return Check("RAG Chat Memory", False, str(e))
 

@@ -85,14 +85,20 @@ def main() -> int:
             ),
         },
         "cold_start_profile": {
-            "backend.storage.runtime_settings": _import_timing("backend.storage.runtime_settings"),
-            "backend.desktop.offline_queue": _import_timing("backend.desktop.offline_queue"),
+            "backend.storage.runtime_settings": _import_timing(
+                "backend.storage.runtime_settings"
+            ),
+            "backend.desktop.offline_queue": _import_timing(
+                "backend.desktop.offline_queue"
+            ),
         },
     }
 
     failures = []
     for section, checks in evidence["packaging"].items():
-        failures.extend(f"packaging.{section}.{key}" for key, ok in checks.items() if not ok)
+        failures.extend(
+            f"packaging.{section}.{key}" for key, ok in checks.items() if not ok
+        )
     for section, checks in evidence["ipc"].items():
         failures.extend(f"ipc.{section}.{key}" for key, ok in checks.items() if not ok)
     for module, result in evidence["cold_start_profile"].items():
@@ -104,7 +110,16 @@ def main() -> int:
     REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
     REPORT_PATH.write_text(json.dumps(evidence, indent=2), encoding="utf-8")
 
-    print(json.dumps({"success": evidence["success"], "report": str(REPORT_PATH), "failures": failures}, indent=2))
+    print(
+        json.dumps(
+            {
+                "success": evidence["success"],
+                "report": str(REPORT_PATH),
+                "failures": failures,
+            },
+            indent=2,
+        )
+    )
     return 0 if evidence["success"] else 1
 
 

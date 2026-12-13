@@ -10,11 +10,12 @@ from backend.knowledge_algorithm.workflow_loader import WorkflowLoader
 from backend.knowledge_algorithm.lineage_store import LineageStore
 
 # Configure logging
-logging.basicConfig(level=logging.INFO, format='%(message)s')
+logging.basicConfig(level=logging.INFO, format="%(message)s")
+
 
 def verify_phase1_infrastructure():
     logging.info("=== UKG Phase 1 Infrastructure Verification ===")
-    
+
     # 1. Initialize KA Engine
     logging.info("\n1. Initializing KA Engine with Enterprise Registry...")
     ka_engine = KAEngine()
@@ -40,7 +41,7 @@ def verify_phase1_infrastructure():
         target_id="FACT-001",
         source_ids=["SRC-999"],
         ka_id="KA-001",
-        context={"simulation_id": "TEST-SIM-001", "pass_number": 1}
+        context={"simulation_id": "TEST-SIM-001", "pass_number": 1},
     )
     if lineage.get_lineage("FACT-001"):
         logging.info("SUCCESS: Lineage recorded and retrieved.")
@@ -51,21 +52,24 @@ def verify_phase1_infrastructure():
     logging.info("\n4. Testing Hard Dependency Resolution (KA-001 -> KA-004)...")
     # We'll mock a KA class for KA-004 and KA-001 since we haven't implemented all logic yet
     # But we can verify the logging/flow
-    
+
     # Note: execute_algorithm will try to import backend.knowledge_algorithm.modules.ka001_aot
     # If the file exists, it will try to instantiate 'Algorithm'
     logging.info("Simulating execution of KA-001 (AoT)...")
-    # We expect a failure because 'Algorithm' might not be implemented in the file yet, 
+    # We expect a failure because 'Algorithm' might not be implemented in the file yet,
     # but we want to see the "Resolving hard dependency: KA-004" log message.
     # We overwrite the register_algorithm check to bypass module imports for this test
-    
-    ka_info = ka_engine.ka_registry.get('KA-001')
-    if ka_info and ka_info.get('hard_dependencies') == 'KA-004':
+
+    ka_info = ka_engine.ka_registry.get("KA-001")
+    if ka_info and ka_info.get("hard_dependencies") == "KA-004":
         logging.info("SUCCESS: Hard dependency KA-004 detected for KA-001.")
     else:
-        logging.error(f"FAILURE: Hard dependency mismatch for KA-001: {ka_info.get('hard_dependencies')}")
+        logging.error(
+            f"FAILURE: Hard dependency mismatch for KA-001: {ka_info.get('hard_dependencies')}"
+        )
 
     logging.info("\n=== Verification Complete ===")
+
 
 if __name__ == "__main__":
     verify_phase1_infrastructure()

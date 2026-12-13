@@ -1,4 +1,4 @@
-"""Versioned Phase 6 evidence, confidence, and convergence policy."""
+"""Versioned Phase 6 evidence, governance score, and convergence policy."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from typing import Any, Iterable
 
 from backend.governed_execution.contracts import (
     ClaimRecord,
-    ConfidenceMeasurement,
+    GovernanceScoreMeasurement,
     ConvergenceDecision,
     EvidenceRecord,
     GovernedMode,
@@ -16,10 +16,10 @@ from backend.governed_execution.contracts import (
 )
 
 
-CONFIDENCE_FORMULA_VERSION = "dle-confidence.v1"
+GOVERNANCE_SCORE_FORMULA_VERSION = "dle-confidence.v1"
 CONVERGENCE_VERSION = "dle-convergence.v1"
 
-CONFIDENCE_WEIGHTS = {
+GOVERNANCE_SCORE_WEIGHTS = {
     "claim_support": 0.35,
     "claim_consistency": 0.10,
     "source_quality": 0.20,
@@ -29,15 +29,19 @@ CONFIDENCE_WEIGHTS = {
 }
 
 
-def calculate_confidence(
+def calculate_governance_score(
     claims: Iterable[ClaimRecord],
     evidence: Iterable[EvidenceRecord],
     validators: Iterable[ValidatorRecord],
-) -> ConfidenceMeasurement:
-    """Calculate evidence-support coverage, never a correctness probability.
+) -> GovernanceScoreMeasurement:
+    """Calculate the governance score: weighted evidence-support coverage.
 
-    A numeric value is emitted only when every named component is measured.
-    Missing data keeps the result explicitly ``not_measured``.
+    The governance score (formerly "confidence") is a weighted ratio of claim
+    support, consistency, source quality, provenance, freshness and validator
+    pass rate. It is never a probability that the answer is correct. A numeric
+    value is emitted only when every named component is measured. Missing data
+    keeps the result explicitly ``not_measured``. The formula identifier stays
+    ``dle-confidence.v1`` because persisted traces reference it.
     """
 
     claim_rows = [item for item in claims if item.claim_type == "factual"]
@@ -62,8 +66,7 @@ def calculate_confidence(
         "freshness": _average(item.freshness_score for item in evidence_rows),
         "validator_pass_rate": (
             None
-            if not validator_rows
-            or len(measured_validators) != len(validator_rows)
+            if not validator_rows or len(measured_validators) != len(validator_rows)
             else _ratio(
                 sum(item.status == "passed" for item in measured_validators),
                 len(measured_validators),
@@ -72,12 +75,12 @@ def calculate_confidence(
     }
     missing = [name for name, value in components.items() if value is None]
     if missing:
-        return ConfidenceMeasurement(
-            formula_version=CONFIDENCE_FORMULA_VERSION,
+        return GovernanceScoreMeasurement(
+            formula_version=GOVERNANCE_SCORE_FORMULA_VERSION,
             value=None,
             status="not_measured",
             components=components,
-            weights=dict(CONFIDENCE_WEIGHTS),
+            weights=dict(GOVERNANCE_SCORE_WEIGHTS),
             missing_components=missing,
             explanation=(
                 "Evidence-support coverage was not measured because required "
@@ -87,15 +90,18 @@ def calculate_confidence(
 
     measured = {name: value for name, value in components.items() if value is not None}
     value = round(
-        sum(float(measured[name]) * weight for name, weight in CONFIDENCE_WEIGHTS.items()),
+        sum(
+            float(measured[name]) * weight
+            for name, weight in GOVERNANCE_SCORE_WEIGHTS.items()
+        ),
         4,
     )
-    return ConfidenceMeasurement(
-        formula_version=CONFIDENCE_FORMULA_VERSION,
+    return GovernanceScoreMeasurement(
+        formula_version=GOVERNANCE_SCORE_FORMULA_VERSION,
         value=value,
         status="measured",
         components=components,
-        weights=dict(CONFIDENCE_WEIGHTS),
+        weights=dict(GOVERNANCE_SCORE_WEIGHTS),
         missing_components=[],
         explanation=(
             "Versioned evidence-support coverage from claim support and consistency, explicit "
@@ -105,8 +111,8 @@ def calculate_confidence(
     )
 
 
-def build_confidence_display(
-    measurement: ConfidenceMeasurement | None,
+def build_governance_score_display(
+    measurement: GovernanceScoreMeasurement | None,
     *,
     validators: Iterable[ValidatorRecord],
     evidence_count: int,
@@ -132,9 +138,7 @@ def build_confidence_display(
         status = "insufficient_evidence"
         reason = "no_governed_evidence_available"
         value = None
-        explanation = (
-            "Evidence support was not measured because no governed evidence was available."
-        )
+        explanation = "Evidence support was not measured because no governed evidence was available."
     elif measurement is None:
         status = "not_measured"
         reason = "confidence_measurement_unavailable"
@@ -167,7 +171,7 @@ def build_confidence_display(
 def decide_convergence(
     claims: Iterable[ClaimRecord],
     validators: Iterable[ValidatorRecord],
-    confidence: ConfidenceMeasurement,
+    confidence: GovernanceScoreMeasurement,
     *,
     mode: GovernedMode,
     tier: str | None,
@@ -203,28 +207,53 @@ def decide_convergence(
 
     if policy_failed:
         return _decision(
-            "block", "policy_validator_failed", iteration, max_iterations,
-            unsupported, contradicted, failed,
+            "block",
+            "policy_validator_failed",
+            iteration,
+            max_iterations,
+            unsupported,
+            contradicted,
+            failed,
         )
     if contradicted or (requires_evidence and unsupported):
         if can_refine:
             return _decision(
-                "refine", "claim_support_requires_refinement", iteration, max_iterations,
-                unsupported, contradicted, failed,
+                "refine",
+                "claim_support_requires_refinement",
+                iteration,
+                max_iterations,
+                unsupported,
+                contradicted,
+                failed,
             )
         return _decision(
-            "abstain", "evidence_insufficient_or_contradicted", iteration, max_iterations,
-            unsupported, contradicted, failed,
+            "abstain",
+            "evidence_insufficient_or_contradicted",
+            iteration,
+            max_iterations,
+            unsupported,
+            contradicted,
+            failed,
         )
     if failed:
         if can_refine:
             return _decision(
-                "refine", "validator_failed", iteration, max_iterations,
-                unsupported, contradicted, failed,
+                "refine",
+                "validator_failed",
+                iteration,
+                max_iterations,
+                unsupported,
+                contradicted,
+                failed,
             )
         return _decision(
-            "abstain", "validator_failed_at_limit", iteration, max_iterations,
-            unsupported, contradicted, failed,
+            "abstain",
+            "validator_failed_at_limit",
+            iteration,
+            max_iterations,
+            unsupported,
+            contradicted,
+            failed,
         )
 
     reason = "claims_supported"
@@ -233,8 +262,13 @@ def decide_convergence(
     elif confidence.value is None:
         reason = "finalize_with_not_measured_confidence"
     return _decision(
-        "finalize", reason, iteration, max_iterations,
-        unsupported, contradicted, failed,
+        "finalize",
+        reason,
+        iteration,
+        max_iterations,
+        unsupported,
+        contradicted,
+        failed,
     )
 
 

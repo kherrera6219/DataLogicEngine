@@ -1,4 +1,3 @@
-
 """
 Universal Knowledge Graph (UKG) Audit Logging System
 
@@ -35,7 +34,9 @@ class AuditReplicaError(EgressDenied):
 class AuditChainError(RuntimeError):
     """A stored audit record failed verification; names the first broken link (CR-C3)."""
 
-    def __init__(self, *, file: str, line: int | None, event_id: str | None, reason: str) -> None:
+    def __init__(
+        self, *, file: str, line: int | None, event_id: str | None, reason: str
+    ) -> None:
         self.file = file
         self.line = line
         self.event_id = event_id
@@ -76,9 +77,11 @@ def _replica_guard(directory: str):
                 stream.seek(0)
                 if sys.platform == "win32":
                     import msvcrt
+
                     msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
                 else:
                     import fcntl
+
                     fcntl.flock(stream.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
                 locked = True
             except OSError as exc:
@@ -94,43 +97,51 @@ def _replica_guard(directory: str):
                         stream.seek(0)
                         if sys.platform == "win32":
                             import msvcrt
+
                             msvcrt.locking(stream.fileno(), msvcrt.LK_UNLCK, 1)
                         else:
                             import fcntl
+
                             fcntl.flock(stream.fileno(), fcntl.LOCK_UN)
                 finally:
                     stream.close()
         finally:
             thread_lock.release()
 
+
 class AuditLogger:
     """
     Audit Logger for UKG Enterprise System
-    
+
     Provides comprehensive audit logging capabilities to support SOC 2 compliance
     and security monitoring.
     """
-    
+
     def __init__(self, config=None, *, auto_start: bool = True):
         """
         Initialize the Audit Logger.
-        
+
         Args:
             config: Configuration settings
         """
         self.config = config or {}
-        
+
         # Create the application-owned audit directory.
         self.log_dir = str(self.config.get("log_dir", "logs/audit"))
         os.makedirs(self.log_dir, exist_ok=True)
-        
+
         # Initialize the current log file
         self.current_date = datetime.now().strftime("%Y%m%d")
-        self.current_log_file = os.path.join(self.log_dir, f"audit_{self.current_date}.jsonl")
+        self.current_log_file = os.path.join(
+            self.log_dir, f"audit_{self.current_date}.jsonl"
+        )
         self.immutable_replica_enabled = (
             bool(self.config.get("immutable_replica_enabled"))
             if "immutable_replica_enabled" in self.config
-            else str(os.environ.get("AUDIT_IMMUTABLE_REPLICA_ENABLED", "false")).strip().lower() in {"1", "true", "yes", "on"}
+            else str(os.environ.get("AUDIT_IMMUTABLE_REPLICA_ENABLED", "false"))
+            .strip()
+            .lower()
+            in {"1", "true", "yes", "on"}
         )
         self.immutable_replica_dir = self.config.get(
             "immutable_replica_dir",
@@ -152,11 +163,11 @@ class AuditLogger:
         self._rotation_stop_event = threading.Event()
         self._write_lock = threading.Lock()
         self._managed_handlers: List[logging.Handler] = []
-        
+
         # Runtime owners may defer thread creation until the startup phase.
         if auto_start:
             self.start_log_rotation()
-        
+
         logger.info("Audit Logger initialized")
 
     def _normalize_logger_handlers(self) -> None:
@@ -168,7 +179,7 @@ class AuditLogger:
                     handler.level = logging.NOTSET
                 except Exception:
                     logger.removeHandler(handler)
-    
+
     def start_log_rotation(self):
         """Start the log rotation thread"""
         self._normalize_logger_handlers()
@@ -176,12 +187,11 @@ class AuditLogger:
             self.log_rotation_active = True
             self._rotation_stop_event.clear()
             self.log_rotation_thread = threading.Thread(
-                target=self._log_rotation_loop,
-                daemon=True
+                target=self._log_rotation_loop, daemon=True
             )
             self.log_rotation_thread.start()
             logger.info("Audit log rotation started")
-    
+
     def stop_log_rotation(self):
         """Stop the log rotation thread"""
         self.log_rotation_active = False
@@ -197,23 +207,25 @@ class AuditLogger:
         self._managed_handlers.clear()
         self._normalize_logger_handlers()
         logger.info("Audit log rotation stopped")
-    
+
     def _log_rotation_loop(self):
         """Background thread for log rotation"""
         while self.log_rotation_active and not self._rotation_stop_event.is_set():
             try:
                 current_date = datetime.now().strftime("%Y%m%d")
-                
+
                 # If the date has changed, rotate the log file
                 if current_date != self.current_date:
                     self.current_date = current_date
-                    self.current_log_file = os.path.join(self.log_dir, f"audit_{self.current_date}.jsonl")
+                    self.current_log_file = os.path.join(
+                        self.log_dir, f"audit_{self.current_date}.jsonl"
+                    )
                     logger.info(f"Rotated audit log to {self.current_log_file}")
-                
+
                 # Wait up to an hour but wake immediately on shutdown.
                 if self._rotation_stop_event.wait(timeout=3600):
                     break
-                
+
             except Exception as e:
                 logger.error(f"Error in log rotation: {str(e)}")
                 if self._rotation_stop_event.wait(timeout=300):
@@ -224,9 +236,13 @@ class AuditLogger:
         return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
 
     def _immutable_log_file_path(self) -> str:
-        return os.path.join(self.immutable_replica_dir, f"audit_immutable_{self.current_date}.jsonl")
+        return os.path.join(
+            self.immutable_replica_dir, f"audit_immutable_{self.current_date}.jsonl"
+        )
 
-    def _compute_immutable_replica_hash(self, event_hash: str, previous_replica_hash: str, replica_timestamp: str) -> str:
+    def _compute_immutable_replica_hash(
+        self, event_hash: str, previous_replica_hash: str, replica_timestamp: str
+    ) -> str:
         seed = f"{event_hash}|{previous_replica_hash}|{replica_timestamp}"
         if self.immutable_hmac_secret:
             return hmac.new(
@@ -252,7 +268,10 @@ class AuditLogger:
                     event = dict(entry["event"])
                     event.pop("hash", None)
                     event_hash = self._hash_json(event)
-                    if entry["event_hash"] != event_hash or entry["previous_replica_hash"] != previous:
+                    if (
+                        entry["event_hash"] != event_hash
+                        or entry["previous_replica_hash"] != previous
+                    ):
                         raise AuditReplicaError("audit_replica_integrity_failure")
                     expected = self._compute_immutable_replica_hash(
                         event_hash, previous, entry["replica_timestamp"]
@@ -266,7 +285,9 @@ class AuditLogger:
             raise AuditReplicaError("audit_replica_read_failed") from exc
         return previous
 
-    def verify_replica_chain(self, replica_file: Optional[str] = None) -> Dict[str, str]:
+    def verify_replica_chain(
+        self, replica_file: Optional[str] = None
+    ) -> Dict[str, str]:
         """Verify a daily replica's hash chain and raise at the first broken link.
 
         Returns a mapping of verified event hash to event id. Raises
@@ -292,7 +313,10 @@ class AuditLogger:
                 event_id: Optional[str] = None
                 if not line.endswith("\n"):
                     raise AuditChainError(
-                        file=path, line=number, event_id=None, reason="incomplete_record"
+                        file=path,
+                        line=number,
+                        event_id=None,
+                        reason="incomplete_record",
                     )
                 try:
                     entry = json.loads(line)
@@ -305,28 +329,42 @@ class AuditLogger:
                     replica_timestamp = str(entry["replica_timestamp"])
                 except (ValueError, TypeError, KeyError, AttributeError) as exc:
                     raise AuditChainError(
-                        file=path, line=number, event_id=event_id, reason="invalid_record"
+                        file=path,
+                        line=number,
+                        event_id=event_id,
+                        reason="invalid_record",
                     ) from exc
                 if self._hash_json(event) != stored_event_hash:
                     raise AuditChainError(
-                        file=path, line=number, event_id=event_id, reason="event_hash_mismatch"
+                        file=path,
+                        line=number,
+                        event_id=event_id,
+                        reason="event_hash_mismatch",
                     )
                 if stored_previous != previous:
                     raise AuditChainError(
-                        file=path, line=number, event_id=event_id, reason="previous_hash_mismatch"
+                        file=path,
+                        line=number,
+                        event_id=event_id,
+                        reason="previous_hash_mismatch",
                     )
                 expected = self._compute_immutable_replica_hash(
                     stored_event_hash, previous, replica_timestamp
                 )
                 if stored_replica_hash != expected:
                     raise AuditChainError(
-                        file=path, line=number, event_id=event_id, reason="replica_hash_mismatch"
+                        file=path,
+                        line=number,
+                        event_id=event_id,
+                        reason="replica_hash_mismatch",
                     )
                 previous = expected
                 verified[stored_event_hash] = str(event_id or "")
         return verified
 
-    def _append_immutable_replica(self, audit_event: Dict[str, Any], *, required: bool = False) -> None:
+    def _append_immutable_replica(
+        self, audit_event: Dict[str, Any], *, required: bool = False
+    ) -> None:
         if not self.immutable_replica_enabled:
             if required:
                 raise AuditReplicaError("egress_audit_replica_disabled")
@@ -341,7 +379,9 @@ class AuditLogger:
         with _replica_guard(self.immutable_replica_dir):
             previous = self._verified_replica_tail(path)
             timestamp = datetime.now(UTC).isoformat()
-            replica_hash = self._compute_immutable_replica_hash(event_hash, previous, timestamp)
+            replica_hash = self._compute_immutable_replica_hash(
+                event_hash, previous, timestamp
+            )
             replica_event = {
                 "replica_timestamp": timestamp,
                 "event_id": audit_event.get("id"),
@@ -377,14 +417,20 @@ class AuditLogger:
     def _validate_egress_identity(self, destination_host: str, request_id: str) -> None:
         if not self.immutable_replica_enabled:
             raise AuditReplicaError("egress_audit_replica_disabled")
-        if not isinstance(destination_host, str) or not destination_host or len(destination_host) > 253:
+        if (
+            not isinstance(destination_host, str)
+            or not destination_host
+            or len(destination_host) > 253
+        ):
             raise AuditReplicaError("egress_audit_invalid_host")
         try:
             ipaddress.ip_address(destination_host)
         except ValueError:
             if not re.fullmatch(r"[A-Za-z0-9.-]+", destination_host):
                 raise AuditReplicaError("egress_audit_invalid_host") from None
-        if not isinstance(request_id, str) or not re.fullmatch(r"[A-Za-z0-9._:-]{1,128}", request_id):
+        if not isinstance(request_id, str) or not re.fullmatch(
+            r"[A-Za-z0-9._:-]{1,128}", request_id
+        ):
             raise AuditReplicaError("egress_audit_invalid_request_id")
 
     def log_egress_event(
@@ -435,7 +481,9 @@ class AuditLogger:
         completed: set[str] = set()
         try:
             with _replica_guard(self.immutable_replica_dir):
-                paths = sorted(Path(self.immutable_replica_dir).glob("audit_immutable_*.jsonl"))
+                paths = sorted(
+                    Path(self.immutable_replica_dir).glob("audit_immutable_*.jsonl")
+                )
                 # Check every file first, so no output is returned from a partial chain.
                 for path in paths:
                     if path.is_symlink() or not path.is_file():
@@ -454,14 +502,19 @@ class AuditLogger:
                                     or attempt_id in pending
                                     or attempt_id in completed
                                 ):
-                                    raise AuditReplicaError("egress_audit_invalid_attempt_chain")
+                                    raise AuditReplicaError(
+                                        "egress_audit_invalid_attempt_chain"
+                                    )
                                 self._validate_egress_identity(
-                                    event["details"]["destination_host"], event["request_id"]
+                                    event["details"]["destination_host"],
+                                    event["request_id"],
                                 )
                                 pending[attempt_id] = {
                                     "attempt_id": attempt_id,
                                     "request_id": event["request_id"],
-                                    "destination_host": event["details"]["destination_host"],
+                                    "destination_host": event["details"][
+                                        "destination_host"
+                                    ],
                                     "timestamp": event["timestamp"],
                                 }
                             elif event.get("event_type") == "egress":
@@ -473,26 +526,38 @@ class AuditLogger:
                                 if (
                                     start is None
                                     or event.get("request_id") != start["request_id"]
-                                    or details.get("destination_host") != start["destination_host"]
+                                    or details.get("destination_host")
+                                    != start["destination_host"]
                                 ):
-                                    raise AuditReplicaError("egress_audit_invalid_attempt_chain")
+                                    raise AuditReplicaError(
+                                        "egress_audit_invalid_attempt_chain"
+                                    )
                                 completed.add(attempt_id)
-        except (OSError, UnicodeError, ValueError, TypeError, KeyError, AttributeError) as exc:
+        except (
+            OSError,
+            UnicodeError,
+            ValueError,
+            TypeError,
+            KeyError,
+            AttributeError,
+        ) as exc:
             raise AuditReplicaError("egress_audit_reconciliation_failed") from exc
         return list(pending.values())
 
-    def log_audit_event(self, 
-                         event_type: str,
-                         user_id: Optional[str] = None,
-                         resource_id: Optional[str] = None,
-                         action: Optional[str] = None,
-                         status: str = "success",
-                         details: Optional[Dict[str, Any]] = None,
-                         request_id: Optional[str] = None,
-                         ip_address: Optional[str] = None) -> str:
+    def log_audit_event(
+        self,
+        event_type: str,
+        user_id: Optional[str] = None,
+        resource_id: Optional[str] = None,
+        action: Optional[str] = None,
+        status: str = "success",
+        details: Optional[Dict[str, Any]] = None,
+        request_id: Optional[str] = None,
+        ip_address: Optional[str] = None,
+    ) -> str:
         """
         Log an audit event.
-        
+
         Args:
             event_type: Type of event (e.g., authentication, data_access)
             user_id: ID of the user who performed the action
@@ -502,60 +567,62 @@ class AuditLogger:
             details: Additional details about the event
             request_id: ID of the associated request
             ip_address: IP address of the client
-            
+
         Returns:
             The generated event ID
         """
         try:
             timestamp = datetime.now(UTC).isoformat()
             event_id = str(uuid.uuid4())
-            
+
             # Create the audit event
             audit_event: Dict[str, Any] = {
                 "id": event_id,
                 "timestamp": timestamp,
                 "event_type": event_type,
-                "status": status
+                "status": status,
             }
-            
+
             # Add optional fields if provided
             if user_id:
                 audit_event["user_id"] = user_id
-                
+
             if resource_id:
                 audit_event["resource_id"] = resource_id
-                
+
             if action:
                 audit_event["action"] = action
-                
+
             if details:
                 audit_event["details"] = details
-                
+
             if request_id:
                 audit_event["request_id"] = request_id
-                
+
             if ip_address:
                 audit_event["ip_address"] = ip_address
-            
+
             # Generate event hash for integrity
             audit_event["hash"] = self._hash_json(audit_event)
-            
+
             # Write to the audit log file
             with self._write_lock:
-                with open(self.current_log_file, 'a') as f:
+                with open(self.current_log_file, "a") as f:
                     f.write(json.dumps(audit_event) + "\n")
                 try:
                     self._append_immutable_replica(audit_event)
                 except Exception as immutable_err:
-                    logger.warning(f"Failed to append immutable audit replica: {immutable_err}")
-            
+                    logger.warning(
+                        f"Failed to append immutable audit replica: {immutable_err}"
+                    )
+
             # --- Windows Desktop: Database Persistence ---
             try:
                 # Use deferred import to avoid circular dependency with models
                 from models import AuditLog
                 from extensions import db
                 from flask import has_app_context
-                
+
                 if has_app_context():
                     if not db.session.is_active:
                         db.session.rollback()
@@ -564,52 +631,58 @@ class AuditLogger:
                         user_id=user_id,
                         action=action or event_type,
                         details=json.dumps(details) if details else None,
-                        ip_address=ip_address
+                        ip_address=ip_address,
                     )
-                    
+
                     # If this is a Windows identity, we might have SID in details or as user_id prefix
                     if details and "windows_sid" in details:
                         db_audit.windows_sid = details["windows_sid"]
                     elif user_id and str(user_id).startswith("S-"):
                         db_audit.windows_sid = str(user_id)
-                        
+
                     db.session.add(db_audit)
                     db.session.commit()
             except Exception as db_err:
-                 # Roll back failed transaction so the request-scoped session stays usable.
-                 try:
-                     from extensions import db as _db
-                     _db.session.rollback()
-                 except Exception:
-                     pass
-                 # Log error but don't fail the primary file logging
-                 logger.warning(f"Failed to persist audit event to DB: {db_err}")
+                # Roll back failed transaction so the request-scoped session stays usable.
+                try:
+                    from extensions import db as _db
+
+                    _db.session.rollback()
+                except Exception:
+                    pass
+                # Log error but don't fail the primary file logging
+                logger.warning(f"Failed to persist audit event to DB: {db_err}")
 
             return event_id
-            
+
         except Exception as e:
             logger.error(f"Failed to log audit event: {str(e)}")
-            
+
             # Try to log to a fallback location
             try:
-                with open("logs/audit_errors.log", 'a') as f:
+                with open("logs/audit_errors.log", "a") as f:
                     f.write(f"{datetime.now(UTC).isoformat()} | ERROR | {str(e)}\n")
             except (IOError, OSError):
                 pass
-                
+
             return str(uuid.uuid4())  # Return a generated ID even on failure
-    
-    def log_authentication(self, user_id: str, status: str, ip_address: Optional[str] = None,
-                          details: Optional[Dict[str, Any]] = None) -> str:
+
+    def log_authentication(
+        self,
+        user_id: str,
+        status: str,
+        ip_address: Optional[str] = None,
+        details: Optional[Dict[str, Any]] = None,
+    ) -> str:
         """
         Log an authentication event.
-        
+
         Args:
             user_id: ID of the user
             status: Outcome (success, failure)
             ip_address: IP address of the client
             details: Additional details
-            
+
         Returns:
             The generated event ID
         """
@@ -619,21 +692,27 @@ class AuditLogger:
             action="login",
             status=status,
             ip_address=ip_address,
-            details=details
+            details=details,
         )
-    
-    def log_authorization(self, user_id: str, resource_id: str, action: str, status: str,
-                         details: Optional[Dict[str, Any]] = None) -> str:
+
+    def log_authorization(
+        self,
+        user_id: str,
+        resource_id: str,
+        action: str,
+        status: str,
+        details: Optional[Dict[str, Any]] = None,
+    ) -> str:
         """
         Log an authorization event.
-        
+
         Args:
             user_id: ID of the user
             resource_id: ID of the resource
             action: The action attempted
             status: Outcome (success, failure)
             details: Additional details
-            
+
         Returns:
             The generated event ID
         """
@@ -643,20 +722,25 @@ class AuditLogger:
             resource_id=resource_id,
             action=action,
             status=status,
-            details=details
+            details=details,
         )
-    
-    def log_data_access(self, user_id: str, resource_id: str, action: str,
-                       details: Optional[Dict[str, Any]] = None) -> str:
+
+    def log_data_access(
+        self,
+        user_id: str,
+        resource_id: str,
+        action: str,
+        details: Optional[Dict[str, Any]] = None,
+    ) -> str:
         """
         Log a data access event.
-        
+
         Args:
             user_id: ID of the user
             resource_id: ID of the resource
             action: The access action (read, write, delete)
             details: Additional details
-            
+
         Returns:
             The generated event ID
         """
@@ -666,14 +750,21 @@ class AuditLogger:
             resource_id=resource_id,
             action=action,
             status="success",
-            details=details
+            details=details,
         )
-    
-    def log_api_request(self, request_id: str, user_id: Optional[str], endpoint: str,
-                       method: str, status_code: int, ip_address: Optional[str] = None) -> str:
+
+    def log_api_request(
+        self,
+        request_id: str,
+        user_id: Optional[str],
+        endpoint: str,
+        method: str,
+        status_code: int,
+        ip_address: Optional[str] = None,
+    ) -> str:
         """
         Log an API request event.
-        
+
         Args:
             request_id: ID of the request
             user_id: ID of the user (if authenticated)
@@ -681,18 +772,14 @@ class AuditLogger:
             method: HTTP method
             status_code: HTTP status code
             ip_address: IP address of the client
-            
+
         Returns:
             The generated event ID
         """
-        details = {
-            "endpoint": endpoint,
-            "method": method,
-            "status_code": status_code
-        }
-        
+        details = {"endpoint": endpoint, "method": method, "status_code": status_code}
+
         status = "success" if status_code < 400 else "failure"
-        
+
         return self.log_audit_event(
             event_type="api_request",
             user_id=user_id,
@@ -700,20 +787,25 @@ class AuditLogger:
             status=status,
             details=details,
             request_id=request_id,
-            ip_address=ip_address
+            ip_address=ip_address,
         )
-    
-    def log_system_event(self, event_type: str, action: str, status: str,
-                        details: Optional[Dict[str, Any]] = None) -> str:
+
+    def log_system_event(
+        self,
+        event_type: str,
+        action: str,
+        status: str,
+        details: Optional[Dict[str, Any]] = None,
+    ) -> str:
         """
         Log a system event.
-        
+
         Args:
             event_type: Type of system event
             action: The action performed
             status: Outcome (success, failure)
             details: Additional details
-            
+
         Returns:
             The generated event ID
         """
@@ -721,17 +813,20 @@ class AuditLogger:
             event_type=f"system_{event_type}",
             action=action,
             status=status,
-            details=details
+            details=details,
         )
-    
-    def get_audit_events(self, start_time: Optional[datetime] = None,
-                        end_time: Optional[datetime] = None,
-                        event_type: Optional[str] = None,
-                        user_id: Optional[str] = None,
-                        resource_id: Optional[str] = None,
-                        action: Optional[str] = None,
-                        status: Optional[str] = None,
-                        limit: int = 100) -> List[Dict[str, Any]]:
+
+    def get_audit_events(
+        self,
+        start_time: Optional[datetime] = None,
+        end_time: Optional[datetime] = None,
+        event_type: Optional[str] = None,
+        user_id: Optional[str] = None,
+        resource_id: Optional[str] = None,
+        action: Optional[str] = None,
+        status: Optional[str] = None,
+        limit: int = 100,
+    ) -> List[Dict[str, Any]]:
         """Return audit events matching the filters, verified on read (CR-C3).
 
         Every returned record's own hash is recomputed. When the immutable
@@ -756,7 +851,10 @@ class AuditLogger:
         events: List[Dict[str, Any]] = []
         for day in days:
             for event in self._verified_day_events(day):
-                if start_time and datetime.fromisoformat(event["timestamp"]) < start_time:
+                if (
+                    start_time
+                    and datetime.fromisoformat(event["timestamp"]) < start_time
+                ):
                     continue
                 if end_time and datetime.fromisoformat(event["timestamp"]) > end_time:
                     continue
@@ -781,9 +879,13 @@ class AuditLogger:
             return []
         verified_hashes: Optional[Dict[str, str]] = None
         if self.immutable_replica_enabled:
-            replica_file = os.path.join(self.immutable_replica_dir, f"audit_immutable_{day}.jsonl")
+            replica_file = os.path.join(
+                self.immutable_replica_dir, f"audit_immutable_{day}.jsonl"
+            )
             verified_hashes = (
-                self.verify_replica_chain(replica_file) if os.path.exists(replica_file) else {}
+                self.verify_replica_chain(replica_file)
+                if os.path.exists(replica_file)
+                else {}
             )
         events: List[Dict[str, Any]] = []
         with open(log_file, "r", encoding="utf-8") as stream:
@@ -796,75 +898,89 @@ class AuditLogger:
                     body = {key: value for key, value in event.items() if key != "hash"}
                 except (ValueError, AttributeError) as exc:
                     raise AuditChainError(
-                        file=log_file, line=number, event_id=None, reason="invalid_record"
+                        file=log_file,
+                        line=number,
+                        event_id=None,
+                        reason="invalid_record",
                     ) from exc
                 if not stored_hash:
                     raise AuditChainError(
-                        file=log_file, line=number, event_id=event.get("id"), reason="missing_hash"
+                        file=log_file,
+                        line=number,
+                        event_id=event.get("id"),
+                        reason="missing_hash",
                     )
                 if stored_hash != self._hash_json(body):
                     raise AuditChainError(
-                        file=log_file, line=number, event_id=event.get("id"),
+                        file=log_file,
+                        line=number,
+                        event_id=event.get("id"),
                         reason="event_hash_mismatch",
                     )
                 if verified_hashes is not None and stored_hash not in verified_hashes:
                     raise AuditChainError(
-                        file=log_file, line=number, event_id=event.get("id"),
+                        file=log_file,
+                        line=number,
+                        event_id=event.get("id"),
                         reason="event_not_in_verified_chain",
                     )
                 events.append(event)
         return events
 
-    def verify_audit_log_integrity(self, log_file: Optional[str] = None) -> Dict[str, Any]:
+    def verify_audit_log_integrity(
+        self, log_file: Optional[str] = None
+    ) -> Dict[str, Any]:
         """
         Verify the integrity of audit log entries.
-        
+
         Args:
             log_file: Path to the log file to verify, defaults to current log file
-            
+
         Returns:
             Dictionary with verification results
         """
         if not log_file:
             log_file = self.current_log_file
-            
+
         results: dict[str, Any] = {
             "log_file": log_file,
             "verified": True,
             "total_entries": 0,
             "valid_entries": 0,
             "invalid_entries": 0,
-            "invalid_entry_ids": []
+            "invalid_entry_ids": [],
         }
-        
+
         try:
             if not os.path.exists(log_file):
                 results["verified"] = False
                 results["error"] = "Log file does not exist"
                 return results
-                
-            with open(log_file, 'r') as f:
+
+            with open(log_file, "r") as f:
                 for line in f:
                     if line.strip():
                         results["total_entries"] += 1
-                        
+
                         try:
                             event = json.loads(line)
-                            
+
                             # Skip if no hash (old entries may not have it)
                             if "hash" not in event:
                                 results["valid_entries"] += 1
                                 continue
-                                
+
                             # Extract and remove the hash
                             stored_hash = event["hash"]
                             event_copy = event.copy()
                             del event_copy["hash"]
-                            
+
                             # Calculate the hash
                             event_data = json.dumps(event_copy, sort_keys=True)
-                            calculated_hash = hashlib.sha256(event_data.encode()).hexdigest()
-                            
+                            calculated_hash = hashlib.sha256(
+                                event_data.encode()
+                            ).hexdigest()
+
                             # Verify the hash
                             if calculated_hash == stored_hash:
                                 results["valid_entries"] += 1
@@ -872,16 +988,16 @@ class AuditLogger:
                                 results["invalid_entries"] += 1
                                 if "id" in event:
                                     results["invalid_entry_ids"].append(event["id"])
-                                    
+
                         except Exception as e:
                             results["invalid_entries"] += 1
                             logger.error(f"Error verifying audit entry: {str(e)}")
-            
+
             # Set the verified flag based on invalid entries
             results["verified"] = results["invalid_entries"] == 0
-            
+
             return results
-            
+
         except Exception:
             logger.exception("Error verifying audit log")
             results["verified"] = False
@@ -901,28 +1017,34 @@ class AuditLogger:
             "replica_entries_verified": 0,
         }
         days = sorted(
-            name[len("audit_"):-len(".jsonl")]
+            name[len("audit_") : -len(".jsonl")]
             for name in os.listdir(self.log_dir)
             if re.fullmatch(r"audit_\d{8}\.jsonl", name)
         )
         if self.immutable_replica_enabled and os.path.isdir(self.immutable_replica_dir):
             replica_days = {
-                name[len("audit_immutable_"):-len(".jsonl")]
+                name[len("audit_immutable_") : -len(".jsonl")]
                 for name in os.listdir(self.immutable_replica_dir)
                 if re.fullmatch(r"audit_immutable_\d{8}\.jsonl", name)
             }
             days = sorted(set(days) | replica_days)
         for day in days:
             if self.immutable_replica_enabled:
-                replica_file = os.path.join(self.immutable_replica_dir, f"audit_immutable_{day}.jsonl")
+                replica_file = os.path.join(
+                    self.immutable_replica_dir, f"audit_immutable_{day}.jsonl"
+                )
                 if os.path.exists(replica_file):
-                    summary["replica_entries_verified"] += len(self.verify_replica_chain(replica_file))
+                    summary["replica_entries_verified"] += len(
+                        self.verify_replica_chain(replica_file)
+                    )
             summary["records_verified"] += len(self._verified_day_events(day))
             summary["days"].append(day)
         summary["verified"] = True
         return summary
 
-    def verify_immutable_replica_integrity(self, replica_file: Optional[str] = None) -> Dict[str, Any]:
+    def verify_immutable_replica_integrity(
+        self, replica_file: Optional[str] = None
+    ) -> Dict[str, Any]:
         """
         Verify immutable replica hash-chain integrity.
         """
@@ -945,7 +1067,7 @@ class AuditLogger:
                 return results
 
             previous_replica_hash = ""
-            with open(replica_file, 'r') as file_obj:
+            with open(replica_file, "r") as file_obj:
                 for line in file_obj:
                     if not line.strip():
                         continue
@@ -961,7 +1083,10 @@ class AuditLogger:
                         if stored_event_hash != expected_event_hash:
                             raise ValueError("event_hash_mismatch")
 
-                        if str(entry.get("previous_replica_hash") or "") != previous_replica_hash:
+                        if (
+                            str(entry.get("previous_replica_hash") or "")
+                            != previous_replica_hash
+                        ):
                             raise ValueError("replica_chain_previous_hash_mismatch")
 
                         expected_replica_hash = self._compute_immutable_replica_hash(
@@ -969,7 +1094,10 @@ class AuditLogger:
                             previous_replica_hash=previous_replica_hash,
                             replica_timestamp=str(entry.get("replica_timestamp") or ""),
                         )
-                        if str(entry.get("replica_hash") or "") != expected_replica_hash:
+                        if (
+                            str(entry.get("replica_hash") or "")
+                            != expected_replica_hash
+                        ):
                             raise ValueError("replica_hash_mismatch")
 
                         previous_replica_hash = expected_replica_hash
@@ -987,22 +1115,29 @@ class AuditLogger:
             results["error"] = "Immutable audit replica verification failed"
             return results
 
-    def enable_syslog_forwarding(self, host: str, port: int = 514, facility: int = logging.handlers.SysLogHandler.LOG_USER) -> bool:
+    def enable_syslog_forwarding(
+        self,
+        host: str,
+        port: int = 514,
+        facility: int = logging.handlers.SysLogHandler.LOG_USER,
+    ) -> bool:
         """
         Enable forwarding audit logs to a local Syslog server.
-        
+
         Args:
             host: Syslog server hostname or IP
             port: Syslog server port (default 514)
             facility: Syslog facility (default LOG_USER)
-            
+
         Returns:
             True if configured successfully
         """
         host = require_loopback_host(host)
         try:
-            handler = logging.handlers.SysLogHandler(address=(host, port), facility=facility)
-            formatter = logging.Formatter('%(name)s: [%(levelname)s] %(message)s')
+            handler = logging.handlers.SysLogHandler(
+                address=(host, port), facility=facility
+            )
+            formatter = logging.Formatter("%(name)s: [%(levelname)s] %(message)s")
             handler.setFormatter(formatter)
             try:
                 handler.setLevel(logging.NOTSET)
@@ -1018,43 +1153,62 @@ class AuditLogger:
             logger.error(f"Failed to enable Syslog forwarding: {str(e)}")
             return False
 
-    def export_to_csv(self, output_file: str, start_time: Optional[datetime] = None, end_time: Optional[datetime] = None) -> int:
+    def export_to_csv(
+        self,
+        output_file: str,
+        start_time: Optional[datetime] = None,
+        end_time: Optional[datetime] = None,
+    ) -> int:
         """
         Export audit logs to a CSV file for compliance reporting.
-        
+
         Args:
             output_file: Path to the output CSV file
             start_time: Filter events after this time
             end_time: Filter events before this time
-            
+
         Returns:
             Number of events exported
         """
         import csv
-        
-        events = self.get_audit_events(start_time=start_time, end_time=end_time, limit=100000)
-        
+
+        events = self.get_audit_events(
+            start_time=start_time, end_time=end_time, limit=100000
+        )
+
         if not events:
             return 0
-            
+
         # Determine all possible fields from the events
         fieldnames: set[str] = set()
         for event in events:
             fieldnames.update(event.keys())
             if "details" in event and isinstance(event["details"], dict):
-                 # Flatten details for CSV if needed, or keep as JSON string
-                 pass
+                # Flatten details for CSV if needed, or keep as JSON string
+                pass
 
         # Standard fields order
-        ordered_fields = ['timestamp', 'event_type', 'status', 'user_id', 'action', 'resource_id', 'ip_address', 'id', 'hash']
+        ordered_fields = [
+            "timestamp",
+            "event_type",
+            "status",
+            "user_id",
+            "action",
+            "resource_id",
+            "ip_address",
+            "id",
+            "hash",
+        ]
         # Add remaining fields
         for field in fieldnames:
             if field not in ordered_fields:
                 ordered_fields.append(field)
-                
+
         try:
-            with open(output_file, 'w', newline='', encoding='utf-8') as csvfile:
-                writer = csv.DictWriter(csvfile, fieldnames=ordered_fields, extrasaction='ignore')
+            with open(output_file, "w", newline="", encoding="utf-8") as csvfile:
+                writer = csv.DictWriter(
+                    csvfile, fieldnames=ordered_fields, extrasaction="ignore"
+                )
                 writer.writeheader()
                 for event in events:
                     # Ensure details is valid JSON string if it exists, for CSV readability
@@ -1062,10 +1216,9 @@ class AuditLogger:
                     if "details" in row and isinstance(row["details"], (dict, list)):
                         row["details"] = json.dumps(row["details"])
                     writer.writerow(row)
-            
+
             logger.info(f"Exported {len(events)} audit events to {output_file}")
             return len(events)
         except Exception as e:
             logger.error(f"Failed to export audit logs to CSV: {str(e)}")
             raise e
-

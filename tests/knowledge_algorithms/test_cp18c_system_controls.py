@@ -10,9 +10,7 @@ def execute(ka_id: str, payload: dict):
 
 
 def test_batch_07_has_one_unique_implementation_owner_per_capability():
-    definitions = [
-        CanonicalKAController().get_definition(ka_id) for ka_id in BATCH_IDS
-    ]
+    definitions = [CanonicalKAController().get_definition(ka_id) for ka_id in BATCH_IDS]
     modules = [
         definition.implementation.entrypoint.module
         for definition in definitions
@@ -123,9 +121,7 @@ def test_ka_1100_system_evolution_requires_human_approval_for_algorithm_change()
     )
     assert result.success is True
     assert result.output["decisions"][0]["decision"] == "block"
-    assert result.output["decisions"][0]["blockers"] == [
-        "human_approval_required"
-    ]
+    assert result.output["decisions"][0]["blockers"] == ["human_approval_required"]
     assert result.output["changes_applied"] == 0
 
 

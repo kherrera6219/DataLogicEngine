@@ -118,8 +118,8 @@ export function AiModelSettings() {
   const { toast } = useToast();
   const [providers, setProviders] = useState<ProviderOption[]>([]);
   const [loading, setLoading] = useState(true);
-  const [provider, setProvider] = useState('openai');
-  const [model, setModel] = useState(DEFAULT_MODEL_BY_PROVIDER.openai);
+  const [provider, setProvider] = useState('google');
+  const [model, setModel] = useState(DEFAULT_MODEL_BY_PROVIDER.google);
   const [apiKey, setApiKey] = useState('');
   const [showKey, setShowKey] = useState(false);
   const [saving, setSaving] = useState(false);

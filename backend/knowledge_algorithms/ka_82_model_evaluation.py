@@ -66,9 +66,7 @@ class KA082ModelEvaluation(KnowledgeAlgorithm):
             "evaluated_model": input_data.model_id,
             "test_set_used": input_data.test_set,
             "sample_count": len(input_data.labels),
-            "class_count": len(
-                {self._label_key(value) for value in input_data.labels}
-            ),
+            "class_count": len({self._label_key(value) for value in input_data.labels}),
             "metrics": metrics,
             "metric_averaging": "macro",
             "acceptance_accuracy": input_data.acceptance_accuracy,
@@ -89,10 +87,13 @@ class KA082ModelEvaluation(KnowledgeAlgorithm):
         prediction_keys = [cls._label_key(value) for value in predictions]
         classes = sorted(set(label_keys) | set(prediction_keys))
         total = len(label_keys)
-        accuracy = sum(
-            prediction == label
-            for prediction, label in zip(prediction_keys, label_keys, strict=True)
-        ) / total
+        accuracy = (
+            sum(
+                prediction == label
+                for prediction, label in zip(prediction_keys, label_keys, strict=True)
+            )
+            / total
+        )
 
         precisions: list[float] = []
         recalls: list[float] = []

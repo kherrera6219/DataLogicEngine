@@ -91,9 +91,7 @@ def verify(*, require_complete: bool = False) -> dict[str, Any]:
             errors.append(f"{canonical_id}: performance budget is invalid")
 
     complete = len(qualified_ids) == len(rows)
-    expected_matrix_status = (
-        "cp19_k_complete" if complete else "cp19_k_in_progress"
-    )
+    expected_matrix_status = "cp19_k_complete" if complete else "cp19_k_in_progress"
     if matrix["status"] != expected_matrix_status:
         errors.append("matrix checkpoint status does not match qualified rows")
     if require_complete and not complete:

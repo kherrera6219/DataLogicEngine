@@ -103,7 +103,11 @@ def main() -> int:
     result = {"files_scanned": len(paths), "findings": findings, "passed": not findings}
     print(json.dumps(result, indent=2))
     if args.json_report:
-        output = args.json_report if args.json_report.is_absolute() else ROOT / args.json_report
+        output = (
+            args.json_report
+            if args.json_report.is_absolute()
+            else ROOT / args.json_report
+        )
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     return 0 if not findings else 1

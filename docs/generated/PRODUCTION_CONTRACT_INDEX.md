@@ -25,8 +25,8 @@
 
 | Provider ID | Label | Models | Request API | Key environment | Pricing |
 |---|---|---|---|---|---|
-| `openai` | OpenAI | `gpt-6-sol` | `responses` | `OPENAI_API_KEY` | `unknown` |
-| `google` | Google | `gemini-3.8-flash` | `generate_content` | `GOOGLE_API_KEY`, `GEMINI_API_KEY` | `unknown` |
+| `openai` | OpenAI | `gpt-6.3-astra` | `responses` | `OPENAI_API_KEY` | `unknown` |
+| `google` | Google | `gemini-4-carbon` | `generate_content` | `GOOGLE_API_KEY`, `GEMINI_API_KEY` | `unknown` |
 
 ## Internal service candidate lock
 

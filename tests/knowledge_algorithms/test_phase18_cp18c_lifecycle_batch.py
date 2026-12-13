@@ -23,9 +23,7 @@ def execute(ka_id: str, payload: dict):
 
 
 def test_batch_05_has_one_unique_implementation_owner_per_capability():
-    definitions = [
-        CanonicalKAController().get_definition(ka_id) for ka_id in BATCH_IDS
-    ]
+    definitions = [CanonicalKAController().get_definition(ka_id) for ka_id in BATCH_IDS]
     modules = [
         definition.implementation.entrypoint.module
         for definition in definitions
@@ -124,9 +122,11 @@ def test_ka_1075_bias_mitigation_reweights_without_changing_labels():
 
     assert result.success is True
     assert result.output["group_multipliers"] == {"a": 0.75, "b": 1.5}
-    assert [
-        row["observed_label"] for row in result.output["weighted_records"]
-    ] == ["yes", "no", "yes"]
+    assert [row["observed_label"] for row in result.output["weighted_records"]] == [
+        "yes",
+        "no",
+        "yes",
+    ]
     assert result.output["labels_changed"] is False
     assert result.output["mutation_applied"] is False
 
@@ -158,9 +158,7 @@ def test_ka_1076_graph_pruner_preserves_referenced_low_value_nodes():
                     "reuse_count": 10,
                 },
             ],
-            "edges": [
-                {"source_node_id": "active", "target_node_id": "referenced"}
-            ],
+            "edges": [{"source_node_id": "active", "target_node_id": "referenced"}],
         },
     )
 
@@ -360,8 +358,9 @@ def test_ka_1088_lifecycle_manager_proposes_only_valid_next_transitions():
     )
 
     assert result.success is True
-    assert [
-        row["proposed_state"] for row in result.output["transition_plans"]
-    ] == ["validated", "quarantined"]
+    assert [row["proposed_state"] for row in result.output["transition_plans"]] == [
+        "validated",
+        "quarantined",
+    ]
     assert result.output["transitions_applied"] == 0
     assert result.output["effect_service_required"] is True

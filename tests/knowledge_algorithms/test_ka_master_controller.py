@@ -2,6 +2,7 @@
 Comprehensive tests for KA Master Controller.
 Tests validate Phase 2 KA integration completeness.
 """
+
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -39,18 +40,12 @@ class TestKAMasterController:
         """Setup test fixtures."""
         self.controller = KAMasterController()
         # Mock registry with safe synchronous test KAs
-        self.mock_run = MagicMock(return_value={"status": "success", "data": "mock_result"})
+        self.mock_run = MagicMock(
+            return_value={"status": "success", "data": "mock_result"}
+        )
         self.controller.algorithms = {
-            "MOCK-001": {
-                "metadata": {
-                    "Implementation": "mock_module.mock_run"
-                }
-            },
-            "MOCK-002": {
-                "metadata": {
-                    "Implementation": "mock_module.mock_run"
-                }
-            }
+            "MOCK-001": {"metadata": {"Implementation": "mock_module.mock_run"}},
+            "MOCK-002": {"metadata": {"Implementation": "mock_module.mock_run"}},
         }
         self.patcher = patch.object(
             self.controller._canonical_controller,
@@ -65,8 +60,8 @@ class TestKAMasterController:
     def test_controller_initialization(self):
         """Test controller initializes with algorithms registry."""
         assert self.controller is not None
-        assert hasattr(self.controller, 'algorithms')
-        assert hasattr(self.controller, 'execute_algorithm')
+        assert hasattr(self.controller, "algorithms")
+        assert hasattr(self.controller, "execute_algorithm")
 
     def test_controller_registry_merges_catalog_metadata_for_ui_cards(self):
         """Live registry entries include descriptions for Algorithms page cards."""
@@ -85,9 +80,9 @@ class TestKAMasterController:
         """Test executing a registered algorithm."""
         # Use MOCK-001 registered in setup_method
         # self.mock_run is configured in setup_method
-        
+
         result = self.controller.execute_algorithm("MOCK-001", {"input": "test"})
-        
+
         assert result is not None
         assert result["output"]["status"] == "success"
         self.mock_execute.assert_called_once()
@@ -101,6 +96,7 @@ class TestKAMasterController:
     def test_execute_nonexistent_algorithm_raises_error(self):
         """Test executing non-existent algorithm raises KAError."""
         from core.knowledge_algorithm.exceptions import KAError
+
         with pytest.raises(KAError):
             self.controller.execute_algorithm("nonexistent_ka_xyz", {})
 
@@ -112,7 +108,9 @@ class TestErrorHandling:
         """Setup test fixtures."""
         self.controller = KAMasterController()
         # Mock registry
-        self.mock_run = MagicMock(return_value={"status": "success", "data": "mock_result"})
+        self.mock_run = MagicMock(
+            return_value={"status": "success", "data": "mock_result"}
+        )
         self.controller.algorithms = {
             "MOCK-001": {"metadata": {"Implementation": "mock_module.mock_run"}}
         }
@@ -130,6 +128,7 @@ class TestErrorHandling:
         """Test exceptions in algorithms are properly handled."""
         # Test with non-existent algorithm - should raise KAError
         from core.knowledge_algorithm.exceptions import KAError
+
         with pytest.raises(KAError):
             self.controller.execute_algorithm("nonexistent_error_ka", {})
 
@@ -142,5 +141,5 @@ class TestErrorHandling:
         assert result["output"]["status"] == "success"
 
 
-if __name__ == '__main__':
-    pytest.main([__file__, '-v'])
+if __name__ == "__main__":
+    pytest.main([__file__, "-v"])

@@ -51,7 +51,9 @@ class AudioService:
             )
         result = await self._resolve(self._transcriber(audio_bytes, filename))
         if not isinstance(result, str) or not result.strip():
-            raise AudioCapabilityUnavailable("Governed audio adapter returned no transcript")
+            raise AudioCapabilityUnavailable(
+                "Governed audio adapter returned no transcript"
+            )
         return result
 
     async def synthesize(self, text: str, voice: str = "alloy") -> bytes:

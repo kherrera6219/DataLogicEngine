@@ -56,4 +56,3 @@ def test_security_headers_relaxed_in_development():
     assert "connect-src 'self' *" in csp_value
     assert response.headers["X-Content-Type-Options"] == "nosniff"
     assert response.headers["X-Frame-Options"] == "DENY"
-

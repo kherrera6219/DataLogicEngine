@@ -12,7 +12,10 @@ from typing import Any, Callable, Dict, List, Optional
 from pydantic import BaseModel
 
 from backend.mcp_server.connector_metrics import record_connector_execution
-from backend.mcp_server.contract_validation import validate_tool_arguments, validate_tool_result
+from backend.mcp_server.contract_validation import (
+    validate_tool_arguments,
+    validate_tool_result,
+)
 from backend.mcp_server.scope_enforcement import (
     ExecutionContext,
     enforce_scopes,
@@ -91,7 +94,10 @@ class ToolRegistry:
         payload = dict(arguments or {})
         try:
             signature = inspect.signature(tool_func)
-            if "_execution_context" in signature.parameters and "_execution_context" not in payload:
+            if (
+                "_execution_context" in signature.parameters
+                and "_execution_context" not in payload
+            ):
                 payload["_execution_context"] = execution_context.to_dict()
         except (ValueError, TypeError):
             # Some callables do not expose signatures.
@@ -118,7 +124,9 @@ class ToolRegistry:
         )
         raw_arguments = arguments if isinstance(arguments, dict) else {}
         validate_tool_arguments(name, tool_definition.input_schema, raw_arguments)
-        call_arguments = self._build_call_arguments(tool_func, raw_arguments, execution_context)
+        call_arguments = self._build_call_arguments(
+            tool_func, raw_arguments, execution_context
+        )
 
         started = time.perf_counter()
         success = False

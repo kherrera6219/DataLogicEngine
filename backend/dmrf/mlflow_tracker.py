@@ -33,7 +33,9 @@ class DMRFMLflowTracker:
             "tier": result.tier,
             "ok": result.ok,
             "step_count": len(result.steps),
-            "frost_depth": result.axis_vector.frost_layer_depth if result.axis_vector else 0,
+            "frost_depth": result.axis_vector.frost_layer_depth
+            if result.axis_vector
+            else 0,
             "created_at": datetime.now(UTC).isoformat(),
         }
         try:
@@ -49,7 +51,11 @@ class DMRFMLflowTracker:
                         "frost_depth": float(payload["frost_depth"]),
                     }
                 )
-            return {"tracked": True, "backend": "mlflow", "tracking_uri": self.tracking_uri}
+            return {
+                "tracked": True,
+                "backend": "mlflow",
+                "tracking_uri": self.tracking_uri,
+            }
         except Exception:
             path = self._fallback_path()
             path.parent.mkdir(parents=True, exist_ok=True)

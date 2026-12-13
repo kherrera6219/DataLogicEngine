@@ -26,7 +26,9 @@ def _resolve_export_hmac_secret() -> str | None:
 
 
 def _resolve_export_encryption_key() -> str | None:
-    raw = os.environ.get("TRACE_EXPORT_FERNET_KEY") or os.environ.get("TRACE_EXPORT_ENCRYPTION_KEY")
+    raw = os.environ.get("TRACE_EXPORT_FERNET_KEY") or os.environ.get(
+        "TRACE_EXPORT_ENCRYPTION_KEY"
+    )
     if not raw:
         return None
     value = str(raw).strip()
@@ -81,10 +83,16 @@ def build_trace_export_document(
 
     encryption_key = _resolve_export_encryption_key()
     if not encryption_key:
-        raise ValueError("TRACE_EXPORT_FERNET_KEY (or TRACE_EXPORT_ENCRYPTION_KEY) is required when encrypt_bundle=true")
+        raise ValueError(
+            "TRACE_EXPORT_FERNET_KEY (or TRACE_EXPORT_ENCRYPTION_KEY) is required when encrypt_bundle=true"
+        )
 
     payload_plaintext = canonical_json(bundle).encode("utf-8")
-    encrypted_payload = Fernet(encryption_key.encode("utf-8")).encrypt(payload_plaintext).decode("utf-8")
+    encrypted_payload = (
+        Fernet(encryption_key.encode("utf-8"))
+        .encrypt(payload_plaintext)
+        .decode("utf-8")
+    )
     envelope: dict[str, Any] = {
         "manifest": {
             **manifest,
@@ -95,5 +103,7 @@ def build_trace_export_document(
     }
     envelope["manifest"]["envelope_hash"] = sha256_hex(envelope)
     if sign_bundle and hmac_secret:
-        envelope["manifest"]["envelope_signature"] = hmac_sha256_hex(envelope, hmac_secret)
+        envelope["manifest"]["envelope_signature"] = hmac_sha256_hex(
+            envelope, hmac_secret
+        )
     return envelope

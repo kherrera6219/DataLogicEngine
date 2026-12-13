@@ -24,7 +24,8 @@ class StubGatekeeper:
 def test_refinement_full_lifecycle_and_lookup():
     gatekeeper = StubGatekeeper()
     handler = RefinementLoopHandler(
-        {"max_refinement_passes": 2, "convergence_threshold": 0.99}, gatekeeper=gatekeeper
+        {"max_refinement_passes": 2, "convergence_threshold": 0.99},
+        gatekeeper=gatekeeper,
     )
     started = handler.start_refinement("Qualify release", {"scope": "desktop"})
     simulation_id = started["simulation_id"]
@@ -47,8 +48,12 @@ def test_refinement_full_lifecycle_and_lookup():
 
 def test_refinement_errors_halt_convergence_and_delay():
     handler = RefinementLoopHandler(gatekeeper=StubGatekeeper())
-    assert handler.run_refinement() == {"error": "No simulation ID specified or available"}
-    assert handler.run_refinement("missing") == {"error": "Simulation missing not found"}
+    assert handler.run_refinement() == {
+        "error": "No simulation ID specified or available"
+    }
+    assert handler.run_refinement("missing") == {
+        "error": "Simulation missing not found"
+    }
     assert handler.get_simulation("missing") is None
 
     halted = RefinementLoopHandler(gatekeeper=StubGatekeeper(halt=True))
@@ -58,7 +63,8 @@ def test_refinement_errors_halt_convergence_and_delay():
     assert halt_result["passes"][0]["halt_reason"] == "Entropy threshold exceeded"
 
     converged = RefinementLoopHandler(
-        {"convergence_threshold": 0.5, "max_refinement_passes": 3}, gatekeeper=StubGatekeeper()
+        {"convergence_threshold": 0.5, "max_refinement_passes": 3},
+        gatekeeper=StubGatekeeper(),
     )
     converge_id = converged.start_refinement("converge")["simulation_id"]
     assert converged.run_refinement(converge_id)["status"] == "converged"
@@ -82,7 +88,11 @@ def test_prepare_pass_context_trend_plateau_and_oscillation_flags():
 
     simulation["confidence"]["overall"] = 0.4
     simulation["passes"] = [
-        {"confidence": {"overall": 0.8}, "roles_triggered": ["prior"], "regulatory_flags": ["flag"]}
+        {
+            "confidence": {"overall": 0.8},
+            "roles_triggered": ["prior"],
+            "regulatory_flags": ["flag"],
+        }
     ]
     decreasing = handler._prepare_pass_context(simulation, 2)
     assert "confidence_decreasing" in decreasing["roles_triggered"]
@@ -101,7 +111,9 @@ def test_prepare_pass_context_trend_plateau_and_oscillation_flags():
 def test_refinement_workflow_error_and_invalid_timestamp_are_fail_closed():
     handler = RefinementLoopHandler(gatekeeper=StubGatekeeper())
     simulation_id = handler.start_refinement("error")["simulation_id"]
-    context = handler._prepare_pass_context(handler.active_simulations[simulation_id], 1)
+    context = handler._prepare_pass_context(
+        handler.active_simulations[simulation_id], 1
+    )
 
     def fail(_context):
         raise RuntimeError("step failed")
@@ -120,7 +132,9 @@ def test_refinement_workflow_error_and_invalid_timestamp_are_fail_closed():
 def test_refinement_step_edge_branches():
     handler = RefinementLoopHandler(gatekeeper=StubGatekeeper())
     simulation_id = handler.start_refinement("edges")["simulation_id"]
-    context = handler._prepare_pass_context(handler.active_simulations[simulation_id], 2)
+    context = handler._prepare_pass_context(
+        handler.active_simulations[simulation_id], 2
+    )
 
     handler._initial_analysis(context)
     handler._knowledge_processing(context)
@@ -131,7 +145,12 @@ def test_refinement_step_edge_branches():
     assert cross["conflicts_detected"] == []
     assert cross["harmony_score"] == 0.8
     assert handler._conflict_resolution(context)["confidence_adjustment"] == 0
-    assert handler._confidence_assessment(context)["confidence_factors"]["conflict_resolution"] == 0.9
+    assert (
+        handler._confidence_assessment(context)["confidence_factors"][
+            "conflict_resolution"
+        ]
+        == 0.9
+    )
 
     context["previous_confidence"] = context["confidence"]["overall"]
     determination = handler._refinement_determination(context)
@@ -144,4 +163,7 @@ def test_refinement_step_edge_branches():
     assessment = handler._confidence_assessment(context)
     assert assessment["entropy"] <= 1
     assert assessment["confidence_factors"]["conflict_resolution"] == 0.7
-    assert handler._final_synthesis(context)["final_confidence"] == context["confidence"]["overall"]
+    assert (
+        handler._final_synthesis(context)["final_confidence"]
+        == context["confidence"]["overall"]
+    )

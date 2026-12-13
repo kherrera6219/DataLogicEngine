@@ -12,6 +12,7 @@ from datetime import datetime, timedelta
 
 logger = logging.getLogger(__name__)
 
+
 def generate_sample_data(db, num_nodes=50, num_relationships=75):
     """
     Generate sample data for the UKG database.
@@ -29,8 +30,11 @@ def generate_sample_data(db, num_nodes=50, num_relationships=75):
     # Step 2: Generate relationships between nodes
     relationships = generate_relationships(db, nodes_by_axis, num_relationships)
 
-    logger.info(f"Generated {sum(len(nodes) for nodes in nodes_by_axis.values())} nodes and {len(relationships)} relationships")
+    logger.info(
+        f"Generated {sum(len(nodes) for nodes in nodes_by_axis.values())} nodes and {len(relationships)} relationships"
+    )
     return nodes_by_axis, relationships
+
 
 def generate_all_axis_data(db, total_nodes=50):
     """
@@ -49,11 +53,27 @@ def generate_all_axis_data(db, total_nodes=50):
 
     # Axis 1: Pillar Levels
     pillar_levels = [
-        {"label": "Universal", "level": 1, "description": "Universal principles and concepts"},
-        {"label": "Conceptual", "level": 2, "description": "Broad conceptual frameworks"},
+        {
+            "label": "Universal",
+            "level": 1,
+            "description": "Universal principles and concepts",
+        },
+        {
+            "label": "Conceptual",
+            "level": 2,
+            "description": "Broad conceptual frameworks",
+        },
         {"label": "Domain", "level": 3, "description": "Specific knowledge domains"},
-        {"label": "Applied", "level": 4, "description": "Applied knowledge for specific contexts"},
-        {"label": "Implementation", "level": 5, "description": "Concrete implementations"}
+        {
+            "label": "Applied",
+            "level": 4,
+            "description": "Applied knowledge for specific contexts",
+        },
+        {
+            "label": "Implementation",
+            "level": 5,
+            "description": "Concrete implementations",
+        },
     ]
 
     # Add pillar levels with fixed structure
@@ -63,7 +83,7 @@ def generate_all_axis_data(db, total_nodes=50):
             label=pillar["label"],
             level=pillar["level"],
             description=pillar["description"],
-            attributes={"system": "core"}
+            attributes={"system": "core"},
         )
 
     # Generate additional nodes for the remaining allocation
@@ -72,96 +92,165 @@ def generate_all_axis_data(db, total_nodes=50):
         level = random.randint(1, 5)
         db.add_node(
             axis=1,
-            label=f"Pillar Level {level}.{i+1}",
+            label=f"Pillar Level {level}.{i + 1}",
             level=level,
-            description=f"Extended pillar level {level}.{i+1}",
-            attributes={"system": "extended"}
+            description=f"Extended pillar level {level}.{i + 1}",
+            attributes={"system": "extended"},
         )
 
     # Axis 2: Sectors
-    sectors = ["Technology", "Healthcare", "Finance", "Education", "Manufacturing", 
-               "Energy", "Transportation", "Retail", "Agriculture", "Government"]
+    sectors = [
+        "Technology",
+        "Healthcare",
+        "Finance",
+        "Education",
+        "Manufacturing",
+        "Energy",
+        "Transportation",
+        "Retail",
+        "Agriculture",
+        "Government",
+    ]
 
-    for i, sector in enumerate(sectors[:nodes_per_axis[2]]):
+    for i, sector in enumerate(sectors[: nodes_per_axis[2]]):
         level = random.randint(1, 3)  # Different sector categories
         db.add_node(
             axis=2,
             label=sector,
             level=level,
             description=f"{sector} sector including related industries",
-            attributes={"code": f"SEC{i+1:03d}"}
+            attributes={"code": f"SEC{i + 1:03d}"},
         )
 
     # Axis 3: Topics
-    topics = ["Artificial Intelligence", "Climate Change", "Cryptography", "Quantum Computing",
-              "Renewable Energy", "Blockchain", "Genetics", "Neuroscience", "Cybersecurity",
-              "Machine Learning", "Data Science", "Robotics", "Internet of Things"]
+    topics = [
+        "Artificial Intelligence",
+        "Climate Change",
+        "Cryptography",
+        "Quantum Computing",
+        "Renewable Energy",
+        "Blockchain",
+        "Genetics",
+        "Neuroscience",
+        "Cybersecurity",
+        "Machine Learning",
+        "Data Science",
+        "Robotics",
+        "Internet of Things",
+    ]
 
-    for i, topic in enumerate(topics[:nodes_per_axis[3]]):
+    for i, topic in enumerate(topics[: nodes_per_axis[3]]):
         level = random.randint(1, 4)  # Topic depth level
         db.add_node(
             axis=3,
             label=topic,
             level=level,
             description=f"Knowledge topic: {topic}",
-            attributes={"keywords": topic.lower().split()}
+            attributes={"keywords": topic.lower().split()},
         )
 
     # Axis 4: Methods
-    methods = ["Statistical Analysis", "Qualitative Research", "Experimental Design",
-               "Case Study", "Survey", "Simulation", "Data Mining", "Literature Review",
-               "Observational Study", "Interview", "Focus Group", "Meta-Analysis"]
+    methods = [
+        "Statistical Analysis",
+        "Qualitative Research",
+        "Experimental Design",
+        "Case Study",
+        "Survey",
+        "Simulation",
+        "Data Mining",
+        "Literature Review",
+        "Observational Study",
+        "Interview",
+        "Focus Group",
+        "Meta-Analysis",
+    ]
 
-    for i, method in enumerate(methods[:nodes_per_axis[4]]):
+    for i, method in enumerate(methods[: nodes_per_axis[4]]):
         level = random.randint(1, 3)  # Method complexity level
         db.add_node(
             axis=4,
             label=method,
             level=level,
             description=f"Research method: {method}",
-            attributes={"rigor": random.uniform(0.5, 1.0)}
+            attributes={"rigor": random.uniform(0.5, 1.0)},
         )
 
     # Axis 5: Tools
-    tools = ["TensorFlow", "Python", "SPSS", "MATLAB", "R", "Jupyter",
-             "Power BI", "Excel", "SQL", "Tableau", "SAS", "PyTorch"]
+    tools = [
+        "TensorFlow",
+        "Python",
+        "SPSS",
+        "MATLAB",
+        "R",
+        "Jupyter",
+        "Power BI",
+        "Excel",
+        "SQL",
+        "Tableau",
+        "SAS",
+        "PyTorch",
+    ]
 
-    for i, tool in enumerate(tools[:nodes_per_axis[5]]):
+    for i, tool in enumerate(tools[: nodes_per_axis[5]]):
         level = random.randint(1, 3)  # Tool sophistication level
         db.add_node(
             axis=5,
             label=tool,
             level=level,
             description=f"Tool or software: {tool}",
-            attributes={"version": f"{random.randint(1, 10)}.{random.randint(0, 9)}"}
+            attributes={"version": f"{random.randint(1, 10)}.{random.randint(0, 9)}"},
         )
 
     # Axis 6: Regulatory Frameworks
-    regulations = ["GDPR", "HIPAA", "Sarbanes-Oxley", "CCPA", "Basel III",
-                   "FDA Regulations", "NIST", "ISO 27001", "PCI DSS", "FSMA"]
+    regulations = [
+        "GDPR",
+        "HIPAA",
+        "Sarbanes-Oxley",
+        "CCPA",
+        "Basel III",
+        "FDA Regulations",
+        "NIST",
+        "ISO 27001",
+        "PCI DSS",
+        "FSMA",
+    ]
 
-    for i, reg in enumerate(regulations[:nodes_per_axis[6]]):
+    for i, reg in enumerate(regulations[: nodes_per_axis[6]]):
         level = random.randint(1, 3)  # Regulatory scope level
         db.add_node(
             axis=6,
             label=reg,
             level=level,
             description=f"Regulatory framework: {reg}",
-            attributes={"year": random.randint(1990, 2023)}
+            attributes={"year": random.randint(1990, 2023)},
         )
 
     # Axis 7: Compliance Standards
-    standards = ["ISO 9001", "ISO 14001", "ISO 45001", "ISO 31000", "ISO 22000",
-                "CMMI", "Six Sigma", "COBIT", "ITIL", "OSHA Standards"]
+    standards = [
+        "ISO 9001",
+        "ISO 14001",
+        "ISO 45001",
+        "ISO 31000",
+        "ISO 22000",
+        "CMMI",
+        "Six Sigma",
+        "COBIT",
+        "ITIL",
+        "OSHA Standards",
+    ]
 
-    for i, standard in enumerate(standards[:nodes_per_axis[7]]):
+    for i, standard in enumerate(standards[: nodes_per_axis[7]]):
         level = random.randint(1, 3)  # Standard rigor level
         db.add_node(
             axis=7,
             label=standard,
             level=level,
             description=f"Compliance standard: {standard}",
-            attributes={"category": random.choice(["Quality", "Security", "Safety", "Environmental"])}
+            attributes={
+                "category": random.choice(
+                    ["Quality", "Security", "Safety", "Environmental"]
+                )
+            },
         )
 
     # Axis 8-11: Expert Roles (4 Quad Personas)
@@ -169,7 +258,7 @@ def generate_all_axis_data(db, total_nodes=50):
         8: "Knowledge Expert",
         9: "Sector Expert",
         10: "Regulatory Expert",
-        11: "Compliance Expert"
+        11: "Compliance Expert",
     }
 
     domains = ["Technology", "Healthcare", "Finance", "Manufacturing", "Energy"]
@@ -183,20 +272,33 @@ def generate_all_axis_data(db, total_nodes=50):
                 label=f"{domain} {expert_type}",
                 level=random.randint(1, 3),  # Expertise level
                 description=f"{expert_type} specializing in {domain}",
-                attributes={"experience_years": random.randint(3, 20)}
+                attributes={"experience_years": random.randint(3, 20)},
             )
 
     # Axis 12: Locations
-    locations = ["United States", "European Union", "China", "Japan", "India",
-                "Brazil", "Australia", "Canada", "United Kingdom", "Germany"]
+    locations = [
+        "United States",
+        "European Union",
+        "China",
+        "Japan",
+        "India",
+        "Brazil",
+        "Australia",
+        "Canada",
+        "United Kingdom",
+        "Germany",
+    ]
 
-    for i, location in enumerate(locations[:nodes_per_axis[12]]):
+    for i, location in enumerate(locations[: nodes_per_axis[12]]):
         db.add_node(
             axis=12,
             label=location,
             level=1,  # Geographic level (1=country, 2=region, 3=city)
             description=f"Geographic location: {location}",
-            attributes={"latitude": random.uniform(-90, 90), "longitude": random.uniform(-180, 180)}
+            attributes={
+                "latitude": random.uniform(-90, 90),
+                "longitude": random.uniform(-180, 180),
+            },
         )
 
     # Axis 13: Time
@@ -204,12 +306,20 @@ def generate_all_axis_data(db, total_nodes=50):
     now = datetime.now()
     periods = [
         {"label": "Present", "start": now - timedelta(days=30), "end": now},
-        {"label": "Recent Past", "start": now - timedelta(days=365), "end": now - timedelta(days=30)},
+        {
+            "label": "Recent Past",
+            "start": now - timedelta(days=365),
+            "end": now - timedelta(days=30),
+        },
         {"label": "Near Future", "start": now, "end": now + timedelta(days=365)},
-        {"label": "Mid Future", "start": now + timedelta(days=365), "end": now + timedelta(days=365*3)}
+        {
+            "label": "Mid Future",
+            "start": now + timedelta(days=365),
+            "end": now + timedelta(days=365 * 3),
+        },
     ]
 
-    for i, period in enumerate(periods[:nodes_per_axis[13]]):
+    for i, period in enumerate(periods[: nodes_per_axis[13]]):
         db.add_node(
             axis=13,
             label=period["label"],
@@ -217,8 +327,8 @@ def generate_all_axis_data(db, total_nodes=50):
             description=f"Time period: {period['label']}",
             attributes={
                 "start_date": period["start"].isoformat(),
-                "end_date": period["end"].isoformat()
-            }
+                "end_date": period["end"].isoformat(),
+            },
         )
 
     # Compile all nodes by axis
@@ -226,6 +336,7 @@ def generate_all_axis_data(db, total_nodes=50):
         nodes_by_axis[axis] = db.get_nodes_by_axis(axis)
 
     return nodes_by_axis
+
 
 def generate_relationships(db, nodes_by_axis, num_relationships=75):
     """
@@ -255,7 +366,7 @@ def generate_relationships(db, nodes_by_axis, num_relationships=75):
         (10, 6): ["interprets", "enforces"],  # Regulatory Expert to Regulatory
         (11, 7): ["implements", "manages"],  # Compliance Expert to Compliance
         (12, 2): ["hosts", "contains"],  # Location to Sector
-        (13, 6): ["applies_during", "valid_in"]  # Time to Regulatory
+        (13, 6): ["applies_during", "valid_in"],  # Time to Regulatory
     }
 
     # Generic relationship types for other combinations
@@ -284,7 +395,7 @@ def generate_relationships(db, nodes_by_axis, num_relationships=75):
                     target_id=target_node["node_id"],
                     rel_type=rel_type,
                     weight=random.uniform(0.5, 1.0),
-                    attributes={"generated": True}
+                    attributes={"generated": True},
                 )
                 relationships.append(db.get_relationship(rel_id))
                 created += 1
@@ -330,7 +441,7 @@ def generate_relationships(db, nodes_by_axis, num_relationships=75):
                     target_id=target_id,
                     rel_type=rel_type,
                     weight=random.uniform(0.5, 1.0),
-                    attributes={"generated": True}
+                    attributes={"generated": True},
                 )
                 relationships.append(db.get_relationship(rel_id))
                 created += 1
@@ -338,6 +449,7 @@ def generate_relationships(db, nodes_by_axis, num_relationships=75):
             logger.warning(f"Could not create relationship: {str(e)}")
 
     return relationships
+
 
 def distribute_nodes(total_nodes, num_axes):
     """

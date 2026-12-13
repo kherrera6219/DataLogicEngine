@@ -27,7 +27,9 @@ def test_request_rejected_when_payload_exceeds_limit():
     app = create_limited_app(max_size=20)
     client = app.test_client()
 
-    response = client.post("/upload", data=b"x" * 32, content_type="application/octet-stream")
+    response = client.post(
+        "/upload", data=b"x" * 32, content_type="application/octet-stream"
+    )
 
     assert response.status_code == 413
     body = response.get_json()
@@ -65,4 +67,3 @@ def test_validate_file_upload_handles_missing_file():
 
     assert is_valid is False
     assert error == "No file provided"
-

@@ -47,7 +47,9 @@ def _valid_definition(tmp_path: Path) -> dict:
 def test_stdio_definition_is_normalized_and_fingerprinted(tmp_path):
     validated = validate_stdio_definition("safe-test", _valid_definition(tmp_path))
 
-    assert validated["definition"]["command"] == str((tmp_path / "safe-mcp-server.exe").resolve())
+    assert validated["definition"]["command"] == str(
+        (tmp_path / "safe-mcp-server.exe").resolve()
+    )
     assert validated["definition"]["cwd"] == str(tmp_path.resolve())
     assert validated["definition"]["protocol_version"] == "2025-11-25"
     assert len(validated["fingerprint"]) == 64
@@ -66,7 +68,10 @@ def test_stdio_definition_is_normalized_and_fingerprinted(tmp_path):
         ({"cwd": "."}, "MCP_CWD_ABSOLUTE_REQUIRED"),
         ({"env": {"API_TOKEN": "plaintext"}}, "MCP_SECRET_ENV_REQUIRES_CREDENTIAL_REF"),
         ({"file_roots": ["."]}, "MCP_FILE_ROOT_ABSOLUTE_REQUIRED"),
-        ({"network_destinations": ["https://example.com"]}, "MCP_NETWORK_CONNECTORS_NOT_QUALIFIED"),
+        (
+            {"network_destinations": ["https://example.com"]},
+            "MCP_NETWORK_CONNECTORS_NOT_QUALIFIED",
+        ),
         ({"requested_scopes": ["*"]}, "MCP_SCOPE_REJECTED"),
     ],
 )
@@ -124,7 +129,11 @@ def test_sampling_without_approved_provider_is_absent_not_echoed():
     with pytest.raises(MCPError) as exc:
         asyncio.run(
             MCPSamplingService().create_message(
-                {"messages": [{"role": "user", "content": {"type": "text", "text": "hello"}}]}
+                {
+                    "messages": [
+                        {"role": "user", "content": {"type": "text", "text": "hello"}}
+                    ]
+                }
             )
         )
 
@@ -142,17 +151,24 @@ def test_json_rpc_advertises_only_supported_stable_capabilities():
     assert initialized["result"]["capabilities"] == {"tools": {}}
 
 
-@pytest.mark.parametrize("method", ["tools/list", "tools/call", "sampling/createMessage", "resources/subscribe"])
+@pytest.mark.parametrize(
+    "method",
+    ["tools/list", "tools/call", "sampling/createMessage", "resources/subscribe"],
+)
 def test_json_rpc_operations_require_server_owned_context(method):
     router = MCPRouter()
     response = asyncio.run(
-        router.handle_message({"jsonrpc": "2.0", "id": 2, "method": method, "params": {}})
+        router.handle_message(
+            {"jsonrpc": "2.0", "id": 2, "method": method, "params": {}}
+        )
     )
 
     assert response["error"]["code"] == -32001
 
 
-@pytest.mark.parametrize("method", ["sampling/createMessage", "resources/subscribe", "resources/unsubscribe"])
+@pytest.mark.parametrize(
+    "method", ["sampling/createMessage", "resources/subscribe", "resources/unsubscribe"]
+)
 def test_unqualified_json_rpc_features_are_absent(method):
     router = MCPRouter()
     response = asyncio.run(
@@ -186,7 +202,5 @@ def test_system_server_resolves_paths_not_string_prefixes(tmp_path):
 
     with pytest.raises(MCPError):
         asyncio.run(
-            server.tool_handlers["read_file"](
-                {"path": str(sibling / "secret.txt")}
-            )
+            server.tool_handlers["read_file"]({"path": str(sibling / "secret.txt")})
         )

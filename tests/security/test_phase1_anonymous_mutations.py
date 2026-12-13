@@ -74,7 +74,9 @@ def test_every_live_mutation_rule_denies_anonymous_access(app, client):
     failures: list[str] = []
     tested = 0
     for rule in app.url_map.iter_rules():
-        for method in sorted(set(rule.methods or ()) & {"POST", "PUT", "PATCH", "DELETE"}):
+        for method in sorted(
+            set(rule.methods or ()) & {"POST", "PUT", "PATCH", "DELETE"}
+        ):
             tested += 1
             path = _sample_route_path(rule.rule)
             response = client.open(path, method=method, json={})
@@ -90,4 +92,6 @@ def test_every_live_mutation_rule_denies_anonymous_access(app, client):
                 )
 
     assert tested > 0
-    assert not failures, "Anonymous mutations reached application logic:\n" + "\n".join(failures)
+    assert not failures, "Anonymous mutations reached application logic:\n" + "\n".join(
+        failures
+    )

@@ -1,4 +1,5 @@
 """A14-9: Tests for CoordinateResolver17 — query-routing, meta-routing, defaults."""
+
 from __future__ import annotations
 
 import json
@@ -12,6 +13,7 @@ from ukg_sdk.coordinates17 import Coordinate17, CoordinateResolver17
 # ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------
+
 
 @pytest.fixture()
 def pillar_catalog_file(tmp_path: Path) -> Path:
@@ -50,7 +52,9 @@ def axis2_catalog_file(tmp_path: Path) -> Path:
 
 
 @pytest.fixture()
-def resolver(pillar_catalog_file: Path, axis2_catalog_file: Path) -> CoordinateResolver17:
+def resolver(
+    pillar_catalog_file: Path, axis2_catalog_file: Path
+) -> CoordinateResolver17:
     return CoordinateResolver17(
         axis2_json=str(axis2_catalog_file),
         pillar_json=str(pillar_catalog_file),
@@ -60,6 +64,7 @@ def resolver(pillar_catalog_file: Path, axis2_catalog_file: Path) -> CoordinateR
 # ---------------------------------------------------------------------------
 # Default / no-catalog resolver
 # ---------------------------------------------------------------------------
+
 
 def test_default_coord_values_no_catalog():
     """Resolver with no catalog files returns safe defaults."""
@@ -80,6 +85,7 @@ def test_empty_context_no_crash():
 # ---------------------------------------------------------------------------
 # A14-2: Query text drives pillar matching
 # ---------------------------------------------------------------------------
+
 
 def test_query_drives_pillar_matching(resolver: CoordinateResolver17):
     """Keyword in query text (not meta) triggers pillar resolution."""
@@ -114,6 +120,7 @@ def test_meta_only_no_query_no_pillar(resolver: CoordinateResolver17):
 # Meta/context overrides
 # ---------------------------------------------------------------------------
 
+
 def test_explicit_axis_override(resolver: CoordinateResolver17):
     c = resolver.resolve({"query": "test", "axis_13": "confidential", "axis_11": "fr"})
     assert c.axis_13 == "confidential"
@@ -145,6 +152,7 @@ def test_axis_17_default_is_standard(resolver: CoordinateResolver17):
 # ---------------------------------------------------------------------------
 # as_compact_string and as_dict
 # ---------------------------------------------------------------------------
+
 
 def test_compact_string_format(resolver: CoordinateResolver17):
     c = resolver.resolve({"query": "medical diagnosis"})

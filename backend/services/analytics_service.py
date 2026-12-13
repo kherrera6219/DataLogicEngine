@@ -1,8 +1,21 @@
 import logging
 from datetime import UTC, datetime, time, timedelta
 from extensions import db
-from models import Node, Edge, KAExecution, UkgSession, MCPServer, MCPTool, TraceRun, ChatSession
-from backend.mcp_server.connector_metrics import connector_metrics_snapshot, infer_connector_id
+from models import (
+    Node,
+    Edge,
+    KAExecution,
+    UkgSession,
+    MCPServer,
+    MCPTool,
+    TraceRun,
+    ChatSession,
+)
+from backend.mcp_server.connector_metrics import (
+    connector_metrics_snapshot,
+    infer_connector_id,
+)
+
 
 class AnalyticsService:
     @staticmethod
@@ -38,11 +51,15 @@ class AnalyticsService:
                     edge_query = edge_query.filter(Edge.tenant_id == tenant_id)
                 node_count = node_query.count()
                 edge_count = edge_query.count()
-            
+
             # Simple heuristic for "size" in MB/GB for display
             # Assume 1KB per node+edge entry
-            size_kb = (node_count + edge_count) * 1.0 
-            size_display = f"{size_kb / 1024:.2f} MB" if size_kb < 1024*1024 else f"{size_kb / (1024*1024):.2f} GB"
+            size_kb = (node_count + edge_count) * 1.0
+            size_display = (
+                f"{size_kb / 1024:.2f} MB"
+                if size_kb < 1024 * 1024
+                else f"{size_kb / (1024 * 1024):.2f} GB"
+            )
 
             # 3. Trace-derived validation score. Do not report a passing score
             # when no validation runs exist.
@@ -52,11 +69,18 @@ class AnalyticsService:
             if tenant_id:
                 trace_query = trace_query.filter(TraceRun.tenant_id == tenant_id)
             traces = trace_query.order_by(TraceRun.created_at.desc()).limit(100).all()
-            confidence_values = [float(run.confidence) for run in traces if run.confidence is not None]
-            failed_runs = sum(1 for run in traces if str(run.status or "").lower() in {"fail", "failed"})
+            confidence_values = [
+                float(run.confidence) for run in traces if run.confidence is not None
+            ]
+            failed_runs = sum(
+                1
+                for run in traces
+                if str(run.status or "").lower() in {"fail", "failed"}
+            )
             average_confidence = (
                 sum(confidence_values) / len(confidence_values)
-                if confidence_values else None
+                if confidence_values
+                else None
             )
             average_validation_confidence = (
                 f"{average_confidence * 100:.1f}%"
@@ -81,7 +105,7 @@ class AnalyticsService:
                 "average_validation_confidence": average_validation_confidence,
                 "validation_run_count": len(traces),
                 "failed_validation_runs": failed_runs,
-                "timestamp": datetime.now(UTC).isoformat()
+                "timestamp": datetime.now(UTC).isoformat(),
             }
         except Exception as e:
             logging.error(f"Analytics: Error getting dashboard overview: {str(e)}")
@@ -98,7 +122,11 @@ class AnalyticsService:
             tzinfo=UTC,
         )
         metric_key = str(metric or "sessions").lower()
-        model = KAExecution if metric_key in {"ka", "kas", "algorithms", "executions"} else UkgSession
+        model = (
+            KAExecution
+            if metric_key in {"ka", "kas", "algorithms", "executions"}
+            else UkgSession
+        )
         query = db.session.query(model).filter(model.started_at >= start)
         if tenant_id and hasattr(model, "tenant_id"):
             query = query.filter(model.tenant_id == tenant_id)
@@ -107,7 +135,9 @@ class AnalyticsService:
         for row in query.all():
             started_at = row.started_at
             if started_at is not None:
-                counts[started_at.date().isoformat()] = counts.get(started_at.date().isoformat(), 0) + 1
+                counts[started_at.date().isoformat()] = (
+                    counts.get(started_at.date().isoformat(), 0) + 1
+                )
 
         return {
             "metric": metric_key,
@@ -115,7 +145,9 @@ class AnalyticsService:
             "data_points": [
                 {
                     "date": (start + timedelta(days=offset)).date().isoformat(),
-                    "value": counts.get((start + timedelta(days=offset)).date().isoformat(), 0),
+                    "value": counts.get(
+                        (start + timedelta(days=offset)).date().isoformat(), 0
+                    ),
                 }
                 for offset in range(days)
             ],
@@ -128,17 +160,21 @@ class AnalyticsService:
         """
         try:
             activities = []
-            sessions = db.session.query(ChatSession).order_by(ChatSession.updated_at.desc())
+            sessions = db.session.query(ChatSession).order_by(
+                ChatSession.updated_at.desc()
+            )
             if user_id is not None:
                 sessions = sessions.filter(ChatSession.user_id == user_id)
-            
+
             for s in sessions.limit(limit).all():
-                activities.append({
-                    "type": "chat",
-                    "title": s.title or "New Session",
-                    "time": s.updated_at.isoformat(),
-                    "id": str(s.id)
-                })
+                activities.append(
+                    {
+                        "type": "chat",
+                        "title": s.title or "New Session",
+                        "time": s.updated_at.isoformat(),
+                        "id": str(s.id),
+                    }
+                )
 
             # Sort and return
             activities.sort(key=lambda x: x["time"], reverse=True)
@@ -164,30 +200,32 @@ class AnalyticsService:
             total_tool_calls = sum(int(t.execution_count or 0) for t in tools)
             connector_metrics = connector_metrics_snapshot()
             top_tools_raw = sorted(
-                tools,
-                key=lambda t: int(t.execution_count or 0),
-                reverse=True
+                tools, key=lambda t: int(t.execution_count or 0), reverse=True
             )[:5]
             top_tools = []
             for tool in top_tools_raw:
                 calls = int(tool.execution_count or 0)
-                percent = (calls / total_tool_calls * 100.0) if total_tool_calls > 0 else 0.0
-                top_tools.append({
-                    "name": tool.name,
-                    "calls": calls,
-                    "percent": round(percent, 1)
-                })
+                percent = (
+                    (calls / total_tool_calls * 100.0) if total_tool_calls > 0 else 0.0
+                )
+                top_tools.append(
+                    {"name": tool.name, "calls": calls, "percent": round(percent, 1)}
+                )
 
             server_health = []
             for server in servers:
-                status = str(server.status or 'inactive').lower()
+                status = str(server.status or "inactive").lower()
                 connector_id = infer_connector_id(server.name)
-                connector_latency = connector_metrics.get(connector_id or "", {}).get("avg_latency_ms", 0.0)
-                server_health.append({
-                    "name": server.name,
-                    "status": "Healthy" if status == 'active' else status.title(),
-                    "latency": round(float(connector_latency), 2),
-                })
+                connector_latency = connector_metrics.get(connector_id or "", {}).get(
+                    "avg_latency_ms", 0.0
+                )
+                server_health.append(
+                    {
+                        "name": server.name,
+                        "status": "Healthy" if status == "active" else status.title(),
+                        "latency": round(float(connector_latency), 2),
+                    }
+                )
 
             return {
                 "timestamp": datetime.now(UTC).isoformat(),
@@ -196,16 +234,24 @@ class AnalyticsService:
                         "time": "Now",
                         "requests": total_requests,
                         "responses": total_success,
-                        "errors": total_failed
+                        "errors": total_failed,
                     }
                 ],
                 "top_tools": top_tools,
                 "server_health": server_health,
                 "error_stats": [
                     {"name": "Failed", "value": total_failed, "colorCode": "#ef4444"},
-                    {"name": "Successful", "value": total_success, "colorCode": "#10b981"},
-                    {"name": "Pending", "value": pending_requests, "colorCode": "#f59e0b"},
-                ]
+                    {
+                        "name": "Successful",
+                        "value": total_success,
+                        "colorCode": "#10b981",
+                    },
+                    {
+                        "name": "Pending",
+                        "value": pending_requests,
+                        "colorCode": "#f59e0b",
+                    },
+                ],
             }
         except Exception as e:
             logging.error(f"Analytics: Error getting MCP stats: {str(e)}")

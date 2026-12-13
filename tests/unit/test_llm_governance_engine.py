@@ -22,7 +22,10 @@ def test_governance_blocks_prompt_injection():
     )
 
     assert decision.ok is False
-    assert "guardrail" in (decision.error or "").lower() or "blocked" in (decision.error or "").lower()
+    assert (
+        "guardrail" in (decision.error or "").lower()
+        or "blocked" in (decision.error or "").lower()
+    )
 
 
 def test_governance_blocks_obfuscated_and_dan_style_injections():
@@ -51,7 +54,9 @@ def test_governance_enforces_request_token_budget():
 
 def test_output_classification_detects_sensitive_patterns():
     engine = AIGovernanceEngine(db_session=None)
-    classification = engine.classify_output("SSN 123-45-6789 and email user@example.com")
+    classification = engine.classify_output(
+        "SSN 123-45-6789 and email user@example.com"
+    )
 
     assert classification["risk_level"] == "high"
     assert "possible_ssn" in classification["flags"]
@@ -59,12 +64,12 @@ def test_output_classification_detects_sensitive_patterns():
 
 def test_cost_estimation_is_unknown_without_owner_pricing(monkeypatch):
     monkeypatch.delenv("AI_MODEL_PRICING_USD_PER_1K", raising=False)
-    assert AIGovernanceEngine.estimate_cost_usd("gpt-6-sol", 2000, 1000) is None
+    assert AIGovernanceEngine.estimate_cost_usd("gpt-6.3-astra", 2000, 1000) is None
 
 
 def test_cost_estimation_uses_explicit_owner_pricing(monkeypatch):
     monkeypatch.setenv(
         "AI_MODEL_PRICING_USD_PER_1K",
-        '{"gpt-6-sol":{"input":0.005,"output":0.03}}',
+        '{"gpt-6.3-astra":{"input":0.005,"output":0.03}}',
     )
-    assert AIGovernanceEngine.estimate_cost_usd("gpt-6-sol", 2000, 1000) == 0.04
+    assert AIGovernanceEngine.estimate_cost_usd("gpt-6.3-astra", 2000, 1000) == 0.04

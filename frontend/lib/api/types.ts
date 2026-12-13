@@ -37,7 +37,11 @@ export interface ChatResponse {
   queue_item?: unknown;
   provider_used?: string | null;
   model_used?: string;
+  governance_score?: number | null;
+  governance_score_measurement?: ConfidenceMeasurement | null;
+  /** @deprecated Use governance_score. */
   confidence_score?: number | null;
+  /** @deprecated Use governance_score_measurement. */
   confidence_measurement?: ConfidenceMeasurement | null;
   convergence?: Record<string, unknown> | null;
   evidence_count?: number;
@@ -111,7 +115,7 @@ export interface TraceRun {
       entropy?: number | null;
       bias_risk?: number | null;
   } | null;
-  /** LLM model used for this run (e.g. "gpt-6-sol", "gemini-3.8-flash"). */
+  /** LLM model used for this run (e.g. "gpt-6.3-astra", "gemini-4-carbon"). */
   model_name?: string | null;
   /** Provider that served this run (e.g. "openai", "google"). */
   provider_used?: string | null;

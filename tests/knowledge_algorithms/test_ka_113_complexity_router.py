@@ -17,7 +17,11 @@ def _score(query: str) -> dict:
 
 def test_signals_present_and_normalized():
     r = _score("What is the SOX compliance deadline?")
-    assert set(r["signals"]) == {"query_length", "semantic_ambiguity", "domain_specificity"}
+    assert set(r["signals"]) == {
+        "query_length",
+        "semantic_ambiguity",
+        "domain_specificity",
+    }
     for v in r["signals"].values():
         assert 0.0 <= v <= 1.0
     assert 0.0 <= r["complexity_score"] <= 1.0
@@ -32,14 +36,18 @@ def test_trivial_query_is_low_tier():
 def test_domain_heavy_query_scores_higher_than_plain_length_match():
     # Two queries of similar length; the regulated/technical one must score higher
     # than a plain prose one — proving scoring is not length-only.
-    plain = _score("Please tell me a little bit about your day and how it went overall.")
+    plain = _score(
+        "Please tell me a little bit about your day and how it went overall."
+    )
     domain = _score("Compare HIPAA versus GDPR regulatory compliance audit liability.")
     assert domain["complexity_score"] > plain["complexity_score"]
     assert domain["signals"]["domain_specificity"] > 0.0
 
 
 def test_ambiguity_signal_fires_on_comparison_and_multi_question():
-    r = _score("Should we use Postgres or MySQL? And what about scaling? However it depends.")
+    r = _score(
+        "Should we use Postgres or MySQL? And what about scaling? However it depends."
+    )
     assert r["signals"]["semantic_ambiguity"] > 0.0
 
 

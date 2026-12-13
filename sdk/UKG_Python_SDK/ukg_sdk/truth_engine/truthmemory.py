@@ -5,6 +5,7 @@ This module provides a minimal in‑memory logging facility and stubs for
 persistent storage adapters.  The real system would need to enforce immutability,
 retention policies and support compliance queries.
 """
+
 from __future__ import annotations
 
 from typing import Any, Dict, List
@@ -79,7 +80,9 @@ class TruthMemory:
     def get_history(self) -> List[Dict[str, Any]]:
         return self._adapter.get_history()
 
-    def recall(self, claim: str, context: Dict[str, Any], frost: Any = None) -> List[Dict[str, Any]]:
+    def recall(
+        self, claim: str, context: Dict[str, Any], frost: Any = None
+    ) -> List[Dict[str, Any]]:
         """Retrieve relevant memories."""
         # Stub implementation
         return []

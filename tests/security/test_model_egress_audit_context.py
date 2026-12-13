@@ -81,7 +81,7 @@ def model_server():
                     "object": "response",
                     "created_at": 1,
                     "status": "completed",
-                    "model": "gpt-6-sol",
+                    "model": "gpt-6.3-astra",
                     "output": [
                         {
                             "id": "msg_local",
@@ -176,7 +176,7 @@ async def test_real_model_request_writes_correlated_metadata(
         try:
             response = await provider.complete(
                 messages=[{"role": "user", "content": "private prompt"}],
-                model="gpt-6-sol",
+                model="gpt-6.3-astra",
             )
         finally:
             await provider.close()
@@ -213,7 +213,7 @@ async def test_google_model_request_writes_correlated_metadata(
         try:
             response = await provider.complete(
                 messages=[{"role": "user", "content": "private prompt"}],
-                model="gemini-3.8-flash",
+                model="gemini-4-carbon",
             )
         finally:
             await provider.close()
@@ -225,9 +225,7 @@ async def test_google_model_request_writes_correlated_metadata(
         for line in path.read_text(encoding="utf-8").splitlines()
     ]
     event = _assert_journaled_attempt(events, "request-google")
-    assert (
-        event["details"]["bytes_out"] > 0 and event["details"]["bytes_in"] > 0
-    )
+    assert event["details"]["bytes_out"] > 0 and event["details"]["bytes_in"] > 0
     contents = path.read_bytes()
     assert (
         b"private prompt" not in contents and b"private model response" not in contents
@@ -250,7 +248,7 @@ async def test_governed_request_records_model_attempt(
     provider.id = uuid.uuid4()
     provider.name = "LocalMock"
     provider.provider_type = "openai"
-    provider.model_id = "gpt-6-sol"
+    provider.model_id = "gpt-6.3-astra"
     provider.endpoint = endpoint
     provider.get_api_key.return_value = "test-key"
     provider.max_retries = 1
@@ -296,7 +294,8 @@ async def test_missing_correlation_fails_before_model_connection(
         try:
             with pytest.raises(EgressAuditConfigurationError, match="correlation"):
                 await provider.complete(
-                    messages=[{"role": "user", "content": "test"}], model="gpt-6-sol"
+                    messages=[{"role": "user", "content": "test"}],
+                    model="gpt-6.3-astra",
                 )
         finally:
             await provider.close()
@@ -318,7 +317,7 @@ async def test_google_missing_correlation_fails_before_model_connection(
             with pytest.raises(EgressAuditConfigurationError, match="correlation"):
                 await provider.complete(
                     messages=[{"role": "user", "content": "test"}],
-                    model="gemini-3.8-flash",
+                    model="gemini-4-carbon",
                 )
         finally:
             await provider.close()
@@ -344,7 +343,8 @@ async def test_model_audit_write_failure_is_visible(
         try:
             with pytest.raises(AuditReplicaError, match="audit write failed"):
                 await provider.complete(
-                    messages=[{"role": "user", "content": "test"}], model="gpt-6-sol"
+                    messages=[{"role": "user", "content": "test"}],
+                    model="gpt-6.3-astra",
                 )
         finally:
             await provider.close()
@@ -371,7 +371,7 @@ async def test_google_audit_write_failure_is_visible(
             with pytest.raises(AuditReplicaError, match="audit write failed"):
                 await provider.complete(
                     messages=[{"role": "user", "content": "test"}],
-                    model="gemini-3.8-flash",
+                    model="gemini-4-carbon",
                 )
         finally:
             await provider.close()
@@ -396,7 +396,7 @@ async def test_denied_model_attempt_is_audited_without_connecting(
             with pytest.raises(EgressDenied):
                 await provider.complete(
                     messages=[{"role": "user", "content": "private prompt"}],
-                    model="gpt-6-sol",
+                    model="gpt-6.3-astra",
                 )
         finally:
             await provider.close()
@@ -441,7 +441,9 @@ def test_rejected_model_origin_is_audited_before_sdk_client_creation(
     assert events[0]["status"] == "deny"
     assert events[0]["request_id"] == "request-123"
     assert events[0]["details"] == {
-        "destination_host": "example.com", "bytes_out": 0, "bytes_in": 0
+        "destination_host": "example.com",
+        "bytes_out": 0,
+        "bytes_in": 0,
     }
     assert "private" not in json.dumps(events)
 
@@ -523,7 +525,7 @@ async def test_optional_model_call_preserves_audit_context_in_worker_thread(
     monkeypatch.setattr(
         active_model,
         "_resolve_active_cloud_configuration",
-        lambda: ("openai", "test-key", "gpt-6-sol", endpoint),
+        lambda: ("openai", "test-key", "gpt-6.3-astra", endpoint),
     )
     with app.app_context(), bound_observation_context("worker-request-123"):
         answer = active_model.generate_with_active_model("private prompt")

@@ -49,7 +49,10 @@ def test_trace_export_persists_history_and_download(app, authenticated_client):
         assert export_record.user_id == user_id
         assert export_record.manifest_hash == export_payload["manifest"]["bundle_hash"]
         assert export_record.file_size_bytes == len(response.data)
-        assert export_record.bundle_ref == f"/api/v1/trace/exports/{export_record.export_id}/download"
+        assert (
+            export_record.bundle_ref
+            == f"/api/v1/trace/exports/{export_record.export_id}/download"
+        )
         download_url = export_record.bundle_ref
 
     history = authenticated_client.get("/api/v1/trace/exports")
@@ -61,7 +64,10 @@ def test_trace_export_persists_history_and_download(app, authenticated_client):
     download = authenticated_client.get(download_url)
     assert download.status_code == 200
     downloaded_payload = json.loads(download.data)
-    assert downloaded_payload["manifest"]["bundle_hash"] == export_payload["manifest"]["bundle_hash"]
+    assert (
+        downloaded_payload["manifest"]["bundle_hash"]
+        == export_payload["manifest"]["bundle_hash"]
+    )
 
 
 def test_trace_export_ignores_non_object_options(app, authenticated_client):

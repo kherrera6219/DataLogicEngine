@@ -50,7 +50,9 @@ class GatewayJob(BaseModel):
     response_status: int | None = None
     error_code: str | None = None
     error_message: str | None = None
-    result_storage: Literal["postgresql_ciphertext", "minio_ciphertext"] = "postgresql_ciphertext"
+    result_storage: Literal["postgresql_ciphertext", "minio_ciphertext"] = (
+        "postgresql_ciphertext"
+    )
     result_size_bytes: int | None = None
     gateway_contract_version: str
     status_url: str
@@ -151,8 +153,12 @@ class GatewayClient:
             meta=kwargs.pop("meta", None),
         )
         if kwargs:
-            raise TypeError(f"Unsupported gateway run arguments: {', '.join(sorted(kwargs))}")
-        return GatewayJob.model_validate(self._client.post("/gateway/runs", json=payload))
+            raise TypeError(
+                f"Unsupported gateway run arguments: {', '.join(sorted(kwargs))}"
+            )
+        return GatewayJob.model_validate(
+            self._client.post("/gateway/runs", json=payload)
+        )
 
     def runs(self, *, limit: int = 50) -> list[GatewayJob]:
         payload = self._client.get(f"/gateway/runs?limit={max(1, min(limit, 200))}")
@@ -213,7 +219,9 @@ class AsyncGatewayClient:
     def __init__(self, client: Any) -> None:
         self._client = client
 
-    async def chat(self, messages: list[dict[str, Any]], **kwargs: Any) -> GatewayResult:
+    async def chat(
+        self, messages: list[dict[str, Any]], **kwargs: Any
+    ) -> GatewayResult:
         payload = _chat_payload(
             messages,
             virtual_model=kwargs.pop("virtual_model", "dle-standard"),
@@ -225,7 +233,9 @@ class AsyncGatewayClient:
             meta=kwargs.pop("meta", None),
         )
         if kwargs:
-            raise TypeError(f"Unsupported gateway chat arguments: {', '.join(sorted(kwargs))}")
+            raise TypeError(
+                f"Unsupported gateway chat arguments: {', '.join(sorted(kwargs))}"
+            )
         return _unwrap_result(await self._client.post("/gateway/chat", json=payload))
 
     async def capabilities(self) -> GatewayCapabilities:
@@ -236,7 +246,9 @@ class AsyncGatewayClient:
     async def cancel(self, request_id: str) -> dict[str, Any]:
         return await self._client.post(f"/gateway/requests/{request_id}/cancel")
 
-    async def create_run(self, messages: list[dict[str, Any]], **kwargs: Any) -> GatewayJob:
+    async def create_run(
+        self, messages: list[dict[str, Any]], **kwargs: Any
+    ) -> GatewayJob:
         payload = _chat_payload(
             messages,
             virtual_model=kwargs.pop("virtual_model", "dle-standard"),
@@ -248,15 +260,23 @@ class AsyncGatewayClient:
             meta=kwargs.pop("meta", None),
         )
         if kwargs:
-            raise TypeError(f"Unsupported gateway run arguments: {', '.join(sorted(kwargs))}")
-        return GatewayJob.model_validate(await self._client.post("/gateway/runs", json=payload))
+            raise TypeError(
+                f"Unsupported gateway run arguments: {', '.join(sorted(kwargs))}"
+            )
+        return GatewayJob.model_validate(
+            await self._client.post("/gateway/runs", json=payload)
+        )
 
     async def runs(self, *, limit: int = 50) -> list[GatewayJob]:
-        payload = await self._client.get(f"/gateway/runs?limit={max(1, min(limit, 200))}")
+        payload = await self._client.get(
+            f"/gateway/runs?limit={max(1, min(limit, 200))}"
+        )
         return [GatewayJob.model_validate(item) for item in payload.get("jobs", [])]
 
     async def run(self, job_id: str) -> GatewayJob:
-        return GatewayJob.model_validate(await self._client.get(f"/gateway/runs/{job_id}"))
+        return GatewayJob.model_validate(
+            await self._client.get(f"/gateway/runs/{job_id}")
+        )
 
     async def run_result(self, job_id: str) -> dict[str, Any]:
         return await self._client.get(f"/gateway/runs/{job_id}/result")
@@ -269,7 +289,9 @@ class AsyncGatewayClient:
     async def trace(self, run_id: str) -> dict[str, Any]:
         return await self._client.get(f"/gateway/traces/{run_id}")
 
-    async def stream(self, messages: list[dict[str, Any]], **kwargs: Any) -> AsyncIterator[dict[str, Any]]:
+    async def stream(
+        self, messages: list[dict[str, Any]], **kwargs: Any
+    ) -> AsyncIterator[dict[str, Any]]:
         payload = _chat_payload(
             messages,
             virtual_model=kwargs.pop("virtual_model", "dle-standard"),
@@ -282,7 +304,9 @@ class AsyncGatewayClient:
         )
         payload.pop("idempotency_key", None)
         if kwargs:
-            raise TypeError(f"Unsupported gateway stream arguments: {', '.join(sorted(kwargs))}")
+            raise TypeError(
+                f"Unsupported gateway stream arguments: {', '.join(sorted(kwargs))}"
+            )
         async with self._client._client.stream(
             "POST",
             self._client._build_url("/gateway/chat/stream"),

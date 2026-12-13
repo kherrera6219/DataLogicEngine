@@ -37,7 +37,9 @@ def test_canonical_v1_auth_failures_are_json_401s(client):
 
         assert response.status_code == 401, f"Expected 401 for {method} {path}"
         assert response.is_json, f"Expected JSON response for {method} {path}"
-        assert response.headers.get("Location") is None, f"Unexpected redirect for {method} {path}"
+        assert response.headers.get("Location") is None, (
+            f"Unexpected redirect for {method} {path}"
+        )
         body = response.get_json()
         assert body["code"] == "UNAUTHORIZED"
         assert "Authentication required" in body["message"]
@@ -47,7 +49,9 @@ def test_graph_endpoint_uses_active_uskd_memory_graph(session_authenticated_clie
     from backend.storage.uskd_memory_graph import UskdMemoryGraph
 
     graph = UskdMemoryGraph()
-    graph.add_pillar("pillar-1", name="Technology", data={"description": "Technology pillar"})
+    graph.add_pillar(
+        "pillar-1", name="Technology", data={"description": "Technology pillar"}
+    )
     graph.add_knowledge_node("node-1", title="AI Governance", axis_number=8)
     graph.add_relationship("pillar-1", "node-1", "HAS_KNOWLEDGE_NODE", weight=0.8)
 
@@ -66,12 +70,13 @@ def test_graph_endpoint_uses_active_uskd_memory_graph(session_authenticated_clie
 
     with patch("backend.storage.get_uskd_memory_graph", return_value=graph):
         axis_response = session_authenticated_client.get("/api/v1/graph?axis=8")
-    assert {node["id"] for node in axis_response.get_json()["nodes"]} == {"pillar-1", "node-1"}
+    assert {node["id"] for node in axis_response.get_json()["nodes"]} == {
+        "pillar-1",
+        "node-1",
+    }
 
     with patch("backend.storage.get_uskd_memory_graph", return_value=graph):
-        expanded = session_authenticated_client.get(
-            "/api/v1/graph?root=node-1&depth=1"
-        )
+        expanded = session_authenticated_client.get("/api/v1/graph?root=node-1&depth=1")
     assert {node["id"] for node in expanded.get_json()["nodes"]} == {
         "pillar-1",
         "node-1",
@@ -79,7 +84,9 @@ def test_graph_endpoint_uses_active_uskd_memory_graph(session_authenticated_clie
     assert expanded.get_json()["scope"] == {"root": "node-1", "depth": 1}
 
 
-def test_canonical_v1_retention_policies_authenticated_returns_ok(session_authenticated_client):
+def test_canonical_v1_retention_policies_authenticated_returns_ok(
+    session_authenticated_client,
+):
     # Single-mode / OS-level auth (auth deprecation Phase B): no admin gate on
     # retention policies — any authenticated owner can read them.
     response = session_authenticated_client.get("/api/v1/retention/policies")
@@ -97,7 +104,9 @@ def test_canonical_v1_query_validation_returns_422(session_authenticated_client)
     assert "query" in body["error"]["details"]["validation_errors"]
 
 
-def test_canonical_v1_simulation_run_validation_returns_422(session_authenticated_client):
+def test_canonical_v1_simulation_run_validation_returns_422(
+    session_authenticated_client,
+):
     response = session_authenticated_client.post("/api/v1/simulation/run", json={})
 
     assert response.status_code == 422
@@ -106,7 +115,9 @@ def test_canonical_v1_simulation_run_validation_returns_422(session_authenticate
     assert "query" in body["error"]["details"]["validation_errors"]
 
 
-def test_canonical_v1_simulation_create_missing_parameters_returns_400(session_authenticated_client):
+def test_canonical_v1_simulation_create_missing_parameters_returns_400(
+    session_authenticated_client,
+):
     response = session_authenticated_client.post("/api/v1/simulations", json={})
 
     assert response.status_code == 400
@@ -114,8 +125,12 @@ def test_canonical_v1_simulation_create_missing_parameters_returns_400(session_a
     # shared error_response wraps detail in body["error"]["message"];
     # accept both the old flat shape and the new envelope shape.
     error_val = body.get("error", "")
-    error_msg = error_val.get("message", "") if isinstance(error_val, dict) else error_val
-    assert error_msg == "Missing parameters" or body.get("message") == "Missing parameters"
+    error_msg = (
+        error_val.get("message", "") if isinstance(error_val, dict) else error_val
+    )
+    assert (
+        error_msg == "Missing parameters" or body.get("message") == "Missing parameters"
+    )
 
 
 def test_simulation_create_rejects_missing_scenario_query(session_authenticated_client):
@@ -145,7 +160,9 @@ def test_simulation_preflight_declares_hard_budget(session_authenticated_client)
     assert data["budget"]["pricing_status"] == "unknown"
 
 
-def test_canonical_v1_simulation_routes_expose_phase10_boundary(session_authenticated_client):
+def test_canonical_v1_simulation_routes_expose_phase10_boundary(
+    session_authenticated_client,
+):
     create_response = session_authenticated_client.post(
         "/api/v1/simulations",
         json={

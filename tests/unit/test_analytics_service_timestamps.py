@@ -9,7 +9,9 @@ from models import ChatSession, TraceRun, UkgSession
 from tests.conftest import create_test_user
 
 
-def test_analytics_uses_current_chat_and_trace_records_while_trends_keep_legacy_contract(app):
+def test_analytics_uses_current_chat_and_trace_records_while_trends_keep_legacy_contract(
+    app,
+):
     session_id = f"analytics-{uuid4()}"
     started_at = datetime.now(UTC)
 
@@ -26,9 +28,14 @@ def test_analytics_uses_current_chat_and_trace_records_while_trends_keep_legacy_
         )
         db.session.add(record)
         chat = ChatSession(
-            id=uuid4(), user_id=user_id, title="Current governed chat", updated_at=started_at
+            id=uuid4(),
+            user_id=user_id,
+            title="Current governed chat",
+            updated_at=started_at,
         )
-        run = TraceRun(run_id=uuid4(), user_id=user_id, status="completed", created_at=started_at)
+        run = TraceRun(
+            run_id=uuid4(), user_id=user_id, status="completed", created_at=started_at
+        )
         db.session.add_all([chat, run])
         db.session.commit()
 

@@ -29,6 +29,7 @@ os.environ.setdefault("RATELIMIT_STORAGE_URI", "memory://")
 # Helpers
 # ---------------------------------------------------------------------------
 
+
 def _login(client, app):
     """Log in a test user (route-independent), returning the user_id.
 
@@ -39,9 +40,7 @@ def _login(client, app):
     """
     from tests.conftest import seed_login_session
 
-    return seed_login_session(
-        client, app, username="routeuser", email="route@test.com"
-    )
+    return seed_login_session(client, app, username="routeuser", email="route@test.com")
 
 
 def _assert_json_unauthorized(resp):
@@ -54,6 +53,7 @@ def _assert_json_unauthorized(resp):
 # ====================================================================
 # 1. User Data Routes  (/api/v1/user/data/*)
 # ====================================================================
+
 
 class TestUserDataRoutes:
     """Integration tests for routes/user_data_routes.py."""
@@ -112,6 +112,7 @@ class TestUserDataRoutes:
 # 2. Ingestion Route Layer  (/api/v1/ingestion/*)
 # ====================================================================
 
+
 class TestIngestionRoutes:
     """Integration tests for backend/routes/ingestion_routes.py."""
 
@@ -153,6 +154,7 @@ class TestIngestionRoutes:
 # 3. Search Routes  (/api/search/*)
 # ====================================================================
 
+
 class TestSearchRoutes:
     """Integration tests for backend/routes/search_routes.py."""
 
@@ -177,7 +179,9 @@ class TestSearchRoutes:
         body = resp.get_json()
         assert body.get("success") is True or "results" in body
 
-    def test_search_nodes_hides_backend_exception_details(self, app, client, monkeypatch):
+    def test_search_nodes_hides_backend_exception_details(
+        self, app, client, monkeypatch
+    ):
         _login(client, app)
 
         def fail_search(**_kwargs):
@@ -210,6 +214,7 @@ class TestSearchRoutes:
 # ====================================================================
 # 4. Storage Routes  (/api/v1/storage/*)
 # ====================================================================
+
 
 class TestStorageRoutes:
     """Integration tests for backend/routes/storage_routes.py."""
@@ -248,6 +253,7 @@ class TestStorageRoutes:
 # 5. Retention Routes  (/api/v1/retention/*)
 # ====================================================================
 
+
 class TestRetentionRoutes:
     """Integration tests for backend/routes/retention_routes.py."""
 
@@ -270,6 +276,7 @@ class TestRetentionRoutes:
 # ====================================================================
 # 6. Privacy Routes  (/api/v1/privacy/*)
 # ====================================================================
+
 
 class TestPrivacyRoutes:
     """Integration tests for backend/routes/privacy_routes.py."""
@@ -316,6 +323,7 @@ class TestPrivacyRoutes:
 # 7. Location Routes  (/api/locations/*)
 # ====================================================================
 
+
 class TestLocationRoutes:
     """Integration tests for backend/routes/location_routes.py.
     Routes now live at /api/v1/locations/* (url_prefix on Blueprint).
@@ -340,6 +348,7 @@ class TestLocationRoutes:
 # 8. Multimodal Routes  (/api/v1/multimodal/*)
 # ====================================================================
 
+
 class TestMultimodalRoutes:
     """Integration tests for backend/routes/multimodal_routes.py."""
 
@@ -361,7 +370,9 @@ class TestMultimodalRoutes:
         # Missing file → 400 or 415
         assert resp.status_code in (400, 415)
 
-    def test_audio_transcription_fails_closed_without_governed_adapter(self, app, client):
+    def test_audio_transcription_fails_closed_without_governed_adapter(
+        self, app, client
+    ):
         _login(client, app)
         resp = client.post(
             "/api/v1/multimodal/audio/transcribe",
@@ -385,6 +396,7 @@ class TestMultimodalRoutes:
 # 9. Route registration sanity
 # ====================================================================
 
+
 class TestRouteRegistration:
     """Verify that all expected route blueprints are registered."""
 
@@ -392,8 +404,14 @@ class TestRouteRegistration:
         registered = set(app.blueprints.keys())
         # Use actual blueprint names from the live app
         critical = {
-            "auth_api", "user_data", "search_api", "ingestion_api",
-            "storage_api", "retention", "privacy", "multimodal_api",
+            "auth_api",
+            "user_data",
+            "search_api",
+            "ingestion_api",
+            "storage_api",
+            "retention",
+            "privacy",
+            "multimodal_api",
         }
         for bp in critical:
             assert bp in registered, f"Blueprint '{bp}' not registered"
@@ -422,6 +440,7 @@ class TestRouteRegistration:
 # ====================================================================
 # 10. Feature Flag Routes  (/api/v1/feature-flags*)
 # ====================================================================
+
 
 class TestFeatureFlagRoutes:
     """Integration tests for routes/feature_flag_routes.py auth boundaries."""

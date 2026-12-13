@@ -5,7 +5,9 @@ from models import LLMProvider
 from tests.conftest import seed_login_session
 
 
-def _signed_desktop_headers(path: str, *, method: str = "POST", secret: str = "test-install-secret"):
+def _signed_desktop_headers(
+    path: str, *, method: str = "POST", secret: str = "test-install-secret"
+):
     timestamp = str(int(time.time()))
     signature = build_desktop_request_signature(
         method=method,
@@ -30,7 +32,9 @@ def _desktop_identity():
     }
 
 
-def test_gateway_keys_accepts_signed_desktop_request_without_session(app, client, monkeypatch):
+def test_gateway_keys_accepts_signed_desktop_request_without_session(
+    app, client, monkeypatch
+):
     monkeypatch.setenv("IS_DESKTOP_APP", "true")
     monkeypatch.setenv("DESKTOP_INSTALL_SECRET", "test-install-secret")
     monkeypatch.setenv("ENFORCE_API_CSRF_TOKENS", "true")
@@ -45,7 +49,7 @@ def test_gateway_keys_accepts_signed_desktop_request_without_session(app, client
         json={
             "provider": "google",
             "key": "test-google-key",
-            "model": "gemini-3.8-flash",
+            "model": "gemini-4-carbon",
         },
     )
 
@@ -57,11 +61,13 @@ def test_gateway_keys_accepts_signed_desktop_request_without_session(app, client
     with app.app_context():
         provider = LLMProvider.query.filter_by(provider_type="google").first()
         assert provider is not None
-        assert provider.model_id == "gemini-3.8-flash"
+        assert provider.model_id == "gemini-4-carbon"
         assert provider.get_api_key() == "test-google-key"
 
 
-def test_gateway_keys_signed_desktop_request_ignores_stale_session_csrf(app, client, monkeypatch):
+def test_gateway_keys_signed_desktop_request_ignores_stale_session_csrf(
+    app, client, monkeypatch
+):
     seed_login_session(client, app, username="stale_gateway_session")
     monkeypatch.setitem(app.config, "TESTING", False)
     monkeypatch.setenv("IS_DESKTOP_APP", "true")
@@ -78,7 +84,7 @@ def test_gateway_keys_signed_desktop_request_ignores_stale_session_csrf(app, cli
         json={
             "provider": "openai",
             "key": "test-openai-key",
-            "model": "gpt-6-sol",
+            "model": "gpt-6.3-astra",
         },
     )
 

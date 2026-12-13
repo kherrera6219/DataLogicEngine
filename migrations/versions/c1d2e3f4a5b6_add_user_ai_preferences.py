@@ -27,13 +27,19 @@ def upgrade():
         sa.Column("user_id", sa.Integer(), sa.ForeignKey("users.id"), nullable=False),
         sa.Column("preferred_provider", sa.String(64), nullable=True),
         sa.Column("preferred_model", sa.String(128), nullable=True),
-        sa.Column("ai_processing_enabled", sa.Boolean(), nullable=False, server_default="true"),
-        sa.Column("store_chat_history", sa.Boolean(), nullable=False, server_default="true"),
+        sa.Column(
+            "ai_processing_enabled", sa.Boolean(), nullable=False, server_default="true"
+        ),
+        sa.Column(
+            "store_chat_history", sa.Boolean(), nullable=False, server_default="true"
+        ),
         sa.Column("updated_at", sa.DateTime(), nullable=True),
         sa.PrimaryKeyConstraint("id"),
         sa.UniqueConstraint("user_id", name="uq_user_ai_preferences_user_id"),
     )
-    op.create_index("ix_user_ai_preferences_user_id", "user_ai_preferences", ["user_id"])
+    op.create_index(
+        "ix_user_ai_preferences_user_id", "user_ai_preferences", ["user_id"]
+    )
 
 
 def downgrade():

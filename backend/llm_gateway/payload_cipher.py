@@ -41,7 +41,9 @@ def encrypt_payload(payload: dict[str, Any]) -> tuple[str, str]:
         if not ciphertext:
             raise RuntimeError("DPAPI gateway payload encryption failed")
         return "dpapi:v1", ciphertext
-    return "fernet:v1", _fallback_cipher().encrypt(serialized.encode("utf-8")).decode("ascii")
+    return "fernet:v1", _fallback_cipher().encrypt(serialized.encode("utf-8")).decode(
+        "ascii"
+    )
 
 
 def decrypt_payload(encryption: str, ciphertext: str) -> dict[str, Any]:
@@ -51,7 +53,9 @@ def decrypt_payload(encryption: str, ciphertext: str) -> dict[str, Any]:
             raise ValueError("DPAPI gateway payload decryption failed")
     elif encryption == "fernet:v1":
         try:
-            serialized = _fallback_cipher().decrypt(ciphertext.encode("ascii")).decode("utf-8")
+            serialized = (
+                _fallback_cipher().decrypt(ciphertext.encode("ascii")).decode("utf-8")
+            )
         except InvalidToken as exc:
             raise ValueError("Gateway payload authentication failed") from exc
     else:

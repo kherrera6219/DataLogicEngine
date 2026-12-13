@@ -27,9 +27,13 @@ class EthicsTrustAxis:
     def resolve_context(self, axis_data: Any) -> dict[str, Any]:
         text = str(axis_data or "").lower()
         category = "LOW"
-        if any(term in text for term in ("critical", "life safety", "medical", "patient")):
+        if any(
+            term in text for term in ("critical", "life safety", "medical", "patient")
+        ):
             category = "CRITICAL"
-        elif any(term in text for term in ("regulated", "security", "privacy", "compliance")):
+        elif any(
+            term in text for term in ("regulated", "security", "privacy", "compliance")
+        ):
             category = "HIGH"
         elif any(term in text for term in ("internal", "business", "policy")):
             category = "MEDIUM"

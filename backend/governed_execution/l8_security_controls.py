@@ -86,3 +86,23 @@ def risk_domain_threshold(risk_domain: str) -> float:
         "high_risk": 0.995,
     }
     return thresholds.get(str(risk_domain or "standard").lower(), 0.95)
+
+
+def policy_gate_score(
+    *,
+    governance_score: float | None,
+    policy_signal: float,
+    minimum_score: float,
+) -> tuple[float, bool]:
+    """Pick the score the OPA gate evaluates, failing closed on high-stakes runs.
+
+    Returns ``(score, unmeasured_high_stakes)``. A measured governance score is
+    always used. When it was not measured, a high-stakes domain (threshold above
+    the standard one) gets ``0.0`` so the gate blocks instead of passing on the
+    binary validator signal; standard domains keep that signal.
+    """
+    if governance_score is not None:
+        return float(governance_score), False
+    if minimum_score > risk_domain_threshold("standard"):
+        return 0.0, True
+    return float(policy_signal), False

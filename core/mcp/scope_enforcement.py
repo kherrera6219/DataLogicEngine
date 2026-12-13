@@ -49,7 +49,11 @@ def normalize_scopes(values: Any) -> set[str]:
     if values is None:
         return set()
     if isinstance(values, str):
-        return {_normalize_token(item) for item in values.split(",") if _normalize_token(item)}
+        return {
+            _normalize_token(item)
+            for item in values.split(",")
+            if _normalize_token(item)
+        }
     if isinstance(values, dict):
         normalized: set[str] = set()
         for key, enabled in values.items():
@@ -74,7 +78,9 @@ def parse_execution_context(raw_context: Optional[Dict[str, Any]]) -> ExecutionC
     raw_context = raw_context or {}
     scopes = normalize_scopes(raw_context.get("scopes"))
     roles = normalize_scopes(raw_context.get("roles"))
-    is_admin = bool(raw_context.get("is_admin") or ("admin" in roles) or ("*" in scopes))
+    is_admin = bool(
+        raw_context.get("is_admin") or ("admin" in roles) or ("*" in scopes)
+    )
     user_id = raw_context.get("user_id")
     tenant_id = raw_context.get("tenant_id")
     return ExecutionContext(
@@ -100,11 +106,19 @@ def has_required_scope(granted_scopes: Iterable[str], required_scope: str) -> bo
     required_scope = _normalize_token(required_scope)
     if not required_scope:
         return True
-    return any(_scope_matches(_normalize_token(scope), required_scope) for scope in granted_scopes)
+    return any(
+        _scope_matches(_normalize_token(scope), required_scope)
+        for scope in granted_scopes
+    )
 
 
 def _strict_enforcement_enabled() -> bool:
-    return os.getenv(STRICT_ENFORCEMENT_ENV, "false").strip().lower() in {"1", "true", "yes", "on"}
+    return os.getenv(STRICT_ENFORCEMENT_ENV, "false").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
 
 
 def enforce_scopes(
@@ -132,7 +146,9 @@ def enforce_scopes(
             f"Missing execution scope context for tool '{tool_name}'. Required scopes: {', '.join(sorted(required))}."
         )
 
-    missing = [scope for scope in required if not has_required_scope(context.scopes, scope)]
+    missing = [
+        scope for scope in required if not has_required_scope(context.scopes, scope)
+    ]
     if missing:
         raise ScopeEnforcementError(
             f"Tool '{tool_name}' requires scopes: {', '.join(sorted(missing))}."

@@ -78,8 +78,12 @@ class DevelopmentConfig(Config):
     REMEMBER_COOKIE_SECURE = False
 
     # Development-only fallback secrets.
-    SECRET_KEY = os.environ.get("SECRET_KEY", "dev-secret-key-for-local-development-only")
-    JWT_SECRET_KEY = os.environ.get("JWT_SECRET_KEY", "dev-jwt-key-for-local-development-only")
+    SECRET_KEY = os.environ.get(
+        "SECRET_KEY", "dev-secret-key-for-local-development-only"
+    )
+    JWT_SECRET_KEY = os.environ.get(
+        "JWT_SECRET_KEY", "dev-jwt-key-for-local-development-only"
+    )
 
     MAX_SIMULATION_LAYERS = 5
     QUANTUM_SIMULATION_ENABLED = False
@@ -118,7 +122,9 @@ class DesktopConfig(ProductionConfig):
     """Desktop/local packaged app profile."""
 
     DEBUG = os.environ.get("FLASK_DEBUG", "False").lower() == "true"
-    SQLALCHEMY_DATABASE_URI = os.environ.get("DATABASE_URL", "postgresql://localhost:54320/ukg_local")
+    SQLALCHEMY_DATABASE_URI = os.environ.get(
+        "DATABASE_URL", "postgresql://localhost:54320/ukg_local"
+    )
     REDIS_URL = os.environ.get("REDIS_URL", "redis://localhost:63790/0")
     NEO4J_URI = os.environ.get("NEO4J_URI", "bolt://localhost:7687")
     NEO4J_USER = os.environ.get("NEO4J_USER", "neo4j")

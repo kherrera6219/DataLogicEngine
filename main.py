@@ -13,12 +13,14 @@ from backend.desktop_server import build_server, debug_requested, debugger_enabl
 
 app = None
 
+
 def signal_handler(sig, frame):
     """Ensure the application-owned runtime shuts down on exit."""
     print("\nShutting down desktop databases...")
     if app is not None:
         app.extensions["dle_runtime"].shutdown()
     sys.exit(0)
+
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--print-egress-configuration"]:
@@ -38,11 +40,13 @@ if __name__ == "__main__":
     signal.signal(signal.SIGTERM, signal_handler)
 
     port = int(app.config.get("PORT", DEFAULT_PORT))
-    listener_host = resolve_loopback_listener_host(os.environ.get('FLASK_RUN_HOST'))
-    frozen = bool(getattr(sys, 'frozen', False))
+    listener_host = resolve_loopback_listener_host(os.environ.get("FLASK_RUN_HOST"))
+    frozen = bool(getattr(sys, "frozen", False))
     debug_mode = debugger_enabled(os.environ, frozen=frozen)
     if frozen and debug_requested(os.environ):
-        print("FLASK_DEBUG/FLASK_ENV ignored: the debugger is never enabled in the installed backend.")
+        print(
+            "FLASK_DEBUG/FLASK_ENV ignored: the debugger is never enabled in the installed backend."
+        )
 
     server = build_server(app, host=listener_host, port=port, debug=debug_mode)
     try:

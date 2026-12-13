@@ -21,12 +21,24 @@ DEFENSE_SUBSYSTEM_PROFILES = {
         name="Electronic Warfare SME",
         domain="avionics",
         specialization="Electronic attack, protection, and support systems",
-        keywords=["electronic warfare", "ew", "jamming", "countermeasures", "rwr", "ecm"],
+        keywords=[
+            "electronic warfare",
+            "ew",
+            "jamming",
+            "countermeasures",
+            "rwr",
+            "ecm",
+        ],
         required_certifications=["Security Clearance", "EW Systems"],
         related_standards=["MIL-STD-461", "MIL-STD-464"],
         job_role={"title": "EW Systems Engineer", "level": "Senior"},
-        education={"degree": "MS Electrical Engineering", "focus": "Electronic Warfare"},
-        skills={"items": ["Signal Processing", "Threat Analysis", "Countermeasures Design"]},
+        education={
+            "degree": "MS Electrical Engineering",
+            "focus": "Electronic Warfare",
+        },
+        skills={
+            "items": ["Signal Processing", "Threat Analysis", "Countermeasures Design"]
+        },
     ),
     "avionics": SubsystemProfile(
         subsystem_id="avionics_sme",
@@ -81,7 +93,13 @@ DEFENSE_SUBSYSTEM_PROFILES = {
         name="Software / Integration SME",
         domain="software",
         specialization="Mission software and system integration",
-        keywords=["software", "integration", "oop", "operational flight program", "ofp"],
+        keywords=[
+            "software",
+            "integration",
+            "oop",
+            "operational flight program",
+            "ofp",
+        ],
         required_certifications=["DO-178C", "CMMI"],
         related_standards=["DO-178C", "MIL-STD-498"],
         job_role={"title": "Software Systems Engineer", "level": "Principal"},
@@ -98,7 +116,9 @@ DEFENSE_SUBSYSTEM_PROFILES = {
         related_standards=["MIL-STD-810", "MIL-STD-461"],
         job_role={"title": "Test Engineer", "level": "Senior"},
         education={"degree": "MS Engineering", "focus": "Flight Test"},
-        skills={"items": ["Test Planning", "Data Analysis", "Requirements Verification"]},
+        skills={
+            "items": ["Test Planning", "Data Analysis", "Requirements Verification"]
+        },
     ),
 }
 
@@ -125,19 +145,33 @@ SECTOR_SUBSYSTEM_PROFILES = {
         related_standards=["MIL-STD-1388", "GEIA-STD-0007"],
         job_role={"title": "Sustainment Manager", "level": "Senior"},
         education={"degree": "MS Logistics/Engineering"},
-        skills={"items": ["Reliability Engineering", "Supply Chain", "Depot Operations"]},
+        skills={
+            "items": ["Reliability Engineering", "Supply Chain", "Depot Operations"]
+        },
     ),
     "manufacturing": SubsystemProfile(
         subsystem_id="manufacturing_sme",
         name="Manufacturing / Supply Chain",
         domain="manufacturing",
         specialization="Aerospace manufacturing and supply chain",
-        keywords=["manufacturing", "supply chain", "production", "supplier", "fabrication"],
+        keywords=[
+            "manufacturing",
+            "supply chain",
+            "production",
+            "supplier",
+            "fabrication",
+        ],
         required_certifications=["AS9100", "Lean Six Sigma"],
         related_standards=["AS9100", "NADCAP"],
         job_role={"title": "Manufacturing Engineer", "level": "Senior"},
         education={"degree": "MS Manufacturing/Industrial Engineering"},
-        skills={"items": ["Lean Manufacturing", "Quality Control", "Supply Chain Management"]},
+        skills={
+            "items": [
+                "Lean Manufacturing",
+                "Quality Control",
+                "Supply Chain Management",
+            ]
+        },
     ),
     "operations": SubsystemProfile(
         subsystem_id="operations_sme",
@@ -147,9 +181,18 @@ SECTOR_SUBSYSTEM_PROFILES = {
         keywords=["operational", "tactics", "employment", "mission", "combat"],
         required_certifications=["Weapons School", "Operational Experience"],
         related_standards=["JCIDS", "CONOPS"],
-        job_role={"title": "Operational Requirements Officer", "level": "Lt Col/Colonel"},
+        job_role={
+            "title": "Operational Requirements Officer",
+            "level": "Lt Col/Colonel",
+        },
         education={"degree": "Advanced Studies", "focus": "Military Operations"},
-        skills={"items": ["Tactics Development", "Mission Planning", "Requirements Analysis"]},
+        skills={
+            "items": [
+                "Tactics Development",
+                "Mission Planning",
+                "Requirements Analysis",
+            ]
+        },
     ),
     "cyber": SubsystemProfile(
         subsystem_id="cyber_sme",
@@ -168,7 +211,13 @@ SECTOR_SUBSYSTEM_PROFILES = {
         name="Systems Engineering / Integration Lead",
         domain="systems_engineering",
         specialization="Weapon system integration and SE processes",
-        keywords=["systems engineering", "integration", "interface", "architecture", "requirements"],
+        keywords=[
+            "systems engineering",
+            "integration",
+            "interface",
+            "architecture",
+            "requirements",
+        ],
         required_certifications=["INCOSE CSEP"],
         related_standards=["ISO 15288", "MIL-STD-881"],
         job_role={"title": "Chief Systems Engineer", "level": "Principal"},

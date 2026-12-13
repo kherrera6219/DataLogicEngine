@@ -57,7 +57,10 @@ _OVERRIDES: dict[str, tuple[RiskTier, str]] = {
     "KA-014": (RiskTier.DESTRUCTIVE, "Bulk-removes knowledge edges"),
     "KA-061": (RiskTier.DESTRUCTIVE, "Blocks and discards the current query pipeline"),
     "KA-080": (RiskTier.DESTRUCTIVE, "Overwrites model routing policy"),
-    "KA-113": (RiskTier.DESTRUCTIVE, "Routes to Tier-4 refinement, discarding lower-tier output"),
+    "KA-113": (
+        RiskTier.DESTRUCTIVE,
+        "Routes to Tier-4 refinement, discarding lower-tier output",
+    ),
 }
 
 

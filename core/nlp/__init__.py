@@ -8,12 +8,12 @@ from .coordinate_mapper import (
     NLCoordinateMapper,
     QueryToCoordinatePipeline,
     create_coordinate_mapper,
-    create_query_pipeline
+    create_query_pipeline,
 )
 
 __all__ = [
-    'NLCoordinateMapper',
-    'QueryToCoordinatePipeline',
-    'create_coordinate_mapper',
-    'create_query_pipeline'
+    "NLCoordinateMapper",
+    "QueryToCoordinatePipeline",
+    "create_coordinate_mapper",
+    "create_query_pipeline",
 ]

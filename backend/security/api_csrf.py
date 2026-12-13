@@ -47,9 +47,8 @@ def validate_api_csrf_request() -> Tuple[bool, Optional[str]]:
     if not expected:
         return False, "CSRF session token missing"
 
-    provided = (
-        request.headers.get("X-CSRF-Token")
-        or request.headers.get("X-XSRF-Token")
+    provided = request.headers.get("X-CSRF-Token") or request.headers.get(
+        "X-XSRF-Token"
     )
     if not provided:
         return False, "CSRF request token missing"

@@ -31,9 +31,19 @@ def ingest_local_corpus(
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("path", help="File or directory to ingest.")
-    parser.add_argument("--no-recursive", action="store_true", help="Do not recurse into child directories.")
-    parser.add_argument("--chunk-size", type=int, default=1200, help="Target chunk size in characters.")
-    parser.add_argument("--source-label", default=None, help="Optional display label for generated nodes.")
+    parser.add_argument(
+        "--no-recursive",
+        action="store_true",
+        help="Do not recurse into child directories.",
+    )
+    parser.add_argument(
+        "--chunk-size", type=int, default=1200, help="Target chunk size in characters."
+    )
+    parser.add_argument(
+        "--source-label",
+        default=None,
+        help="Optional display label for generated nodes.",
+    )
     args = parser.parse_args()
 
     result = ingest_local_corpus(

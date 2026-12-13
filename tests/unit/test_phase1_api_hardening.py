@@ -53,13 +53,18 @@ def _create_user(app, username: str, email: str) -> int:
         return user.id
 
 
-def _create_simulation(app, *, owner_id: int, session_id: str, status: str = "active") -> SimulationSession:
+def _create_simulation(
+    app, *, owner_id: int, session_id: str, status: str = "active"
+) -> SimulationSession:
     with app.app_context():
         simulation = SimulationSession(
             session_id=session_id,
             user_id=owner_id,
             name="Owned Simulation",
-            parameters={"query": "Explain retention policy", "context": {"domain": "compliance"}},
+            parameters={
+                "query": "Explain retention policy",
+                "context": {"domain": "compliance"},
+            },
             status=status,
             current_step=0,
             results={},
@@ -69,7 +74,9 @@ def _create_simulation(app, *, owner_id: int, session_id: str, status: str = "ac
         return simulation
 
 
-def test_simulation_get_and_stop_are_scoped_to_authenticated_user(app, authenticated_client):
+def test_simulation_get_and_stop_are_scoped_to_authenticated_user(
+    app, authenticated_client
+):
     owner_id = _create_user(app, "owner2", "owner2@example.com")
     _create_simulation(app, owner_id=owner_id, session_id="sim-owner-2")
 
@@ -80,7 +87,9 @@ def test_simulation_get_and_stop_are_scoped_to_authenticated_user(app, authentic
     assert stop_response.status_code == 404
 
 
-def test_simulation_run_is_scoped_to_authenticated_user(app, authenticated_client, monkeypatch):
+def test_simulation_run_is_scoped_to_authenticated_user(
+    app, authenticated_client, monkeypatch
+):
     owner_id = _create_user(app, "owner3", "owner3@example.com")
     _create_simulation(app, owner_id=owner_id, session_id="sim-owner-3")
 
@@ -109,7 +118,9 @@ def test_api_query_uses_canonical_gateway(app, authenticated_client, monkeypatch
     gateway = _GatewayOk()
     monkeypatch.setattr("backend.llm_gateway.gateway.get_gateway", lambda: gateway)
 
-    response = authenticated_client.post("/api/v1/query", json={"query": "hello gateway"})
+    response = authenticated_client.post(
+        "/api/v1/query", json={"query": "hello gateway"}
+    )
 
     assert response.status_code == 200
     assert response.get_json()["response"] == "gateway answer"
@@ -118,16 +129,24 @@ def test_api_query_uses_canonical_gateway(app, authenticated_client, monkeypatch
     assert gateway.requests[0].meta["source"] == "api_v1_query"
 
     with app.app_context():
-        simulation = SimulationSession.query.order_by(SimulationSession.id.desc()).first()
+        simulation = SimulationSession.query.order_by(
+            SimulationSession.id.desc()
+        ).first()
         assert simulation is not None
         assert simulation.status == "completed"
         assert simulation.results["runId"] == "run-123"
 
 
-def test_api_query_fails_closed_when_gateway_unavailable(app, authenticated_client, monkeypatch):
-    monkeypatch.setattr("backend.llm_gateway.gateway.get_gateway", lambda: _GatewayFail())
+def test_api_query_fails_closed_when_gateway_unavailable(
+    app, authenticated_client, monkeypatch
+):
+    monkeypatch.setattr(
+        "backend.llm_gateway.gateway.get_gateway", lambda: _GatewayFail()
+    )
 
-    response = authenticated_client.post("/api/v1/query", json={"query": "hello gateway"})
+    response = authenticated_client.post(
+        "/api/v1/query", json={"query": "hello gateway"}
+    )
 
     assert response.status_code == 503
 

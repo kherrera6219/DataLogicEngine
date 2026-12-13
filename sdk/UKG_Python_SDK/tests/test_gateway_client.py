@@ -17,7 +17,7 @@ def _result_payload() -> dict:
             "response": "governed answer",
             "run_id": "run-123",
             "provider_used": "openai",
-            "model_used": "gpt-6-sol",
+            "model_used": "gpt-6.3-astra",
             "virtual_model": "dle-standard",
             "gateway_contract_version": "dle-gateway.v1",
             "contract_version": "governed.v1",
@@ -88,10 +88,12 @@ def test_gateway_stream_parses_typed_sse_objects_without_idempotency_field() -> 
     client._client.close()
     client._client = httpx.Client(transport=httpx.MockTransport(handler))
     try:
-        events = list(client.gateway.stream(
-            [{"role": "user", "content": "hello"}],
-            request_id="request-stream",
-        ))
+        events = list(
+            client.gateway.stream(
+                [{"role": "user", "content": "hello"}],
+                request_id="request-stream",
+            )
+        )
     finally:
         client.close()
 

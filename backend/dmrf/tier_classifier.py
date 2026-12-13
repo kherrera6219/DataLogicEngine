@@ -23,7 +23,9 @@ class DMRFTierClassifier:
         self.desktop_mode = desktop_mode
         # The desktop offline cap is operator-configurable via DMRFDesktopConfig
         # (dmrf_config.json). Fall back to high_stakes for an unknown value.
-        self.offline_tier_cap = offline_tier_cap if offline_tier_cap in TIER_ORDER else "high_stakes"
+        self.offline_tier_cap = (
+            offline_tier_cap if offline_tier_cap in TIER_ORDER else "high_stakes"
+        )
 
     def classify(
         self,
@@ -37,19 +39,53 @@ class DMRFTierClassifier:
         score = min(1.0, len(query) / 500.0)
         rationale = [f"length_score={score:.2f}"]
 
-        if any(term in q for term in ("autonomous", "agent", "take action", "execute", "without approval")):
+        if any(
+            term in q
+            for term in (
+                "autonomous",
+                "agent",
+                "take action",
+                "execute",
+                "without approval",
+            )
+        ):
             score = max(score, 0.92)
             rationale.append("autonomous_action_terms")
-        if any(term in q for term in ("simulate", "multi-country", "scenario", "federated", "cross-organization")):
+        if any(
+            term in q
+            for term in (
+                "simulate",
+                "multi-country",
+                "scenario",
+                "federated",
+                "cross-organization",
+            )
+        ):
             score = max(score, 0.78)
             rationale.append("extensive_simulation_terms")
-        if any(term in q for term in ("hipaa", "sox", "legal", "regulatory", "audit", "patient", "safety", "compliance")):
+        if any(
+            term in q
+            for term in (
+                "hipaa",
+                "sox",
+                "legal",
+                "regulatory",
+                "audit",
+                "patient",
+                "safety",
+                "compliance",
+            )
+        ):
             score = max(score, 0.62)
             rationale.append("regulated_or_high_stakes_terms")
 
         tier = self._tier_for_score(score)
         capped_from = None
-        if self.desktop_mode and offline and TIER_ORDER[tier] > TIER_ORDER[self.offline_tier_cap]:
+        if (
+            self.desktop_mode
+            and offline
+            and TIER_ORDER[tier] > TIER_ORDER[self.offline_tier_cap]
+        ):
             capped_from = tier
             tier = self.offline_tier_cap
             rationale.append("desktop_offline_cap")

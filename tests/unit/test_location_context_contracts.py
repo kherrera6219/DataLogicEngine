@@ -1,6 +1,5 @@
 """Location resolution, hierarchy, filtering, and rule application contracts."""
 
-
 from core.simulation.location_context_engine import LocationContextEngine
 
 
@@ -8,7 +7,12 @@ class GraphManager:
     def __init__(self, fail=False):
         self.fail = fail
         self.nodes = {
-            "LOC_CITY": {"uid": "LOC_CITY", "node_type": "location", "name": "City", "level": "city"},
+            "LOC_CITY": {
+                "uid": "LOC_CITY",
+                "node_type": "location",
+                "name": "City",
+                "level": "city",
+            },
             "LOC_CUSTOM": {
                 "uid": "LOC_CUSTOM",
                 "node_type": "location",
@@ -16,7 +20,12 @@ class GraphManager:
                 "level": "country",
                 "attributes": {"linked_regulatory_framework_uids": ["REG-1", "REG-2"]},
             },
-            "RULE": {"uid": "RULE", "node_type": "rule", "name": "Graph Rule", "priority": 1},
+            "RULE": {
+                "uid": "RULE",
+                "node_type": "rule",
+                "name": "Graph Rule",
+                "priority": 1,
+            },
             "NOT_LOCATION": {"uid": "NOT_LOCATION", "node_type": "other"},
         }
 
@@ -32,7 +41,10 @@ class GraphManager:
             parents = {"LOC_CITY": "LOC_STATE", "LOC_STATE": "LOC_COUNTRY_USA"}
             parent = parents.get(properties.get("target_uid"))
             return [{"source_uid": parent}] if parent else []
-        if properties.get("edge_type") == "has_rule" and properties.get("source_uid") == "LOC_CITY":
+        if (
+            properties.get("edge_type") == "has_rule"
+            and properties.get("source_uid") == "LOC_CITY"
+        ):
             return [{"target_uid": "RULE"}, {}, {"target_uid": "NOT_LOCATION"}]
         return []
 
@@ -70,16 +82,24 @@ def test_location_priority_hierarchy_cache_and_default_resolution():
 
     query = engine.determine_active_location_context(query_text="Rules in Canada")
     assert query == ["LOC_COUNTRY_CAN"]
-    profile = engine.determine_active_location_context(user_profile_location_uid="LOC_COUNTRY_GBR")
+    profile = engine.determine_active_location_context(
+        user_profile_location_uid="LOC_COUNTRY_GBR"
+    )
     assert profile == ["LOC_COUNTRY_GBR"]
-    default = engine.determine_active_location_context(user_profile_location_uid="missing")
+    default = engine.determine_active_location_context(
+        user_profile_location_uid="missing"
+    )
     assert default == ["LOC_COUNTRY_USA"]
     assert engine.get_default_location()["name"] == "United States"
 
 
 def test_location_extraction_nlp_fallback_and_unknowns():
     nlp = LocationContextEngine(
-        {"axis12_location_logic": {"location_extraction": {"use_nlp": True, "confidence_threshold": 0.88}}},
+        {
+            "axis12_location_logic": {
+                "location_extraction": {"use_nlp": True, "confidence_threshold": 0.88}
+            }
+        },
         united_system_manager=UnitedSystemManager(NlpEngine()),
     )
     assert nlp.extract_location("") is None
@@ -89,7 +109,10 @@ def test_location_extraction_nlp_fallback_and_unknowns():
         {"axis12_location_logic": {"location_extraction": {"use_nlp": True}}},
         united_system_manager=UnitedSystemManager(),
     )
-    assert missing_component.extract_location("United Kingdom")["location_id"] == "LOC_COUNTRY_GBR"
+    assert (
+        missing_component.extract_location("United Kingdom")["location_id"]
+        == "LOC_COUNTRY_GBR"
+    )
 
     failing = LocationContextEngine(
         {"axis12_location_logic": {"location_extraction": {"use_nlp": True}}},
@@ -102,7 +125,9 @@ def test_location_extraction_nlp_fallback_and_unknowns():
 
 def test_location_regulations_filter_rules_and_application():
     engine = LocationContextEngine(graph_manager=GraphManager())
-    regs = set(engine.get_applicable_regulations_for_locations(["missing", "LOC_CUSTOM"]))
+    regs = set(
+        engine.get_applicable_regulations_for_locations(["missing", "LOC_CUSTOM"])
+    )
     assert regs == {"REG-1", "REG-2"}
 
     nodes = [
@@ -111,7 +136,10 @@ def test_location_regulations_filter_rules_and_application():
         {"id": "uk", "attributes": {"applicable_locations": ["LOC_COUNTRY_GBR"]}},
     ]
     assert engine.filter_nodes_by_location_context(nodes, []) is nodes
-    assert [item["id"] for item in engine.filter_nodes_by_location_context(nodes, ["LOC_COUNTRY_USA"])] == [
+    assert [
+        item["id"]
+        for item in engine.filter_nodes_by_location_context(nodes, ["LOC_COUNTRY_USA"])
+    ] == [
         "global",
         "usa",
     ]
@@ -129,7 +157,9 @@ def test_location_regulations_filter_rules_and_application():
     assert len(applied["_applied_rules"]) == 2
     assert engine.stats["rule_applications"] == 2
 
-    unknown_rule = engine._apply_rule({}, {"uid": "custom", "name": "Custom", "rule_type": "other"})
+    unknown_rule = engine._apply_rule(
+        {}, {"uid": "custom", "name": "Custom", "rule_type": "other"}
+    )
     assert unknown_rule["_applied_rules"][0]["rule_id"] == "custom"
 
 
@@ -145,7 +175,12 @@ def test_location_graph_failures_use_built_in_fallbacks_and_basic_default():
         "name": "Default Location",
         "level": "country",
     }
-    assert engine.apply_location_context({"value": 1}, "LOC_UNKNOWN")["_location_context"]["name"] == "Default Location"
+    assert (
+        engine.apply_location_context({"value": 1}, "LOC_UNKNOWN")["_location_context"][
+            "name"
+        ]
+        == "Default Location"
+    )
 
 
 def test_location_hierarchy_stops_cycles():

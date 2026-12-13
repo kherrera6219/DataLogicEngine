@@ -42,8 +42,7 @@ def verify() -> dict[str, Any]:
 
     if len(fixture_paths) != manifest.capability_count:
         errors.append(
-            "fixture count mismatch: "
-            f"{len(fixture_paths)}!={manifest.capability_count}"
+            f"fixture count mismatch: {len(fixture_paths)}!={manifest.capability_count}"
         )
     for path in fixture_paths:
         fixture = json.loads(path.read_text(encoding="utf-8"))
@@ -57,56 +56,39 @@ def verify() -> dict[str, Any]:
             errors.append(f"{path.name}: stale generated fixture")
             continue
 
-        positive = selector.plan(
-            fixture["positive_selector"]["request"]
-        )
+        positive = selector.plan(fixture["positive_selector"]["request"])
         positive_entry = positive.entries[canonical_id]
         positive_expected = fixture["positive_selector"]["expected"]
         if (
-            positive_entry.disposition.value
-            != positive_expected["disposition"]
-            or (
-                positive_entry.disposition
-                == KAPlanDisposition.SELECTED
-            )
+            positive_entry.disposition.value != positive_expected["disposition"]
+            or (positive_entry.disposition == KAPlanDisposition.SELECTED)
             is not positive_expected["selected"]
             or positive_entry.reason != positive_expected["reason"]
         ):
-            errors.append(
-                f"{canonical_id}: positive selector result mismatch"
-            )
+            errors.append(f"{canonical_id}: positive selector result mismatch")
         elif positive_entry.disposition == KAPlanDisposition.SELECTED:
             positive_selected += 1
         elif canonical_id == "KA-033":
             positive_denied_reserved += 1
 
-        negative = selector.plan(
-            fixture["negative_selector"]["request"]
-        )
+        negative = selector.plan(fixture["negative_selector"]["request"])
         negative_entry = negative.entries[canonical_id]
         negative_expected = fixture["negative_selector"]["expected"]
         if (
-            negative_entry.disposition.value
-            != negative_expected["disposition"]
+            negative_entry.disposition.value != negative_expected["disposition"]
             or negative_entry.reason != negative_expected["reason"]
             or negative_entry.disposition == KAPlanDisposition.SELECTED
         ):
-            errors.append(
-                f"{canonical_id}: negative selector result mismatch"
-            )
+            errors.append(f"{canonical_id}: negative selector result mismatch")
         else:
             negative_not_selected += 1
 
     missing_ids = sorted(set(manifest.entries) - verified_ids)
     if missing_ids:
-        errors.append(
-            "missing fixture IDs: " + ", ".join(missing_ids)
-        )
+        errors.append("missing fixture IDs: " + ", ".join(missing_ids))
 
     override_status = {}
-    for canonical_id, override in manifest.authority[
-        "dependency_overrides"
-    ].items():
+    for canonical_id, override in manifest.authority["dependency_overrides"].items():
         actual = manifest.entries[canonical_id].contract.dependencies
         matches = actual == override["dependencies"]
         override_status[canonical_id] = {
@@ -115,9 +97,7 @@ def verify() -> dict[str, Any]:
             "rationale": override["rationale"],
         }
         if not matches:
-            errors.append(
-                f"{canonical_id}: dependency correction is stale"
-            )
+            errors.append(f"{canonical_id}: dependency correction is stale")
 
     dependency_edges = sum(
         len(definition.contract.dependencies)
@@ -130,9 +110,7 @@ def verify() -> dict[str, Any]:
         "canonical_capabilities": manifest.capability_count,
         "dependency_edges": dependency_edges,
         "dependency_cycles": 0,
-        "dependency_result_contract": (
-            "dle.ka-execution-result.v1#output"
-        ),
+        "dependency_result_contract": ("dle.ka-execution-result.v1#output"),
         "dependency_input_field": "dependency_results",
         "positive_fixtures_verified": len(fixture_paths),
         "positive_selected": positive_selected,
@@ -171,10 +149,7 @@ def main() -> int:
             encoding="utf-8",
             newline="\n",
         )
-    print(
-        "Phase 19 CP19-C selector/DAG verification: "
-        + evidence["status"].upper()
-    )
+    print("Phase 19 CP19-C selector/DAG verification: " + evidence["status"].upper())
     for error in evidence["errors"]:
         print(f"ERROR: {error}")
     return 0 if evidence["status"] == "pass" else 1

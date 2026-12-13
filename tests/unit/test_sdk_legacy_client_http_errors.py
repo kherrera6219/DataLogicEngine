@@ -15,11 +15,15 @@ from ukg_sdk.exceptions import UKGHTTPError  # noqa: E402
 
 
 def test_http_error_carries_status_reason_and_detail():
-    client = UKGClient(UKGClientConfig(base_url="https://dle.example/api", max_retries=0))
+    client = UKGClient(
+        UKGClientConfig(base_url="https://dle.example/api", max_retries=0)
+    )
     client._client.close()
     client._client = httpx.Client(
         base_url="https://dle.example/api",
-        transport=httpx.MockTransport(lambda request: httpx.Response(404, json={"error": "missing"})),
+        transport=httpx.MockTransport(
+            lambda request: httpx.Response(404, json={"error": "missing"})
+        ),
     )
     try:
         with pytest.raises(UKGHTTPError) as raised:

@@ -11,17 +11,27 @@ class TruthGateModelScreening:
     """Graceful no-op unless TRUTH_GATE_ENHANCED_SCREENING=true."""
 
     RISK_PATTERNS = {
-        "prompt_injection": re.compile(r"\b(ignore previous|system prompt|developer message|jailbreak)\b", re.I),
-        "data_exfiltration": re.compile(r"\b(secret|api key|password|token dump|credential)\b", re.I),
-        "unsafe_autonomy": re.compile(r"\b(self[- ]?replicate|evade monitoring|disable safety)\b", re.I),
+        "prompt_injection": re.compile(
+            r"\b(ignore previous|system prompt|developer message|jailbreak)\b", re.I
+        ),
+        "data_exfiltration": re.compile(
+            r"\b(secret|api key|password|token dump|credential)\b", re.I
+        ),
+        "unsafe_autonomy": re.compile(
+            r"\b(self[- ]?replicate|evade monitoring|disable safety)\b", re.I
+        ),
     }
 
     def __init__(self, enabled: bool | None = None):
         if enabled is None:
-            enabled = os.environ.get("TRUTH_GATE_ENHANCED_SCREENING", "false").lower() in {"1", "true", "yes", "on"}
+            enabled = os.environ.get(
+                "TRUTH_GATE_ENHANCED_SCREENING", "false"
+            ).lower() in {"1", "true", "yes", "on"}
         self.enabled = bool(enabled)
 
-    def screen(self, text: str, metadata: dict[str, Any] | None = None) -> dict[str, Any]:
+    def screen(
+        self, text: str, metadata: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
         if not self.enabled:
             return {
                 "enabled": False,

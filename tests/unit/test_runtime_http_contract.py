@@ -47,7 +47,9 @@ def test_signed_lifecycle_suspend_and_resume_change_readiness(
     assert authenticated_client.get("/ready").status_code == 200
 
 
-def test_lifecycle_endpoint_rejects_non_desktop_session(authenticated_client, monkeypatch):
+def test_lifecycle_endpoint_rejects_non_desktop_session(
+    authenticated_client, monkeypatch
+):
     monkeypatch.setattr(
         "backend.auth.api_decorators.check_desktop_request_auth",
         lambda: (False, None),

@@ -88,7 +88,11 @@ def test_production_config_security_overrides(monkeypatch):
 
 @pytest.mark.parametrize(
     "env,expected_class",
-    [("production", "ProductionConfig"), ("testing", "TestingConfig"), ("development", "DevelopmentConfig")],
+    [
+        ("production", "ProductionConfig"),
+        ("testing", "TestingConfig"),
+        ("development", "DevelopmentConfig"),
+    ],
 )
 def test_get_config_environment_switching(monkeypatch, env, expected_class):
     config_module = reload_config(monkeypatch, env_value=env)

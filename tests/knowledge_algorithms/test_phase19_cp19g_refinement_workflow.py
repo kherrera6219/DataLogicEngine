@@ -201,7 +201,9 @@ async def test_cp19g_refinement_accounts_all_steps_and_revalidates_once(
     ]
     assert len(streamed_steps) == 12
     assert [stage.inputs["step"] for stage in streamed_steps] == list(range(1, 13))
-    assert all(stage.status.value in {"completed", "skipped"} for stage in streamed_steps)
+    assert all(
+        stage.status.value in {"completed", "skipped"} for stage in streamed_steps
+    )
 
 
 @pytest.mark.asyncio

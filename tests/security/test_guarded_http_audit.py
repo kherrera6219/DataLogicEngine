@@ -284,7 +284,9 @@ async def test_cancelled_async_attempt_is_recorded_once(tmp_path, monkeypatch):
         ),
         trust_env=False,
     ) as client:
-        task = asyncio.create_task(client.post("https://models.example", content=prompt))
+        task = asyncio.create_task(
+            client.post("https://models.example", content=prompt)
+        )
         await asyncio.wait_for(entered.wait(), timeout=5)
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
@@ -302,7 +304,9 @@ async def test_cancelled_async_attempt_is_recorded_once(tmp_path, monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_cancelled_async_response_records_consumed_bytes_once(tmp_path, monkeypatch):
+async def test_cancelled_async_response_records_consumed_bytes_once(
+    tmp_path, monkeypatch
+):
     logger = _logger(tmp_path)
     entered = asyncio.Event()
     blocked = asyncio.Event()
@@ -327,6 +331,7 @@ async def test_cancelled_async_response_records_consumed_bytes_once(tmp_path, mo
         ),
         trust_env=False,
     ) as client:
+
         async def read_response():
             async with client.stream(
                 "POST", "https://models.example", content=b"private prompt"

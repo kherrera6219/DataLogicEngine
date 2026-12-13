@@ -34,6 +34,12 @@ vi.mock('@/lib/api', () => ({
   },
 }));
 
+vi.mock('@/lib/api/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/api/client')>()),
+  // FeatureFlagProvider fetches flags on mount; keep it off the network.
+  request: vi.fn().mockResolvedValue({ flags: {} }),
+}));
+
 vi.mock('@/lib/socket', () => {
   const mSocket = {
     on: vi.fn(),
@@ -131,11 +137,11 @@ describe('ChatInterface', () => {
       messages: [{ id: 'answer-1', role: 'assistant', content: 'Saved answer', run_id: 'run-1' }],
     });
     (api.trace.get as ReturnType<typeof vi.fn>).mockResolvedValue({
-      model_name: 'gemini-3.8-flash', provider_used: 'google',
+      model_name: 'gemini-4-carbon', provider_used: 'google',
       data_snapshot: { convergence: { unsupported_claim_ids: ['c1', 'c2'] }, warnings: ['provider_fallback_used', 'provider_fallback_from:openai', 'provider_fallback_reason:provider_outage'] },
     });
     renderChatInterface();
-    expect(await screen.findByText('Answered by google · gemini-3.8-flash')).toBeInTheDocument();
+    expect(await screen.findByText('Answered by google · gemini-4-carbon')).toBeInTheDocument();
     expect(screen.getByText(/Evidence support was not established for 2 identified claims/)).toBeInTheDocument();
     expect(screen.getByText(/openai was unavailable \(service outage\)/)).toBeInTheDocument();
     expect(api.trace.get).toHaveBeenCalledWith('run-1');

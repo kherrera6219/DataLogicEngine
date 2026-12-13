@@ -77,9 +77,7 @@ def _run_truthgate_batch_16(canonical_id: str):
         },
         "KA-173": {
             "text": "Contact owner@example.com",
-            "sensitive_values": [
-                {"label": "email", "value": "owner@example.com"}
-            ],
+            "sensitive_values": [{"label": "email", "value": "owner@example.com"}],
         },
     }
     execution = KnowledgeLifecycleCoordinator().execute_operation_sync(
@@ -193,9 +191,7 @@ async def test_ka_022_owning_path():
         if decision["policy_id"] == "canonical_truthgate_entry"
     )
     assert admission["decision"] == "allow"
-    assert admission["ka_results"]["KA-022"]["output"][
-        "mitigation_required"
-    ] is False
+    assert admission["ka_results"]["KA-022"]["output"]["mitigation_required"] is False
 
     blocked_gateway = _Gateway()
     blocked = await _orchestrator(blocked_gateway).execute(
@@ -222,9 +218,10 @@ async def test_ka_022_owning_path():
         for decision in blocked.metadata["policy_decisions"]
         if decision["policy_id"] == "canonical_truthgate_entry"
     )
-    assert blocked_admission["ka_results"]["KA-022"]["output"][
-        "mitigation_required"
-    ] is True
+    assert (
+        blocked_admission["ka_results"]["KA-022"]["output"]["mitigation_required"]
+        is True
+    )
 
 
 @pytest.mark.asyncio
@@ -303,9 +300,7 @@ async def test_ka_024_owning_path(monkeypatch: pytest.MonkeyPatch):
         for layer in allowed.metadata["reasoning_state"]["layers"]
         if layer["layer_id"] == "L8"
     )
-    assert allowed_layer8["ka_results"]["KA-024"]["output"][
-        "is_approved"
-    ] is True
+    assert allowed_layer8["ka_results"]["KA-024"]["output"]["is_approved"] is True
 
     blocked = await _orchestrator(_Gateway()).execute(
         _request(metadata={"risk_score": 1.0})
@@ -318,12 +313,8 @@ async def test_ka_024_owning_path(monkeypatch: pytest.MonkeyPatch):
         for layer in blocked.metadata["reasoning_state"]["layers"]
         if layer["layer_id"] == "L8"
     )
-    assert blocked_layer8["ka_results"]["KA-024"]["output"][
-        "is_approved"
-    ] is False
-    assert blocked_layer8["outputs"]["trust_policy_decision"][
-        "decision"
-    ] == "block"
+    assert blocked_layer8["ka_results"]["KA-024"]["output"]["is_approved"] is False
+    assert blocked_layer8["outputs"]["trust_policy_decision"]["decision"] == "block"
 
 
 def _batch_26_inputs():
@@ -692,9 +683,10 @@ async def test_cp19h_entry_policy_ka_block_prevents_routing_and_provider():
     decision = result.metadata["policy_decisions"][1]
     assert decision["decision_version"] == "dle.governed-policy-decision.v1"
     assert decision["decision"] == "block"
-    assert decision["ka_results"]["KA-172"]["output"]["decisions"][0][
-        "decision"
-    ] == "block"
+    assert (
+        decision["ka_results"]["KA-172"]["output"]["decisions"][0]["decision"]
+        == "block"
+    )
 
 
 @pytest.mark.asyncio
@@ -725,16 +717,17 @@ async def test_cp19h_layer8_uses_shared_typed_policy_and_canonical_ka_plan(
         for layer in result.metadata["reasoning_state"]["layers"]
         if layer["layer_id"] == "L8"
     )
-    assert {"KA-010", "KA-024", "KA-027", "KA-1074"} <= set(
-        layer8["selected_ka_ids"]
-    )
+    assert {"KA-010", "KA-024", "KA-027", "KA-1074"} <= set(layer8["selected_ka_ids"])
     decision = layer8["outputs"]["trust_policy_decision"]
     assert decision["decision_version"] == "dle.governed-policy-decision.v1"
-    assert GovernedPolicyDecision(
-        policy_id=decision["policy_id"],
-        decision=decision["decision"],
-        stage=decision["stage"],
-    ).blocked is False
+    assert (
+        GovernedPolicyDecision(
+            policy_id=decision["policy_id"],
+            decision=decision["decision"],
+            stage=decision["stage"],
+        ).blocked
+        is False
+    )
 
 
 @pytest.mark.asyncio

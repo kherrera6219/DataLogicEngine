@@ -9,7 +9,9 @@ MESSAGE = {"role": "user", "content": "hi"}
 
 
 def test_both_requests_expose_the_same_fields_in_the_same_order():
-    assert list(GatewayChatRequest.model_fields) == list(DesktopGatewayChatRequest.model_fields)
+    assert list(GatewayChatRequest.model_fields) == list(
+        DesktopGatewayChatRequest.model_fields
+    )
     assert list(GatewayChatRequest.model_fields)[0] == "messages"
 
 

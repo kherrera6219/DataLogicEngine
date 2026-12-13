@@ -64,9 +64,7 @@ def test_persona_confidence_is_deterministic_for_same_inputs():
 def test_legacy_math_refinement_workflow_is_not_a_product_entrypoint():
     """Legacy 12-step demo class was removed; module remains non-product."""
     assert PRODUCTION_ENTRYPOINT is False
-    assert WORKFLOW_DISPOSITION.endswith(
-        ("reference", "demonstration_reference")
-    )
+    assert WORKFLOW_DISPOSITION.endswith(("reference", "demonstration_reference"))
     result = QuadPersonaMathematicalSystem().process_full("phase 5")
     assert result["legacy_12_step_removed"] is True
     assert result["refinement_steps"] == []
@@ -74,15 +72,23 @@ def test_legacy_math_refinement_workflow_is_not_a_product_entrypoint():
 
 
 def test_sufficiency_config_does_not_mutate_class_level_defaults():
-    custom = PersonaSufficiencyTool({
-        "thresholds": {"standard": {"complexity": 10}},
-        "pod_caps": {"knowledge_max": 1},
-    })
+    custom = PersonaSufficiencyTool(
+        {
+            "thresholds": {"standard": {"complexity": 10}},
+            "pod_caps": {"knowledge_max": 1},
+        }
+    )
     default = PersonaSufficiencyTool()
 
     assert custom.thresholds["standard"]["complexity"] == 10
     assert custom.pod_caps["knowledge_max"] == 1
-    assert default.thresholds["standard"]["complexity"] == PersonaSufficiencyTool.THRESHOLDS["standard"]["complexity"]
-    assert default.pod_caps["knowledge_max"] == PersonaSufficiencyTool.POD_CAPS["knowledge_max"]
+    assert (
+        default.thresholds["standard"]["complexity"]
+        == PersonaSufficiencyTool.THRESHOLDS["standard"]["complexity"]
+    )
+    assert (
+        default.pod_caps["knowledge_max"]
+        == PersonaSufficiencyTool.POD_CAPS["knowledge_max"]
+    )
     assert PersonaSufficiencyTool.THRESHOLDS["standard"]["complexity"] == 60
     assert PersonaSufficiencyTool.POD_CAPS["knowledge_max"] == 6

@@ -10,7 +10,9 @@ from typing import Any
 from backend.product_version import CONTRACT_VERSIONS
 
 
-MANIFEST_PATH = Path(__file__).resolve().parents[2] / "config" / "provider_manifest.v1.json"
+MANIFEST_PATH = (
+    Path(__file__).resolve().parents[2] / "config" / "provider_manifest.v1.json"
+)
 EXPECTED_SCHEMA_VERSION = CONTRACT_VERSIONS["provider_manifest"]
 
 
@@ -67,14 +69,22 @@ def _load_manifest() -> tuple[dict[str, Any], tuple[ProviderDefinition, ...]]:
         )
         names = {provider_id, *aliases}
         if names & claimed_names:
-            raise ValueError(f"Duplicate provider id or alias: {sorted(names & claimed_names)}")
+            raise ValueError(
+                f"Duplicate provider id or alias: {sorted(names & claimed_names)}"
+            )
         claimed_names.update(names)
 
         models = tuple(
             ProviderModel(
-                id=_required_text(model.get("id"), f"providers[{provider_id}].models[].id"),
-                label=_required_text(model.get("label"), f"providers[{provider_id}].models[].label"),
-                minimum_output_tokens=max(1, int(model.get("minimum_output_tokens") or 1)),
+                id=_required_text(
+                    model.get("id"), f"providers[{provider_id}].models[].id"
+                ),
+                label=_required_text(
+                    model.get("label"), f"providers[{provider_id}].models[].label"
+                ),
+                minimum_output_tokens=max(
+                    1, int(model.get("minimum_output_tokens") or 1)
+                ),
                 max_output_tokens=int(model["max_output_tokens"]),
                 max_input_tokens=int(model["max_input_tokens"]),
                 max_context_tokens=(
@@ -93,7 +103,8 @@ def _load_manifest() -> tuple[dict[str, Any], tuple[ProviderDefinition, ...]]:
         invalid_efforts = {
             model.reasoning_effort
             for model in models
-            if model.reasoning_effort not in {None, "none", "low", "medium", "high", "xhigh", "max"}
+            if model.reasoning_effort
+            not in {None, "none", "low", "medium", "high", "xhigh", "max"}
         }
         if invalid_efforts:
             raise ValueError(
@@ -116,19 +127,25 @@ def _load_manifest() -> tuple[dict[str, Any], tuple[ProviderDefinition, ...]]:
             entry.get("default_model"), f"providers[{provider_id}].default_model"
         )
         if default_model not in {model.id for model in models}:
-            raise ValueError(f"Default model {default_model!r} is not declared for {provider_id}")
+            raise ValueError(
+                f"Default model {default_model!r} is not declared for {provider_id}"
+            )
 
         capabilities = entry.get("capabilities") or {}
         pricing = entry.get("pricing") or {}
         providers.append(
             ProviderDefinition(
                 id=provider_id,
-                label=_required_text(entry.get("label"), f"providers[{provider_id}].label"),
+                label=_required_text(
+                    entry.get("label"), f"providers[{provider_id}].label"
+                ),
                 aliases=aliases,
                 default_model=default_model,
                 models=models,
                 api_key_environment=tuple(
-                    _required_text(name, f"providers[{provider_id}].api_key_environment[]")
+                    _required_text(
+                        name, f"providers[{provider_id}].api_key_environment[]"
+                    )
                     for name in entry.get("api_key_environment") or []
                 ),
                 base_url_environment=(

@@ -73,7 +73,9 @@ def _resolve_from_keyring(secret_name: str) -> Optional[str]:
     try:
         value = keyring.get_password(service_name, key_name)
     except Exception as exc:  # noqa: BLE001
-        logger.warning("OS keyring lookup failed for secret=%s", secret_name, exc_info=exc)
+        logger.warning(
+            "OS keyring lookup failed for secret=%s", secret_name, exc_info=exc
+        )
         return None
     if value is None:
         return None
@@ -90,7 +92,9 @@ def resolve_secret_with_source(
     """
     Resolve a secret and return `(value, source)`.
     """
-    env_file_path = os.environ.get(f"{secret_name}_FILE") or os.environ.get(f"{secret_name}_VAULT_FILE")
+    env_file_path = os.environ.get(f"{secret_name}_FILE") or os.environ.get(
+        f"{secret_name}_VAULT_FILE"
+    )
     if env_file_path:
         secret = _read_secret_file(env_file_path.strip())
         if secret:
@@ -100,7 +104,9 @@ def resolve_secret_with_source(
     if json_secret:
         return json_secret, "json_store"
 
-    dpapi_blob = os.environ.get(f"{secret_name}_DPAPI_B64") or os.environ.get(f"{secret_name}_VAULT_DPAPI_B64")
+    dpapi_blob = os.environ.get(f"{secret_name}_DPAPI_B64") or os.environ.get(
+        f"{secret_name}_VAULT_DPAPI_B64"
+    )
     if dpapi_blob and dpapi_available():
         decrypted = decrypt_data(dpapi_blob.strip())
         if decrypted:
@@ -113,10 +119,9 @@ def resolve_secret_with_source(
     if allow_plaintext_env:
         plain = os.environ.get(secret_name)
         if plain is not None and str(plain).strip():
-            desktop_handoff = (
-                os.environ.get("IS_DESKTOP_APP", "false").lower() == "true"
-                and _env_truthy("DLE_DESKTOP_SECRET_HANDOFF", False)
-            )
+            desktop_handoff = os.environ.get(
+                "IS_DESKTOP_APP", "false"
+            ).lower() == "true" and _env_truthy("DLE_DESKTOP_SECRET_HANDOFF", False)
             return str(plain).strip(), "desktop_handoff" if desktop_handoff else "env"
 
     if default is not None and str(default).strip():
@@ -154,7 +159,9 @@ def resolve_runtime_secret(
     """
     Resolve a runtime secret with optional production enforcement.
     """
-    value, source = resolve_secret_with_source(secret_name, default=default, allow_plaintext_env=True)
+    value, source = resolve_secret_with_source(
+        secret_name, default=default, allow_plaintext_env=True
+    )
     if production_mode:
         enforce_production_secret_source(secret_name, source)
     if required and not value:

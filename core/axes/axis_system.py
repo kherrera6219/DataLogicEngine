@@ -50,10 +50,11 @@ from core.axes.axis16_ethics_trust import EthicsTrustAxis
 from core.axes.axis17_frost_mode import FrostModeAxis
 
 from core.coordinate_system import (
-    UnifiedCoordinateSystem, 
-    UnifiedCoordinate, 
-    create_coordinate_system
+    UnifiedCoordinateSystem,
+    UnifiedCoordinate,
+    create_coordinate_system,
 )
+
 
 class AxisSystem:
     """
@@ -79,28 +80,73 @@ class AxisSystem:
 
         # Define the 17 axes
         self.axes = {
-            1: {"name": "Pillar Level System", "description": "Top-level knowledge domain selector (PL0001–PL0107)"},
-            2: {"name": "Sector of Industry", "description": "Industry context using NAICS / SIC / ISIC / NACE / UNSPSC"},
-            3: {"name": "Honeycomb System", "description": "Cross-domain semantic bridges (non-hierarchical)"},
-            4: {"name": "Branch System", "description": "Hierarchical sub-domains within pillars/sectors"},
-            5: {"name": "Node System", "description": "Interdisciplinary convergence nodes"},
-            6: {"name": "Octopus Node", "description": "Meta-regulatory aggregation across jurisdictions"},
-            7: {"name": "Spiderweb Node", "description": "Compliance constraint mesh and conflict resolution"},
+            1: {
+                "name": "Pillar Level System",
+                "description": "Top-level knowledge domain selector (PL0001–PL0107)",
+            },
+            2: {
+                "name": "Sector of Industry",
+                "description": "Industry context using NAICS / SIC / ISIC / NACE / UNSPSC",
+            },
+            3: {
+                "name": "Honeycomb System",
+                "description": "Cross-domain semantic bridges (non-hierarchical)",
+            },
+            4: {
+                "name": "Branch System",
+                "description": "Hierarchical sub-domains within pillars/sectors",
+            },
+            5: {
+                "name": "Node System",
+                "description": "Interdisciplinary convergence nodes",
+            },
+            6: {
+                "name": "Octopus Node",
+                "description": "Meta-regulatory aggregation across jurisdictions",
+            },
+            7: {
+                "name": "Spiderweb Node",
+                "description": "Compliance constraint mesh and conflict resolution",
+            },
             8: {"name": "Knowledge Expert", "description": "Scholar / domain expert"},
             9: {"name": "Sector Expert", "description": "Industry practitioner"},
-            10: {"name": "Regulatory Expert", "description": "External laws / standards"},
-            11: {"name": "Compliance Expert", "description": "Internal policy & controls"},
-            12: {"name": "Location", "description": "Jurisdiction, geography, authority"},
-            13: {"name": "Temporal", "description": "Time, validity window, regulatory versioning"},
-            14: {"name": "Acquisition Lifecycle", "description": "AL1-AL7 acquisition stage routing"},
-            15: {"name": "Risk & Threat Context", "description": "Six-dimensional risk decomposition"},
-            16: {"name": "Ethics, Trust & Criticality", "description": "Sensitivity and ethics framework routing"},
-            17: {"name": "FROST-Mode Selector", "description": "Tier to FROST depth and TruthCore mode bridge"}
+            10: {
+                "name": "Regulatory Expert",
+                "description": "External laws / standards",
+            },
+            11: {
+                "name": "Compliance Expert",
+                "description": "Internal policy & controls",
+            },
+            12: {
+                "name": "Location",
+                "description": "Jurisdiction, geography, authority",
+            },
+            13: {
+                "name": "Temporal",
+                "description": "Time, validity window, regulatory versioning",
+            },
+            14: {
+                "name": "Acquisition Lifecycle",
+                "description": "AL1-AL7 acquisition stage routing",
+            },
+            15: {
+                "name": "Risk & Threat Context",
+                "description": "Six-dimensional risk decomposition",
+            },
+            16: {
+                "name": "Ethics, Trust & Criticality",
+                "description": "Sensitivity and ethics framework routing",
+            },
+            17: {
+                "name": "FROST-Mode Selector",
+                "description": "Tier to FROST depth and TruthCore mode bridge",
+            },
         }
 
         # Initialize axes
         self._init_axes()
-        
+
         # Initialize the Unified Coordinate System
         self.coordinate_system = create_coordinate_system(db_manager, graph_manager)
 
@@ -136,9 +182,11 @@ class AxisSystem:
             self.register_axis_manager(6, self.octopus_manager)
 
             # Axis 7: Spiderweb (Compliance Constraints)
-            self.spiderweb_manager = SpiderwebManager(self.db_manager, self.graph_manager)
+            self.spiderweb_manager = SpiderwebManager(
+                self.db_manager, self.graph_manager
+            )
             self.register_axis_manager(7, self.spiderweb_manager)
-            
+
             # Group II: Personas (Axes 8-11)
             # These are typically instantiated per query, but managers might exist
             # Assuming these classes exist and can be instantiated similarly
@@ -149,7 +197,7 @@ class AxisSystem:
                 self.register_axis_manager(8, self.knowledge_expert)
             except Exception:
                 pass
-            
+
             try:
                 self.sector_expert = SectorExpert()
                 self.register_axis_manager(9, self.sector_expert)
@@ -168,7 +216,6 @@ class AxisSystem:
             except Exception:
                 pass
 
-
             # Axis 12: Location
             self.location_axis = LocationAxis()
             self.register_axis_manager(12, self.location_axis)
@@ -180,17 +227,19 @@ class AxisSystem:
             # Group IV: Governance (Axes 14-17)
             self.acquisition_lifecycle_axis = AcquisitionLifecycleAxis()
             self.register_axis_manager(14, self.acquisition_lifecycle_axis)
-            
+
             self.risk_threat_axis = RiskThreatAxis()
             self.register_axis_manager(15, self.risk_threat_axis)
-            
+
             self.ethics_trust_axis = EthicsTrustAxis()
             self.register_axis_manager(16, self.ethics_trust_axis)
-            
+
             self.frost_mode_axis = FrostModeAxis()
             self.register_axis_manager(17, self.frost_mode_axis)
-            
-            self.logging.info(f"[{datetime.now()}] Axis System initialized successfully")
+
+            self.logging.info(
+                f"[{datetime.now()}] Axis System initialized successfully"
+            )
 
         except Exception as e:
             self.logging.error(f"[{datetime.now()}] Error initializing axes: {str(e)}")
@@ -205,12 +254,20 @@ class AxisSystem:
         """
         if 1 <= axis_number <= self.TOTAL_AXES:
             self.axis_managers[axis_number] = manager
-            axis_name = self.axes.get(axis_number, {}).get('name', f'Axis {axis_number}')
-            self.logging.info(f"[{datetime.now()}] Registered axis manager for Axis {axis_number}: {axis_name}")
+            axis_name = self.axes.get(axis_number, {}).get(
+                "name", f"Axis {axis_number}"
+            )
+            self.logging.info(
+                f"[{datetime.now()}] Registered axis manager for Axis {axis_number}: {axis_name}"
+            )
         else:
-            self.logging.error(f"[{datetime.now()}] Invalid axis number: {axis_number}. Must be 1-{self.TOTAL_AXES}")
+            self.logging.error(
+                f"[{datetime.now()}] Invalid axis number: {axis_number}. Must be 1-{self.TOTAL_AXES}"
+            )
 
-    def resolve_multi_axis_context(self, query_context: Dict[str, Any]) -> Dict[str, Any]:
+    def resolve_multi_axis_context(
+        self, query_context: Dict[str, Any]
+    ) -> Dict[str, Any]:
         """
         Resolve a multi-dimensional context across multiple axes.
 
@@ -223,16 +280,20 @@ class AxisSystem:
         self.logging.info(f"[{datetime.now()}] Resolving multi-axis context")
 
         resolved_context: dict[str, Any] = {
-            'axes': {},
-            'confidence': {},
-            'cross_axis_relationships': [],
-            'timestamp': datetime.now().isoformat()
+            "axes": {},
+            "confidence": {},
+            "cross_axis_relationships": [],
+            "timestamp": datetime.now().isoformat(),
         }
 
         try:
             # Process each axis in the query context
             for raw_axis_num, axis_data in query_context.items():
-                axis_num = int(raw_axis_num) if isinstance(raw_axis_num, str) and raw_axis_num.isdigit() else raw_axis_num
+                axis_num = (
+                    int(raw_axis_num)
+                    if isinstance(raw_axis_num, str) and raw_axis_num.isdigit()
+                    else raw_axis_num
+                )
 
                 if isinstance(axis_num, int) and 1 <= axis_num <= self.TOTAL_AXES:
                     # If we have a manager for this axis, use it to resolve
@@ -241,106 +302,118 @@ class AxisSystem:
 
                         # Call appropriate resolution method based on axis
                         # Note: Different managers might have different signatures
-                        if hasattr(axis_manager, 'resolve_context'):
+                        if hasattr(axis_manager, "resolve_context"):
                             axis_result = axis_manager.resolve_context(axis_data)
-                            resolved_context['axes'][axis_num] = axis_result
+                            resolved_context["axes"][axis_num] = axis_result
 
                             # Track confidence of this resolution
-                            if isinstance(axis_result, dict) and 'confidence' in axis_result:
-                                resolved_context['confidence'][axis_num] = axis_result['confidence']
-                        elif hasattr(axis_manager, 'navigate'): # KnowledgeAxis signature
+                            if (
+                                isinstance(axis_result, dict)
+                                and "confidence" in axis_result
+                            ):
+                                resolved_context["confidence"][axis_num] = axis_result[
+                                    "confidence"
+                                ]
+                        elif hasattr(
+                            axis_manager, "navigate"
+                        ):  # KnowledgeAxis signature
                             axis_result = axis_manager.navigate(**axis_data)
-                            resolved_context['axes'][axis_num] = axis_result
+                            resolved_context["axes"][axis_num] = axis_result
                         else:
                             # Basic resolution if no specific method
-                            resolved_context['axes'][axis_num] = {
-                                'data': axis_data,
-                                'status': 'basic_resolution',
-                                'confidence': 0.7
+                            resolved_context["axes"][axis_num] = {
+                                "data": axis_data,
+                                "status": "basic_resolution",
+                                "confidence": 0.7,
                             }
-                            resolved_context['confidence'][axis_num] = 0.7
+                            resolved_context["confidence"][axis_num] = 0.7
                     else:
                         # No manager, just store the data
-                        resolved_context['axes'][axis_num] = {
-                            'data': axis_data,
-                            'status': 'unmanaged',
-                            'confidence': 0.5
+                        resolved_context["axes"][axis_num] = {
+                            "data": axis_data,
+                            "status": "unmanaged",
+                            "confidence": 0.5,
                         }
-                        resolved_context['confidence'][axis_num] = 0.5
+                        resolved_context["confidence"][axis_num] = 0.5
 
             # Calculate overall context confidence (weighted average)
-            if resolved_context['confidence']:
-                resolved_context['overall_confidence'] = sum(resolved_context['confidence'].values()) / len(resolved_context['confidence'])
+            if resolved_context["confidence"]:
+                resolved_context["overall_confidence"] = sum(
+                    resolved_context["confidence"].values()
+                ) / len(resolved_context["confidence"])
             else:
-                resolved_context['overall_confidence'] = 0.0
+                resolved_context["overall_confidence"] = 0.0
 
-            resolved_context['status'] = 'success'
+            resolved_context["status"] = "success"
 
         except Exception as e:
-            self.logging.error(f"[{datetime.now()}] Error resolving multi-axis context: {str(e)}")
-            resolved_context['status'] = 'error'
-            resolved_context['error'] = str(e)
-            resolved_context['overall_confidence'] = 0.0
+            self.logging.error(
+                f"[{datetime.now()}] Error resolving multi-axis context: {str(e)}"
+            )
+            resolved_context["status"] = "error"
+            resolved_context["error"] = str(e)
+            resolved_context["overall_confidence"] = 0.0
 
         return resolved_context
 
     def create_coordinate(self, **axis_values) -> UnifiedCoordinate:
         """
         Create a unified coordinate with specified axis values.
-        
+
         Args:
             **axis_values: Keyword arguments for axis values
-            
+
         Returns:
             UnifiedCoordinate object
         """
         return self.coordinate_system.create_coordinate(**axis_values)
-    
+
     def parse_coordinate(self, coord_string: str) -> UnifiedCoordinate:
         """
         Parse a coordinate string into a UnifiedCoordinate object.
-        
+
         Args:
             coord_string: The coordinate string to parse
-            
+
         Returns:
             UnifiedCoordinate object
         """
         return self.coordinate_system.parse(coord_string)
-    
+
     def resolve_coordinate(self, coord: UnifiedCoordinate) -> Dict[str, Any]:
         """
         Resolve a coordinate to its full knowledge context.
-        
+
         Args:
             coord: The coordinate to resolve
-            
+
         Returns:
             Dictionary with resolved context for all axes
         """
         return self.coordinate_system.resolve(coord)
-    
-    def traverse_from_coordinate(self, coord: UnifiedCoordinate, 
-                                 query_context: Optional[Dict[str, Any]] = None) -> List[UnifiedCoordinate]:
+
+    def traverse_from_coordinate(
+        self, coord: UnifiedCoordinate, query_context: Optional[Dict[str, Any]] = None
+    ) -> List[UnifiedCoordinate]:
         """
         Traverse the knowledge graph from a coordinate using crosswalk systems.
-        
-        Uses Honeycomb (Axis 3), Octopus (Axis 6), and Spiderweb (Axis 7) 
+
+        Uses Honeycomb (Axis 3), Octopus (Axis 6), and Spiderweb (Axis 7)
         traversal patterns.
-        
+
         Args:
             coord: Starting coordinate
             query_context: Optional context to guide traversal
-            
+
         Returns:
             List of discovered coordinates
         """
         return self.coordinate_system.traverse(coord, query_context)
-    
+
     def get_coordinate_system(self) -> UnifiedCoordinateSystem:
         """
         Get the underlying UnifiedCoordinateSystem instance.
-        
+
         Returns:
             The UnifiedCoordinateSystem instance
         """

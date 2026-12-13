@@ -39,24 +39,26 @@ class KnowledgePoint:
 
     def to_vector(self) -> np.ndarray:
         """Convert to numpy array (16 dimensions)."""
-        return np.array([
-            self.pillar,
-            self.sector,
-            self.honeycomb,
-            self.branch,
-            self.node,
-            self.octopus,
-            self.spiderweb,
-            self.location,
-            self.temporal,
-            self.provenance,
-            self.object_type,
-            self.validation_state,
-            self.security,
-            self.confidence,
-            self.methodology,
-            self.knowledge_level,
-        ])
+        return np.array(
+            [
+                self.pillar,
+                self.sector,
+                self.honeycomb,
+                self.branch,
+                self.node,
+                self.octopus,
+                self.spiderweb,
+                self.location,
+                self.temporal,
+                self.provenance,
+                self.object_type,
+                self.validation_state,
+                self.security,
+                self.confidence,
+                self.methodology,
+                self.knowledge_level,
+            ]
+        )
 
     @classmethod
     def from_vector(cls, vec: np.ndarray) -> "KnowledgePoint":
@@ -185,7 +187,9 @@ class StructuredMemoryGraph:
 
         return np.dot(query_vec, memory.embedding) / (norm_q * norm_m)
 
-    def _temporal_importance(self, memory: MemoryVertex, t: Optional[float] = None) -> float:
+    def _temporal_importance(
+        self, memory: MemoryVertex, t: Optional[float] = None
+    ) -> float:
         """T(m, t): Temporal importance function with decay."""
         age_days: float
         if t is None:
@@ -206,7 +210,9 @@ class StructuredMemoryGraph:
             existing_memory.content = new_info.get("content", existing_memory.content)
             if "embedding" in new_info:
                 if existing_memory.embedding is not None:
-                    existing_memory.embedding = 0.5 * existing_memory.embedding + 0.5 * new_info["embedding"]
+                    existing_memory.embedding = (
+                        0.5 * existing_memory.embedding + 0.5 * new_info["embedding"]
+                    )
                 else:
                     existing_memory.embedding = new_info["embedding"]
             existing_memory.importance = min(2.0, existing_memory.importance + 0.1)

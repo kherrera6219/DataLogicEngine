@@ -10,13 +10,19 @@ from typing import Any
 class ConvergencePolicy:
     """Use KA-023 domain lambdas to decide whether DMRF should refine."""
 
-    def __init__(self, domain: str = "general", *, config_path: str | Path | None = None):
+    def __init__(
+        self, domain: str = "general", *, config_path: str | Path | None = None
+    ):
         self.domain = domain or "general"
-        self.config_path = Path(config_path) if config_path else (
-            Path(__file__).resolve().parents[1]
-            / "knowledge_algorithms"
-            / "config"
-            / "ka_23_config.json"
+        self.config_path = (
+            Path(config_path)
+            if config_path
+            else (
+                Path(__file__).resolve().parents[1]
+                / "knowledge_algorithms"
+                / "config"
+                / "ka_23_config.json"
+            )
         )
         self.domain_lambdas = self._load_lambdas()
 
@@ -29,7 +35,9 @@ class ConvergencePolicy:
         max_iterations: int = 3,
         evidence_age_days: float = 0.0,
     ) -> dict[str, Any]:
-        decay_lambda = self.domain_lambdas.get(self.domain, self.domain_lambdas.get("general", 0.001))
+        decay_lambda = self.domain_lambdas.get(
+            self.domain, self.domain_lambdas.get("general", 0.001)
+        )
         stale_penalty = min(0.20, max(evidence_age_days, 0.0) * decay_lambda)
         adjusted_confidence = max(0.0, confidence - stale_penalty)
         refine = adjusted_confidence < target_confidence and iteration < max_iterations
@@ -52,4 +60,3 @@ class ConvergencePolicy:
             return {str(key): float(value) for key, value in lambdas.items()}
         except Exception:
             return {"healthcare": 0.05, "finance": 0.02, "general": 0.001}
-

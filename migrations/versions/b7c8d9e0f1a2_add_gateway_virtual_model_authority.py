@@ -35,8 +35,12 @@ def upgrade():
         sa.Column("description", sa.String(length=500), nullable=False),
         sa.Column("policy", sa.JSON(), nullable=False),
         sa.Column("is_active", sa.Boolean(), nullable=False, server_default=sa.true()),
-        sa.Column("created_at", sa.DateTime(), nullable=False, server_default=sa.func.now()),
-        sa.Column("updated_at", sa.DateTime(), nullable=False, server_default=sa.func.now()),
+        sa.Column(
+            "created_at", sa.DateTime(), nullable=False, server_default=sa.func.now()
+        ),
+        sa.Column(
+            "updated_at", sa.DateTime(), nullable=False, server_default=sa.func.now()
+        ),
         sa.PrimaryKeyConstraint("id"),
     )
     op.create_index(
@@ -45,43 +49,48 @@ def upgrade():
         ["is_active"],
         unique=False,
     )
-    op.bulk_insert(table, [
-        {
-            "id": "dle-standard",
-            "label": "DataLogicEngine Standard",
-            "mode": "standard",
-            "max_provider_calls": 1,
-            "provider_backed": True,
-            "description": "One governed answer-model call with standard validation.",
-            "policy": _POLICY,
-        },
-        {
-            "id": "dle-enhanced",
-            "label": "DataLogicEngine Enhanced",
-            "mode": "enhanced",
-            "max_provider_calls": 2,
-            "provider_backed": True,
-            "description": "One answer call plus at most one governed refinement call.",
-            "policy": _POLICY,
-        },
-        {
-            "id": "dle-local-review",
-            "label": "DataLogicEngine Local Review",
-            "mode": "local_review",
-            "max_provider_calls": 0,
-            "provider_backed": False,
-            "description": "Deterministic local evidence review without a provider answer.",
-            "policy": {
-                "provider_selection": "none",
-                "model_selection": "none",
-                "retrieval": "bounded",
-                "validation": "required",
-                "tools": "disabled",
+    op.bulk_insert(
+        table,
+        [
+            {
+                "id": "dle-standard",
+                "label": "DataLogicEngine Standard",
+                "mode": "standard",
+                "max_provider_calls": 1,
+                "provider_backed": True,
+                "description": "One governed answer-model call with standard validation.",
+                "policy": _POLICY,
             },
-        },
-    ])
+            {
+                "id": "dle-enhanced",
+                "label": "DataLogicEngine Enhanced",
+                "mode": "enhanced",
+                "max_provider_calls": 2,
+                "provider_backed": True,
+                "description": "One answer call plus at most one governed refinement call.",
+                "policy": _POLICY,
+            },
+            {
+                "id": "dle-local-review",
+                "label": "DataLogicEngine Local Review",
+                "mode": "local_review",
+                "max_provider_calls": 0,
+                "provider_backed": False,
+                "description": "Deterministic local evidence review without a provider answer.",
+                "policy": {
+                    "provider_selection": "none",
+                    "model_selection": "none",
+                    "retrieval": "bounded",
+                    "validation": "required",
+                    "tools": "disabled",
+                },
+            },
+        ],
+    )
 
 
 def downgrade():
-    op.drop_index("ix_gateway_virtual_models_active", table_name="gateway_virtual_models")
+    op.drop_index(
+        "ix_gateway_virtual_models_active", table_name="gateway_virtual_models"
+    )
     op.drop_table("gateway_virtual_models")

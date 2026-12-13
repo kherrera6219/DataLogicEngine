@@ -41,7 +41,9 @@ class BoundedSimulationProviderAdapter:
         self.simulation_id = str(simulation_id)
         self.max_provider_calls = int(max_provider_calls)
         self.max_total_tokens = int(max_total_tokens)
-        self.max_cost_usd = None if max_cost_usd is None else max(0.0, float(max_cost_usd))
+        self.max_cost_usd = (
+            None if max_cost_usd is None else max(0.0, float(max_cost_usd))
+        )
         self.deadline_monotonic = deadline_monotonic
         self._is_cancel_requested = is_cancel_requested or (lambda: False)
         self._is_pause_requested = is_pause_requested or (lambda: False)
@@ -61,14 +63,25 @@ class BoundedSimulationProviderAdapter:
             raise RuntimeError("SIMULATION_CANCELLED")
         if self._is_pause_requested():
             raise RuntimeError("SIMULATION_PAUSED")
-        if self.deadline_monotonic is not None and time.monotonic() >= self.deadline_monotonic:
+        if (
+            self.deadline_monotonic is not None
+            and time.monotonic() >= self.deadline_monotonic
+        ):
             raise RuntimeError("SIMULATION_DEADLINE_EXCEEDED")
         if self.provider_calls_used >= self.max_provider_calls:
             raise RuntimeError("SIMULATION_PROVIDER_CALL_BUDGET_EXHAUSTED")
-        estimated_total = self.tokens_in + self.tokens_out + self._estimate_tokens(prompt) + max_tokens
+        estimated_total = (
+            self.tokens_in
+            + self.tokens_out
+            + self._estimate_tokens(prompt)
+            + max_tokens
+        )
         if estimated_total > self.max_total_tokens:
             raise RuntimeError("SIMULATION_TOKEN_BUDGET_EXHAUSTED")
-        if self.max_cost_usd is not None and self.estimated_cost_usd >= self.max_cost_usd:
+        if (
+            self.max_cost_usd is not None
+            and self.estimated_cost_usd >= self.max_cost_usd
+        ):
             raise RuntimeError("SIMULATION_COST_BUDGET_EXHAUSTED")
 
     async def generate_simulation_turn(
@@ -118,8 +131,12 @@ class BoundedSimulationProviderAdapter:
 
         if isinstance(result, dict):
             content = str(result.get("content") or "")
-            tokens_in = max(0, int(result.get("tokens_in") or self._estimate_tokens(prompt)))
-            tokens_out = max(0, int(result.get("tokens_out") or self._estimate_tokens(content)))
+            tokens_in = max(
+                0, int(result.get("tokens_in") or self._estimate_tokens(prompt))
+            )
+            tokens_out = max(
+                0, int(result.get("tokens_out") or self._estimate_tokens(content))
+            )
             estimated_cost = result.get("estimated_cost_usd")
             provider_type = str(result.get("provider") or provider_type)
             model = str(result.get("model") or model)
@@ -135,7 +152,10 @@ class BoundedSimulationProviderAdapter:
 
         self.tokens_in += tokens_in
         self.tokens_out += tokens_out
-        if self.max_cost_usd is not None and self.estimated_cost_usd > self.max_cost_usd:
+        if (
+            self.max_cost_usd is not None
+            and self.estimated_cost_usd > self.max_cost_usd
+        ):
             self._raise_post_call_failure(
                 "SIMULATION_COST_BUDGET_EXHAUSTED",
                 call_index=call_index,
@@ -177,7 +197,9 @@ class BoundedSimulationProviderAdapter:
                 "model": model,
                 "tokens_in": tokens_in,
                 "tokens_out": tokens_out,
-                "estimated_cost_usd": estimated_cost if isinstance(result, dict) else None,
+                "estimated_cost_usd": estimated_cost
+                if isinstance(result, dict)
+                else None,
                 "pricing_status": self.pricing_status,
                 "latency_ms": int((time.monotonic() - started_at) * 1000),
             }

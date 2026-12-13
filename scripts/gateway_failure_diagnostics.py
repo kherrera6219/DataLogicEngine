@@ -117,7 +117,10 @@ def pytest_runtest_makereport(item, call):
             )
             return
         report.sections.append(
-            ("Governed failure diagnostic", json.dumps(_governed_result_diagnostic(result)))
+            (
+                "Governed failure diagnostic",
+                json.dumps(_governed_result_diagnostic(result)),
+            )
         )
         return
 

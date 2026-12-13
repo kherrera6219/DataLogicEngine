@@ -36,13 +36,17 @@ def test_runtime_storage_credentials_are_dpapi_protected(tmp_path, monkeypatch):
 
     settings_path = tmp_path / "settings.json"
     monkeypatch.setenv("DATALOGIC_STORAGE_SETTINGS_PATH", str(settings_path))
-    monkeypatch.setattr(runtime_settings, "encrypt_data", lambda value: f"cipher::{value[::-1]}")
+    monkeypatch.setattr(
+        runtime_settings, "encrypt_data", lambda value: f"cipher::{value[::-1]}"
+    )
     monkeypatch.setattr(
         runtime_settings,
         "decrypt_data",
         lambda value: value.removeprefix("cipher::")[::-1],
     )
-    monkeypatch.setattr(runtime_settings, "ensure_restricted_user_acl", lambda *_args, **_kwargs: True)
+    monkeypatch.setattr(
+        runtime_settings, "ensure_restricted_user_acl", lambda *_args, **_kwargs: True
+    )
 
     runtime_settings.save_storage_settings(
         {
@@ -70,7 +74,9 @@ def test_backup_excludes_secret_and_settings_files(tmp_path, monkeypatch):
     settings_path = runtime_root / "settings.json"
     settings_path.parent.mkdir(parents=True)
     settings_path.write_text("backup-secret-sentinel", encoding="utf-8")
-    (runtime_root / ".env").write_text("API_KEY=backup-secret-sentinel", encoding="utf-8")
+    (runtime_root / ".env").write_text(
+        "API_KEY=backup-secret-sentinel", encoding="utf-8"
+    )
     instance_dir = runtime_root / "instance"
     instance_dir.mkdir()
     (instance_dir / "desktop_install_secret.dpapi").write_text(
@@ -97,15 +103,22 @@ def test_backup_excludes_secret_and_settings_files(tmp_path, monkeypatch):
 
     with zipfile.ZipFile(result["artifact_path"]) as archive:
         names = set(archive.namelist())
-        payloads = b"\n".join(archive.read(name) for name in names if not name.endswith("/"))
+        payloads = b"\n".join(
+            archive.read(name) for name in names if not name.endswith("/")
+        )
 
     assert "memory/safe-data.json" in names
-    assert not any(".env" in name or "settings.json" == name or "secret" in name for name in names)
+    assert not any(
+        ".env" in name or "settings.json" == name or "secret" in name for name in names
+    )
     assert b"backup-secret-sentinel" not in payloads
 
 
 def test_structured_logging_redacts_credentials():
-    from backend.logging_config import _redact_text_for_logging, _redact_value_for_logging
+    from backend.logging_config import (
+        _redact_text_for_logging,
+        _redact_value_for_logging,
+    )
 
     sentinel = "sk-abcdefghijklmnopqrstuvwxyz012345"
     assert sentinel not in _redact_text_for_logging(f"api_key={sentinel}")

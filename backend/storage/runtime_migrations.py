@@ -38,6 +38,7 @@ POSTGRESQL_TARGET_REVISION = CONTRACT_VERSIONS["data_plane_schema"]
 POSTGRESQL_PROVIDER_DEFAULT_SOURCE_REVISION = "0a1b2c3d4e5f"
 POSTGRESQL_PREVIOUS_TARGET_REVISION = "b2c3d4e5f6a7"
 POSTGRESQL_RELEASED_TARGET_REVISION = "c3d4e5f6a7b8"
+POSTGRESQL_TIME_CONTEXT_REVISION = "d4e5f6a7b8c9"
 SUPPORTED_RUNTIME_MIGRATION_PATHS = {
     (
         "postgresql",
@@ -52,6 +53,11 @@ SUPPORTED_RUNTIME_MIGRATION_PATHS = {
     (
         "postgresql",
         POSTGRESQL_RELEASED_TARGET_REVISION,
+        POSTGRESQL_TARGET_REVISION,
+    ),
+    (
+        "postgresql",
+        POSTGRESQL_TIME_CONTEXT_REVISION,
         POSTGRESQL_TARGET_REVISION,
     ),
 }
@@ -261,7 +267,9 @@ def run_managed_data_plane_migrations(app, runtime) -> dict[str, object]:
             write_adoption_receipt(
                 runtime.runtime_root / ADOPTION_RECEIPT_RELATIVE_PATH,
                 {
-                    "target_version": str(app.config.get("APP_VERSION", PRODUCT_VERSION)),
+                    "target_version": str(
+                        app.config.get("APP_VERSION", PRODUCT_VERSION)
+                    ),
                     "source_sha256": plan["source_sha256"],
                     "backup_sha256": backup["sha256"],
                     "tables": imported_tables,

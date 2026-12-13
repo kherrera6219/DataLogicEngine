@@ -7,7 +7,9 @@ from backend.auth import api_decorators
 
 def test_check_api_auth_rejects_query_string_api_key(app, monkeypatch):
     """Legacy query-param API key auth must stay disabled."""
-    with app.test_request_context("/api/v1/knowledge/nodes?api_key=ukg_deadbeef", method="GET"):
+    with app.test_request_context(
+        "/api/v1/knowledge/nodes?api_key=ukg_deadbeef", method="GET"
+    ):
         monkeypatch.setattr(
             api_decorators,
             "current_user",

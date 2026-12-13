@@ -11,9 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def test_retired_fail_open_supervisor_is_not_shipped():
     assert not (ROOT / "backend/security/defense_supervisor.py").exists()
-    assert not (
-        ROOT / "backend/security/prompts/defense_supervisor.txt"
-    ).exists()
+    assert not (ROOT / "backend/security/prompts/defense_supervisor.txt").exists()
     payload_verifier = (ROOT / "scripts/verify_release_payload.py").read_text(
         encoding="utf-8"
     )

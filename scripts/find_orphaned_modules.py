@@ -27,6 +27,7 @@ shapes are annotated, not auto-excluded, so the reader can judge:
 
 Usage:  python scripts/find_orphaned_modules.py [root]   (default root: backend)
 """
+
 import ast
 import os
 import re
@@ -36,15 +37,28 @@ SCAN_ROOT = sys.argv[1] if len(sys.argv) > 1 else "backend"
 
 # Directories never searched for references or scanned for modules.
 EXCLUDE_DIRS = {
-    "__pycache__", ".git", ".venv", ".venv311", "node_modules", "dist",
-    "dist-smoke", "htmlcov", "build", ".claude", ".pytest_cache", "coverage",
+    "__pycache__",
+    ".git",
+    ".venv",
+    ".venv311",
+    "node_modules",
+    "dist",
+    "dist-smoke",
+    "htmlcov",
+    "build",
+    ".claude",
+    ".pytest_cache",
+    "coverage",
 }
 
 # This scanner's own output report and source must never enter the corpora —
 # the report lists candidate paths (which would self-poison the next run as
 # "references"), and the source docstring names example modules.
-SELF_EXCLUDE = {"orphaned_modules.txt", "scripts/find_orphaned_modules.py",
-                "core_backend_inversions.txt"}
+SELF_EXCLUDE = {
+    "orphaned_modules.txt",
+    "scripts/find_orphaned_modules.py",
+    "core_backend_inversions.txt",
+}
 
 
 def _iter_py_files(root):
@@ -56,15 +70,19 @@ def _iter_py_files(root):
 
 
 def _is_test_path(path):
-    return "/tests/" in path or path.startswith("tests/") or "/test_" in path \
+    return (
+        "/tests/" in path
+        or path.startswith("tests/")
+        or "/test_" in path
         or os.path.basename(path).startswith("test_")
+    )
 
 
 # --- Build the production + test reference corpora once -----------------------
-prod_corpus = {}   # path -> text (production .py only)
-test_corpus = {}   # path -> text (test .py only)
+prod_corpus = {}  # path -> text (production .py only)
+test_corpus = {}  # path -> text (test .py only)
 # Registry/spec/doc references use dotted/slashed paths, not Python imports.
-aux_corpus = {}    # path -> text (.yaml/.yml/.json/.spec/.txt/.md/.cfg/.toml)
+aux_corpus = {}  # path -> text (.yaml/.yml/.json/.spec/.txt/.md/.cfg/.toml)
 
 for dirpath, dirnames, filenames in os.walk("."):
     dirnames[:] = [d for d in dirnames if d not in EXCLUDE_DIRS]
@@ -111,8 +129,11 @@ def _has_main(tree):
     for node in tree.body:
         if isinstance(node, ast.If):
             test = node.test
-            if (isinstance(test, ast.Compare) and isinstance(test.left, ast.Name)
-                    and test.left.id == "__main__"):
+            if (
+                isinstance(test, ast.Compare)
+                and isinstance(test.left, ast.Name)
+                and test.left.id == "__main__"
+            ):
                 return True
             # `if __name__ == "__main__":`
             src = ast.dump(test)
@@ -141,7 +162,7 @@ def _referenced_in(corpus, exclude_path, dotted, slashed, symbols):
     return False
 
 
-orphans = []   # (kind, path, tags, symbols)
+orphans = []  # (kind, path, tags, symbols)
 for path in sorted(_iter_py_files(SCAN_ROOT)):
     base = os.path.basename(path)
     rel = path  # already repo-relative, forward-slashed
@@ -169,16 +190,18 @@ for path in sorted(_iter_py_files(SCAN_ROOT)):
     if not symbols and not tags:
         continue
 
-    dotted = rel[:-3].replace("/", ".")          # backend/x/y.py -> backend.x.y
-    slashed = rel[:-3]                            # backend/x/y
+    dotted = rel[:-3].replace("/", ".")  # backend/x/y.py -> backend.x.y
+    slashed = rel[:-3]  # backend/x/y
 
     in_prod = _referenced_in(prod_corpus, path, dotted, slashed, symbols)
     if in_prod:
         continue
     # Module path may be referenced by a registry/spec/doc (KA registry, .spec
     # collect, etc.) even with no Python importer — treat that as "wired".
-    if any(dotted in t or slashed in t or slashed.replace("/", "\\") in t
-           for t in aux_corpus.values()):
+    if any(
+        dotted in t or slashed in t or slashed.replace("/", "\\") in t
+        for t in aux_corpus.values()
+    ):
         continue
 
     in_test = _referenced_in(test_corpus, path, dotted, slashed, symbols)
@@ -198,9 +221,11 @@ for kind, path, tags, symbols in orphans:
 n_orphan = sum(1 for o in orphans if o[0] == "ORPHAN")
 n_test = sum(1 for o in orphans if o[0] == "TEST-ONLY")
 lines.append("")
-lines.append(f"TOTAL candidates under {SCAN_ROOT}/: {len(orphans)} "
-             f"({n_orphan} ORPHAN, {n_test} TEST-ONLY). "
-             f"Candidates only — verify (confirm-before-cut) before any change.")
+lines.append(
+    f"TOTAL candidates under {SCAN_ROOT}/: {len(orphans)} "
+    f"({n_orphan} ORPHAN, {n_test} TEST-ONLY). "
+    f"Candidates only — verify (confirm-before-cut) before any change."
+)
 
 report = "\n".join(lines)
 with open("orphaned_modules.txt", "w", encoding="utf-8") as fh:

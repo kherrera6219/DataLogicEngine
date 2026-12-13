@@ -344,9 +344,7 @@ async def test_cp19c_packaged_mapping_kas_receive_dependency_results(monkeypatch
             "final_solution": "capital in 1244 was Paris",
         },
         "L9-KA-003": {
-            "domain_confidences": [
-                {"domain": "knowledge", "confidence": 1.0}
-            ]
+            "domain_confidences": [{"domain": "knowledge", "confidence": 1.0}]
         },
         "L9-KA-004": {
             "solution": {"overall_confidence": 0.90},
@@ -488,8 +486,13 @@ async def test_cp19c_critical_path_exceeding_deadline_cannot_execute():
     plan = ManifestKASelector().plan(request)
 
     assert not plan.valid
-    assert any("critical path deadline budget exceeded" in error for error in plan.validation_errors)
-    with pytest.raises(KAPlanValidationError, match="critical path deadline budget exceeded"):
+    assert any(
+        "critical path deadline budget exceeded" in error
+        for error in plan.validation_errors
+    )
+    with pytest.raises(
+        KAPlanValidationError, match="critical path deadline budget exceeded"
+    ):
         await KAPlanExecutor(RecordingController()).execute(plan, request)
 
 

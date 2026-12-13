@@ -19,8 +19,9 @@ def _passthrough_decorator(func):
 @pytest.fixture
 def regulatory_app():
     sys.modules.pop("backend.regulatory_api", None)
-    with patch("backend.auth.api_decorators.api_login_required", _passthrough_decorator), patch(
-        "backend.auth.api_decorators.api_admin_required", _passthrough_decorator
+    with (
+        patch("backend.auth.api_decorators.api_login_required", _passthrough_decorator),
+        patch("backend.auth.api_decorators.api_admin_required", _passthrough_decorator),
     ):
         import backend.regulatory_api as regulatory_api_module
 
@@ -46,12 +47,30 @@ def test_regulatory_api_success_paths(regulatory_app, regulatory_client):
 
     manager = MagicMock()
     manager.create_mega_framework.return_value = {"status": "success", "uid": "mega-1"}
-    manager.create_large_framework.return_value = {"status": "success", "uid": "large-1"}
-    manager.create_medium_framework.return_value = {"status": "success", "uid": "medium-1"}
-    manager.create_small_framework.return_value = {"status": "success", "uid": "small-1"}
-    manager.create_granular_requirement.return_value = {"status": "success", "uid": "req-1"}
-    manager.get_octopus_structure.return_value = {"status": "success", "data": {"uid": "mega-1"}}
-    manager.create_regulatory_crosswalk.return_value = {"status": "success", "uid": "cw-1"}
+    manager.create_large_framework.return_value = {
+        "status": "success",
+        "uid": "large-1",
+    }
+    manager.create_medium_framework.return_value = {
+        "status": "success",
+        "uid": "medium-1",
+    }
+    manager.create_small_framework.return_value = {
+        "status": "success",
+        "uid": "small-1",
+    }
+    manager.create_granular_requirement.return_value = {
+        "status": "success",
+        "uid": "req-1",
+    }
+    manager.get_octopus_structure.return_value = {
+        "status": "success",
+        "data": {"uid": "mega-1"},
+    }
+    manager.create_regulatory_crosswalk.return_value = {
+        "status": "success",
+        "uid": "cw-1",
+    }
     manager.map_jurisdictions.return_value = {"status": "success", "uid": "jur-1"}
     manager.create_compliance_link.return_value = {"status": "success", "uid": "link-1"}
     _attach_manager(regulatory_app, manager)
@@ -63,13 +82,19 @@ def test_regulatory_api_success_paths(regulatory_app, regulatory_client):
     resp = regulatory_client.post("/reg/frameworks", json={"node_level": "mega"})
     assert resp.status_code == 201
 
-    resp = regulatory_client.post("/reg/frameworks", json={"node_level": "large", "parent_uid": "p1"})
+    resp = regulatory_client.post(
+        "/reg/frameworks", json={"node_level": "large", "parent_uid": "p1"}
+    )
     assert resp.status_code == 201
 
-    resp = regulatory_client.post("/reg/frameworks", json={"node_level": "medium", "parent_uid": "p1"})
+    resp = regulatory_client.post(
+        "/reg/frameworks", json={"node_level": "medium", "parent_uid": "p1"}
+    )
     assert resp.status_code == 201
 
-    resp = regulatory_client.post("/reg/frameworks", json={"node_level": "small", "parent_uid": "p1"})
+    resp = regulatory_client.post(
+        "/reg/frameworks", json={"node_level": "small", "parent_uid": "p1"}
+    )
     assert resp.status_code == 201
 
     resp = regulatory_client.post("/reg/requirements", json={"parent_uid": "p1"})
@@ -109,7 +134,9 @@ def test_regulatory_api_validation_and_error_paths(regulatory_app, regulatory_cl
     resp = regulatory_client.get("/reg/frameworks")
     assert resp.status_code == 500
 
-    regulatory_app.config["DB_MANAGER"] = MagicMock(get_nodes_by_properties=MagicMock(side_effect=RuntimeError("db fail")))
+    regulatory_app.config["DB_MANAGER"] = MagicMock(
+        get_nodes_by_properties=MagicMock(side_effect=RuntimeError("db fail"))
+    )
     resp = regulatory_client.get("/reg/frameworks")
     assert resp.status_code == 500
 
@@ -176,9 +203,9 @@ def test_regulatory_api_validation_and_error_paths(regulatory_app, regulatory_cl
 
 def test_regulatory_api_exception_path_on_standards(regulatory_app, regulatory_client):
     regulatory_app.config["DB_MANAGER"] = MagicMock()
-    regulatory_app.config["DB_MANAGER"].get_nodes_by_properties.side_effect = RuntimeError(
-        "registry fail"
-    )
+    regulatory_app.config[
+        "DB_MANAGER"
+    ].get_nodes_by_properties.side_effect = RuntimeError("registry fail")
     with patch("backend.regulatory_api.datetime") as mock_datetime:
         mock_datetime.now.return_value = datetime.now()
         resp = regulatory_client.get("/reg/standards")

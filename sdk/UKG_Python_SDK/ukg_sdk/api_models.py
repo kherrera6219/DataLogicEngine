@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 # ============== Enums ==============
 
+
 class RunStatus(str, Enum):
     RUNNING = "running"
     PASS = "pass"
@@ -78,6 +79,7 @@ class ChatMode(str, Enum):
 
 
 # ============== Nested Models ==============
+
 
 # No changes needed for api_models.py
 class ModelInfo(BaseModel):
@@ -178,8 +180,10 @@ class Redaction(BaseModel):
 
 # ============== Main Models ==============
 
+
 class Run(BaseModel):
     """A trace run representing a complete chatbot interaction."""
+
     run_id: str = Field(alias="runId")
     session_id: Optional[str] = Field(None, alias="sessionId")
     tenant_id: Optional[str] = Field(None, alias="tenantId")
@@ -199,6 +203,7 @@ class Run(BaseModel):
 
 class Stage(BaseModel):
     """A stage in the execution pipeline."""
+
     stage_id: str = Field(alias="stageId")
     run_id: str = Field(alias="runId")
     name: str
@@ -217,6 +222,7 @@ class Stage(BaseModel):
 
 class Artifact(BaseModel):
     """An artifact (input/output blob)."""
+
     artifact_id: str = Field(alias="artifactId")
     run_id: str = Field(alias="runId")
     stage_id: Optional[str] = Field(None, alias="stageId")
@@ -232,6 +238,7 @@ class Artifact(BaseModel):
 
 class Claim(BaseModel):
     """A claim extracted from the final answer."""
+
     claim_id: str = Field(alias="claimId")
     run_id: str = Field(alias="runId")
     text: str
@@ -243,6 +250,7 @@ class Claim(BaseModel):
 
 class Evidence(BaseModel):
     """An evidence item used in a run."""
+
     evidence_id: str = Field(alias="evidenceId")
     run_id: str = Field(alias="runId")
     source: EvidenceSource
@@ -258,6 +266,7 @@ class Evidence(BaseModel):
 
 class AxisValue(BaseModel):
     """A single axis value in the coordinate vector."""
+
     axis_id: str = Field(alias="axisId")
     name: str
     selected_value: str = Field(alias="selectedValue")
@@ -270,6 +279,7 @@ class AxisValue(BaseModel):
 
 class AxisVector(BaseModel):
     """The 17-axis coordinate vector for a run."""
+
     vector_id: str = Field(alias="vectorId")
     run_id: str = Field(alias="runId")
     coordinate_hash: Optional[str] = Field(None, alias="coordinateHash")
@@ -280,6 +290,7 @@ class AxisVector(BaseModel):
 
 class Persona(BaseModel):
     """A persona execution trace."""
+
     persona_id: str = Field(alias="personaId")
     run_id: str = Field(alias="runId")
     persona_type: str = Field(alias="personaType")
@@ -295,6 +306,7 @@ class Persona(BaseModel):
 
 class KAInvocation(BaseModel):
     """A Knowledge Algorithm invocation trace."""
+
     invocation_id: str = Field(alias="invocationId")
     run_id: str = Field(alias="runId")
     stage_id: Optional[str] = Field(None, alias="stageId")
@@ -313,6 +325,7 @@ class KAInvocation(BaseModel):
 
 class PolicyDecision(BaseModel):
     """A policy/guardrail decision."""
+
     decision_id: str = Field(alias="decisionId")
     run_id: str = Field(alias="runId")
     stage_id: Optional[str] = Field(None, alias="stageId")
@@ -328,6 +341,7 @@ class PolicyDecision(BaseModel):
 
 class MemoryEvent(BaseModel):
     """A memory access/writeback event."""
+
     event_id: str = Field(alias="eventId")
     run_id: str = Field(alias="runId")
     stage_id: Optional[str] = Field(None, alias="stageId")
@@ -342,6 +356,7 @@ class MemoryEvent(BaseModel):
 
 class TraceSpan(BaseModel):
     """An OpenTelemetry-style trace span."""
+
     span_id: str = Field(alias="spanId")
     run_id: str = Field(alias="runId")
     parent_span_id: Optional[str] = Field(None, alias="parentSpanId")
@@ -358,6 +373,7 @@ class TraceSpan(BaseModel):
 
 class StageLog(BaseModel):
     """A log entry for a stage."""
+
     log_id: str = Field(alias="logId")
     run_id: str = Field(alias="runId")
     stage_id: Optional[str] = Field(None, alias="stageId")
@@ -371,6 +387,7 @@ class StageLog(BaseModel):
 
 class Export(BaseModel):
     """An export bundle."""
+
     export_id: str = Field(alias="exportId")
     run_id: str = Field(alias="runId")
     user_id: int = Field(alias="userId")
@@ -387,6 +404,7 @@ class Export(BaseModel):
 
 class ChatSession(BaseModel):
     """A chat session."""
+
     session_id: str = Field(alias="sessionId")
     user_id: int = Field(alias="userId")
     title: Optional[str] = None
@@ -400,6 +418,7 @@ class ChatSession(BaseModel):
 
 class ComplianceMapping(BaseModel):
     """A compliance framework mapping."""
+
     mapping_id: str = Field(alias="mappingId")
     run_id: str = Field(alias="runId")
     framework: str
@@ -413,8 +432,10 @@ class ComplianceMapping(BaseModel):
 
 # ============== Response Models ==============
 
+
 class PaginatedResponse(BaseModel):
     """Base paginated response."""
+
     total: int
     page: int
     pages: int
@@ -478,9 +499,9 @@ class MetricsResponse(BaseModel):
 
 class ComplianceResponse(BaseModel):
     run_id: str = Field(alias="runId")
-    compliance_mappings: dict[str, list[ComplianceMapping]] = Field(alias="complianceMappings")
+    compliance_mappings: dict[str, list[ComplianceMapping]] = Field(
+        alias="complianceMappings"
+    )
     total: int
 
     model_config = ConfigDict(populate_by_name=True)
-
-

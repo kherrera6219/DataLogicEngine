@@ -10,9 +10,12 @@ class ModelChunkingError(RuntimeError):
 
 
 def model_text_chunks(text, tokenizer, model_limit, *, overlap_tokens=32):
-    return [chunk for chunk, _, _ in model_text_spans(
-        text, tokenizer, model_limit, overlap_tokens=overlap_tokens
-    )]
+    return [
+        chunk
+        for chunk, _, _ in model_text_spans(
+            text, tokenizer, model_limit, overlap_tokens=overlap_tokens
+        )
+    ]
 
 
 def model_text_spans(text, tokenizer, model_limit, *, overlap_tokens=32):

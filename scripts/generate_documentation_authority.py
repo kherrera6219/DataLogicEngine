@@ -64,7 +64,9 @@ def markdown_paths(root: Path = ROOT) -> list[str]:
     paths = {path.relative_to(root).as_posix() for path in root.glob("*.md")}
     docs_root = root / "docs"
     if docs_root.exists():
-        paths.update(path.relative_to(root).as_posix() for path in docs_root.rglob("*.md"))
+        paths.update(
+            path.relative_to(root).as_posix() for path in docs_root.rglob("*.md")
+        )
     paths.update(GENERATED_OUTPUTS)
     return sorted(paths, key=str.casefold)
 
@@ -169,7 +171,9 @@ def build_inventory(authority: dict[str, Any], root: Path = ROOT) -> dict[str, A
                 {
                     "path": path,
                     "document_class": (
-                        target_item["class"] if target_item else "engineering_maintenance"
+                        target_item["class"]
+                        if target_item
+                        else "engineering_maintenance"
                     ),
                     "disposition": f"merge into {target}",
                     "target": target,
@@ -193,8 +197,10 @@ def build_inventory(authority: dict[str, Any], root: Path = ROOT) -> dict[str, A
     unclassified = [row["path"] for row in rows if row["disposition"] == "unclassified"]
     authority_approved = authority.get("approval", {}).get("status") == "approved"
     inventory_status = (
-        "approved_map_pass" if authority_approved else "draft_pass"
-    ) if not unclassified and not duplicate_routes else "fail"
+        ("approved_map_pass" if authority_approved else "draft_pass")
+        if not unclassified and not duplicate_routes
+        else "fail"
+    )
     return {
         "schema_version": "dle.documentation-disposition-inventory.v1",
         "generated_at": datetime.now(UTC).isoformat(),
@@ -269,7 +275,10 @@ def render_bom(authority: dict[str, Any], root: Path = ROOT) -> str:
             "",
             "| Term | Meaning |",
             "|---|---|",
-            *[f"| `{term}` | {meaning} |" for term, meaning in STATUS_VOCABULARY.items()],
+            *[
+                f"| `{term}` | {meaning} |"
+                for term, meaning in STATUS_VOCABULARY.items()
+            ],
             "",
             "`compliant`, `certified`, `validated`, or equivalent language requires an explicitly stated scope and evidence authority.",
         ]

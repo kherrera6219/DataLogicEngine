@@ -19,7 +19,9 @@ RECOVERY_SECRET = "owner-controlled-recovery-secret"
 
 
 class JsonStoreAdapter:
-    def __init__(self, name: str, records: dict[str, str], *, fail_export: bool = False):
+    def __init__(
+        self, name: str, records: dict[str, str], *, fail_export: bool = False
+    ):
         self.name = name
         self.records = records
         self.fail_export = fail_export
@@ -90,7 +92,9 @@ def _coordinator(*, fail_component: str | None = None):
 
 def test_backup_is_encrypted_signed_complete_and_restorable(tmp_path):
     coordinator = _coordinator()
-    result = coordinator.create_backup(tmp_path / "backups", recovery_secret=RECOVERY_SECRET)
+    result = coordinator.create_backup(
+        tmp_path / "backups", recovery_secret=RECOVERY_SECRET
+    )
     archive = Path(result["artifact_path"])
 
     payload = archive.read_bytes()
@@ -111,9 +115,12 @@ def test_backup_is_encrypted_signed_complete_and_restorable(tmp_path):
     )
     assert restored["status"] == "restored"
     assert restored["cross_store"]["status"] == "pass"
-    assert json.loads(
-        (target / "postgresql" / "records.json").read_text(encoding="utf-8")
-    )["entity-1"] == "sensitive postgres value"
+    assert (
+        json.loads(
+            (target / "postgresql" / "records.json").read_text(encoding="utf-8")
+        )["entity-1"]
+        == "sensitive postgres value"
+    )
 
 
 def test_wrong_recovery_secret_and_corruption_fail_closed(tmp_path):
@@ -144,7 +151,9 @@ def test_partial_export_leaves_no_claimed_backup(tmp_path):
 
 def test_failed_post_swap_validation_rolls_back_prior_root(tmp_path):
     coordinator = _coordinator()
-    result = coordinator.create_backup(tmp_path / "backups", recovery_secret=RECOVERY_SECRET)
+    result = coordinator.create_backup(
+        tmp_path / "backups", recovery_secret=RECOVERY_SECRET
+    )
     target = tmp_path / "active-data"
     target.mkdir()
     (target / "prior.txt").write_text("preserve me", encoding="utf-8")

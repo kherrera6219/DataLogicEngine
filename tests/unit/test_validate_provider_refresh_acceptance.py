@@ -29,7 +29,7 @@ def test_openai_case_records_high_reasoning_without_content_or_key(monkeypatch):
     result = asyncio.run(
         validator._run_case(
             provider="openai",
-            model="gpt-6-sol",
+            model="gpt-6.3-astra",
             api_key="never-record-this-key",
             credential_source="existing_local_environment",
             timeout_seconds=1,
@@ -40,14 +40,16 @@ def test_openai_case_records_high_reasoning_without_content_or_key(monkeypatch):
     serialized = str(result)
     assert result["status"] == "pass"
     assert result["reasoning_effort"] == "high"
-    assert result["response_model"] == "gpt-6-sol"
+    assert result["response_model"] == "gpt-6.3-astra"
     assert result["credential_or_response_content_recorded"] is False
     assert "never-record-this-key" not in serialized
     assert "ONLINE" not in serialized
     assert adapter.closed is True
 
 
-def test_credential_lookup_reports_presence_without_returning_it_in_metadata(monkeypatch):
+def test_credential_lookup_reports_presence_without_returning_it_in_metadata(
+    monkeypatch,
+):
     monkeypatch.setenv("GOOGLE_API_KEY", "google-secret")
     monkeypatch.setenv("OPENAI_API_KEY", "openai-secret")
 

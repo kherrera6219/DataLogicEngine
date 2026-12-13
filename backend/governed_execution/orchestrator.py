@@ -40,7 +40,7 @@ from backend.governed_execution.knowledge_lifecycle import (
 from backend.governed_execution.prompt import build_refinement_messages
 from backend.governed_execution.public_trace import present_stage_event
 from backend.governed_execution.quality import (
-    build_confidence_display,
+    build_governance_score_display,
     measure_evidence,
 )
 from backend.governed_execution.refinement import CanonicalRefinementWorkflow
@@ -1236,7 +1236,9 @@ class GovernedExecutionOrchestrator:
                 "recommendation": context.query or request.query_text(),
                 "impact_scores": dict(
                     _raw_value
-                    if isinstance(_raw_value := request.metadata.get("impact_scores"), dict)
+                    if isinstance(
+                        _raw_value := request.metadata.get("impact_scores"), dict
+                    )
                     else {}
                 ),
             },
@@ -1247,17 +1249,29 @@ class GovernedExecutionOrchestrator:
                         "risk_level": risk_level,
                         "hazard_ids": list(
                             _raw_value
-                            if isinstance(_raw_value := request.metadata.get("hazard_ids"), list)
+                            if isinstance(
+                                _raw_value := request.metadata.get("hazard_ids"), list
+                            )
                             else []
                         ),
                         "required_safeguard_ids": list(
                             _raw_value
-                            if isinstance(_raw_value := request.metadata.get("required_safeguard_ids"), list)
+                            if isinstance(
+                                _raw_value := request.metadata.get(
+                                    "required_safeguard_ids"
+                                ),
+                                list,
+                            )
                             else []
                         ),
                         "verified_safeguard_ids": list(
                             _raw_value
-                            if isinstance(_raw_value := request.metadata.get("verified_safeguard_ids"), list)
+                            if isinstance(
+                                _raw_value := request.metadata.get(
+                                    "verified_safeguard_ids"
+                                ),
+                                list,
+                            )
                             else []
                         ),
                         "human_reviewed": bool(request.metadata.get("human_reviewed")),
@@ -2979,7 +2993,7 @@ class GovernedExecutionOrchestrator:
             "confidence_measurement": context.confidence_measurement.to_dict()
             if context.confidence_measurement
             else None,
-            "confidence_display": build_confidence_display(
+            "confidence_display": build_governance_score_display(
                 context.confidence_measurement,
                 validators=context.validators,
                 evidence_count=len(context.evidence),

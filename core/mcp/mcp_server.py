@@ -21,10 +21,16 @@ from core.mcp.contract_validation import (
 )
 from core.mcp.scope_enforcement import enforce_scopes, parse_execution_context
 from .mcp_protocol import (
-    MCPResource, MCPTool, MCPPrompt,
-    MCPServerInfo, MCPCapabilities, MCPMethod,
-    MCPRequestHandler, MCPError, MCPErrorCode,
-    MCPMessage
+    MCPResource,
+    MCPTool,
+    MCPPrompt,
+    MCPServerInfo,
+    MCPCapabilities,
+    MCPMethod,
+    MCPRequestHandler,
+    MCPError,
+    MCPErrorCode,
+    MCPMessage,
 )
 
 
@@ -77,8 +83,8 @@ class MCPServer(MCPRequestHandler):
             experimental={
                 "ukg_integration": True,
                 "simulation_engine": True,
-                "knowledge_algorithms": True
-            }
+                "knowledge_algorithms": True,
+            },
         )
 
         # Register standard handlers
@@ -87,10 +93,18 @@ class MCPServer(MCPRequestHandler):
     def _register_standard_handlers(self):
         """Register standard MCP method handlers"""
         self.register_handler(MCPMethod.INITIALIZE.value, self._handle_initialize)
-        self.register_handler(MCPMethod.RESOURCES_LIST.value, self._handle_resources_list)
-        self.register_handler(MCPMethod.RESOURCES_READ.value, self._handle_resources_read)
-        self.register_handler(MCPMethod.RESOURCES_SUBSCRIBE.value, self._handle_resources_subscribe)
-        self.register_handler(MCPMethod.RESOURCES_UNSUBSCRIBE.value, self._handle_resources_unsubscribe)
+        self.register_handler(
+            MCPMethod.RESOURCES_LIST.value, self._handle_resources_list
+        )
+        self.register_handler(
+            MCPMethod.RESOURCES_READ.value, self._handle_resources_read
+        )
+        self.register_handler(
+            MCPMethod.RESOURCES_SUBSCRIBE.value, self._handle_resources_subscribe
+        )
+        self.register_handler(
+            MCPMethod.RESOURCES_UNSUBSCRIBE.value, self._handle_resources_unsubscribe
+        )
         self.register_handler(MCPMethod.TOOLS_LIST.value, self._handle_tools_list)
         self.register_handler(MCPMethod.TOOLS_CALL.value, self._handle_tools_call)
         self.register_handler(MCPMethod.PROMPTS_LIST.value, self._handle_prompts_list)
@@ -103,17 +117,19 @@ class MCPServer(MCPRequestHandler):
     async def sample_completions(self, params: Dict[str, Any]) -> Dict[str, Any]:
         """Request model completions from the connected client (sampling)"""
         if not self.client_callback:
-            raise MCPError(MCPErrorCode.INTERNAL_ERROR, "No client callback registered for sampling")
+            raise MCPError(
+                MCPErrorCode.INTERNAL_ERROR,
+                "No client callback registered for sampling",
+            )
 
         message = MCPMessage(
-            method=MCPMethod.SAMPLING_CREATE_MESSAGE.value,
-            params=params
+            method=MCPMethod.SAMPLING_CREATE_MESSAGE.value, params=params
         )
         response = await self.client_callback(message)
         if response.error:
             raise MCPError(
                 response.error.get("code", MCPErrorCode.INTERNAL_ERROR),
-                response.error.get("message", "Sampling failed")
+                response.error.get("message", "Sampling failed"),
             )
         return response.result
 
@@ -122,27 +138,26 @@ class MCPServer(MCPRequestHandler):
         self.client_info = params.get("clientInfo")
         self.initialized = True
 
-        logger.info(f"MCP Server '{self.name}' initialized with client: {self.client_info}")
+        logger.info(
+            f"MCP Server '{self.name}' initialized with client: {self.client_info}"
+        )
 
         server_info = MCPServerInfo(
-            name=self.name,
-            version=self.version,
-            capabilities=self.capabilities
+            name=self.name, version=self.version, capabilities=self.capabilities
         )
 
         return {
             "protocolVersion": server_info.protocol_version,
             "capabilities": {
-                "resources": {"subscribe": True} if self.capabilities.resources else None,
+                "resources": {"subscribe": True}
+                if self.capabilities.resources
+                else None,
                 "tools": {} if self.capabilities.tools else None,
                 "prompts": {} if self.capabilities.prompts else None,
                 "logging": {} if self.capabilities.logging else None,
-                "experimental": self.capabilities.experimental
+                "experimental": self.capabilities.experimental,
             },
-            "serverInfo": {
-                "name": server_info.name,
-                "version": server_info.version
-            }
+            "serverInfo": {"name": server_info.name, "version": server_info.version},
         }
 
     async def _handle_resources_list(self, params: Dict[str, Any]) -> Dict[str, Any]:
@@ -153,7 +168,7 @@ class MCPServer(MCPRequestHandler):
                 "name": resource.name,
                 "description": resource.description,
                 "mimeType": resource.mime_type,
-                "metadata": resource.metadata
+                "metadata": resource.metadata,
             }
             for resource in self.resources.values()
         ]
@@ -167,7 +182,9 @@ class MCPServer(MCPRequestHandler):
             raise MCPError(MCPErrorCode.INVALID_PARAMS, "Missing 'uri' parameter")
 
         if uri not in self.resource_handlers:
-            raise MCPError(MCPErrorCode.RESOURCE_NOT_FOUND, f"Resource not found: {uri}")
+            raise MCPError(
+                MCPErrorCode.RESOURCE_NOT_FOUND, f"Resource not found: {uri}"
+            )
 
         handler = self.resource_handlers[uri]
         content = await handler(params)
@@ -177,19 +194,23 @@ class MCPServer(MCPRequestHandler):
                 {
                     "uri": uri,
                     "mimeType": self.resources[uri].mime_type or "text/plain",
-                    "text": content if isinstance(content, str) else str(content)
+                    "text": content if isinstance(content, str) else str(content),
                 }
             ]
         }
 
-    async def _handle_resources_subscribe(self, params: Dict[str, Any]) -> Dict[str, Any]:
+    async def _handle_resources_subscribe(
+        self, params: Dict[str, Any]
+    ) -> Dict[str, Any]:
         """Handle resource subscription request"""
         uri = params.get("uri")
         if not uri:
             raise MCPError(MCPErrorCode.INVALID_PARAMS, "Missing 'uri' parameter")
 
         if uri not in self.resources:
-            raise MCPError(MCPErrorCode.RESOURCE_NOT_FOUND, f"Resource not found: {uri}")
+            raise MCPError(
+                MCPErrorCode.RESOURCE_NOT_FOUND, f"Resource not found: {uri}"
+            )
 
         # Track subscription
         if uri not in self.resource_subscriptions:
@@ -198,7 +219,9 @@ class MCPServer(MCPRequestHandler):
         logger.info(f"Resource subscribed: {uri}")
         return {}
 
-    async def _handle_resources_unsubscribe(self, params: Dict[str, Any]) -> Dict[str, Any]:
+    async def _handle_resources_unsubscribe(
+        self, params: Dict[str, Any]
+    ) -> Dict[str, Any]:
         """Handle resource unsubscription request"""
         uri = params.get("uri")
         if not uri:
@@ -217,7 +240,7 @@ class MCPServer(MCPRequestHandler):
                 "name": tool.name,
                 "description": tool.description,
                 "inputSchema": tool.input_schema,
-                "metadata": tool.metadata
+                "metadata": tool.metadata,
             }
             for tool in self.tools.values()
         ]
@@ -257,7 +280,10 @@ class MCPServer(MCPRequestHandler):
             call_arguments = dict(arguments or {})
             try:
                 signature = inspect.signature(handler)
-                if "_execution_context" in signature.parameters and "_execution_context" not in call_arguments:
+                if (
+                    "_execution_context" in signature.parameters
+                    and "_execution_context" not in call_arguments
+                ):
                     call_arguments["_execution_context"] = execution_context.to_dict()
             except (ValueError, TypeError):
                 pass
@@ -268,21 +294,18 @@ class MCPServer(MCPRequestHandler):
             else:
                 result = handler_result
             try:
-                validate_tool_result(tool_name, tool_definition.metadata.get("output_schema"), result)
+                validate_tool_result(
+                    tool_name, tool_definition.metadata.get("output_schema"), result
+                )
             except ContractValidationError as exc:
                 raise MCPError(MCPErrorCode.TOOL_EXECUTION_ERROR, str(exc)) from exc
             success = True
 
-            self._audit_tool_call(tool_name, arguments, execution_context, status="success")
+            self._audit_tool_call(
+                tool_name, arguments, execution_context, status="success"
+            )
 
-            return {
-                "content": [
-                    {
-                        "type": "text",
-                        "text": str(result)
-                    }
-                ]
-            }
+            return {"content": [{"type": "text", "text": str(result)}]}
         except Exception as e:
             self._audit_tool_call(
                 tool_name,
@@ -293,7 +316,9 @@ class MCPServer(MCPRequestHandler):
             )
 
             logger.error("Tool execution error (%s): %s", tool_name, type(e).__name__)
-            raise MCPError(MCPErrorCode.TOOL_EXECUTION_ERROR, "Tool execution failed") from e
+            raise MCPError(
+                MCPErrorCode.TOOL_EXECUTION_ERROR, "Tool execution failed"
+            ) from e
         finally:
             record_connector_execution(
                 tool_name=tool_name,
@@ -312,7 +337,7 @@ class MCPServer(MCPRequestHandler):
                 "name": prompt.name,
                 "description": prompt.description,
                 "arguments": prompt.arguments,
-                "metadata": prompt.metadata
+                "metadata": prompt.metadata,
             }
             for prompt in self.prompts.values()
         ]
@@ -328,14 +353,16 @@ class MCPServer(MCPRequestHandler):
             raise MCPError(MCPErrorCode.INVALID_PARAMS, "Missing 'name' parameter")
 
         if prompt_name not in self.prompt_handlers:
-            raise MCPError(MCPErrorCode.PROMPT_NOT_FOUND, f"Prompt not found: {prompt_name}")
+            raise MCPError(
+                MCPErrorCode.PROMPT_NOT_FOUND, f"Prompt not found: {prompt_name}"
+            )
 
         handler = self.prompt_handlers[prompt_name]
         messages = await handler(arguments)
 
         return {
             "description": self.prompts[prompt_name].description,
-            "messages": messages
+            "messages": messages,
         }
 
     # Public API for registering resources, tools, and prompts
@@ -347,7 +374,7 @@ class MCPServer(MCPRequestHandler):
         handler: Callable,
         description: Optional[str] = None,
         mime_type: Optional[str] = None,
-        metadata: Optional[Dict[str, Any]] = None
+        metadata: Optional[Dict[str, Any]] = None,
     ):
         """Register a resource with the MCP server"""
         resource = MCPResource(
@@ -355,7 +382,7 @@ class MCPServer(MCPRequestHandler):
             name=name,
             description=description,
             mime_type=mime_type,
-            metadata=metadata or {}
+            metadata=metadata or {},
         )
         self.resources[uri] = resource
         self.resource_handlers[uri] = handler
@@ -398,7 +425,11 @@ class MCPServer(MCPRequestHandler):
                 ip_address="127.0.0.1",
             )
         except Exception as audit_err:
-            logger.warning("Failed to audit MCP tool call %s: %s", tool_name, type(audit_err).__name__)
+            logger.warning(
+                "Failed to audit MCP tool call %s: %s",
+                tool_name,
+                type(audit_err).__name__,
+            )
 
     def register_tool(
         self,
@@ -406,14 +437,14 @@ class MCPServer(MCPRequestHandler):
         description: str,
         input_schema: Dict[str, Any],
         handler: Callable,
-        metadata: Optional[Dict[str, Any]] = None
+        metadata: Optional[Dict[str, Any]] = None,
     ):
         """Register a tool with the MCP server"""
         tool = MCPTool(
             name=name,
             description=description,
             input_schema=input_schema,
-            metadata=metadata or {}
+            metadata=metadata or {},
         )
         self.tools[name] = tool
         self.tool_handlers[name] = handler
@@ -425,14 +456,14 @@ class MCPServer(MCPRequestHandler):
         description: str,
         handler: Callable,
         arguments: Optional[List[Dict[str, Any]]] = None,
-        metadata: Optional[Dict[str, Any]] = None
+        metadata: Optional[Dict[str, Any]] = None,
     ):
         """Register a prompt template with the MCP server"""
         prompt = MCPPrompt(
             name=name,
             description=description,
             arguments=arguments or [],
-            metadata=metadata or {}
+            metadata=metadata or {},
         )
         self.prompts[name] = prompt
         self.prompt_handlers[name] = handler
@@ -446,12 +477,13 @@ class MCPServer(MCPRequestHandler):
             if self.client_callback:
                 try:
                     notification = MCPMessage(
-                        method=MCPMethod.RESOURCES_UPDATED.value,
-                        params={"uri": uri}
+                        method=MCPMethod.RESOURCES_UPDATED.value, params={"uri": uri}
                     )
                     await self.client_callback(notification)
                 except Exception as e:
-                    logger.warning(f"Failed to send JSON-RPC update notification for {uri}: {e}")
+                    logger.warning(
+                        f"Failed to send JSON-RPC update notification for {uri}: {e}"
+                    )
 
         if self.resource_update_notifier:
             try:
@@ -474,12 +506,12 @@ class MCPServer(MCPRequestHandler):
                 "tools": self.capabilities.tools,
                 "prompts": self.capabilities.prompts,
                 "logging": self.capabilities.logging,
-                "experimental": self.capabilities.experimental
+                "experimental": self.capabilities.experimental,
             },
             "stats": {
                 "resources": len(self.resources),
                 "tools": len(self.tools),
                 "prompts": len(self.prompts),
-                "subscriptions": len(self.resource_subscriptions)
-            }
+                "subscriptions": len(self.resource_subscriptions),
+            },
         }

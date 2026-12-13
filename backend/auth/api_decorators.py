@@ -28,7 +28,10 @@ def _is_desktop_mode() -> bool:
 
 
 def _desktop_header_present() -> bool:
-    return (request.headers.get("X-DataLogic-Desktop") or "").strip().lower() in {"true", "1"}
+    return (request.headers.get("X-DataLogic-Desktop") or "").strip().lower() in {
+        "true",
+        "1",
+    }
 
 
 def _parse_origin_list(raw_origins) -> set[str]:
@@ -49,21 +52,22 @@ def _parse_origin_list(raw_origins) -> set[str]:
 
 
 def _allowed_session_mutation_origins() -> set[str]:
-    configured_origins = (
-        _parse_origin_list(os.environ.get("CORS_ORIGINS"))
-        or _parse_origin_list(current_app.config.get("CORS_ORIGINS"))
-    )
+    configured_origins = _parse_origin_list(
+        os.environ.get("CORS_ORIGINS")
+    ) or _parse_origin_list(current_app.config.get("CORS_ORIGINS"))
     return {origin.rstrip("/") for origin in DEFAULT_LOCAL_ORIGINS} | configured_origins
 
 
 def _forbidden_session_mutation(message: str, code: str):
-    return jsonify({
-        "status": "error",
-        "success": False,
-        "message": message,
-        "error": message,
-        "code": code,
-    }), 403
+    return jsonify(
+        {
+            "status": "error",
+            "success": False,
+            "message": message,
+            "error": message,
+            "code": code,
+        }
+    ), 403
 
 
 def _validate_session_mutation_request():
@@ -98,7 +102,9 @@ def _get_or_create_desktop_user() -> User:
         # Windows SID cannot be resolved. Re-raise here so the caller receives a
         # clean failure rather than silently creating a user from an env-var fallback.
         if _is_desktop_mode():
-            logger.error("Desktop identity resolution failed in production mode: %s", exc)
+            logger.error(
+                "Desktop identity resolution failed in production mode: %s", exc
+            )
             raise
         # Dev/test only: use env-var fallback identity.
         username = os.environ.get("USERNAME") or "desktop_user"
@@ -145,7 +151,9 @@ def check_desktop_request_auth():
     if getattr(g, "auth_mode", None) == "desktop" and cached_desktop_user is not None:
         return True, cached_desktop_user
 
-    if not (_is_desktop_mode() and _is_loopback_request() and _desktop_header_present()):
+    if not (
+        _is_desktop_mode() and _is_loopback_request() and _desktop_header_present()
+    ):
         return False, None
 
     timestamp = (request.headers.get("X-Desktop-Auth-Timestamp") or "").strip()
@@ -171,20 +179,20 @@ def check_desktop_request_auth():
 
 def _extract_api_key() -> str | None:
     """Extract API key from approved headers only."""
-    header_key = request.headers.get('X-API-Key')
+    header_key = request.headers.get("X-API-Key")
     if header_key:
         return header_key.strip()
 
-    auth_header = request.headers.get('Authorization', '')
-    if auth_header.lower().startswith('bearer '):
-        return auth_header.split(' ', 1)[1].strip()
+    auth_header = request.headers.get("Authorization", "")
+    if auth_header.lower().startswith("bearer "):
+        return auth_header.split(" ", 1)[1].strip()
     return None
 
 
 def _is_user_active(user: User) -> bool:
     """Support both `active` and Flask-Login `is_active` styles."""
-    active_flag = bool(getattr(user, 'active', True))
-    login_flag = bool(getattr(user, 'is_active', True))
+    active_flag = bool(getattr(user, "active", True))
+    login_flag = bool(getattr(user, "is_active", True))
     return active_flag and login_flag
 
 
@@ -224,16 +232,19 @@ def check_api_auth():
 
 def api_login_required(f):
     """Decorator to require authentication via session or API key."""
+
     @wraps(f)
     def api_login_required_wrapper(*args, **kwargs):
         is_auth, _ = check_api_auth()
         if not is_auth:
-            return jsonify({
-                'status': 'error',
-                'success': False,
-                'message': 'Authentication required. Please provide a valid session or API key.',
-                'code': 'UNAUTHORIZED'
-            }), 401
+            return jsonify(
+                {
+                    "status": "error",
+                    "success": False,
+                    "message": "Authentication required. Please provide a valid session or API key.",
+                    "code": "UNAUTHORIZED",
+                }
+            ), 401
         if getattr(g, "auth_mode", None) == "session":
             csrf_error = _validate_session_mutation_request()
             if csrf_error:
@@ -248,12 +259,15 @@ def api_login_required(f):
     except (AttributeError, TypeError):
         pass
 
-    api_login_required_wrapper.__dle_auth_guard__ = "authenticated-session-desktop-or-api-key"
+    api_login_required_wrapper.__dle_auth_guard__ = (
+        "authenticated-session-desktop-or-api-key"
+    )
     return api_login_required_wrapper
 
 
 def api_session_login_required(f):
     """Decorator to require an authenticated Flask session or valid desktop auth."""
+
     @wraps(f)
     def api_session_login_required_wrapper(*args, **kwargs):
         desktop_auth, desktop_user = check_desktop_request_auth()
@@ -271,12 +285,14 @@ def api_session_login_required(f):
             return f(*args, **kwargs)
 
         # Neither session nor desktop auth succeeded.
-        return jsonify({
-            'status': 'error',
-            'success': False,
-            'message': 'Authentication required. Please log in with an active session.',
-            'code': 'UNAUTHORIZED'
-        }), 401
+        return jsonify(
+            {
+                "status": "error",
+                "success": False,
+                "message": "Authentication required. Please log in with an active session.",
+                "code": "UNAUTHORIZED",
+            }
+        ), 401
 
     try:
         api_session_login_required_wrapper.__name__ = f.__name__

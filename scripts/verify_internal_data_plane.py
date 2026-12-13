@@ -95,7 +95,9 @@ class Recorder:
 
 def _safe_reason(exc: Exception) -> str:
     value = str(exc).strip()
-    if value and all(character.isalnum() or character in "_:,-." for character in value):
+    if value and all(
+        character.isalnum() or character in "_:,-." for character in value
+    ):
         return value[:160]
     return f"{exc.__class__.__name__}:qualification_check_failed"
 
@@ -132,7 +134,9 @@ def _postgres_contract(manager: PodmanDataPlaneManager, run_id: str) -> dict[str
             )
         connection.rollback()
         with connection.cursor() as cursor:
-            cursor.execute(f"SELECT COUNT(*) FROM {table} WHERE run_id = %s", (rollback_marker,))
+            cursor.execute(
+                f"SELECT COUNT(*) FROM {table} WHERE run_id = %s", (rollback_marker,)
+            )
             if cursor.fetchone()[0] != 0:
                 raise RuntimeError("postgresql_rollback_failed")
     finally:
@@ -143,7 +147,9 @@ def _postgres_contract(manager: PodmanDataPlaneManager, run_id: str) -> dict[str
 def _redis_contract(manager: PodmanDataPlaneManager, run_id: str) -> dict[str, Any]:
     import redis
 
-    client = redis.Redis.from_url(manager.connection_settings()["redis_url"], decode_responses=True)
+    client = redis.Redis.from_url(
+        manager.connection_settings()["redis_url"], decode_responses=True
+    )
     key = f"dle:qualification:{run_id}"
     created = client.set(key, "redis-contract", nx=True, ex=300)
     if created is not True and client.get(key) != "redis-contract":
@@ -230,7 +236,9 @@ def _object_contract(manager: PodmanDataPlaneManager, run_id: str) -> dict[str, 
     hashes: dict[str, str] = {}
     for bucket in REQUIRED_OBJECT_BUCKETS:
         key = f"qualification/{run_id}.json"
-        payload = json.dumps({"run_id": run_id, "bucket": bucket}, sort_keys=True).encode()
+        payload = json.dumps(
+            {"run_id": run_id, "bucket": bucket}, sort_keys=True
+        ).encode()
         digest = hashlib.sha256(payload).hexdigest()
         client.put_object(
             Bucket=bucket,
@@ -352,8 +360,14 @@ def verify(args: argparse.Namespace) -> tuple[dict[str, Any], int]:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Verify the internal data plane")
-    parser.add_argument("--profile", choices=("qualification", "production"), default="production")
-    parser.add_argument("--require-all", action="store_true", help="Compatibility flag; all five services are always required")
+    parser.add_argument(
+        "--profile", choices=("qualification", "production"), default="production"
+    )
+    parser.add_argument(
+        "--require-all",
+        action="store_true",
+        help="Compatibility flag; all five services are always required",
+    )
     parser.add_argument("--runtime", default="podman")
     parser.add_argument("--runtime-root", default=str(_default_runtime_root()))
     parser.add_argument("--installation-id")
@@ -380,7 +394,9 @@ def main() -> int:
         exit_code = 2
     report_path = Path(args.report).resolve()
     report_path.parent.mkdir(parents=True, exist_ok=True)
-    report_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    report_path.write_text(
+        json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    )
     print(json.dumps(report, indent=2, sort_keys=True))
     return exit_code
 

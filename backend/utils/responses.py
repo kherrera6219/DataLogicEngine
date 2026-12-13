@@ -17,7 +17,7 @@ def api_response(
     data: Any = None,
     message: str = "Operation successful",
     status_code: int = 200,
-    meta: Optional[Dict[str, Any]] = None
+    meta: Optional[Dict[str, Any]] = None,
 ) -> tuple[Response, int]:
     """
     Create a standardized success API response.
@@ -35,7 +35,7 @@ def api_response(
         "success": status_code < 400,
         "message": message,
         "data": data,
-        "timestamp": datetime.now(UTC).isoformat()
+        "timestamp": datetime.now(UTC).isoformat(),
     }
 
     if meta:
@@ -45,9 +45,7 @@ def api_response(
 
 
 def success_response(
-    data: Any = None,
-    message: str = "Operation successful",
-    status_code: int = 200
+    data: Any = None, message: str = "Operation successful", status_code: int = 200
 ) -> tuple[Response, int]:
     """Shorthand for successful API response."""
     return api_response(data=data, message=message, status_code=status_code)
@@ -57,7 +55,7 @@ def error_response(
     message: str,
     status_code: int = 400,
     error_code: Optional[str] = None,
-    details: Optional[Dict[str, Any]] = None
+    details: Optional[Dict[str, Any]] = None,
 ) -> tuple[Response, int]:
     """
     Create a standardized error API response.
@@ -75,9 +73,9 @@ def error_response(
         "success": False,
         "error": {
             "code": error_code or _status_to_error_code(status_code),
-            "message": message
+            "message": message,
         },
-        "timestamp": datetime.now(UTC).isoformat()
+        "timestamp": datetime.now(UTC).isoformat(),
     }
 
     if details:
@@ -91,7 +89,7 @@ def paginated_response(
     total: int,
     page: int,
     per_page: int,
-    message: str = "Data retrieved successfully"
+    message: str = "Data retrieved successfully",
 ) -> tuple[Response, int]:
     """
     Create a paginated API response.
@@ -115,7 +113,7 @@ def paginated_response(
             "total": total,
             "total_pages": total_pages,
             "has_next": page < total_pages,
-            "has_prev": page > 1
+            "has_prev": page > 1,
         }
     }
 
@@ -123,8 +121,7 @@ def paginated_response(
 
 
 def validation_error(
-    errors: Union[Dict[str, List[str]], List[str]],
-    message: str = "Validation failed"
+    errors: Union[Dict[str, List[str]], List[str]], message: str = "Validation failed"
 ) -> tuple[Response, int]:
     """
     Create a validation error response.
@@ -140,13 +137,12 @@ def validation_error(
         message=message,
         status_code=422,
         error_code="VALIDATION_ERROR",
-        details={"validation_errors": errors}
+        details={"validation_errors": errors},
     )
 
 
 def not_found_error(
-    resource: str = "Resource",
-    identifier: Any = None
+    resource: str = "Resource", identifier: Any = None
 ) -> tuple[Response, int]:
     """Create a 404 not found error response."""
     msg = f"{resource} not found"
@@ -156,33 +152,31 @@ def not_found_error(
 
 
 def forbidden_error(
-    message: str = "You do not have permission to perform this action"
+    message: str = "You do not have permission to perform this action",
 ) -> tuple[Response, int]:
     """Create a 403 forbidden error response."""
     return error_response(message, status_code=403, error_code="FORBIDDEN")
 
 
 def unauthorized_error(
-    message: str = "Authentication required"
+    message: str = "Authentication required",
 ) -> tuple[Response, int]:
     """Create a 401 unauthorized error response."""
     return error_response(message, status_code=401, error_code="UNAUTHORIZED")
 
 
-def rate_limit_error(
-    retry_after: int = 60
-) -> tuple[Response, int]:
+def rate_limit_error(retry_after: int = 60) -> tuple[Response, int]:
     """Create a 429 rate limit error response."""
     return error_response(
         message=f"Rate limit exceeded. Please try again in {retry_after} seconds.",
         status_code=429,
         error_code="RATE_LIMIT_EXCEEDED",
-        details={"retry_after": retry_after}
+        details={"retry_after": retry_after},
     )
 
 
 def internal_error(
-    message: str = "An internal error occurred. Please try again later."
+    message: str = "An internal error occurred. Please try again later.",
 ) -> tuple[Response, int]:
     """Create a 500 internal server error response."""
     return error_response(message, status_code=500, error_code="INTERNAL_SERVER_ERROR")
@@ -202,6 +196,6 @@ def _status_to_error_code(status_code: int) -> str:
         500: "INTERNAL_SERVER_ERROR",
         502: "BAD_GATEWAY",
         503: "SERVICE_UNAVAILABLE",
-        504: "GATEWAY_TIMEOUT"
+        504: "GATEWAY_TIMEOUT",
     }
     return codes.get(status_code, "ERROR")

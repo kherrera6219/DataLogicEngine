@@ -78,7 +78,9 @@ def find_orphans() -> list[dict[str, str]]:
         if not root.exists():
             continue
         for pycache in root.rglob("__pycache__"):
-            if any(part in EXCLUDE_DIR_NAMES - {"__pycache__"} for part in pycache.parts):
+            if any(
+                part in EXCLUDE_DIR_NAMES - {"__pycache__"} for part in pycache.parts
+            ):
                 continue
             parent = pycache.parent
             for pyc in pycache.glob("*.pyc"):
@@ -137,8 +139,11 @@ def check_imports(orphans: list[dict[str, str]]) -> tuple[list[dict], list[dict]
     qualified_imports: dict[str, list[str]] = {}
 
     def add_qualified(name: str, file_path: Path) -> None:
-        if not name or name == "*" or not name.replace(".", "").isidentifier() and not all(
-            p.isidentifier() for p in name.split(".")
+        if (
+            not name
+            or name == "*"
+            or not name.replace(".", "").isidentifier()
+            and not all(p.isidentifier() for p in name.split("."))
         ):
             # still allow dotted identifiers
             if not name or name == "*":
@@ -207,9 +212,7 @@ def check_imports(orphans: list[dict[str, str]]) -> tuple[list[dict], list[dict]
         # Dynamic strings that include the full qualified name are in qualified_imports.
 
         if hits:
-            blocked.append(
-                {**row, "import_hits": hits[:5], "qualified": qualified}
-            )
+            blocked.append({**row, "import_hits": hits[:5], "qualified": qualified})
         else:
             safe.append(row)
     return blocked, safe

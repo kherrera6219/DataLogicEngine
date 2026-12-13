@@ -49,11 +49,20 @@ def test_gatekeeper_all_trigger_paths_and_parameter_adaptation():
     decision = gatekeeper.evaluate(context)
     assert gatekeeper.should_halt() is True
     assert gatekeeper.get_active_layers() == list(range(4, 11))
-    assert decision["layer_activations"]["layer_4"]["triggered_by"] == ["Multiple viewpoints detected"]
-    assert "high_uncertainty" in decision["layer_activations"]["layer_5"]["triggered_by"]
-    assert "confidence_decay" in decision["layer_activations"]["layer_7"]["triggered_by"]
+    assert decision["layer_activations"]["layer_4"]["triggered_by"] == [
+        "Multiple viewpoints detected"
+    ]
+    assert (
+        "high_uncertainty" in decision["layer_activations"]["layer_5"]["triggered_by"]
+    )
+    assert (
+        "confidence_decay" in decision["layer_activations"]["layer_7"]["triggered_by"]
+    )
     assert "high_entropy" in decision["layer_activations"]["layer_7"]["triggered_by"]
-    assert "multiple_passes_low_confidence" in decision["layer_activations"]["layer_7"]["triggered_by"]
+    assert (
+        "multiple_passes_low_confidence"
+        in decision["layer_activations"]["layer_7"]["triggered_by"]
+    )
 
     layer5 = gatekeeper.get_layer5_integration_parameters(context)
     assert layer5["active"] is True
@@ -82,14 +91,20 @@ def test_gatekeeper_trigger_reason_fallbacks_and_invalid_layer_key():
             "layer_10_threshold": 0,
         }
     )
-    layer5 = gatekeeper.evaluate({"confidence_score": 1, "roles_triggered": ["role_conflict"]})
+    layer5 = gatekeeper.evaluate(
+        {"confidence_score": 1, "roles_triggered": ["role_conflict"]}
+    )
     assert layer5["layer_activations"]["layer_5"]["activate"] is True
 
-    layer7 = gatekeeper.evaluate({"confidence_score": 1, "roles_triggered": ["recursive_contradiction"]})
+    layer7 = gatekeeper.evaluate(
+        {"confidence_score": 1, "roles_triggered": ["recursive_contradiction"]}
+    )
     assert layer7["layer_activations"]["layer_7"]["activate"] is True
 
     layer8 = gatekeeper.evaluate({"confidence_score": 1, "entropy_score": 0.7})
-    assert layer8["layer_activations"]["layer_8"]["triggered_by"] == ["High entropy or trust issues detected"]
+    assert layer8["layer_activations"]["layer_8"]["triggered_by"] == [
+        "High entropy or trust issues detected"
+    ]
 
     layer10 = gatekeeper.evaluate({"confidence_score": 0.5})
     assert layer10["layer_activations"]["layer_10"]["triggered_by"] == [
@@ -119,7 +134,12 @@ def test_layer1_entry_classifies_axes_pillars_roles_and_stats():
     assert result["layer1_entry"]["layer"] == 1
     assert result["axis_scores"][4] > 0
     assert result["axis_scores"][11] > 0
-    assert result["pillar_context"]["primary_pillar"] in {"acquisition", "technology", "defense", "legal"}
+    assert result["pillar_context"]["primary_pillar"] in {
+        "acquisition",
+        "technology",
+        "defense",
+        "legal",
+    }
     assert result["expert_roles"]
     assert result["layer1_entry"]["knowledge_expansion"]["query_tokens"]
     assert 0 <= result["layer1_entry"]["layer_confidence"] <= 0.95
@@ -136,7 +156,9 @@ def test_layer1_entry_default_axis_general_pillar_and_expansion_edges():
     assert context["confidence"] == 0.3
     assert engine._assign_expert_roles(context) == []
 
-    expansion = engine._prepare_knowledge_expansion("One Two", {1: 0.5, 2: 0.6, 3: 0.7, 4: 0.8}, context)
+    expansion = engine._prepare_knowledge_expansion(
+        "One Two", {1: 0.5, 2: 0.6, 3: 0.7, 4: 0.8}, context
+    )
     assert expansion["expansion_depth"] == 2
     assert expansion["include_cross_domain"] is True
     assert expansion["query_tokens"] == ["one", "two"]

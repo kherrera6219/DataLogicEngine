@@ -66,8 +66,7 @@ class KA1075BiasMitigationEngine(KnowledgeAlgorithm):
         population_review = input_data.dependency_results.get("KA-1045", {})
         owner_context_ready = not input_data.dependency_results or (
             linguistic_review.get("success") is True
-            and population_review.get("status")
-            == "population_disparity_measured"
+            and population_review.get("status") == "population_disparity_measured"
         )
         group_counts = Counter(record.group for record in input_data.records)
         group_total = len(group_counts)

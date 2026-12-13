@@ -159,9 +159,7 @@ class KA1037NormEmergenceDetector(KnowledgeAlgorithm):
                     "threshold": input_data.language_similarity_threshold,
                 }
             )
-        unhealthy_suspected = (
-            owner_context_ready and len(flags) == 2 and not dissenting
-        )
+        unhealthy_suspected = owner_context_ready and len(flags) == 2 and not dissenting
         return {
             "success": True,
             "status": (

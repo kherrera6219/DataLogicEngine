@@ -13,7 +13,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 FRONTEND = ROOT / "frontend"
-DEFAULT_OUTPUT = ROOT / "reports/production-readiness/2026/phase-00/runtime/ui-controls.json"
+DEFAULT_OUTPUT = (
+    ROOT / "reports/production-readiness/2026/phase-00/runtime/ui-controls.json"
+)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -27,7 +29,25 @@ def main(argv: list[str] | None = None) -> int:
         re.DOTALL,
     )
     for current, directories, files in os.walk(FRONTEND):
-        directories[:] = [name for name in directories if name not in {"node_modules", ".next", "dist", "out", "build", "dist-electron", "dist-smoke", "storybook-static", "stories", "tests", "test-results", "logs"}]
+        directories[:] = [
+            name
+            for name in directories
+            if name
+            not in {
+                "node_modules",
+                ".next",
+                "dist",
+                "out",
+                "build",
+                "dist-electron",
+                "dist-smoke",
+                "storybook-static",
+                "stories",
+                "tests",
+                "test-results",
+                "logs",
+            }
+        ]
         base = Path(current)
         for name in files:
             if not name.endswith(".tsx") or name.endswith((".test.tsx", ".spec.tsx")):
@@ -41,7 +61,7 @@ def main(argv: list[str] | None = None) -> int:
             source = path.read_text(encoding="utf-8")
             for match in pattern.finditer(source):
                 attrs = match.group(2)
-                prefix = source[:match.start()]
+                prefix = source[: match.start()]
                 wrapped_by_link = prefix.rfind("<Link") > prefix.rfind("</Link")
                 wrapped_by_trigger = bool(
                     re.search(
@@ -51,30 +71,57 @@ def main(argv: list[str] | None = None) -> int:
                     )
                 )
                 wired = (
-                    any(token in attrs for token in ("onClick=", "onChange=", "href=", "type=\"submit\"", "type='submit'"))
+                    any(
+                        token in attrs
+                        for token in (
+                            "onClick=",
+                            "onChange=",
+                            "href=",
+                            'type="submit"',
+                            "type='submit'",
+                        )
+                    )
                     or (match.group(1) == "Button" and "asChild" in attrs)
                     or wrapped_by_link
                     or wrapped_by_trigger
                 )
-                attrs_without_strings = re.sub(r'"[^"\\]*(?:\\.[^"\\]*)*"|\'[^\'\\]*(?:\\.[^\'\\]*)*\'', "", attrs, flags=re.DOTALL)
+                attrs_without_strings = re.sub(
+                    r'"[^"\\]*(?:\\.[^"\\]*)*"|\'[^\'\\]*(?:\\.[^\'\\]*)*\'',
+                    "",
+                    attrs,
+                    flags=re.DOTALL,
+                )
                 disabled_match = re.search(
                     r"\bdisabled\b(?:\s*=\s*(\{[^}]*\}))?",
                     attrs_without_strings,
                 )
                 disabled_declared = disabled_match is not None
-                disabled_value = disabled_match.group(1).strip() if disabled_match and disabled_match.group(1) else None
-                disabled = disabled_declared and disabled_value in {None, "{true}", '"true"', "'true'"}
-                classification = "disabled" if disabled else ("partial" if wired else "no-op")
-                controls.append({
-                    "file": relative,
-                    "line": source.count("\n", 0, match.start()) + 1,
-                    "element": match.group(1),
-                    "has_obvious_handler_or_target": wired,
-                    "has_disabled_state": disabled_declared,
-                    "disabled_literal": disabled,
-                    "classification": classification,
-                    "classification_basis": "static JSX heuristic; installed workflow verification required",
-                })
+                disabled_value = (
+                    disabled_match.group(1).strip()
+                    if disabled_match and disabled_match.group(1)
+                    else None
+                )
+                disabled = disabled_declared and disabled_value in {
+                    None,
+                    "{true}",
+                    '"true"',
+                    "'true'",
+                }
+                classification = (
+                    "disabled" if disabled else ("partial" if wired else "no-op")
+                )
+                controls.append(
+                    {
+                        "file": relative,
+                        "line": source.count("\n", 0, match.start()) + 1,
+                        "element": match.group(1),
+                        "has_obvious_handler_or_target": wired,
+                        "has_disabled_state": disabled_declared,
+                        "disabled_literal": disabled,
+                        "classification": classification,
+                        "classification_basis": "static JSX heuristic; installed workflow verification required",
+                    }
+                )
     identity_groups: dict[tuple[object, ...], list[dict[str, object]]] = {}
     for control in controls:
         identity = (
@@ -94,11 +141,21 @@ def main(argv: list[str] | None = None) -> int:
         "summary": {
             "pages": len(pages),
             "controls": len(controls),
-            "without_obvious_handler_or_target": sum(not item["has_obvious_handler_or_target"] for item in controls),
-            "enabled_without_obvious_action": sum(item["classification"] == "no-op" for item in controls),
-            "disabled_controls": sum(item["classification"] == "disabled" for item in controls),
-            "controls_with_disabled_state": sum(item["has_disabled_state"] for item in controls),
-            "wired_or_targeted_controls": sum(item["classification"] == "partial" for item in controls),
+            "without_obvious_handler_or_target": sum(
+                not item["has_obvious_handler_or_target"] for item in controls
+            ),
+            "enabled_without_obvious_action": sum(
+                item["classification"] == "no-op" for item in controls
+            ),
+            "disabled_controls": sum(
+                item["classification"] == "disabled" for item in controls
+            ),
+            "controls_with_disabled_state": sum(
+                item["has_disabled_state"] for item in controls
+            ),
+            "wired_or_targeted_controls": sum(
+                item["classification"] == "partial" for item in controls
+            ),
         },
         "pages": sorted(pages),
         "controls": controls,

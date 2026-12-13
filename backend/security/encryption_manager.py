@@ -37,6 +37,7 @@ AES_GCM_NONCE_BYTES = 12
 
 class KeyType(Enum):
     """Encryption key types."""
+
     KEK = "key_encryption_key"  # Master key for encrypting DEKs
     DEK = "data_encryption_key"  # Data encryption keys
     FIELD = "field_encryption_key"  # Field-level encryption
@@ -64,7 +65,7 @@ class EncryptionManager:
         """
         if key_dir is None:
             key_dir = os.environ.get("UKG_KEY_DIR", "data/security/keys")
-            
+
         self.key_dir = key_dir
         self.audit_logger = audit_logger
         self.kek_file = os.path.join(key_dir, "kek.enc")
@@ -91,14 +92,18 @@ class EncryptionManager:
             Fernet instance with KEK
         """
         # Get KEK secret from environment
-        kek_secret = os.environ.get('ENCRYPTION_KEK_SECRET')
+        kek_secret = os.environ.get("ENCRYPTION_KEK_SECRET")
 
         if not kek_secret:
             if os.environ.get("FLASK_ENV", "").lower() == "production":
                 raise RuntimeError("ENCRYPTION_KEK_SECRET is required in production")
             # Generate a strong random secret (for development only)
-            kek_secret = base64.urlsafe_b64encode(secrets.token_bytes(32)).decode('utf-8')
-            logger.warning("Generated temporary KEK secret. Set ENCRYPTION_KEK_SECRET in production!")
+            kek_secret = base64.urlsafe_b64encode(secrets.token_bytes(32)).decode(
+                "utf-8"
+            )
+            logger.warning(
+                "Generated temporary KEK secret. Set ENCRYPTION_KEK_SECRET in production!"
+            )
 
         # Derive KEK from secret using PBKDF2
         salt = self._get_or_create_salt()
@@ -107,7 +112,7 @@ class EncryptionManager:
             length=32,
             salt=salt,
             iterations=600000,  # OWASP recommendation for 2024
-            backend=default_backend()
+            backend=default_backend(),
         )
         key = base64.urlsafe_b64encode(kdf.derive(kek_secret.encode()))
 
@@ -118,11 +123,11 @@ class EncryptionManager:
         salt_file = os.path.join(self.key_dir, "kek.salt")
 
         if os.path.exists(salt_file):
-            with open(salt_file, 'rb') as f:
+            with open(salt_file, "rb") as f:
                 return f.read()
         else:
             salt = secrets.token_bytes(32)
-            with open(salt_file, 'wb') as f:
+            with open(salt_file, "wb") as f:
                 f.write(salt)
             os.chmod(salt_file, 0o600)  # Read/write for owner only
             return salt
@@ -130,19 +135,19 @@ class EncryptionManager:
     def _load_dek_registry(self) -> Dict[str, Any]:
         """Load DEK registry from disk."""
         if os.path.exists(self.dek_registry_file):
-            with open(self.dek_registry_file, 'r') as f:
+            with open(self.dek_registry_file, "r") as f:
                 return json.load(f)
         else:
             return {
                 "keys": [],
                 "current_version": 1,
                 "rotation_days": 90,
-                "last_rotation": datetime.now(UTC).isoformat()
+                "last_rotation": datetime.now(UTC).isoformat(),
             }
 
     def _save_dek_registry(self):
         """Save DEK registry to disk."""
-        with open(self.dek_registry_file, 'w') as f:
+        with open(self.dek_registry_file, "w") as f:
             json.dump(self.dek_registry, f, indent=2)
         os.chmod(self.dek_registry_file, 0o600)
 
@@ -157,11 +162,14 @@ class EncryptionManager:
         rotation_days = self.dek_registry["rotation_days"]
 
         if datetime.now(UTC) - last_rotation > timedelta(days=rotation_days):
-            self._log_audit("key_rotation_triggered", {
-                "reason": "rotation_period_exceeded",
-                "last_rotation": last_rotation.isoformat(),
-                "rotation_days": rotation_days
-            })
+            self._log_audit(
+                "key_rotation_triggered",
+                {
+                    "reason": "rotation_period_exceeded",
+                    "last_rotation": last_rotation.isoformat(),
+                    "rotation_days": rotation_days,
+                },
+            )
             return self._rotate_dek()
 
         # Load current DEK
@@ -171,7 +179,9 @@ class EncryptionManager:
             dek = self._kek.decrypt(encrypted_dek)
             return dek
         except Exception as exc:
-            logger.error("Failed to decrypt the existing DEK registry; refusing destructive key regeneration")
+            logger.error(
+                "Failed to decrypt the existing DEK registry; refusing destructive key regeneration"
+            )
             raise RuntimeError(
                 "Unable to decrypt the existing DEK registry; restore the correct ENCRYPTION_KEK_SECRET"
             ) from exc
@@ -193,10 +203,10 @@ class EncryptionManager:
         version = self.dek_registry["current_version"]
         key_entry = {
             "version": version,
-            "encrypted_key": base64.b64encode(encrypted_dek).decode('utf-8'),
+            "encrypted_key": base64.b64encode(encrypted_dek).decode("utf-8"),
             "created_at": datetime.now(UTC).isoformat(),
             "algorithm": AES_256_GCM_ALGORITHM,
-            "status": "active"
+            "status": "active",
         }
 
         # Mark previous keys as archived (but keep for decryption)
@@ -209,11 +219,14 @@ class EncryptionManager:
 
         self._save_dek_registry()
 
-        self._log_audit("dek_rotated", {
-            "version": version,
-            "previous_version": version - 1 if version > 1 else None,
-            "rotation_date": datetime.now(UTC).isoformat()
-        })
+        self._log_audit(
+            "dek_rotated",
+            {
+                "version": version,
+                "previous_version": version - 1 if version > 1 else None,
+                "rotation_date": datetime.now(UTC).isoformat(),
+            },
+        )
 
         return new_dek
 
@@ -254,7 +267,9 @@ class EncryptionManager:
 
         return Fernet(dek).decrypt(encrypted).decode()
 
-    def _decrypt_legacy_unversioned(self, encrypted: bytes, original_error: Exception) -> str:
+    def _decrypt_legacy_unversioned(
+        self, encrypted: bytes, original_error: Exception
+    ) -> str:
         """Decrypt old unversioned Fernet payloads after the AES-GCM migration."""
         for key_entry in reversed(self.dek_registry.get("keys", [])):
             try:
@@ -284,13 +299,18 @@ class EncryptionManager:
         version = self.dek_registry["current_version"] - 1
         algorithm = self._get_algorithm_by_version(version)
         encrypted = self._encrypt_with_dek(data, self._current_dek, algorithm)
-        encrypted_with_version = f"v{version}:{base64.b64encode(encrypted).decode('utf-8')}"
+        encrypted_with_version = (
+            f"v{version}:{base64.b64encode(encrypted).decode('utf-8')}"
+        )
 
-        self._log_audit("data_encrypted", {
-            "field": field_name,
-            "version": version,
-            "data_hash": hashlib.sha256(data.encode()).hexdigest()[:16]
-        })
+        self._log_audit(
+            "data_encrypted",
+            {
+                "field": field_name,
+                "version": version,
+                "data_hash": hashlib.sha256(data.encode()).hexdigest()[:16],
+            },
+        )
 
         return encrypted_with_version
 
@@ -323,11 +343,16 @@ class EncryptionManager:
             algorithm = self._get_algorithm_by_version(version)
             decrypted = self._decrypt_with_dek(encrypted, dek, algorithm)
 
-            self._log_audit("data_decrypted", {
-                "field": field_name,
-                "version": version,
-                "decrypted_hash": hashlib.sha256(decrypted.encode()).hexdigest()[:16]
-            })
+            self._log_audit(
+                "data_decrypted",
+                {
+                    "field": field_name,
+                    "version": version,
+                    "decrypted_hash": hashlib.sha256(decrypted.encode()).hexdigest()[
+                        :16
+                    ],
+                },
+            )
 
             return decrypted
         else:
@@ -344,7 +369,9 @@ class EncryptionManager:
             except Exception as exc:
                 return self._decrypt_legacy_unversioned(encrypted, exc)
 
-    def encrypt_dict(self, data: Dict[str, Any], fields_to_encrypt: list) -> Dict[str, Any]:
+    def encrypt_dict(
+        self, data: Dict[str, Any], fields_to_encrypt: list
+    ) -> Dict[str, Any]:
         """
         Encrypt specific fields in a dictionary.
 
@@ -361,7 +388,9 @@ class EncryptionManager:
                 result[field] = self.encrypt(str(result[field]), field_name=field)
         return result
 
-    def decrypt_dict(self, data: Dict[str, Any], fields_to_decrypt: list) -> Dict[str, Any]:
+    def decrypt_dict(
+        self, data: Dict[str, Any], fields_to_decrypt: list
+    ) -> Dict[str, Any]:
         """
         Decrypt specific fields in a dictionary.
 
@@ -398,8 +427,12 @@ class EncryptionManager:
             "days_until_rotation": days_until_rotation,
             "rotation_period_days": rotation_days,
             "rotation_needed": days_until_rotation <= 0,
-            "active_keys": sum(1 for k in self.dek_registry["keys"] if k["status"] == "active"),
-            "archived_keys": sum(1 for k in self.dek_registry["keys"] if k["status"] == "archived")
+            "active_keys": sum(
+                1 for k in self.dek_registry["keys"] if k["status"] == "active"
+            ),
+            "archived_keys": sum(
+                1 for k in self.dek_registry["keys"] if k["status"] == "archived"
+            ),
         }
 
     def force_rotation(self) -> Dict[str, Any]:
@@ -413,26 +446,26 @@ class EncryptionManager:
         self._current_dek = self._rotate_dek()
         new_version = self.dek_registry["current_version"] - 1
 
-        self._log_audit("forced_key_rotation", {
-            "old_version": old_version,
-            "new_version": new_version,
-            "timestamp": datetime.now(UTC).isoformat()
-        })
+        self._log_audit(
+            "forced_key_rotation",
+            {
+                "old_version": old_version,
+                "new_version": new_version,
+                "timestamp": datetime.now(UTC).isoformat(),
+            },
+        )
 
         return {
             "status": "success",
             "old_version": old_version,
             "new_version": new_version,
-            "rotation_time": datetime.now(UTC).isoformat()
+            "rotation_time": datetime.now(UTC).isoformat(),
         }
 
     def _log_audit(self, event_type: str, details: Dict[str, Any]):
         """Log encryption operation to audit log."""
         if self.audit_logger:
-            self.audit_logger.log_audit_event(
-                event_type=event_type,
-                details=details
-            )
+            self.audit_logger.log_audit_event(event_type=event_type, details=details)
 
 
 class FieldEncryption:

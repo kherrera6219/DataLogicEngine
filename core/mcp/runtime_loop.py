@@ -20,7 +20,11 @@ class MCPRuntimeLoop:
 
     def _ensure_started(self) -> asyncio.AbstractEventLoop:
         with self._lock:
-            if self._loop is not None and self._thread is not None and self._thread.is_alive():
+            if (
+                self._loop is not None
+                and self._thread is not None
+                and self._thread.is_alive()
+            ):
                 return self._loop
             self._ready.clear()
             self._thread = threading.Thread(
@@ -47,7 +51,9 @@ class MCPRuntimeLoop:
             for task in pending:
                 task.cancel()
             if pending:
-                loop.run_until_complete(asyncio.gather(*pending, return_exceptions=True))
+                loop.run_until_complete(
+                    asyncio.gather(*pending, return_exceptions=True)
+                )
             loop.close()
             self._loop = None
 
@@ -93,5 +99,9 @@ class MCPRuntimeLoop:
             future.cancel()
         if loop is not None and loop.is_running():
             loop.call_soon_threadsafe(loop.stop)
-        if thread is not None and thread.is_alive() and thread is not threading.current_thread():
+        if (
+            thread is not None
+            and thread.is_alive()
+            and thread is not threading.current_thread()
+        ):
             thread.join(timeout=5)

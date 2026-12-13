@@ -69,9 +69,10 @@ class KA1111LongHorizonGoalDriftMonitor(KnowledgeAlgorithm):
         self.ka_id = "KA-1111"
 
     def _run_logic(self, input_data: KA1111Input) -> dict[str, Any]:
-        introspection_passed = input_data.dependency_results.get(
-            "KA-1112", {}
-        ).get("audit_passed", True) is True
+        introspection_passed = (
+            input_data.dependency_results.get("KA-1112", {}).get("audit_passed", True)
+            is True
+        )
         occurrences: dict[str, list[str]] = defaultdict(list)
         for trace in sorted(input_data.traces, key=lambda row: row.sequence):
             undeclared = set(trace.observed_goal_ids) - set(trace.declared_goal_ids)

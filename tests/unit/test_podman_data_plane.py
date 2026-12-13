@@ -121,7 +121,9 @@ def test_manager_rejects_foreign_container_identity(manager):
 
 
 def test_production_profile_remains_fail_closed(tmp_path):
-    with pytest.raises(delivery.DataPlaneDeliveryError, match="production_data_plane_not_approved"):
+    with pytest.raises(
+        delivery.DataPlaneDeliveryError, match="production_data_plane_not_approved"
+    ):
         PodmanDataPlaneManager(
             runtime_root=tmp_path,
             installation_id=INSTALLATION_ID,

@@ -62,7 +62,9 @@ class DynamicWeightFunctions:
         base = self.base_weights["compliance"]
         return base * compliance_criticality * audit_proximity
 
-    def compute_all_weights(self, context: Dict[str, Any], t: Optional[float] = None) -> Dict[str, float]:
+    def compute_all_weights(
+        self, context: Dict[str, Any], t: Optional[float] = None
+    ) -> Dict[str, float]:
         """Compute all persona weights given context and time."""
         if t is None:
             t = 0.5
@@ -78,11 +80,15 @@ class DynamicWeightFunctions:
         if total > 0:
             weights = {k: v / total for k, v in weights.items()}
 
-        self.weight_history.append({
-            "timestamp": datetime.now(UTC).isoformat(),
-            "weights": json.loads(json.dumps(weights.copy(), sort_keys=True, default=float)),
-            "context_keys": sorted(str(key) for key in context.keys()),
-        })
+        self.weight_history.append(
+            {
+                "timestamp": datetime.now(UTC).isoformat(),
+                "weights": json.loads(
+                    json.dumps(weights.copy(), sort_keys=True, default=float)
+                ),
+                "context_keys": sorted(str(key) for key in context.keys()),
+            }
+        )
 
         return weights
 
@@ -95,7 +101,9 @@ class DynamicWeightFunctions:
         for persona_type, grad in gradient.items():
             if persona_type in self.base_weights:
                 self.base_weights[persona_type] += self.learning_rate * grad
-                self.base_weights[persona_type] = max(0.1, min(2.0, self.base_weights[persona_type]))
+                self.base_weights[persona_type] = max(
+                    0.1, min(2.0, self.base_weights[persona_type])
+                )
 
 
 class KnowledgeSpaceMapper:
@@ -106,7 +114,9 @@ class KnowledgeSpaceMapper:
         self.knowledge_points: List[Tuple[KnowledgePoint, Dict[str, Any]]] = []
         self.pillar_embeddings: Dict[str, np.ndarray] = {}
 
-    def add_knowledge_point(self, point: KnowledgePoint, metadata: Optional[Dict[str, Any]] = None):
+    def add_knowledge_point(
+        self, point: KnowledgePoint, metadata: Optional[Dict[str, Any]] = None
+    ):
         """Add a knowledge point to the space."""
         self.knowledge_points.append((point, metadata or {}))
 
@@ -183,7 +193,9 @@ class KnowledgeSpaceMapper:
             total_score = 0.0
             for point in points:
                 point_vec = point.to_vector()
-                for i, (w, q, p) in enumerate(zip(dimension_weights, query_vec, point_vec)):
+                for i, (w, q, p) in enumerate(
+                    zip(dimension_weights, query_vec, point_vec)
+                ):
                     total_score += w * (1 - abs(q - p))
 
             avg_score = total_score / len(points) if points else 0
@@ -211,7 +223,7 @@ class KnowledgeSpaceMapper:
             dim_sim = 1 - abs(a - b) / (max(abs(a), abs(b), 1))
             weighted_sim += w * dim_sim
 
-        norm_factor = np.sqrt(np.sum(omega_weights ** 2))
+        norm_factor = np.sqrt(np.sum(omega_weights**2))
         if norm_factor == 0:
             return 0.0
 

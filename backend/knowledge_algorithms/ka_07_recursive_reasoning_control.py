@@ -2,6 +2,7 @@
 KA-007: Recursive Reasoning Control
 Purpose: Manage and throttle recursive reasoning loops to ensure termination and focus.
 """
+
 import logging
 import json
 import os
@@ -23,10 +24,12 @@ class KA007Input(BaseModel):
     confidence: float = Field(1.0, ge=0.0, le=1.0)
     dependency_results: Dict[str, Dict[str, Any]] = Field(default_factory=dict)
 
+
 class KA007RecursiveReasoningControl(KnowledgeAlgorithm):
     """
     KA-007: Controller for recursive processes. Tracks depth and state to prevent infinite loops.
     """
+
     input_schema = KA007Input
 
     def __init__(self, context: Dict[str, Any]):
@@ -36,7 +39,9 @@ class KA007RecursiveReasoningControl(KnowledgeAlgorithm):
 
     def _load_config(self) -> Dict[str, Any]:
         try:
-            config_path = os.path.join(os.path.dirname(__file__), "config", "ka_07_config.json")
+            config_path = os.path.join(
+                os.path.dirname(__file__), "config", "ka_07_config.json"
+            )
             if os.path.exists(config_path):
                 with open(config_path, "r") as f:
                     return json.load(f)
@@ -48,9 +53,9 @@ class KA007RecursiveReasoningControl(KnowledgeAlgorithm):
         current_depth = input_data.current_depth
         state_history = input_data.state_history
         current_state = input_data.current_state
-        
+
         self.log_execution_step("Checking Recursion Bounds", {"depth": current_depth})
-        
+
         dependencies = input_data.dependency_results
         confidence_result = dependencies.get("KA-014", {})
         budget_result = dependencies.get("KA-1081", {})
@@ -86,16 +91,16 @@ class KA007RecursiveReasoningControl(KnowledgeAlgorithm):
                 "reason": f"Maximum recursion depth {max_depth} reached",
                 **common,
             }
-            
+
         # 2. State Loop Detection
         if self._is_looping(current_state, state_history):
-             return {
+            return {
                 "success": True,
                 "allow_recursion": False,
                 "reason": "Recursion loop detected (duplicate state)",
                 **common,
             }
-            
+
         # 3. Confidence/Entropy check
         decay = self.config.get("confidence_decay_factor", 0.9)
         threshold = self.config.get("termination_threshold", 0.05)
@@ -107,9 +112,9 @@ class KA007RecursiveReasoningControl(KnowledgeAlgorithm):
                 "reason": "Measured entropy exceeds the recursion safety ceiling",
                 **common,
             }
-        
-        effective_confidence = confidence * (decay ** current_depth)
-        
+
+        effective_confidence = confidence * (decay**current_depth)
+
         if effective_confidence < threshold:
             return {
                 "success": True,
@@ -133,6 +138,7 @@ class KA007RecursiveReasoningControl(KnowledgeAlgorithm):
         state_str = json.dumps(current_state, sort_keys=True)
         state_hash = hashlib.sha256(state_str.encode()).hexdigest()
         return state_hash in history
+
 
 def run(context: Dict[str, Any]) -> Dict[str, Any]:
     try:
