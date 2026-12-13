@@ -9,10 +9,18 @@ export interface ComplianceStandard {
 }
 
 /** Shape of GET /compliance/standards (axis-7 compliance hierarchy). */
+/** One node of the registry hierarchy (mega > large > medium > small > granular). */
+export interface ComplianceHierarchyEntry {
+  standard?: Partial<ComplianceStandard> & { label?: string } & Record<string, unknown>;
+  large_standards?: Record<string, ComplianceHierarchyEntry>;
+  medium_standards?: Record<string, ComplianceHierarchyEntry>;
+  small_standards?: Record<string, ComplianceHierarchyEntry>;
+}
+
 export interface ComplianceHierarchyResponse {
   status?: string;
   standard_type?: string;
-  hierarchy?: Record<string, { standard?: Partial<ComplianceStandard> & Record<string, unknown> }>;
+  hierarchy?: Record<string, ComplianceHierarchyEntry>;
   total_standards?: number;
 }
 

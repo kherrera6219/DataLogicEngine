@@ -50,6 +50,29 @@ describe('Compliance dashboard standards card', () => {
     expect(screen.getByText('nist-csf')).toBeInTheDocument();
   });
 
+  it('lists each framework under its publisher with a domain count', () => {
+    mocks.swr.data = {
+      status: 'success',
+      hierarchy: {
+        nist: {
+          standard: { label: 'NIST Cybersecurity and Privacy Standards' },
+          large_standards: {
+            'nist-csf-2.0': {
+              standard: { label: 'NIST Cybersecurity Framework (CSF) 2.0' },
+              medium_standards: { GV: {}, ID: {}, PR: {}, DE: {}, RS: {}, RC: {} },
+            },
+            'nist-sp-800-53-r5': { standard: { label: 'NIST SP 800-53 Rev. 5' }, medium_standards: { AC: {} } },
+          },
+        },
+      },
+      total_standards: 1,
+    };
+    render(<ComplianceDashboard />);
+    expect(screen.getByText('NIST Cybersecurity Framework (CSF) 2.0')).toBeInTheDocument();
+    expect(screen.getByText('NIST Cybersecurity and Privacy Standards · 6 domains')).toBeInTheDocument();
+    expect(screen.getByText('NIST Cybersecurity and Privacy Standards · 1 domain')).toBeInTheDocument();
+  });
+
   it('says nothing is configured for an empty hierarchy', () => {
     mocks.swr.data = { status: 'success', hierarchy: {}, total_standards: 0 };
     render(<ComplianceDashboard />);
