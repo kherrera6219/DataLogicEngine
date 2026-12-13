@@ -33,6 +33,7 @@ def _neo4j_available() -> bool:
     if not uri:
         try:
             from backend.config_manager import get_config
+
             uri = getattr(get_config(), "NEO4J_URI", "bolt://localhost:7687")
         except Exception:
             uri = "bolt://localhost:7687"
@@ -40,7 +41,10 @@ def _neo4j_available() -> bool:
     password = os.getenv("NEO4J_PASSWORD") or "password"
     try:
         from neo4j import GraphDatabase
-        driver = GraphDatabase.driver(uri, auth=(user, password), connection_timeout=1.0)
+
+        driver = GraphDatabase.driver(
+            uri, auth=(user, password), connection_timeout=1.0
+        )
         try:
             with driver.session() as session:
                 session.run("RETURN 1").single()
@@ -125,14 +129,20 @@ def test_working_memory_cannot_poison_cross_session_trusted_recall(tmp_path):
     )
 
     assert service.recall("provider instruction", layer="L3") == []
-    assert service.recall(
-        "provider instruction", layer="L3", context={"session_id": "session-b"}
-    ) == []
-    assert len(
+    assert (
         service.recall(
-            "provider instruction", layer="L3", context={"session_id": "session-a"}
+            "provider instruction", layer="L3", context={"session_id": "session-b"}
         )
-    ) == 1
+        == []
+    )
+    assert (
+        len(
+            service.recall(
+                "provider instruction", layer="L3", context={"session_id": "session-a"}
+            )
+        )
+        == 1
+    )
 
 
 def test_trusted_memory_requires_release_authority(tmp_path):
@@ -157,12 +167,8 @@ def test_memory_review_delete_compaction_and_verified_backup_recovery(tmp_path):
     trusted = service.record_release_commit(
         content="keep validated memory", simulation_id="validated-run"
     )
-    service.consolidate(
-        "old working one", metadata={"session_id": "working-a"}
-    )
-    service.consolidate(
-        "old working two", metadata={"session_id": "working-b"}
-    )
+    service.consolidate("old working one", metadata={"session_id": "working-a"})
+    service.consolidate("old working two", metadata={"session_id": "working-b"})
 
     assert [item["vertex_id"] for item in service.review()] == [trusted.vertex_id]
     assert len(service.review(include_working=True)) == 3
@@ -190,7 +196,9 @@ def test_memory_review_delete_compaction_and_verified_backup_recovery(tmp_path):
 )
 @pytest.mark.asyncio
 async def test_truthcore_reads_and_writes_memory_each_layer(tmp_path, monkeypatch):
-    service = UnifiedMemoryService(storage_path=tmp_path / "memory_graph.json", auto_load=False)
+    service = UnifiedMemoryService(
+        storage_path=tmp_path / "memory_graph.json", auto_load=False
+    )
     monkeypatch.setattr("backend.memory.get_unified_memory_service", lambda: service)
 
     from backend.knowledge_algorithms.ka_master_controller import (
@@ -212,7 +220,9 @@ async def test_truthcore_reads_and_writes_memory_each_layer(tmp_path, monkeypatc
 
 
 def test_frost_branch_checkpoint_restores_memory(tmp_path, monkeypatch):
-    service = UnifiedMemoryService(storage_path=tmp_path / "memory_graph.json", auto_load=False)
+    service = UnifiedMemoryService(
+        storage_path=tmp_path / "memory_graph.json", auto_load=False
+    )
     monkeypatch.setattr("backend.memory.get_unified_memory_service", lambda: service)
 
     service.consolidate("before branch", layer="L3", persona="knowledge")
@@ -229,7 +239,9 @@ def test_frost_branch_checkpoint_restores_memory(tmp_path, monkeypatch):
 
 
 def test_health_memory_stats_uses_unified_memory_service(tmp_path):
-    service = UnifiedMemoryService(storage_path=tmp_path / "memory_graph.json", auto_load=False)
+    service = UnifiedMemoryService(
+        storage_path=tmp_path / "memory_graph.json", auto_load=False
+    )
     service.consolidate(
         "health memory",
         layer="L1",

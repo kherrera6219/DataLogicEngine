@@ -16,6 +16,8 @@ def test_production_enabled_algorithms_contain_no_unseeded_random_calls():
     for entry in catalog.values():
         if not entry.production_enabled:
             continue
-        source = Path(*entry.implementation.rsplit(".", 1)[0].split(".")).with_suffix(".py")
+        source = Path(*entry.implementation.rsplit(".", 1)[0].split(".")).with_suffix(
+            ".py"
+        )
         text = source.read_text(encoding="utf-8")
         assert "random." not in text, entry.ka_id

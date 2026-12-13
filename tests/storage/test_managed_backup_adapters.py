@@ -191,7 +191,13 @@ class FakeCollection:
 
     def get(self, **_kwargs):
         if self.name == "dle_schema_registry":
-            return {"ids": [], "documents": [], "embeddings": [], "metadatas": [], "uris": []}
+            return {
+                "ids": [],
+                "documents": [],
+                "embeddings": [],
+                "metadatas": [],
+                "uris": [],
+            }
         return {
             "ids": ["node-1"],
             "documents": ["source content"],
@@ -218,9 +224,7 @@ class FakeChromaRestoreCollection:
 
     def upsert(self, ids, **values):
         for index, item_id in enumerate(ids):
-            self.records[item_id] = {
-                key: items[index] for key, items in values.items()
-            }
+            self.records[item_id] = {key: items[index] for key, items in values.items()}
 
     def count(self):
         return len(self.records)
@@ -248,13 +252,13 @@ def test_managed_store_exports_capture_versions_state_and_hashable_artifacts(tmp
         FakePostgresManager(), "18.4", "alembic-head", outstanding=2
     ).export(tmp_path / "postgresql")
     (tmp_path / "redis").mkdir()
-    redis = RedisDurableExportAdapter(
-        FakeRedis(), "8.8.0", "dle.redis.v1"
-    ).export(tmp_path / "redis")
+    redis = RedisDurableExportAdapter(FakeRedis(), "8.8.0", "dle.redis.v1").export(
+        tmp_path / "redis"
+    )
     (tmp_path / "neo4j").mkdir()
-    neo4j = Neo4jLogicalBackupAdapter(
-        FakeNeo4j(), "5.26.28", "dle.neo4j.v1"
-    ).export(tmp_path / "neo4j")
+    neo4j = Neo4jLogicalBackupAdapter(FakeNeo4j(), "5.26.28", "dle.neo4j.v1").export(
+        tmp_path / "neo4j"
+    )
     (tmp_path / "chroma").mkdir()
     chroma = ChromaCollectionBackupAdapter(
         FakeChroma(), "1.5.9", "dle.chroma.v1"
@@ -327,7 +331,9 @@ def test_retained_export_allowlists_versions_and_excludes_credentials(tmp_path):
     component = RetainedFilesBackupAdapter(root, "configuration.v1").export(destination)
 
     assert component.item_count == 3
-    all_bytes = b"".join(path.read_bytes() for path in destination.rglob("*") if path.is_file())
+    all_bytes = b"".join(
+        path.read_bytes() for path in destination.rglob("*") if path.is_file()
+    )
     assert b"credential-secret-sentinel" not in all_bytes
 
 
@@ -339,16 +345,21 @@ def test_managed_restore_adapters_reproduce_store_native_exports(tmp_path):
 
     postgres_source = export_root / "postgresql"
     postgres_source.mkdir()
-    postgres_source.joinpath("datalogic.pg_dump").write_bytes(b"PGDMP\x01logical-backup")
+    postgres_source.joinpath("datalogic.pg_dump").write_bytes(
+        b"PGDMP\x01logical-backup"
+    )
     postgres_manager = FakePostgresManager()
     postgres = PostgreSQLDumpBackupAdapter(
         postgres_manager, "18.4", "alembic-head", outstanding=0
     )
     postgres.restore(postgres_source, restore_root)
-    assert postgres.verify_restore(
-        restore_root,
-        postgres.export(postgres_source),
-    )["status"] == "pass"
+    assert (
+        postgres.verify_restore(
+            restore_root,
+            postgres.export(postgres_source),
+        )["status"]
+        == "pass"
+    )
 
     redis_source = export_root / "redis"
     redis_source.mkdir()
@@ -359,7 +370,9 @@ def test_managed_restore_adapters_reproduce_store_native_exports(tmp_path):
         FakeRedisRestore(), "8.8.0", "dle.redis.v1"
     )
     redis_target.restore(redis_source, restore_root)
-    assert redis_target.verify_restore(restore_root, redis_component)["status"] == "pass"
+    assert (
+        redis_target.verify_restore(restore_root, redis_component)["status"] == "pass"
+    )
 
     neo4j_source = export_root / "neo4j"
     neo4j_source.mkdir()
@@ -370,7 +383,9 @@ def test_managed_restore_adapters_reproduce_store_native_exports(tmp_path):
         FakeNeo4jRestore(), "5.26.28", "dle.neo4j.v1"
     )
     neo4j_target.restore(neo4j_source, restore_root)
-    assert neo4j_target.verify_restore(restore_root, neo4j_component)["status"] == "pass"
+    assert (
+        neo4j_target.verify_restore(restore_root, neo4j_component)["status"] == "pass"
+    )
 
     chroma_source = export_root / "chroma"
     chroma_source.mkdir()
@@ -381,7 +396,9 @@ def test_managed_restore_adapters_reproduce_store_native_exports(tmp_path):
         FakeChromaRestore(), "1.5.9", "dle.chroma.v1"
     )
     chroma_target.restore(chroma_source, restore_root)
-    assert chroma_target.verify_restore(restore_root, chroma_component)["status"] == "pass"
+    assert (
+        chroma_target.verify_restore(restore_root, chroma_component)["status"] == "pass"
+    )
 
 
 def test_minio_and_retained_restore_preserve_hashes_and_exclude_secrets(tmp_path):
@@ -413,7 +430,10 @@ def test_minio_and_retained_restore_preserve_hashes_and_exclude_secrets(tmp_path
         target_store, ("audit-logs", bucket), "candidate", "dle.minio.v1"
     )
     target_adapter.restore(object_source, tmp_path / "isolated")
-    assert target_adapter.verify_restore(tmp_path / "isolated", component)["status"] == "pass"
+    assert (
+        target_adapter.verify_restore(tmp_path / "isolated", component)["status"]
+        == "pass"
+    )
     assert target_store.get(bucket, "user/result.json") == b'{"result":true}'
 
     runtime_root = tmp_path / "runtime"
@@ -433,5 +453,7 @@ def test_minio_and_retained_restore_preserve_hashes_and_exclude_secrets(tmp_path
     isolated.mkdir()
     retained_target = RetainedFilesBackupAdapter(isolated, "configuration.v1")
     retained_target.restore(retained_source, isolated)
-    assert retained_target.verify_restore(isolated, retained_component)["status"] == "pass"
+    assert (
+        retained_target.verify_restore(isolated, retained_component)["status"] == "pass"
+    )
     assert not (isolated / "security" / "data-plane-credentials.json").exists()

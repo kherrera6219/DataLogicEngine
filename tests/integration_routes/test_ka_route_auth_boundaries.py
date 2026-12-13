@@ -116,7 +116,9 @@ class _FakeTruthEngine:
         self.created_session = None
         self.processed_session_id = None
 
-    async def create_session(self, query, user_id=None, tenant_id=None, context=None, tier=None):
+    async def create_session(
+        self, query, user_id=None, tenant_id=None, context=None, tier=None
+    ):
         self.created_session = {
             "query": query,
             "user_id": user_id,
@@ -172,9 +174,7 @@ def _install_api_key_user(
     monkeypatch.setattr(
         api_decorators.ExternalAPIKey,
         "verify_key",
-        staticmethod(
-            lambda _key: db.session.get(ExternalAPIKey, key_id)
-        ),
+        staticmethod(lambda _key: db.session.get(ExternalAPIKey, key_id)),
     )
     return user_id
 
@@ -257,8 +257,14 @@ def test_ka_algorithm_list_accepts_external_api_key(app, client, monkeypatch):
     body = response.get_json()
     assert body["success"] is True
     assert body["algorithms"][0]["id"] == "KA-001"
-    assert body["algorithms"][0]["purpose"] == "Decompose query into ordered tasks and dependencies"
-    assert body["algorithms"][0]["description"] == "Decompose query into ordered tasks and dependencies"
+    assert (
+        body["algorithms"][0]["purpose"]
+        == "Decompose query into ordered tasks and dependencies"
+    )
+    assert (
+        body["algorithms"][0]["description"]
+        == "Decompose query into ordered tasks and dependencies"
+    )
     assert body["algorithms"][0]["catalog_version"] == "1.0.0"
     assert body["manifest_version"] == "test"
 
@@ -318,7 +324,9 @@ def test_ka_algorithm_list_uses_id_as_name_fallback(app, client, monkeypatch):
     assert body["algorithms"][0]["name"] == "KA-001"
 
 
-def test_ka_execute_accepts_documented_payload_with_api_key_principal(app, client, monkeypatch):
+def test_ka_execute_accepts_documented_payload_with_api_key_principal(
+    app, client, monkeypatch
+):
     controller = _FakeKAController()
     monkeypatch.setattr(ka_routes, "_controller", controller)
     _install_api_key_user(app, monkeypatch, username="ka_execute_user")
@@ -394,23 +402,20 @@ def test_ka_compatibility_execute_requires_plan_for_high_risk_work(
 
     controller.algorithms["KA-001"]["metadata"]["Risk_Class"] = "Medium"
     controller.definition.contract.risk_classes = ["Medium"]
-    controller.definition.contract.effect_class = (
-        "effect_oriented_review_required"
-    )
+    controller.definition.contract.effect_class = "effect_oriented_review_required"
     effect_response = client.post(
         "/api/v1/ka/algorithms/KA-001/execute",
         json={"input": {"query": "propose an effect"}},
         headers={"X-API-Key": "ukg_valid_ka_key"},
     )
     assert effect_response.status_code == 409
-    assert (
-        effect_response.get_json()["code"]
-        == "KA_PLAN_CONFIRMATION_REQUIRED"
-    )
+    assert effect_response.get_json()["code"] == "KA_PLAN_CONFIRMATION_REQUIRED"
     assert controller.last_execution is None
 
 
-def test_ka_history_serializes_persisted_execution_for_frontend(app, client, monkeypatch):
+def test_ka_history_serializes_persisted_execution_for_frontend(
+    app, client, monkeypatch
+):
     controller = _FakeKAController()
     controller.algorithms["KA-001"]["metadata"]["Risk_Class"] = "High"
     monkeypatch.setattr(ka_routes, "_controller", controller)
@@ -682,4 +687,6 @@ def test_legacy_ka_alias_emits_deprecation_headers(tmp_path, monkeypatch):
 
     assert response.status_code == 200
     assert response.headers["Deprecation"] == "true"
-    assert response.headers["Link"] == '</api/v1/ka/algorithms>; rel="successor-version"'
+    assert (
+        response.headers["Link"] == '</api/v1/ka/algorithms>; rel="successor-version"'
+    )

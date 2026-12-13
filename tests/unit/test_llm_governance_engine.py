@@ -22,7 +22,10 @@ def test_governance_blocks_prompt_injection():
     )
 
     assert decision.ok is False
-    assert "guardrail" in (decision.error or "").lower() or "blocked" in (decision.error or "").lower()
+    assert (
+        "guardrail" in (decision.error or "").lower()
+        or "blocked" in (decision.error or "").lower()
+    )
 
 
 def test_governance_blocks_obfuscated_and_dan_style_injections():
@@ -51,7 +54,9 @@ def test_governance_enforces_request_token_budget():
 
 def test_output_classification_detects_sensitive_patterns():
     engine = AIGovernanceEngine(db_session=None)
-    classification = engine.classify_output("SSN 123-45-6789 and email user@example.com")
+    classification = engine.classify_output(
+        "SSN 123-45-6789 and email user@example.com"
+    )
 
     assert classification["risk_level"] == "high"
     assert "possible_ssn" in classification["flags"]

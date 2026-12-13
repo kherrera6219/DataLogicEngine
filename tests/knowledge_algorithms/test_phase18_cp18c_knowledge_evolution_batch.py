@@ -210,8 +210,7 @@ def test_ka_1046_memory_patcher_plans_tier_without_applying_effect():
 
     assert result.success is True
     assert [
-        operation["recommended_tier"]
-        for operation in result.output["patch_operations"]
+        operation["recommended_tier"] for operation in result.output["patch_operations"]
     ] == ["long_term", "quarantine"]
     assert result.output["approval_required_count"] == 1
     assert result.output["patch_applied"] is False

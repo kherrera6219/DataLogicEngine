@@ -10,8 +10,12 @@ import sentry_sdk
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Send a Sentry test event.")
-    parser.add_argument("--message", default="DataLogicEngine test alert", help="Message to send")
-    parser.add_argument("--tag", action="append", default=[], help="Tags in key=value format")
+    parser.add_argument(
+        "--message", default="DataLogicEngine test alert", help="Message to send"
+    )
+    parser.add_argument(
+        "--tag", action="append", default=[], help="Tags in key=value format"
+    )
     args = parser.parse_args()
 
     dsn = os.environ.get("SENTRY_DSN")

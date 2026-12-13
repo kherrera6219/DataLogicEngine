@@ -261,7 +261,9 @@ def run_managed_data_plane_migrations(app, runtime) -> dict[str, object]:
             write_adoption_receipt(
                 runtime.runtime_root / ADOPTION_RECEIPT_RELATIVE_PATH,
                 {
-                    "target_version": str(app.config.get("APP_VERSION", PRODUCT_VERSION)),
+                    "target_version": str(
+                        app.config.get("APP_VERSION", PRODUCT_VERSION)
+                    ),
                     "source_sha256": plan["source_sha256"],
                     "backup_sha256": backup["sha256"],
                     "tables": imported_tables,

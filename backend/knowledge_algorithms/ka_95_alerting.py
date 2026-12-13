@@ -42,9 +42,7 @@ class KA095Alerting(KnowledgeAlgorithm):
                 "level": input_data.level,
             },
         )
-        deduplicated = deduplication_key in set(
-            input_data.recent_deduplication_keys
-        )
+        deduplicated = deduplication_key in set(input_data.recent_deduplication_keys)
         should_alert = input_data.level != "info" and not deduplicated
         policy = self.config.get("escalation_policy", "ops_on_call")
         proposal = (

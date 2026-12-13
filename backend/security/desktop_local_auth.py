@@ -70,7 +70,9 @@ def get_or_create_install_secret() -> str:
     if env_secret:
         return env_secret
 
-    secret_file = Path(os.environ.get("DESKTOP_INSTALL_SECRET_FILE") or _default_secret_file())
+    secret_file = Path(
+        os.environ.get("DESKTOP_INSTALL_SECRET_FILE") or _default_secret_file()
+    )
     secret_file.parent.mkdir(parents=True, exist_ok=True)
     from backend.security import dpapi_store
     from backend.security.windows_acl import ensure_restricted_user_acl
@@ -96,8 +98,13 @@ def get_or_create_install_secret() -> str:
         generated = secrets.token_hex(32)
         encrypted = dpapi_store.encrypt_data(generated)
         if not encrypted:
-            if production_desktop or os.environ.get("FLASK_ENV", "").lower() == "production":
-                raise RuntimeError("DPAPI is required for the production desktop install secret")
+            if (
+                production_desktop
+                or os.environ.get("FLASK_ENV", "").lower() == "production"
+            ):
+                raise RuntimeError(
+                    "DPAPI is required for the production desktop install secret"
+                )
             _INSTALL_SECRET_CACHE = generated
             return generated
 
@@ -114,7 +121,9 @@ def get_or_create_install_secret() -> str:
 def _remember_issued_nonce(nonce: str, expires_at: int) -> None:
     now = int(time.time())
     with _ISSUED_DESKTOP_NONCES_LOCK:
-        expired = [key for key, expiry in _ISSUED_DESKTOP_NONCES.items() if expiry <= now]
+        expired = [
+            key for key, expiry in _ISSUED_DESKTOP_NONCES.items() if expiry <= now
+        ]
         for key in expired:
             _ISSUED_DESKTOP_NONCES.pop(key, None)
         _ISSUED_DESKTOP_NONCES[nonce] = expires_at
@@ -229,7 +238,11 @@ def verify_desktop_request_signature(
         now = int(time.time())
         expires_at = now + max(30, min(max_skew_seconds, 900))
         with _CONSUMED_REQUEST_NONCES_LOCK:
-            expired = [nonce for nonce, expiry in _CONSUMED_REQUEST_NONCES.items() if expiry <= now]
+            expired = [
+                nonce
+                for nonce, expiry in _CONSUMED_REQUEST_NONCES.items()
+                if expiry <= now
+            ]
             for nonce in expired:
                 _CONSUMED_REQUEST_NONCES.pop(nonce, None)
             if request_nonce in _CONSUMED_REQUEST_NONCES:
@@ -274,7 +287,9 @@ def verify_desktop_ipc_signature(
     return True, ""
 
 
-def issue_desktop_auth_challenge(session_obj: MutableMapping[str, object]) -> Tuple[str, int]:
+def issue_desktop_auth_challenge(
+    session_obj: MutableMapping[str, object],
+) -> Tuple[str, int]:
     """Issue one-time nonce and persist it in the current session."""
     nonce = secrets.token_urlsafe(32)
     ttl_seconds = _nonce_ttl_seconds()

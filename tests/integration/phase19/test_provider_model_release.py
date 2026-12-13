@@ -110,15 +110,11 @@ def test_release_preparation_preserves_bounded_dependency_proposals(tmp_path):
     record = _submit(service)
 
     assert record["version_proposal"]["registry_write_applied"] is False
-    assert record["experiment_proposal"]["analysis_status"] == (
-        "MEASUREMENT_REQUIRED"
-    )
+    assert record["experiment_proposal"]["analysis_status"] == ("MEASUREMENT_REQUIRED")
     assert record["experiment_proposal"]["routing_applied"] is False
     assert record["pruning_proposal"]["planned_parameter_removal"] == 200_000
     assert record["pruning_proposal"]["pruning_applied"] is False
-    assert record["quantization_proposal"][
-        "actual_size_measurement_required"
-    ] is True
+    assert record["quantization_proposal"]["actual_size_measurement_required"] is True
     assert record["quantization_proposal"]["quantization_applied"] is False
     for canonical_id in ("KA-087", "KA-088", "KA-089", "KA-090"):
         assert len(record["dependency_plan_sha256"][canonical_id]) == 64
@@ -195,9 +191,7 @@ def test_release_preparation_rejects_tampered_ka_claim_before_write(tmp_path):
         def execute_operation_sync(self, **kwargs):
             execution = super().execute_operation_sync(**kwargs)
             if "KA-083" in execution.results:
-                execution.results["KA-083"]["output"][
-                    "deployment_applied"
-                ] = True
+                execution.results["KA-083"]["output"]["deployment_applied"] = True
             return execution
 
     coordinator = TamperedCoordinator()

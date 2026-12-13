@@ -120,8 +120,7 @@ def verify() -> dict[str, Any]:
     missing_route_literals = sorted(
         path
         for path in route_literals
-        if f"route('{path}'" not in routes
-        and f'route("{path}"' not in routes
+        if f"route('{path}'" not in routes and f'route("{path}"' not in routes
     )
     if missing_route_literals:
         errors.append("backend_routes")
@@ -130,9 +129,7 @@ def verify() -> dict[str, Any]:
             errors.append(f"route_scope:{scope}")
 
     model = _read("models.py")
-    migration = _read(
-        "migrations/versions/0a1b2c3d4e5f_add_ka_product_runs.py"
-    )
+    migration = _read("migrations/versions/0a1b2c3d4e5f_add_ka_product_runs.py")
     for field in (
         "principal_key",
         "request_encryption",
@@ -157,12 +154,10 @@ def verify() -> dict[str, Any]:
         "exact_confirmation": "hmac.compare_digest" in workflow,
         "idempotency_race": "except IntegrityError" in workflow,
         "cooperative_cancel": "cancellation_check=" in workflow,
-        "cross_process_lease": "prefix=\"ka:product-runs\"" in workflow,
+        "cross_process_lease": 'prefix="ka:product-runs"' in workflow,
         "lease_renewal": "self._coordinator.renew(" in workflow,
         "interrupted_no_replay": "KA_RUN_INTERRUPTED" in workflow,
-        "effect_receipt_validation": (
-            "_validate_applied_effect_receipts" in workflow
-        ),
+        "effect_receipt_validation": ("_validate_applied_effect_receipts" in workflow),
     }
     for name, passed in workflow_controls.items():
         if not passed:
@@ -176,13 +171,9 @@ def verify() -> dict[str, Any]:
     if not PYTHON_METHODS <= async_methods:
         errors.append("python_sdk_async_methods")
 
-    typescript_sdk = _read(
-        "sdk/DataLogicEngine_TypeScript_SDK/src/index.ts"
-    )
+    typescript_sdk = _read("sdk/DataLogicEngine_TypeScript_SDK/src/index.ts")
     missing_typescript = sorted(
-        method
-        for method in TYPESCRIPT_METHODS
-        if f" {method}(" not in typescript_sdk
+        method for method in TYPESCRIPT_METHODS if f" {method}(" not in typescript_sdk
     )
     if missing_typescript:
         errors.append("typescript_sdk_methods")

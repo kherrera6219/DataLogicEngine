@@ -8,7 +8,11 @@ import json
 from typing import Any
 from datetime import UTC, datetime
 
-from backend.governed_execution.contracts import EvidenceRecord, GovernedRequest, SourceRecord
+from backend.governed_execution.contracts import (
+    EvidenceRecord,
+    GovernedRequest,
+    SourceRecord,
+)
 
 
 def retrieve_evidence(
@@ -58,12 +62,18 @@ def retrieve_evidence(
     raw: list[tuple[str, dict[str, Any]]] = []
 
     try:
-        raw.extend(("document", item) for item in rag_service.search_documents(query, k=per_source))
+        raw.extend(
+            ("document", item)
+            for item in rag_service.search_documents(query, k=per_source)
+        )
     except Exception as exc:
         warnings.append(f"document_retrieval_failed:{type(exc).__name__}")
 
     try:
-        raw.extend(("knowledge", item) for item in rag_service.search_knowledge(query, k=per_source))
+        raw.extend(
+            ("knowledge", item)
+            for item in rag_service.search_knowledge(query, k=per_source)
+        )
     except Exception as exc:
         warnings.append(f"knowledge_retrieval_failed:{type(exc).__name__}")
 
@@ -117,7 +127,10 @@ def retrieve_evidence(
         except Exception as exc:
             warnings.append(f"truth_memory_retrieval_failed:{type(exc).__name__}")
 
-    min_score = _score(request.constraints.get("min_relevance_score"), os.environ.get("RAG_MIN_SCORE", "0.15"))
+    min_score = _score(
+        request.constraints.get("min_relevance_score"),
+        os.environ.get("RAG_MIN_SCORE", "0.15"),
+    )
     suspicious_markers = tuple(
         str(marker).lower()
         for marker in getattr(rag_service, "SUSPICIOUS_RETRIEVAL_MARKERS", ())
@@ -137,20 +150,32 @@ def retrieve_evidence(
         reverse=True,
     ):
         if not isinstance(item, dict):
-            decisions.append({"source_kind": source_kind, "disposition": "rejected", "reason": "invalid_result"})
+            decisions.append(
+                {
+                    "source_kind": source_kind,
+                    "disposition": "rejected",
+                    "reason": "invalid_result",
+                }
+            )
             continue
         text = str(item.get("text") or "").strip()
         score = float(item.get("score", 0.0) or 0.0)
         raw_metadata = item.get("metadata")
         metadata = raw_metadata if isinstance(raw_metadata, dict) else {}
         raw_citation = item.get("citation")
-        citation: dict[str, Any] = raw_citation if isinstance(raw_citation, dict) else {}
+        citation: dict[str, Any] = (
+            raw_citation if isinstance(raw_citation, dict) else {}
+        )
         content_hash = str(
             citation.get("content_hash")
             or metadata.get("content_hash")
             or sha256(text.encode("utf-8")).hexdigest()
         )
-        origin = citation.get("source_path") or metadata.get("origin") or metadata.get("source_path")
+        origin = (
+            citation.get("source_path")
+            or metadata.get("origin")
+            or metadata.get("source_path")
+        )
         source_id = str(item.get("id") or "").strip()
         if not source_id:
             stable_key = f"{source_kind}:{origin or 'unknown'}:{content_hash}"
@@ -161,23 +186,35 @@ def retrieve_evidence(
             "score": score,
         }
         if not text:
-            decisions.append({**decision, "disposition": "rejected", "reason": "empty_text"})
+            decisions.append(
+                {**decision, "disposition": "rejected", "reason": "empty_text"}
+            )
             continue
         if score < min_score:
-            decisions.append({**decision, "disposition": "rejected", "reason": "below_threshold"})
+            decisions.append(
+                {**decision, "disposition": "rejected", "reason": "below_threshold"}
+            )
             continue
         if source_id in seen:
-            decisions.append({**decision, "disposition": "rejected", "reason": "duplicate"})
+            decisions.append(
+                {**decision, "disposition": "rejected", "reason": "duplicate"}
+            )
             continue
         if selected_by_source_kind.get(source_kind, 0) >= max_per_source_kind:
             decisions.append(
-                {**decision, "disposition": "rejected", "reason": "source_diversity_limit"}
+                {
+                    **decision,
+                    "disposition": "rejected",
+                    "reason": "source_diversity_limit",
+                }
             )
             continue
         lowered = text.lower()
         if any(marker and marker in lowered for marker in suspicious_markers):
             warnings.append(f"suspicious_retrieval_rejected:{source_id}")
-            decisions.append({**decision, "disposition": "rejected", "reason": "content_defense"})
+            decisions.append(
+                {**decision, "disposition": "rejected", "reason": "content_defense"}
+            )
             continue
         authority_metadata, authority_reason = _validate_ingestion_authority(
             request,
@@ -202,17 +239,26 @@ def retrieve_evidence(
                 "ingestion_id": authority_metadata["_authority_ingestion_id"],
             }
             content_hash = authority_metadata["_authority_content_hash"]
-        if source_id.startswith("ki_") and request.constraints.get("use_graph_context") is True:
+        if (
+            source_id.startswith("ki_")
+            and request.constraints.get("use_graph_context") is True
+        ):
             graph_attempts += 1
             graph_context, graph_error = _load_graph_context(
-                authority_locator["parent_source_id"] if authority_locator else source_id
+                authority_locator["parent_source_id"]
+                if authority_locator
+                else source_id
             )
             if graph_error:
                 graph_failures += 1
                 warnings.append(f"graph_context_unavailable:{source_id}:{graph_error}")
                 if request.constraints.get("requires_graph_context") is True:
                     decisions.append(
-                        {**decision, "disposition": "rejected", "reason": "graph_context_required"}
+                        {
+                            **decision,
+                            "disposition": "rejected",
+                            "reason": "graph_context_required",
+                        }
                     )
                     continue
             if graph_context:
@@ -220,21 +266,32 @@ def retrieve_evidence(
         remaining_characters = max_evidence_chars - selected_characters
         if remaining_characters <= 0:
             decisions.append(
-                {**decision, "disposition": "rejected", "reason": "evidence_character_budget"}
+                {
+                    **decision,
+                    "disposition": "rejected",
+                    "reason": "evidence_character_budget",
+                }
             )
             continue
         bounded_text = text[: min(4_000, remaining_characters)]
         if authority_locator:
             citation["locator"] = {
                 **authority_locator,
-                "source_span_end": authority_locator["source_span_start"] + len(bounded_text),
+                "source_span_end": authority_locator["source_span_start"]
+                + len(bounded_text),
             }
         permissions = _json_object(metadata.get("permissions"))
         transformation_chain = metadata.get("transformation_chain")
         if not isinstance(transformation_chain, list):
             transformation_chain = []
-        source_type = str(citation.get("source_type") or metadata.get("source_type") or source_kind)
-        title = citation.get("source_title") or metadata.get("title") or metadata.get("filename")
+        source_type = str(
+            citation.get("source_type") or metadata.get("source_type") or source_kind
+        )
+        title = (
+            citation.get("source_title")
+            or metadata.get("title")
+            or metadata.get("filename")
+        )
         raw_locator = citation.get("locator")
         locator: dict[str, Any] = raw_locator if isinstance(raw_locator, dict) else {}
         evidence.append(
@@ -265,9 +322,12 @@ def retrieve_evidence(
                     source_type=source_type,
                     origin=str(origin) if origin is not None else None,
                     title=str(title) if title is not None else None,
-                    author_publisher=metadata.get("author_publisher") or metadata.get("author"),
-                    captured_at=metadata.get("captured_at") or metadata.get("ingested_at"),
-                    effective_at=metadata.get("effective_at") or metadata.get("published_at"),
+                    author_publisher=metadata.get("author_publisher")
+                    or metadata.get("author"),
+                    captured_at=metadata.get("captured_at")
+                    or metadata.get("ingested_at"),
+                    effective_at=metadata.get("effective_at")
+                    or metadata.get("published_at"),
                     permissions=permissions,
                     transformation_chain=transformation_chain,
                     embedding_revision=metadata.get("embedding_revision"),
@@ -277,7 +337,9 @@ def retrieve_evidence(
         )
         decisions.append({**decision, "disposition": "selected", "reason": "eligible"})
         seen.add(source_id)
-        selected_by_source_kind[source_kind] = selected_by_source_kind.get(source_kind, 0) + 1
+        selected_by_source_kind[source_kind] = (
+            selected_by_source_kind.get(source_kind, 0) + 1
+        )
         selected_characters += len(bounded_text)
         if len(evidence) >= max_items:
             break
@@ -285,7 +347,9 @@ def retrieve_evidence(
     if graph_requested:
         has_relationships = any(item.metadata.get("graph_context") for item in evidence)
         if graph_failures:
-            request.metadata["_graph_context_status"] = "partial" if has_relationships else "unavailable"
+            request.metadata["_graph_context_status"] = (
+                "partial" if has_relationships else "unavailable"
+            )
         elif has_relationships:
             request.metadata["_graph_context_status"] = "relationships_included"
         elif graph_attempts:
@@ -337,13 +401,24 @@ def _validate_ingestion_authority(
         if not has_app_context():
             return {}, "postgresql_authority_unavailable"
         from extensions import db
-        from models import IngestionChunk, IngestionFile, IngestionJob, KnowledgeGraphNode
+        from models import (
+            IngestionChunk,
+            IngestionFile,
+            IngestionJob,
+            KnowledgeGraphNode,
+        )
 
         vector_revision = str(metadata.get("source_revision") or "").strip()
         if not vector_revision:
             return {}, "source_revision_missing"
-        span_keys = ("source_span_start", "source_span_end", "source_span_sha256",
-                     "source_parent_sha256", "vector_chunk_index", "vector_parent_id")
+        span_keys = (
+            "source_span_start",
+            "source_span_end",
+            "source_span_sha256",
+            "source_parent_sha256",
+            "vector_chunk_index",
+            "vector_parent_id",
+        )
         is_span = any(key in metadata for key in span_keys)
         parent_id = metadata.get("vector_parent_id") if is_span else source_id
         span_start = 0
@@ -352,10 +427,18 @@ def _validate_ingestion_authority(
             start = metadata.get("source_span_start")
             end = metadata.get("source_span_end")
             index = metadata.get("vector_chunk_index")
-            if (not isinstance(parent_id, str) or not parent_id.startswith("ki_")
-                or type(start) is not int or type(end) is not int
-                or type(index) is not int or index < 0 or start < 0 or end <= start
-                or source_id != (parent_id if index == 0 else f"{parent_id}:chunk:{index}")):
+            if (
+                not isinstance(parent_id, str)
+                or not parent_id.startswith("ki_")
+                or type(start) is not int
+                or type(end) is not int
+                or type(index) is not int
+                or index < 0
+                or start < 0
+                or end <= start
+                or source_id
+                != (parent_id if index == 0 else f"{parent_id}:chunk:{index}")
+            ):
                 return {}, "source_span_invalid"
             span_start, span_end = int(start), int(end)
         candidates = IngestionChunk.query.filter_by(node_uid=parent_id).all()
@@ -377,9 +460,8 @@ def _validate_ingestion_authority(
             ):
                 continue
             defense = _json_object(source_file.defense_result)
-            if (
-                defense.get("policy_version") != "content-defense.v1"
-                or not defense.get("safe_for_retrieval")
+            if defense.get("policy_version") != "content-defense.v1" or not defense.get(
+                "safe_for_retrieval"
             ):
                 return {}, "content_defense_not_approved"
             if is_span:
@@ -388,11 +470,17 @@ def _validate_ingestion_authority(
                     return {}, "source_parent_unavailable"
                 parent_text = node.content
                 parent_hash = sha256(parent_text.encode("utf-8")).hexdigest()
-                if (parent_hash != chunk.chunk_sha256
-                    or metadata.get("source_parent_sha256") != parent_hash):
+                if (
+                    parent_hash != chunk.chunk_sha256
+                    or metadata.get("source_parent_sha256") != parent_hash
+                ):
                     return {}, "content_hash_mismatch"
-                if (span_end > len(parent_text) or parent_text[span_start:span_end] != text
-                    or metadata.get("source_span_sha256") != sha256(text.encode("utf-8")).hexdigest()):
+                if (
+                    span_end > len(parent_text)
+                    or parent_text[span_start:span_end] != text
+                    or metadata.get("source_span_sha256")
+                    != sha256(text.encode("utf-8")).hexdigest()
+                ):
                     return {}, "source_span_mismatch"
             elif sha256(text.encode("utf-8")).hexdigest() != chunk.chunk_sha256:
                 return {}, "content_hash_mismatch"
@@ -402,9 +490,9 @@ def _validate_ingestion_authority(
             if job.tenant_id and str(request_tenant or "") != str(job.tenant_id):
                 return {}, "tenant_permission_denied"
             source_file.last_retrieved_at = datetime.now(UTC)
-            source_file.last_retrieval_trace_id = str(
-                request.metadata.get("_trace_id") or ""
-            ) or None
+            source_file.last_retrieval_trace_id = (
+                str(request.metadata.get("_trace_id") or "") or None
+            )
             db.session.flush()
             authority = {
                 "source_revision": chunk.source_revision,
@@ -419,7 +507,9 @@ def _validate_ingestion_authority(
             if is_span and node is not None:
                 authority["_authority_content_hash"] = chunk.content_sha256
                 authority["_authority_source_path"] = source_file.relative_path
-                authority["_authority_title"] = node.title or node.label or source_file.relative_path
+                authority["_authority_title"] = (
+                    node.title or node.label or source_file.relative_path
+                )
                 authority["_authority_ingestion_id"] = str(job.id)
                 authority["_authority_locator"] = {
                     "chunk_index": chunk.chunk_index,

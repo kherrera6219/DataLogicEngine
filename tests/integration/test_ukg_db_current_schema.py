@@ -28,7 +28,11 @@ def test_nodes_keep_original_id_and_level_in_attributes(app):
         assert created is not None
         assert created["original_id"] == "legacy-7"
         assert created["level"] == 2
-        assert created["attributes"] == {"source": "seed", "original_id": "legacy-7", "level": 2}
+        assert created["attributes"] == {
+            "source": "seed",
+            "original_id": "legacy-7",
+            "level": 2,
+        }
 
         updated = manager.update_node("node-a", {"level": 3})
         assert updated is not None
@@ -40,24 +44,37 @@ def test_edges_link_nodes_and_traverse_with_current_columns(app):
     with app.app_context():
         manager = _manager()
         for uid in ("src", "dst"):
-            assert manager.create_node({"uid": uid, "node_type": "concept", "label": uid, "axis_number": 1})
+            assert manager.create_node(
+                {"uid": uid, "node_type": "concept", "label": uid, "axis_number": 1}
+            )
 
         edge = manager.create_edge(
-            {"uid": "edge-1", "edge_type": "cites", "source_uid": "src", "target_uid": "dst", "label": "cites"}
+            {
+                "uid": "edge-1",
+                "edge_type": "cites",
+                "source_uid": "src",
+                "target_uid": "dst",
+                "label": "cites",
+            }
         )
         assert edge is not None
         assert edge["attributes"] == {"label": "cites"}
 
         outgoing = manager.get_outgoing_edges("src")
         incoming = manager.get_incoming_edges("dst")
-        assert [(item["target_uid"], item["label"]) for item in outgoing] == [("dst", "cites")]
+        assert [(item["target_uid"], item["label"]) for item in outgoing] == [
+            ("dst", "cites")
+        ]
         assert [item["source_uid"] for item in incoming] == ["src"]
         assert manager.get_edges_by_type("cites")[0]["source_uid"] == "src"
 
         neighbors = manager.get_neighbors("src", direction="outgoing")
         assert {node["uid"] for node in neighbors["nodes"]} == {"src", "dst"}
 
-        assert manager.update_edge("edge-1", {"label": "supports"})["attributes"]["label"] == "supports"
+        assert (
+            manager.update_edge("edge-1", {"label": "supports"})["attributes"]["label"]
+            == "supports"
+        )
 
 
 def test_knowledge_algorithms_store_schemas_in_config_schema(app):
@@ -84,7 +101,13 @@ def test_node_repository_creates_nodes_on_the_current_schema(app):
 
     with app.app_context():
         created = NodeRepository(tenant_id="tenant-a").create(
-            {"uid": "repo-node", "node_type": "concept", "label": "Repo", "axis_number": 1, "level": 4}
+            {
+                "uid": "repo-node",
+                "node_type": "concept",
+                "label": "Repo",
+                "axis_number": 1,
+                "level": 4,
+            }
         )
         assert created is not None
         assert created["level"] == 4

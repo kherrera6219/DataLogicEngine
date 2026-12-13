@@ -33,14 +33,18 @@ def ensure_storage_file(path: str) -> None:
         json.dump({"personas": [], "domain_mappings": {}}, handle, indent=2)
 
 
-def find_persona(loader: PersonaLoader, persona_id: str) -> Optional[Tuple[str, PersonaProfile]]:
+def find_persona(
+    loader: PersonaLoader, persona_id: str
+) -> Optional[Tuple[str, PersonaProfile]]:
     for persona_type, personas in loader.personas_by_type.items():
         if persona_id in personas:
             return persona_type, personas[persona_id]
     return None
 
 
-def list_personas(loader: PersonaLoader, persona_type: Optional[str], as_json: bool) -> int:
+def list_personas(
+    loader: PersonaLoader, persona_type: Optional[str], as_json: bool
+) -> int:
     personas = []
     if persona_type:
         personas = list(loader.get_all_personas_by_type(persona_type).values())
@@ -156,7 +160,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Manage Quad Persona profiles.")
     parser.add_argument(
         "--storage-path",
-        default=os.environ.get("PERSONA_STORAGE_PATH", os.path.join("data", "personas_db.json")),
+        default=os.environ.get(
+            "PERSONA_STORAGE_PATH", os.path.join("data", "personas_db.json")
+        ),
         help="Path to personas JSON storage",
     )
 
@@ -167,7 +173,9 @@ def build_parser() -> argparse.ArgumentParser:
     list_parser.add_argument("--json", action="store_true", help="Output JSON")
 
     add_parser = subparsers.add_parser("add", help="Add a persona")
-    add_parser.add_argument("--persona-type", required=True, choices=PERSONA_TYPE_TO_AXIS.keys())
+    add_parser.add_argument(
+        "--persona-type", required=True, choices=PERSONA_TYPE_TO_AXIS.keys()
+    )
     add_parser.add_argument("--name", required=True)
     add_parser.add_argument("--description", default="")
     add_parser.add_argument("--persona-id")

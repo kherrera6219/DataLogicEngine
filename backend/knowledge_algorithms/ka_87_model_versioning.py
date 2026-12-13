@@ -39,9 +39,7 @@ class KA087VersioningInput(BaseModel):
         default=None,
         pattern=r"^[0-9a-f]{7,64}$",
     )
-    release_channel: Literal["candidate", "staging", "production"] = (
-        "candidate"
-    )
+    release_channel: Literal["candidate", "staging", "production"] = "candidate"
 
     @field_validator("artifact_name")
     @classmethod

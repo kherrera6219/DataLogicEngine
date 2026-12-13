@@ -18,8 +18,8 @@ def test_no_orphan_pyc_on_mainline():
 
     orphans = find_orphans()
     labels = [f"{row['dir']}/{row['module']} ({row['pyc']})" for row in orphans]
-    assert labels == [], (
-        "Orphan .pyc without sibling .py found:\n" + "\n".join(labels[:40])
+    assert labels == [], "Orphan .pyc without sibling .py found:\n" + "\n".join(
+        labels[:40]
     )
 
 

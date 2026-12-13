@@ -95,7 +95,9 @@ def _safe_refinement_receipt(outputs: dict[str, Any]) -> dict[str, Any] | None:
             continue
         steps.append(
             {
-                "step": raw_step.get("step") if isinstance(raw_step.get("step"), int) else None,
+                "step": raw_step.get("step")
+                if isinstance(raw_step.get("step"), int)
+                else None,
                 "step_id": _safe_text(raw_step.get("step_id"), limit=80),
                 "name": _safe_text(raw_step.get("name"), limit=100),
                 "status": _safe_text(raw_step.get("status"), limit=40),
@@ -153,7 +155,9 @@ def _narrative(
     if status == "running":
         text = f"Started {name}."
     elif status in {"failed", "fail", "blocked", "cancelled"}:
-        suffix = f" Error code: {_safe_text(error_code, limit=80)}." if error_code else ""
+        suffix = (
+            f" Error code: {_safe_text(error_code, limit=80)}." if error_code else ""
+        )
         text = f"{name} did not complete successfully.{suffix}"
     elif refinement_step:
         step = refinement_step.get("step")
@@ -168,8 +172,10 @@ def _narrative(
         text = f"Retrieved and recorded {count} evidence records."
         warnings = outputs.get("warnings")
         if isinstance(warnings, list) and any(
-            isinstance(warning, str) and (
-                "_retrieval_failed:" in warning or warning.startswith("retrieval_unavailable:")
+            isinstance(warning, str)
+            and (
+                "_retrieval_failed:" in warning
+                or warning.startswith("retrieval_unavailable:")
             )
             for warning in warnings
         ):
@@ -220,9 +226,7 @@ def present_stage_event(run_id: str, stage: Any, *, sequence: int) -> dict[str, 
             f"{_safe_text(inputs.get('name'), limit=80) or 'Refinement'}"
         )
     else:
-        name = _public_name(
-            _value(stage, "name", _value(stage, "stage_name", "Stage"))
-        )
+        name = _public_name(_value(stage, "name", _value(stage, "stage_name", "Stage")))
     layer_index = _layer_index(stage, inputs)
     step_index = _step_index(stage, inputs)
     error_code = _safe_text(_value(stage, "error_code"), limit=80) or None

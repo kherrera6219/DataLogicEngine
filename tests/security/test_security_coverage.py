@@ -5,26 +5,30 @@ import os
 from unittest.mock import MagicMock, patch, mock_open
 
 # Import the modules under test
-# We use patch.dict in the fixture to ensure clean imports if needed, 
+# We use patch.dict in the fixture to ensure clean imports if needed,
 # but simple imports usually work if side-effects are low.
 from backend.security.security_manager import SecurityManager
 from backend.security.encryption_manager import EncryptionManager
+
 
 class TestSecurityManager:
     @pytest.fixture
     def mock_fs(self):
         """Mock filesystem operations."""
-        with patch("os.makedirs"), \
-             patch("os.path.exists", return_value=False), \
-             patch("builtins.open", mock_open()):
+        with (
+            patch("os.makedirs"),
+            patch("os.path.exists", return_value=False),
+            patch("builtins.open", mock_open()),
+        ):
             yield
 
     @pytest.fixture
     def security_manager(self, mock_fs):
         """Initialize SecurityManager with mocked threads and FS."""
-        with patch("threading.Thread"), \
-             patch.object(SecurityManager, "_initialize_encryption"):
-             
+        with (
+            patch("threading.Thread"),
+            patch.object(SecurityManager, "_initialize_encryption"),
+        ):
             # Mock the cipher directly since we mocked _initialize_encryption
             sm = SecurityManager()
             sm.cipher = MagicMock()
@@ -56,14 +60,14 @@ class TestSecurityManager:
         hashed, salt = security_manager.hash_password(pwd)
         assert isinstance(hashed, str)
         assert isinstance(salt, bytes)
-        
+
     def test_verify_password(self, security_manager):
         pwd = "mypassword"
         hashed, salt = security_manager.hash_password(pwd)
-        
+
         # Verify correct
         assert security_manager.verify_password(pwd, hashed, salt) is True
-        
+
         # Verify incorrect
         assert security_manager.verify_password("wrong", hashed, salt) is False
 
@@ -71,7 +75,7 @@ class TestSecurityManager:
         key = "user_123"
         limit = 2
         period = 60
-        
+
         # First call
         assert security_manager.check_rate_limit(key, limit, period) is True
         # Second call
@@ -81,6 +85,7 @@ class TestSecurityManager:
 
 
 from cryptography.fernet import Fernet
+
 
 class TestEncryptionManager:
     @pytest.fixture
@@ -95,18 +100,30 @@ class TestEncryptionManager:
         # In the real code: key = base64.urlsafe_b64encode(kdf.derive(...))
         # Fernet(key)
         # So 'derive' should return 32 bytes.
-        mock_32_bytes = b'0' * 32 
+        mock_32_bytes = b"0" * 32
 
-        with patch("os.makedirs"), \
-             patch("os.path.exists", return_value=False), \
-             patch("builtins.open", mock_open()), \
-             patch("cryptography.fernet.Fernet.generate_key", return_value=valid_key), \
-             patch.object(EncryptionManager, "_get_or_create_salt", return_value=b'mock_salt_bytes'), \
-             patch("cryptography.hazmat.primitives.kdf.pbkdf2.PBKDF2HMAC.derive", return_value=mock_32_bytes), \
-             patch.object(EncryptionManager, "_load_dek_registry", return_value={"keys": [], "current_key_id": None}), \
-             patch.object(EncryptionManager, "_save_dek_registry"), \
-             patch.object(EncryptionManager, "_rotate_dek", return_value=MagicMock()):
-             
+        with (
+            patch("os.makedirs"),
+            patch("os.path.exists", return_value=False),
+            patch("builtins.open", mock_open()),
+            patch("cryptography.fernet.Fernet.generate_key", return_value=valid_key),
+            patch.object(
+                EncryptionManager,
+                "_get_or_create_salt",
+                return_value=b"mock_salt_bytes",
+            ),
+            patch(
+                "cryptography.hazmat.primitives.kdf.pbkdf2.PBKDF2HMAC.derive",
+                return_value=mock_32_bytes,
+            ),
+            patch.object(
+                EncryptionManager,
+                "_load_dek_registry",
+                return_value={"keys": [], "current_key_id": None},
+            ),
+            patch.object(EncryptionManager, "_save_dek_registry"),
+            patch.object(EncryptionManager, "_rotate_dek", return_value=MagicMock()),
+        ):
             em = EncryptionManager(key_dir="/tmp/keys")
             return em
 
@@ -116,7 +133,6 @@ class TestEncryptionManager:
         assert enc_manager._kek is not None
 
     def test_load_or_create_kek_generation(self, enc_manager):
-         # This tested internal behavior which we partially mocked out in fixture.
-         # Instead, verify the properties of the initialized manager
-         assert enc_manager._kek is not None
-
+        # This tested internal behavior which we partially mocked out in fixture.
+        # Instead, verify the properties of the initialized manager
+        assert enc_manager._kek is not None

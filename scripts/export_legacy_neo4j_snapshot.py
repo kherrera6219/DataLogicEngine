@@ -78,14 +78,21 @@ def main() -> int:
             ).data()
     finally:
         driver.close()
-    payload = json.loads(json.dumps({
-        "schema_version": SNAPSHOT_SCHEMA_VERSION,
-        "source": "released-datalogicengine-docker-neo4j",
-        "created_at": datetime.now(UTC).isoformat(),
-        "nodes": nodes,
-        "relationships": relationships,
-    }, default=str))
-    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    payload = json.loads(
+        json.dumps(
+            {
+                "schema_version": SNAPSHOT_SCHEMA_VERSION,
+                "source": "released-datalogicengine-docker-neo4j",
+                "created_at": datetime.now(UTC).isoformat(),
+                "nodes": nodes,
+                "relationships": relationships,
+            },
+            default=str,
+        )
+    )
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode(
+        "utf-8"
+    )
     payload["sha256"] = hashlib.sha256(canonical).hexdigest()
     destination = (
         args.runtime_root.resolve()
@@ -95,7 +102,9 @@ def main() -> int:
     )
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary = destination.with_suffix(".tmp")
-    temporary.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    temporary.write_text(
+        json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    )
     os.replace(temporary, destination)
     ensure_restricted_user_acl(destination, required=os.name == "nt")
     print(

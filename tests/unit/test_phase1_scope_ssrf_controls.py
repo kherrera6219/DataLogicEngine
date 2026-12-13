@@ -2,7 +2,10 @@ import asyncio
 
 import pytest
 
-from backend.mcp_server.connector_metrics import connector_metrics_snapshot, reset_connector_metrics
+from backend.mcp_server.connector_metrics import (
+    connector_metrics_snapshot,
+    reset_connector_metrics,
+)
 from backend.mcp_server.registry import ToolRegistry
 from backend.mcp_server.scope_enforcement import (
     ScopeEnforcementError,
@@ -63,7 +66,9 @@ def test_scope_enforcement_strict_mode_requires_context(monkeypatch):
 
 def test_ssrf_blocks_loopback_by_default():
     with pytest.raises(SSRFProtectionError):
-        validate_outbound_url("http://127.0.0.1:5000/api/v1/graph/stats", allow_private_hosts=False)
+        validate_outbound_url(
+            "http://127.0.0.1:5000/api/v1/graph/stats", allow_private_hosts=False
+        )
 
 
 def test_ssrf_allows_explicit_private_allowlist():

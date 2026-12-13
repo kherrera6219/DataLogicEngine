@@ -60,7 +60,11 @@ def test_load_from_neo4j_uses_graph_store_records():
                 return [
                     {
                         "labels": ["Pillar"],
-                        "props": {"uid": "pillar-1", "code": "PL01", "name": "Healthcare"},
+                        "props": {
+                            "uid": "pillar-1",
+                            "code": "PL01",
+                            "name": "Healthcare",
+                        },
                     },
                     {
                         "labels": ["KnowledgeNode"],

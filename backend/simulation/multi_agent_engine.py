@@ -26,9 +26,18 @@ from backend.simulation.contracts import (
 
 logger = logging.getLogger(__name__)
 
+
 class SimulationEvent:
     """A discrete event within a simulation timeline."""
-    def __init__(self, step: int, agent: str, action: str, content: str, impact_score: Optional[float] = None):
+
+    def __init__(
+        self,
+        step: int,
+        agent: str,
+        action: str,
+        content: str,
+        impact_score: Optional[float] = None,
+    ):
         self.step = step
         self.agent = agent
         self.action = action  # e.g., "ARGUE", "REBUT", "AGREE", "SYNTHESIZE"
@@ -38,12 +47,12 @@ class SimulationEvent:
 
     def to_dict(self):
         return {
-            'step': self.step,
-            'agent': self.agent,
-            'action': self.action,
-            'content': self.content,
-            'impact_score': self.impact_score,
-            'timestamp': self.timestamp.isoformat()
+            "step": self.step,
+            "agent": self.agent,
+            "action": self.action,
+            "content": self.content,
+            "impact_score": self.impact_score,
+            "timestamp": self.timestamp.isoformat(),
         }
 
     @classmethod
@@ -56,8 +65,10 @@ class SimulationEvent:
             payload.get("impact_score"),
         )
 
+
 class SimulationResult:
     """The final outcome of a simulation run."""
+
     def __init__(self, simulation_id: str):
         self.simulation_id = simulation_id
         self.status = "initialized"
@@ -78,17 +89,18 @@ class SimulationResult:
 
     def to_dict(self):
         return {
-            'simulation_id': self.simulation_id,
-            'status': self.status,
-            'consensus_reached': self.consensus_reached,
-            'final_conclusion': self.final_conclusion,
-            'confidence_score': self.confidence_score,
-            'validation': self.validation,
-            'budget': self.budget,
-            'event_count': len(self.events),
-            'events': [e.to_dict() for e in self.events],
-            'metadata': self.metadata
+            "simulation_id": self.simulation_id,
+            "status": self.status,
+            "consensus_reached": self.consensus_reached,
+            "final_conclusion": self.final_conclusion,
+            "confidence_score": self.confidence_score,
+            "validation": self.validation,
+            "budget": self.budget,
+            "event_count": len(self.events),
+            "events": [e.to_dict() for e in self.events],
+            "metadata": self.metadata,
         }
+
 
 class MultiAgentSimulationEngine:
     """
@@ -165,10 +177,12 @@ class MultiAgentSimulationEngine:
                 "query": sanitized_query,
                 "context": context,
                 "created_at": datetime.now(),
-                "status": "Ready"
+                "status": "Ready",
             }
             self.simulation_count += 1
-            self.logger.info(f"Created simulation {sim_id} (total: {self.simulation_count})")
+            self.logger.info(
+                f"Created simulation {sim_id} (total: {self.simulation_count})"
+            )
             return sim_id
         except Exception as e:
             self.logger.error(f"Failed to create simulation: {e}")
@@ -236,14 +250,15 @@ class MultiAgentSimulationEngine:
 
         try:
             async with asyncio.timeout(timeout):
-                query = sim_data['query']
+                query = sim_data["query"]
                 supplied_evidence = list(
                     (sim_data.get("context") or {}).get("_simulation_evidence") or []
                 )
                 participant_specs = {
                     str(item.get("id")): item
                     for item in (
-                        (sim_data.get("context") or {}).get("_simulation_participants") or []
+                        (sim_data.get("context") or {}).get("_simulation_participants")
+                        or []
                     )
                     if isinstance(item, dict) and item.get("id")
                 }
@@ -273,22 +288,30 @@ class MultiAgentSimulationEngine:
                         f"{scenario_context_block or '{}'}\n\nSupplied evidence:\n"
                         f"{evidence_block or 'None'}"
                     )
-                    context_analysis = await self._call_llm(context_prompt, "Orchestrator")
+                    context_analysis = await self._call_llm(
+                        context_prompt, "Orchestrator"
+                    )
                     state["context_analysis"] = context_analysis
                     result.add_event(
-                        SimulationEvent(1, "Orchestrator", "CONTEXTUALIZE", context_analysis)
+                        SimulationEvent(
+                            1, "Orchestrator", "CONTEXTUALIZE", context_analysis
+                        )
                     )
                     await checkpoint("contextualize")
 
                 personas = list(plan.participants)
                 if not any(event.action == "SELECT_AGENTS" for event in result.events):
                     result.add_event(
-                        SimulationEvent(2, "Orchestrator", "SELECT_AGENTS", f"Selected: {personas}")
+                        SimulationEvent(
+                            2, "Orchestrator", "SELECT_AGENTS", f"Selected: {personas}"
+                        )
                     )
-                result.metadata['personas'] = personas
+                result.metadata["personas"] = personas
 
                 turns = plan.debate_turns
-                debate_history = [str(value) for value in state.get("debate_history") or []]
+                debate_history = [
+                    str(value) for value in state.get("debate_history") or []
+                ]
 
                 for i in range(len(debate_history), turns):
                     agent = personas[i % len(personas)]
@@ -309,7 +332,9 @@ class MultiAgentSimulationEngine:
                         )
                         if part
                     )
-                    history_context = "\n".join([f"{e.agent}: {e.content}" for e in result.events[-3:]])
+                    history_context = "\n".join(
+                        [f"{e.agent}: {e.content}" for e in result.events[-3:]]
+                    )
                     debate_prompt = f"""Previous discussion:
 {history_context}
 
@@ -320,13 +345,13 @@ Consider the previous arguments and either support, refute, or extend them."""
                     argument = await self._call_llm(debate_prompt, agent)
                     debate_history.append(argument)
 
-                    result.add_event(SimulationEvent(3+i, agent, "ARGUE", argument))
+                    result.add_event(SimulationEvent(3 + i, agent, "ARGUE", argument))
                     state["debate_history"] = list(debate_history)
                     await checkpoint(f"debate_{i + 1}")
 
                 synthesis_prompt = f"""Based on this multi-expert debate about '{query}':
 
-{chr(10).join([f'{i+1}. {arg}' for i, arg in enumerate(debate_history)])}
+{chr(10).join([f"{i + 1}. {arg}" for i, arg in enumerate(debate_history)])}
 
 Provide a synthesized conclusion that integrates all perspectives. Preserve any
 supplied evidence labels such as [S1] beside the claims they support. Do not add
@@ -337,7 +362,9 @@ labels or factual claims that were not present in the debate."""
                     synthesis = await self._call_llm(synthesis_prompt, "Synthesizer")
                     state["final_conclusion"] = synthesis
                     result.add_event(
-                        SimulationEvent(3 + turns, "Synthesizer", "SYNTHESIZE", synthesis)
+                        SimulationEvent(
+                            3 + turns, "Synthesizer", "SYNTHESIZE", synthesis
+                        )
                     )
                     await checkpoint("synthesis")
                 result.final_conclusion = synthesis
@@ -370,13 +397,15 @@ labels or factual claims that were not present in the debate."""
         except asyncio.TimeoutError:
             self.logger.error(f"Simulation {simulation_id} timed out after {timeout}s")
             result.status = "timeout"
-            result.metadata['error'] = f"Simulation exceeded timeout of {timeout} seconds"
+            result.metadata["error"] = (
+                f"Simulation exceeded timeout of {timeout} seconds"
+            )
             return result.to_dict()
         except Exception as e:
             self.logger.error(f"Simulation {simulation_id} failed: {e}", exc_info=True)
             result.status = "failed"
-            result.metadata['error'] = str(e)
-            result.metadata['error_type'] = type(e).__name__
+            result.metadata["error"] = str(e)
+            result.metadata["error_type"] = type(e).__name__
             return result.to_dict()
         finally:
             if simulation_id in self.active_simulations:
@@ -392,16 +421,18 @@ labels or factual claims that were not present in the debate."""
         try:
             asyncio.get_running_loop()
             import concurrent.futures
+
             with concurrent.futures.ThreadPoolExecutor() as executor:
                 future = executor.submit(
-                    asyncio.run,
-                    self.run_simulation(sim_id, depth="standard")
+                    asyncio.run, self.run_simulation(sim_id, depth="standard")
                 )
                 return future.result()
         except RuntimeError:
             return asyncio.run(self.run_simulation(sim_id, depth="standard"))
 
 
-def create_multi_agent_simulation_engine(llm_gateway=None) -> MultiAgentSimulationEngine:
+def create_multi_agent_simulation_engine(
+    llm_gateway=None,
+) -> MultiAgentSimulationEngine:
     """Factory function to create a MultiAgentSimulationEngine instance."""
     return MultiAgentSimulationEngine(llm_gateway=llm_gateway)

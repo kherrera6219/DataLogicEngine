@@ -21,10 +21,29 @@ def _quantum_context():
         "entropy": 0.6,
         "simulation_pass": 2,
         "beliefs": [
-            {"id": "fact", "content": "release architecture policy", "type": "fact", "confidence": 0.9},
-            {"content": "release architecture evidence", "type": "analysis", "confidence": 0.8},
-            {"id": "reg", "content": "release regulatory evidence", "type": "regulation", "confidence": 0.7},
-            {"id": "comp", "content": "release compliance evidence", "type": "compliance", "confidence": 0.6},
+            {
+                "id": "fact",
+                "content": "release architecture policy",
+                "type": "fact",
+                "confidence": 0.9,
+            },
+            {
+                "content": "release architecture evidence",
+                "type": "analysis",
+                "confidence": 0.8,
+            },
+            {
+                "id": "reg",
+                "content": "release regulatory evidence",
+                "type": "regulation",
+                "confidence": 0.7,
+            },
+            {
+                "id": "comp",
+                "content": "release compliance evidence",
+                "type": "compliance",
+                "confidence": 0.6,
+            },
         ],
         "goals": [
             {"id": "goal-release", "content": "release architecture evidence policy"},
@@ -40,14 +59,20 @@ def _quantum_context():
 def test_quantum_computer_activation_extraction_and_end_to_end_processing():
     np.random.seed(7)
     computer = SimulatedQuantumComputer(
-        {"qubit_register_size": 8, "collapse_iterations": 5, "confidence_threshold": 0.8}
+        {
+            "qubit_register_size": 8,
+            "collapse_iterations": 5,
+            "confidence_threshold": 0.8,
+        }
     )
 
     high_confidence = {"confidence_score": 0.9, "entropy": 0.1, "role_conflicts": 0}
     assert computer.process(high_confidence) is high_confidence
     assert computer._should_activate({"confidence_score": 0.7}) is True
     assert computer._should_activate({"confidence_score": 1, "entropy": 0.5}) is True
-    assert computer._should_activate({"confidence_score": 1, "role_conflicts": 2}) is True
+    assert (
+        computer._should_activate({"confidence_score": 1, "role_conflicts": 2}) is True
+    )
 
     context = _quantum_context()
     result = computer.process(context)
@@ -68,15 +93,32 @@ def test_quantum_computer_activation_extraction_and_end_to_end_processing():
     )
     assert persona_beliefs[0]["id"] == "b0"
     assert synthesis_beliefs[0]["id"] == "b0"
-    assert computer._extract_confidence_scores({"persona_results": {"one": {}}})["personas"] == {}
+    assert (
+        computer._extract_confidence_scores({"persona_results": {"one": {}}})[
+            "personas"
+        ]
+        == {}
+    )
 
 
 def test_quantum_computer_internal_branches_and_result_templates():
     np.random.seed(3)
-    computer = SimulatedQuantumComputer({"qubit_register_size": 2, "collapse_iterations": 2})
+    computer = SimulatedQuantumComputer(
+        {"qubit_register_size": 2, "collapse_iterations": 2}
+    )
     beliefs = [
-        {"id": "a", "content": "shared policy words", "type": "fact", "confidence": 1.0},
-        {"id": "b", "content": "shared policy words", "type": "analysis", "confidence": 0.0},
+        {
+            "id": "a",
+            "content": "shared policy words",
+            "type": "fact",
+            "confidence": 1.0,
+        },
+        {
+            "id": "b",
+            "content": "shared policy words",
+            "type": "analysis",
+            "confidence": 0.0,
+        },
         {"id": "ignored", "content": "over register", "confidence": 0.5},
     ]
     computer._initialize_belief_states(beliefs, {})
@@ -98,7 +140,11 @@ def test_quantum_computer_internal_branches_and_result_templates():
     computer.quantum_register.update(
         {
             "q-fact": {"belief_id": "fact", "type": "fact", "entangled_with": []},
-            "q-analysis": {"belief_id": "analysis", "type": "analysis", "entangled_with": []},
+            "q-analysis": {
+                "belief_id": "analysis",
+                "type": "analysis",
+                "entangled_with": [],
+            },
             "q-reg": {"belief_id": "reg", "type": "regulation", "entangled_with": []},
             "q-comp": {"belief_id": "comp", "type": "compliance", "entangled_with": []},
             "q-other": {"belief_id": "other", "type": "other", "entangled_with": []},
@@ -155,7 +201,10 @@ def test_quantum_helper_components_cover_normalization_and_defaults():
 
     collapse = QuantumCollapseSimulator()
     assert collapse.simulate_collapse({"a": 0, "b": 0}, 4)["iterations"] == 4
-    assert collapse.simulate_collapse({"a": 1, "b": 3}, 4)["most_probable_state"] in {"a", "b"}
+    assert collapse.simulate_collapse({"a": 1, "b": 3}, 4)["most_probable_state"] in {
+        "a",
+        "b",
+    }
     assert len(collapse.get_collapse_history()) == 2
 
     superposition = SuperpositionLogicEngine()
@@ -167,7 +216,10 @@ def test_quantum_helper_components_cover_normalization_and_defaults():
     assert weighted_states[1]["probability"] == 0.75
     assert superposition.get_superposition("missing") == {}
     assert superposition.collapse_superposition("missing", collapse) == {}
-    assert superposition.collapse_superposition("weighted", collapse)["id"] in {"a", "b"}
+    assert superposition.collapse_superposition("weighted", collapse)["id"] in {
+        "a",
+        "b",
+    }
 
 
 def test_simqos_kernel_full_operator_contract():
@@ -180,15 +232,24 @@ def test_simqos_kernel_full_operator_contract():
     assert len(kernel.quantum_registers) == 4
 
     assert kernel.fidelity_project({"knowledge": 0.8}, 0.4, 0.9) > 0
-    kernel.state_superpose("decision", [{"id": "go", "probability": 0.8}, {"id": "stop", "probability": 0.2}])
+    kernel.state_superpose(
+        "decision",
+        [{"id": "go", "probability": 0.8}, {"id": "stop", "probability": 0.2}],
+    )
     kernel.entangle("go", "policy", 0.5)
     assert kernel.observe("decision")["id"] in {"go", "stop"}
     assert kernel.observe("missing") == {}
 
     assert kernel.simulate_decoherence([])["is_decoherent"] is False
-    assert kernel.simulate_decoherence(
-        [{"confidence_score": 0.9, "entropy": 0.1}, {"confidence_score": 0.5, "entropy": 0.4}]
-    )["is_decoherent"] is True
+    assert (
+        kernel.simulate_decoherence(
+            [
+                {"confidence_score": 0.9, "entropy": 0.1},
+                {"confidence_score": 0.5, "entropy": 0.4},
+            ]
+        )["is_decoherent"]
+        is True
+    )
     dispatch = kernel.dispatch_to_layer9(
         {"quantum_trust_fidelity": 0.9, "collapsed_beliefs": {"a": {}}}
     )

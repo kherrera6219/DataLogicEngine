@@ -10,9 +10,18 @@ class RiskThreatAxis:
 
     axis_number = 15
     axis_name = "Risk & Threat Context"
-    description = "Technical, security, compliance, financial, schedule, and reputational risk"
+    description = (
+        "Technical, security, compliance, financial, schedule, and reputational risk"
+    )
 
-    DIMENSIONS = ("technical", "security", "compliance", "financial", "schedule", "reputational")
+    DIMENSIONS = (
+        "technical",
+        "security",
+        "compliance",
+        "financial",
+        "schedule",
+        "reputational",
+    )
 
     KEYWORDS = {
         "outage": "technical",

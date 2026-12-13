@@ -14,50 +14,80 @@ from tests.conftest import create_test_user
 @pytest.mark.asyncio
 async def test_transcript_survives_but_index_failure_is_reported(app, monkeypatch):
     monkeypatch.setattr(
-        'backend.services.rag_service.get_rag_service',
+        "backend.services.rag_service.get_rag_service",
         lambda: SimpleNamespace(store_chat_message=lambda *args, **kwargs: False),
     )
     with app.app_context():
-        user_id = create_test_user(username='index-failure', email='index-failure@example.com', password='SecureTest789$#@')
+        user_id = create_test_user(
+            username="index-failure",
+            email="index-failure@example.com",
+            password="SecureTest789$#@",
+        )
         session_id = uuid.uuid4()
-        db.session.add(ChatSession(id=session_id, user_id=user_id, mode='chat'))
+        db.session.add(ChatSession(id=session_id, user_id=user_id, mode="chat"))
         db.session.commit()
         result = await LLMGateway(db_session=db.session)._save_chat_message(
-            str(session_id), user_id, 'user', 'Persist this message',
+            str(session_id),
+            user_id,
+            "user",
+            "Persist this message",
         )
         assert result.ok is True
-        assert result.rag_status == 'failed'
-        assert db.session.get(ChatMessage, uuid.UUID(result.message_id)).content == 'Persist this message'
+        assert result.rag_status == "failed"
+        assert (
+            db.session.get(ChatMessage, uuid.UUID(result.message_id)).content
+            == "Persist this message"
+        )
 
 
 @pytest.mark.asyncio
-async def test_index_exception_keeps_transcript_and_redacts_exception(app, monkeypatch, caplog):
+async def test_index_exception_keeps_transcript_and_redacts_exception(
+    app, monkeypatch, caplog
+):
     sensitive_marker = "synthetic-sensitive-index-detail"
 
     def fail_to_open_index():
         raise RuntimeError(sensitive_marker)
 
-    monkeypatch.setattr('backend.services.rag_service.get_rag_service', fail_to_open_index)
+    monkeypatch.setattr(
+        "backend.services.rag_service.get_rag_service", fail_to_open_index
+    )
     with app.app_context():
-        user_id = create_test_user(username='index-redaction', email='index-redaction@example.com', password='SecureTest789$#@')
+        user_id = create_test_user(
+            username="index-redaction",
+            email="index-redaction@example.com",
+            password="SecureTest789$#@",
+        )
         session_id = uuid.uuid4()
-        db.session.add(ChatSession(id=session_id, user_id=user_id, mode='chat'))
+        db.session.add(ChatSession(id=session_id, user_id=user_id, mode="chat"))
         db.session.commit()
         result = await LLMGateway(db_session=db.session)._save_chat_message(
-            str(session_id), user_id, 'user', 'Keep the transcript',
+            str(session_id),
+            user_id,
+            "user",
+            "Keep the transcript",
         )
         assert result.ok is True
-        assert result.rag_status == 'failed'
-        assert db.session.get(ChatMessage, uuid.UUID(result.message_id)).content == 'Keep the transcript'
+        assert result.rag_status == "failed"
+        assert (
+            db.session.get(ChatMessage, uuid.UUID(result.message_id)).content
+            == "Keep the transcript"
+        )
         assert sensitive_marker not in caplog.text
 
 
 @pytest.mark.asyncio
-async def test_deleted_session_is_not_reindexed_after_waiting_for_cleanup(app, monkeypatch):
+async def test_deleted_session_is_not_reindexed_after_waiting_for_cleanup(
+    app, monkeypatch
+):
     with app.app_context():
-        user_id = create_test_user(username='deleted-before-index', email='deleted-before-index@example.com', password='SecureTest789$#@')
+        user_id = create_test_user(
+            username="deleted-before-index",
+            email="deleted-before-index@example.com",
+            password="SecureTest789$#@",
+        )
         session_id = uuid.uuid4()
-        db.session.add(ChatSession(id=session_id, user_id=user_id, mode='chat'))
+        db.session.add(ChatSession(id=session_id, user_id=user_id, mode="chat"))
         db.session.commit()
         calls = []
 
@@ -67,16 +97,24 @@ async def test_deleted_session_is_not_reindexed_after_waiting_for_cleanup(app, m
             db.session.commit()
             yield
 
-        monkeypatch.setattr('backend.storage.chat_index_coordination.chat_index_guard', delete_before_index)
         monkeypatch.setattr(
-            'backend.services.rag_service.get_rag_service',
-            lambda: SimpleNamespace(store_chat_message=lambda *args, **kwargs: calls.append(args)),
+            "backend.storage.chat_index_coordination.chat_index_guard",
+            delete_before_index,
+        )
+        monkeypatch.setattr(
+            "backend.services.rag_service.get_rag_service",
+            lambda: SimpleNamespace(
+                store_chat_message=lambda *args, **kwargs: calls.append(args)
+            ),
         )
         result = await LLMGateway(db_session=db.session)._save_chat_message(
-            str(session_id), user_id, 'user', 'Synthetic text',
+            str(session_id),
+            user_id,
+            "user",
+            "Synthetic text",
         )
         assert result.ok is True
-        assert result.rag_status == 'failed'
+        assert result.rag_status == "failed"
         assert calls == []
         assert db.session.get(ChatSession, session_id) is None
 
@@ -87,7 +125,9 @@ def _authenticated_user_id(app) -> int:
         return int(user.id)
 
 
-def test_desktop_continuation_uses_owner_transcript_even_if_client_history_is_stale(app):
+def test_desktop_continuation_uses_owner_transcript_even_if_client_history_is_stale(
+    app,
+):
     with app.app_context():
         owner_id = create_test_user(
             username="chat-context-owner",
@@ -102,10 +142,16 @@ def test_desktop_continuation_uses_owner_transcript_even_if_client_history_is_st
         session_id = uuid.uuid4()
         session = ChatSession(id=session_id, user_id=owner_id, mode="standard")
         db.session.add(session)
-        db.session.add_all([
-            ChatMessage(session_id=session_id, role="user", content="What is the capital of France?"),
-            ChatMessage(session_id=session_id, role="assistant", content="Paris."),
-        ])
+        db.session.add_all(
+            [
+                ChatMessage(
+                    session_id=session_id,
+                    role="user",
+                    content="What is the capital of France?",
+                ),
+                ChatMessage(session_id=session_id, role="assistant", content="Paris."),
+            ]
+        )
         db.session.commit()
 
         incoming = [{"role": "user", "content": "And in 1324?"}]
@@ -117,9 +163,12 @@ def test_desktop_continuation_uses_owner_transcript_even_if_client_history_is_st
             {"role": "assistant", "content": "Paris."},
             incoming[0],
         ]
-        assert _desktop_session_messages(
-            incoming, session_id=str(session_id), user_id=other_id
-        ) == incoming
+        assert (
+            _desktop_session_messages(
+                incoming, session_id=str(session_id), user_id=other_id
+            )
+            == incoming
+        )
 
 
 def test_desktop_session_create_is_idempotent_and_principal_owned(

@@ -30,7 +30,9 @@ def _table_exists(inspector, table_name):
 
 def _index_exists(inspector, table_name, index_name):
     try:
-        return any(idx.get("name") == index_name for idx in inspector.get_indexes(table_name))
+        return any(
+            idx.get("name") == index_name for idx in inspector.get_indexes(table_name)
+        )
     except Exception:
         return False
 

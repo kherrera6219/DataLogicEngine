@@ -15,12 +15,12 @@ class TestGraphQLQueries:
 
     def test_graphql_endpoint_exists(self, client):
         """Test that the GraphQL endpoint enforces authentication."""
-        response = client.get('/graphql')
+        response = client.get("/graphql")
         assert response.status_code == 401
 
     def test_graphql_introspection(self, authenticated_client):
         """Test GraphQL introspection query."""
-        query = '''
+        query = """
         {
             __schema {
                 types {
@@ -28,39 +28,39 @@ class TestGraphQLQueries:
                 }
             }
         }
-        '''
+        """
         response = authenticated_client.post(
-            '/graphql',
-            data=json.dumps({'query': query}),
-            content_type='application/json'
+            "/graphql",
+            data=json.dumps({"query": query}),
+            content_type="application/json",
         )
         assert response.status_code == 200
         data = response.get_json()
-        assert 'data' in data
-        assert '__schema' in data['data']
+        assert "data" in data
+        assert "__schema" in data["data"]
 
     def test_graphql_node_count_query(self, authenticated_client):
         """Test nodeCount query."""
-        query = '''
+        query = """
         {
             nodeCount
             edgeCount
         }
-        '''
+        """
         response = authenticated_client.post(
-            '/graphql',
-            data=json.dumps({'query': query}),
-            content_type='application/json'
+            "/graphql",
+            data=json.dumps({"query": query}),
+            content_type="application/json",
         )
         assert response.status_code == 200
         data = response.get_json()
-        assert 'data' in data
-        assert 'nodeCount' in data['data']
-        assert isinstance(data['data']['nodeCount'], int)
+        assert "data" in data
+        assert "nodeCount" in data["data"]
+        assert isinstance(data["data"]["nodeCount"], int)
 
     def test_graphql_nodes_query(self, authenticated_client):
         """Test nodes query with parameters."""
-        query = '''
+        query = """
         {
             nodes(limit: 10) {
                 uid
@@ -68,21 +68,21 @@ class TestGraphQLQueries:
                 pillarId
             }
         }
-        '''
+        """
         response = authenticated_client.post(
-            '/graphql',
-            data=json.dumps({'query': query}),
-            content_type='application/json'
+            "/graphql",
+            data=json.dumps({"query": query}),
+            content_type="application/json",
         )
         assert response.status_code == 200
         data = response.get_json()
-        assert 'data' in data
-        assert 'nodes' in data['data']
-        assert isinstance(data['data']['nodes'], list)
+        assert "data" in data
+        assert "nodes" in data["data"]
+        assert isinstance(data["data"]["nodes"], list)
 
     def test_graphql_simulations_query(self, authenticated_client):
         """Test simulations query."""
-        query = '''
+        query = """
         {
             simulations(limit: 5) {
                 uid
@@ -91,20 +91,20 @@ class TestGraphQLQueries:
                 currentStep
             }
         }
-        '''
+        """
         response = authenticated_client.post(
-            '/graphql',
-            data=json.dumps({'query': query}),
-            content_type='application/json'
+            "/graphql",
+            data=json.dumps({"query": query}),
+            content_type="application/json",
         )
         assert response.status_code == 200
         data = response.get_json()
-        assert 'data' in data
-        assert 'simulations' in data['data']
+        assert "data" in data
+        assert "simulations" in data["data"]
 
     def test_graphql_me_query_authenticated(self, authenticated_client):
         """Test me query returns current user."""
-        query = '''
+        query = """
         {
             me {
                 id
@@ -113,15 +113,15 @@ class TestGraphQLQueries:
                 isAdmin
             }
         }
-        '''
+        """
         response = authenticated_client.post(
-            '/graphql',
-            data=json.dumps({'query': query}),
-            content_type='application/json'
+            "/graphql",
+            data=json.dumps({"query": query}),
+            content_type="application/json",
         )
         assert response.status_code == 200
         data = response.get_json()
-        assert 'data' in data
+        assert "data" in data
         # User may or may not be present depending on auth
 
 
@@ -130,7 +130,7 @@ class TestGraphQLMutations:
 
     def test_create_simulation_mutation(self, authenticated_client):
         """Test createSimulation mutation."""
-        mutation = '''
+        mutation = """
         mutation {
             createSimulation(name: "Test Simulation") {
                 success
@@ -142,16 +142,16 @@ class TestGraphQLMutations:
                 }
             }
         }
-        '''
+        """
         response = authenticated_client.post(
-            '/graphql',
-            data=json.dumps({'query': mutation}),
-            content_type='application/json'
+            "/graphql",
+            data=json.dumps({"query": mutation}),
+            content_type="application/json",
         )
         assert response.status_code == 200
         data = response.get_json()
-        assert 'data' in data
-        assert 'createSimulation' in data['data']
+        assert "data" in data
+        assert "createSimulation" in data["data"]
 
 
 class TestGraphQLErrorHandling:
@@ -159,28 +159,28 @@ class TestGraphQLErrorHandling:
 
     def test_invalid_query_syntax(self, authenticated_client):
         """Test that invalid syntax returns appropriate error."""
-        query = 'invalid query syntax {'
+        query = "invalid query syntax {"
         response = authenticated_client.post(
-            '/graphql',
-            data=json.dumps({'query': query}),
-            content_type='application/json'
+            "/graphql",
+            data=json.dumps({"query": query}),
+            content_type="application/json",
         )
         assert response.status_code == 400
         data = response.get_json()
-        assert 'errors' in data
+        assert "errors" in data
 
     def test_unknown_field_query(self, authenticated_client):
         """Test query with unknown field."""
-        query = '''
+        query = """
         {
             unknownField
         }
-        '''
+        """
         response = authenticated_client.post(
-            '/graphql',
-            data=json.dumps({'query': query}),
-            content_type='application/json'
+            "/graphql",
+            data=json.dumps({"query": query}),
+            content_type="application/json",
         )
         assert response.status_code == 200
         data = response.get_json()
-        assert 'errors' in data
+        assert "errors" in data

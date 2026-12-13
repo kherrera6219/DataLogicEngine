@@ -81,4 +81,6 @@ def get_subscription_manager() -> MCPSubscriptionManager:
 
 
 # The cast only tells mypy which object the proxy forwards to.
-subscription_manager = cast("MCPSubscriptionManager", LocalProxy(get_subscription_manager))
+subscription_manager = cast(
+    "MCPSubscriptionManager", LocalProxy(get_subscription_manager)
+)

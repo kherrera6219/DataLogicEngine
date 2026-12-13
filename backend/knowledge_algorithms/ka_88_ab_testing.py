@@ -189,9 +189,9 @@ class KA088ABTesting(KnowledgeAlgorithm):
         second = observations[names[1]]
         first_rate = first.success_count / first.sample_count
         second_rate = second.success_count / second.sample_count
-        pooled = (
-            first.success_count + second.success_count
-        ) / (first.sample_count + second.sample_count)
+        pooled = (first.success_count + second.success_count) / (
+            first.sample_count + second.sample_count
+        )
         standard_error = math.sqrt(
             pooled
             * (1.0 - pooled)

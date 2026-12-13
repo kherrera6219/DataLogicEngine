@@ -89,9 +89,18 @@ def test_metrics_endpoint_exposes_route_status_and_latency_labels(client):
     response = client.get("/metrics")
     body = response.get_data(as_text=True)
 
-    assert 'datalogicengine_http_requests_by_route_total{method="GET",route="/health",status="2xx"}' in body
-    assert 'datalogicengine_http_request_latency_ms_avg{method="GET",route="/health"}' in body
-    assert 'datalogicengine_http_request_latency_ms_max{method="GET",route="/health"}' in body
+    assert (
+        'datalogicengine_http_requests_by_route_total{method="GET",route="/health",status="2xx"}'
+        in body
+    )
+    assert (
+        'datalogicengine_http_request_latency_ms_avg{method="GET",route="/health"}'
+        in body
+    )
+    assert (
+        'datalogicengine_http_request_latency_ms_max{method="GET",route="/health"}'
+        in body
+    )
 
 
 def test_desktop_health_polling_routes_are_exempt_from_default_rate_limit():
@@ -108,4 +117,7 @@ def test_metrics_endpoint_tracks_unmatched_routes(client):
     response = client.get("/metrics")
     body = response.get_data(as_text=True)
 
-    assert 'datalogicengine_http_requests_by_route_total{method="GET",route="unmatched",status="4xx"}' in body
+    assert (
+        'datalogicengine_http_requests_by_route_total{method="GET",route="unmatched",status="4xx"}'
+        in body
+    )

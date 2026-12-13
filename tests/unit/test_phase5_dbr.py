@@ -80,7 +80,9 @@ def test_truth_memory_manager_selects_redis_when_enabled(monkeypatch):
 def test_graph_store_subgraph_cache_uses_redis(monkeypatch):
     redis_client = FakeRedis()
     monkeypatch.setenv("USE_REDIS", "true")
-    monkeypatch.setattr(GraphStore, "_redis_client", classmethod(lambda cls: redis_client))
+    monkeypatch.setattr(
+        GraphStore, "_redis_client", classmethod(lambda cls: redis_client)
+    )
     store = GraphStore()
     calls = {"count": 0}
 
@@ -101,7 +103,9 @@ def test_graph_store_subgraph_cache_uses_redis(monkeypatch):
 def test_rag_embedding_cache_uses_redis(monkeypatch):
     redis_client = FakeRedis()
     monkeypatch.setenv("USE_REDIS", "true")
-    monkeypatch.setattr(RAGService, "_redis_embedding_client", classmethod(lambda cls: redis_client))
+    monkeypatch.setattr(
+        RAGService, "_redis_embedding_client", classmethod(lambda cls: redis_client)
+    )
 
     key = RAGService._embedding_cache_key("hello")
     RAGService._set_cached_embedding(key, [0.1, 0.2])
@@ -112,5 +116,7 @@ def test_rag_embedding_cache_uses_redis(monkeypatch):
 
 
 def test_database_status_shape_supports_redis_ping_type():
-    status = SimpleNamespace(status="managed", chroma_collections={}, redis_ping_ms=None)
+    status = SimpleNamespace(
+        status="managed", chroma_collections={}, redis_ping_ms=None
+    )
     assert status.redis_ping_ms is None

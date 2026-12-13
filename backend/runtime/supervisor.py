@@ -19,8 +19,7 @@ class ServiceSupervisor:
         required = set(required_services)
         self._lock = RLock()
         self._services: dict[str, ServiceStatus] = {
-            name: ServiceStatus(name=name, required=True)
-            for name in sorted(required)
+            name: ServiceStatus(name=name, required=True) for name in sorted(required)
         }
         self._start_callbacks: dict[str, StartCallback] = {}
         self._stop_callbacks: dict[str, StopCallback] = {}
@@ -49,7 +48,9 @@ class ServiceSupervisor:
             status.dependencies = tuple(dict.fromkeys(depends_on))
             status.start_timeout_seconds = max(0.1, float(start_timeout_seconds))
             status.stop_timeout_seconds = max(0.1, float(stop_timeout_seconds))
-            status.update(ServiceState.STOPPED if installed else ServiceState.NOT_INSTALLED)
+            status.update(
+                ServiceState.STOPPED if installed else ServiceState.NOT_INSTALLED
+            )
             if start:
                 self._start_callbacks[name] = start
             if stop:
@@ -61,7 +62,9 @@ class ServiceSupervisor:
         with self._lock:
             status = self._require(name)
             if status.state == ServiceState.READY:
-                return LifecycleResult(name, "start", True, status.state, "already_ready")
+                return LifecycleResult(
+                    name, "start", True, status.state, "already_ready"
+                )
             if status.state == ServiceState.NOT_INSTALLED:
                 reason: str | None = "service_not_installed"
                 status.update(ServiceState.BLOCKED, safe_reason=reason)
@@ -95,14 +98,19 @@ class ServiceSupervisor:
             reason = "start_failed"
 
         with self._lock:
-            status.update(ServiceState.READY if success else ServiceState.FAILED, safe_reason=reason)
+            status.update(
+                ServiceState.READY if success else ServiceState.FAILED,
+                safe_reason=reason,
+            )
             return LifecycleResult(name, "start", success, status.state, reason)
 
     def stop(self, name: str) -> LifecycleResult:
         with self._lock:
             status = self._require(name)
             if status.state in {ServiceState.STOPPED, ServiceState.NOT_INSTALLED}:
-                return LifecycleResult(name, "stop", True, status.state, "already_stopped")
+                return LifecycleResult(
+                    name, "stop", True, status.state, "already_stopped"
+                )
             callback = self._stop_callbacks.get(name)
             status.update(ServiceState.STOPPING)
 
@@ -119,7 +127,10 @@ class ServiceSupervisor:
             reason = "stop_failed"
 
         with self._lock:
-            status.update(ServiceState.STOPPED if success else ServiceState.FAILED, safe_reason=reason)
+            status.update(
+                ServiceState.STOPPED if success else ServiceState.FAILED,
+                safe_reason=reason,
+            )
             return LifecycleResult(name, "stop", success, status.state, reason)
 
     def start_all(self) -> dict[str, LifecycleResult]:
@@ -161,7 +172,9 @@ class ServiceSupervisor:
                 identity_matches = (
                     not status.expected_identity
                     or status.expected_identity == identity
-                    or bool(identity and identity.startswith(f"{status.expected_identity}:"))
+                    or bool(
+                        identity and identity.startswith(f"{status.expected_identity}:")
+                    )
                 )
                 if healthy and identity_matches:
                     status.update(ServiceState.READY, observed_identity=identity)
@@ -172,7 +185,9 @@ class ServiceSupervisor:
                         observed_identity=identity,
                     )
                 else:
-                    status.update(ServiceState.FAILED, safe_reason="health_probe_failed")
+                    status.update(
+                        ServiceState.FAILED, safe_reason="health_probe_failed"
+                    )
         except Exception:
             with self._lock:
                 status.update(ServiceState.FAILED, safe_reason="health_probe_failed")

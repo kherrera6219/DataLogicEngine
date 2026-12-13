@@ -25,7 +25,12 @@ class DSQPOrchestrator:
 
     @staticmethod
     def _default_timeout() -> int:
-        if os.environ.get("IS_DESKTOP_APP", "false").lower() in {"1", "true", "yes", "on"}:
+        if os.environ.get("IS_DESKTOP_APP", "false").lower() in {
+            "1",
+            "true",
+            "yes",
+            "on",
+        }:
             return 30
         return 120
 
@@ -81,7 +86,9 @@ class DSQPOrchestrator:
             asyncio.get_running_loop()
         except RuntimeError:
             return asyncio.run(
-                self.construct_all(query, axis_vector, active_axes=active_axes, context=context)
+                self.construct_all(
+                    query, axis_vector, active_axes=active_axes, context=context
+                )
             )
 
         profiles: dict[str, Any] = {}
@@ -166,7 +173,9 @@ class DSQPOrchestrator:
         return persona, validation
 
     @staticmethod
-    def _payload(persona: ExpandedPersona, validation: dict[str, Any]) -> dict[str, Any]:
+    def _payload(
+        persona: ExpandedPersona, validation: dict[str, Any]
+    ) -> dict[str, Any]:
         payload = persona.to_dict()
         payload["validation"] = validation
         return payload

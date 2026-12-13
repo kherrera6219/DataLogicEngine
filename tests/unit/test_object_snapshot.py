@@ -74,7 +74,11 @@ def test_migration_artifact_supports_verified_rollback(tmp_path):
     migration_snapshot = tmp_path / "migration"
     migrated = migrate_bucket(original, candidate, "qualification", migration_snapshot)
     rollback_snapshot = tmp_path / "rollback-snapshot"
-    rolled_back = migrate_bucket(candidate, rollback, "qualification", rollback_snapshot)
+    rolled_back = migrate_bucket(
+        candidate, rollback, "qualification", rollback_snapshot
+    )
 
     assert migrated.object_count == rolled_back.object_count == 2
-    assert rollback.get("qualification", "artifacts/result.bin") == bytes(range(256)) * 4
+    assert (
+        rollback.get("qualification", "artifacts/result.bin") == bytes(range(256)) * 4
+    )

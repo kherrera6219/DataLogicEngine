@@ -21,7 +21,11 @@ from backend.storage.chroma_security import (
     safe_create_collection,
     safe_get_collection,
 )
-from backend.storage.object_snapshot import export_bucket, restore_bucket, verify_snapshot
+from backend.storage.object_snapshot import (
+    export_bucket,
+    restore_bucket,
+    verify_snapshot,
+)
 
 
 MANAGED_BACKUP_COMPONENTS = (
@@ -65,7 +69,9 @@ class _ManagedAdapter:
 
 
 class PostgreSQLDumpBackupAdapter(_ManagedAdapter):
-    def __init__(self, manager, service_version: str, schema_version: str, outstanding: int):
+    def __init__(
+        self, manager, service_version: str, schema_version: str, outstanding: int
+    ):
         self.manager = manager
         self.service_version = service_version
         self.schema_version = schema_version
@@ -96,7 +102,10 @@ class PostgreSQLDumpBackupAdapter(_ManagedAdapter):
         if result.get("status") != "pass":
             return result
         if str(result.get("schema_revision") or "") != component.schema_version:
-            return {"status": "fail", "safe_reason": "postgresql_restore_schema_mismatch"}
+            return {
+                "status": "fail",
+                "safe_reason": "postgresql_restore_schema_mismatch",
+            }
         return result
 
 
@@ -160,7 +169,9 @@ class RedisDurableExportAdapter(_ManagedAdapter):
                 key = base64.b64decode(record["key_base64"], validate=True)
                 dumped = base64.b64decode(record["dump_base64"], validate=True)
                 ttl = int(record.get("pttl", -1))
-                if not self.client.restore(key, ttl if ttl > 0 else 0, dumped, replace=False):
+                if not self.client.restore(
+                    key, ttl if ttl > 0 else 0, dumped, replace=False
+                ):
                     raise CoordinatedBackupError("redis_restore_key_failed")
                 restored += 1
         except CoordinatedBackupError:
@@ -244,7 +255,18 @@ class Neo4jLogicalBackupAdapter(_ManagedAdapter):
     def _schema_statement(value: object) -> str:
         statement = str(value or "").strip().rstrip(";")
         normalized = " ".join(statement.upper().split())
-        if not normalized.startswith(("CREATE CONSTRAINT ", "CREATE INDEX ", "CREATE LOOKUP INDEX ", "CREATE FULLTEXT INDEX ", "CREATE POINT INDEX ", "CREATE RANGE INDEX ", "CREATE TEXT INDEX ", "CREATE VECTOR INDEX ")):
+        if not normalized.startswith(
+            (
+                "CREATE CONSTRAINT ",
+                "CREATE INDEX ",
+                "CREATE LOOKUP INDEX ",
+                "CREATE FULLTEXT INDEX ",
+                "CREATE POINT INDEX ",
+                "CREATE RANGE INDEX ",
+                "CREATE TEXT INDEX ",
+                "CREATE VECTOR INDEX ",
+            )
+        ):
             raise CoordinatedBackupError("neo4j_restore_schema_statement_invalid")
         return statement
 
@@ -321,8 +343,13 @@ class Neo4jLogicalBackupAdapter(_ManagedAdapter):
         with self.driver.session() as session:
             constraint_count = len(list(session.run("SHOW CONSTRAINTS")))
             index_count = len(list(session.run("SHOW INDEXES")))
-        if constraint_count + index_count != int(result.get("source_schema_items") or 0):
-            return {"status": "fail", "safe_reason": "neo4j_restore_schema_count_mismatch"}
+        if constraint_count + index_count != int(
+            result.get("source_schema_items") or 0
+        ):
+            return {
+                "status": "fail",
+                "safe_reason": "neo4j_restore_schema_count_mismatch",
+            }
         return result
 
 
@@ -345,7 +372,9 @@ class ChromaCollectionBackupAdapter(_ManagedAdapter):
         for listed in collections:
             name = str(listed if isinstance(listed, str) else listed.name)
             collection = safe_get_collection(self.client, name=name)
-            collection_dir = destination / hashlib.sha256(name.encode()).hexdigest()[:24]
+            collection_dir = (
+                destination / hashlib.sha256(name.encode()).hexdigest()[:24]
+            )
             collection_dir.mkdir()
             pages = 0
             count = int(collection.count())
@@ -393,7 +422,9 @@ class ChromaCollectionBackupAdapter(_ManagedAdapter):
 
     def restore(self, source: Path, _isolated_root: Path) -> None:
         try:
-            manifest = json.loads((source / "collections.json").read_text(encoding="utf-8"))
+            manifest = json.loads(
+                (source / "collections.json").read_text(encoding="utf-8")
+            )
         except (OSError, TypeError, ValueError) as exc:
             raise CoordinatedBackupError("chroma_restore_manifest_invalid") from exc
         if self.client.list_collections():
@@ -428,7 +459,9 @@ class ChromaCollectionBackupAdapter(_ManagedAdapter):
                     ("uris", "uris"),
                 ):
                     values = self._page_values(page, source_key)
-                    if values is not None and any(value is not None for value in values):
+                    if values is not None and any(
+                        value is not None for value in values
+                    ):
                         arguments[target_key] = values
                 collection.upsert(**arguments)
                 restored += len(ids)
@@ -559,7 +592,11 @@ class RetainedFilesBackupAdapter(_ManagedAdapter):
         restored = 0
         for path in sorted(item for item in source.rglob("*") if item.is_file()):
             relative = path.relative_to(source)
-            if relative.parts and relative.parts[0] not in {"config", "databases", "migrations"}:
+            if relative.parts and relative.parts[0] not in {
+                "config",
+                "databases",
+                "migrations",
+            }:
                 raise CoordinatedBackupError("retained_restore_path_invalid")
             target = isolated_root / relative
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -573,7 +610,9 @@ class RetainedFilesBackupAdapter(_ManagedAdapter):
             return result
         marker = isolated_root / "config" / "migration-version.json"
         try:
-            version = json.loads(marker.read_text(encoding="utf-8")).get("schema_version")
+            version = json.loads(marker.read_text(encoding="utf-8")).get(
+                "schema_version"
+            )
         except (OSError, TypeError, ValueError):
             version = None
         if str(version or "") != component.schema_version:
@@ -603,11 +642,17 @@ def build_managed_backup_coordinator(app, runtime, resources):
     """Create export adapters only after the migration ledger is current."""
     manager = app.extensions.get("dle_data_plane_manager")
     ledger = app.extensions.get("dle_migration_ledger")
-    if manager is None or not isinstance(ledger, dict) or ledger.get("status") != "ready":
+    if (
+        manager is None
+        or not isinstance(ledger, dict)
+        or ledger.get("status") != "ready"
+    ):
         raise CoordinatedBackupError("managed_backup_migration_ledger_not_ready")
     settings = manager.connection_settings()
     versions = {
-        name: str(item.get("observed_version") or item.get("target_version") or "unknown")
+        name: str(
+            item.get("observed_version") or item.get("target_version") or "unknown"
+        )
         for name, item in dict(ledger.get("stores") or {}).items()
     }
     metadata = manager.service_metadata()
@@ -629,9 +674,11 @@ def build_managed_backup_coordinator(app, runtime, resources):
     chroma_client = resources.own(
         ChromaHttpClient(host=settings["chroma_host"], port=settings["chroma_port"])
     )
-    outstanding = db.session.query(CrossStoreOutboxEvent).filter(
-        CrossStoreOutboxEvent.status != "succeeded"
-    ).count()
+    outstanding = (
+        db.session.query(CrossStoreOutboxEvent)
+        .filter(CrossStoreOutboxEvent.status != "succeeded")
+        .count()
+    )
     adapters = {
         "postgresql": PostgreSQLDumpBackupAdapter(
             manager,
@@ -681,7 +728,9 @@ def create_managed_backup(app, runtime, target_dir: str | Path, recovery_secret:
     try:
         with app.app_context():
             coordinator = build_managed_backup_coordinator(app, runtime, resources)
-            result = coordinator.create_backup(target_dir, recovery_secret=recovery_secret)
+            result = coordinator.create_backup(
+                target_dir, recovery_secret=recovery_secret
+            )
         result["manifest"] = {
             "backup_id": result["backup_id"],
             "component_count": result["component_count"],

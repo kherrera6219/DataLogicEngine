@@ -39,7 +39,11 @@ def test_client_is_loopback_only_and_rejects_redirects():
     with pytest.raises(ChromaHttpError, match="chroma_host_must_be_loopback_literal"):
         ChromaHttpClient(host="192.168.1.10", port=8000)
 
-    client = _client(lambda _request: httpx.Response(302, headers={"location": "http://evil.invalid"}))
+    client = _client(
+        lambda _request: httpx.Response(
+            302, headers={"location": "http://evil.invalid"}
+        )
+    )
     with pytest.raises(ChromaHttpError, match="chroma_redirect_rejected"):
         client.heartbeat()
     client.close()
@@ -95,27 +99,36 @@ def test_vector_only_contract_never_sends_embedding_configuration():
 def test_explicit_cosine_index_configuration_carries_no_embedding_code():
     def handler(request):
         body = json.loads(request.content)
-        assert body["configuration"] == {"hnsw":{"space":"cosine"}}
+        assert body["configuration"] == {"hnsw": {"space": "cosine"}}
         assert body["schema"] is None
         assert "embedding_function" not in body
-        return httpx.Response(200, json=_model(configuration_json=body["configuration"]))
+        return httpx.Response(
+            200, json=_model(configuration_json=body["configuration"])
+        )
+
     client = _client(handler)
     try:
-        result = client.create_collection("knowledge_nodes", configuration={"hnsw":{"space":"cosine"}})
+        result = client.create_collection(
+            "knowledge_nodes", configuration={"hnsw": {"space": "cosine"}}
+        )
         assert result._model.configuration_json["hnsw"]["space"] == "cosine"
     finally:
         client.close()
 
 
-@pytest.mark.parametrize("config", [
-    {"embedding_function":{"name":"remote"}},
-    {"hnsw":{"space":"cosine", "embedding_function":"remote"}},
-    {"hnsw":{"space":"l2"}},
-    {"hnsw":{"space":"cosine"},"trust_remote_code":True},
-])
+@pytest.mark.parametrize(
+    "config",
+    [
+        {"embedding_function": {"name": "remote"}},
+        {"hnsw": {"space": "cosine", "embedding_function": "remote"}},
+        {"hnsw": {"space": "l2"}},
+        {"hnsw": {"space": "cosine"}, "trust_remote_code": True},
+    ],
+)
 def test_metric_support_does_not_enable_arbitrary_collection_configuration(config):
     def unexpected(request):
         pytest.fail("unsafe configuration must be rejected before transport")
+
     client = _client(unexpected)
     try:
         with pytest.raises(ChromaHttpError, match="embedding_configuration_rejected"):
@@ -139,9 +152,7 @@ def test_metric_support_does_not_enable_arbitrary_collection_configuration(confi
             serialized_schema={
                 "defaults": {
                     "float_list": {
-                        "vector_index": {
-                            "config": {"trustRemoteCode": True}
-                        }
+                        "vector_index": {"config": {"trustRemoteCode": True}}
                     }
                 }
             }
@@ -150,7 +161,9 @@ def test_metric_support_does_not_enable_arbitrary_collection_configuration(confi
 )
 def test_hostile_server_models_fail_closed_without_deserialization(hostile_model):
     client = _client(lambda _request: httpx.Response(200, json=hostile_model))
-    with pytest.raises(ChromaHttpError, match="chroma_server_embedding_configuration_rejected"):
+    with pytest.raises(
+        ChromaHttpError, match="chroma_server_embedding_configuration_rejected"
+    ):
         client.get_collection("knowledge_nodes", embedding_function=None)
     client.close()
 

@@ -76,7 +76,9 @@ class ApplicationRuntime:
     @property
     def started_threads(self) -> tuple[threading.Thread, ...]:
         with self._lock:
-            return tuple(thread for thread in self._started_threads if thread.is_alive())
+            return tuple(
+                thread for thread in self._started_threads if thread.is_alive()
+            )
 
     @property
     def bound_ports(self) -> tuple[int, ...]:
@@ -103,8 +105,14 @@ class ApplicationRuntime:
         with self._lock:
             if self.phase == RuntimePhase.READY:
                 return
-            if self.phase not in {RuntimePhase.CREATED, RuntimePhase.STOPPED, RuntimePhase.FAILED}:
-                raise RuntimeError(f"Runtime cannot start from phase {self.phase.value}")
+            if self.phase not in {
+                RuntimePhase.CREATED,
+                RuntimePhase.STOPPED,
+                RuntimePhase.FAILED,
+            }:
+                raise RuntimeError(
+                    f"Runtime cannot start from phase {self.phase.value}"
+                )
             self.failure_reason = None
             self.failure_detail = None
             self.shutdown_forced = False
@@ -154,7 +162,9 @@ class ApplicationRuntime:
     def exclusive_operation(self, name: str):
         """Drain new mutations while one lifecycle-sensitive operation runs."""
         if not self._operation_lock.acquire(blocking=False):
-            raise RuntimeError(f"lifecycle_operation_busy:{self.active_operation or 'unknown'}")
+            raise RuntimeError(
+                f"lifecycle_operation_busy:{self.active_operation or 'unknown'}"
+            )
         previous_phase = self.phase
         self.active_operation = name
         self._set_phase(RuntimePhase.DRAINING)
@@ -209,7 +219,8 @@ class ApplicationRuntime:
         blockers = self.supervisor.required_blockers()
         service_snapshot = self.supervisor.snapshot()
         blocker_details = {
-            name: service_snapshot[name].get("safe_reason") or service_snapshot[name]["state"]
+            name: service_snapshot[name].get("safe_reason")
+            or service_snapshot[name]["state"]
             for name in blockers
         }
         if self.phase != RuntimePhase.READY:
@@ -240,7 +251,8 @@ class ApplicationRuntime:
             "failure_detail": self.failure_detail,
             "system_events": list(self.system_events[-10:]),
             "shutdown_forced": self.shutdown_forced,
-            "ready": self.phase == RuntimePhase.READY and self.supervisor.required_ready(),
+            "ready": self.phase == RuntimePhase.READY
+            and self.supervisor.required_ready(),
         }
 
     def _set_phase(self, phase: RuntimePhase) -> None:
@@ -258,5 +270,7 @@ def get_application_runtime(app: Flask | None = None) -> ApplicationRuntime:
 
 
 def default_runtime_root(app: Flask) -> Path:
-    configured = app.config.get("DLE_RUNTIME_ROOT") or os.environ.get("DLE_RUNTIME_ROOT")
+    configured = app.config.get("DLE_RUNTIME_ROOT") or os.environ.get(
+        "DLE_RUNTIME_ROOT"
+    )
     return Path(configured or app.instance_path).resolve()

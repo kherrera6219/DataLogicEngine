@@ -48,7 +48,11 @@ class TruthMemoryMLflowTracker:
                         "processing_time_ms": payload["processing_time_ms"],
                     }
                 )
-            return {"tracked": True, "backend": "mlflow", "tracking_uri": self.tracking_uri}
+            return {
+                "tracked": True,
+                "backend": "mlflow",
+                "tracking_uri": self.tracking_uri,
+            }
         except Exception:
             path = self._fallback_path()
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -57,5 +61,9 @@ class TruthMemoryMLflowTracker:
             return {"tracked": True, "backend": "jsonl", "path": str(path)}
 
     def _fallback_path(self) -> Path:
-        uri = self.tracking_uri[5:] if self.tracking_uri.startswith("file:") else self.tracking_uri
+        uri = (
+            self.tracking_uri[5:]
+            if self.tracking_uri.startswith("file:")
+            else self.tracking_uri
+        )
         return Path(uri) / "truthmemory_sessions.jsonl"

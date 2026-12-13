@@ -84,11 +84,13 @@ def bench_ka_master_dispatch():
     controller = KAMasterController(context={})
 
     def _dispatch():
-        controller.run({
-            "query": "Assess risk in a financial model deployment",
-            "risk_domain": "high_risk",
-            "active_ka_ids": ["KA-031", "KA-034", "KA-043"],
-        })
+        controller.run(
+            {
+                "query": "Assess risk in a financial model deployment",
+                "risk_domain": "high_risk",
+                "active_ka_ids": ["KA-031", "KA-034", "KA-043"],
+            }
+        )
 
     return _timed(_dispatch)
 

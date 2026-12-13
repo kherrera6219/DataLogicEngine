@@ -54,7 +54,9 @@ class KA162Paraphrasing(KnowledgeAlgorithm):
         self.ka_id = "KA-162"
 
     def _run_logic(self, input_data: KA162Input) -> dict[str, Any]:
-        source_normalized = re.sub(r"\s+", " ", input_data.source_text).strip().casefold()
+        source_normalized = (
+            re.sub(r"\s+", " ", input_data.source_text).strip().casefold()
+        )
         assessments = []
         for item in sorted(input_data.candidates, key=lambda row: row.candidate_id):
             normalized = re.sub(r"\s+", " ", item.text).strip().casefold()
@@ -78,9 +80,7 @@ class KA162Paraphrasing(KnowledgeAlgorithm):
                     "evidence_ref": item.evidence_ref,
                 }
             )
-        accepted_ids = [
-            row["candidate_id"] for row in assessments if row["accepted"]
-        ]
+        accepted_ids = [row["candidate_id"] for row in assessments if row["accepted"]]
         selected = next(
             (
                 item

@@ -76,7 +76,9 @@ def _ka_registry(root: Path) -> dict[str, Any]:
         "generated_from": str(source.relative_to(root)).replace("\\", "/"),
         "manifest_version": manifest["manifest_version"],
         "capability_count": len(algorithms),
-        "production_enabled_count": sum(item["production_enabled"] for item in algorithms),
+        "production_enabled_count": sum(
+            item["production_enabled"] for item in algorithms
+        ),
         "algorithms": algorithms,
     }
 
@@ -105,7 +107,8 @@ def _methods(path_item: Any) -> str:
     methods = [
         method.upper()
         for method in path_item
-        if method.lower() in {"get", "post", "put", "patch", "delete", "head", "options"}
+        if method.lower()
+        in {"get", "post", "put", "patch", "delete", "head", "options"}
     ]
     return ", ".join(methods)
 
@@ -139,9 +142,7 @@ def _api_delta(root: Path) -> str:
                 status = "absent"
                 target = "—"
         counts[status] += 1
-        rows.append(
-            f"| `{path}` | {_methods(item)} | {status} | {target} |"
-        )
+        rows.append(f"| `{path}` | {_methods(item)} | {status} | {target} |")
 
     return "\n".join(
         [

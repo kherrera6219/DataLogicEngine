@@ -48,6 +48,7 @@ def _assert_json_unauthorized(resp):
 # Auth guard
 # ---------------------------------------------------------------------------
 
+
 class TestNotificationAuthGuard:
     def test_get_requires_auth(self, client):
         resp = client.get(_ENDPOINT)
@@ -62,16 +63,21 @@ class TestNotificationAuthGuard:
 # Default row creation
 # ---------------------------------------------------------------------------
 
+
 class TestNotificationDefaults:
     def test_get_returns_all_keys_with_defaults(self, app, client):
-        seed_login_session(client, app, username="notif_default", email="notif_default@test.com")
+        seed_login_session(
+            client, app, username="notif_default", email="notif_default@test.com"
+        )
         resp = client.get(_ENDPOINT)
 
         assert resp.status_code == 200
         body = resp.get_json()
         assert body["success"] is True
         prefs = body["preferences"]
-        assert _EXPECTED_KEYS == set(prefs.keys()), f"Unexpected keys: {set(prefs.keys()) ^ _EXPECTED_KEYS}"
+        assert _EXPECTED_KEYS == set(prefs.keys()), (
+            f"Unexpected keys: {set(prefs.keys()) ^ _EXPECTED_KEYS}"
+        )
 
         # Validate default values match the model defaults.
         assert prefs["email_on_run_complete"] is True
@@ -85,7 +91,9 @@ class TestNotificationDefaults:
 
     def test_get_twice_does_not_duplicate_row(self, app, client):
         """Calling GET twice must not raise a uniqueness error."""
-        seed_login_session(client, app, username="notif_dedup", email="notif_dedup@test.com")
+        seed_login_session(
+            client, app, username="notif_dedup", email="notif_dedup@test.com"
+        )
         r1 = client.get(_ENDPOINT)
         r2 = client.get(_ENDPOINT)
         assert r1.status_code == 200
@@ -96,15 +104,21 @@ class TestNotificationDefaults:
 # Persistence
 # ---------------------------------------------------------------------------
 
+
 class TestNotificationPersistence:
     def test_post_persists_boolean_changes(self, app, client):
-        seed_login_session(client, app, username="notif_bool", email="notif_bool@test.com")
+        seed_login_session(
+            client, app, username="notif_bool", email="notif_bool@test.com"
+        )
 
         # Flip two defaults.
-        resp = client.post(_ENDPOINT, json={
-            "email_on_run_complete": False,
-            "inapp_system_alerts": False,
-        })
+        resp = client.post(
+            _ENDPOINT,
+            json={
+                "email_on_run_complete": False,
+                "inapp_system_alerts": False,
+            },
+        )
         assert resp.status_code == 200
         saved = resp.get_json()["preferences"]
         assert saved["email_on_run_complete"] is False
@@ -120,7 +134,9 @@ class TestNotificationPersistence:
         assert loaded["inapp_system_alerts"] is False
 
     def test_post_persists_digest_frequency(self, app, client):
-        seed_login_session(client, app, username="notif_digest", email="notif_digest@test.com")
+        seed_login_session(
+            client, app, username="notif_digest", email="notif_digest@test.com"
+        )
 
         resp = client.post(_ENDPOINT, json={"digest_frequency": "weekly"})
         assert resp.status_code == 200
@@ -130,7 +146,9 @@ class TestNotificationPersistence:
         assert resp2.get_json()["preferences"]["digest_frequency"] == "weekly"
 
     def test_post_partial_update_does_not_reset_other_fields(self, app, client):
-        seed_login_session(client, app, username="notif_partial", email="notif_partial@test.com")
+        seed_login_session(
+            client, app, username="notif_partial", email="notif_partial@test.com"
+        )
 
         # First call: turn off email.
         client.post(_ENDPOINT, json={"email_on_run_complete": False})
@@ -147,9 +165,12 @@ class TestNotificationPersistence:
 # Validation
 # ---------------------------------------------------------------------------
 
+
 class TestNotificationValidation:
     def test_invalid_digest_frequency_returns_400(self, app, client):
-        seed_login_session(client, app, username="notif_invalid", email="notif_invalid@test.com")
+        seed_login_session(
+            client, app, username="notif_invalid", email="notif_invalid@test.com"
+        )
         resp = client.post(_ENDPOINT, json={"digest_frequency": "hourly"})
         assert resp.status_code == 400
         body = resp.get_json()
@@ -157,15 +178,21 @@ class TestNotificationValidation:
         assert "digest_frequency" in body["error"]
 
     def test_non_boolean_value_returns_400(self, app, client):
-        seed_login_session(client, app, username="notif_nonbool", email="notif_nonbool@test.com")
+        seed_login_session(
+            client, app, username="notif_nonbool", email="notif_nonbool@test.com"
+        )
         resp = client.post(_ENDPOINT, json={"email_on_run_complete": "yes"})
         assert resp.status_code == 400
         body = resp.get_json()
         assert body["success"] is False
 
     def test_unknown_keys_are_ignored(self, app, client):
-        seed_login_session(client, app, username="notif_unknown", email="notif_unknown@test.com")
-        resp = client.post(_ENDPOINT, json={"unknown_key": True, "email_on_run_failed": False})
+        seed_login_session(
+            client, app, username="notif_unknown", email="notif_unknown@test.com"
+        )
+        resp = client.post(
+            _ENDPOINT, json={"unknown_key": True, "email_on_run_failed": False}
+        )
         assert resp.status_code == 200
         prefs = resp.get_json()["preferences"]
         # The known key was applied.
@@ -175,7 +202,9 @@ class TestNotificationValidation:
 
     def test_empty_post_is_a_noop(self, app, client):
         """Sending an empty body must return 200 with current (default) prefs."""
-        seed_login_session(client, app, username="notif_noop", email="notif_noop@test.com")
+        seed_login_session(
+            client, app, username="notif_noop", email="notif_noop@test.com"
+        )
         resp = client.post(_ENDPOINT, json={})
         assert resp.status_code == 200
         assert resp.get_json()["success"] is True

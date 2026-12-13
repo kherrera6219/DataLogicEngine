@@ -25,37 +25,88 @@ class HighAssuranceDetector:
     """Detects if a query requires high-assurance mode based on domain signals."""
 
     DEFENSE_KEYWORDS = {
-        "weapon", "military", "defense", "dod", "classified", "secret",
-        "combat", "warfighter", "tactical", "fighter", "bomber", "missile",
-        "f-22", "f-35", "b-21", "c-17", "aegis", "patriot", "thaad",
-        "army", "navy", "air force", "marines", "space force",
+        "weapon",
+        "military",
+        "defense",
+        "dod",
+        "classified",
+        "secret",
+        "combat",
+        "warfighter",
+        "tactical",
+        "fighter",
+        "bomber",
+        "missile",
+        "f-22",
+        "f-35",
+        "b-21",
+        "c-17",
+        "aegis",
+        "patriot",
+        "thaad",
+        "army",
+        "navy",
+        "air force",
+        "marines",
+        "space force",
     }
 
     SAFETY_CRITICAL_KEYWORDS = {
-        "safety", "safety-critical", "flight safety", "airworthiness",
-        "do-178", "do-254", "arp4754", "hazard", "catastrophic",
-        "medical device", "fda", "life-critical", "patient safety",
+        "safety",
+        "safety-critical",
+        "flight safety",
+        "airworthiness",
+        "do-178",
+        "do-254",
+        "arp4754",
+        "hazard",
+        "catastrophic",
+        "medical device",
+        "fda",
+        "life-critical",
+        "patient safety",
     }
 
     EXPORT_CONTROL_KEYWORDS = {
-        "itar", "ear", "export control", "export license", "foreign national",
-        "technology control", "classified", "cui", "fouo", "noforn",
+        "itar",
+        "ear",
+        "export control",
+        "export license",
+        "foreign national",
+        "technology control",
+        "classified",
+        "cui",
+        "fouo",
+        "noforn",
     }
 
     PROGRAM_KEYWORDS = {
-        "modernization", "upgrade", "fielding", "program", "acquisition",
-        "milestone", "production", "deployment", "sustainment",
+        "modernization",
+        "upgrade",
+        "fielding",
+        "program",
+        "acquisition",
+        "milestone",
+        "production",
+        "deployment",
+        "sustainment",
     }
 
     @classmethod
-    def detect(cls, query: str, context: Optional[Dict[str, Any]] = None) -> Dict[str, bool]:
+    def detect(
+        cls, query: str, context: Optional[Dict[str, Any]] = None
+    ) -> Dict[str, bool]:
         """Detect high-assurance signals in query and context."""
         query_lower = query.lower()
         context = context or {}
 
         is_defense = any(kw in query_lower for kw in cls.DEFENSE_KEYWORDS)
-        is_safety_critical = any(kw in query_lower for kw in cls.SAFETY_CRITICAL_KEYWORDS)
-        has_export_control = any(kw in query_lower for kw in cls.EXPORT_CONTROL_KEYWORDS)
+        is_safety_critical = any(
+            kw in query_lower for kw in cls.SAFETY_CRITICAL_KEYWORDS
+        )
+        has_export_control = any(
+            kw in query_lower for kw in cls.EXPORT_CONTROL_KEYWORDS
+        )
         is_major_program = any(kw in query_lower for kw in cls.PROGRAM_KEYWORDS)
 
         domain = context.get("domain", "").lower()
@@ -190,9 +241,13 @@ class PersonaSufficiencyTool:
                 thresholds_used=thresholds,
             )
 
-        expansion_plan = self._calculate_expansion_plan(signals, detected_subsystems, thresholds)
+        expansion_plan = self._calculate_expansion_plan(
+            signals, detected_subsystems, thresholds
+        )
 
-        logger.info(f"Expanded committee mode: Spawning {expansion_plan.total_personas} additional personas")
+        logger.info(
+            f"Expanded committee mode: Spawning {expansion_plan.total_personas} additional personas"
+        )
 
         return ScalingDecision(
             mode="expanded_committee",
@@ -220,19 +275,19 @@ class PersonaSufficiencyTool:
         signals.has_export_control = ha_signals.get("has_export_control", False)
 
         signals.subsystems_detected = sum(len(v) for v in detected_subsystems.values())
-        signals.complexity_score = self._compute_complexity_score(query, context, axis_vector, detected_subsystems)
+        signals.complexity_score = self._compute_complexity_score(
+            query, context, axis_vector, detected_subsystems
+        )
         signals.stakes_score = self._compute_stakes_score(query, context, ha_signals)
         signals.conflict_score = self._compute_conflict_score(persona_results)
         signals.coverage_score = self._compute_coverage_score(persona_results)
 
-        signals.pillars_activated = len([
-            v for k, v in axis_vector.items()
-            if k == 1 and v
-        ])
-        signals.sectors_activated = len([
-            v for k, v in axis_vector.items()
-            if k == 2 and v
-        ])
+        signals.pillars_activated = len(
+            [v for k, v in axis_vector.items() if k == 1 and v]
+        )
+        signals.sectors_activated = len(
+            [v for k, v in axis_vector.items() if k == 2 and v]
+        )
 
         return signals
 
@@ -286,7 +341,9 @@ class PersonaSufficiencyTool:
 
         return min(100, score)
 
-    def _compute_conflict_score(self, persona_results: Dict[str, Dict[str, Any]]) -> float:
+    def _compute_conflict_score(
+        self, persona_results: Dict[str, Dict[str, Any]]
+    ) -> float:
         """Compute conflict score (0-1) from persona results."""
         if not persona_results:
             return 0.0
@@ -296,7 +353,7 @@ class PersonaSufficiencyTool:
         persona_types = list(persona_results.keys())
 
         for i, pt1 in enumerate(persona_types):
-            for pt2 in persona_types[i + 1:]:
+            for pt2 in persona_types[i + 1 :]:
                 total_pairs += 1
 
                 r1 = persona_results.get(pt1, {})
@@ -316,7 +373,9 @@ class PersonaSufficiencyTool:
 
         return min(1.0, conflicts / total_pairs)
 
-    def _compute_coverage_score(self, persona_results: Dict[str, Dict[str, Any]]) -> float:
+    def _compute_coverage_score(
+        self, persona_results: Dict[str, Dict[str, Any]]
+    ) -> float:
         """Compute coverage score (0-1) from persona results."""
         if not persona_results:
             return 0.5
@@ -378,7 +437,9 @@ class PersonaSufficiencyTool:
         return plan
 
 
-def create_sufficiency_tool(config: Optional[Dict[str, Any]] = None) -> PersonaSufficiencyTool:
+def create_sufficiency_tool(
+    config: Optional[Dict[str, Any]] = None,
+) -> PersonaSufficiencyTool:
     """Create and configure a PersonaSufficiencyTool instance."""
     return PersonaSufficiencyTool(config)
 
@@ -396,8 +457,10 @@ def create_sufficiency_tool(config: Optional[Dict[str, Any]] = None) -> PersonaS
 # rewriting all callers and the persona_scaling_bridge.
 # ---------------------------------------------------------------------------
 
+
 class SufficiencyMode(Enum):
     """Mode values returned by GatewayPersonaSufficiencyTool."""
+
     QUAD_ONLY = "quad_only"
     EXPANDED_COMMITTEE = "expanded_committee"
 
@@ -424,10 +487,10 @@ class GatewayPersonaSufficiencyTool:
 
     def __init__(self, thresholds: Optional[Dict[str, float]] = None):
         self.thresholds = thresholds or {
-            'complexity': 0.7,
-            'stake': 0.8,
-            'conflict': 0.5,
-            'coverage': 0.6,
+            "complexity": 0.7,
+            "stake": 0.8,
+            "conflict": 0.5,
+            "coverage": 0.6,
         }
         # Max caps per lane
         self.caps = {
@@ -447,7 +510,9 @@ class GatewayPersonaSufficiencyTool:
         """Evaluates sufficiency with input hardening and resource protection."""
         # 1. Input Sanitization & Validation
         if not isinstance(query, str) or len(query) > 10000:
-            logger.warning("Adversarial query length detected. Defaulting to QUAD_ONLY.")
+            logger.warning(
+                "Adversarial query length detected. Defaulting to QUAD_ONLY."
+            )
             return self._fail_safe_decision("Query exceeds safety length")
 
         if not isinstance(mapped_axes, list) or len(mapped_axes) > 17:
@@ -455,35 +520,46 @@ class GatewayPersonaSufficiencyTool:
             return self._fail_safe_decision("Axis count exceeds system limits (17)")
 
         try:
-            scores = self._calculate_scores(query, mapped_axes, initial_outputs, metadata)
+            scores = self._calculate_scores(
+                query, mapped_axes, initial_outputs, metadata
+            )
             logger.info(f"Sufficiency Scores: {scores} (Tags: {metadata.get('tags')})")
 
             reasons: List[str] = []
-            spawn: Dict[str, int] = {"knowledge": 0, "sector": 0, "regulatory": 0, "compliance": 0}
+            spawn: Dict[str, int] = {
+                "knowledge": 0,
+                "sector": 0,
+                "regulatory": 0,
+                "compliance": 0,
+            }
             mode = SufficiencyMode.QUAD_ONLY
 
             # 2. Hardened Decision Logic
-            if scores['stake'] >= self.thresholds['stake']:
+            if scores["stake"] >= self.thresholds["stake"]:
                 mode = SufficiencyMode.EXPANDED_COMMITTEE
-                reasons.append(f"High stakes/assurance detected: {metadata.get('domain', 'general')}")
-                spawn['knowledge'] += 2
-                spawn['sector'] += 2
-                spawn['regulatory'] += 1
-                spawn['compliance'] += 1
+                reasons.append(
+                    f"High stakes/assurance detected: {metadata.get('domain', 'general')}"
+                )
+                spawn["knowledge"] += 2
+                spawn["sector"] += 2
+                spawn["regulatory"] += 1
+                spawn["compliance"] += 1
 
-            if scores['complexity'] >= self.thresholds['complexity']:
+            if scores["complexity"] >= self.thresholds["complexity"]:
                 mode = SufficiencyMode.EXPANDED_COMMITTEE
-                reasons.append(f"High cross-domain complexity ({len(mapped_axes)} axes)")
-                spawn['knowledge'] += 2
-                spawn['sector'] += 2
+                reasons.append(
+                    f"High cross-domain complexity ({len(mapped_axes)} axes)"
+                )
+                spawn["knowledge"] += 2
+                spawn["sector"] += 2
 
-            if scores['conflict'] >= self.thresholds['conflict']:
+            if scores["conflict"] >= self.thresholds["conflict"]:
                 mode = SufficiencyMode.EXPANDED_COMMITTEE
                 reasons.append("High unresolved conflict in initial quad output")
-                spawn['knowledge'] += 1
-                spawn['sector'] += 1
-                spawn['regulatory'] += 1
-                spawn['compliance'] += 1
+                spawn["knowledge"] += 1
+                spawn["sector"] += 1
+                spawn["regulatory"] += 1
+                spawn["compliance"] += 1
 
             # 3. Strict Resource Capping
             for lane in spawn:
@@ -529,12 +605,23 @@ class GatewayPersonaSufficiencyTool:
         complexity = min(len(mapped_axes) / 10.0, 1.0)
 
         # 2. Stake/Assurance Score: Keyword matching against high-stakes domains
-        high_stake_tags = {'defense', 'aerospace', 'medical', 'critical_infra', 'regulatory', 'legal'}
-        query_tags = set(metadata.get('tags', []))
+        high_stake_tags = {
+            "defense",
+            "aerospace",
+            "medical",
+            "critical_infra",
+            "regulatory",
+            "legal",
+        }
+        query_tags = set(metadata.get("tags", []))
         stake = 1.0 if query_tags.intersection(high_stake_tags) else 0.4
 
         # 3. Conflict Score: variance of initial quad confidence scores
-        confidences = [p.get('confidence', 0.5) for p in initial_outputs.values() if isinstance(p, dict)]
+        confidences = [
+            p.get("confidence", 0.5)
+            for p in initial_outputs.values()
+            if isinstance(p, dict)
+        ]
         if len(confidences) > 1:
             mean_conf = sum(confidences) / len(confidences)
             variance = sum((x - mean_conf) ** 2 for x in confidences) / len(confidences)
@@ -549,18 +636,23 @@ class GatewayPersonaSufficiencyTool:
             coverage = 1.0
         else:
             combined_analysis = " ".join(
-                [str(p.get('response', '')) for p in initial_outputs.values() if isinstance(p, dict)]
+                [
+                    str(p.get("response", ""))
+                    for p in initial_outputs.values()
+                    if isinstance(p, dict)
+                ]
             )
             axes_found = sum(
-                1 for axis_id in total_axes_needed
+                1
+                for axis_id in total_axes_needed
                 if f"Axis {axis_id}" in combined_analysis
                 or f"coordinate {axis_id}" in combined_analysis.lower()
             )
             coverage = axes_found / len(total_axes_needed)
 
         return {
-            'complexity': complexity,
-            'stake': stake,
-            'conflict': conflict,
-            'coverage': coverage,
+            "complexity": complexity,
+            "stake": stake,
+            "conflict": conflict,
+            "coverage": coverage,
         }

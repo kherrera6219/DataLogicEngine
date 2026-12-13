@@ -25,7 +25,9 @@ class FakeRedis:
 
 def test_atomic_limiter_returns_remaining_and_retry_after() -> None:
     client = FakeRedis([1, 3, 42])
-    decision = AtomicGatewayLimiter(client).admit("client:key:minute", limit=5, window_seconds=60)
+    decision = AtomicGatewayLimiter(client).admit(
+        "client:key:minute", limit=5, window_seconds=60
+    )
     assert decision.allowed is True
     assert decision.count == 3
     assert decision.remaining == 2
@@ -62,10 +64,13 @@ def test_atomic_concurrency_lease_is_acquired_and_released() -> None:
     assert decision.count == 2
     assert decision.remaining == 1
     assert decision.retry_after_seconds == 11
-    assert limiter.release_concurrency(
-        "gateway:client:active",
-        lease_id="request-1",
-    ) is True
+    assert (
+        limiter.release_concurrency(
+            "gateway:client:active",
+            lease_id="request-1",
+        )
+        is True
+    )
     assert len(client.calls) == 2
 
 
@@ -80,7 +85,9 @@ def test_atomic_concurrency_lease_denies_at_limit_and_fails_closed() -> None:
     assert denied.remaining == 0
 
     with pytest.raises(GatewayLimiterUnavailable):
-        AtomicGatewayLimiter(FakeRedis(error=OSError("redis unavailable"))).acquire_concurrency(
+        AtomicGatewayLimiter(
+            FakeRedis(error=OSError("redis unavailable"))
+        ).acquire_concurrency(
             "gateway:client:active",
             lease_id="request-3",
             limit=3,
@@ -91,4 +98,6 @@ def test_atomic_concurrency_lease_denies_at_limit_and_fails_closed() -> None:
 @pytest.mark.parametrize("limit,window", [(0, 60), (10, 0), (-1, 1)])
 def test_atomic_limiter_rejects_invalid_server_policy(limit: int, window: int) -> None:
     with pytest.raises(ValueError):
-        AtomicGatewayLimiter(FakeRedis()).admit("bucket", limit=limit, window_seconds=window)
+        AtomicGatewayLimiter(FakeRedis()).admit(
+            "bucket", limit=limit, window_seconds=window
+        )

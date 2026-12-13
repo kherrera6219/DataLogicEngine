@@ -15,21 +15,27 @@ class ContractValidationError(ValueError):
     """Raised when a tool input/output violates its declared contract."""
 
 
-def validate_tool_arguments(tool_name: str, schema: Mapping[str, Any] | None, arguments: Any) -> None:
+def validate_tool_arguments(
+    tool_name: str, schema: Mapping[str, Any] | None, arguments: Any
+) -> None:
     """Validate tool input payload against the declared input contract."""
     if not schema:
         return
     _validate_schema(arguments, dict(schema), path="arguments", tool_name=tool_name)
 
 
-def validate_tool_result(tool_name: str, schema: Mapping[str, Any] | None, result: Any) -> None:
+def validate_tool_result(
+    tool_name: str, schema: Mapping[str, Any] | None, result: Any
+) -> None:
     """Validate tool result payload against the declared output contract."""
     if not schema:
         return
     _validate_schema(result, dict(schema), path="result", tool_name=tool_name)
 
 
-def _validate_schema(value: Any, schema: dict[str, Any], *, path: str, tool_name: str) -> None:
+def _validate_schema(
+    value: Any, schema: dict[str, Any], *, path: str, tool_name: str
+) -> None:
     if not schema:
         return
 
@@ -46,7 +52,9 @@ def _validate_schema(value: Any, schema: dict[str, Any], *, path: str, tool_name
     all_of = schema.get("allOf")
     if isinstance(all_of, list) and all_of:
         for child_schema in all_of:
-            _validate_schema(value, dict(child_schema or {}), path=path, tool_name=tool_name)
+            _validate_schema(
+                value, dict(child_schema or {}), path=path, tool_name=tool_name
+            )
 
     schema_type = schema.get("type")
     if schema_type is not None:
@@ -73,11 +81,15 @@ def _validate_schema(value: Any, schema: dict[str, Any], *, path: str, tool_name
         _validate_object(value, schema, path=path, tool_name=tool_name)
 
 
-def _validate_any_of(value: Any, schemas: list[Any], *, path: str, tool_name: str) -> None:
+def _validate_any_of(
+    value: Any, schemas: list[Any], *, path: str, tool_name: str
+) -> None:
     errors: list[str] = []
     for candidate in schemas:
         try:
-            _validate_schema(value, dict(candidate or {}), path=path, tool_name=tool_name)
+            _validate_schema(
+                value, dict(candidate or {}), path=path, tool_name=tool_name
+            )
             return
         except ContractValidationError as exc:
             errors.append(str(exc))
@@ -87,11 +99,15 @@ def _validate_any_of(value: Any, schemas: list[Any], *, path: str, tool_name: st
     )
 
 
-def _validate_one_of(value: Any, schemas: list[Any], *, path: str, tool_name: str) -> None:
+def _validate_one_of(
+    value: Any, schemas: list[Any], *, path: str, tool_name: str
+) -> None:
     success_count = 0
     for candidate in schemas:
         try:
-            _validate_schema(value, dict(candidate or {}), path=path, tool_name=tool_name)
+            _validate_schema(
+                value, dict(candidate or {}), path=path, tool_name=tool_name
+            )
             success_count += 1
         except ContractValidationError:
             continue
@@ -104,7 +120,9 @@ def _validate_one_of(value: Any, schemas: list[Any], *, path: str, tool_name: st
 
 def _validate_type(value: Any, expected: Any, *, path: str, tool_name: str) -> None:
     expected_types = expected if isinstance(expected, list) else [expected]
-    normalized = [str(item).strip().lower() for item in expected_types if str(item).strip()]
+    normalized = [
+        str(item).strip().lower() for item in expected_types if str(item).strip()
+    ]
     if not normalized:
         return
     if any(_matches_type(value, expected_type) for expected_type in normalized):
@@ -134,7 +152,9 @@ def _matches_type(value: Any, expected_type: str) -> bool:
     return True
 
 
-def _validate_object(value: Any, schema: dict[str, Any], *, path: str, tool_name: str) -> None:
+def _validate_object(
+    value: Any, schema: dict[str, Any], *, path: str, tool_name: str
+) -> None:
     if not isinstance(value, dict):
         return
 
@@ -171,7 +191,9 @@ def _validate_object(value: Any, schema: dict[str, Any], *, path: str, tool_name
             )
 
 
-def _validate_array(value: Any, schema: dict[str, Any], *, path: str, tool_name: str) -> None:
+def _validate_array(
+    value: Any, schema: dict[str, Any], *, path: str, tool_name: str
+) -> None:
     if not isinstance(value, list):
         return
 
@@ -194,7 +216,9 @@ def _validate_array(value: Any, schema: dict[str, Any], *, path: str, tool_name:
             )
 
 
-def _validate_string_constraints(value: str, schema: dict[str, Any], *, path: str, tool_name: str) -> None:
+def _validate_string_constraints(
+    value: str, schema: dict[str, Any], *, path: str, tool_name: str
+) -> None:
     min_length = schema.get("minLength")
     if isinstance(min_length, int) and len(value) < min_length:
         _raise(tool_name, f"{path} must be at least {min_length} characters.")
@@ -204,7 +228,9 @@ def _validate_string_constraints(value: str, schema: dict[str, Any], *, path: st
         _raise(tool_name, f"{path} must be at most {max_length} characters.")
 
 
-def _validate_numeric_constraints(value: Any, schema: dict[str, Any], *, path: str, tool_name: str) -> None:
+def _validate_numeric_constraints(
+    value: Any, schema: dict[str, Any], *, path: str, tool_name: str
+) -> None:
     if isinstance(value, bool):
         return
     if not isinstance(value, (int, float)):
@@ -228,4 +254,6 @@ def _path_join(path: str, component: Any) -> str:
 
 
 def _raise(tool_name: str, message: str) -> None:
-    raise ContractValidationError(f"Tool '{tool_name}' contract validation failed: {message}")
+    raise ContractValidationError(
+        f"Tool '{tool_name}' contract validation failed: {message}"
+    )

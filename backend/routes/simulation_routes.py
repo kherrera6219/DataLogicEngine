@@ -21,14 +21,18 @@ from backend.auth.api_decorators import api_login_required
 from backend.schemas.api_request_schemas import SimulationCreateRequest
 from backend.simulation.contracts import SimulationDepth, SimulationScenario
 from backend.utils.error_normalization import normalize_public_error_message
-from backend.utils.flask_request_validation import get_validated_payload, validate_json_payload
+from backend.utils.flask_request_validation import (
+    get_validated_payload,
+    validate_json_payload,
+)
 from extensions import db
 from models import SimulationEventRecord, SimulationSession
 
-simulation_bp = Blueprint('simulation_api', __name__, url_prefix='/api/v1')
+simulation_bp = Blueprint("simulation_api", __name__, url_prefix="/api/v1")
 logger = logging.getLogger(__name__)
 
 from backend.utils.responses import error_response
+
 
 def success_response(data, message="Operation successful", status_code=200):
     response = {"success": True, "message": message, "data": data}
@@ -48,10 +52,14 @@ def _get_owned_simulation(session_id: str) -> SimulationSession | None:
     user = _get_authenticated_user()
     if user is None:
         return None
-    return SimulationSession.query.filter_by(session_id=session_id, user_id=user.id).first()
+    return SimulationSession.query.filter_by(
+        session_id=session_id, user_id=user.id
+    ).first()
 
 
-def _build_simulation_parameters(payload: SimulationCreateRequest, raw_payload: dict) -> dict:
+def _build_simulation_parameters(
+    payload: SimulationCreateRequest, raw_payload: dict
+) -> dict:
     parameters = dict(payload.parameters or {})
     if parameters:
         return parameters
@@ -155,22 +163,28 @@ def _provider_budget_preflight(scenario: SimulationScenario) -> dict:
         try:
             asyncio.run(close())
         except Exception:
-            logger.warning("Simulation preflight provider cleanup failed", exc_info=True)
+            logger.warning(
+                "Simulation preflight provider cleanup failed", exc_info=True
+            )
     return result
 
 
-@simulation_bp.route('/simulations', methods=['GET'])
+@simulation_bp.route("/simulations", methods=["GET"])
 @api_login_required
 def get_simulations():
     """Get all simulation sessions for current user."""
     user = _get_authenticated_user()
     if user is None:
         return error_response("Authentication required", 401)
-    simulations = SimulationSession.query.filter_by(user_id=user.id).order_by(SimulationSession.created_at.desc()).all()
+    simulations = (
+        SimulationSession.query.filter_by(user_id=user.id)
+        .order_by(SimulationSession.created_at.desc())
+        .all()
+    )
     return success_response([s.to_dict() for s in simulations])
 
 
-@simulation_bp.route('/simulations/preflight', methods=['POST'])
+@simulation_bp.route("/simulations/preflight", methods=["POST"])
 @api_login_required
 def preflight_simulation():
     raw_payload = request.get_json(silent=True) or {}
@@ -182,11 +196,18 @@ def preflight_simulation():
             "Invalid simulation scenario",
             422,
             error_code="VALIDATION_ERROR",
-            details={"reason": normalize_public_error_message(str(exc), "Scenario validation failed")},
+            details={
+                "reason": normalize_public_error_message(
+                    str(exc), "Scenario validation failed"
+                )
+            },
         )
-    return success_response(_preflight_payload(scenario), "Simulation preflight complete")
+    return success_response(
+        _preflight_payload(scenario), "Simulation preflight complete"
+    )
 
-@simulation_bp.route('/simulations/<session_id>', methods=['GET'])
+
+@simulation_bp.route("/simulations/<session_id>", methods=["GET"])
 @api_login_required
 def get_simulation(session_id):
     simulation = _get_owned_simulation(session_id)
@@ -202,7 +223,8 @@ def get_simulation(session_id):
         data["live_state"] = live_state
     return success_response(data)
 
-@simulation_bp.route('/simulations', methods=['POST'])
+
+@simulation_bp.route("/simulations", methods=["POST"])
 @api_login_required
 @validate_json_payload(SimulationCreateRequest)
 def create_simulation():
@@ -224,10 +246,14 @@ def create_simulation():
             "Invalid simulation scenario",
             422,
             error_code="VALIDATION_ERROR",
-            details={"reason": normalize_public_error_message(str(exc), "Scenario validation failed")},
+            details={
+                "reason": normalize_public_error_message(
+                    str(exc), "Scenario validation failed"
+                )
+            },
         )
     preflight = _preflight_payload(scenario)
-    
+
     new_simulation = SimulationSession(
         session_id=str(uuid.uuid4()),
         name=payload.name,
@@ -245,7 +271,7 @@ def create_simulation():
         plan=preflight["plan"],
         budget=preflight["budget"],
     )
-    
+
     db.session.add(new_simulation)
     try:
         db.session.commit()
@@ -258,8 +284,9 @@ def create_simulation():
             500,
         )
 
-@simulation_bp.route('/simulations/<session_id>/step', methods=['POST'])
-@simulation_bp.route('/simulations/<session_id>/run', methods=['POST'])
+
+@simulation_bp.route("/simulations/<session_id>/step", methods=["POST"])
+@simulation_bp.route("/simulations/<session_id>/run", methods=["POST"])
 @api_login_required
 def run_simulation_step(session_id):
     simulation = _get_owned_simulation(session_id)
@@ -280,7 +307,7 @@ def run_simulation_step(session_id):
     return success_response(simulation.to_dict(), "Simulation queued", 202)
 
 
-@simulation_bp.route('/simulations/<session_id>/events', methods=['GET'])
+@simulation_bp.route("/simulations/<session_id>/events", methods=["GET"])
 @api_login_required
 def get_simulation_events(session_id):
     simulation = _get_owned_simulation(session_id)
@@ -290,7 +317,9 @@ def get_simulation_events(session_id):
         after = max(0, int(request.args.get("after", 0)))
         limit = max(1, min(500, int(request.args.get("limit", 100))))
     except ValueError:
-        return error_response("Invalid event cursor", 422, error_code="VALIDATION_ERROR")
+        return error_response(
+            "Invalid event cursor", 422, error_code="VALIDATION_ERROR"
+        )
     events = (
         SimulationEventRecord.query.filter(
             SimulationEventRecord.session_id == session_id,
@@ -357,25 +386,26 @@ def _control_simulation(session_id: str, action: str):
     return success_response(simulation.to_dict(), f"Simulation {action} accepted", 202)
 
 
-@simulation_bp.route('/simulations/<session_id>/pause', methods=['POST'])
+@simulation_bp.route("/simulations/<session_id>/pause", methods=["POST"])
 @api_login_required
 def pause_simulation(session_id):
     return _control_simulation(session_id, "pause")
 
 
-@simulation_bp.route('/simulations/<session_id>/resume', methods=['POST'])
+@simulation_bp.route("/simulations/<session_id>/resume", methods=["POST"])
 @api_login_required
 def resume_simulation(session_id):
     return _control_simulation(session_id, "resume")
 
 
-@simulation_bp.route('/simulations/<session_id>/retry', methods=['POST'])
+@simulation_bp.route("/simulations/<session_id>/retry", methods=["POST"])
 @api_login_required
 def retry_simulation(session_id):
     return _control_simulation(session_id, "retry")
 
-@simulation_bp.route('/simulations/<session_id>/stop', methods=['POST'])
-@simulation_bp.route('/simulations/<session_id>/cancel', methods=['POST'])
+
+@simulation_bp.route("/simulations/<session_id>/stop", methods=["POST"])
+@simulation_bp.route("/simulations/<session_id>/cancel", methods=["POST"])
 @api_login_required
 def stop_simulation(session_id):
     return _control_simulation(session_id, "cancel")

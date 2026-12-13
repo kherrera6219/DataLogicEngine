@@ -71,7 +71,10 @@ class KA167KeywordExtraction(KnowledgeAlgorithm):
                 (
                     term,
                     count
-                    * (math.log((1 + total_documents) / (1 + document_frequency[term])) + 1),
+                    * (
+                        math.log((1 + total_documents) / (1 + document_frequency[term]))
+                        + 1
+                    ),
                 )
                 for term, count in counts.items()
             ]

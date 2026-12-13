@@ -49,5 +49,11 @@ def test_latency_slo_evaluation_flags_ai_and_connector_violations(monkeypatch):
     assert evaluation["connectors"]["github"]["p99_violation"] is True
 
     lines = "\n".join(latency_slo_prometheus_lines(prefix="datalogicengine"))
-    assert 'datalogicengine_ai_latency_slo_violation{provider="openai",percentile="p95"} 1' in lines
-    assert 'datalogicengine_connector_latency_slo_violation{connector="github",percentile="p99"} 1' in lines
+    assert (
+        'datalogicengine_ai_latency_slo_violation{provider="openai",percentile="p95"} 1'
+        in lines
+    )
+    assert (
+        'datalogicengine_connector_latency_slo_violation{connector="github",percentile="p99"} 1'
+        in lines
+    )

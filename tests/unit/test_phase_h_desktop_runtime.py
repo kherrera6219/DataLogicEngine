@@ -12,7 +12,9 @@ from backend.storage.runtime_settings import (
 
 
 def test_database_manager_prefers_app_owned_jre(tmp_path, monkeypatch):
-    bundled_java = tmp_path / "jre" / "bin" / ("java.exe" if os.name == "nt" else "java")
+    bundled_java = (
+        tmp_path / "jre" / "bin" / ("java.exe" if os.name == "nt" else "java")
+    )
     bundled_java.parent.mkdir(parents=True)
     bundled_java.write_text("", encoding="utf-8")
     system_java = tmp_path / "system-java"
@@ -29,7 +31,9 @@ def test_network_state_reports_online_with_cloud_provider(monkeypatch):
     for env_name in ["GOOGLE_API_KEY", "GEMINI_API_KEY"]:
         monkeypatch.delenv(env_name, raising=False)
     monkeypatch.setenv("OPENAI_API_KEY", "test-key")
-    monkeypatch.setattr(NetworkState, "_db_configured_provider_types", staticmethod(list))
+    monkeypatch.setattr(
+        NetworkState, "_db_configured_provider_types", staticmethod(list)
+    )
 
     status = NetworkState.check(force=True)
 
@@ -43,7 +47,9 @@ def test_network_state_reports_offline_without_provider(monkeypatch):
     NetworkState._last_result = {}
     for env_name in ["OPENAI_API_KEY", "GOOGLE_API_KEY", "GEMINI_API_KEY"]:
         monkeypatch.delenv(env_name, raising=False)
-    monkeypatch.setattr(NetworkState, "_db_configured_provider_types", staticmethod(list))
+    monkeypatch.setattr(
+        NetworkState, "_db_configured_provider_types", staticmethod(list)
+    )
 
     status = NetworkState.check(force=True)
 
@@ -60,7 +66,9 @@ def test_network_state_includes_db_configured_providers(monkeypatch):
         monkeypatch.delenv(env_name, raising=False)
     monkeypatch.delenv("LOCAL_SLM_ENDPOINT", raising=False)
     monkeypatch.delenv("OLLAMA_BASE_URL", raising=False)
-    monkeypatch.setattr(NetworkState, "_db_configured_provider_types", staticmethod(lambda: ["openai"]))
+    monkeypatch.setattr(
+        NetworkState, "_db_configured_provider_types", staticmethod(lambda: ["openai"])
+    )
 
     status = NetworkState.check(force=True)
 
@@ -86,7 +94,9 @@ def test_desktop_offline_queue_lifecycle(tmp_path, monkeypatch):
     queue_path = tmp_path / "offline_queue.json"
     monkeypatch.setenv("DATALOGIC_OFFLINE_QUEUE_PATH", str(queue_path))
 
-    item = enqueue_chat_request({"messages": [{"role": "user", "content": "hello"}]}, reason="network")
+    item = enqueue_chat_request(
+        {"messages": [{"role": "user", "content": "hello"}]}, reason="network"
+    )
     queue = list_queue()
 
     assert queue["counts"]["pending"] == 1

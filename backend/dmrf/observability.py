@@ -34,7 +34,9 @@ class DMRFObservability:
         ]
         for tier, count in sorted(self.tier_counter.items()):
             safe_tier = tier.replace("\\", "\\\\").replace('"', '\\"')
-            lines.append(f'{prefix}_dmrf_router_tier_total{{tier="{safe_tier}"}} {count}')
+            lines.append(
+                f'{prefix}_dmrf_router_tier_total{{tier="{safe_tier}"}} {count}'
+            )
 
         status = self.status()
         frost_depth = status.get("frost_depth")

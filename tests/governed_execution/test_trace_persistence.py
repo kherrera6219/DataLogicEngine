@@ -176,7 +176,10 @@ async def test_trace_transaction_persists_exact_stages_and_governance_artifacts(
                 "run_id": "dmrf-1",
                 "tier": "moderate",
                 "query_digest": "digest",
-                "axis_vector": {"axes": {"15": {"value": "standard"}}, "confidence": 0.5},
+                "axis_vector": {
+                    "axes": {"15": {"value": "standard"}},
+                    "confidence": 0.5,
+                },
                 "gate_result": {"decision": "allow"},
             },
             "dsqp": {
@@ -236,9 +239,12 @@ async def test_trace_transaction_persists_exact_stages_and_governance_artifacts(
         },
     }
 
-    with app.app_context(), patch(
-        "backend.dataset_exporter.runtime_capture.maybe_stage_training_capture",
-        side_effect=RuntimeError("capture-hook-failure"),
+    with (
+        app.app_context(),
+        patch(
+            "backend.dataset_exporter.runtime_capture.maybe_stage_training_capture",
+            side_effect=RuntimeError("capture-hook-failure"),
+        ),
     ):
         gateway = LLMGateway(db_session=db.session)
         persisted = await gateway._create_trace_run(
@@ -252,7 +258,11 @@ async def test_trace_transaction_persists_exact_stages_and_governance_artifacts(
 
         assert persisted is True
         run = db.session.get(TraceRun, run_id)
-        stages = TraceStage.query.filter_by(run_id=run_id).order_by(TraceStage.layer_index).all()
+        stages = (
+            TraceStage.query.filter_by(run_id=run_id)
+            .order_by(TraceStage.layer_index)
+            .all()
+        )
         assert run.status == "completed"
         assert run.confidence == 1.0
         assert run.data_snapshot["governed_status"] == "completed"
@@ -263,18 +273,31 @@ async def test_trace_transaction_persists_exact_stages_and_governance_artifacts(
         assert stages[0].inputs == {"request_id": "request-1"}
         assert stages[0].outputs["refinement"]["steps"][0]["name"] == "Claim inventory"
         assert stages[1].end_time is not None
-        assert TraceEvidence.query.filter_by(run_id=run_id).one().source_id == "source-1"
-        assert TraceClaim.query.filter_by(run_id=run_id).one().evidence_ids == [str(evidence_id)]
-        assert TraceCitation.query.filter_by(run_id=run_id).one().evidence_id == evidence_id
+        assert (
+            TraceEvidence.query.filter_by(run_id=run_id).one().source_id == "source-1"
+        )
+        assert TraceClaim.query.filter_by(run_id=run_id).one().evidence_ids == [
+            str(evidence_id)
+        ]
+        assert (
+            TraceCitation.query.filter_by(run_id=run_id).one().evidence_id
+            == evidence_id
+        )
         assert TraceValidator.query.filter_by(run_id=run_id).one().status == "passed"
         assert TraceQualityDecision.query.filter_by(run_id=run_id).count() == 2
         persona = TracePersona.query.filter_by(run_id=run_id).one()
         assert persona.status == "completed"
-        assert persona.draft_text == "Evaluate the approved control against the recorded evidence."
+        assert (
+            persona.draft_text
+            == "Evaluate the approved control against the recorded evidence."
+        )
         assert persona.confidence is None
         assert persona.evidence_ids == [str(evidence_id)]
         assert persona.consensus_impact["measurement_status"] == "not_measured"
-        assert persona.consensus_impact["synthesis_influence"]["disposition"] == "included_as_prompt_constraint"
+        assert (
+            persona.consensus_impact["synthesis_influence"]["disposition"]
+            == "included_as_prompt_constraint"
+        )
         ka = TraceKAInvocation.query.filter_by(run_id=run_id).one()
         assert ka.ka_id == "KA-113"
         assert ka.inputs == {"query": "Assess control"}
@@ -285,14 +308,17 @@ async def test_trace_transaction_persists_exact_stages_and_governance_artifacts(
         assert decision.stage_id == admission_id
 
         payload["trace"][1]["output"] = {"trace_id": str(run_id), "idempotent": True}
-        assert await gateway._create_trace_run(
-            payload,
-            "Assess control",
-            str(run_id),
-            "anonymous",
-            None,
-            "test-model",
-        ) is True
+        assert (
+            await gateway._create_trace_run(
+                payload,
+                "Assess control",
+                str(run_id),
+                "anonymous",
+                None,
+                "test-model",
+            )
+            is True
+        )
         assert TraceStage.query.filter_by(run_id=run_id).count() == 2
         assert db.session.get(TraceStage, persistence_id).outputs["idempotent"] is True
 
@@ -323,14 +349,17 @@ async def test_trace_preserves_long_failure_status_and_unmeasured_confidence(app
 
     with app.app_context():
         gateway = LLMGateway(db_session=db.session)
-        assert await gateway._create_trace_run(
-            payload,
-            "Run a simulation",
-            str(run_id),
-            "anonymous",
-            None,
-            "unknown",
-        ) is True
+        assert (
+            await gateway._create_trace_run(
+                payload,
+                "Run a simulation",
+                str(run_id),
+                "anonymous",
+                None,
+                "unknown",
+            )
+            is True
+        )
 
         run = db.session.get(TraceRun, run_id)
         assert run.status == "capability_unavailable"

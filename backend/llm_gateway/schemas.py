@@ -3,6 +3,7 @@ import json
 from pydantic import BaseModel, Field, field_validator, model_validator, ConfigDict
 from typing import Any, Dict, Generic, List, Literal, Optional, TypeVar, Union
 
+
 class Message(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -28,6 +29,7 @@ class Message(BaseModel):
             return value
         raise ValueError("content must be a string or multimodal content array")
 
+
 MessageT = TypeVar("MessageT", bound=BaseModel)
 
 
@@ -45,27 +47,31 @@ class _GatewayChatRequestFields(BaseModel, Generic[MessageT]):
     idempotency_key: Optional[str] = Field(None, min_length=8, max_length=128)
     provider: Optional[str] = None
     model: Optional[str] = Field(None, min_length=1)
-    virtual_model: Optional[Literal[
-        "dle-standard",
-        "dle-enhanced",
-        "dle-local-review",
-    ]] = None
-    mode: Optional[Literal[
-        "chat",
-        "trace",
-        "explain",
-        "quad",
-        "standard",
-        "enhanced",
-        "local_review",
-        "simulation",
-    ]] = None
+    virtual_model: Optional[
+        Literal[
+            "dle-standard",
+            "dle-enhanced",
+            "dle-local-review",
+        ]
+    ] = None
+    mode: Optional[
+        Literal[
+            "chat",
+            "trace",
+            "explain",
+            "quad",
+            "standard",
+            "enhanced",
+            "local_review",
+            "simulation",
+        ]
+    ] = None
     constraints: Dict[str, Any] = Field(default_factory=dict)
     run_ukg_pipeline: bool = True
     temperature: float = Field(0.7, ge=0.0, le=2.0)
     max_tokens: Optional[int] = Field(None, ge=1)
     session_id: Optional[str] = Field(None, min_length=1, max_length=128)
-    
+
     # Metadata for 17-axis resolution
     meta: Dict[str, Any] = Field(default_factory=dict)
 
@@ -143,6 +149,7 @@ class OpenAIChatCompletionRequest(BaseModel):
             raise ValueError("Use only one output-token limit field")
         return self
 
+
 APIKeyScope = Literal[
     "chat",
     "stream",
@@ -160,7 +167,9 @@ class APIKeyCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: str = Field(..., min_length=1, max_length=100)
-    scopes: List[APIKeyScope] = Field(default_factory=lambda: list[APIKeyScope](["chat"]))
+    scopes: List[APIKeyScope] = Field(
+        default_factory=lambda: list[APIKeyScope](["chat"])
+    )
     allowed_providers: Optional[List[str]] = None
     allowed_models: Optional[List[str]] = None
     expires_in_days: Optional[int] = Field(None, ge=1)
@@ -181,6 +190,7 @@ class APIKeyExpire(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     reason: Optional[str] = Field(None, max_length=240)
+
 
 class ProviderCreate(BaseModel):
     name: str = Field(..., min_length=1)

@@ -20,6 +20,8 @@ jobs:
       run: pip install ruff==0.15.0
     - name: Run Ruff
       run: ruff check .
+    - name: Check Ruff formatting
+      run: ruff format --check .
 
   # Ratchet gate: no file may gain mypy errors (config/mypy-baseline.json).
   typecheck:

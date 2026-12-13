@@ -10,12 +10,13 @@ from backend.product_version import PRODUCT_VERSION
 
 logger = logging.getLogger(__name__)
 
+
 class DatabaseLifecycleManager:
     """
     Manages the lifecycle of portable database instances (PostgreSQL, Redis, Neo4j).
     Designed for desktop deployment where external services are unavailable.
     """
-    
+
     def __init__(
         self,
         base_dir: Optional[str] = None,
@@ -27,39 +28,39 @@ class DatabaseLifecycleManager:
             self.base_dir = base_dir
         else:
             # Handle PyInstaller frozen state
-            if getattr(sys, 'frozen', False):
+            if getattr(sys, "frozen", False):
                 # If frozen, base_dir is adjacent to the executable
                 application_path = os.path.dirname(sys.executable)
             else:
                 # If running as script, base_dir is root of project (assuming script in root)
                 application_path = os.getcwd()
-            
-            self.base_dir = os.path.join(application_path, 'databases')
+
+            self.base_dir = os.path.join(application_path, "databases")
         self.stop_timeout_seconds = max(0.1, float(stop_timeout_seconds))
         self.product_version = str(product_version)
         self.last_failure_reasons: dict[str, str] = {}
-        
+
         # Postgres Config
-        self.pg_bin = os.path.join(self.base_dir, 'postgresql', 'bin')
-        self.pg_data = os.path.join(self.base_dir, 'postgresql', 'data')
+        self.pg_bin = os.path.join(self.base_dir, "postgresql", "bin")
+        self.pg_data = os.path.join(self.base_dir, "postgresql", "data")
         self.pg_port = int(os.environ.get("POSTGRES_LOCAL_PORT", "5432"))
         self.pg_process: Optional[subprocess.Popen] = None
-        
+
         # Redis Config
-        self.redis_bin = os.path.join(self.base_dir, 'redis')
-        self.redis_data = os.path.join(self.base_dir, 'redis', 'data')
+        self.redis_bin = os.path.join(self.base_dir, "redis")
+        self.redis_data = os.path.join(self.base_dir, "redis", "data")
         self.redis_port = int(os.environ.get("REDIS_LOCAL_PORT", "6379"))
         self.redis_process: Optional[subprocess.Popen] = None
 
         # Neo4j Config
-        self.neo4j_bin = os.path.join(self.base_dir, 'neo4j', 'bin')
-        self.neo4j_data = os.path.join(self.base_dir, 'neo4j', 'data')
+        self.neo4j_bin = os.path.join(self.base_dir, "neo4j", "bin")
+        self.neo4j_data = os.path.join(self.base_dir, "neo4j", "data")
         self.neo4j_port = int(os.environ.get("NEO4J_LOCAL_PORT", "7687"))
         self.neo4j_process: Optional[subprocess.Popen] = None
 
     def is_port_in_use(self, port: int) -> bool:
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-            return s.connect_ex(('127.0.0.1', port)) == 0
+            return s.connect_ex(("127.0.0.1", port)) == 0
 
     def expected_identity(self, service: str) -> str:
         return f"datalogicengine:{self.product_version}:{service}:{id(self)}"
@@ -90,19 +91,21 @@ class DatabaseLifecycleManager:
         Creates and persists a random password on first call.
         The file is chmod 0o600 (owner-read-only) on POSIX systems.
         """
-        pw_file = os.path.join(self.base_dir, 'postgresql', '.pg_local_pw')
+        pw_file = os.path.join(self.base_dir, "postgresql", ".pg_local_pw")
         if os.path.exists(pw_file):
             pw = open(pw_file).read().strip()  # noqa: WPS515
             if pw:
                 return pw
         pw = secrets.token_urlsafe(24)
         os.makedirs(os.path.dirname(pw_file), exist_ok=True)
-        with open(pw_file, 'w') as fh:
+        with open(pw_file, "w") as fh:
             fh.write(pw)
         try:
             os.chmod(pw_file, 0o600)
         except OSError:
-            logger.warning("Could not restrict permissions on %s (non-POSIX platform)", pw_file)
+            logger.warning(
+                "Could not restrict permissions on %s (non-POSIX platform)", pw_file
+            )
         return pw
 
     def _resolve_executable(self, executable_path: str) -> str:
@@ -113,30 +116,46 @@ class DatabaseLifecycleManager:
         resolved_path = os.path.abspath(executable_path)
         base_root = os.path.abspath(self.base_dir)
         if not resolved_path.startswith(base_root):
-            raise ValueError(f"Executable path outside managed database root: {resolved_path}")
+            raise ValueError(
+                f"Executable path outside managed database root: {resolved_path}"
+            )
         return resolved_path
 
     def start_postgres(self):
         """Start portable PostgreSQL instance."""
         if self.is_port_in_use(self.pg_port):
-            logger.error("PostgreSQL port %s is owned by an unverified listener", self.pg_port)
-            self.last_failure_reasons["postgresql"] = "foreign_listener_on_configured_port"
+            logger.error(
+                "PostgreSQL port %s is owned by an unverified listener", self.pg_port
+            )
+            self.last_failure_reasons["postgresql"] = (
+                "foreign_listener_on_configured_port"
+            )
             return False
 
         # Ensure data directory is initialized
-        if not os.path.exists(os.path.join(self.pg_data, 'PG_VERSION')):
-            logger.info("Initializing PostgreSQL data directory with scram-sha-256 auth...")
+        if not os.path.exists(os.path.join(self.pg_data, "PG_VERSION")):
+            logger.info(
+                "Initializing PostgreSQL data directory with scram-sha-256 auth..."
+            )
             try:
-                initdb_path = os.path.join(self.pg_bin, 'initdb.exe' if os.name == 'nt' else 'initdb')
+                initdb_path = os.path.join(
+                    self.pg_bin, "initdb.exe" if os.name == "nt" else "initdb"
+                )
                 safe_initdb = self._resolve_executable(initdb_path)
                 pg_pw = self._get_or_create_pg_password()
-                pw_file = os.path.join(self.base_dir, 'postgresql', '.pg_local_pw')
+                pw_file = os.path.join(self.base_dir, "postgresql", ".pg_local_pw")
                 # Write password to a temp file consumed by --pwfile; use scram-sha-256 for all
                 # connections (loopback-only, but trust auth is disallowed by policy).
-                with open(pw_file, 'w') as _pwf:
+                with open(pw_file, "w") as _pwf:
                     _pwf.write(pg_pw)
                 subprocess.run(  # nosec B603
-                    [safe_initdb, '-D', self.pg_data, '--auth=scram-sha-256', f'--pwfile={pw_file}'],
+                    [
+                        safe_initdb,
+                        "-D",
+                        self.pg_data,
+                        "--auth=scram-sha-256",
+                        f"--pwfile={pw_file}",
+                    ],
                     check=True,
                     shell=False,
                 )
@@ -147,14 +166,22 @@ class DatabaseLifecycleManager:
 
         logger.info(f"Starting PostgreSQL on port {self.pg_port}...")
         try:
-            postgres_path = os.path.join(self.pg_bin, 'postgres.exe' if os.name == 'nt' else 'postgres')
+            postgres_path = os.path.join(
+                self.pg_bin, "postgres.exe" if os.name == "nt" else "postgres"
+            )
             safe_postgres = self._resolve_executable(postgres_path)
-            self.pg_process = subprocess.Popen([
-                safe_postgres,
-                '-D', self.pg_data, 
-                '-p', str(self.pg_port),
-                '-h', '127.0.0.1'
-            ], shell=False)  # nosec B603
+            self.pg_process = subprocess.Popen(
+                [
+                    safe_postgres,
+                    "-D",
+                    self.pg_data,
+                    "-p",
+                    str(self.pg_port),
+                    "-h",
+                    "127.0.0.1",
+                ],
+                shell=False,
+            )  # nosec B603
             logger.info("PostgreSQL started successfully.")
             self.last_failure_reasons.pop("postgresql", None)
             return True
@@ -166,7 +193,9 @@ class DatabaseLifecycleManager:
     def start_redis(self):
         """Start portable Redis instance."""
         if self.is_port_in_use(self.redis_port):
-            logger.error("Redis port %s is owned by an unverified listener", self.redis_port)
+            logger.error(
+                "Redis port %s is owned by an unverified listener", self.redis_port
+            )
             self.last_failure_reasons["redis"] = "foreign_listener_on_configured_port"
             return False
 
@@ -175,19 +204,27 @@ class DatabaseLifecycleManager:
 
         logger.info(f"Starting Redis on port {self.redis_port}...")
         try:
-            redis_exe = 'redis-server.exe' if os.name == 'nt' else 'redis-server'
+            redis_exe = "redis-server.exe" if os.name == "nt" else "redis-server"
             redis_path = os.path.join(self.redis_bin, redis_exe)
             safe_redis = self._resolve_executable(redis_path)
-            
+
             # Create a minimal config if needed or use command line args
-            self.redis_process = subprocess.Popen([
-                safe_redis,
-                '--port', str(self.redis_port),
-                '--bind', '127.0.0.1',
-                '--dir', self.redis_data,
-                '--save', '60 1', # Save every 60s if 1 key changed
-                '--loglevel', 'warning'
-            ], shell=False)  # nosec B603
+            self.redis_process = subprocess.Popen(
+                [
+                    safe_redis,
+                    "--port",
+                    str(self.redis_port),
+                    "--bind",
+                    "127.0.0.1",
+                    "--dir",
+                    self.redis_data,
+                    "--save",
+                    "60 1",  # Save every 60s if 1 key changed
+                    "--loglevel",
+                    "warning",
+                ],
+                shell=False,
+            )  # nosec B603
             logger.info("Redis started successfully.")
             self.last_failure_reasons.pop("redis", None)
             return True
@@ -236,7 +273,9 @@ class DatabaseLifecycleManager:
                         if os.path.isdir(jre_dir):
                             for jvm in os.listdir(jre_dir):
                                 full = os.path.join(jre_dir, jvm)
-                                if os.path.isfile(os.path.join(full, "bin", "java.exe")):
+                                if os.path.isfile(
+                                    os.path.join(full, "bin", "java.exe")
+                                ):
                                     candidates.append(full)
 
         # Return newest-looking candidate (heuristic: sort by name desc)
@@ -252,13 +291,17 @@ class DatabaseLifecycleManager:
     def start_neo4j(self):
         """Start portable Neo4j instance."""
         if self.is_port_in_use(self.neo4j_port):
-            logger.error("Neo4j port %s is owned by an unverified listener", self.neo4j_port)
+            logger.error(
+                "Neo4j port %s is owned by an unverified listener", self.neo4j_port
+            )
             self.last_failure_reasons["neo4j"] = "foreign_listener_on_configured_port"
             return False
 
         logger.info(f"Starting Neo4j on port {self.neo4j_port}...")
         try:
-            neo4j_bin = os.path.join(self.neo4j_bin, 'neo4j.bat' if os.name == 'nt' else 'neo4j')
+            neo4j_bin = os.path.join(
+                self.neo4j_bin, "neo4j.bat" if os.name == "nt" else "neo4j"
+            )
             safe_neo4j = self._resolve_executable(neo4j_bin)
             neo4j_home = os.path.dirname(self.neo4j_bin)
             java_home = self._find_java_home()
@@ -268,7 +311,9 @@ class DatabaseLifecycleManager:
                 logger.info(f"Neo4j using JAVA_HOME={java_home}")
             # Use 'console' mode to run as a child process we can monitor
             self.neo4j_process = subprocess.Popen(
-                [safe_neo4j, 'console'], env=env, shell=False  # nosec B603
+                [safe_neo4j, "console"],
+                env=env,
+                shell=False,  # nosec B603
             )
             logger.info("Neo4j started successfully.")
             self.last_failure_reasons.pop("neo4j", None)
@@ -282,18 +327,20 @@ class DatabaseLifecycleManager:
         """Start all managed database services."""
         results = {}
         # Ensure base directories exist
-        for db_name in ['postgresql', 'redis', 'neo4j']:
+        for db_name in ["postgresql", "redis", "neo4j"]:
             path = os.path.join(self.base_dir, db_name)
             if not os.path.exists(path):
-                logger.warning(f"Database directory {path} does not exist. Skipping {db_name} startup.")
+                logger.warning(
+                    f"Database directory {path} does not exist. Skipping {db_name} startup."
+                )
                 results[db_name] = False
                 continue
-            
-            if db_name == 'postgresql':
+
+            if db_name == "postgresql":
                 results[db_name] = self.start_postgres()
-            elif db_name == 'redis':
+            elif db_name == "redis":
                 results[db_name] = self.start_redis()
-            elif db_name == 'neo4j':
+            elif db_name == "neo4j":
                 results[db_name] = self.start_neo4j()
         return results
 
@@ -308,17 +355,17 @@ class DatabaseLifecycleManager:
         if self.pg_process:
             logger.info("Stopping PostgreSQL...")
             self.pg_process.terminate()
-            processes.append(('PostgreSQL', self.pg_process))
-            
+            processes.append(("PostgreSQL", self.pg_process))
+
         if self.redis_process:
             logger.info("Stopping Redis...")
             self.redis_process.terminate()
-            processes.append(('Redis', self.redis_process))
+            processes.append(("Redis", self.redis_process))
 
         if self.neo4j_process:
             logger.info("Stopping Neo4j...")
             self.neo4j_process.terminate()
-            processes.append(('Neo4j', self.neo4j_process))
+            processes.append(("Neo4j", self.neo4j_process))
 
         # Wait for all processes to exit
         for name, proc in processes:
@@ -335,6 +382,7 @@ class DatabaseLifecycleManager:
         self.redis_process = None
         self.neo4j_process = None
         return results
+
 
 _process_db_manager: DatabaseLifecycleManager | None = None
 

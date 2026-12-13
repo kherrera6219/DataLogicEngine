@@ -74,21 +74,22 @@ class SimulationJobRunner:
             for simulation in interrupted:
                 uncheckpointed = SimulationProviderCall.query.filter(
                     SimulationProviderCall.session_id == simulation.session_id,
-                    SimulationProviderCall.call_index > int(simulation.checkpoint_sequence or 0),
+                    SimulationProviderCall.call_index
+                    > int(simulation.checkpoint_sequence or 0),
                 ).first()
                 if uncheckpointed is not None:
                     simulation.status = "failed"
                     simulation.last_error_code = "SIMULATION_INTERRUPTED_RETRY_UNSAFE"
-                    simulation.last_error_message = (
-                        "Execution stopped after provider admission but before a durable checkpoint."
-                    )
+                    simulation.last_error_message = "Execution stopped after provider admission but before a durable checkpoint."
                     simulation.completed_at = datetime.now(UTC)
                 else:
                     simulation.status = "queued"
                     queued.append(simulation.session_id)
             queued.extend(
                 simulation.session_id
-                for simulation in SimulationSession.query.filter_by(status="queued").all()
+                for simulation in SimulationSession.query.filter_by(
+                    status="queued"
+                ).all()
                 if simulation.session_id not in queued
             )
             db.session.commit()
@@ -149,7 +150,9 @@ class SimulationJobRunner:
             SimulationStep,
         )
 
-        simulation = SimulationSession.query.filter_by(session_id=simulation_id).one_or_none()
+        simulation = SimulationSession.query.filter_by(
+            session_id=simulation_id
+        ).one_or_none()
         if simulation is None or simulation.status != "queued":
             return
         scenario = SimulationScenario.model_validate(simulation.parameters or {})
@@ -157,7 +160,9 @@ class SimulationJobRunner:
         if not admission["ok"]:
             simulation.status = "failed"
             simulation.last_error_code = "SIMULATION_GOVERNANCE_BLOCK"
-            simulation.last_error_message = str(admission["error"] or "Simulation blocked")[:500]
+            simulation.last_error_message = str(
+                admission["error"] or "Simulation blocked"
+            )[:500]
             simulation.completed_at = datetime.now(UTC)
             db.session.commit()
             self._publish(simulation, "failed")
@@ -194,9 +199,7 @@ class SimulationJobRunner:
             simulation.budget = {
                 **dict(simulation.budget or {}),
                 "ka_planning": (
-                    ka_planning.to_dict()
-                    if ka_planning is not None
-                    else None
+                    ka_planning.to_dict() if ka_planning is not None else None
                 ),
                 "ka_plan_blockers": plan_blockers,
             }
@@ -244,8 +247,7 @@ class SimulationJobRunner:
                 "resource_limits": resource_limits,
             },
             idempotency_key=(
-                f"simulation:{simulation_id}:"
-                f"{simulation.scenario_revision}:admission"
+                f"simulation:{simulation_id}:{simulation.scenario_revision}:admission"
             ),
             ka_execution=ka_planning,
             proposal_ids=[f"{simulation_id}:plan"],
@@ -380,20 +382,30 @@ class SimulationJobRunner:
                     disclosed_categories=[
                         "user_prompt",
                         *(["scenario_context"] if scenario.context else []),
-                        *(["participant_configuration"] if scenario.participants else []),
+                        *(
+                            ["participant_configuration"]
+                            if scenario.participants
+                            else []
+                        ),
                         *(["retrieved_text"] if retrieved_evidence else []),
                         *(["prior_provider_output"] if call_index > 1 else []),
                     ],
                 )
                 db.session.add(call)
             elif call is not None:
-                call.status = "completed" if payload["event"] == "completed" else "failed"
-                call.provider_type = str(payload.get("provider_type") or call.provider_type)[:32]
+                call.status = (
+                    "completed" if payload["event"] == "completed" else "failed"
+                )
+                call.provider_type = str(
+                    payload.get("provider_type") or call.provider_type
+                )[:32]
                 call.model = str(payload.get("model") or call.model)[:128]
                 call.tokens_in = int(payload.get("tokens_in") or 0)
                 call.tokens_out = int(payload.get("tokens_out") or 0)
                 call.estimated_cost_usd = payload.get("estimated_cost_usd")
-                call.pricing_status = str(payload.get("pricing_status") or "unknown")[:32]
+                call.pricing_status = str(payload.get("pricing_status") or "unknown")[
+                    :32
+                ]
                 call.latency_ms = int(payload.get("latency_ms") or 0)
                 call.error_code = str(payload.get("error_code") or "")[:100] or None
                 call.completed_at = datetime.now(UTC)
@@ -475,8 +487,7 @@ class SimulationJobRunner:
         engine = MultiAgentSimulationEngine(llm_gateway=adapter)
         execution_context = dict(scenario.context)
         execution_context["_simulation_participants"] = [
-            participant.model_dump(mode="json")
-            for participant in scenario.participants
+            participant.model_dump(mode="json") for participant in scenario.participants
         ]
         execution_context["_simulation_evidence"] = [
             {
@@ -548,7 +559,9 @@ class SimulationJobRunner:
         if result.get("status") != "completed":
             simulation.status = "failed"
             simulation.last_error_code = error[:100] or "SIMULATION_EXECUTION_FAILED"
-            simulation.last_error_message = "Simulation execution failed at a bounded step."
+            simulation.last_error_message = (
+                "Simulation execution failed at a bounded step."
+            )
             simulation.completed_at = datetime.now(UTC)
             db.session.commit()
             self._publish(simulation, "failed")
@@ -562,7 +575,9 @@ class SimulationJobRunner:
         if not output_validation["ok"]:
             simulation.status = "failed"
             simulation.last_error_code = "SIMULATION_OUTPUT_VALIDATION_FAILED"
-            simulation.last_error_message = "Simulation output failed policy or evidence validation."
+            simulation.last_error_message = (
+                "Simulation output failed policy or evidence validation."
+            )
             simulation.completed_at = datetime.now(UTC)
             db.session.commit()
             self._publish(simulation, "failed")
@@ -601,8 +616,7 @@ class SimulationJobRunner:
             },
             result_payload=artifact_refs,
             idempotency_key=(
-                f"simulation:{simulation_id}:"
-                f"{simulation.scenario_revision}:artifacts"
+                f"simulation:{simulation_id}:{simulation.scenario_revision}:artifacts"
             ),
             ka_execution=ka_outcome,
             proposal_ids=[f"{simulation_id}:result"],
@@ -628,7 +642,9 @@ class SimulationJobRunner:
             else "materialization_pending"
         )
         simulation.status = (
-            "completed" if simulation.artifact_state == "ready" else "materialization_pending"
+            "completed"
+            if simulation.artifact_state == "ready"
+            else "materialization_pending"
         )
         simulation.completed_at = datetime.now(UTC)
         db.session.commit()
@@ -664,9 +680,8 @@ class SimulationJobRunner:
         )
         governance_input = scenario.query
         if scenario.context:
-            governance_input = (
-                f"{scenario.query}\n\nScenario context:\n"
-                + json.dumps(scenario.context, sort_keys=True, default=str)
+            governance_input = f"{scenario.query}\n\nScenario context:\n" + json.dumps(
+                scenario.context, sort_keys=True, default=str
             )
         decision = AIGovernanceEngine(db.session).prepare_request(
             request,
@@ -704,7 +719,9 @@ class SimulationJobRunner:
         )
 
     @staticmethod
-    def _preflight_provider_budget(provider, scenario: SimulationScenario) -> dict[str, Any]:
+    def _preflight_provider_budget(
+        provider, scenario: SimulationScenario
+    ) -> dict[str, Any]:
         if scenario.execution_mode == "fixed_seed_local":
             estimate = 0.0
             pricing_status = "available"
@@ -916,7 +933,9 @@ class SimulationJobRunner:
         db.session.flush()
         return records
 
-    def _persist_artifacts(self, simulation, result: dict[str, Any]) -> list[dict[str, Any]]:
+    def _persist_artifacts(
+        self, simulation, result: dict[str, Any]
+    ) -> list[dict[str, Any]]:
         from backend.storage.artifact_materialization import persist_object_artifact
         from extensions import db
         from models import SimulationArtifact
@@ -929,11 +948,7 @@ class SimulationJobRunner:
             },
             "result": {
                 "schema_version": "simulation-result.v1",
-                **{
-                    key: value
-                    for key, value in result.items()
-                    if key != "events"
-                },
+                **{key: value for key, value in result.items() if key != "events"},
             },
         }
         references: list[dict[str, Any]] = []
@@ -947,7 +962,9 @@ class SimulationJobRunner:
                 bucket="simulation-artifacts",
                 key=key,
                 body=body,
-                schema_version=str(body.get("schema_version") or "simulation-result.v1"),
+                schema_version=str(
+                    body.get("schema_version") or "simulation-result.v1"
+                ),
                 content_type="application/json",
                 metadata={
                     "simulation_id": simulation.session_id,
@@ -959,14 +976,18 @@ class SimulationJobRunner:
                 SimulationArtifact(
                     session_id=simulation.session_id,
                     artifact_type=artifact_type,
-                    schema_version=str(body.get("schema_version") or "simulation-result.v1"),
+                    schema_version=str(
+                        body.get("schema_version") or "simulation-result.v1"
+                    ),
                     revision=revision,
                     object_key=key,
                     sha256=revision,
                     size_bytes=len(encoded),
                     state=reference["status"],
                     metadata_json={"bucket": reference["bucket"]},
-                    verified_at=(datetime.now(UTC) if reference["status"] == "ready" else None),
+                    verified_at=(
+                        datetime.now(UTC) if reference["status"] == "ready" else None
+                    ),
                 )
             )
             references.append(
@@ -1053,7 +1074,8 @@ class SimulationJobRunner:
 
         uncheckpointed = SimulationProviderCall.query.filter(
             SimulationProviderCall.session_id == simulation.session_id,
-            SimulationProviderCall.call_index > int(simulation.checkpoint_sequence or 0),
+            SimulationProviderCall.call_index
+            > int(simulation.checkpoint_sequence or 0),
         ).first()
         if uncheckpointed is not None:
             raise ValueError("SIMULATION_RETRY_UNSAFE_AFTER_PROVIDER_ADMISSION")
@@ -1127,7 +1149,9 @@ class SimulationJobRunner:
             "step_key": step_key,
         }
         if state in {"completed", "materialization_pending", "failed", "cancelled"}:
-            emit_simulation_complete(simulation.session_id, simulation.results or payload)
+            emit_simulation_complete(
+                simulation.session_id, simulation.results or payload
+            )
         else:
             emit_simulation_progress(simulation.session_id, payload)
 
@@ -1136,7 +1160,9 @@ class SimulationJobRunner:
         from models import SimulationSession
 
         with self.app.app_context():
-            simulation = SimulationSession.query.filter_by(session_id=simulation_id).one_or_none()
+            simulation = SimulationSession.query.filter_by(
+                session_id=simulation_id
+            ).one_or_none()
             if simulation is None or simulation.status in {"completed", "cancelled"}:
                 return
             simulation.status = "failed"

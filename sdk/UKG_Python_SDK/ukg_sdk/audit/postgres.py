@@ -5,6 +5,7 @@ from typing import Any
 
 from .base import AuditEvent, AuditStore
 
+
 def _require_asyncpg() -> Any:
     """Import the optional asyncpg driver, failing loudly when it is missing."""
     try:
@@ -39,7 +40,9 @@ class PostgresAuditStore(AuditStore):
         self._pool: Any = None
 
     async def connect(self) -> None:
-        self._pool = await self._asyncpg.create_pool(dsn=self.dsn, min_size=1, max_size=10)
+        self._pool = await self._asyncpg.create_pool(
+            dsn=self.dsn, min_size=1, max_size=10
+        )
         async with self._pool.acquire() as conn:
             await conn.execute(CREATE_TABLE_SQL)
 

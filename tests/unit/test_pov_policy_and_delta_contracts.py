@@ -62,7 +62,9 @@ def test_delta_models_round_trip_and_collection_queries():
         collection.add_delta(
             POVDelta(
                 delta_type=delta_type,
-                severity=Severity.CRITICAL if delta_type is DeltaType.CONSTRAINT else Severity.LOW,
+                severity=Severity.CRITICAL
+                if delta_type is DeltaType.CONSTRAINT
+                else Severity.LOW,
                 owner_lane=Lane.KNOWLEDGE,
                 description=f"Valid {delta_type.value} description",
                 source_viewpoint="test",
@@ -115,14 +117,41 @@ def test_response_support_models_serialize_complete_contract():
 @pytest.mark.parametrize(
     ("text", "expected_type", "expected_severity", "expected_lane"),
     [
-        ("A critical safety blocker must stop release", DeltaType.CONSTRAINT, Severity.CRITICAL, Lane.CROSS_CUTTING),
-        ("A major regulatory vulnerability creates risk", DeltaType.RISK, Severity.HIGH, Lane.REGULATORY),
-        ("Please clarify this recommended policy question", DeltaType.QUESTION, Severity.MEDIUM, Lane.COMPLIANCE),
-        ("The technical design has a missing requirement", DeltaType.REQUIREMENT, Severity.LOW, Lane.KNOWLEDGE),
-        ("Operational teams can improve the workflow", DeltaType.RECOMMENDATION, Severity.LOW, Lane.SECTOR),
+        (
+            "A critical safety blocker must stop release",
+            DeltaType.CONSTRAINT,
+            Severity.CRITICAL,
+            Lane.CROSS_CUTTING,
+        ),
+        (
+            "A major regulatory vulnerability creates risk",
+            DeltaType.RISK,
+            Severity.HIGH,
+            Lane.REGULATORY,
+        ),
+        (
+            "Please clarify this recommended policy question",
+            DeltaType.QUESTION,
+            Severity.MEDIUM,
+            Lane.COMPLIANCE,
+        ),
+        (
+            "The technical design has a missing requirement",
+            DeltaType.REQUIREMENT,
+            Severity.LOW,
+            Lane.KNOWLEDGE,
+        ),
+        (
+            "Operational teams can improve the workflow",
+            DeltaType.RECOMMENDATION,
+            Severity.LOW,
+            Lane.SECTOR,
+        ),
     ],
 )
-def test_normalizer_classifies_text(text, expected_type, expected_severity, expected_lane):
+def test_normalizer_classifies_text(
+    text, expected_type, expected_severity, expected_lane
+):
     normalizer = create_delta_normalizer()
     delta = normalizer._parse_text(text, "viewpoint", "cross_cutting")
 
@@ -174,9 +203,17 @@ def test_normalizer_handles_invalid_values_duplicates_validation_and_evidence():
     assert collection.total_count < 14
     assert any(delta.evidence_refs for delta in collection._all_deltas())
     assert normalizer._parse_text("tiny", "vp", "knowledge") is None
-    assert normalizer._validate_delta(POVDelta(description="good", source_viewpoint="")) is False
-    assert normalizer._classify_lane("unmatched content", "stakeholder") is Lane.STAKEHOLDER
-    assert normalizer._classify_lane("unmatched content", "invalid") is Lane.CROSS_CUTTING
+    assert (
+        normalizer._validate_delta(POVDelta(description="good", source_viewpoint=""))
+        is False
+    )
+    assert (
+        normalizer._classify_lane("unmatched content", "stakeholder")
+        is Lane.STAKEHOLDER
+    )
+    assert (
+        normalizer._classify_lane("unmatched content", "invalid") is Lane.CROSS_CUTTING
+    )
 
 
 def test_policy_models_and_default_budget_round_trip():
@@ -218,7 +255,12 @@ def test_policy_models_and_default_budget_round_trip():
 
 @pytest.mark.parametrize(
     ("score", "mode"),
-    [(0, POVMode.BYPASS), (20, POVMode.LIGHT), (40, POVMode.STANDARD), (80, POVMode.COMMITTEE)],
+    [
+        (0, POVMode.BYPASS),
+        (20, POVMode.LIGHT),
+        (40, POVMode.STANDARD),
+        (80, POVMode.COMMITTEE),
+    ],
 )
 def test_policy_selects_each_mode(score, mode):
     service = create_pov_policy_service()
@@ -265,10 +307,20 @@ def test_policy_evaluate_forces_high_assurance_and_committee_roster():
 
 def test_policy_rosters_cover_bypass_light_standard_and_committee_branches():
     service = create_pov_policy_service()
-    budget = POVBudget(knowledge_max=5, sector_max=1, regulatory_max=1, compliance_max=1, stakeholder_max=2)
+    budget = POVBudget(
+        knowledge_max=5,
+        sector_max=1,
+        regulatory_max=1,
+        compliance_max=1,
+        stakeholder_max=2,
+    )
 
-    bypass, bypass_counts = service._select_viewpoints(ScoringSignals(), POVMode.BYPASS, {}, budget)
-    light, light_counts = service._select_viewpoints(ScoringSignals(), POVMode.LIGHT, {}, budget)
+    bypass, bypass_counts = service._select_viewpoints(
+        ScoringSignals(), POVMode.BYPASS, {}, budget
+    )
+    light, light_counts = service._select_viewpoints(
+        ScoringSignals(), POVMode.LIGHT, {}, budget
+    )
     standard, standard_counts = service._select_viewpoints(
         ScoringSignals(is_heavily_regulated=True), POVMode.STANDARD, {}, budget
     )
@@ -279,7 +331,11 @@ def test_policy_rosters_cover_bypass_light_standard_and_committee_branches():
     assert bypass == [] and sum(bypass_counts.values()) == 0
     assert [item.viewpoint_id for item in light] == ["auditor", "operator"]
     assert light_counts["stakeholder"] == 1
-    assert [item.viewpoint_id for item in standard] == ["auditor", "operator", "external_validator"]
+    assert [item.viewpoint_id for item in standard] == [
+        "auditor",
+        "operator",
+        "external_validator",
+    ]
     assert standard_counts["regulatory"] == 1
     assert len(committee) == 3
     assert committee_counts["knowledge"] == 3
@@ -292,13 +348,16 @@ def test_policy_rosters_cover_bypass_light_standard_and_committee_branches():
 def test_policy_signal_edges_and_high_assurance_thresholds():
     service = create_pov_policy_service()
     long_query = " ".join(["combined"] * 55)
-    signals = service._compute_signals(long_query, {"axis_vector": {1: True} }, {})
+    signals = service._compute_signals(long_query, {"axis_vector": {1: True}}, {})
     assert signals.breadth_score == 33
     assert signals.coverage_score == 0.5
 
     assert service._should_force_high_assurance(ScoringSignals(stakes_score=60)) is True
     assert service._should_force_high_assurance(ScoringSignals()) is False
-    assert service._select_mode(ScoringSignals(coverage_score=1), "high_assurance") is POVMode.LIGHT
+    assert (
+        service._select_mode(ScoringSignals(coverage_score=1), "high_assurance")
+        is POVMode.LIGHT
+    )
 
     high_breadth_reasons = service._generate_decision_reasons(
         ScoringSignals(breadth_score=51, coverage_score=1), POVMode.STANDARD

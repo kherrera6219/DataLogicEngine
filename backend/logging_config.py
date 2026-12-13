@@ -49,7 +49,9 @@ class CustomJsonFormatter(logging.Formatter):
         if JsonFormatter is not None:
             self._json_formatter = JsonFormatter(fmt)
 
-    def _build_log_record(self, record: logging.LogRecord, message_dict: dict | None = None) -> dict:
+    def _build_log_record(
+        self, record: logging.LogRecord, message_dict: dict | None = None
+    ) -> dict:
         try:
             rendered_message = record.getMessage()
         except Exception:
@@ -89,26 +91,32 @@ class CustomJsonFormatter(logging.Formatter):
         # Add request context if available (ultra-defensive)
         try:
             from flask import has_request_context
+
             if has_request_context():
                 from flask import request, g
-                correlation_id = getattr(g, 'correlation_id', '')
-                log_record['correlation_id'] = correlation_id
-                log_record['request_id'] = correlation_id
-                log_record['path'] = getattr(request, 'path', '')
-                log_record['method'] = getattr(request, 'method', '')
+
+                correlation_id = getattr(g, "correlation_id", "")
+                log_record["correlation_id"] = correlation_id
+                log_record["request_id"] = correlation_id
+                log_record["path"] = getattr(request, "path", "")
+                log_record["method"] = getattr(request, "method", "")
 
                 # Safe header access
-                headers = getattr(request, 'headers', {})
-                log_record['user_agent'] = str(headers.get('User-Agent', ''))[:100]
-                log_record['ip'] = getattr(request, 'remote_addr', '')
+                headers = getattr(request, "headers", {})
+                log_record["user_agent"] = str(headers.get("User-Agent", ""))[:100]
+                log_record["ip"] = getattr(request, "remote_addr", "")
 
                 # Redact PII from request path if present
-                if log_record.get('path'):
-                    log_record['path'] = _redact_text_for_logging(str(log_record['path']))
+                if log_record.get("path"):
+                    log_record["path"] = _redact_text_for_logging(
+                        str(log_record["path"])
+                    )
         except Exception:
             # Formatter errors should never break request handling, but capture
             # a minimal signal for operator visibility.
-            log_record.setdefault('logging_context_error', 'request-context-enrichment-failed')
+            log_record.setdefault(
+                "logging_context_error", "request-context-enrichment-failed"
+            )
 
         # Deep redaction for all fields (excluding structural ones)
         log_record.setdefault("correlation_id", "startup")
@@ -116,10 +124,20 @@ class CustomJsonFormatter(logging.Formatter):
         for key in list(log_record.keys()):
             value = log_record[key]
             if key in (
-                'schema_version', 'timestamp', 'severity', 'level', 'environment',
-                'service', 'component', 'event', 'correlation_id', 'request_id',
-                'redaction_classification', 'error_code', 'duration_ms',
-                'state_transition',
+                "schema_version",
+                "timestamp",
+                "severity",
+                "level",
+                "environment",
+                "service",
+                "component",
+                "event",
+                "correlation_id",
+                "request_id",
+                "redaction_classification",
+                "error_code",
+                "duration_ms",
+                "state_transition",
             ):
                 continue
             if is_sensitive_key(key):
@@ -133,11 +151,15 @@ class CustomJsonFormatter(logging.Formatter):
         log_record.update(built_record)
 
     def format(self, record: logging.LogRecord) -> str:
-        return json.dumps(self._build_log_record(record), default=str, ensure_ascii=True)
+        return json.dumps(
+            self._build_log_record(record), default=str, ensure_ascii=True
+        )
 
 
 def _resolve_log_level() -> int:
-    return logging.DEBUG if os.environ.get("FLASK_ENV") == "development" else logging.INFO
+    return (
+        logging.DEBUG if os.environ.get("FLASK_ENV") == "development" else logging.INFO
+    )
 
 
 def _build_formatter(log_format: str):
@@ -176,8 +198,14 @@ def _configure_root_handlers(*, log_level: int, log_format: str, log_file: str) 
 
     if log_aggregation_host:
         log_aggregation_port = int(os.environ.get("LOG_AGGREGATION_PORT", 514))
-        log_aggregation_protocol = os.environ.get("LOG_AGGREGATION_PROTOCOL", "udp").lower()
-        sock_type = socket.SOCK_DGRAM if log_aggregation_protocol == "udp" else socket.SOCK_STREAM
+        log_aggregation_protocol = os.environ.get(
+            "LOG_AGGREGATION_PROTOCOL", "udp"
+        ).lower()
+        sock_type = (
+            socket.SOCK_DGRAM
+            if log_aggregation_protocol == "udp"
+            else socket.SOCK_STREAM
+        )
 
         syslog_handler = logging.handlers.SysLogHandler(
             address=(log_aggregation_host, log_aggregation_port),
@@ -191,7 +219,7 @@ def _configure_root_handlers(*, log_level: int, log_format: str, log_file: str) 
 def configure_structured_logging(app: Flask) -> None:
     """
     Configure structured JSON logging for the application.
-    
+
     Supports:
     - Console output (development)
     - File output (production)
@@ -200,30 +228,30 @@ def configure_structured_logging(app: Flask) -> None:
     log_level = _resolve_log_level()
     log_format = app.config.get("LOG_FORMAT") or os.environ.get("LOG_FORMAT", "json")
     log_file = app.config.get("LOG_FILE") or os.environ.get("LOG_FILE", "logs/app.log")
-    _configure_root_handlers(log_level=log_level, log_format=log_format, log_file=log_file)
+    _configure_root_handlers(
+        log_level=log_level, log_format=log_format, log_file=log_file
+    )
     formatter = _build_formatter(log_format)
     security_log_file = app.config.get("SECURITY_LOG_FILE", "logs/security.log")
     audit_log_file = app.config.get("AUDIT_LOG_FILE", "logs/audit.log")
     os.makedirs(os.path.dirname(os.path.abspath(security_log_file)), exist_ok=True)
     os.makedirs(os.path.dirname(os.path.abspath(audit_log_file)), exist_ok=True)
-    
+
     # Security log (separate file)
-    security_logger = logging.getLogger('security')
+    security_logger = logging.getLogger("security")
     for existing_handler in list(security_logger.handlers):
         if getattr(existing_handler, "_dle_managed_handler", False):
             security_logger.removeHandler(existing_handler)
             existing_handler.close()
     security_handler = logging.handlers.RotatingFileHandler(
-        security_log_file,
-        maxBytes=10 * 1024 * 1024,
-        backupCount=10
+        security_log_file, maxBytes=10 * 1024 * 1024, backupCount=10
     )
     setattr(security_handler, "_dle_managed_handler", True)
     security_handler.setFormatter(formatter)
     security_logger.addHandler(security_handler)
-    
+
     # Audit log (separate file)
-    audit_logger = logging.getLogger('audit')
+    audit_logger = logging.getLogger("audit")
     for existing_handler in list(audit_logger.handlers):
         if getattr(existing_handler, "_dle_managed_handler", False):
             audit_logger.removeHandler(existing_handler)
@@ -231,16 +259,16 @@ def configure_structured_logging(app: Flask) -> None:
     audit_handler = logging.handlers.RotatingFileHandler(
         audit_log_file,
         maxBytes=10 * 1024 * 1024,
-        backupCount=30  # Keep more audit logs
+        backupCount=30,  # Keep more audit logs
     )
     setattr(audit_handler, "_dle_managed_handler", True)
     audit_handler.setFormatter(formatter)
     audit_logger.addHandler(audit_handler)
-    
-    app.logger.info("Structured logging configured", extra={
-        'log_level': logging.getLevelName(log_level),
-        'log_format': log_format
-    })
+
+    app.logger.info(
+        "Structured logging configured",
+        extra={"log_level": logging.getLevelName(log_level), "log_format": log_format},
+    )
 
 
 def configure_service_logging(service_name: str) -> logging.Logger:
@@ -250,7 +278,9 @@ def configure_service_logging(service_name: str) -> logging.Logger:
     log_level = _resolve_log_level()
     log_format = os.environ.get("LOG_FORMAT", "json")
     log_file = os.environ.get("LOG_FILE", f"logs/{service_name}.log")
-    _configure_root_handlers(log_level=log_level, log_format=log_format, log_file=log_file)
+    _configure_root_handlers(
+        log_level=log_level, log_format=log_format, log_file=log_file
+    )
 
     logger = logging.getLogger(service_name)
     logger.info(

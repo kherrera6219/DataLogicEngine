@@ -102,7 +102,10 @@ def test_init_database_builds_users_samples_and_graph(monkeypatch):
     _Record.query = _Query(first=None)
     module.create_admin_user()
     module.create_demo_user()
-    assert {item.username for item in session.added if hasattr(item, "username")} == {"admin", "demo"}
+    assert {item.username for item in session.added if hasattr(item, "username")} == {
+        "admin",
+        "demo",
+    }
 
     demo = SimpleNamespace(id=42)
     _Record.query = _Query(first=demo, count=0)
@@ -110,13 +113,19 @@ def test_init_database_builds_users_samples_and_graph(monkeypatch):
     _Record.query = _Query(count=0)
     module.create_sample_graph_nodes()
     assert any(getattr(item, "status", None) == "completed" for item in session.added)
-    assert any(getattr(item, "edge_type", None) == "association" for item in session.added)
+    assert any(
+        getattr(item, "edge_type", None) == "association" for item in session.added
+    )
 
     calls = []
     monkeypatch.setattr(module, "create_admin_user", lambda: calls.append("admin"))
     monkeypatch.setattr(module, "create_demo_user", lambda: calls.append("demo"))
-    monkeypatch.setattr(module, "create_sample_simulations", lambda: calls.append("simulations"))
-    monkeypatch.setattr(module, "create_sample_graph_nodes", lambda: calls.append("graph"))
+    monkeypatch.setattr(
+        module, "create_sample_simulations", lambda: calls.append("simulations")
+    )
+    monkeypatch.setattr(
+        module, "create_sample_graph_nodes", lambda: calls.append("graph")
+    )
     module.init_database()
     assert calls == ["admin", "demo", "simulations", "graph"]
 
@@ -151,7 +160,9 @@ def test_seed_data_creates_each_reference_family(monkeypatch):
     import backend.seed_data as module
 
     session = _Session()
-    monkeypatch.setattr(module, "db", SimpleNamespace(session=session, create_all=lambda: None))
+    monkeypatch.setattr(
+        module, "db", SimpleNamespace(session=session, create_all=lambda: None)
+    )
 
     class Pillar(_Record):
         query = _Query(first=None)
@@ -180,7 +191,9 @@ def test_seed_data_creates_each_reference_family(monkeypatch):
     assert module.seed_domains() == 13
     assert module.seed_nodes() == 25
 
-    Node.query = _Query(rows=[SimpleNamespace(id=1), SimpleNamespace(id=2), SimpleNamespace(id=3)])
+    Node.query = _Query(
+        rows=[SimpleNamespace(id=1), SimpleNamespace(id=2), SimpleNamespace(id=3)]
+    )
     assert module.seed_edges() == 2
     assert session.commits == 5
 
@@ -201,7 +214,9 @@ def test_seed_data_guards_existing_rows_and_orchestrates(monkeypatch):
         query = _Query(first=SimpleNamespace(id=9))
 
     session = _Session()
-    monkeypatch.setattr(module, "db", SimpleNamespace(session=session, create_all=lambda: None))
+    monkeypatch.setattr(
+        module, "db", SimpleNamespace(session=session, create_all=lambda: None)
+    )
     monkeypatch.setattr(module, "PillarLevel", Existing)
     monkeypatch.setattr(module, "Sector", Existing)
     monkeypatch.setattr(module, "Domain", Existing)
@@ -228,15 +243,29 @@ def test_confidence_calculator_covers_evidence_ka_persona_and_gate_paths():
 
     calculator = ConfidenceCalculator()
     run = SimpleNamespace(
-        evidence_items=[SimpleNamespace(status="verified"), SimpleNamespace(status="failed")],
-        ka_invocations=[SimpleNamespace(status="success"), SimpleNamespace(status="failed")],
-        personas=[SimpleNamespace(consensus_reached=True), SimpleNamespace(consensus_reached=False)],
+        evidence_items=[
+            SimpleNamespace(status="verified"),
+            SimpleNamespace(status="failed"),
+        ],
+        ka_invocations=[
+            SimpleNamespace(status="success"),
+            SimpleNamespace(status="failed"),
+        ],
+        personas=[
+            SimpleNamespace(consensus_reached=True),
+            SimpleNamespace(consensus_reached=False),
+        ],
         truthgate_decision="allow",
     )
     assert calculator.calculate(run) == pytest.approx(0.533)
     assert calculator._gate_factor(" BLOCK ") == 0.0
     assert calculator._gate_factor("unknown") == 0.8
-    assert calculator._ka_consensus(SimpleNamespace(ka_invocations=[]), [{"status": "pass"}, {"status": "fail"}]) == 0.5
+    assert (
+        calculator._ka_consensus(
+            SimpleNamespace(ka_invocations=[]), [{"status": "pass"}, {"status": "fail"}]
+        )
+        == 0.5
+    )
     assert calculator._ka_consensus(SimpleNamespace(ka_invocations=[]), None) == 0.5
     assert calculator._evidence_quality(SimpleNamespace(evidence_items=[])) == 0.5
     assert calculator._persona_agreement(SimpleNamespace(personas=[])) == 0.5
@@ -309,10 +338,19 @@ def test_legacy_chat_crud_message_and_search_contracts(monkeypatch):
         search_chat_history=lambda **_values: [{"message_id": "1"}],
     )
     monkeypatch.setattr(rag_module, "get_rag_service", lambda: rag)
-    monkeypatch.setattr(module, "_call_llm_gateway", lambda **_values: {
-        "content": "Assistant answer", "provider": "openai", "model": "gpt", "run_id": "run-1",
-    })
-    with app.test_request_context(f"/chats/{chat.id}/messages", method="POST", json={"content": "Question"}):
+    monkeypatch.setattr(
+        module,
+        "_call_llm_gateway",
+        lambda **_values: {
+            "content": "Assistant answer",
+            "provider": "openai",
+            "model": "gpt",
+            "run_id": "run-1",
+        },
+    )
+    with app.test_request_context(
+        f"/chats/{chat.id}/messages", method="POST", json={"content": "Question"}
+    ):
         response, status = _call_route(module.add_message, chat.id)
         assert status == 201 and response.get_json()["metadata"]["run_id"] == "run-1"
     with app.test_request_context(f"/chats/{chat.id}/search?q=answer"):
@@ -337,7 +375,9 @@ def test_legacy_chat_validation_errors_and_gateway_outcomes(monkeypatch):
         assert _call_route(module.get_chat, 99)[1] == 404
     with app.test_request_context("/chats/99/messages", method="POST", json={}):
         assert _call_route(module.add_message, 99)[1] == 400
-    with app.test_request_context("/chats/99/messages", method="POST", json={"content": "x"}):
+    with app.test_request_context(
+        "/chats/99/messages", method="POST", json={"content": "x"}
+    ):
         assert _call_route(module.add_message, 99)[1] == 404
     with app.test_request_context("/chats/99/search"):
         assert _call_route(module.search_chat_history, 99)[1] == 400
@@ -346,7 +386,15 @@ def test_legacy_chat_validation_errors_and_gateway_outcomes(monkeypatch):
 
     chat = SimpleNamespace(id=1)
     MissingChat.query = _Query(first=chat)
-    monkeypatch.setattr(rag_module, "get_rag_service", lambda: SimpleNamespace(search_chat_history=lambda **_values: (_ for _ in ()).throw(RuntimeError("search failed"))))
+    monkeypatch.setattr(
+        rag_module,
+        "get_rag_service",
+        lambda: SimpleNamespace(
+            search_chat_history=lambda **_values: (_ for _ in ()).throw(
+                RuntimeError("search failed")
+            )
+        ),
+    )
     with app.test_request_context("/chats/1/search?q=x"):
         assert _call_route(module.search_chat_history, 1)[1] == 500
 
@@ -359,12 +407,20 @@ def test_legacy_chat_validation_errors_and_gateway_outcomes(monkeypatch):
 
     monkeypatch.setattr(gateway_module, "LLMGateway", Gateway)
     monkeypatch.setattr(module, "db", SimpleNamespace(session=object()))
-    ok = SimpleNamespace(ok=True, content="answer", provider_used="openai", model_used="gpt", run_id="run-ok")
+    ok = SimpleNamespace(
+        ok=True,
+        content="answer",
+        provider_used="openai",
+        model_used="gpt",
+        run_id="run-ok",
+    )
     monkeypatch.setattr(module, "run_async", lambda _coro: ok)
     messages = [{"role": "user", "content": "hello"}]
     assert module._call_llm_gateway(messages, 8, "1")["content"] == "answer"
     failed = SimpleNamespace(ok=False, error="denied", run_id="run-fail")
     monkeypatch.setattr(module, "run_async", lambda _coro: failed)
     assert module._call_llm_gateway(messages, 8, "1")["error"] == "denied"
-    monkeypatch.setattr(module, "run_async", lambda _coro: (_ for _ in ()).throw(RuntimeError("boom")))
+    monkeypatch.setattr(
+        module, "run_async", lambda _coro: (_ for _ in ()).throw(RuntimeError("boom"))
+    )
     assert module._call_llm_gateway(messages, 8, "1")["error"] == "boom"

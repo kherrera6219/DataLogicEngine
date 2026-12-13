@@ -64,7 +64,9 @@ def find_collisions(app) -> list[dict]:
     for rule in app.url_map.iter_rules():
         if rule.endpoint == "static":
             continue
-        methods = sorted(m for m in (rule.methods or set()) if m not in {"HEAD", "OPTIONS"})
+        methods = sorted(
+            m for m in (rule.methods or set()) if m not in {"HEAD", "OPTIONS"}
+        )
         for method in methods:
             index[(rule.rule, method)].append(rule.endpoint)
 

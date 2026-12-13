@@ -79,7 +79,10 @@ def verify(
     canonical_paths = set(paths)
     for row in rows:
         disposition = str(row.get("disposition") or "")
-        if disposition.startswith("merge into ") and row.get("target") not in canonical_paths:
+        if (
+            disposition.startswith("merge into ")
+            and row.get("target") not in canonical_paths
+        ):
             errors.append(f"merge_target_not_canonical:{row.get('path')}")
     if not bom.is_file():
         errors.append("documentation_bom_missing")

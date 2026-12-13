@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 
 from .base import MemoryAdapter, MemoryRecord
 
+
 def _require_asyncpg() -> Any:
     """Import the optional asyncpg driver, failing loudly when it is missing."""
     try:
@@ -39,7 +40,9 @@ class PostgresMemoryAdapter(MemoryAdapter):
         self._pool: Any = None
 
     async def connect(self) -> None:
-        self._pool = await self._asyncpg.create_pool(dsn=self.dsn, min_size=1, max_size=10)
+        self._pool = await self._asyncpg.create_pool(
+            dsn=self.dsn, min_size=1, max_size=10
+        )
         async with self._pool.acquire() as conn:
             await conn.execute(CREATE_TABLE_SQL)
 
@@ -52,7 +55,10 @@ class PostgresMemoryAdapter(MemoryAdapter):
         if self._pool is None:
             await self.connect()
         async with self._pool.acquire() as conn:
-            row = await conn.fetchrow("SELECT key, value, tier, coordinate, created_at, updated_at FROM ukg_memory WHERE key=$1", key)
+            row = await conn.fetchrow(
+                "SELECT key, value, tier, coordinate, created_at, updated_at FROM ukg_memory WHERE key=$1",
+                key,
+            )
             if not row:
                 return None
             return MemoryRecord(

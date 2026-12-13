@@ -60,7 +60,10 @@ def find_breaking_changes(spec: dict[str, Any], baseline: dict[str, Any]) -> lis
         new_required = set(actual.get("required", [])) - published_required
         if new_required:
             findings.append(f"new required fields in {name}: {sorted(new_required)}")
-        if expected.get("additionalProperties") is False and actual.get("additionalProperties") is not False:
+        if (
+            expected.get("additionalProperties") is False
+            and actual.get("additionalProperties") is not False
+        ):
             findings.append(f"{name} no longer rejects unknown fields")
         actual_properties = actual.get("properties", {})
         for property_name, property_contract in expected.get("properties", {}).items():
@@ -74,7 +77,9 @@ def find_breaking_changes(spec: dict[str, Any], baseline: dict[str, Any]) -> lis
                     f"changed type: {name}.{property_name} "
                     f"{expected_type}->{current.get('type')}"
                 )
-            missing_enum = set(property_contract.get("enum", [])) - set(current.get("enum", []))
+            missing_enum = set(property_contract.get("enum", [])) - set(
+                current.get("enum", [])
+            )
             if missing_enum:
                 findings.append(
                     f"removed enum values from {name}.{property_name}: {sorted(missing_enum)}"

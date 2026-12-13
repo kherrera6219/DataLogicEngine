@@ -5,21 +5,37 @@ import time
 PHASES = [
     {
         "name": "Phase 1: Unit & Core Logic",
-        "targets": ["tests/unit", "tests/knowledge_algorithms", "tests/quad_persona", "tests/truth_engine", "tests/axes"]
+        "targets": [
+            "tests/unit",
+            "tests/knowledge_algorithms",
+            "tests/quad_persona",
+            "tests/truth_engine",
+            "tests/axes",
+        ],
     },
     {
         "name": "Phase 2: Integration & Routes",
-        "targets": ["tests/integration", "tests/integration_routes", "tests/contract", "tests/parity"]
+        "targets": [
+            "tests/integration",
+            "tests/integration_routes",
+            "tests/contract",
+            "tests/parity",
+        ],
     },
     {
         "name": "Phase 3: Security & Compliance",
-        "targets": ["tests/security", "tests/compliance"]
+        "targets": ["tests/security", "tests/compliance"],
     },
     {
         "name": "Phase 4: System & E2E",
         # tests/resilience was removed; do not re-add without a real package.
-        "targets": ["tests/end_to_end", "tests/simulation", "tests/windows", "tests/performance"]
-    }
+        "targets": [
+            "tests/end_to_end",
+            "tests/simulation",
+            "tests/windows",
+            "tests/performance",
+        ],
+    },
 ]
 
 

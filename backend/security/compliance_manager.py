@@ -1,4 +1,3 @@
-
 """
 Universal Knowledge Graph (UKG) SOC 2 Control-Map Check Manager
 
@@ -43,20 +42,36 @@ logger = logging.getLogger("UKG-Compliance")
 
 #: Encryption key values that are known development / CI defaults and must
 #: never be used in production.
-_KNOWN_DEV_SECRETS: frozenset = frozenset({
-    "secret", "password", "changeme", "dev", "test", "insecure",
-    "development", "test-secret", "mysecret", "abc123", "default",
-    "admin", "1234", "letmein", "qwerty", "s3cr3t", "hunter2",
-})
+_KNOWN_DEV_SECRETS: frozenset = frozenset(
+    {
+        "secret",
+        "password",
+        "changeme",
+        "dev",
+        "test",
+        "insecure",
+        "development",
+        "test-secret",
+        "mysecret",
+        "abc123",
+        "default",
+        "admin",
+        "1234",
+        "letmein",
+        "qwerty",
+        "s3cr3t",
+        "hunter2",
+    }
+)
 
 #: Minimum acceptable length (bytes) for ``ENCRYPTION_KEK_SECRET``.
 _MIN_KEK_SECRET_LEN = 16
 
 #: Compiled PII detection patterns applied to audit log lines.
 _PII_PATTERNS: List[re.Pattern] = [
-    re.compile(r'\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b'),  # email
-    re.compile(r'\b\d{3}-\d{2}-\d{4}\b'),                                 # SSN
-    re.compile(r'\b(?:\d{4}[- ]?){3}\d{4}\b'),                           # credit card
+    re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"),  # email
+    re.compile(r"\b\d{3}-\d{2}-\d{4}\b"),  # SSN
+    re.compile(r"\b(?:\d{4}[- ]?){3}\d{4}\b"),  # credit card
 ]
 
 
@@ -79,11 +94,26 @@ class SOC2ComplianceManager:
         """
         self.config = config or {}
         self.compliance_state = {
-            "security": {"status": "monitored", "last_check": datetime.now().isoformat()},
-            "availability": {"status": "monitored", "last_check": datetime.now().isoformat()},
-            "processing_integrity": {"status": "monitored", "last_check": datetime.now().isoformat()},
-            "confidentiality": {"status": "monitored", "last_check": datetime.now().isoformat()},
-            "privacy": {"status": "monitored", "last_check": datetime.now().isoformat()}
+            "security": {
+                "status": "monitored",
+                "last_check": datetime.now().isoformat(),
+            },
+            "availability": {
+                "status": "monitored",
+                "last_check": datetime.now().isoformat(),
+            },
+            "processing_integrity": {
+                "status": "monitored",
+                "last_check": datetime.now().isoformat(),
+            },
+            "confidentiality": {
+                "status": "monitored",
+                "last_check": datetime.now().isoformat(),
+            },
+            "privacy": {
+                "status": "monitored",
+                "last_check": datetime.now().isoformat(),
+            },
         }
 
         # Create compliance logs directory
@@ -107,8 +137,7 @@ class SOC2ComplianceManager:
         if not self.monitoring_active:
             self.monitoring_active = True
             self.monitoring_thread = threading.Thread(
-                target=self._compliance_monitoring_loop,
-                daemon=True
+                target=self._compliance_monitoring_loop, daemon=True
             )
             self.monitoring_thread.start()
             logger.info("Compliance monitoring started")
@@ -317,7 +346,9 @@ class SOC2ComplianceManager:
             # The check used to order by a nonexistent ``created_at`` column and
             # log the resulting error at debug level, so it never ran. An
             # unverifiable chain is now reported as an issue, not skipped.
-            logger.warning("Hash chain verification could not run: %s", type(exc).__name__)
+            logger.warning(
+                "Hash chain verification could not run: %s", type(exc).__name__
+            )
             issues.append(
                 f"Audit hash chain could not be verified ({type(exc).__name__})"
             )
@@ -377,7 +408,9 @@ class SOC2ComplianceManager:
         except Exception as exc:
             logger.debug("Audit log PII scan skipped: %s", exc)
 
-        self._apply_check_result("confidentiality", issues, "Confidentiality check passed")
+        self._apply_check_result(
+            "confidentiality", issues, "Confidentiality check passed"
+        )
 
     # ------------------------------------------------------------------
     # SC-5 — Privacy
@@ -448,11 +481,15 @@ class SOC2ComplianceManager:
             timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
             filename = f"logs/compliance/state_{timestamp}.json"
 
-            with open(filename, 'w') as f:
-                json.dump({
-                    "timestamp": datetime.now().isoformat(),
-                    "state": self.compliance_state
-                }, f, indent=2)
+            with open(filename, "w") as f:
+                json.dump(
+                    {
+                        "timestamp": datetime.now().isoformat(),
+                        "state": self.compliance_state,
+                    },
+                    f,
+                    indent=2,
+                )
 
         except Exception as e:
             logger.error(f"Failed to log compliance state: {str(e)}")
@@ -482,10 +519,10 @@ class SOC2ComplianceManager:
                 "timestamp": timestamp,
                 "category": category,
                 "type": event_type,
-                "details": details
+                "details": details,
             }
 
-            with open("logs/compliance/events.jsonl", 'a') as f:
+            with open("logs/compliance/events.jsonl", "a") as f:
                 f.write(json.dumps(event_data) + "\n")
 
             logger.info(f"Compliance event [{category}] {event_type}: {details}")
@@ -567,15 +604,21 @@ class SOC2ComplianceManager:
             if not os.path.exists("logs/compliance/events.jsonl"):
                 return []
 
-            with open("logs/compliance/events.jsonl", 'r') as f:
+            with open("logs/compliance/events.jsonl", "r") as f:
                 for line in f:
                     if line.strip():
                         event = json.loads(line)
 
-                        if start_time and datetime.fromisoformat(event["timestamp"]) < start_time:
+                        if (
+                            start_time
+                            and datetime.fromisoformat(event["timestamp"]) < start_time
+                        ):
                             continue
 
-                        if end_time and datetime.fromisoformat(event["timestamp"]) > end_time:
+                        if (
+                            end_time
+                            and datetime.fromisoformat(event["timestamp"]) > end_time
+                        ):
                             continue
 
                         if category and event["category"] != category:
@@ -625,7 +668,7 @@ class SOC2ComplianceManager:
             "availability": {"check": 0, "violation": 0, "remediation": 0},
             "processing_integrity": {"check": 0, "violation": 0, "remediation": 0},
             "confidentiality": {"check": 0, "violation": 0, "remediation": 0},
-            "privacy": {"check": 0, "violation": 0, "remediation": 0}
+            "privacy": {"check": 0, "violation": 0, "remediation": 0},
         }
 
         for event in events:
@@ -679,7 +722,7 @@ class SOC2ComplianceManager:
             f"{start_date.strftime('%Y%m%d')}_{end_date.strftime('%Y%m%d')}.json"
         )
         try:
-            with open(report_file, 'w') as f:
+            with open(report_file, "w") as f:
                 json.dump(report, f, indent=2)
         except Exception as e:
             logger.error(f"Failed to save compliance report: {str(e)}")

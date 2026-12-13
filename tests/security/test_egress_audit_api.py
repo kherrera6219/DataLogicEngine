@@ -39,7 +39,9 @@ def test_pending_endpoint_rejects_non_owner(
     app, authenticated_client, tmp_path, monkeypatch
 ):
     _enable_audit(app, tmp_path, monkeypatch)
-    monkeypatch.setattr(_gateway_api_module(app), "current_user_is_owner", lambda: False)
+    monkeypatch.setattr(
+        _gateway_api_module(app), "current_user_is_owner", lambda: False
+    )
     response = authenticated_client.get("/api/v1/admin/gateway/egress-audit/pending")
     assert response.status_code == 403
 
@@ -52,7 +54,9 @@ def test_pending_endpoint_rejects_non_owner_after_package_attribute_drift(
         "backend.llm_gateway.api",
         SimpleNamespace(current_user_is_owner=lambda: True),
     )
-    monkeypatch.setattr(_gateway_api_module(app), "current_user_is_owner", lambda: False)
+    monkeypatch.setattr(
+        _gateway_api_module(app), "current_user_is_owner", lambda: False
+    )
     response = authenticated_client.get("/api/v1/admin/gateway/egress-audit/pending")
     assert response.status_code == 403
 

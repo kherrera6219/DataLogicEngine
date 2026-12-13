@@ -95,7 +95,9 @@ def _check_git_hooks(*, root: Path = ROOT) -> list[Finding]:
 
     hooks_dir = root / ".githooks"
     if hooks_dir.exists():
-        findings.append(Finding("git", "OK", f"Found repo hooks directory at {hooks_dir}"))
+        findings.append(
+            Finding("git", "OK", f"Found repo hooks directory at {hooks_dir}")
+        )
     else:
         findings.append(
             Finding(
@@ -114,7 +116,9 @@ def _check_git_hooks(*, root: Path = ROOT) -> list[Finding]:
             text=True,
         )
     except Exception as exc:  # noqa: BLE001
-        findings.append(Finding("git", "WARN", f"Unable to inspect git hooksPath: {exc}"))
+        findings.append(
+            Finding("git", "WARN", f"Unable to inspect git hooksPath: {exc}")
+        )
         return findings
 
     hooks_path = (completed.stdout or "").strip()
@@ -276,10 +280,14 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Report: {args.json_report}")
 
     if failing_findings:
-        print("\nDeveloper doctor failed: fix the blocking findings before relying on this environment.")
+        print(
+            "\nDeveloper doctor failed: fix the blocking findings before relying on this environment."
+        )
         return 1
 
-    print("\nDeveloper doctor passed: the local environment meets the required baseline.")
+    print(
+        "\nDeveloper doctor passed: the local environment meets the required baseline."
+    )
     return 0
 
 

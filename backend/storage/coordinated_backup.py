@@ -110,7 +110,9 @@ def _safe_archive_member(member: zipfile.ZipInfo) -> bool:
     return unix_mode != 0o120000
 
 
-def _encrypt_file(source: Path, destination: Path, recovery_secret: str) -> dict[str, object]:
+def _encrypt_file(
+    source: Path, destination: Path, recovery_secret: str
+) -> dict[str, object]:
     salt = secrets.token_bytes(16)
     nonce = secrets.token_bytes(12)
     encryption_key, _ = _derive_keys(recovery_secret, salt)
@@ -202,7 +204,8 @@ class CoordinatedBackupCoordinator:
         migration_versions: Mapping[str, str],
         required_components: tuple[str, ...],
         compatibility_check: Callable[[Mapping[str, Any]], bool] | None = None,
-        cross_store_verifier: Callable[[Path, Mapping[str, Any]], Mapping[str, Any]] | None = None,
+        cross_store_verifier: Callable[[Path, Mapping[str, Any]], Mapping[str, Any]]
+        | None = None,
     ) -> None:
         if set(adapters) != set(required_components):
             raise ValueError("backup_required_component_mismatch")
@@ -224,7 +227,9 @@ class CoordinatedBackupCoordinator:
         destination = Path(destination_directory).expanduser().resolve()
         destination.mkdir(parents=True, exist_ok=True)
         backup_id = uuid.uuid4().hex
-        staging = Path(tempfile.mkdtemp(prefix=f".dle-backup-{backup_id}-", dir=destination))
+        staging = Path(
+            tempfile.mkdtemp(prefix=f".dle-backup-{backup_id}-", dir=destination)
+        )
         plaintext_zip = staging / "recovery-set.zip"
         archive = destination / f"datalogic-{backup_id}.dlebackup"
         try:
@@ -236,7 +241,9 @@ class CoordinatedBackupCoordinator:
                 component_root.mkdir(parents=True, exist_ok=False)
                 component = self.adapters[name].export(component_root)
                 if component.name != name:
-                    raise CoordinatedBackupError(f"backup_component_name_mismatch:{name}")
+                    raise CoordinatedBackupError(
+                        f"backup_component_name_mismatch:{name}"
+                    )
                 files = _component_files(component_root)
                 if not files:
                     raise CoordinatedBackupError(f"backup_component_empty:{name}")
@@ -304,7 +311,9 @@ class CoordinatedBackupCoordinator:
         try:
             _decrypt_file(archive_path, plaintext, recovery_secret)
             with zipfile.ZipFile(plaintext, "r") as zipped:
-                if any(not _safe_archive_member(member) for member in zipped.infolist()):
+                if any(
+                    not _safe_archive_member(member) for member in zipped.infolist()
+                ):
                     raise CoordinatedBackupError("backup_archive_path_invalid")
                 zipped.extractall(temporary_root / "extracted")
             return self._verify_extracted(temporary_root / "extracted", recovery_secret)
@@ -325,32 +334,45 @@ class CoordinatedBackupCoordinator:
         parent = target.parent
         parent.mkdir(parents=True, exist_ok=True)
         restore_id = uuid.uuid4().hex
-        working = Path(tempfile.mkdtemp(prefix=f".dle-restore-{restore_id}-", dir=parent))
+        working = Path(
+            tempfile.mkdtemp(prefix=f".dle-restore-{restore_id}-", dir=parent)
+        )
         extracted = working / "extracted"
         isolated = working / "isolated-root"
         plaintext = working / "recovery-set.zip"
         prior = parent / f".{target.name}.previous-{restore_id}"
         swapped = False
         try:
-            _decrypt_file(Path(archive).expanduser().resolve(), plaintext, recovery_secret)
+            _decrypt_file(
+                Path(archive).expanduser().resolve(), plaintext, recovery_secret
+            )
             with zipfile.ZipFile(plaintext, "r") as zipped:
-                if any(not _safe_archive_member(member) for member in zipped.infolist()):
+                if any(
+                    not _safe_archive_member(member) for member in zipped.infolist()
+                ):
                     raise CoordinatedBackupError("backup_archive_path_invalid")
                 zipped.extractall(extracted)
             manifest = self._verify_extracted(extracted, recovery_secret)
-            if self.compatibility_check is not None and not self.compatibility_check(manifest):
+            if self.compatibility_check is not None and not self.compatibility_check(
+                manifest
+            ):
                 raise CoordinatedBackupError("backup_restore_incompatible")
             isolated.mkdir(parents=True, exist_ok=False)
             restore_checks: dict[str, Any] = {}
             for name in sorted(self.adapters):
                 component_data = manifest["components"][name]
                 component = BackupComponent(
-                    **{key: component_data[key] for key in BackupComponent.__dataclass_fields__}
+                    **{
+                        key: component_data[key]
+                        for key in BackupComponent.__dataclass_fields__
+                    }
                 )
                 self.adapters[name].restore(extracted / "components" / name, isolated)
                 result = dict(self.adapters[name].verify_restore(isolated, component))
                 if result.get("status") != "pass":
-                    raise CoordinatedBackupError(f"backup_restore_verification_failed:{name}")
+                    raise CoordinatedBackupError(
+                        f"backup_restore_verification_failed:{name}"
+                    )
                 restore_checks[name] = result
             cross_store = (
                 dict(self.cross_store_verifier(isolated, manifest))
@@ -426,9 +448,15 @@ class CoordinatedBackupCoordinator:
                     raise CoordinatedBackupError("backup_manifest_path_invalid")
                 path = root / relative
                 if not path.is_file():
-                    raise CoordinatedBackupError(f"backup_component_file_missing:{name}")
+                    raise CoordinatedBackupError(
+                        f"backup_component_file_missing:{name}"
+                    )
                 if path.stat().st_size != int(file_entry.get("size_bytes", -1)):
-                    raise CoordinatedBackupError(f"backup_component_size_mismatch:{name}")
+                    raise CoordinatedBackupError(
+                        f"backup_component_size_mismatch:{name}"
+                    )
                 if _sha256_file(path) != file_entry.get("sha256"):
-                    raise CoordinatedBackupError(f"backup_component_hash_mismatch:{name}")
+                    raise CoordinatedBackupError(
+                        f"backup_component_hash_mismatch:{name}"
+                    )
         return manifest

@@ -241,10 +241,13 @@ def test_two_keys_for_the_same_owner_have_separate_run_namespaces(
         headers={"X-API-Key": "ukg_phase19_key_b"},
     )
     assert hidden.status_code == 404
-    assert client.get(
-        "/api/v1/ka/runs",
-        headers={"X-API-Key": "ukg_phase19_key_b"},
-    ).get_json()["runs"] == []
+    assert (
+        client.get(
+            "/api/v1/ka/runs",
+            headers={"X-API-Key": "ukg_phase19_key_b"},
+        ).get_json()["runs"]
+        == []
+    )
 
     second = client.post(
         "/api/v1/ka/runs/plan",
@@ -263,9 +266,7 @@ def test_durable_runner_executes_canonical_plan_and_exposes_evidence(app):
             username="cp19j_runner_owner",
             email="cp19j_runner_owner@test.com",
         )
-        request = validate_plan_request(
-            _plan_body(key="cp19j-runner-evidence")
-        )
+        request = validate_plan_request(_plan_body(key="cp19j-runner-evidence"))
         run, plan, token, replayed = plan_product_run(
             request,
             user_id=user_id,
@@ -302,35 +303,39 @@ def test_durable_runner_executes_canonical_plan_and_exposes_evidence(app):
             KAProductWorkflowError,
             match="valid authoritative service receipt",
         ):
-            _validate_applied_effect_receipts({
-                "report": {
-                    "plan_id": result["report"]["plan_id"],
-                    "results": {
-                        "KA-004": {
-                            "effects": [{
-                                "effect_id": "forged",
-                                "kind": "write",
-                                "status": "applied",
-                                "service": "knowledge-store",
-                                "idempotency_key": "forged-key",
-                                "authoritative_receipt": {
-                                    "schema_version": (
-                                        "dle.authoritative-effect-receipt.v1"
-                                    ),
-                                    "status": "applied",
-                                    "service": "knowledge-store",
-                                    "operation": "write",
-                                    "resource_id": "resource",
-                                    "idempotency_key": "forged-key",
-                                    "request_sha256": "not-a-sha256",
-                                    "result_sha256": "also-not-a-sha256",
-                                    "ka_plan_id": result["report"]["plan_id"],
-                                },
-                            }],
+            _validate_applied_effect_receipts(
+                {
+                    "report": {
+                        "plan_id": result["report"]["plan_id"],
+                        "results": {
+                            "KA-004": {
+                                "effects": [
+                                    {
+                                        "effect_id": "forged",
+                                        "kind": "write",
+                                        "status": "applied",
+                                        "service": "knowledge-store",
+                                        "idempotency_key": "forged-key",
+                                        "authoritative_receipt": {
+                                            "schema_version": (
+                                                "dle.authoritative-effect-receipt.v1"
+                                            ),
+                                            "status": "applied",
+                                            "service": "knowledge-store",
+                                            "operation": "write",
+                                            "resource_id": "resource",
+                                            "idempotency_key": "forged-key",
+                                            "request_sha256": "not-a-sha256",
+                                            "result_sha256": "also-not-a-sha256",
+                                            "ka_plan_id": result["report"]["plan_id"],
+                                        },
+                                    }
+                                ],
+                            },
                         },
                     },
-                },
-            })
+                }
+            )
         completed.result_sha256 = None
         db.session.commit()
         with pytest.raises(
@@ -367,9 +372,7 @@ def test_durable_runner_fails_interrupted_work_without_replay(app):
             username="cp19j_interrupted_owner",
             email="cp19j_interrupted_owner@test.com",
         )
-        request = validate_plan_request(
-            _plan_body(key="cp19j-interrupted-run")
-        )
+        request = validate_plan_request(_plan_body(key="cp19j-interrupted-run"))
         run, _plan, _token, _replayed = plan_product_run(
             request,
             user_id=user_id,
@@ -390,9 +393,7 @@ def test_durable_runner_fails_interrupted_work_without_replay(app):
         assert interrupted.error_code == "KA_RUN_INTERRUPTED"
         assert interrupted.completed_at is not None
 
-        request = validate_plan_request(
-            _plan_body(key="cp19j-leased-running")
-        )
+        request = validate_plan_request(_plan_body(key="cp19j-leased-running"))
         leased, _plan, _token, _replayed = plan_product_run(
             request,
             user_id=user_id,

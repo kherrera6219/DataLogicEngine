@@ -172,11 +172,15 @@ class DataRetentionService:
             from models import ChatSession
 
             if dry_run or policy.archive_before_delete:
-                count = ChatSession.query.filter(ChatSession.created_at < cutoff).count()
+                count = ChatSession.query.filter(
+                    ChatSession.created_at < cutoff
+                ).count()
                 result["eligible_count"] = count
                 if not dry_run and count and policy.archive_before_delete:
                     result["status"] = "error"
-                    result["error"] = "Session archival is unavailable; no sessions were deleted"
+                    result["error"] = (
+                        "Session archival is unavailable; no sessions were deleted"
+                    )
                     return result
             else:
                 from flask import current_app
@@ -189,14 +193,18 @@ class DataRetentionService:
                     result["eligible_count"] = query.count()
                     # Limit each run; each successfully completed session commits
                     # independently so a later failure is accurately reported.
-                    sessions = query.order_by(ChatSession.created_at, ChatSession.id).limit(
-                        SESSION_CLEANUP_BATCH_SIZE
-                    ).all()
+                    sessions = (
+                        query.order_by(ChatSession.created_at, ChatSession.id)
+                        .limit(SESSION_CLEANUP_BATCH_SIZE)
+                        .all()
+                    )
                     if sessions:
                         rag = get_rag_service()
                         for chat_session in sessions:
                             rag.delete_chat_session(str(chat_session.id))
-                            from backend.storage.chat_index_recovery import remove_session_retries
+                            from backend.storage.chat_index_recovery import (
+                                remove_session_retries,
+                            )
 
                             remove_session_retries(db.session, chat_session.id)
                             db.session.delete(chat_session)
@@ -205,7 +213,8 @@ class DataRetentionService:
 
             result["status"] = (
                 "partial"
-                if not dry_run and not policy.archive_before_delete
+                if not dry_run
+                and not policy.archive_before_delete
                 and result["deleted_count"] < result["eligible_count"]
                 else "success"
             )
@@ -249,7 +258,9 @@ class DataRetentionService:
             if not dry_run and count > 0:
                 if policy.archive_before_delete:
                     result["status"] = "error"
-                    result["error"] = "Trace archival is unavailable; no traces were deleted"
+                    result["error"] = (
+                        "Trace archival is unavailable; no traces were deleted"
+                    )
                     return result
                 purge_staged_capture_runs(run_ids)
                 query.delete(synchronize_session=False)
@@ -308,7 +319,12 @@ class DataRetentionService:
 
         results["completed_at"] = datetime.now(UTC).isoformat()
         results["status"] = (
-            "error" if any(item.get("status") in {"error", "partial"} for item in results["cleanups"]) else "success"
+            "error"
+            if any(
+                item.get("status") in {"error", "partial"}
+                for item in results["cleanups"]
+            )
+            else "success"
         )
 
         logger.info(

@@ -43,7 +43,11 @@ class KA1079Input(BaseModel):
 
     @model_validator(mode="after")
     def validate_dependencies(self) -> KA1079Input:
-        if self.dependency_results and set(self.dependency_results) != {"KA-1094", "KA-1109", "KA-117"}:
+        if self.dependency_results and set(self.dependency_results) != {
+            "KA-1094",
+            "KA-1109",
+            "KA-117",
+        }:
             raise ValueError(
                 "KA-1079 requires exact KA-1094, KA-1109, and KA-117 results"
             )
@@ -104,7 +108,9 @@ class KA1079KnowledgePromotionGate(KnowledgeAlgorithm):
             "decision": decision,
             "failed_criteria": failures,
             "promotion_applied": False,
-            "dependencies_consumed": ["KA-1094", "KA-1109", "KA-117"] if input_data.dependency_results else [],
+            "dependencies_consumed": ["KA-1094", "KA-1109", "KA-117"]
+            if input_data.dependency_results
+            else [],
             "deterministic": True,
             "limitations": (
                 "This is a policy decision only. The owning knowledge service "

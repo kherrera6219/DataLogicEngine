@@ -35,9 +35,10 @@ LOCAL_MODEL_PREFIXES = (
 
 def _is_local_model_cluster(row: dict) -> bool:
     key = f"{row['dir']}/{row['module']}".replace("\\", "/")
-    return any(key.startswith(p.rstrip("/")) or key == p.rstrip("/") for p in LOCAL_MODEL_PREFIXES) or (
-        row["dir"].replace("\\", "/") == "backend/local_model_acceleration"
-    )
+    return any(
+        key.startswith(p.rstrip("/")) or key == p.rstrip("/")
+        for p in LOCAL_MODEL_PREFIXES
+    ) or (row["dir"].replace("\\", "/") == "backend/local_model_acceleration")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -102,7 +103,11 @@ def main(argv: list[str] | None = None) -> int:
             # remove empty __pycache__ if empty
             cache = pyc.parent
             try:
-                if cache.is_dir() and cache.name == "__pycache__" and not any(cache.iterdir()):
+                if (
+                    cache.is_dir()
+                    and cache.name == "__pycache__"
+                    and not any(cache.iterdir())
+                ):
                     cache.rmdir()
             except OSError:
                 pass

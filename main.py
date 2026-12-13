@@ -12,12 +12,14 @@ from backend.security.listener_policy import resolve_loopback_listener_host
 
 app = None
 
+
 def signal_handler(sig, frame):
     """Ensure the application-owned runtime shuts down on exit."""
     print("\nShutting down desktop databases...")
     if app is not None:
         app.extensions["dle_runtime"].shutdown()
     sys.exit(0)
+
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--print-egress-configuration"]:
@@ -37,9 +39,12 @@ if __name__ == "__main__":
     signal.signal(signal.SIGTERM, signal_handler)
 
     port = int(app.config.get("PORT", DEFAULT_PORT))
-    listener_host = resolve_loopback_listener_host(os.environ.get('FLASK_RUN_HOST'))
-    debug_mode = os.environ.get('FLASK_ENV') == 'development' or os.environ.get('FLASK_DEBUG', 'False').lower() == 'true'
-    
+    listener_host = resolve_loopback_listener_host(os.environ.get("FLASK_RUN_HOST"))
+    debug_mode = (
+        os.environ.get("FLASK_ENV") == "development"
+        or os.environ.get("FLASK_DEBUG", "False").lower() == "true"
+    )
+
     try:
         app.run(host=listener_host, port=port, debug=debug_mode, use_reloader=False)
     finally:

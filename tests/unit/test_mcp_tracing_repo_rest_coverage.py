@@ -75,12 +75,20 @@ def test_mcp_router_paths(monkeypatch):
     assert initialized["result"]["protocolVersion"] == "2025-11-25"
 
     context = {"user_id": "owner", "scopes": ["*"]}
-    tools = asyncio.run(router.handle_message({"id": 2, "method": "tools/list"}, execution_context=context))
+    tools = asyncio.run(
+        router.handle_message(
+            {"id": 2, "method": "tools/list"}, execution_context=context
+        )
+    )
     assert tools["result"]["tools"] == [{"name": "t1"}]
 
     call_result = asyncio.run(
         router.handle_message(
-            {"id": 3, "method": "tools/call", "params": {"name": "tool", "arguments": {}}},
+            {
+                "id": 3,
+                "method": "tools/call",
+                "params": {"name": "tool", "arguments": {}},
+            },
             execution_context=context,
         )
     )
@@ -89,7 +97,11 @@ def test_mcp_router_paths(monkeypatch):
     mock_registry.execute_tool.side_effect = RuntimeError("execution failed")
     call_error = asyncio.run(
         router.handle_message(
-            {"id": 4, "method": "tools/call", "params": {"name": "tool", "arguments": {}}},
+            {
+                "id": 4,
+                "method": "tools/call",
+                "params": {"name": "tool", "arguments": {}},
+            },
             execution_context=context,
         )
     )
@@ -97,10 +109,16 @@ def test_mcp_router_paths(monkeypatch):
     assert call_error["error"]["message"] == "execution failed"
 
     # Sensitive/internal errors should be sanitized before returning to clients.
-    mock_registry.execute_tool.side_effect = RuntimeError("database password leaked in traceback")
+    mock_registry.execute_tool.side_effect = RuntimeError(
+        "database password leaked in traceback"
+    )
     sanitized_error = asyncio.run(
         router.handle_message(
-            {"id": 6, "method": "tools/call", "params": {"name": "tool", "arguments": {}}},
+            {
+                "id": 6,
+                "method": "tools/call",
+                "params": {"name": "tool", "arguments": {}},
+            },
             execution_context=context,
         )
     )
@@ -108,7 +126,9 @@ def test_mcp_router_paths(monkeypatch):
     assert sanitized_error["error"]["message"] == "Tool execution failed"
 
     unknown = asyncio.run(
-        router.handle_message({"id": 5, "method": "unknown/method"}, execution_context=context)
+        router.handle_message(
+            {"id": 5, "method": "unknown/method"}, execution_context=context
+        )
     )
     assert unknown["error"]["code"] == -32601
 
@@ -174,7 +194,9 @@ def test_node_repository_paths(monkeypatch):
     fetched = repo.get_by_uid("db-node")
     assert fetched["uid"] == "db-node"
 
-    db_session.query.return_value.filter.return_value.filter.return_value.first.side_effect = SQLAlchemyError("boom")
+    db_session.query.return_value.filter.return_value.filter.return_value.first.side_effect = SQLAlchemyError(
+        "boom"
+    )
     assert repo.get_by_uid("db-node") is None
 
     failing_node_cls = MagicMock(side_effect=SQLAlchemyError("insert fail"))
@@ -201,7 +223,9 @@ def test_rest_api_paths(monkeypatch):
     resp = client.get("/api/v1/graph/stats")
     assert resp.status_code == 500
 
-    app.config["GRAPH_MANAGER"] = MagicMock(get_statistics=MagicMock(side_effect=RuntimeError("stats failed")))
+    app.config["GRAPH_MANAGER"] = MagicMock(
+        get_statistics=MagicMock(side_effect=RuntimeError("stats failed"))
+    )
     resp = client.get("/api/v1/graph/stats")
     assert resp.status_code == 500
 

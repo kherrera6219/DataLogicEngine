@@ -34,10 +34,10 @@ _CLOUD_TYPES: tuple[str, ...] = ("openai", "google")
 def _preferred_env_provider() -> str | None:
     """Return the configured env-provider preference, if one is supported."""
     preferred = (
-        os.environ.get("LLM_DEFAULT_PROVIDER")
-        or os.environ.get("AI_PROVIDER")
-        or ""
-    ).strip().lower()
+        (os.environ.get("LLM_DEFAULT_PROVIDER") or os.environ.get("AI_PROVIDER") or "")
+        .strip()
+        .lower()
+    )
     if preferred == "gemini":
         preferred = "google"
     return preferred if preferred in {"openai", "google"} else None
@@ -59,7 +59,10 @@ def _resolve_active_cloud_configuration() -> Optional[tuple[str, str, str, str |
         OPENAI_LATEST_MODEL,
         default_model_for_provider,
     )
-    from backend.llm_gateway.provider_manifest import normalize_provider_type, validate_provider_model
+    from backend.llm_gateway.provider_manifest import (
+        normalize_provider_type,
+        validate_provider_model,
+    )
 
     preferred = _preferred_env_provider()
 
@@ -98,7 +101,8 @@ def _resolve_active_cloud_configuration() -> Optional[tuple[str, str, str, str |
                     continue
                 model = validate_provider_model(
                     ptype,
-                    str(getattr(row, "model_id", "") or "") or default_model_for_provider(ptype),
+                    str(getattr(row, "model_id", "") or "")
+                    or default_model_for_provider(ptype),
                 )
                 endpoint = getattr(row, "endpoint", None)
                 if endpoint is not None and not isinstance(endpoint, str):
@@ -132,7 +136,9 @@ def _resolve_active_cloud_configuration() -> Optional[tuple[str, str, str, str |
         "google": ("google", google_key, GOOGLE_LATEST_MODEL),
     }
     provider_order = [preferred] if preferred else []
-    provider_order.extend(provider for provider in ("openai", "google") if provider != preferred)
+    provider_order.extend(
+        provider for provider in ("openai", "google") if provider != preferred
+    )
     for provider in provider_order:
         provider_type, api_key, model = providers[provider]
         if api_key:

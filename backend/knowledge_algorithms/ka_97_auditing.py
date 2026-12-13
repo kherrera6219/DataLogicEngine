@@ -73,9 +73,7 @@ class KA097Auditing(KnowledgeAlgorithm):
             ),
             "prov_metadata": {
                 "prov:wasGeneratedBy": f"activity:DataLogicEngine:{self.ka_id}",
-                "prov:used": (
-                    f"entity:{input_data.event_data.get('type', 'generic')}"
-                ),
+                "prov:used": (f"entity:{input_data.event_data.get('type', 'generic')}"),
                 "prov:agent": f"agent:{input_data.actor_id}",
             },
             "effect_proposal": effect_proposal,

@@ -38,7 +38,10 @@ def test_gateway_openapi_covers_live_external_routes() -> None:
         {"clientApiKey": []},
         {"sessionCookie": [], "csrfToken": []},
     ]
-    assert "text/event-stream" in paths["/gateway/chat/stream"]["post"]["responses"]["200"]["content"]
+    assert (
+        "text/event-stream"
+        in paths["/gateway/chat/stream"]["post"]["responses"]["200"]["content"]
+    )
     assert {
         "/gateway/runs",
         "/gateway/runs/{job_id}",
@@ -47,7 +50,9 @@ def test_gateway_openapi_covers_live_external_routes() -> None:
     }.issubset(paths)
 
 
-def test_gateway_openapi_documents_live_validated_sse_and_bounded_compatibility() -> None:
+def test_gateway_openapi_documents_live_validated_sse_and_bounded_compatibility() -> (
+    None
+):
     paths = _spec()["paths"]
     stream = paths["/gateway/chat/stream"]["post"]
     assert "live governed stage" in stream["description"].lower()
@@ -68,7 +73,9 @@ def test_gateway_openapi_documents_live_validated_sse_and_bounded_compatibility(
 
 def test_gateway_job_contract_requires_durable_idempotency_and_typed_states() -> None:
     spec = _spec()
-    create_schema = spec["paths"]["/gateway/runs"]["post"]["requestBody"]["content"]["application/json"]["schema"]
+    create_schema = spec["paths"]["/gateway/runs"]["post"]["requestBody"]["content"][
+        "application/json"
+    ]["schema"]
     assert create_schema["allOf"][1]["required"] == ["idempotency_key"]
     job = spec["components"]["schemas"]["GatewayJob"]
     assert job["properties"]["status"]["enum"] == [
@@ -85,7 +92,10 @@ def test_gateway_request_contract_is_strict_and_versioned() -> None:
     schemas = _spec()["components"]["schemas"]
     request_schema = schemas["ChatRequest"]
     assert request_schema["additionalProperties"] is False
-    assert request_schema["properties"]["messages"]["items"]["additionalProperties"] is False
+    assert (
+        request_schema["properties"]["messages"]["items"]["additionalProperties"]
+        is False
+    )
     assert request_schema["properties"]["virtual_model"]["enum"] == [
         "dle-standard",
         "dle-enhanced",
@@ -94,7 +104,10 @@ def test_gateway_request_contract_is_strict_and_versioned() -> None:
     assert request_schema["properties"]["request_id"]["minLength"] == 8
     assert request_schema["properties"]["idempotency_key"]["minLength"] == 8
     assert request_schema["properties"]["max_tokens"]["minimum"] == 1
-    assert schemas["GatewayCapabilities"]["properties"]["contract_version"]["example"] == "dle-gateway.v1"
+    assert (
+        schemas["GatewayCapabilities"]["properties"]["contract_version"]["example"]
+        == "dle-gateway.v1"
+    )
 
 
 def test_gateway_openapi_documents_typed_boundary_failures() -> None:

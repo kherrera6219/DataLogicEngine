@@ -2,7 +2,7 @@
 """
 Universal Knowledge Graph (UKG) System - Standalone Server
 
-This script runs the UKG system on port 8080 to avoid 
+This script runs the UKG system on port 8080 to avoid
 port conflicts with other services.
 """
 
@@ -27,7 +27,7 @@ if __name__ == "__main__":
     app = create_app(start_runtime=True)
     host = resolve_loopback_listener_host(os.environ.get("FLASK_RUN_HOST"))
     print(f"UKG System starting on http://{host}:{port}")
-    debug_mode = os.environ.get('FLASK_ENV') == 'development'
+    debug_mode = os.environ.get("FLASK_ENV") == "development"
     try:
         app.run(host=host, port=port, debug=debug_mode, use_reloader=False)
     finally:

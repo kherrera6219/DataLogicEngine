@@ -62,8 +62,7 @@ def calculate_confidence(
         "freshness": _average(item.freshness_score for item in evidence_rows),
         "validator_pass_rate": (
             None
-            if not validator_rows
-            or len(measured_validators) != len(validator_rows)
+            if not validator_rows or len(measured_validators) != len(validator_rows)
             else _ratio(
                 sum(item.status == "passed" for item in measured_validators),
                 len(measured_validators),
@@ -87,7 +86,10 @@ def calculate_confidence(
 
     measured = {name: value for name, value in components.items() if value is not None}
     value = round(
-        sum(float(measured[name]) * weight for name, weight in CONFIDENCE_WEIGHTS.items()),
+        sum(
+            float(measured[name]) * weight
+            for name, weight in CONFIDENCE_WEIGHTS.items()
+        ),
         4,
     )
     return ConfidenceMeasurement(
@@ -132,9 +134,7 @@ def build_confidence_display(
         status = "insufficient_evidence"
         reason = "no_governed_evidence_available"
         value = None
-        explanation = (
-            "Evidence support was not measured because no governed evidence was available."
-        )
+        explanation = "Evidence support was not measured because no governed evidence was available."
     elif measurement is None:
         status = "not_measured"
         reason = "confidence_measurement_unavailable"
@@ -203,28 +203,53 @@ def decide_convergence(
 
     if policy_failed:
         return _decision(
-            "block", "policy_validator_failed", iteration, max_iterations,
-            unsupported, contradicted, failed,
+            "block",
+            "policy_validator_failed",
+            iteration,
+            max_iterations,
+            unsupported,
+            contradicted,
+            failed,
         )
     if contradicted or (requires_evidence and unsupported):
         if can_refine:
             return _decision(
-                "refine", "claim_support_requires_refinement", iteration, max_iterations,
-                unsupported, contradicted, failed,
+                "refine",
+                "claim_support_requires_refinement",
+                iteration,
+                max_iterations,
+                unsupported,
+                contradicted,
+                failed,
             )
         return _decision(
-            "abstain", "evidence_insufficient_or_contradicted", iteration, max_iterations,
-            unsupported, contradicted, failed,
+            "abstain",
+            "evidence_insufficient_or_contradicted",
+            iteration,
+            max_iterations,
+            unsupported,
+            contradicted,
+            failed,
         )
     if failed:
         if can_refine:
             return _decision(
-                "refine", "validator_failed", iteration, max_iterations,
-                unsupported, contradicted, failed,
+                "refine",
+                "validator_failed",
+                iteration,
+                max_iterations,
+                unsupported,
+                contradicted,
+                failed,
             )
         return _decision(
-            "abstain", "validator_failed_at_limit", iteration, max_iterations,
-            unsupported, contradicted, failed,
+            "abstain",
+            "validator_failed_at_limit",
+            iteration,
+            max_iterations,
+            unsupported,
+            contradicted,
+            failed,
         )
 
     reason = "claims_supported"
@@ -233,8 +258,13 @@ def decide_convergence(
     elif confidence.value is None:
         reason = "finalize_with_not_measured_confidence"
     return _decision(
-        "finalize", reason, iteration, max_iterations,
-        unsupported, contradicted, failed,
+        "finalize",
+        reason,
+        iteration,
+        max_iterations,
+        unsupported,
+        contradicted,
+        failed,
     )
 
 

@@ -25,22 +25,79 @@ def _json_type():
 def upgrade():
     with op.batch_alter_table("llm_provider_usage") as batch_op:
         batch_op.alter_column("provider_id", existing_type=sa.UUID(), nullable=True)
-        batch_op.add_column(sa.Column("provider_type", sa.String(length=32), nullable=False, server_default="unknown"))
-        batch_op.add_column(sa.Column("session_id", sa.String(length=255), nullable=True))
-        batch_op.add_column(sa.Column("purpose", sa.String(length=64), nullable=False, server_default="answer"))
-        batch_op.add_column(sa.Column("request_stage", sa.String(length=64), nullable=False, server_default="provider_execution"))
-        batch_op.add_column(sa.Column("attempt_number", sa.Integer(), nullable=False, server_default="1"))
-        batch_op.add_column(sa.Column("retry_index", sa.Integer(), nullable=False, server_default="0"))
-        batch_op.add_column(sa.Column("pricing_status", sa.String(length=32), nullable=False, server_default="unknown"))
-        batch_op.add_column(sa.Column("status", sa.String(length=32), nullable=False, server_default="completed"))
-        batch_op.add_column(sa.Column("error_class", sa.String(length=64), nullable=True))
-        batch_op.add_column(sa.Column("disclosed_categories", _json_type(), nullable=False, server_default="[]"))
-        batch_op.add_column(sa.Column("idempotency_key", sa.String(length=128), nullable=True))
+        batch_op.add_column(
+            sa.Column(
+                "provider_type",
+                sa.String(length=32),
+                nullable=False,
+                server_default="unknown",
+            )
+        )
+        batch_op.add_column(
+            sa.Column("session_id", sa.String(length=255), nullable=True)
+        )
+        batch_op.add_column(
+            sa.Column(
+                "purpose", sa.String(length=64), nullable=False, server_default="answer"
+            )
+        )
+        batch_op.add_column(
+            sa.Column(
+                "request_stage",
+                sa.String(length=64),
+                nullable=False,
+                server_default="provider_execution",
+            )
+        )
+        batch_op.add_column(
+            sa.Column(
+                "attempt_number", sa.Integer(), nullable=False, server_default="1"
+            )
+        )
+        batch_op.add_column(
+            sa.Column("retry_index", sa.Integer(), nullable=False, server_default="0")
+        )
+        batch_op.add_column(
+            sa.Column(
+                "pricing_status",
+                sa.String(length=32),
+                nullable=False,
+                server_default="unknown",
+            )
+        )
+        batch_op.add_column(
+            sa.Column(
+                "status",
+                sa.String(length=32),
+                nullable=False,
+                server_default="completed",
+            )
+        )
+        batch_op.add_column(
+            sa.Column("error_class", sa.String(length=64), nullable=True)
+        )
+        batch_op.add_column(
+            sa.Column(
+                "disclosed_categories",
+                _json_type(),
+                nullable=False,
+                server_default="[]",
+            )
+        )
+        batch_op.add_column(
+            sa.Column("idempotency_key", sa.String(length=128), nullable=True)
+        )
         batch_op.add_column(sa.Column("started_at", sa.DateTime(), nullable=True))
         batch_op.add_column(sa.Column("ended_at", sa.DateTime(), nullable=True))
-        batch_op.create_index("ix_llm_provider_usage_run_stage", ["run_id", "request_stage"])
-        batch_op.create_index("ix_llm_provider_usage_session_created", ["session_id", "created_at"])
-        batch_op.create_index("ix_llm_provider_usage_status_created", ["status", "created_at"])
+        batch_op.create_index(
+            "ix_llm_provider_usage_run_stage", ["run_id", "request_stage"]
+        )
+        batch_op.create_index(
+            "ix_llm_provider_usage_session_created", ["session_id", "created_at"]
+        )
+        batch_op.create_index(
+            "ix_llm_provider_usage_status_created", ["status", "created_at"]
+        )
 
 
 def downgrade():

@@ -14,17 +14,20 @@ logger = logging.getLogger(__name__)
 _CYPHER_IDENTIFIER_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,63}$")
 _DISALLOWED_DEFAULT_PASSWORDS = {"password", "neo4j", "changeme", "default"}
 
+
 class GraphStore:
     """
     Interface for interacting with the Neo4j Graph Database.
     Used by the Universal Knowledge Graph (UKG) simulation stack.
     """
-    
+
     def __init__(self):
         self.uri, self.user, self.password = runtime_neo4j_settings()
         self.driver: Optional[Driver] = None
         self.allowed_labels = self._parse_allowlist(os.getenv("NEO4J_ALLOWED_LABELS"))
-        self.allowed_relationship_types = self._parse_allowlist(os.getenv("NEO4J_ALLOWED_REL_TYPES"))
+        self.allowed_relationship_types = self._parse_allowlist(
+            os.getenv("NEO4J_ALLOWED_REL_TYPES")
+        )
 
     @staticmethod
     def _parse_allowlist(value: Optional[str]) -> Optional[set[str]]:
@@ -49,7 +52,9 @@ class GraphStore:
         if not _CYPHER_IDENTIFIER_RE.fullmatch(identifier):
             raise ValueError(f"Invalid {identifier_type} identifier: {value!r}")
         if allowlist and identifier not in allowlist:
-            raise ValueError(f"{identifier_type} '{identifier}' is not allowed by policy")
+            raise ValueError(
+                f"{identifier_type} '{identifier}' is not allowed by policy"
+            )
         return identifier
 
     def connect(self):
@@ -58,8 +63,13 @@ class GraphStore:
             self.uri, schemes=frozenset({"bolt", "bolt+s", "bolt+ssc"})
         )
         try:
-            if self._is_production_env() and str(self.password).strip().lower() in _DISALLOWED_DEFAULT_PASSWORDS:
-                logger.error("Refusing Neo4j connection with default password in production")
+            if (
+                self._is_production_env()
+                and str(self.password).strip().lower() in _DISALLOWED_DEFAULT_PASSWORDS
+            ):
+                logger.error(
+                    "Refusing Neo4j connection with default password in production"
+                )
                 self.driver = None
                 return
 
@@ -88,7 +98,10 @@ class GraphStore:
                     session.run(stmt)
             logger.info("Neo4j schema constraints and indexes ensured")
         except Exception as exc:
-            logger.warning("Neo4j schema setup skipped (may require Enterprise or older syntax): %s", exc)
+            logger.warning(
+                "Neo4j schema setup skipped (may require Enterprise or older syntax): %s",
+                exc,
+            )
 
     def close(self):
         """Close the Neo4j driver."""
@@ -96,7 +109,9 @@ class GraphStore:
             self.driver.close()
             logger.info("Neo4j connection closed.")
 
-    def run_query(self, query: str, parameters: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
+    def run_query(
+        self, query: str, parameters: Optional[Dict[str, Any]] = None
+    ) -> List[Dict[str, Any]]:
         """Run a Cypher query and return results as a list of dictionaries."""
         if not self.driver:
             self.connect()
@@ -161,7 +176,12 @@ class GraphStore:
 
     @staticmethod
     def _redis_enabled() -> bool:
-        return os.environ.get("USE_REDIS", "false").lower() in {"1", "true", "yes", "on"}
+        return os.environ.get("USE_REDIS", "false").lower() in {
+            "1",
+            "true",
+            "yes",
+            "on",
+        }
 
     @staticmethod
     def _redis_client():
@@ -200,10 +220,13 @@ class GraphStore:
         if client is None:
             return
         try:
-            client.hset(key, mapping={
-                "value": json.dumps(value, sort_keys=True, default=str),
-                "expires_at": str(time.time() + ttl),
-            })
+            client.hset(
+                key,
+                mapping={
+                    "value": json.dumps(value, sort_keys=True, default=str),
+                    "expires_at": str(time.time() + ttl),
+                },
+            )
             client.expire(key, ttl)
         except Exception as exc:
             logger.debug("GraphStore Redis cache set failed for %s: %s", key, exc)
@@ -239,7 +262,9 @@ class GraphStore:
         }
         if not cached:
             return self.run_query(query, params)
-        return self.cached_run_query(query, params, cache_key_prefix="subgraph", timeout=300)
+        return self.cached_run_query(
+            query, params, cache_key_prefix="subgraph", timeout=300
+        )
 
     def get_subgraph(
         self,
@@ -260,7 +285,9 @@ class GraphStore:
         params = {"uid": uid, "depth": max(0, int(depth)), "limit": int(limit)}
         if not cached:
             return self.run_query(query, params)
-        return self.cached_run_query(query, params, cache_key_prefix="subgraph", timeout=300)
+        return self.cached_run_query(
+            query, params, cache_key_prefix="subgraph", timeout=300
+        )
 
     def get_knowledge_relationships(
         self,
@@ -291,10 +318,14 @@ class GraphStore:
             records = self.run_query(query, params)
         return [
             {
-                "relationship_type": str(record.get("relationship_type") or "RELATED_TO"),
+                "relationship_type": str(
+                    record.get("relationship_type") or "RELATED_TO"
+                ),
                 "neighbor_uid": str(record.get("neighbor_uid") or ""),
                 "neighbor_title": str(record.get("neighbor_title") or ""),
-                "neighbor_labels": [str(value) for value in (record.get("neighbor_labels") or [])],
+                "neighbor_labels": [
+                    str(value) for value in (record.get("neighbor_labels") or [])
+                ],
             }
             for record in records
             if isinstance(record, dict) and record.get("neighbor_uid")
@@ -337,15 +368,22 @@ class GraphStore:
             "SET r += $props "
             "RETURN r"
         )
-        return bool(self.run_query(query, {
-            "source_uid": source_uid,
-            "target_uid": target_uid,
-            "props": props or {},
-        }))
+        return bool(
+            self.run_query(
+                query,
+                {
+                    "source_uid": source_uid,
+                    "target_uid": target_uid,
+                    "props": props or {},
+                },
+            )
+        )
 
     @staticmethod
     def _cache_key(prefix: str, query: str, parameters: Dict[str, Any]) -> str:
-        payload = json.dumps({"query": query, "parameters": parameters}, sort_keys=True, default=str)
+        payload = json.dumps(
+            {"query": query, "parameters": parameters}, sort_keys=True, default=str
+        )
         digest = hashlib.sha256(payload.encode()).hexdigest()
         return f"{prefix}:{digest}"
 
@@ -365,7 +403,13 @@ class GraphStore:
         results = self.run_query(query, {"props": properties or {}})
         return len(results) > 0
 
-    def create_relationship(self, from_id: str, to_id: str, rel_type: str, props: Optional[Dict[str, Any]] = None) -> bool:
+    def create_relationship(
+        self,
+        from_id: str,
+        to_id: str,
+        rel_type: str,
+        props: Optional[Dict[str, Any]] = None,
+    ) -> bool:
         """Create a directed relationship between two nodes identified by their 'id' property."""
         try:
             safe_rel_type = self._validate_identifier(
@@ -383,14 +427,14 @@ class GraphStore:
             f"CREATE (a)-[r:{safe_rel_type} $props]->(b) "
             f"RETURN r"
         )
-        results = self.run_query(query, {
-            "from_id": from_id,
-            "to_id": to_id,
-            "props": props or {}
-        })
+        results = self.run_query(
+            query, {"from_id": from_id, "to_id": to_id, "props": props or {}}
+        )
         return len(results) > 0
 
+
 graph_store: Optional[GraphStore] = None
+
 
 def get_graph_store() -> GraphStore:
     """Return a graph client owned by the active application instance."""

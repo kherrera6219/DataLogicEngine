@@ -43,7 +43,9 @@ class IngestionCorpusReconciler:
                 job_id=job.id, file_id=source_file.id
             ):
                 source_ids.add(chunk.node_uid)
-                if self._has_active_chunk_reference(chunk, excluding_file_id=source_file.id):
+                if self._has_active_chunk_reference(
+                    chunk, excluding_file_id=source_file.id
+                ):
                     chunk.materialization_state = "shared_reference_retained"
                     continue
                 for destination in self.REQUIRED_CHUNK_DESTINATIONS:
@@ -75,7 +77,10 @@ class IngestionCorpusReconciler:
                 )
                 queued += event.status != "succeeded"
                 source_file.object_status = "deletion_pending"
-            if source_file.normalized_object_bucket and source_file.normalized_object_key:
+            if (
+                source_file.normalized_object_bucket
+                and source_file.normalized_object_key
+            ):
                 event = outbox.enqueue(
                     entity_type="ingestion_file_normalized",
                     entity_id=str(source_file.id),
@@ -166,10 +171,10 @@ class IngestionCorpusReconciler:
                 )
                 if source_file.status == "deleted":
                     continue
-                deletion_ready = (
-                    source_file.object_status in {None, "deleted"}
-                    and source_file.normalized_object_status in {None, "deleted"}
-                )
+                deletion_ready = source_file.object_status in {
+                    None,
+                    "deleted",
+                } and source_file.normalized_object_status in {None, "deleted"}
                 if not deletion_ready:
                     divergences.append(
                         self._divergence(
@@ -183,7 +188,9 @@ class IngestionCorpusReconciler:
                     if source_file.normalized_object_status not in {None, "deleted"}:
                         if repair:
                             repaired += self._requeue_failed(
-                                "ingestion_file_normalized", str(source_file.id), "minio"
+                                "ingestion_file_normalized",
+                                str(source_file.id),
+                                "minio",
                             )
                 for chunk in chunks_by_file.get(source_file.id, []):
                     if chunk.materialization_state == "shared_reference_retained":
@@ -217,7 +224,9 @@ class IngestionCorpusReconciler:
                                 )
                     if chunk_deleted:
                         chunk.materialization_state = "deleted"
-                        node = KnowledgeGraphNode.query.filter_by(uid=chunk.node_uid).one_or_none()
+                        node = KnowledgeGraphNode.query.filter_by(
+                            uid=chunk.node_uid
+                        ).one_or_none()
                         if node is not None:
                             db.session.delete(node)
                     else:
@@ -227,24 +236,35 @@ class IngestionCorpusReconciler:
                 continue
             if not source_file.object_bucket or not source_file.object_key:
                 divergences.append(
-                    self._divergence("minio", str(source_file.id), "object_reference_missing")
+                    self._divergence(
+                        "minio", str(source_file.id), "object_reference_missing"
+                    )
                 )
             elif source_file.object_status != "ready":
                 reason = f"object_{source_file.object_status or 'state_missing'}"
-                divergences.append(self._divergence("minio", str(source_file.id), reason))
+                divergences.append(
+                    self._divergence("minio", str(source_file.id), reason)
+                )
                 if repair:
                     repaired += self._requeue_failed(
                         "ingestion_file_source", str(source_file.id), "minio"
                     )
-            if not source_file.normalized_object_bucket or not source_file.normalized_object_key:
+            if (
+                not source_file.normalized_object_bucket
+                or not source_file.normalized_object_key
+            ):
                 divergences.append(
-                    self._divergence("minio", str(source_file.id), "normalized_object_reference_missing")
+                    self._divergence(
+                        "minio",
+                        str(source_file.id),
+                        "normalized_object_reference_missing",
+                    )
                 )
             elif source_file.normalized_object_status != "ready":
-                reason = (
-                    f"normalized_object_{source_file.normalized_object_status or 'state_missing'}"
+                reason = f"normalized_object_{source_file.normalized_object_status or 'state_missing'}"
+                divergences.append(
+                    self._divergence("minio", str(source_file.id), reason)
                 )
-                divergences.append(self._divergence("minio", str(source_file.id), reason))
                 if repair:
                     repaired += self._requeue_failed(
                         "ingestion_file_normalized", str(source_file.id), "minio"
@@ -275,7 +295,10 @@ class IngestionCorpusReconciler:
                         )
                     )
                     continue
-                if state.state != "succeeded" or state.observed_revision != chunk.source_revision:
+                if (
+                    state.state != "succeeded"
+                    or state.observed_revision != chunk.source_revision
+                ):
                     chunk_consistent = False
                     divergences.append(
                         self._divergence(
@@ -373,7 +396,9 @@ class IngestionCorpusReconciler:
             .filter(
                 IngestionChunk.node_uid == chunk.node_uid,
                 IngestionChunk.file_id != excluding_file_id,
-                IngestionFile.status.in_(("ready", "materialization_pending", "duplicate")),
+                IngestionFile.status.in_(
+                    ("ready", "materialization_pending", "duplicate")
+                ),
             )
             .first()
             is not None

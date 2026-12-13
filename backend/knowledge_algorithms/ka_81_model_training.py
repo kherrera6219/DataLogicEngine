@@ -73,9 +73,7 @@ class KA081TrainingInput(BaseModel):
                 allow_nan=False,
             )
         except (TypeError, ValueError) as exc:
-            raise ValueError(
-                "hyperparameters must contain finite JSON values"
-            ) from exc
+            raise ValueError("hyperparameters must contain finite JSON values") from exc
         if len(encoded.encode("utf-8")) > 32_768:
             raise ValueError("hyperparameters exceed the 32 KiB limit")
         return value
@@ -129,13 +127,16 @@ class KA081ModelTraining(KnowledgeAlgorithm):
             "tuning_plan_sha256": tuning_plan_sha256,
             "tuning_measurement_status": tuning_result.get("status"),
         }
-        proposal_id = "training-proposal-" + hashlib.sha256(
-            json.dumps(
-                request,
-                sort_keys=True,
-                separators=(",", ":"),
-            ).encode("utf-8")
-        ).hexdigest()
+        proposal_id = (
+            "training-proposal-"
+            + hashlib.sha256(
+                json.dumps(
+                    request,
+                    sort_keys=True,
+                    separators=(",", ":"),
+                ).encode("utf-8")
+            ).hexdigest()
+        )
         self.log_execution_step(
             "Proposing Model Training Admission",
             {

@@ -38,5 +38,7 @@ def apply_desktop_sqlite_upgrades(engine) -> list[str]:
     with engine.begin() as connection:
         for name in missing:
             ddl_type = TRACE_RUN_ADDITIVE_COLUMNS[name]
-            connection.execute(text(f'ALTER TABLE trace_runs ADD COLUMN "{name}" {ddl_type}'))
+            connection.execute(
+                text(f'ALTER TABLE trace_runs ADD COLUMN "{name}" {ddl_type}')
+            )
     return missing

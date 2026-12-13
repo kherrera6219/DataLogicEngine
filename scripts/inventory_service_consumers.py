@@ -11,7 +11,9 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_OUTPUT = ROOT / "reports/production-readiness/2026/phase-00/runtime/service-consumers.json"
+DEFAULT_OUTPUT = (
+    ROOT / "reports/production-readiness/2026/phase-00/runtime/service-consumers.json"
+)
 TOKENS = {
     "postgresql": ("postgresql", "postgres", "psycopg"),
     "redis": ("redis",),
@@ -19,18 +21,55 @@ TOKENS = {
     "chromadb": ("chromadb", "chroma"),
     "minio": ("minio", "object_store", "object storage", "s3"),
 }
-FALLBACKS = ("sqlite", "in-memory", "in_memory", "memory fallback", "filesystem", "local file", "mock")
+FALLBACKS = (
+    "sqlite",
+    "in-memory",
+    "in_memory",
+    "memory fallback",
+    "filesystem",
+    "local file",
+    "mock",
+)
 SUFFIXES = {".py", ".ts", ".tsx", ".js", ".yml", ".yaml", ".toml"}
 SKIP = {
-    ".git", ".venv", "node_modules", ".next", "dist", "dist-electron",
-    "dist-smoke", "build", "docs", "reports", "tests", "test-results",
-    "out", "storybook-static", "htmlcov", "logs", "__pycache__",
+    ".git",
+    ".venv",
+    "node_modules",
+    ".next",
+    "dist",
+    "dist-electron",
+    "dist-smoke",
+    "build",
+    "docs",
+    "reports",
+    "tests",
+    "test-results",
+    "out",
+    "storybook-static",
+    "htmlcov",
+    "logs",
+    "__pycache__",
 }
-SOURCE_ROOTS = [ROOT / "backend", ROOT / "core", ROOT / "frontend", ROOT / "sdk", ROOT / "config", ROOT / "deploy"]
-ROOT_FILES = [ROOT / "app.py", ROOT / "main.py", ROOT / "wsgi.py", ROOT / "docker-compose.yml", ROOT / "pyproject.toml"]
+SOURCE_ROOTS = [
+    ROOT / "backend",
+    ROOT / "core",
+    ROOT / "frontend",
+    ROOT / "sdk",
+    ROOT / "config",
+    ROOT / "deploy",
+]
+ROOT_FILES = [
+    ROOT / "app.py",
+    ROOT / "main.py",
+    ROOT / "wsgi.py",
+    ROOT / "docker-compose.yml",
+    ROOT / "pyproject.toml",
+]
 
 
-def aggregate_by_file(items: list[dict[str, object]], classification: str, target_phase: int) -> list[dict[str, object]]:
+def aggregate_by_file(
+    items: list[dict[str, object]], classification: str, target_phase: int
+) -> list[dict[str, object]]:
     grouped: dict[str, dict[str, object]] = {}
     for item in items:
         file_name = str(item["file"])
@@ -76,16 +115,32 @@ def main(argv: list[str] | None = None) -> int:
             lowered = line.lower()
             for service, tokens in TOKENS.items():
                 if any(token in lowered for token in tokens):
-                    consumers[service].append({"file": relative, "line": number, "text": line.strip()[:240]})
+                    consumers[service].append(
+                        {"file": relative, "line": number, "text": line.strip()[:240]}
+                    )
             if any(token in lowered for token in FALLBACKS):
-                fallbacks.append({"file": relative, "line": number, "text": line.strip()[:240], "disposition": "review-required"})
+                fallbacks.append(
+                    {
+                        "file": relative,
+                        "line": number,
+                        "text": line.strip()[:240],
+                        "disposition": "review-required",
+                    }
+                )
     payload = {
         "schema_version": "1.0.0",
         "generated_at": datetime.now(UTC).isoformat(),
         "review_status": "text inventory; caller and fallback classification required",
         "summary": {
-            **{f"{service}_matching_files": len(aggregate_by_file(items, "required-service-consumer", 3)) for service, items in consumers.items()},
-            "fallback_matching_files": len(aggregate_by_file(fallbacks, "fallback-reference", 3)),
+            **{
+                f"{service}_matching_files": len(
+                    aggregate_by_file(items, "required-service-consumer", 3)
+                )
+                for service, items in consumers.items()
+            },
+            "fallback_matching_files": len(
+                aggregate_by_file(fallbacks, "fallback-reference", 3)
+            ),
         },
         "service_consumers": {
             service: aggregate_by_file(items, "required-service-consumer", 3)

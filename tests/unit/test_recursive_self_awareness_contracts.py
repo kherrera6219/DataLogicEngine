@@ -20,12 +20,20 @@ def _recursive_context():
         "persona_results": {
             "one": {
                 "beliefs": [
-                    {"id": "must", "content": "The control must be enabled", "confidence": 0.9}
+                    {
+                        "id": "must",
+                        "content": "The control must be enabled",
+                        "confidence": 0.9,
+                    }
                 ]
             },
             "two": {
                 "beliefs": [
-                    {"id": "not", "content": "The control should not be enabled", "confidence": 0.4}
+                    {
+                        "id": "not",
+                        "content": "The control should not be enabled",
+                        "confidence": 0.4,
+                    }
                 ]
             },
         },
@@ -35,7 +43,11 @@ def _recursive_context():
 def test_recursive_core_end_to_end_and_threshold_short_circuit():
     random.seed(5)
     core = RecursiveAGICore(
-        {"confidence_threshold": 0.99, "max_recursive_passes": 2, "inject_new_personas": True}
+        {
+            "confidence_threshold": 0.99,
+            "max_recursive_passes": 2,
+            "inject_new_personas": True,
+        }
     )
     result = core.process(_recursive_context())
 
@@ -59,7 +71,12 @@ def test_recursive_planning_roles_and_injection_exhaustion():
     random.seed(9)
     core = RecursiveAGICore()
     planned = core._apply_recursive_planning(
-        {"goals": [{"content": "unnamed"}, {"id": "deep", "content": "deep", "depth": 2}]},
+        {
+            "goals": [
+                {"content": "unnamed"},
+                {"id": "deep", "content": "deep", "depth": 2},
+            ]
+        },
         2,
     )
     assert planned["temporal_scope"] == 2.0
@@ -83,11 +100,7 @@ def test_recursive_planning_roles_and_injection_exhaustion():
         assert len(beliefs) == 3
         assert all("id" in belief for belief in beliefs)
 
-    core.injected_roles = [
-        {"role": role}
-        for role in roles
-        if role != "custom_expert"
-    ]
+    core.injected_roles = [{"role": role} for role in roles if role != "custom_expert"]
     original = {"persona_results": {"base": {}}}
     assert core._inject_new_roles(original, 2) is original
 
@@ -100,14 +113,36 @@ def test_recursive_planning_roles_and_injection_exhaustion():
 def test_recursive_contradiction_resolution_confidence_and_math_edges():
     core = RecursiveAGICore()
     beliefs = [
-        {"id": "required", "content": "This is required", "confidence": 0.9, "persona": "a"},
-        {"id": "optional", "content": "This is optional", "confidence": 0.2, "persona": "b"},
-        {"id": "always", "content": "This is always beneficial", "confidence": 0.1, "persona": "c"},
-        {"id": "never", "content": "This is never harmful", "confidence": 0.8, "persona": "d"},
+        {
+            "id": "required",
+            "content": "This is required",
+            "confidence": 0.9,
+            "persona": "a",
+        },
+        {
+            "id": "optional",
+            "content": "This is optional",
+            "confidence": 0.2,
+            "persona": "b",
+        },
+        {
+            "id": "always",
+            "content": "This is always beneficial",
+            "confidence": 0.1,
+            "persona": "c",
+        },
+        {
+            "id": "never",
+            "content": "This is never harmful",
+            "confidence": 0.8,
+            "persona": "d",
+        },
     ]
     contradictions = core._identify_contradictions(beliefs)
     assert len(contradictions) >= 2
-    aligned = core._resolve_contradictions([item.copy() for item in beliefs], contradictions)
+    aligned = core._resolve_contradictions(
+        [item.copy() for item in beliefs], contradictions
+    )
     assert sum("reconciled_with" in item for item in aligned) >= 2
     assert core._calculate_memory_alignment_score(beliefs, aligned) < 1
     assert core._calculate_memory_alignment_score([], []) == 1
@@ -132,8 +167,12 @@ def test_recursive_contradiction_resolution_confidence_and_math_edges():
     core.confidence_history[-1]["updated"] = 0.9
     assert core._is_converged(2) is False
 
-    high = core._update_confidence({"confidence_score": 0.99, "memory_alignment_score": 1}, 5)
-    low = core._update_confidence({"confidence_score": 0.01, "memory_alignment_score": 0}, 1)
+    high = core._update_confidence(
+        {"confidence_score": 0.99, "memory_alignment_score": 1}, 5
+    )
+    low = core._update_confidence(
+        {"confidence_score": 0.01, "memory_alignment_score": 0}, 1
+    )
     assert high["confidence_score"] == 1
     assert low["confidence_score"] == 0
 
@@ -154,7 +193,12 @@ def _awareness_context():
             "one": {
                 "beliefs": [
                     {"id": "plain", "content": "Plain belief", "confidence": 0.9},
-                    {"id": "reinforced", "content": "Stable belief", "confidence": 0.9, "reinforced": True},
+                    {
+                        "id": "reinforced",
+                        "content": "Stable belief",
+                        "confidence": 0.9,
+                        "reinforced": True,
+                    },
                 ]
             }
         },

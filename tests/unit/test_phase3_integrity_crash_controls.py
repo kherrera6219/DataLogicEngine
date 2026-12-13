@@ -73,6 +73,7 @@ def crash_client(monkeypatch, tmp_path):
     app.config["PROPAGATE_EXCEPTIONS"] = False
 
     if "__phase3_crash_probe" not in app.view_functions:
+
         @app.route("/__phase3/crash-probe")
         def __phase3_crash_probe():  # pragma: no cover - exercised via test client
             raise RuntimeError("phase3 crash probe")

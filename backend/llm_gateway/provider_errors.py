@@ -92,15 +92,30 @@ def classify_provider_failure(error: Any) -> ClassifiedProviderFailure:
         return result(ProviderFailureClass.CANCELLED)
     if "timeout" in combined or "timed out" in combined or status == 504:
         return result(ProviderFailureClass.TIMEOUT, retryable=True, replayable=True)
-    if status == 401 or any(marker in combined for marker in ("invalid api key", "incorrect api key", "authentication")):
+    if status == 401 or any(
+        marker in combined
+        for marker in ("invalid api key", "incorrect api key", "authentication")
+    ):
         return result(ProviderFailureClass.INVALID_KEY)
-    if any(marker in combined for marker in ("billing suspended", "billing inactive", "billing disabled")):
+    if any(
+        marker in combined
+        for marker in ("billing suspended", "billing inactive", "billing disabled")
+    ):
         return result(ProviderFailureClass.BILLING_SUSPENDED)
-    if any(marker in combined for marker in ("insufficient_quota", "quota exceeded", "quota exhausted")):
+    if any(
+        marker in combined
+        for marker in ("insufficient_quota", "quota exceeded", "quota exhausted")
+    ):
         return result(ProviderFailureClass.QUOTA_EXHAUSTED)
-    if status == 429 or any(marker in combined for marker in ("rate limit", "rate_limit", "resource exhausted")):
+    if status == 429 or any(
+        marker in combined
+        for marker in ("rate limit", "rate_limit", "resource exhausted")
+    ):
         return result(ProviderFailureClass.RATE_LIMITED)
-    if status == 403 or any(marker in combined for marker in ("not entitled", "model access", "permission denied")):
+    if status == 403 or any(
+        marker in combined
+        for marker in ("not entitled", "model access", "permission denied")
+    ):
         return result(ProviderFailureClass.UNAUTHORIZED_MODEL)
     if status == 404 or any(
         marker in combined
@@ -113,12 +128,23 @@ def classify_provider_failure(error: Any) -> ClassifiedProviderFailure:
         )
     ):
         return result(ProviderFailureClass.INVALID_MODEL)
-    if any(marker in combined for marker in ("policy block", "blocked by security policy", "content filter")):
+    if any(
+        marker in combined
+        for marker in ("policy block", "blocked by security policy", "content filter")
+    ):
         return result(ProviderFailureClass.POLICY_BLOCK)
-    if any(marker in combined for marker in ("malformed response", "empty response", "missing output")):
+    if any(
+        marker in combined
+        for marker in ("malformed response", "empty response", "missing output")
+    ):
         return result(ProviderFailureClass.MALFORMED_RESPONSE)
-    if status in {500, 502, 503} or any(marker in combined for marker in ("service unavailable", "provider outage", "overloaded")):
-        return result(ProviderFailureClass.PROVIDER_OUTAGE, retryable=True, replayable=True)
+    if status in {500, 502, 503} or any(
+        marker in combined
+        for marker in ("service unavailable", "provider outage", "overloaded")
+    ):
+        return result(
+            ProviderFailureClass.PROVIDER_OUTAGE, retryable=True, replayable=True
+        )
     if any(
         marker in combined
         for marker in (

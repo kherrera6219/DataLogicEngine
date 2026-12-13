@@ -39,7 +39,9 @@ def upgrade():
                 batch_op.add_column(sa.Column(col_name, col_type, nullable=True))
 
     inspector = inspect(bind)
-    existing_indexes = {idx["name"] for idx in inspector.get_indexes("truth_audit_events")}
+    existing_indexes = {
+        idx["name"] for idx in inspector.get_indexes("truth_audit_events")
+    }
     if "ix_truth_audit_events_object_store_key" not in existing_indexes:
         op.create_index(
             "ix_truth_audit_events_object_store_key",
@@ -57,12 +59,18 @@ def upgrade():
 def downgrade():
     bind = op.get_bind()
     inspector = inspect(bind)
-    existing_indexes = {idx["name"] for idx in inspector.get_indexes("truth_audit_events")}
+    existing_indexes = {
+        idx["name"] for idx in inspector.get_indexes("truth_audit_events")
+    }
 
     if "ix_truth_audit_events_merkle_root" in existing_indexes:
-        op.drop_index("ix_truth_audit_events_merkle_root", table_name="truth_audit_events")
+        op.drop_index(
+            "ix_truth_audit_events_merkle_root", table_name="truth_audit_events"
+        )
     if "ix_truth_audit_events_object_store_key" in existing_indexes:
-        op.drop_index("ix_truth_audit_events_object_store_key", table_name="truth_audit_events")
+        op.drop_index(
+            "ix_truth_audit_events_object_store_key", table_name="truth_audit_events"
+        )
 
     inspector = inspect(bind)
     with op.batch_alter_table("truth_audit_events") as batch_op:

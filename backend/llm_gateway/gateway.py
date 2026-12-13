@@ -43,6 +43,7 @@ logger = logging.getLogger(__name__)
 @dataclass
 class GatewayRequest:
     """Incoming gateway request."""
+
     messages: list[dict[str, Any]]
     provider: Optional[str] = None
     model: Optional[str] = None
@@ -60,6 +61,7 @@ class GatewayRequest:
 @dataclass
 class GatewayResponse:
     """Gateway response with UKG enhancements."""
+
     content: str
     run_id: str
     provider_used: str
@@ -105,7 +107,10 @@ class ChatMessagePersistenceResult:
 
 class CircuitBreaker:
     """Simple Circuit Breaker for LLM Providers."""
-    def __init__(self, name: str, failure_threshold: int = 5, recovery_timeout: int = 60):
+
+    def __init__(
+        self, name: str, failure_threshold: int = 5, recovery_timeout: int = 60
+    ):
         self.name = name
         self.failure_threshold = failure_threshold
         self.recovery_timeout = recovery_timeout
@@ -117,7 +122,11 @@ class CircuitBreaker:
         if self.state == "CLOSED":
             return True
         if self.state == "OPEN":
-            if self.last_failure_time and (datetime.now(UTC) - self.last_failure_time).total_seconds() > self.recovery_timeout:
+            if (
+                self.last_failure_time
+                and (datetime.now(UTC) - self.last_failure_time).total_seconds()
+                > self.recovery_timeout
+            ):
                 self.state = "HALF_OPEN"
                 return True
             return False
@@ -175,7 +184,9 @@ class NetworkState:
     def _configured_providers() -> list[str]:
         providers: list[str] = []
         for provider in PROVIDERS:
-            if any(os.environ.get(env_name) for env_name in provider.api_key_environment):
+            if any(
+                os.environ.get(env_name) for env_name in provider.api_key_environment
+            ):
                 providers.append(provider.id)
 
         # Also count providers configured in the database (keys saved through the
@@ -193,12 +204,15 @@ class NetworkState:
         Best-effort and context-safe: may be called outside a Flask request, so it
         pushes an app context when one is available and never raises.
         """
+
         def _query() -> list[str]:
             rows = LLMProvider.query.filter_by(is_active=True).all()
             types: list[str] = []
             for row in rows:
                 if getattr(row, "api_key_encrypted", None):
-                    provider_type = str(getattr(row, "provider_type", "") or "").strip().lower()
+                    provider_type = (
+                        str(getattr(row, "provider_type", "") or "").strip().lower()
+                    )
                     try:
                         provider_type = normalize_provider_type(provider_type)
                     except ValueError:
@@ -209,6 +223,7 @@ class NetworkState:
 
         try:
             from backend.utils.flask_app import current_flask_app
+
             try:
                 app = current_flask_app()
             except RuntimeError:
@@ -221,11 +236,12 @@ class NetworkState:
             logger.debug("DB provider status lookup failed: %s", exc)
             return []
 
+
 class LLMGateway:
     """
     Main gateway class that routes requests through UKG SDK.
     """
-    
+
     # Class-level circuit breaker state
     _circuit_breakers: dict[str, CircuitBreaker] = {}
     _last_quad_analysis_status: dict[str, Any] = {
@@ -234,12 +250,12 @@ class LLMGateway:
         "mode": "idle",
         "status": "idle",
     }
-    
+
     def __init__(self, db_session=None):
         self.db = db_session
         self._overlays: dict[str, Any] = {}
         self._governance = AIGovernanceEngine(db_session)
-    
+
     def _get_circuit_breaker(self, provider_id: str) -> CircuitBreaker:
         if provider_id not in self._circuit_breakers:
             self._circuit_breakers[provider_id] = CircuitBreaker(provider_id)
@@ -267,9 +283,13 @@ class LLMGateway:
                 normalized.add(text)
         return normalized
 
-    def _provider_matches_policy(self, provider: Any, allowed_provider_types: set[str]) -> bool:
+    def _provider_matches_policy(
+        self, provider: Any, allowed_provider_types: set[str]
+    ) -> bool:
         """Return True when provider matches the allowed provider policy."""
-        provider_type = str(getattr(provider, "provider_type", "") or "").strip().lower()
+        provider_type = (
+            str(getattr(provider, "provider_type", "") or "").strip().lower()
+        )
         provider_name = str(getattr(provider, "name", "") or "").strip().lower()
         provider_family = provider_name.split("-", 1)[0] if provider_name else ""
 
@@ -282,7 +302,12 @@ class LLMGateway:
     @staticmethod
     def _desktop_local_first_enabled() -> bool:
         """Return True when the gateway should prefer local desktop fallback behavior."""
-        return os.environ.get("IS_DESKTOP_APP", "false").lower() in {"1", "true", "yes", "on"}
+        return os.environ.get("IS_DESKTOP_APP", "false").lower() in {
+            "1",
+            "true",
+            "yes",
+            "on",
+        }
 
     @staticmethod
     def _has_active_cloud_providers() -> bool:
@@ -305,6 +330,7 @@ class LLMGateway:
 
         try:
             from backend.utils.flask_app import current_flask_app
+
             try:
                 app = current_flask_app()
             except RuntimeError:
@@ -318,17 +344,25 @@ class LLMGateway:
             return False
 
     @staticmethod
-    def _resolve_model(request: GatewayRequest, provider_record: Optional[LLMProvider]) -> str:
+    def _resolve_model(
+        request: GatewayRequest, provider_record: Optional[LLMProvider]
+    ) -> str:
         provider_type = normalize_provider_type(
             str(getattr(provider_record, "provider_type", "") or request.provider or "")
         )
         selected_model = request.model
-        if not selected_model and provider_record and getattr(provider_record, "model_id", None):
+        if (
+            not selected_model
+            and provider_record
+            and getattr(provider_record, "model_id", None)
+        ):
             selected_model = str(provider_record.model_id)
         return validate_provider_model(provider_type, selected_model)
 
     @staticmethod
-    def _positive_int(value: Any, default: int, minimum: int = 1, maximum: int = 60) -> int:
+    def _positive_int(
+        value: Any, default: int, minimum: int = 1, maximum: int = 60
+    ) -> int:
         """Parse bounded positive integer with sane defaults."""
         if isinstance(value, bool):
             return default
@@ -346,10 +380,14 @@ class LLMGateway:
     def _preferred_env_provider() -> str | None:
         """Return a supported provider preference for env-only fallback routing."""
         preferred = (
-            os.environ.get("LLM_DEFAULT_PROVIDER")
-            or os.environ.get("AI_PROVIDER")
-            or ""
-        ).strip().lower()
+            (
+                os.environ.get("LLM_DEFAULT_PROVIDER")
+                or os.environ.get("AI_PROVIDER")
+                or ""
+            )
+            .strip()
+            .lower()
+        )
         if preferred == "gemini":
             preferred = "google"
         return preferred if preferred in {"openai", "google"} else None
@@ -357,7 +395,9 @@ class LLMGateway:
     @staticmethod
     def _env_provider_sort_key(provider_record: Any) -> tuple[int, int]:
         preferred = LLMGateway._preferred_env_provider()
-        provider_type = str(getattr(provider_record, "provider_type", "") or "").strip().lower()
+        provider_type = (
+            str(getattr(provider_record, "provider_type", "") or "").strip().lower()
+        )
         if provider_type == "gemini":
             provider_type = "google"
         priority = getattr(provider_record, "priority", 10)
@@ -372,12 +412,26 @@ class LLMGateway:
         return Path.cwd()
 
     def _provider_timeout_seconds(self, provider_record: Any) -> int:
-        env_default = self._positive_int(os.environ.get("LLM_PROVIDER_TIMEOUT_SECONDS"), 30, minimum=1, maximum=300)
-        return self._positive_int(getattr(provider_record, "timeout_seconds", None), env_default, minimum=1, maximum=300)
+        env_default = self._positive_int(
+            os.environ.get("LLM_PROVIDER_TIMEOUT_SECONDS"), 30, minimum=1, maximum=300
+        )
+        return self._positive_int(
+            getattr(provider_record, "timeout_seconds", None),
+            env_default,
+            minimum=1,
+            maximum=300,
+        )
 
     def _provider_max_retries(self, provider_record: Any) -> int:
-        env_default = self._positive_int(os.environ.get("LLM_PROVIDER_MAX_RETRIES"), 3, minimum=1, maximum=10)
-        return self._positive_int(getattr(provider_record, "max_retries", None), env_default, minimum=1, maximum=10)
+        env_default = self._positive_int(
+            os.environ.get("LLM_PROVIDER_MAX_RETRIES"), 3, minimum=1, maximum=10
+        )
+        return self._positive_int(
+            getattr(provider_record, "max_retries", None),
+            env_default,
+            minimum=1,
+            maximum=10,
+        )
 
     @staticmethod
     def _is_rate_limit_error(error: Optional[str]) -> bool:
@@ -392,7 +446,14 @@ class LLMGateway:
         lowered = str(error).lower()
         return any(
             m in lowered
-            for m in ("429", "rate limit", "rate_limit", "quota exceeded", "insufficient_quota", "billing")
+            for m in (
+                "429",
+                "rate limit",
+                "rate_limit",
+                "quota exceeded",
+                "insufficient_quota",
+                "billing",
+            )
         )
 
     @staticmethod
@@ -453,7 +514,7 @@ class LLMGateway:
     async def _retry_backoff_sleep(attempt: int) -> None:
         import random
 
-        sleep_time = (2 ** attempt) + random.uniform(0, 1)
+        sleep_time = (2**attempt) + random.uniform(0, 1)
         await asyncio.sleep(sleep_time)
 
     @staticmethod
@@ -479,17 +540,25 @@ class LLMGateway:
                 "blocked by security policy",
             ),
         )
-    
+
     async def execute(self, request):
         """Execute the canonical versioned governed contract."""
 
         from backend.governed_execution.contracts import GovernedRequest
-        from backend.governed_execution.orchestrator import GovernedExecutionOrchestrator
+        from backend.governed_execution.orchestrator import (
+            GovernedExecutionOrchestrator,
+        )
 
-        governed_request = request if isinstance(request, GovernedRequest) else GovernedRequest.from_gateway(request)
+        governed_request = (
+            request
+            if isinstance(request, GovernedRequest)
+            else GovernedRequest.from_gateway(request)
+        )
         return await GovernedExecutionOrchestrator(self).execute(governed_request)
 
-    async def process(self, request: "GatewayRequest | GovernedRequest") -> GatewayResponse:
+    async def process(
+        self, request: "GatewayRequest | GovernedRequest"
+    ) -> GatewayResponse:
         """Compatibility adapter into the canonical governed contract."""
 
         governed = await self.execute(request)
@@ -508,9 +577,7 @@ class LLMGateway:
             provider_used=governed.provider_used or "none",
             model_used=governed.model_used or request.model or "unknown",
             usage=usage,
-            completion=governed.completion.to_dict()
-            if governed.completion
-            else None,
+            completion=governed.completion.to_dict() if governed.completion else None,
             mode=governed.mode.value,
             confidence_display=(
                 governed.metadata.get("confidence_display")
@@ -528,15 +595,20 @@ class LLMGateway:
             layers=[stage.name for stage in governed.stages],
             trace=[stage.to_dict() for stage in governed.stages],
             explainability={
-                "output_classification": (governed.metadata.get("validation") or {}).get("classification")
+                "output_classification": (
+                    governed.metadata.get("validation") or {}
+                ).get("classification")
             }
-            if isinstance(governed.metadata, dict) and governed.metadata.get("validation")
+            if isinstance(governed.metadata, dict)
+            and governed.metadata.get("validation")
             else None,
             confidence=governed.confidence,
             confidence_measurement=governed.confidence_measurement.to_dict()
             if governed.confidence_measurement
             else None,
-            convergence=governed.convergence.to_dict() if governed.convergence else None,
+            convergence=governed.convergence.to_dict()
+            if governed.convergence
+            else None,
             claims=[claim.to_dict() for claim in governed.claims],
             citations=[citation.to_dict() for citation in governed.citations],
             validators=[validator.to_dict() for validator in governed.validators],
@@ -549,10 +621,14 @@ class LLMGateway:
             failure=governed.failure.to_dict() if governed.failure else None,
         )
 
-    async def process_stream(self, request: GatewayRequest) -> AsyncIterator[dict[str, Any]]:
+    async def process_stream(
+        self, request: GatewayRequest
+    ) -> AsyncIterator[dict[str, Any]]:
         """Emit live governed stage events and validated answer deltas."""
         from backend.governed_execution.contracts import GovernedRequest
-        from backend.governed_execution.orchestrator import GovernedExecutionOrchestrator
+        from backend.governed_execution.orchestrator import (
+            GovernedExecutionOrchestrator,
+        )
 
         governed_request = (
             request
@@ -582,17 +658,21 @@ class LLMGateway:
                     events.get_nowait()
                 except asyncio.QueueEmpty:
                     pass
-                events.put_nowait({
-                    "type": "warning",
-                    "event": "stream.backpressure",
-                    "event_id": sequence,
-                    "delivery_mode": "live_governed_stage",
-                    "run_id": trace_id,
-                    "code": "STREAM_EVENT_DROPPED",
-                })
+                events.put_nowait(
+                    {
+                        "type": "warning",
+                        "event": "stream.backpressure",
+                        "event_id": sequence,
+                        "delivery_mode": "live_governed_stage",
+                        "run_id": trace_id,
+                        "code": "STREAM_EVENT_DROPPED",
+                    }
+                )
 
         execution = asyncio.create_task(
-            GovernedExecutionOrchestrator(self, event_sink=event_sink).execute(governed_request)
+            GovernedExecutionOrchestrator(self, event_sink=event_sink).execute(
+                governed_request
+            )
         )
         try:
             while not execution.done() or not events.empty():
@@ -677,7 +757,7 @@ class LLMGateway:
                 "event_id": sequence,
                 "delivery_mode": "validated_output",
                 "index": index // chunk_size,
-                "content": content[index:index + chunk_size],
+                "content": content[index : index + chunk_size],
                 "run_id": response.run_id,
                 "provider_used": response.provider_used,
                 "model_used": response.model_used,
@@ -709,11 +789,17 @@ class LLMGateway:
         try:
             api_key = provider_record.get_api_key()
         except Exception as exc:
-            logger.warning("Failed to decrypt API key for %s: %s", provider_record.name, exc)
+            logger.warning(
+                "Failed to decrypt API key for %s: %s", provider_record.name, exc
+            )
 
         if not api_key:
             api_key = next(
-                (os.environ.get(name) for name in definition.api_key_environment if os.environ.get(name)),
+                (
+                    os.environ.get(name)
+                    for name in definition.api_key_environment
+                    if os.environ.get(name)
+                ),
                 None,
             )
         if not api_key:
@@ -746,6 +832,7 @@ class LLMGateway:
         The provider manifest is authoritative. This method never synthesizes a
         cross-provider fallback chain and never maps an unknown value to OpenAI.
         """
+
         class EnvProvider:
             def __init__(self, provider_type: str, priority: int) -> None:
                 definition = provider_definition(provider_type)
@@ -784,7 +871,11 @@ class LLMGateway:
                 app = None
 
             def _query_db() -> list[Any]:
-                return LLMProvider.query.filter_by(is_active=True).order_by(LLMProvider.priority).all()
+                return (
+                    LLMProvider.query.filter_by(is_active=True)
+                    .order_by(LLMProvider.priority)
+                    .all()
+                )
 
             if app is not None:
                 with app.app_context():
@@ -819,7 +910,9 @@ class LLMGateway:
                 continue
         if normalized_allowed_types:
             candidates = [
-                provider for provider in candidates if provider.provider_type in normalized_allowed_types
+                provider
+                for provider in candidates
+                if provider.provider_type in normalized_allowed_types
             ]
 
         requested_type: str | None = None
@@ -841,7 +934,9 @@ class LLMGateway:
                 requested_type = named.provider_type
         if requested_type:
             candidates = [
-                provider for provider in candidates if provider.provider_type == requested_type
+                provider
+                for provider in candidates
+                if provider.provider_type == requested_type
             ]
 
         if allowed_models:
@@ -849,7 +944,12 @@ class LLMGateway:
             candidates = [
                 provider
                 for provider in candidates
-                if str(getattr(provider, "model_id", "") or default_model_for_provider(provider.provider_type)).strip().lower()
+                if str(
+                    getattr(provider, "model_id", "")
+                    or default_model_for_provider(provider.provider_type)
+                )
+                .strip()
+                .lower()
                 in normalized_models
             ]
 
@@ -869,10 +969,16 @@ class LLMGateway:
                 None,
             )
             selected = selected or next(
-                (provider for provider in candidates if bool(getattr(provider, "is_default", False))),
+                (
+                    provider
+                    for provider in candidates
+                    if bool(getattr(provider, "is_default", False))
+                ),
                 None,
             )
-            selected = selected or sorted(candidates, key=self._env_provider_sort_key)[0]
+            selected = (
+                selected or sorted(candidates, key=self._env_provider_sort_key)[0]
+            )
         return [selected]
 
     @staticmethod
@@ -972,7 +1078,7 @@ class LLMGateway:
         """Execute one orchestrator-authorized provider call."""
         if sdk_provider is None:
             return {"ok": False, "error": "No provider configured"}
-        
+
         try:
             response = await sdk_provider.complete(
                 messages=messages,
@@ -1028,7 +1134,7 @@ class LLMGateway:
             }
         except Exception as e:
             return {"ok": False, "error": str(e), "exception": e}
-    
+
     async def _record_usage(
         self,
         provider_id: Optional[uuid.UUID],
@@ -1063,7 +1169,10 @@ class LLMGateway:
             except ImportError:
                 import os
                 import sys
-                sys.path.append(os.path.dirname(os.path.dirname(os.path.dirname(__file__))))
+
+                sys.path.append(
+                    os.path.dirname(os.path.dirname(os.path.dirname(__file__)))
+                )
                 from extensions import db
 
             def _parse_uuid(value: Any) -> Optional[uuid.UUID]:
@@ -1093,7 +1202,9 @@ class LLMGateway:
                 "tokens_in": tokens_in,
                 "tokens_out": tokens_out,
                 "latency_ms": latency_ms,
-                "pricing_status": "available" if estimated_cost_usd is not None else "unknown",
+                "pricing_status": "available"
+                if estimated_cost_usd is not None
+                else "unknown",
                 "status": status,
                 "success": success,
                 "error_class": error_class,
@@ -1103,7 +1214,10 @@ class LLMGateway:
                 "ended_at": ended_at,
             }
 
-            if hasattr(LLMProviderUsage, "estimated_cost_usd") and estimated_cost_usd is not None:
+            if (
+                hasattr(LLMProviderUsage, "estimated_cost_usd")
+                and estimated_cost_usd is not None
+            ):
                 usage_payload["estimated_cost_usd"] = float(estimated_cost_usd)
 
             if hasattr(LLMProviderUsage, "error_code") and error_code:
@@ -1127,11 +1241,11 @@ class LLMGateway:
                     provider.last_used_at = datetime.now(UTC)
                     db.session.commit()
             return True
-                    
+
         except Exception as e:
             logger.error("Failed to record provider usage ledger event: %s", e)
             return False
-    
+
     async def close(self) -> None:
         """Clean up."""
         self._overlays.clear()
@@ -1195,7 +1309,9 @@ class LLMGateway:
             if not session.title and role == "user":
                 bounded_title = content.strip()[:50]
                 session.title = (
-                    f"{bounded_title}..." if len(content.strip()) > 50 else bounded_title
+                    f"{bounded_title}..."
+                    if len(content.strip()) > 50
+                    else bounded_title
                 )
 
             if role in {"user", "assistant"}:
@@ -1249,9 +1365,13 @@ class LLMGateway:
                         )
                         if not indexed:
                             rag_status = "failed"
-                            logger.warning("Chat message RAG synchronization was not acknowledged")
+                            logger.warning(
+                                "Chat message RAG synchronization was not acknowledged"
+                            )
                         else:
-                            from backend.storage.chat_index_recovery import complete_immediate_index
+                            from backend.storage.chat_index_recovery import (
+                                complete_immediate_index,
+                            )
 
                             complete_immediate_index(db.session, str(message_id))
             except Exception:
@@ -1268,8 +1388,10 @@ class LLMGateway:
             rag_status=rag_status,
         )
 
+
 # Singleton instance
 _gateway_instance = None
+
 
 def get_gateway() -> LLMGateway:
     """Return the gateway owned by the active application instance."""
@@ -1281,6 +1403,7 @@ def get_gateway() -> LLMGateway:
             if gateway is None:
                 try:
                     from extensions import db
+
                     gateway = LLMGateway(db_session=db.session)
                 except (ImportError, RuntimeError):
                     gateway = LLMGateway()
@@ -1293,6 +1416,7 @@ def get_gateway() -> LLMGateway:
     if _gateway_instance is None:
         try:
             from extensions import db
+
             _gateway_instance = LLMGateway(db_session=db.session)
         except (ImportError, RuntimeError):
             # Fallback for tests/environments without db

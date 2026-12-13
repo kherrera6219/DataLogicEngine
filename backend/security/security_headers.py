@@ -55,42 +55,47 @@ class SecurityHeadersMiddleware:
             Response with security headers added
         """
         # Get environment from config
-        environment = self.config.get('ENV', 'production')
-        is_development = environment == 'development'
+        environment = self.config.get("ENV", "production")
+        is_development = environment == "development"
 
         # X-Content-Type-Options
         # Prevents MIME type sniffing
-        response.headers['X-Content-Type-Options'] = 'nosniff'
+        response.headers["X-Content-Type-Options"] = "nosniff"
 
         # X-Frame-Options
         # Prevents clickjacking attacks
-        response.headers['X-Frame-Options'] = 'DENY'
+        response.headers["X-Frame-Options"] = "DENY"
 
         # X-XSS-Protection
         # Enables browser's built-in XSS protection (legacy browsers)
-        response.headers['X-XSS-Protection'] = '1; mode=block'
+        response.headers["X-XSS-Protection"] = "1; mode=block"
 
         # Strict-Transport-Security (HSTS)
         # Forces HTTPS connections
         # Only add in production with HTTPS
         if not is_development:
-            response.headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains; preload'
+            response.headers["Strict-Transport-Security"] = (
+                "max-age=31536000; includeSubDomains; preload"
+            )
 
         # Nonce for CSP
         # In a real app, this should be generated per request and passed to templates
         # Here we use a placeholder or assume templates inject 'g_nonce'
         try:
             from flask import g
-            nonce = getattr(g, 'nonce', None)
+
+            nonce = getattr(g, "nonce", None)
             if not nonce:
                 import secrets
+
                 nonce = secrets.token_hex(16)
                 g.nonce = nonce
         except Exception:
             # Generate a secure fallback instead of 'r4nd0m'
             import secrets
+
             nonce = secrets.token_hex(16)
-        
+
         # Content-Security-Policy (CSP)
         # Prevents XSS, clickjacking, and other code injection attacks
         csp_directives = [
@@ -118,56 +123,61 @@ class SecurityHeadersMiddleware:
                 "connect-src 'self' *",
                 "frame-ancestors 'self'",
                 "base-uri 'self'",
-                "form-action 'self'"
+                "form-action 'self'",
             ]
 
-        response.headers['Content-Security-Policy'] = '; '.join(csp_directives)
+        response.headers["Content-Security-Policy"] = "; ".join(csp_directives)
 
         if not is_development:
             import json as _json
-            response.headers['Report-To'] = _json.dumps({
-                'group': 'csp-endpoint',
-                'max_age': 86400,
-                'endpoints': [{'url': '/api/v1/csp-report'}],
-            })
+
+            response.headers["Report-To"] = _json.dumps(
+                {
+                    "group": "csp-endpoint",
+                    "max_age": 86400,
+                    "endpoints": [{"url": "/api/v1/csp-report"}],
+                }
+            )
 
         # Referrer-Policy
         # Controls how much referrer information is sent
-        response.headers['Referrer-Policy'] = 'strict-origin-when-cross-origin'
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
 
         # Permissions-Policy (formerly Feature-Policy)
         # Controls which browser features can be used
         permissions = [
-            'geolocation=()',
-            'microphone=()',
-            'camera=()',
-            'payment=()',
-            'usb=()',
-            'magnetometer=()',
-            'gyroscope=()'
+            "geolocation=()",
+            "microphone=()",
+            "camera=()",
+            "payment=()",
+            "usb=()",
+            "magnetometer=()",
+            "gyroscope=()",
         ]
-        response.headers['Permissions-Policy'] = ', '.join(permissions)
+        response.headers["Permissions-Policy"] = ", ".join(permissions)
 
         # X-Permitted-Cross-Domain-Policies
         # Restrict Adobe Flash and PDF cross-domain requests
-        response.headers['X-Permitted-Cross-Domain-Policies'] = 'none'
+        response.headers["X-Permitted-Cross-Domain-Policies"] = "none"
 
         # Cache-Control for sensitive pages
         # Prevent caching of sensitive data
-        if 'api' in response.headers.get('Content-Type', ''):
-            response.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, private'
-            response.headers['Pragma'] = 'no-cache'
-            response.headers['Expires'] = '0'
+        if "api" in response.headers.get("Content-Type", ""):
+            response.headers["Cache-Control"] = (
+                "no-store, no-cache, must-revalidate, private"
+            )
+            response.headers["Pragma"] = "no-cache"
+            response.headers["Expires"] = "0"
 
         # X-Download-Options
         # Prevents IE from executing downloads in site's context
-        response.headers['X-Download-Options'] = 'noopen'
+        response.headers["X-Download-Options"] = "noopen"
 
         # Cross-Origin policies
         # Relaxed slightly for practical usage (e.g. Next.js image optimization)
-        response.headers['Cross-Origin-Embedder-Policy'] = 'unsafe-none'
-        response.headers['Cross-Origin-Opener-Policy'] = 'same-origin'
-        response.headers['Cross-Origin-Resource-Policy'] = 'same-origin'
+        response.headers["Cross-Origin-Embedder-Policy"] = "unsafe-none"
+        response.headers["Cross-Origin-Opener-Policy"] = "same-origin"
+        response.headers["Cross-Origin-Resource-Policy"] = "same-origin"
 
         return response
 

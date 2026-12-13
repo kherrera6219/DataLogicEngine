@@ -142,12 +142,18 @@ class LocalSentenceEmbedding:
         overlap_tokens: int | None = None,
     ) -> list[str]:
         """Fit exact source spans to the loaded model's actual input limit."""
-        return [chunk for chunk, _, _ in self.chunk_spans(
-            text, max_tokens=max_tokens, overlap_tokens=overlap_tokens
-        )]
+        return [
+            chunk
+            for chunk, _, _ in self.chunk_spans(
+                text, max_tokens=max_tokens, overlap_tokens=overlap_tokens
+            )
+        ]
 
     def chunk_spans(
-        self, text: str, *, max_tokens: int | None = None,
+        self,
+        text: str,
+        *,
+        max_tokens: int | None = None,
         overlap_tokens: int | None = None,
     ) -> list[tuple[str, int, int]]:
         """Return exact zero-based character spans in the original text."""

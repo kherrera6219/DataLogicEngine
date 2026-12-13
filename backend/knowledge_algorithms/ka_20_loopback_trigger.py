@@ -85,7 +85,9 @@ class KA020LoopbackTrigger(KnowledgeAlgorithm):
             "reason_codes": reasons,
             "measured_confidence": round(confidence, 8),
             "measured_entropy": round(entropy, 8),
-            "next_pass": input_data.pass_count + 1 if should_loop else input_data.pass_count,
+            "next_pass": input_data.pass_count + 1
+            if should_loop
+            else input_data.pass_count,
             "loopback_applied": False,
             "dependencies_consumed": sorted(input_data.dependency_results),
             "deterministic": True,

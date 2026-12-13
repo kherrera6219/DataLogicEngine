@@ -23,7 +23,11 @@ def test_registry_rejects_input_contract_violation():
             "properties": {"query": {"type": "string"}},
             "required": ["query"],
         },
-        output_schema={"type": "object", "properties": {"status": {"type": "string"}}, "required": ["status"]},
+        output_schema={
+            "type": "object",
+            "properties": {"status": {"type": "string"}},
+            "required": ["status"],
+        },
     )
     def contract_input_tool(query: str):
         return {"status": f"ok:{query}"}
@@ -39,7 +43,11 @@ def test_registry_rejects_output_contract_violation():
         name="contract_output_tool",
         description="contract output",
         input_schema={"type": "object", "properties": {}},
-        output_schema={"type": "object", "properties": {"status": {"type": "string"}}, "required": ["status"]},
+        output_schema={
+            "type": "object",
+            "properties": {"status": {"type": "string"}},
+            "required": ["status"],
+        },
     )
     def contract_output_tool():
         return {"unexpected": True}

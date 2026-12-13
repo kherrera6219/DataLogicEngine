@@ -14,7 +14,11 @@ class IndexResult:
     skipped: int = 0
 
     def to_dict(self) -> dict[str, int]:
-        return {"scanned": self.scanned, "indexed": self.indexed, "skipped": self.skipped}
+        return {
+            "scanned": self.scanned,
+            "indexed": self.indexed,
+            "skipped": self.skipped,
+        }
 
 
 def _node_identifier(node) -> str:
@@ -89,7 +93,12 @@ def index_from_database(limit: int | None = None, *, flask_app=None) -> IndexRes
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--limit", type=int, default=None, help="Optional maximum number of SQL nodes to index.")
+    parser.add_argument(
+        "--limit",
+        type=int,
+        default=None,
+        help="Optional maximum number of SQL nodes to index.",
+    )
     args = parser.parse_args()
 
     result = index_from_database(limit=args.limit)

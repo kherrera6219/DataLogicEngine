@@ -88,4 +88,3 @@ def test_missing_provider_reason_remains_incomplete_instead_of_assuming_stop():
 
     assert google.disposition is CompletionDisposition.PROVIDER_INCOMPLETE
     assert openai.disposition is CompletionDisposition.PROVIDER_INCOMPLETE
-
