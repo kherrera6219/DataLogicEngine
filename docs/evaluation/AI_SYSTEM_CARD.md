@@ -31,8 +31,8 @@ At their recorded checkpoints, CP19-K qualified all 213 KAs and CP19-L passed
 clean-source verification; representative governed KAs executed from an
 installed frozen backend. These results do not close later source regressions.
 Installed OpenAI/Google corpus rows, blinded-human review, and owner approval
-remain open. The current source manifest selects OpenAI `gpt-6-sol` with
-explicit High reasoning and Google `gemini-3.8-flash`. A forward migration
+remain open. The current source manifest selects OpenAI `gpt-6.3-astra` with
+explicit High reasoning and Google `gemini-4-carbon`. A forward migration
 advances known retained provider rows when the new build is installed. The
 available unsigned 4.4.6 engineering installer was built from `0f0d51d1` and
 includes the October dependency/chat repair. Its payload checks pass, but it
@@ -103,14 +103,14 @@ separately.
 
 | Provider | Supported default model | API contract | Reasoning default |
 |---|---|---|---|
-| OpenAI | `gpt-6-sol` | `responses` | `high` |
-| Google | `gemini-3.8-flash` | `generate_content` | Provider-managed |
+| OpenAI | `gpt-6.3-astra` | `responses` | `high` |
+| Google | `gemini-4-carbon` | `generate_content` | Provider-managed |
 
 The OpenAI adapter sends the explicit Responses API setting
 `reasoning: { effort: "high" }`. The Google adapter retains the stable
 `generate_content` integration exposed by the pinned `google-genai` SDK. Model
-identity is bound to the [OpenAI GPT-6 Sol model page](https://developers.openai.com/api/docs/models/gpt-6-sol)
-and the [Google Gemini 3.8 Flash model page](https://ai.google.dev/gemini-api/docs/models/gemini-3.8-flash/).
+identity is bound to the [OpenAI GPT-6.3 Astra model page](https://developers.openai.com/api/docs/models/gpt-6.3-astra)
+and the [Google Gemini 4 Carbon model page](https://ai.google.dev/gemini-api/docs/models/gemini-4-carbon).
 
 Server-owned per-request, session, daily, and monthly call/token ceilings apply.
 Retries and refinements consume the same allowance. At the warning threshold the

@@ -79,7 +79,7 @@ class _Gateway:
                 id="provider-1",
                 name="Test Provider",
                 provider_type="openai",
-                model_id="gpt-6-sol",
+                model_id="gpt-6.3-astra",
                 api_version="test",
             )
         ]
@@ -393,9 +393,9 @@ async def test_desktop_fallback_uses_other_provider_and_records_attempts(
                     id=selected,
                     name=selected,
                     provider_type=selected,
-                    model_id="gpt-6-sol"
+                    model_id="gpt-6.3-astra"
                     if selected == "openai"
-                    else "gemini-3.8-flash",
+                    else "gemini-4-carbon",
                 )
             ]
 
@@ -454,9 +454,9 @@ async def test_desktop_fallback_does_not_bypass_policy_failure(monkeypatch):
                     id=selected,
                     name=selected,
                     provider_type=selected,
-                    model_id="gpt-6-sol"
+                    model_id="gpt-6.3-astra"
                     if selected == "openai"
-                    else "gemini-3.8-flash",
+                    else "gemini-4-carbon",
                 )
             ]
 
@@ -504,9 +504,9 @@ async def test_fallback_respects_opt_in_client_and_request_limit(monkeypatch, ca
                     id=selected,
                     name=selected,
                     provider_type=selected,
-                    model_id="gpt-6-sol"
+                    model_id="gpt-6.3-astra"
                     if selected == "openai"
-                    else "gemini-3.8-flash",
+                    else "gemini-4-carbon",
                 )
             ]
 

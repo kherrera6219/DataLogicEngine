@@ -2330,8 +2330,8 @@ def list_active_providers():
 def save_provider_key():
     """Create or update an LLM provider API key (basic UI helper).
 
-    The app uses one user-selected cloud model (OpenAI ``gpt-6-sol`` or
-    Google ``gemini-3.8-flash``), so an API key is required.
+    The app uses one user-selected cloud model (OpenAI ``gpt-6.3-astra`` or
+    Google ``gemini-4-carbon``), so an API key is required.
     """
     data = request.get_json() or {}
     provider_type = str(data.get("provider") or "").strip().lower()

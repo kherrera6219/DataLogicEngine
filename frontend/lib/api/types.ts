@@ -111,7 +111,7 @@ export interface TraceRun {
       entropy?: number | null;
       bias_risk?: number | null;
   } | null;
-  /** LLM model used for this run (e.g. "gpt-6-sol", "gemini-3.8-flash"). */
+  /** LLM model used for this run (e.g. "gpt-6.3-astra", "gemini-4-carbon"). */
   model_name?: string | null;
   /** Provider that served this run (e.g. "openai", "google"). */
   provider_used?: string | null;

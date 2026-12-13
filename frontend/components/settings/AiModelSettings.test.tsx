@@ -229,7 +229,7 @@ describe('AiModelSettings', () => {
 
     await waitFor(() => {
       expect(request).toHaveBeenCalled();
-      expect(screen.getByRole('option', { name: 'gpt-6-sol' })).toBeInTheDocument();
+      expect(screen.getByRole('option', { name: 'gpt-6.3-astra' })).toBeInTheDocument();
       expect(screen.getByText(/Reasoning level:/)).toHaveTextContent('high (default)');
     });
   });
@@ -323,8 +323,8 @@ describe('AiModelSettings', () => {
   it('saves a primary provider without replacing its saved key and enables desktop fallback', async () => {
     (vi.mocked(request) as any).mockImplementation((endpoint: string) => {
       if (endpoint === '/gateway/providers') return Promise.resolve({ providers: [
-        { id: '1', name: 'OpenAI', type: 'openai', model: 'gpt-6-sol', has_api_key: true },
-        { id: '2', name: 'Google', type: 'google', model: 'gemini-3.8-flash', has_api_key: true },
+        { id: '1', name: 'OpenAI', type: 'openai', model: 'gpt-6.3-astra', has_api_key: true },
+        { id: '2', name: 'Google', type: 'google', model: 'gemini-4-carbon', has_api_key: true },
       ] });
       if (endpoint === '/settings/ai') return Promise.resolve({ ai_processing_enabled: true, store_chat_history: true, preferred_provider: 'auto' });
       return Promise.resolve({});

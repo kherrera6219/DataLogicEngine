@@ -17,7 +17,7 @@ from backend.knowledge_algorithms.ka_1072_context_window_optimizer import Contex
 @pytest.mark.asyncio
 async def test_desktop_google_chat_uses_full_model_output_capacity(monkeypatch):
     preferences = SimpleNamespace(
-        preferred_provider="google", preferred_model="gemini-3.8-flash"
+        preferred_provider="google", preferred_model="gemini-4-carbon"
     )
     lookup = MagicMock()
     lookup.filter_by.return_value.first.return_value = preferences
@@ -25,7 +25,7 @@ async def test_desktop_google_chat_uses_full_model_output_capacity(monkeypatch):
     gateway = SimpleNamespace(
         _get_eligible_providers=AsyncMock(
             return_value=[
-                SimpleNamespace(provider_type="google", model_id="gemini-3.8-flash")
+                SimpleNamespace(provider_type="google", model_id="gemini-4-carbon")
             ]
         )
     )
@@ -44,7 +44,9 @@ async def test_chat_output_default_preserves_explicit_and_external_limits(monkey
     monkeypatch.setattr(api, "UserAIPreferences", SimpleNamespace(query=lookup))
     gateway = SimpleNamespace(
         _get_eligible_providers=AsyncMock(
-            return_value=[SimpleNamespace(provider_type="openai", model_id="gpt-6-sol")]
+            return_value=[
+                SimpleNamespace(provider_type="openai", model_id="gpt-6.3-astra")
+            ]
         )
     )
 
@@ -77,29 +79,29 @@ def test_google_adapter_sends_full_output_limit_to_sdk():
     provider.types = types
     request = provider._request(
         [{"role": "user", "content": "Explain this in detail"}],
-        "gemini-3.8-flash",
+        "gemini-4-carbon",
         0.7,
         65_536,
     )
-    assert request["model"] == "gemini-3.8-flash"
+    assert request["model"] == "gemini-4-carbon"
     assert request["config"].max_output_tokens == 65_536
 
 
-def test_openai_adapter_uses_gpt_6_sol_high_with_full_output_limit():
+def test_openai_adapter_uses_gpt_6_3_astra_high_with_full_output_limit():
     request = OpenAIProvider._request(
         [{"role": "user", "content": "Explain this in detail"}],
-        "gpt-6-sol",
+        "gpt-6.3-astra",
         0.7,
         128_000,
     )
-    assert request["model"] == "gpt-6-sol"
+    assert request["model"] == "gpt-6.3-astra"
     assert request["max_output_tokens"] == 128_000
     assert request["reasoning"] == {"effort": "high"}
 
 
 def test_model_input_budgets_match_declared_capabilities():
-    openai = provider_model_definition("openai", "gpt-6-sol")
-    google = provider_model_definition("google", "gemini-3.8-flash")
+    openai = provider_model_definition("openai", "gpt-6.3-astra")
+    google = provider_model_definition("google", "gemini-4-carbon")
     assert (
         openai.max_context_tokens,
         openai.max_input_tokens,
@@ -109,7 +111,7 @@ def test_model_input_budgets_match_declared_capabilities():
         google.max_context_tokens,
         google.max_input_tokens,
         google.max_output_tokens,
-    ) == (None, 1_048_576, 65_536)
+    ) == (1_048_576, 1_048_576, 65_536)
 
 
 def test_context_planner_accepts_model_sized_message():

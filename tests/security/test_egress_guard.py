@@ -73,7 +73,7 @@ def test_invalid_endpoint_is_rejected(endpoint):
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("provider_type", "model"),
-    [(OpenAIProvider, "gpt-6-sol"), (GoogleProvider, "gemini-3.8-flash")],
+    [(OpenAIProvider, "gpt-6.3-astra"), (GoogleProvider, "gemini-4-carbon")],
 )
 async def test_provider_denial_remains_typed_and_non_retryable(
     monkeypatch, provider_type, model
@@ -103,10 +103,10 @@ async def test_provider_denial_remains_typed_and_non_retryable(
 @pytest.mark.parametrize(
     ("provider_type", "model", "base_url_env", "path"),
     [
-        (OpenAIProvider, "gpt-6-sol", "OPENAI_BASE_URL", "/v1/responses"),
+        (OpenAIProvider, "gpt-6.3-astra", "OPENAI_BASE_URL", "/v1/responses"),
         (
             GoogleProvider,
-            "gemini-3.8-flash",
+            "gemini-4-carbon",
             "GOOGLE_GEMINI_BASE_URL",
             "/v1/v1beta/models/",
         ),

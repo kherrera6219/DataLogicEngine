@@ -165,13 +165,13 @@ class TestProviderPreference:
 
         openai = SimpleNamespace(
             provider_type="openai",
-            model_id="gpt-6-sol",
+            model_id="gpt-6.3-astra",
             priority=1,
             get_api_key=lambda: "openai-db-key",
         )
         google = SimpleNamespace(
             provider_type="google",
-            model_id="gemini-3.8-flash",
+            model_id="gemini-4-carbon",
             priority=2,
             get_api_key=lambda: "google-db-key",
         )
@@ -192,7 +192,7 @@ class TestProviderPreference:
         assert resolve_active_cloud_model() == (
             "google",
             "google-db-key",
-            "gemini-3.8-flash",
+            "gemini-4-carbon",
         )
 
     def test_runtime_data_root_uses_desktop_settings_parent(
@@ -394,7 +394,7 @@ class TestGatewayStreaming:
             answer=answer,
             trace_id=trace_id,
             provider_used="openai" if ok else "none",
-            model_used="gpt-6-sol",
+            model_used="gpt-6.3-astra",
             usage={"tokens_in": 1, "tokens_out": 1} if ok else {},
             completion=ProviderCompletion(
                 disposition=(
@@ -427,7 +427,7 @@ class TestGatewayStreaming:
     async def test_process_stream_emits_chunks_and_done(self):
         gateway = LLMGateway()
         request = GatewayRequest(
-            messages=[{"role": "user", "content": "hello"}], model="gpt-6-sol"
+            messages=[{"role": "user", "content": "hello"}], model="gpt-6.3-astra"
         )
         governed = self._governed_result(
             ok=True,
@@ -449,7 +449,7 @@ class TestGatewayStreaming:
     async def test_process_stream_emits_error_event_on_failure(self):
         gateway = LLMGateway()
         request = GatewayRequest(
-            messages=[{"role": "user", "content": "hello"}], model="gpt-6-sol"
+            messages=[{"role": "user", "content": "hello"}], model="gpt-6.3-astra"
         )
         governed = self._governed_result(
             ok=False,

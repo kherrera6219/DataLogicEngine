@@ -20,6 +20,12 @@
 
 ## Unreleased source after 4.4.6 - 2026-11-13
 
+- Move the owner-selected cloud models to the December 2026 flagships:
+  OpenAI `gpt-6.3-astra` (Responses API, High reasoning) and Google
+  `gemini-4-carbon` (1,048,576-token unified context, 65,536 default output).
+  Alembic `e5f6a7b8c9d0` moves saved `gpt-6-sol` / `gemini-3.8-flash`
+  selections forward (lossless, runtime upgrade authorized from
+  `d4e5f6a7b8c9`); owner-pinned models are untouched.
 - Add a nullable `attributes` JSON column to `ukg_time_contexts`
   (Alembic `d4e5f6a7b8c9`, lossless, authorized for runtime upgrade from
   `c3d4e5f6a7b8`). Axis 13 now stores time type, granularity, recurrence,

@@ -13,8 +13,8 @@ from core.security.egress_guard import EgressDenied
 @pytest.mark.parametrize(
     ("provider_type", "model", "class_name"),
     [
-        ("openai", "gpt-6-sol", "OpenAIProvider"),
-        ("google", "gemini-3.8-flash", "GoogleProvider"),
+        ("openai", "gpt-6.3-astra", "OpenAIProvider"),
+        ("google", "gemini-4-carbon", "GoogleProvider"),
     ],
 )
 def test_optional_model_uses_selected_saved_endpoint(
@@ -60,7 +60,7 @@ def test_invalid_saved_endpoint_does_not_fallback_to_environment(monkeypatch):
 
     row = SimpleNamespace(
         provider_type="openai",
-        model_id="gpt-6-sol",
+        model_id="gpt-6.3-astra",
         endpoint=123,
         get_api_key=lambda: "test-key",
     )

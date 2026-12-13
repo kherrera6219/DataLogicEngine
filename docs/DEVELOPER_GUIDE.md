@@ -24,8 +24,8 @@ Provide the developer onboarding path and daily engineering workflow for DataLog
 
 The October 26 4.4.6 source passed a full Windows coverage run of
 3,373 Python tests with 19 skipped and zero test/setup/collection errors, plus 506 frontend
-tests. It selects OpenAI `gpt-6-sol`
-with High reasoning and Google `gemini-3.8-flash`. The engineering installer
+tests. It selects OpenAI `gpt-6.3-astra`
+with High reasoning and Google `gemini-4-carbon`. The engineering installer
 was rebuilt from clean commit `0f0d51d1fea7aadfb1f739c98c1b1565063b880c`;
 the packaged payload check passes. The installer is unsigned, and this exact
 artifact has not passed portable readiness, installed provider chat, or full
@@ -114,7 +114,7 @@ Set in `.env`:
    - `OPENAI_API_KEY`
    - `GEMINI_API_KEY` / `GOOGLE_API_KEY`
    - `LLM_DEFAULT_PROVIDER=google` when both OpenAI and Google keys are present and Google should be the env fallback default
-   - The app uses one user-selected cloud model (OpenAI `gpt-6-sol` or Google `gemini-3.8-flash`); set `OPENAI_API_KEY` or `GOOGLE_API_KEY`, or save a key in Settings → AI/Model. Reasoning requires an API key + internet.
+   - The app uses one user-selected cloud model (OpenAI `gpt-6.3-astra` or Google `gemini-4-carbon`); set `OPENAI_API_KEY` or `GOOGLE_API_KEY`, or save a key in Settings → AI/Model. Reasoning requires an API key + internet.
 3. Runtime mode/storage values only when overriding defaults. The current supported data modes are local, VM, and auto internal service modes.
 
 Do not carry `AUTO_CREATE_SCHEMA=true` into shared or production environments.

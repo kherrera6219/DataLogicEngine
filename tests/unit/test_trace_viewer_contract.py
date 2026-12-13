@@ -25,7 +25,7 @@ def test_trace_bundle_endpoint_returns_aggregate_contract(app, authenticated_cli
             confidence=0.91,
             tier="2",
             latency_ms=125,
-            model_name="gemini-3.8-flash",
+            model_name="gemini-4-carbon",
             data_snapshot={"provider_used": "google"},
         )
         db.session.add(run)
@@ -113,7 +113,7 @@ def test_trace_bundle_endpoint_returns_aggregate_contract(app, authenticated_cli
     assert payload["metrics"]["stage_count"] == 1
     assert payload["metrics"]["total_duration_ms"] == 125
     assert payload["run"]["provider_used"] == "google"
-    assert payload["run"]["model_name"] == "gemini-3.8-flash"
+    assert payload["run"]["model_name"] == "gemini-4-carbon"
     assert payload["frost_layers"][0]["name"] == "L1 Context"
     refinement = payload["stages"][0]["outputs"]["refinement"]
     assert refinement["schema_version"] == "dle.canonical-refinement-result.v1"

@@ -175,7 +175,7 @@ class VideoService:
 
         request = GovernedRequest(
             messages=[{"role": "user", "content": content}],
-            model=OPENAI_LATEST_MODEL,  # current OpenAI model (gpt-6-sol; multimodal/vision-capable)
+            model=OPENAI_LATEST_MODEL,  # current OpenAI model (gpt-6.3-astra; multimodal/vision-capable)
             mode=GovernedMode.STANDARD,
             metadata={"task": "video_analysis", "priority": "high"},
             source="video_analysis",
