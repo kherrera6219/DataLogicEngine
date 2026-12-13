@@ -9,7 +9,7 @@ questions for the specific query, coordinate, and domain.
 Design constraints:
 
 - **Cloud model.** Persona construction runs on the user's selected cloud model
-  (OpenAI ``gpt-6-sol`` or Google ``gemini-3.8-flash``) via
+  (OpenAI ``gpt-6.3-astra`` or Google ``gemini-4-carbon``) via
   ``generate_with_active_model``.
 - **Fail-safe to deterministic.** If the feature is disabled, no cloud model is
   configured, the call errors, or the model returns malformed output, the

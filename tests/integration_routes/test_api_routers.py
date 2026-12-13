@@ -95,7 +95,7 @@ def test_gateway_chat_stream(mock_curr_user, router_app_client):
 
     mock_gw = mocks["gateway_cls"].return_value
     mock_gw._get_eligible_providers = AsyncMock(
-        return_value=[MagicMock(provider_type="openai", model_id="gpt-6-sol")]
+        return_value=[MagicMock(provider_type="openai", model_id="gpt-6.3-astra")]
     )
 
     async def fake_stream(req):
@@ -106,7 +106,10 @@ def test_gateway_chat_stream(mock_curr_user, router_app_client):
 
     resp = router_app_client.post(
         "/api/v1/gateway/chat/stream",
-        json={"model": "gpt-6-sol", "messages": [{"role": "user", "content": "hi"}]},
+        json={
+            "model": "gpt-6.3-astra",
+            "messages": [{"role": "user", "content": "hi"}],
+        },
         headers={"Authorization": "Bearer session"},  # Fallback to session auth
     )
 

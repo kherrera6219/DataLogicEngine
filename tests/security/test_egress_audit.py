@@ -32,7 +32,7 @@ from core.security.egress_guard import EgressDenied, EgressPolicy, model_async_c
 PROMPT = "cr-b3 private prompt text"
 RESPONSE = "cr-b3 private model response"
 API_KEY = "cr-b3-private-api-key"
-MODELS = {"openai": "gpt-6-sol", "google": "gemini-3.8-flash"}
+MODELS = {"openai": "gpt-6.3-astra", "google": "gemini-4-carbon"}
 
 
 def _response_payload(path: str) -> dict:

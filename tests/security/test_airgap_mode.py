@@ -27,7 +27,7 @@ async def test_governed_request_uses_loopback_model(app, monkeypatch):
                     "object": "response",
                     "created_at": 1,
                     "status": "completed",
-                    "model": "gpt-6-sol",
+                    "model": "gpt-6.3-astra",
                     "output": [
                         {
                             "id": "msg_local",
@@ -72,7 +72,7 @@ async def test_governed_request_uses_loopback_model(app, monkeypatch):
             provider.id = uuid.uuid4()
             provider.name = "LocalMock"
             provider.provider_type = "openai"
-            provider.model_id = "gpt-6-sol"
+            provider.model_id = "gpt-6.3-astra"
             provider.endpoint = endpoint
             provider.get_api_key.return_value = "local-test-key"
             provider.max_retries = 1
