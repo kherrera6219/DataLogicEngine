@@ -416,7 +416,7 @@ flowchart LR
 | Desktop | Electron 43, Next.js 16, React 18 | Control, configuration, chat, audit, observability, and validation |
 | Backend | Flask 3.1, SQLAlchemy, Socket.IO | API gateway, policy, orchestration, tracing, and service supervision |
 | Data | PostgreSQL, Redis, Neo4j, ChromaDB, SeaweedFS | Relational state, queues, graph provenance, vector retrieval, and artifacts |
-| AI | OpenAI `gpt-6-sol` (High reasoning) or Google `gemini-3.8-flash` | Owner-selected cloud inference using BYOK |
+| AI | OpenAI `gpt-6.3-astra` (High reasoning) or Google `gemini-4-carbon` | Owner-selected cloud inference using BYOK |
 
 The data plane is local and app-owned. External processing is limited to the
 configured model provider and explicitly approved connectors. Desktop and API

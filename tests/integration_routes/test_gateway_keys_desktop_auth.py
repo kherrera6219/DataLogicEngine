@@ -49,7 +49,7 @@ def test_gateway_keys_accepts_signed_desktop_request_without_session(
         json={
             "provider": "google",
             "key": "test-google-key",
-            "model": "gemini-3.8-flash",
+            "model": "gemini-4-carbon",
         },
     )
 
@@ -61,7 +61,7 @@ def test_gateway_keys_accepts_signed_desktop_request_without_session(
     with app.app_context():
         provider = LLMProvider.query.filter_by(provider_type="google").first()
         assert provider is not None
-        assert provider.model_id == "gemini-3.8-flash"
+        assert provider.model_id == "gemini-4-carbon"
         assert provider.get_api_key() == "test-google-key"
 
 
@@ -84,7 +84,7 @@ def test_gateway_keys_signed_desktop_request_ignores_stale_session_csrf(
         json={
             "provider": "openai",
             "key": "test-openai-key",
-            "model": "gpt-6-sol",
+            "model": "gpt-6.3-astra",
         },
     )
 

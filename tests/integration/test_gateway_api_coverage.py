@@ -247,14 +247,14 @@ def test_desktop_chat_passes_gemini_output_cap_to_governed_request(
     gateway = app_client.application.mocks["Gateway"].return_value
     gateway._get_eligible_providers = AsyncMock(
         return_value=[
-            SimpleNamespace(provider_type="google", model_id="gemini-3.8-flash")
+            SimpleNamespace(provider_type="google", model_id="gemini-4-carbon")
         ]
     )
     response = MagicMock()
     response.content = "Complete answer"
     response.run_id = "run-gemini"
     response.provider_used = "google"
-    response.model_used = "gemini-3.8-flash"
+    response.model_used = "gemini-4-carbon"
     response.usage = {}
     response.trace = []
     response.ok = True
@@ -512,7 +512,7 @@ def test_save_provider_key_normalizes_provider_key_and_model(
     mock_new_provider.to_dict.return_value = {
         "id": "provider-google-id",
         "provider_type": "google",
-        "model_id": "gemini-3.8-flash",
+        "model_id": "gemini-4-carbon",
     }
     MockProvider.return_value = mock_new_provider
 
@@ -521,7 +521,7 @@ def test_save_provider_key_normalizes_provider_key_and_model(
         json={
             "provider": " Google ",
             "key": "  test-google-key  ",
-            "model": " gemini-3.8-flash ",
+            "model": " gemini-4-carbon ",
         },
     )
 
@@ -532,7 +532,7 @@ def test_save_provider_key_normalizes_provider_key_and_model(
     assert kwargs["provider_type"] == "google"
     assert kwargs["name"] == "Google"
     assert kwargs["created_by"] == 7
-    assert mock_new_provider.model_id == "gemini-3.8-flash"
+    assert mock_new_provider.model_id == "gemini-4-carbon"
     mock_new_provider.set_api_key.assert_called_once_with("test-google-key")
     mock_db.session.add.assert_called_once_with(mock_new_provider)
     mock_db.session.commit.assert_called()

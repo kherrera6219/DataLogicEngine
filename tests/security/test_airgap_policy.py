@@ -84,7 +84,7 @@ def test_optional_model_call_does_not_hide_airgap_denial(monkeypatch):
     monkeypatch.setattr(
         active_model,
         "_resolve_active_cloud_configuration",
-        lambda: ("openai", "test-key", "gpt-6-sol", None),
+        lambda: ("openai", "test-key", "gpt-6.3-astra", None),
     )
     with pytest.raises(EgressDenied, match="loopback IP"):
         active_model.generate_with_active_model("test")

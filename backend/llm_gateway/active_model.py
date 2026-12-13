@@ -3,7 +3,7 @@
 This is the cloud-only replacement for the former local-Ollama path used by
 internal steps (DSQP answer generation, defense-supervisor screening). The app
 no longer ships local models, so these steps call the user's configured cloud
-model — OpenAI ``gpt-6-sol`` or Google ``gemini-3.8-flash``.
+model — OpenAI ``gpt-6.3-astra`` or Google ``gemini-4-carbon``.
 
 Design contract
 ---------------
@@ -136,8 +136,10 @@ def _resolve_active_cloud_configuration() -> Optional[tuple[str, str, str, str |
         "google": ("google", google_key, GOOGLE_LATEST_MODEL),
     }
     provider_order = [preferred] if preferred else []
+    # Gemini is the everyday default; OpenAI is used when it is the only key
+    # or when the operator prefers it explicitly.
     provider_order.extend(
-        provider for provider in ("openai", "google") if provider != preferred
+        provider for provider in ("google", "openai") if provider != preferred
     )
     for provider in provider_order:
         provider_type, api_key, model = providers[provider]

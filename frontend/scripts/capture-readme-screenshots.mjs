@@ -39,7 +39,7 @@ const RESPONSES = {
   '/auth/desktop/challenge': { nonce: 'readme-capture-nonce' },
   '/gateway/providers': {
     providers: [
-      { id: 'provider-openai', name: 'OpenAI', type: 'openai', model: 'gpt-6-sol', is_default: true },
+      { id: 'provider-openai', name: 'OpenAI', type: 'openai', model: 'gpt-6.3-astra', is_default: true },
     ],
   },
   '/settings/ai': { ai_processing_enabled: true, store_chat_history: true },

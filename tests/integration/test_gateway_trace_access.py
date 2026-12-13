@@ -36,7 +36,7 @@ def test_external_trace_read_is_client_owned_and_evidence_scoped(app) -> None:
             name="other-trace-reader",
             scopes=["trace:read"],
         )
-        run = TraceRun(user_id=user_id, status="completed", model_name="gpt-6-sol")
+        run = TraceRun(user_id=user_id, status="completed", model_name="gpt-6.3-astra")
         db.session.add(run)
         db.session.flush()
         db.session.add(
@@ -45,8 +45,8 @@ def test_external_trace_read_is_client_owned_and_evidence_scoped(app) -> None:
                 user_id=user_id,
                 api_key_id=key.id,
                 provider="openai",
-                model="gpt-6-sol",
-                model_version="gpt-6-sol",
+                model="gpt-6.3-astra",
+                model_version="gpt-6.3-astra",
                 success=True,
             )
         )

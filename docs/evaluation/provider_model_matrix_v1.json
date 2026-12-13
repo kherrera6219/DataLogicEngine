@@ -16,7 +16,7 @@
     },
     {
       "provider": "openai",
-      "model": "gpt-6-sol",
+      "model": "gpt-6.3-astra",
       "workflow": "governed-provider-answer",
       "release_required": true,
       "automated_status": "pending_installed_provider_evaluation",
@@ -27,7 +27,7 @@
     },
     {
       "provider": "google",
-      "model": "gemini-3.8-flash",
+      "model": "gemini-4-carbon",
       "workflow": "governed-provider-answer",
       "release_required": true,
       "automated_status": "pending_installed_provider_evaluation",

@@ -158,6 +158,60 @@ class TestProviderPreference:
             GOOGLE_PRIMARY_MODEL,
         )
 
+    def test_env_provider_sort_key_breaks_priority_ties_toward_google(
+        self, monkeypatch
+    ):
+        monkeypatch.delenv("LLM_DEFAULT_PROVIDER", raising=False)
+        monkeypatch.delenv("AI_PROVIDER", raising=False)
+        openai_provider = SimpleNamespace(provider_type="openai", priority=1)
+        google_provider = SimpleNamespace(provider_type="google", priority=1)
+
+        ordered = sorted(
+            [openai_provider, google_provider],
+            key=LLMGateway._env_provider_sort_key,
+        )
+
+        assert ordered[0] is google_provider
+
+    def test_active_model_env_fallback_defaults_to_google_and_keeps_openai(
+        self, monkeypatch
+    ):
+        from backend.llm_gateway.active_model import resolve_active_cloud_model
+        from backend.llm_gateway.model_defaults import (
+            GOOGLE_PRIMARY_MODEL,
+            OPENAI_LATEST_MODEL,
+        )
+
+        monkeypatch.setitem(
+            sys.modules,
+            "models",
+            SimpleNamespace(
+                LLMProvider=SimpleNamespace(
+                    query=SimpleNamespace(
+                        filter_by=MagicMock(side_effect=RuntimeError("no db"))
+                    )
+                )
+            ),
+        )
+        monkeypatch.delenv("LLM_DEFAULT_PROVIDER", raising=False)
+        monkeypatch.delenv("AI_PROVIDER", raising=False)
+        monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+        monkeypatch.setenv("OPENAI_API_KEY", "openai-test-key")
+        monkeypatch.setenv("GOOGLE_API_KEY", "google-test-key")
+
+        assert resolve_active_cloud_model() == (
+            "google",
+            "google-test-key",
+            GOOGLE_PRIMARY_MODEL,
+        )
+
+        monkeypatch.delenv("GOOGLE_API_KEY")
+        assert resolve_active_cloud_model() == (
+            "openai",
+            "openai-test-key",
+            OPENAI_LATEST_MODEL,
+        )
+
     def test_active_model_db_resolution_honors_google_operator_default(
         self, monkeypatch
     ):
@@ -165,13 +219,13 @@ class TestProviderPreference:
 
         openai = SimpleNamespace(
             provider_type="openai",
-            model_id="gpt-6-sol",
+            model_id="gpt-6.3-astra",
             priority=1,
             get_api_key=lambda: "openai-db-key",
         )
         google = SimpleNamespace(
             provider_type="google",
-            model_id="gemini-3.8-flash",
+            model_id="gemini-4-carbon",
             priority=2,
             get_api_key=lambda: "google-db-key",
         )
@@ -192,7 +246,7 @@ class TestProviderPreference:
         assert resolve_active_cloud_model() == (
             "google",
             "google-db-key",
-            "gemini-3.8-flash",
+            "gemini-4-carbon",
         )
 
     def test_runtime_data_root_uses_desktop_settings_parent(
@@ -394,7 +448,7 @@ class TestGatewayStreaming:
             answer=answer,
             trace_id=trace_id,
             provider_used="openai" if ok else "none",
-            model_used="gpt-6-sol",
+            model_used="gpt-6.3-astra",
             usage={"tokens_in": 1, "tokens_out": 1} if ok else {},
             completion=ProviderCompletion(
                 disposition=(
@@ -427,7 +481,7 @@ class TestGatewayStreaming:
     async def test_process_stream_emits_chunks_and_done(self):
         gateway = LLMGateway()
         request = GatewayRequest(
-            messages=[{"role": "user", "content": "hello"}], model="gpt-6-sol"
+            messages=[{"role": "user", "content": "hello"}], model="gpt-6.3-astra"
         )
         governed = self._governed_result(
             ok=True,
@@ -449,7 +503,7 @@ class TestGatewayStreaming:
     async def test_process_stream_emits_error_event_on_failure(self):
         gateway = LLMGateway()
         request = GatewayRequest(
-            messages=[{"role": "user", "content": "hello"}], model="gpt-6-sol"
+            messages=[{"role": "user", "content": "hello"}], model="gpt-6.3-astra"
         )
         governed = self._governed_result(
             ok=False,
