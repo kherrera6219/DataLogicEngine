@@ -229,8 +229,9 @@ describe('AiModelSettings', () => {
 
     await waitFor(() => {
       expect(request).toHaveBeenCalled();
-      expect(screen.getByRole('option', { name: 'gpt-6.3-astra' })).toBeInTheDocument();
-      expect(screen.getByText(/Reasoning level:/)).toHaveTextContent('high (default)');
+      // Gemini is the everyday default provider; its thinking level is provider-managed.
+      expect(screen.getByRole('option', { name: 'gemini-4-carbon' })).toBeInTheDocument();
+      expect(screen.queryByText(/Reasoning level:/)).not.toBeInTheDocument();
     });
   });
 
@@ -357,9 +358,9 @@ describe('AiModelSettings', () => {
       if (endpoint === '/gateway/usage-ledger?days=30') return Promise.resolve(null);
       if (endpoint === '/settings/ai') return Promise.resolve({});
       if (endpoint === '/gateway/keys') {
-        return Promise.resolve({ provider: { id: 'openai-1', provider_type: 'openai' } });
+        return Promise.resolve({ provider: { id: 'google-1', provider_type: 'google' } });
       }
-      if (endpoint === '/gateway/providers/openai-1/test') {
+      if (endpoint === '/gateway/providers/google-1/test') {
         return Promise.resolve({ success: true, message: 'Connected.' });
       }
       return Promise.resolve({});
@@ -377,8 +378,8 @@ describe('AiModelSettings', () => {
     })));
     expect(await screen.findByText('Stored')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /test provider model/i }));
-    await waitFor(() => expect(request).toHaveBeenCalledWith('/gateway/providers/openai-1/test', { method: 'POST' }));
-    expect(await screen.findByText(/openai is available/i)).toBeInTheDocument();
+    await waitFor(() => expect(request).toHaveBeenCalledWith('/gateway/providers/google-1/test', { method: 'POST' }));
+    expect(await screen.findByText(/google is available/i)).toBeInTheDocument();
     expect(toastMock).toHaveBeenCalledWith('Connected.', 'success');
   });
 

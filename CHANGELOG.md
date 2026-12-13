@@ -26,6 +26,11 @@
   Alembic `e5f6a7b8c9d0` moves saved `gpt-6-sol` / `gemini-3.8-flash`
   selections forward (lossless, runtime upgrade authorized from
   `d4e5f6a7b8c9`); owner-pinned models are untouched.
+- Gemini is the everyday default provider. With both keys present and no
+  explicit preference, the env fallback and equal-priority provider records
+  now pick Google; OpenAI is still used when it is the only key, when
+  `LLM_DEFAULT_PROVIDER=openai`, or when the owner selects it. The AI/Model
+  settings form opens on Google.
 - Rename the governed confidence score to the governance score. It is a
   weighted evidence-support coverage ratio, not a probability that an answer
   is correct. Gateway chat responses add `governance_score` and

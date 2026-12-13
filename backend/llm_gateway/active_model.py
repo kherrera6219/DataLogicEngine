@@ -136,8 +136,10 @@ def _resolve_active_cloud_configuration() -> Optional[tuple[str, str, str, str |
         "google": ("google", google_key, GOOGLE_LATEST_MODEL),
     }
     provider_order = [preferred] if preferred else []
+    # Gemini is the everyday default; OpenAI is used when it is the only key
+    # or when the operator prefers it explicitly.
     provider_order.extend(
-        provider for provider in ("openai", "google") if provider != preferred
+        provider for provider in ("google", "openai") if provider != preferred
     )
     for provider in provider_order:
         provider_type, api_key, model = providers[provider]

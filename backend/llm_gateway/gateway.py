@@ -393,7 +393,7 @@ class LLMGateway:
         return preferred if preferred in {"openai", "google"} else None
 
     @staticmethod
-    def _env_provider_sort_key(provider_record: Any) -> tuple[int, int]:
+    def _env_provider_sort_key(provider_record: Any) -> tuple[int, int, int]:
         preferred = LLMGateway._preferred_env_provider()
         provider_type = (
             str(getattr(provider_record, "provider_type", "") or "").strip().lower()
@@ -401,7 +401,12 @@ class LLMGateway:
         if provider_type == "gemini":
             provider_type = "google"
         priority = getattr(provider_record, "priority", 10)
-        return (0 if preferred and provider_type == preferred else 1, priority)
+        # On equal priority Gemini wins: it is the everyday default provider.
+        return (
+            0 if preferred and provider_type == preferred else 1,
+            priority,
+            0 if provider_type == "google" else 1,
+        )
 
     @staticmethod
     def _runtime_data_root() -> Path:

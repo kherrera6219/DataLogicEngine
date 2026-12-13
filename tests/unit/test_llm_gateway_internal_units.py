@@ -158,6 +158,60 @@ class TestProviderPreference:
             GOOGLE_PRIMARY_MODEL,
         )
 
+    def test_env_provider_sort_key_breaks_priority_ties_toward_google(
+        self, monkeypatch
+    ):
+        monkeypatch.delenv("LLM_DEFAULT_PROVIDER", raising=False)
+        monkeypatch.delenv("AI_PROVIDER", raising=False)
+        openai_provider = SimpleNamespace(provider_type="openai", priority=1)
+        google_provider = SimpleNamespace(provider_type="google", priority=1)
+
+        ordered = sorted(
+            [openai_provider, google_provider],
+            key=LLMGateway._env_provider_sort_key,
+        )
+
+        assert ordered[0] is google_provider
+
+    def test_active_model_env_fallback_defaults_to_google_and_keeps_openai(
+        self, monkeypatch
+    ):
+        from backend.llm_gateway.active_model import resolve_active_cloud_model
+        from backend.llm_gateway.model_defaults import (
+            GOOGLE_PRIMARY_MODEL,
+            OPENAI_LATEST_MODEL,
+        )
+
+        monkeypatch.setitem(
+            sys.modules,
+            "models",
+            SimpleNamespace(
+                LLMProvider=SimpleNamespace(
+                    query=SimpleNamespace(
+                        filter_by=MagicMock(side_effect=RuntimeError("no db"))
+                    )
+                )
+            ),
+        )
+        monkeypatch.delenv("LLM_DEFAULT_PROVIDER", raising=False)
+        monkeypatch.delenv("AI_PROVIDER", raising=False)
+        monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+        monkeypatch.setenv("OPENAI_API_KEY", "openai-test-key")
+        monkeypatch.setenv("GOOGLE_API_KEY", "google-test-key")
+
+        assert resolve_active_cloud_model() == (
+            "google",
+            "google-test-key",
+            GOOGLE_PRIMARY_MODEL,
+        )
+
+        monkeypatch.delenv("GOOGLE_API_KEY")
+        assert resolve_active_cloud_model() == (
+            "openai",
+            "openai-test-key",
+            OPENAI_LATEST_MODEL,
+        )
+
     def test_active_model_db_resolution_honors_google_operator_default(
         self, monkeypatch
     ):
