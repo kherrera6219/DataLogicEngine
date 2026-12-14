@@ -23,6 +23,12 @@ Generated evidence goes in `/reports/remediation/`, never here. This directory i
 
 An independent code review on August 16, 2026 reported three things that matter: 40 security tests erroring at setup on its Windows baseline; a confidence score gated at 0.995 that is a weighted average of pass-rate fractions with a `0.5` fallback on exception and no calibration behind it; and 1,444 lines of "live pipeline engine" whose core imports failed. The setup-error count is historical: the 2026-08-27 4.4.3 qualification completed 3,317 Windows tests with 19 skipped and zero failures or setup errors, so CR-A0 must capture a fresh commit-bound baseline before CR-A1 is treated as open work. Deploy, Security, and CI/CD workflows passed at the older documentation/evidence commit `43fd86df...`; that result is historical, not the current source checkpoint, and it did not disposition the human gate. A compliance blueprint written the next day established that DataLogicEngine is installed software rather than SaaS — which removes FedRAMP, SOC 2, HITRUST, and multi-tenancy obligations entirely, and makes product-manufacturer duties (supply chain, signing, egress proof, honest documentation) the whole game. A market decision on August 18 excluded the EU, removing the Cyber Resilience Act, EU AI Act, GDPR, NIS2, and DORA. What remains is a verification-first 44-task program whose common purpose is making the system's claims about itself as strong as the claims it makes about everything else.
 
+**2026-12-13 status:** Phase C (CR-C1 to CR-C4, PR #119) and CR-D1/CR-D2
+(PRs #123, #127, #130) are merged. Phase B source work is merged, but its
+whole-product proof and dated attestation are open. Phase A still needs the
+required Windows check and the owner's disposition. The
+[handoff](../../HANDOFF.md#december-13-restart-point) has the current order of work.
+
 **2026-11-16 owner decision:** Phase B may proceed while Phase A remains open.
 This changes sequencing only; no exit gate or other human decision is waived.
 
@@ -30,7 +36,7 @@ This changes sequencing only; no exit gate or other human decision is waived.
 connector and loopback-model repairs. Draft PR #116 remains open after a
 Linux governed-execution failure. Phase B also needs audit coverage,
 whole-product air-gap proof, a dated outbound observation artifact, and the
-configuration readout. The [handoff](../../HANDOFF.md#november-25-restart-point)
+configuration readout. The [November 25 handoff](../../docs/archive/session-history/HANDOFF_2026-07-13_through_2026-12-10.md#november-25-restart-point)
 records the exact evidence and the local observer prototype.
 
 **2026-11-14 checkpoint:** PR #108 merged at `b69577c6` with the CR-A0/CR-A3

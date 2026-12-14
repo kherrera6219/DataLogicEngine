@@ -1,3 +1,5 @@
+> **Archived 2026-12-13.** Historical record moved out of the active tree during the December 2026 documentation cleanup. It is not current guidance; see [`docs/README.md`](../../../README.md) for current documentation.
+
 # Phase 1 Production Deployment Checklist
 
 > **Superseded historical checklist (reviewed 2026-09-27).** Its public
@@ -5,9 +7,9 @@
 > are not current DataLogicEngine instructions. The product is owner-operated
 > Windows installed software, remains `release_blocked` / **NO-GO**, and has
 > no approved telemetry or phone-home. This file is preserved for historical
-> context only. Follow the current [installation guide](../docs/INSTALLATION_GUIDE.md),
-> [production completion plan](../PRODUCTION_COMPLETION_PLAN_2026.md), and
-> [release readiness record](../docs/RELEASE_READINESS_RECORD.md).
+> context only. Follow the current [installation guide](../../../INSTALLATION_GUIDE.md),
+> [production completion plan](../../../../PRODUCTION_COMPLETION_PLAN_2026.md), and
+> [release readiness record](../../../RELEASE_READINESS_RECORD.md).
 
 > Critical tasks that MUST be completed before production deployment
 
@@ -91,7 +93,7 @@
   - [ ] Renewal tested with `--dry-run`
   - [ ] Expiration monitoring set up
 
-**Reference:** See [SSL_CONFIGURATION.md](../docs/SSL_CONFIGURATION.md)
+**Reference:** See [SSL_CONFIGURATION.md](../../../SSL_CONFIGURATION.md)
 
 ---
 
@@ -157,7 +159,7 @@
     - [ ] RTO (Recovery Time Objective): ___ hours
     - [ ] RPO (Recovery Point Objective): ___ minutes
 
-**Reference:** See [PRODUCTION_READINESS.md](../docs/PRODUCTION_READINESS.md)
+**Reference:** See [PRODUCTION_READINESS.md](../../../PRODUCTION_READINESS.md)
 
 ---
 
@@ -196,7 +198,7 @@
   - [ ] CSRF protection working
   - [ ] Rate limiting effective
 
-**Reference:** See [TESTING.md](../docs/TESTING.md)
+**Reference:** See [TESTING.md](../../../TESTING.md)
 
 ---
 
@@ -241,7 +243,7 @@
   - [ ] Error rate > 5%
   - [ ] Certificate expiring < 30 days
 
-**Reference:** See [PRODUCTION_READINESS.md](../docs/PRODUCTION_READINESS.md) - Monitoring section
+**Reference:** See [PRODUCTION_READINESS.md](../../../PRODUCTION_READINESS.md) - Monitoring section
 
 ---
 

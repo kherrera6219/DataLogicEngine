@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ENG-003 |
 | Title | Interface and client-integration specification |
-| Document version | v1.6.2 |
+| Document version | v1.7.0 |
 | Product version | 4.4.6 |
 | Status | active |
 | Audience | API/client engineers, application integrators, security, quality, operators, and professional reviewers |
@@ -14,7 +14,7 @@
 | Approver | Kevin Herrera, Product Owner |
 | Source of authority | Registered routes, OpenAPI/schema contracts, gateway/MCP implementation, ADRs, and contract tests |
 | Confidentiality | Public |
-| Last reviewed | 2026-09-27 |
+| Last reviewed | 2026-12-13 |
 | Next-review trigger | Route, schema, auth, version, streaming, SDK, gateway profile, MCP, or compatibility change |
 | Requirements and evidence | Product requirements, generated contracts, route inventory, SDK tests, and Phase 5/8/11 evidence |
 
@@ -93,7 +93,12 @@ Supported outcomes include completed, blocked, failed, cancelled, capability-
 unavailable, and offline/queued where explicitly allowed.
 
 Responses must report only executed stages and measured values. Null confidence
-or quality remains `not measured`. Safe error envelopes contain a stable code/
+or quality remains `not measured`.
+Gateway chat responses, failure payloads, the OpenAI-compatible `dle` block
+and the stream `validation` event carry `governance_score` and
+`governance_score_measurement`. The older `confidence_score` and
+`confidence_measurement` fields carry the same values and are deprecated;
+new clients should read the `governance_score` fields. Safe error envelopes contain a stable code/
 class, correlation/trace identity when available, retry guidance, and no secret
 or private content. Validation, policy, provider, rate/quota, timeout,
 cancellation, internal, readiness, and capability errors remain distinguishable.

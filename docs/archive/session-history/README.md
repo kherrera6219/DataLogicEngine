@@ -14,4 +14,6 @@ in root `HANDOFF.md`.
 | Document | Coverage | Disposition |
 |---|---|---|
 | `HANDOFF_through_2026-07-12.md` | Session logs and checkpoints through the July 12 production-plan reset | Historical only |
+| `HANDOFF_2026-07-13_through_2026-12-10.md` | Root handoff checkpoints from the July 12 reset through the December 10 restart point (moved 2026-12-13) | Historical only |
+| `TODO_history_2026-07-13_through_2026-12-13.md` | Completed TODO checkpoints through 2026-08-27 and the superseded 4.4.3 next action (moved 2026-12-13) | Historical only |
 | `TODO_through_2026-07-12.md` | Completed and superseded queues through the July 12 production-plan reset | Historical only |

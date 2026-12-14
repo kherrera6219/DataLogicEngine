@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-004 |
 | Title | Contribution controls |
-| Document version | v1.2.2 |
+| Document version | v1.3.0 |
 | Product version | 4.4.6 |
 | Status | active |
 | Audience | Contributors, maintainers, and reviewers |
@@ -14,7 +14,7 @@
 | Approver | Kevin Herrera, Product Owner |
 | Source of authority | Repository governance, branch protections, and required validation workflows |
 | Confidentiality | Public |
-| Last reviewed | 2026-11-13 |
+| Last reviewed | 2026-12-13 |
 | Next-review trigger | Contribution workflow, toolchain, branch, or validation-gate change |
 | Requirements and evidence | CI workflows, root plan, and `docs/DEVELOPER_GUIDE.md` |
 
@@ -195,13 +195,14 @@ This project follows [PEP 8](https://peps.python.org/pep-0008/) with the followi
 
 | Rule | Value |
 |------|-------|
-| Maximum line length | 100 characters |
+| Formatting | `ruff format` (default 88-character lines); CI runs `ruff format --check .` |
 | Class naming | `PascalCase` |
 | Function/variable naming | `snake_case` |
 | Constant naming | `UPPER_SNAKE_CASE` |
 | Type hints | Required on all public functions |
 | Docstrings | Google-style on all public functions and classes |
-| Linting | `ruff check . --select E9,F63,F7` — must pass the CI blocking rule set |
+| Linting | `ruff check .` with the rule set pinned in `pyproject.toml` — zero findings |
+| Type checking | `python scripts/dev/check_mypy_baseline.py` — no file may gain mypy errors; the baseline is zero |
 
 **Example — Compliant Python function:**
 
@@ -397,8 +398,12 @@ chore(deps): upgrade Flask to 3.1.2 and SQLAlchemy to 2.0.46
 Before opening a PR, verify all of the following pass locally:
 
 ```bash
-# Python linting (must have zero findings)
-.venv/bin/python -m ruff check . --select E9,F63,F7
+# Python lint and format (must have zero findings)
+.venv/bin/python -m ruff check .
+.venv/bin/python -m ruff format --check .
+
+# Python type check (needs the locked requirements-typecheck.lock environment)
+.venv/bin/python scripts/dev/check_mypy_baseline.py
 
 # Python tests with coverage
 python -m pytest tests/ --cov=core --cov=backend -v

@@ -1,3 +1,5 @@
+> **Archived 2026-12-13.** Historical record moved out of the active tree during the December 2026 documentation cleanup. It is not current guidance; see [`docs/README.md`](../../../README.md) for current documentation.
+
 pr# Microsoft Enterprise Production Code Review
 Date: 2026-02-08  
 Repository: `C:\software\DataLogicEngine`  

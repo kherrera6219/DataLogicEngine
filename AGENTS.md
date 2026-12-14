@@ -31,7 +31,7 @@ An active remediation program governs most work in this repo. **Read these befor
 
 **Picking work:** read `remediation_tasks.json`, find a task whose `depends_on` are all complete and whose `human_gate` is false, and execute it exactly as written in `REMEDIATION_PLAN.md`. Do not invent tasks.
 
-**Phase A remains open.** On 2026-11-16 Kevin authorized Phase B to proceed before its formal disposition. This changes sequencing only: the required Windows status check and Phase A disposition remain open, as do all Phase B gates. Other phase dependencies remain as documented in the plan.
+**Phase A remains open.** On 2026-11-16 Kevin authorized Phase B to proceed before its formal disposition. This changes sequencing only: the required Windows status check and Phase A disposition remain open, as do the Phase B proof gates. As of 2026-12-13, Phase C and CR-D1/CR-D2 are merged; see the top of `HANDOFF.md`.
 
 ---
 
@@ -98,24 +98,18 @@ Report by writing the question into your task output. Do not open issues or send
 python -m pytest tests/ --no-cov -q --tb=short -rE    # full suite; -rE surfaces setup ERRORS
 ruff check .                                          # lint; zero-warning policy
 ruff format --check .
-mypy backend/ sdk/
+python scripts/dev/check_mypy_baseline.py             # mypy ratchet; baseline is zero
 ```
+
+The mypy gate needs the locked `requirements-typecheck.lock` environment.
 
 **Windows is the shipping platform.** A suite that is green on Linux and unexecuted on Windows is not green. Always confirm collection errors are zero, not just failures — pytest's exit code alone does not distinguish them.
 
 ---
 
-## 7. First-run verification
+## 7. Path verification
 
-The paths in §2 were authored outside the repo and have not been confirmed against this tree. **On your first task in this repo, verify them and correct this file if they are wrong:**
-
-```bash
-ls docs/compliance/ reports/remediation/ 2>&1
-test -f docs/compliance/remediation_tasks.json && echo "tasks OK"
-test -f HANDOFF.md && head -30 HANDOFF.md
-```
-
-If a path is missing, report it rather than creating files at a guessed location.
+The paths in §2 were verified against this tree on 2026-12-13. If one goes missing, report it rather than creating files at a guessed location.
 
 ---
 

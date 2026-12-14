@@ -1,12 +1,12 @@
 {
   "schema_version": "dle.documentation-disposition-inventory.v1",
-  "generated_at": "2026-12-11T06:36:36.276772+00:00",
+  "generated_at": "2026-12-13T07:34:24.172213+00:00",
   "authority_version": "2026.08.10-cp19l-installed-evidence",
   "authority_status": "approved_phase16_replacement_closed",
   "manual_review_required": true,
   "status": "approved_map_pass",
   "summary": {
-    "markdown_file_count": 189,
+    "markdown_file_count": 209,
     "canonical_document_count": 30,
     "canonical_limit": 30,
     "existing_canonical_count": 30,
@@ -16,7 +16,7 @@
     "disposition_prefix_counts": {
       "authoritative": 36,
       "generated": 6,
-      "historical": 126,
+      "historical": 146,
       "supporting": 21
     }
   },
@@ -968,6 +968,150 @@
       "basis": "historical audit, research, wireframe, whitepaper, or session material"
     },
     {
+      "path": "docs/archive/retired-2026-12-13/deploy/DEPLOYMENT_CHECKLIST.md",
+      "document_class": "historical_research",
+      "disposition": "historical archive",
+      "target": "docs/archive/retired-2026-12-13/deploy/DEPLOYMENT_CHECKLIST.md",
+      "cap_counted": false,
+      "basis": "historical audit, research, wireframe, whitepaper, or session material"
+    },
+    {
+      "path": "docs/archive/retired-2026-12-13/deploy/PHASE1_DEPLOYMENT_CHECKLIST.md",
+      "document_class": "historical_research",
+      "disposition": "historical archive",
+      "target": "docs/archive/retired-2026-12-13/deploy/PHASE1_DEPLOYMENT_CHECKLIST.md",
+      "cap_counted": false,
+      "basis": "historical audit, research, wireframe, whitepaper, or session material"
+    },
+    {
+      "path": "docs/archive/retired-2026-12-13/deploy/SENTRY_ALERTS.md",
+      "document_class": "historical_research",
+      "disposition": "historical archive",
+      "target": "docs/archive/retired-2026-12-13/deploy/SENTRY_ALERTS.md",
+      "cap_counted": false,
+      "basis": "historical audit, research, wireframe, whitepaper, or session material"
+    },
+    {
+      "path": "docs/archive/retired-2026-12-13/README.md",
+      "document_class": "historical_research",
+      "disposition": "historical archive",
+      "target": "docs/archive/retired-2026-12-13/README.md",
+      "cap_counted": false,
+      "basis": "historical audit, research, wireframe, whitepaper, or session material"
+    },
+    {
+      "path": "docs/archive/retired-2026-12-13/reports/app-readiness/ui-placeholder-audit.md",
+      "document_class": "historical_research",
+      "disposition": "historical archive",
+      "target": "docs/archive/retired-2026-12-13/reports/app-readiness/ui-placeholder-audit.md",
+      "cap_counted": false,
+      "basis": "historical audit, research, wireframe, whitepaper, or session material"
+    },
+    {
+      "path": "docs/archive/retired-2026-12-13/reports/ci_repair_2026-07-11.md",
+      "document_class": "historical_research",
+      "disposition": "historical archive",
+      "target": "docs/archive/retired-2026-12-13/reports/ci_repair_2026-07-11.md",
+      "cap_counted": false,
+      "basis": "historical audit, research, wireframe, whitepaper, or session material"
+    },
+    {
+      "path": "docs/archive/retired-2026-12-13/reports/code_scanning_alerts_2026-07-08.md",
+      "document_class": "historical_research",
+      "disposition": "historical archive",
+      "target": "docs/archive/retired-2026-12-13/reports/code_scanning_alerts_2026-07-08.md",
+      "cap_counted": false,
+      "basis": "historical audit, research, wireframe, whitepaper, or session material"
+    },
+    {
+      "path": "docs/archive/retired-2026-12-13/reports/code_scanning_alerts_2026-07-15.md",
+      "document_class": "historical_research",
+      "disposition": "historical archive",
+      "target": "docs/archive/retired-2026-12-13/reports/code_scanning_alerts_2026-07-15.md",
+      "cap_counted": false,
+      "basis": "historical audit, research, wireframe, whitepaper, or session material"
+    },
+    {
+      "path": "docs/archive/retired-2026-12-13/reports/dependabot_alerts_2026-07-07.md",
+      "document_class": "historical_research",
+      "disposition": "historical archive",
+      "target": "docs/archive/retired-2026-12-13/reports/dependabot_alerts_2026-07-07.md",
+      "cap_counted": false,
+      "basis": "historical audit, research, wireframe, whitepaper, or session material"
+    },
+    {
+      "path": "docs/archive/retired-2026-12-13/reports/dependency-alert-remediation-2026-08-01.md",
+      "document_class": "historical_research",
+      "disposition": "historical archive",
+      "target": "docs/archive/retired-2026-12-13/reports/dependency-alert-remediation-2026-08-01.md",
+      "cap_counted": false,
+      "basis": "historical audit, research, wireframe, whitepaper, or session material"
+    },
+    {
+      "path": "docs/archive/retired-2026-12-13/reports/first_run_qc_2026-07-07.md",
+      "document_class": "historical_research",
+      "disposition": "historical archive",
+      "target": "docs/archive/retired-2026-12-13/reports/first_run_qc_2026-07-07.md",
+      "cap_counted": false,
+      "basis": "historical audit, research, wireframe, whitepaper, or session material"
+    },
+    {
+      "path": "docs/archive/retired-2026-12-13/reports/MICROSOFT_ENTERPRISE_PRODUCTION_CODE_REVIEW_2026-02-08.md",
+      "document_class": "historical_research",
+      "disposition": "historical archive",
+      "target": "docs/archive/retired-2026-12-13/reports/MICROSOFT_ENTERPRISE_PRODUCTION_CODE_REVIEW_2026-02-08.md",
+      "cap_counted": false,
+      "basis": "historical audit, research, wireframe, whitepaper, or session material"
+    },
+    {
+      "path": "docs/archive/retired-2026-12-13/reports/production-code-review-2026-05-23.md",
+      "document_class": "historical_research",
+      "disposition": "historical archive",
+      "target": "docs/archive/retired-2026-12-13/reports/production-code-review-2026-05-23.md",
+      "cap_counted": false,
+      "basis": "historical audit, research, wireframe, whitepaper, or session material"
+    },
+    {
+      "path": "docs/archive/retired-2026-12-13/reports/release-readiness/local-first-phase1-completion-2026-05-25.md",
+      "document_class": "historical_research",
+      "disposition": "historical archive",
+      "target": "docs/archive/retired-2026-12-13/reports/release-readiness/local-first-phase1-completion-2026-05-25.md",
+      "cap_counted": false,
+      "basis": "historical audit, research, wireframe, whitepaper, or session material"
+    },
+    {
+      "path": "docs/archive/retired-2026-12-13/reports/release-readiness/local-release-evidence-2026-05-23.md",
+      "document_class": "historical_research",
+      "disposition": "historical archive",
+      "target": "docs/archive/retired-2026-12-13/reports/release-readiness/local-release-evidence-2026-05-23.md",
+      "cap_counted": false,
+      "basis": "historical audit, research, wireframe, whitepaper, or session material"
+    },
+    {
+      "path": "docs/archive/retired-2026-12-13/tests/COMPLETE_TEST_COVERAGE_SUMMARY.md",
+      "document_class": "historical_research",
+      "disposition": "historical archive",
+      "target": "docs/archive/retired-2026-12-13/tests/COMPLETE_TEST_COVERAGE_SUMMARY.md",
+      "cap_counted": false,
+      "basis": "historical audit, research, wireframe, whitepaper, or session material"
+    },
+    {
+      "path": "docs/archive/retired-2026-12-13/tests/PHASE_2_SUMMARY.md",
+      "document_class": "historical_research",
+      "disposition": "historical archive",
+      "target": "docs/archive/retired-2026-12-13/tests/PHASE_2_SUMMARY.md",
+      "cap_counted": false,
+      "basis": "historical audit, research, wireframe, whitepaper, or session material"
+    },
+    {
+      "path": "docs/archive/retired-2026-12-13/tests/TEST_IMPROVEMENTS_SUMMARY.md",
+      "document_class": "historical_research",
+      "disposition": "historical archive",
+      "target": "docs/archive/retired-2026-12-13/tests/TEST_IMPROVEMENTS_SUMMARY.md",
+      "cap_counted": false,
+      "basis": "historical audit, research, wireframe, whitepaper, or session material"
+    },
+    {
       "path": "docs/archive/session-history/ALGORITHMS_PAGE_REMEDIATION_PLAN_2026-08-10.md",
       "document_class": "historical_research",
       "disposition": "historical archive",
@@ -984,6 +1128,14 @@
       "basis": "historical audit, research, wireframe, whitepaper, or session material"
     },
     {
+      "path": "docs/archive/session-history/HANDOFF_2026-07-13_through_2026-12-10.md",
+      "document_class": "historical_research",
+      "disposition": "historical archive",
+      "target": "docs/archive/session-history/HANDOFF_2026-07-13_through_2026-12-10.md",
+      "cap_counted": false,
+      "basis": "historical audit, research, wireframe, whitepaper, or session material"
+    },
+    {
       "path": "docs/archive/session-history/HANDOFF_through_2026-07-12.md",
       "document_class": "historical_research",
       "disposition": "historical archive",
@@ -996,6 +1148,14 @@
       "document_class": "historical_research",
       "disposition": "historical archive",
       "target": "docs/archive/session-history/README.md",
+      "cap_counted": false,
+      "basis": "historical audit, research, wireframe, whitepaper, or session material"
+    },
+    {
+      "path": "docs/archive/session-history/TODO_history_2026-07-13_through_2026-12-13.md",
+      "document_class": "historical_research",
+      "disposition": "historical archive",
+      "target": "docs/archive/session-history/TODO_history_2026-07-13_through_2026-12-13.md",
       "cap_counted": false,
       "basis": "historical audit, research, wireframe, whitepaper, or session material"
     },

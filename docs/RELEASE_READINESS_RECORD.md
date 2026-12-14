@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ASR-008 |
 | Title | Release readiness and go-no-go record |
-| Document version | v1.8.10 |
+| Document version | v1.8.11 |
 | Product version | 4.4.6 |
 | Status | release_blocked |
 | Audience | Product owner, release authority, engineering, quality, security/legal reviewers, operators, and professional evaluators |
@@ -14,7 +14,7 @@
 | Approver | Kevin Herrera, Product Owner |
 | Source of authority | Production completion plan, TODO, traceability/V&V records, release manifests, phase evidence, and owner decisions |
 | Confidentiality | Public |
-| Last reviewed | 2026-11-25 |
+| Last reviewed | 2026-12-13 |
 | Next-review trigger | Candidate artifact, gate result, finding, authority, risk acceptance, reviewer disposition, or go-no-go change |
 | Requirements and evidence | Product requirements, Phase 0-19 gates, exact artifact records, independent/manual acceptance, and signed owner decision |
 
@@ -22,12 +22,20 @@
 
 **Production/public release: NO-GO.**
 
+The December 13 checkpoint is main `780f35d`. CI/CD and Security pass there;
+Deploy fails one intermittent Linux test in
+`tests/unit/test_application_factory_isolation.py`. Phase C and CR-D1/CR-D2
+are merged, and high-stakes requests now fail closed at the 0.995 gate.
+Phase A disposition, the remaining Phase B proof, installed acceptance,
+signing and CP19-M remain open. See the
+[December 13 restart point](../HANDOFF.md#december-13-restart-point).
+
 The November 25 checkpoint records passing main CI and security scans at
 `ce5255e0` after the connector and model-endpoint fixes. The Deploy workflow
 was cancelled before publication. Audit PR #116 remains open after a Linux
 backend failure. Phase B egress verification, installed acceptance, signing,
 and CP19-M remain open. The separate Next.js dependency review is pending.
-See the [current handoff](../HANDOFF.md#november-25-restart-point).
+See the [November 25 handoff](../docs/archive/session-history/HANDOFF_2026-07-13_through_2026-12-10.md#november-25-restart-point).
 
 The dependency repair in [PR #112](https://github.com/kherrera6219/DataLogicEngine/pull/112)
 passed locked Python audit, full Windows/Linux backend suites, and

@@ -1,8 +1,8 @@
 # Documentation Archive
 
 > **Document metadata**
-> - Document version: v1.2.0
-> - Last reviewed: 2026-07-06
+> - Document version: v1.3.0
+> - Last reviewed: 2026-12-13
 > - Status: Active archive index
 > - Owner: Documentation Governance
 
@@ -36,6 +36,8 @@ zero unmigrated active links. Use `docs/DOCUMENTATION_CROSSWALK.md` for the full
 | `wireframes/` | 2025 design-system and wireframe drafts previously stored under `docs/wireframes/` | Historical design reference |
 | `research/` | Old release notes, platform research, and design spikes not listed in the active documentation portal | Historical reference |
 | `api/` | Superseded OpenAPI/Postman exports that no longer match the active single-owner desktop auth/API surface | Historical reference |
+| `session-history/` | Earlier `HANDOFF.md` and `TODO.md` checkpoints, including the July 13 – December 10, 2026 handoff history | Historical reference |
+| `retired-2026-12-13/` | Superseded deployment checklists, January 2026 test summaries, and dated February–August 2026 report snapshots retired in the December 13 cleanup | Historical reference |
 
 ## Whitepaper Reorganization
 

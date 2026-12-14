@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-001 |
 | Title | Product entry point |
-| Document version | v1.13.18 |
+| Document version | v1.14.0 |
 | Product version | 4.4.6 |
 | Status | release_blocked |
 | Audience | Users, evaluators, integrators, and professional reviewers |
@@ -14,7 +14,7 @@
 | Approver | Kevin Herrera, Product Owner |
 | Source of authority | `PRODUCTION_COMPLETION_PLAN_2026.md`, `config/product-versions.json`, and release evidence |
 | Confidentiality | Public |
-| Last reviewed | 2026-12-12 |
+| Last reviewed | 2026-12-13 |
 | Next-review trigger | Product scope, supported workflow, packaging, or release-status change |
 | Requirements and evidence | Root plan, `TODO.md`, and `reports/production-readiness/2026/` |
 
@@ -50,7 +50,7 @@ update check, crash-reporting egress, or phone-home.
 > installed-system, accessibility, provider, recovery, independent-review,
 > pilot, and soak acceptance remain release gates.
 
-**December 12 progress.** The following pull requests are merged:
+**December 12–13 progress.** The following pull requests are merged:
 
 - **Local API hardening (Phase C, PR #119).** The packaged listener accepts
   loopback only. Audit-log export verifies the hash chain and fails loudly
@@ -77,148 +77,29 @@ update check, crash-reporting egress, or phone-home.
   probability. The API adds `governance_score` fields and keeps the old
   `confidence_*` fields as deprecated aliases. A high-stakes request whose
   score cannot be measured is now blocked at Layer 8.
+- **High-stakes gate (PR #130).** The TruthGate policy now treats the
+  `high_risk` domain that Layer 8 sends as critical, so a measured
+  governance score below 0.995 on a healthcare, finance, legal or safety
+  request is blocked.
+- **Models (PR #129).** OpenAI `gpt-6.3-astra` (High reasoning) and Google
+  `gemini-4-carbon`. Gemini is the everyday default; OpenAI is used when it is
+  the only key, when `LLM_DEFAULT_PROVIDER=openai`, or when the owner picks
+  it. Alembic `e5f6a7b8c9d0` moves saved selections forward.
+- **Diagnostics, server and compliance (PR #126).** Diagnostics reports the
+  API gateway and workers correctly. The backend starts through
+  `backend/desktop_server.py`, which never enables the Werkzeug debugger in an
+  installed build. The Compliance page lists a NIST CSF 2.0 and SP 800-53
+  Rev. 5 standards registry.
 
 Phase B still requires whole-product air-gap evidence, outbound network
 observation and a dated egress attestation. The current restart steps are in
 the [project handoff](HANDOFF.md).
 
-An owner-requested chat/provider source update adds an
-opt-in desktop fallback between configured providers and clearer recorded-model,
-source, and trace presentation. Windows backend and frontend source tests pass;
-an unsigned engineering installer from clean source `11af8185` passed payload
-and checksum checks and was installed locally on November 6. Its installed UI
-and backend match the build, and local health and readiness checks pass.
-Live-provider and full installed acceptance remain
-open. After a post-merge scan reported `CVE-2026-49272` in `oauthlib` 4.0.0,
-the source lock was updated to 4.0.1 and the local and GitHub security audits
-passed; the full Windows source suite passed 3,546 tests with 19 skipped.
-See the [chat provider checkpoint](docs/audits/CHAT_PROVIDER_EXPERIENCE_2026-11-02.md)
-for the exact results and remaining gates.
-
-The post-merge Windows suite at `7351b3d5` reported one intermittent
-governed-trace test failure; the PR Windows suite and a subsequent local Windows
-run passed. Its root cause remains open. Targeted CI diagnostics preserve the
-existing test outcome and record limited failure-stage identifiers on recurrence.
-
-The October 29 R-3 source checkpoint validates model-sized ingestion spans
-against their canonical SQL source and preserves source-specific citation
-locations. The full Windows source suite passed **3,534 tests**, with 19
-skipped, 35 warnings, and zero failures or setup/collection errors. A synthetic
-embedded-Chroma test checked family verification with network connections
-blocked. The test environment differed from the dependency lock in several
-packages, including Authlib and cryptography, so this is not a fully
-lock-synchronized test result. The semantic staging prototype remains disabled pending safe deletion,
-managed-destination verification, bounded work, recovery and coordinated
-cutover. The active search factory remains hash-based; no customer index has
-been migrated and the source checks do not establish installed acceptance. See
-the [R-3 qualification record](docs/evaluation/R3_SOURCE_AUTHORITY_QUALIFICATION_2026-10-28.md).
-
-An owner-approved isolated test environment includes Chroma 1.5.9 for the
-socket-blocked synthetic family test. Its dependency audit reports four
-unpatched advisories; that environment is separate from the runtime and
-installer build. See the [test dependency audit](reports/r3-test-chroma-dependency-audit-20261029.json)
-and `HANDOFF.md` for its limits and CI status.
-
-The October 28 repair, merged in [PR #101](https://github.com/kherrera6219/DataLogicEngine/pull/101)
-at `ff2a03b0`, adds durable, bounded chat-index retries, deletion
-checks, and retention coordination. The ownership-deletion checkpoint passes
-3,481 Windows tests (19 skipped; zero failures or setup/collection errors),
-including retry protection that preserves canonical records when another
-store fails deletion. A separate disposable native PostgreSQL/Chroma/Neo4j
-probe verifies ownership-based deletion and preservation of another owner.
-Installed recovery and
-lifecycle acceptance remain open. A separate frozen Windows MiniLM
-probe passed with network connections blocked, but the app's search model and
-installer have not been changed. The starting search corpus and acceptance
-criteria are owner-approved; small profiled tests now include local database
-query time and competing-owner deletion. The broader qualification, recoverable
-migration and full app packaging remain open. Post-merge CI/CD, Deploy and
-Security pass at `ff2a03b0`; later documentation commits have their own checks.
-
-The October 27 frontend and retrieval review repairs are in progress. Source
-changes address chat-session and trace isolation, session search, confidence
-display, search and indexing failure reporting, per-run graph-context status,
-and a deletion lookup failure. PR #98 merged these source changes; PR #99
-added diagnostics for an evidence test that failed twice in an earlier Deploy
-run before passing on rerun. Its original failure cause is not established.
-At main `f82e0a86`, CI/CD, Deploy, and Security workflows passed. The October 27 sequential Windows backend run passed
-3,401 tests with 19 skipped; the frontend suite passed 520 tests. These are
-source results, not installed-app or live-provider acceptance. The
-[review repair plan](docs/audits/FRONTEND_BACKEND_RETRIEVAL_REPAIR_PLAN_2026-10-26.md)
-tracks each finding and the work still open.
-
-The existing application continues to use its hash-based vector index. An
-offline MiniLM model and a separate test-only index preparation tool have been
-screened, but the model is not packaged or activated. Search qualification,
-safe index migration and recovery, installed testing, and a new build remain
-open. No existing user data has been migrated by this work.
-
-The October 26 [4.4.6 repair](https://github.com/kherrera6219/DataLogicEngine/pull/94)
-merged into `main` at `57c7b4b0`. It refreshes the Python and NPM locks and
-removes the LlamaIndex/NLTK path.
-At that checkpoint, local audits and GitHub dependency scans reported **zero
-findings without exceptions**. A later October 27 scan of the review-repair
-branch reported seven advisories for Authlib 1.7.2. The source lock was updated
-to 1.9.1; the local audit and GitHub dependency scan at `453bd415` passed.
-The full Windows suite passed **3,373 tests** with 19 skipped
-and zero test/setup/collection errors; all **506 frontend tests** pass.
-Installed acceptance remains required. See the
-[repair checkpoint](docs/audits/CI_CHAT_REPAIR_2026-10-26.md).
-The subsequent [test timing correction](https://github.com/kherrera6219/DataLogicEngine/pull/96)
-merged at `73187a8d` and passes a full Windows run of 3,374 tests with 19 skipped
-and zero test/setup/collection errors. Its PR checks and post-merge CI/CD,
-Deploy, and Security workflows pass at that commit. Current workflow status is
-available on [GitHub Actions](https://github.com/kherrera6219/DataLogicEngine/actions).
-Production/public release remains **NO-GO**. Separately, the historical
-[post-merge Deploy test run](https://github.com/kherrera6219/DataLogicEngine/actions/runs/36378632388)
-failed one Linux refinement-workflow test. The replacement PR #94 backend job
-passes the full Linux suite (3,366 passed, 26 skipped), including all three
-refinement-workflow tests; the historical failure is retained for comparison.
-
-A previous locally built engineering candidate was `DataLogicEngine Setup 4.4.6.exe`
-(350,186,546 bytes; SHA-256
-`303148bf4f559937d1a49a8cd98c353e42d36e6c2f7b96bdd13a3a5d4f9b763e`).
-It was packaged from clean source commit
-`0f0d51d1fea7aadfb1f739c98c1b1565063b880c`.
-Its frozen backend declares 4.4.6, required packaging resources and NSIS policy
-checks pass, and payload verification reports zero issues across 5,029 backend
-files. That earlier installer predates subsequent source, test, and documentation
-changes, including the October 27 review repairs; the November 6 replacement
-above supersedes it.
-This installer is unsigned and has not passed installed or live-provider
-acceptance. Source, build, and merge results do not establish release approval.
-
-The 4.4.6 chat UI explains that Standard mode disables the 12-step rewrite
-workflow and that this is not a measured-confidence decision. Enhanced mode
-allows one conditional cycle within two provider attempts. Questions phrased
-“how does … work” request a fuller explanation within the existing call budget.
-Standard answers without governed sources remain permitted by owner policy;
-an answer's release or completed stages do not prove its claims were verified.
-
-Since 4.4.5, desktop chat uses the selected model's declared input/output
-capacity and can continue from the owner's saved local session transcript.
-The app selects retrieved context from its internal stores; the provider does
-not receive direct database access. The dashboard reads governed-run and chat-
-session records. Independent spending quotas, the desktop request-size safety
-guard, and the existing external-client API limits still apply.
-
-An earlier independently recorded installed engineering build was `DataLogicEngine Setup 4.4.3.exe`
-(359,111,112 bytes; SHA-256
-`a9c803808dad8c7b552737a068bbbbd53dea421d33d170808ec3d11d6d377c5a`).
-It was rebuilt from exact source commit
-`171ba1db39a915aacc5a2ca1c108d03d4d9cb15b` and passes installer integrity,
-NSIS governance, required packaging-resource checks, the 6,100-file release
-payload, and strict package-owned portable readiness. At that historical
-checkpoint, the 4.4.3 payload was installed under Program Files and running
-loopback-only: its desktop
-executable, backend executable, and `app.asar` hashes match the extracted build,
-and `/health` and `/ready` report healthy/ready with no blockers. This is a
-narrow installed observation, not completed install/upgrade/repair/uninstall or
-provider-chat acceptance. The artifact remains unsigned, is superseded by the
-integrated 4.4.6 source, and is not the next acceptance target. Fresh-installed
-Google chat, provider,
-accessibility, recovery, independent-review, pilot, and soak acceptance remain
-open.
+Earlier checkpoints, including the unsigned 4.4.6 and 4.4.3 engineering
+installers, dependency repairs and source test runs, are recorded in the
+[changelog](CHANGELOG.md) and the
+[handoff history](docs/archive/session-history/HANDOFF_2026-07-13_through_2026-12-10.md).
+None of them is installed, provider or release acceptance.
 
 ## Screenshots
 
@@ -365,16 +246,13 @@ supported contract and exclusions.
 ## Release status
 
 The source repository is an engineering candidate, but the release decision
-remains **NO-GO**. The historical NLTK dependency path was removed and the
-replacement security and backend checks pass; the earlier Linux refinement test
-also passes in the replacement suite. The New Chat / Live Trace source fix is
-merged; installed validation remains open. Earlier intermittent privacy and
-evidence-test failures remain under investigation in `TODO.md`.
-Before public distribution, the same signed rebuilt
-artifact must pass the remaining clean-installed and retained-data acceptance
-matrix, provider and human review, packaged accessibility checks, upgrade and
-recovery tests, independent professional reviews, pilot operation, and 24/72-
-hour soak testing.
+remains **NO-GO**. On main, the CI/CD Pipeline and Security Scan pass; the
+Deploy workflow has one intermittent Linux test failure under investigation in
+`TODO.md`. Before public distribution, the same signed rebuilt artifact must
+pass the remaining clean-installed and retained-data acceptance matrix,
+provider and human review, packaged accessibility checks, upgrade and recovery
+tests, independent professional reviews, pilot operation, and 24/72-hour soak
+testing.
 
 The live engineering status belongs in the
 [production completion plan](PRODUCTION_COMPLETION_PLAN_2026.md) and
@@ -631,7 +509,9 @@ Run the primary source checks from the repository root:
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest tests/ --no-cov -q --tb=short -rE
-.\.venv\Scripts\python.exe -m ruff check . --select E9,F63,F7
+.\.venv\Scripts\python.exe -m ruff check .
+.\.venv\Scripts\python.exe -m ruff format --check .
+.\.venv\Scripts\python.exe scripts\dev\check_mypy_baseline.py
 .\.venv\Scripts\python.exe -m pip_audit -r requirements.lock --desc
 npm --prefix frontend run lint
 npm --prefix frontend run typecheck
@@ -641,29 +521,18 @@ npm --prefix frontend audit --audit-level=high
 ```
 
 Coverage is measured separately for Python and TypeScript; the repository does
-not claim one blended whole-app percentage. The October 29 source run passed
-3,534 Windows tests with 19 skipped, 35 warnings and zero failures or
-setup/collection errors; coverage was not collected for that run. The October 27 source checkpoint
-passed 3,401 Python tests with 19 skipped and zero test/setup/collection
-errors, and 520 frontend tests. The earlier 3,373-test coverage run measures
-`backend/` at **80.45%**, `backend/security/` at **80.67%**,
-and `core/` at **81.07%**. Its earlier frontend V8 coverage is
-**89.65% statements**, **80.36% branches**, **86.68% functions**, and
-**91.49% lines**. These are source results, not installed acceptance. CI
-enforces 80.00% independently for every named Python scope and frontend metric;
-see `docs/CI_QUALITY_POLICY.md`.
+not claim one blended whole-app percentage. CI enforces 80.00% independently
+for every named Python scope and frontend metric; see
+`docs/CI_QUALITY_POLICY.md`. The mypy gate needs the locked type-check
+environment (`requirements-typecheck.lock`) and fails if any file gains
+errors over `config/mypy-baseline.json`, which is empty because mypy is at
+zero errors.
 
-GitHub Actions also validates backend and frontend behavior, security,
-documentation consistency, SDKs, and Windows packaging. At merged commit
-`39ba7e54`, the Python dependency security scan failed on the NLTK finding;
-the `backend-test` job stopped at its audit step before running tests. The
-separate Deploy job ran the Linux suite and reported one failed refinement
-workflow test, 3,355 passed, and 26 skipped. Neither failure is a passing
-release gate.
-Earlier Deploy run `33039993475`, Security run `33039993480`, and CI/CD run
-`33039993472` passed at historical commit
-`43fd86df74f3545b84c0a10702428723611c40d6`; those results do not describe
-the merged source.
+GitHub Actions also validates backend and frontend behavior on Linux and
+Windows, security, documentation consistency, SDKs, and Windows packaging.
+Current results are on
+[GitHub Actions](https://github.com/kherrera6219/DataLogicEngine/actions).
+Source and CI results are not installed or release acceptance.
 
 ## Documentation
 

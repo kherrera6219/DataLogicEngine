@@ -1,3 +1,5 @@
+> **Archived 2026-12-13.** Historical record moved out of the active tree during the December 2026 documentation cleanup. It is not current guidance; see [`docs/README.md`](../../../README.md) for current documentation.
+
 # DataLogicEngine Production Deployment Checklist
 
 > **Superseded historical checklist (reviewed 2026-09-27).** This document
@@ -6,10 +8,10 @@
 > procedure. DataLogicEngine 4.4.6 is Windows installed software and remains
 > `release_blocked` / **NO-GO**. Do not execute the public-domain, reverse-proxy,
 > hosted-monitoring, or external-service steps below. Use the current
-> [installation guide](../docs/INSTALLATION_GUIDE.md),
-> [administrator operations guide](../docs/ADMINISTRATOR_OPERATIONS_GUIDE.md),
-> [V&V report](../docs/VERIFICATION_VALIDATION_REPORT.md), and
-> [release record](../docs/RELEASE_READINESS_RECORD.md) instead. The current
+> [installation guide](../../../INSTALLATION_GUIDE.md),
+> [administrator operations guide](../../../ADMINISTRATOR_OPERATIONS_GUIDE.md),
+> [V&V report](../../../VERIFICATION_VALIDATION_REPORT.md), and
+> [release record](../../../RELEASE_READINESS_RECORD.md) instead. The current
 > unsigned 4.4.6 installer has not passed installed or provider acceptance;
 > source scans and tests do not establish those release gates.
 

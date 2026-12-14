@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ASR-007 |
 | Title | SBOM, licensing, redistribution, and notices index |
-| Document version | v1.1.5 |
+| Document version | v1.1.6 |
 | Product version | 4.4.6 |
 | Status | release_blocked |
 | Audience | Release/legal/security engineering, procurement, operators, independent reviewers, and release authority |
@@ -14,7 +14,7 @@
 | Approver | Kevin Herrera, Product Owner |
 | Source of authority | Exact dependency locks, service candidate lock, SBOMs, release manifest, ownership/legal registers, and review evidence |
 | Confidentiality | Public |
-| Last reviewed | 2026-10-26 |
+| Last reviewed | 2026-12-13 |
 | Next-review trigger | Dependency/service/artifact, license, notice, vulnerability, provider/model, asset, redistribution, region, or release change |
 | Requirements and evidence | Product requirement DLE-QR-002/004/006, exact locks, SBOMs, manifests, scans, legal actions, and approved notice bundle |
 
@@ -50,7 +50,7 @@ scans.
 | Ecosystem | Reviewed input | Exact release authority | Build/runtime boundary |
 |---|---|---|---|
 | Python | `requirements.txt` (82 direct pins at the October repair) | `requirements.lock` (274 universal hash-locked packages) | CPython 3.11; hashes required; no implicit `pyproject` runtime authority |
-| Node/Electron | `frontend/package.json` | `frontend/package-lock.json` v3 via `npm ci` | Node major 24; locked Electron 43.8.3 and Next.js 16.4.3 |
+| Node/Electron | `frontend/package.json` | `frontend/package-lock.json` v3 via `npm ci` | Node major 24; locked Electron 43.8.3 and Next.js 16.5.1 |
 | Internal services | `deploy/internal-data-plane.candidate-lock.json` | Exact image/runtime digests and platform selection | Engineering candidates only until redistribution/security/license approval |
 | Product/contracts | `config/product-versions.json` | Product 4.4.6, Windows 4.4.6.0, versioned public/gateway/governed/data contracts | Must match installer, binaries, UI/API/support, SDKs, manifests, and evidence |
 
@@ -85,9 +85,9 @@ The historical Phase 14 engineering manifest identified CPython 3.11,
 PyInstaller 6.18.0, Electron 43.1.1, electron-builder 26.8.1,
 Next.js 16.2.7, PostgreSQL 18.4, Redis 8.8.0, Neo4j, the Chroma Rust service
 1.5.9, Podman 6.0.1, and the selected SeaweedFS 4.40-dle.1 object-store
-build. The current Node lock instead records Next.js 16.3.6 and
-electron-builder 26.15.3; the later source also locks `pypdf==6.19.0`,
-`soupsieve==2.10`, and transitive `nltk==3.10.3`. Exact service image
+build. The current Node lock instead records Next.js 16.5.1 and
+electron-builder 26.18.0; the later source also locks `pypdf==6.21.4` and
+`soupsieve==4.0`, and no longer includes `nltk`. Exact service image
 versions/digests and license fields are recorded in the service candidate lock
 and release manifest. The historical manifest does not attest the later source.
 The October 26 owner-approved repair removes LlamaIndex/NLTK, refreshes the

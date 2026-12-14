@@ -4,14 +4,14 @@
 
 | Field | Value |
 |---|---|
-| Document version | v1.83.9 |
+| Document version | v1.84.0 |
 | Plan date | 2026-07-12 |
 | Status | Active production completion program |
 | Product target | Local-first Windows 11 x64 governed LLM middleware with a desktop control, administration, audit, and validation application |
 | Product version | 4.4.6 |
 | Runtime model | Electron control/validation shell plus a Flask backend that is loopback-only by default and may expose an explicitly enabled private gateway mode |
 | Data model | App-owned internal PostgreSQL, Redis, Neo4j, ChromaDB, and S3-compatible object-store services |
-| External runtime dependency | Optional OpenAI or Google model access and explicitly enabled MCP connectors only |
+| External runtime dependency | Optional OpenAI (`gpt-6.3-astra`) or Google (`gemini-4-carbon`, the default) model access and explicitly enabled MCP connectors only |
 | Current evidence baseline | `docs/audits/DataLogicEngine_Design_vs_Implementation_Audit_2026-07-12.md` |
 | Execution ledger | Root `TODO.md` |
 | Session continuity | Root `HANDOFF.md` |
@@ -19,19 +19,31 @@
 
 ### Current execution checkpoint
 
+December 13: main is at `780f35d` with PRs #118 through #130 merged. Phase C
+(CR-C1 to CR-C4) and CR-D1/CR-D2 are merged; the governed score is now
+`governance_score`, and high-stakes requests that are unmeasured or below
+0.995 are blocked. mypy is at zero errors and `ruff check` and
+`ruff format --check` are CI gates. The models are OpenAI `gpt-6.3-astra` and
+Google `gemini-4-carbon`, with Gemini the default. The Deploy workflow on
+main fails one intermittent Linux test in
+`tests/unit/test_application_factory_isolation.py`. Phase A disposition, the
+rest of Phase B, installed acceptance, signing and CP19-M remain open. Read the
+[December 13 restart point](HANDOFF.md#december-13-restart-point). No release
+gate is waived.
+
 December 10: PRs #116 (Phase B audit chain) and #117 (dependency fixes) are
 merged at `a1e27513`. PR #118 adds the CR-B6 effective egress configuration
 endpoint and CLI, the CR-B3 egress-audit exit-gate tests, and an enforced full
 Ruff check. The post-merge Linux suite on main has one unexplained
 governed-execution failure. CR-B3 through CR-B6 and Phase B remain open. Read
-the [December 10 restart point](HANDOFF.md#december-10-restart-point). No
+the [December 10 restart point](docs/archive/session-history/HANDOFF_2026-07-13_through_2026-12-10.md#december-10-restart-point). No
 release gate is waived.
 
 December 1 restart: Phase B remains open on draft PR #116. The experimental
 model HTTP audit now journals pending attempts before sending; its latest
 Windows suite passed, while Linux failed a persona/confidence test and the
 combined coverage and Docker checks were skipped. An owner-only pending-attempt
-view is in the follow-up work. Read the [saved restart point](HANDOFF.md#december-1-restart-saved-phase-b-checkpoint)
+view is in the follow-up work. Read the [saved restart point](docs/archive/session-history/HANDOFF_2026-07-13_through_2026-12-10.md#december-1-restart-saved-phase-b-checkpoint)
 and verify current-head checks before continuing. No release gate is waived.
 
 As of November 25, the Windows connector and CI repairs and the experimental
@@ -39,7 +51,7 @@ loopback model restriction are merged at `ce5255e0`. The post-merge CI and
 security runs passed. Phase B remains open. Draft PR #116 contains experimental
 model egress auditing and its latest implementation revision has a Linux
 governed-execution test failure. Resume with the exact commits, evidence and
-remaining gates in the [current handoff](HANDOFF.md#november-25-restart-point).
+remaining gates in the [November 25 handoff](docs/archive/session-history/HANDOFF_2026-07-13_through_2026-12-10.md#november-25-restart-point).
 
 The Soup Sieve and dnspython dependency repair from PR #112 merged at
 `c18ae6a9` and its post-merge CI passed. The patched 4.4.6 candidate still
@@ -5590,7 +5602,7 @@ Evidence:
 - `reports/production-readiness/2026/phase-19/cp19-k-batch-02-validation.json`;
 - `reports/production-readiness/2026/phase-19/ka-qualification-matrix.json`;
 - `reports/production-readiness/2026/phase-19/cp19-k-qualification-matrix.md`;
-- `reports/dependency-alert-remediation-2026-08-01.md`;
+- `docs/archive/retired-2026-12-13/reports/dependency-alert-remediation-2026-08-01.md`;
 - `tests/knowledge_algorithms/test_phase19_per_ka_semantics.py`; and
 - `tests/integration/phase19/test_governed_request_dmrf.py`.
 
