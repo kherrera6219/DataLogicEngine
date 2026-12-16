@@ -40,7 +40,7 @@ exceptions. Source integration does not alter the production/public release
 The approved product runs on a user-controlled Windows 11 system or Windows VM.
 Application databases and services are app-owned and local by default. Selected
 data can leave the device when the owner initiates a request to a configured
-OpenAI or Google provider, starts an approved MCP connector operation, uses an
+OpenAI, Google or Anthropic provider, starts an approved MCP connector operation, uses an
 approved Client Gateway application, or exports/shares data. External telemetry,
 license check-in, update-check egress, crash-reporting egress, and phone-home are
 not approved product behavior.

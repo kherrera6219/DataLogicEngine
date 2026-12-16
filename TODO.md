@@ -64,9 +64,10 @@ Main is at `780f35d`.
       at `a1e27513` did not recur in the main CI and Deploy runs checked on
       December 13, after PR #119's timeout fix. Its
       cause is not confirmed; reopen it if it fails again.
-- [ ] Build a model selector covering OpenAI, Gemini and Anthropic Claude
-      models. Anthropic is a new outbound destination and needs the owner's
-      approval and the CR-B egress controls before it ships.
+- [x] Build a model selector covering OpenAI, Gemini and Anthropic Claude
+      models. The owner approved Anthropic and its official SDK on
+      December 16; its client runs under the CR-B egress guard (httpx2
+      variant). Installed acceptance with a real Anthropic key is still open.
 - [ ] Synchronize the local `.venv` with `requirements.lock` (PyJWT 2.15.1,
       test-only `chromadb`).
 
@@ -1671,8 +1672,6 @@ before further Algorithms, manifest, security-wiring, API-contract, or axis work
 - Evaluation-set ground truth (CR-F2).
 - Disposition of the January standards assessment (CR-D6).
 - Approval before any test is retired (CR-A3, CR-D3).
-- Approval for Anthropic as a new model-provider destination, before the
-  model selector ships it.
 
 Completed checkpoints through 2026-08-27 and the superseded 4.4.3 next action
 are in

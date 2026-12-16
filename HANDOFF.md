@@ -97,9 +97,10 @@ for triage in the repository's Security tab.
    attestation from real network observation; decide whether model egress
    auditing is on by default (CR-B3); verify CR-B6 in an installed build.
 5. Phase D: CR-D3 to CR-D6.
-6. Planned features: a model selector covering OpenAI, Gemini and Anthropic
-   Claude models. Adding Anthropic is a new outbound destination, so it needs
-   the owner's approval and must stay inside the CR-B egress controls.
+6. Model selector: OpenAI, Gemini and Anthropic Claude lineups ship in the
+   provider manifest (owner approved Anthropic and its SDK on December 16).
+   Open: installed acceptance with a real Anthropic key, and the same
+   CR-B4/CR-B5 egress proof for `api.anthropic.com`.
 7. Release gates: EV code signing (CR-E4), the FIPS-capable crypto layer
    (CR-E6), the labeled evaluation set (CR-F2), installed acceptance, and
    CP19-M.

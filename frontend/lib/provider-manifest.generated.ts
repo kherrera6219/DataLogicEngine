@@ -17,6 +17,33 @@ export const PROVIDER_MANIFEST = {
           "max_input_tokens": 1050000,
           "max_context_tokens": 1050000,
           "reasoning_effort": "high"
+        },
+        {
+          "id": "gpt-6.2-sol",
+          "label": "GPT-6.2 Sol",
+          "minimum_output_tokens": 16,
+          "max_output_tokens": 128000,
+          "max_input_tokens": 922000,
+          "max_context_tokens": null,
+          "reasoning_effort": "medium"
+        },
+        {
+          "id": "gpt-6.1-terra",
+          "label": "GPT-6.1 Terra",
+          "minimum_output_tokens": 16,
+          "max_output_tokens": 128000,
+          "max_input_tokens": 1050000,
+          "max_context_tokens": 1050000,
+          "reasoning_effort": "medium"
+        },
+        {
+          "id": "gpt-6-luna",
+          "label": "GPT-6 Luna",
+          "minimum_output_tokens": 16,
+          "max_output_tokens": 128000,
+          "max_input_tokens": 1050000,
+          "max_context_tokens": 1050000,
+          "reasoning_effort": "medium"
         }
       ],
       "api_key_environment": [
@@ -49,6 +76,42 @@ export const PROVIDER_MANIFEST = {
           "max_input_tokens": 1048576,
           "max_context_tokens": 1048576,
           "reasoning_effort": null
+        },
+        {
+          "id": "gemini-4-argon",
+          "label": "Gemini 4 Argon",
+          "minimum_output_tokens": 1,
+          "max_output_tokens": 65536,
+          "max_input_tokens": 1048576,
+          "max_context_tokens": 1048576,
+          "reasoning_effort": null
+        },
+        {
+          "id": "gemini-4-hydrogen",
+          "label": "Gemini 4 Hydrogen",
+          "minimum_output_tokens": 1,
+          "max_output_tokens": 65536,
+          "max_input_tokens": 1048576,
+          "max_context_tokens": 1048576,
+          "reasoning_effort": null
+        },
+        {
+          "id": "gemini-3.8-flash",
+          "label": "Gemini 3.8 Flash",
+          "minimum_output_tokens": 1,
+          "max_output_tokens": 65536,
+          "max_input_tokens": 1048576,
+          "max_context_tokens": null,
+          "reasoning_effort": null
+        },
+        {
+          "id": "gemini-3.5-flash-lite",
+          "label": "Gemini 3.5 Flash-Lite",
+          "minimum_output_tokens": 1,
+          "max_output_tokens": 65536,
+          "max_input_tokens": 1048576,
+          "max_context_tokens": null,
+          "reasoning_effort": null
         }
       ],
       "api_key_environment": [
@@ -57,6 +120,65 @@ export const PROVIDER_MANIFEST = {
       ],
       "base_url_environment": null,
       "request_api": "generate_content",
+      "capabilities": {
+        "native_streaming": true,
+        "buffered_output": true
+      },
+      "pricing": {
+        "status": "unknown",
+        "reason": "No owner-approved, time-bounded pricing record is installed."
+      }
+    },
+    {
+      "id": "anthropic",
+      "label": "Anthropic",
+      "aliases": [
+        "claude"
+      ],
+      "default_model": "claude-opus-5-5",
+      "models": [
+        {
+          "id": "claude-opus-5-5",
+          "label": "Claude Opus 5.5",
+          "minimum_output_tokens": 1,
+          "max_output_tokens": 128000,
+          "max_input_tokens": 1000000,
+          "max_context_tokens": 1000000,
+          "reasoning_effort": "medium"
+        },
+        {
+          "id": "claude-fable-5-2",
+          "label": "Claude Fable 5.2",
+          "minimum_output_tokens": 1,
+          "max_output_tokens": 128000,
+          "max_input_tokens": 1000000,
+          "max_context_tokens": 1000000,
+          "reasoning_effort": "high"
+        },
+        {
+          "id": "claude-sonnet-5-5",
+          "label": "Claude Sonnet 5.5",
+          "minimum_output_tokens": 1,
+          "max_output_tokens": 128000,
+          "max_input_tokens": 1000000,
+          "max_context_tokens": 1000000,
+          "reasoning_effort": "high"
+        },
+        {
+          "id": "claude-haiku-5-5",
+          "label": "Claude Haiku 5.5",
+          "minimum_output_tokens": 1,
+          "max_output_tokens": 128000,
+          "max_input_tokens": 1000000,
+          "max_context_tokens": 1000000,
+          "reasoning_effort": "medium"
+        }
+      ],
+      "api_key_environment": [
+        "ANTHROPIC_API_KEY"
+      ],
+      "base_url_environment": "ANTHROPIC_BASE_URL",
+      "request_api": "messages",
       "capabilities": {
         "native_streaming": true,
         "buffered_output": true

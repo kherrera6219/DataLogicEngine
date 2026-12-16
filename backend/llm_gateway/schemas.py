@@ -194,7 +194,7 @@ class APIKeyExpire(BaseModel):
 
 class ProviderCreate(BaseModel):
     name: str = Field(..., min_length=1)
-    provider_type: Literal["openai", "google"]
+    provider_type: Literal["openai", "google", "anthropic"]
     endpoint: Optional[str] = None
     model_id: Optional[str] = None
     api_key: Optional[str] = None

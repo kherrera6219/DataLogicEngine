@@ -30,12 +30,17 @@ from backend.llm_gateway.model_defaults import (
     default_model_for_provider,
 )
 from backend.llm_gateway.provider_manifest import (
+    PROVIDER_ALIASES,
     PROVIDERS,
     normalize_provider_type,
     provider_definition,
     validate_provider_model,
 )
-from backend.llm_gateway.providers import GoogleProvider, OpenAIProvider
+from backend.llm_gateway.providers import (
+    AnthropicProvider,
+    GoogleProvider,
+    OpenAIProvider,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -318,7 +323,7 @@ class LLMGateway:
         Both ``is_active=True`` AND a stored ``api_key_encrypted`` are required so
         that empty stub provider records never accidentally unlock cloud routing.
         """
-        _CLOUD_TYPES: frozenset[str] = frozenset({"google", "gemini", "openai"})
+        _CLOUD_TYPES: frozenset[str] = frozenset(PROVIDER_ALIASES)
 
         def _query() -> bool:
             rows = LLMProvider.query.filter_by(is_active=True).all()
@@ -388,9 +393,7 @@ class LLMGateway:
             .strip()
             .lower()
         )
-        if preferred == "gemini":
-            preferred = "google"
-        return preferred if preferred in {"openai", "google"} else None
+        return PROVIDER_ALIASES.get(preferred)
 
     @staticmethod
     def _env_provider_sort_key(provider_record: Any) -> tuple[int, int, int]:
@@ -398,8 +401,7 @@ class LLMGateway:
         provider_type = (
             str(getattr(provider_record, "provider_type", "") or "").strip().lower()
         )
-        if provider_type == "gemini":
-            provider_type = "google"
+        provider_type = PROVIDER_ALIASES.get(provider_type, provider_type)
         priority = getattr(provider_record, "priority", 10)
         # On equal priority Gemini wins: it is the everyday default provider.
         return (
@@ -820,6 +822,12 @@ class LLMGateway:
             )
         if provider_type == "google":
             return GoogleProvider(
+                api_key=api_key,
+                base_url=getattr(provider_record, "endpoint", None),
+                timeout_seconds=timeout_seconds,
+            )
+        if provider_type == "anthropic":
+            return AnthropicProvider(
                 api_key=api_key,
                 base_url=getattr(provider_record, "endpoint", None),
                 timeout_seconds=timeout_seconds,

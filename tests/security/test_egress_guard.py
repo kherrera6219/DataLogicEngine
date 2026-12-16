@@ -147,7 +147,15 @@ def test_provider_adapters_do_not_import_http_clients_directly():
     providers = (
         Path(__file__).resolve().parents[2] / "backend" / "llm_gateway" / "providers"
     )
-    forbidden = {"aiohttp", "http", "httpx", "requests", "urllib", "urllib3"}
+    forbidden = {
+        "aiohttp",
+        "http",
+        "httpx",
+        "httpx2",
+        "requests",
+        "urllib",
+        "urllib3",
+    }
     for file in providers.glob("*.py"):
         for node in ast.walk(
             ast.parse(file.read_text(encoding="utf-8"), filename=str(file))

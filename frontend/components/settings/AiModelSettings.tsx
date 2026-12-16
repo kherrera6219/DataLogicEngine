@@ -37,6 +37,23 @@ interface SaveKeyResponse {
   };
 }
 
+const PROVIDER_LABELS: Record<string, string> = Object.fromEntries(
+  PROVIDER_MANIFEST.providers.map((entry) => [entry.id, entry.label])
+);
+
+const MODEL_LABELS: Record<string, string> = Object.fromEntries(
+  PROVIDER_MANIFEST.providers.flatMap((entry) => entry.models.map((model) => [model.id, model.label]))
+);
+
+function providerLabel(providerType: string): string {
+  return PROVIDER_LABELS[providerType] || providerType;
+}
+
+function modelOptionLabel(providerType: string, modelId: string): string {
+  const label = MODEL_LABELS[modelId] || modelId;
+  return DEFAULT_MODEL_BY_PROVIDER[providerType] === modelId ? `${label} (default)` : label;
+}
+
 function isConfigurableProviderType(providerType: string | undefined): boolean {
   return CONFIGURABLE_PROVIDER_TYPES.includes((providerType || '').toLowerCase());
 }
@@ -431,7 +448,7 @@ export function AiModelSettings() {
             <label htmlFor="primary-provider" className="text-sm font-medium">Primary provider</label>
             <Select id="primary-provider" value={preferredProvider || 'auto'} onChange={(event: React.ChangeEvent<HTMLSelectElement>) => setPreferredProvider(event.target.value)}>
               <option value="auto">Use configured default</option>
-              {providers.filter((entry) => isConfigurableProviderType(entry.type) && entry.has_api_key).map((entry) => <option key={entry.type} value={entry.type}>{entry.type} · {entry.model || 'default model'}</option>)}
+              {providers.filter((entry) => isConfigurableProviderType(entry.type) && entry.has_api_key).map((entry) => <option key={entry.type} value={entry.type}>{providerLabel(entry.type)} · {entry.model ? MODEL_LABELS[entry.model] || entry.model : 'default model'}</option>)}
             </Select>
           </div>
           <label className="flex items-start gap-2 text-sm">
@@ -518,7 +535,7 @@ export function AiModelSettings() {
         <Card className="xl:col-span-2">
           <CardHeader>
             <CardTitle className="text-base">Active Model Configuration</CardTitle>
-            <CardDescription>Choose provider/model and save credentials.</CardDescription>
+            <CardDescription>Choose any supported OpenAI, Google Gemini or Anthropic Claude model and save its credentials. Gemini is the default; other providers are used only when you select them.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
             <div className="grid gap-4 md:grid-cols-2">
@@ -530,7 +547,7 @@ export function AiModelSettings() {
                   onChange={(event: React.ChangeEvent<HTMLSelectElement>) => setProvider(event.target.value)}
                 >
                   {providerChoices.map((entry) => (
-                    <option key={entry} value={entry}>{entry}</option>
+                    <option key={entry} value={entry}>{providerLabel(entry)}</option>
                   ))}
                 </Select>
               </div>
@@ -543,7 +560,7 @@ export function AiModelSettings() {
                 >
                   {modelOptions.length === 0 && <option value={effectiveModel}>{effectiveModel}</option>}
                   {modelOptions.map((entry) => (
-                    <option key={entry} value={entry}>{entry}</option>
+                    <option key={entry} value={entry}>{modelOptionLabel(provider, entry)}</option>
                   ))}
                 </Select>
                 {reasoningEffort && (

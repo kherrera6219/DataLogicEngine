@@ -31,8 +31,10 @@ At their recorded checkpoints, CP19-K qualified all 213 KAs and CP19-L passed
 clean-source verification; representative governed KAs executed from an
 installed frozen backend. These results do not close later source regressions.
 Installed OpenAI/Google corpus rows, blinded-human review, and owner approval
-remain open. The current source manifest selects OpenAI `gpt-6.3-astra` with
-explicit High reasoning and Google `gemini-4-carbon`. A forward migration
+remain open. The current source manifest defaults to OpenAI `gpt-6.3-astra`
+with explicit High reasoning, Google `gemini-4-carbon` and Anthropic
+`claude-opus-5-5`, and lets the owner select the other current models listed
+below. A forward migration
 advances known retained provider rows when the new build is installed. The
 available unsigned 4.4.6 engineering installer was built from `0f0d51d1` and
 includes the October dependency/chat repair. Its payload checks pass, but it
@@ -95,22 +97,32 @@ that uses the configured provider.
 ## Providers, models, cost, and quota controls
 
 The provider manifest is the only production model allowlist. It currently
-declares OpenAI through the Responses API and Google through `generate_content`;
-unknown providers and undeclared models fail closed. One selected provider/model
-is used for a request, and the application does not silently switch providers.
-Native stream capability and buffered renderer delivery are identified
-separately.
+declares OpenAI through the Responses API, Google through `generate_content`
+and Anthropic through the Claude `messages` API; unknown providers and
+undeclared models fail closed. One selected provider/model is used for a
+request, and the application does not silently switch providers. Google
+Gemini is the default; OpenAI and Anthropic are used only when the owner
+selects them, prefers them, or holds no other key. Native stream capability and
+buffered renderer delivery are identified separately.
 
-| Provider | Supported default model | API contract | Reasoning default |
-|---|---|---|---|
-| OpenAI | `gpt-6.3-astra` | `responses` | `high` |
-| Google | `gemini-4-carbon` | `generate_content` | Provider-managed |
+| Provider | Supported default model | Other selectable models | API contract | Reasoning default |
+|---|---|---|---|---|
+| OpenAI | `gpt-6.3-astra` | `gpt-6.2-sol`, `gpt-6.1-terra`, `gpt-6-luna` | `responses` | `high` (Astra), `medium` (others) |
+| Google | `gemini-4-carbon` | `gemini-4-argon`, `gemini-4-hydrogen`, `gemini-3.8-flash`, `gemini-3.5-flash-lite` | `generate_content` | Provider-managed |
+| Anthropic | `claude-opus-5-5` | `claude-fable-5-2`, `claude-sonnet-5-5`, `claude-haiku-5-5` | `messages` | `medium` (Opus, Haiku), `high` (Fable, Sonnet) |
 
 The OpenAI adapter sends the explicit Responses API setting
-`reasoning: { effort: "high" }`. The Google adapter retains the stable
-`generate_content` integration exposed by the pinned `google-genai` SDK. Model
-identity is bound to the [OpenAI GPT-6.3 Astra model page](https://developers.openai.com/api/docs/models/gpt-6.3-astra)
-and the [Google Gemini 4 Carbon model page](https://ai.google.dev/gemini-api/docs/models/gemini-4-carbon).
+`reasoning: { effort }` from the manifest. The Google adapter retains the
+stable `generate_content` integration exposed by the pinned `google-genai` SDK.
+The Anthropic adapter uses the pinned `anthropic` SDK, always streams, sends
+the manifest effort as `output_config.effort`, sends no sampling parameters,
+and maps a `refusal` stop reason to `safety_blocked`. It does not enable
+Anthropic's server-side refusal fallback, which would answer with a different
+model. Because the Anthropic SDK is built on `httpx2`, its client uses the
+`httpx2` variant of the same egress guard and audit binding. Model identity is
+bound to the [OpenAI models page](https://developers.openai.com/api/docs/models),
+the [Google Gemini models page](https://ai.google.dev/gemini-api/docs/models)
+and the [Claude models overview](https://platform.claude.com/docs/en/about-claude/models/overview).
 
 Server-owned per-request, session, daily, and monthly call/token ceilings apply.
 Retries and refinements consume the same allowance. At the warning threshold the

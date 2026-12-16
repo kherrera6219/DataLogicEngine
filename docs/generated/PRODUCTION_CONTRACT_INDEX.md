@@ -25,8 +25,9 @@
 
 | Provider ID | Label | Models | Request API | Key environment | Pricing |
 |---|---|---|---|---|---|
-| `openai` | OpenAI | `gpt-6.3-astra` | `responses` | `OPENAI_API_KEY` | `unknown` |
-| `google` | Google | `gemini-4-carbon` | `generate_content` | `GOOGLE_API_KEY`, `GEMINI_API_KEY` | `unknown` |
+| `openai` | OpenAI | `gpt-6.3-astra`, `gpt-6.2-sol`, `gpt-6.1-terra`, `gpt-6-luna` | `responses` | `OPENAI_API_KEY` | `unknown` |
+| `google` | Google | `gemini-4-carbon`, `gemini-4-argon`, `gemini-4-hydrogen`, `gemini-3.8-flash`, `gemini-3.5-flash-lite` | `generate_content` | `GOOGLE_API_KEY`, `GEMINI_API_KEY` | `unknown` |
+| `anthropic` | Anthropic | `claude-opus-5-5`, `claude-fable-5-2`, `claude-sonnet-5-5`, `claude-haiku-5-5` | `messages` | `ANTHROPIC_API_KEY` | `unknown` |
 
 ## Internal service candidate lock
 

@@ -40,6 +40,7 @@ _FALSE_VALUES = frozenset({"0", "false", "no", "off"})
 _ENDPOINT_RESOLUTION: dict[str, tuple[str, str]] = {
     "openai": ("OPENAI_BASE_URL", "https://api.openai.com/v1"),
     "google": ("GOOGLE_GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/"),
+    "anthropic": ("ANTHROPIC_BASE_URL", "https://api.anthropic.com"),
 }
 
 _AIR_GAP_MESSAGES = frozenset(

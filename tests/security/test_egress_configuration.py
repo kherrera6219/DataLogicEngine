@@ -232,7 +232,7 @@ def test_database_record_suppresses_environment_duplicate(monkeypatch):
 
 def test_unsupported_and_keyless_records_are_not_allowed():
     report = build_effective_egress_configuration(
-        [_record("anthropic"), _record("openai", key=False)],
+        [_record("mistral"), _record("openai", key=False)],
         egress_audit_enabled=False,
     )
     unsupported, keyless = report["model_endpoints"]
@@ -296,18 +296,26 @@ def test_egress_audit_state_matches_resolver(
         ("google", None, {}),
         ("google", None, {"GOOGLE_GEMINI_BASE_URL": "http://127.0.0.1:9001/"}),
         ("google", "https://models.example.test/", {}),
+        ("anthropic", None, {}),
+        ("anthropic", None, {"ANTHROPIC_BASE_URL": "http://127.0.0.1:9002/"}),
+        ("anthropic", "https://models.example.test/", {}),
     ],
 )
 def test_reported_origin_matches_real_provider_policy(
     monkeypatch, provider_type, configured, environ
 ):
     """The report must agree with the policy the real adapter constructs."""
+    from backend.llm_gateway.providers.anthropic import AnthropicProvider
     from backend.llm_gateway.providers.google import GoogleProvider
     from backend.llm_gateway.providers.openai import OpenAIProvider
 
     for name, value in environ.items():
         monkeypatch.setenv(name, value)
-    adapter = {"openai": OpenAIProvider, "google": GoogleProvider}[provider_type]
+    adapter = {
+        "openai": OpenAIProvider,
+        "google": GoogleProvider,
+        "anthropic": AnthropicProvider,
+    }[provider_type]
     provider = adapter(api_key="placeholder-not-used", base_url=configured)
 
     report = build_effective_egress_configuration(

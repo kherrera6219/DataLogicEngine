@@ -121,6 +121,7 @@ def test_archive_is_redacted_allowlisted_and_hashed(tmp_path, monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", SECRET)
     monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     result = bundle.SupportBundleBuilder(tmp_path).export(
         output_dir,
         options=bundle.SupportBundleOptions(
@@ -156,6 +157,7 @@ def test_archive_is_redacted_allowlisted_and_hashed(tmp_path, monkeypatch):
         assert environment["provider_keys_configured"] == {
             "openai": True,
             "google": False,
+            "anthropic": False,
         }
 
         inventory = json.loads(archive.read("files.json"))

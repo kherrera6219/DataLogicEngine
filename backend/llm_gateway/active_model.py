@@ -3,7 +3,8 @@
 This is the cloud-only replacement for the former local-Ollama path used by
 internal steps (DSQP answer generation, defense-supervisor screening). The app
 no longer ships local models, so these steps call the user's configured cloud
-model — OpenAI ``gpt-6.3-astra`` or Google ``gemini-4-carbon``.
+model — the OpenAI, Google or Anthropic model the operator selected (Google
+``gemini-4-carbon`` by default).
 
 Design contract
 ---------------
@@ -28,8 +29,6 @@ from core.security.egress_guard import EgressDenied
 
 logger = logging.getLogger(__name__)
 
-_CLOUD_TYPES: tuple[str, ...] = ("openai", "google")
-
 
 def _preferred_env_provider() -> str | None:
     """Return the configured env-provider preference, if one is supported."""
@@ -38,9 +37,9 @@ def _preferred_env_provider() -> str | None:
         .strip()
         .lower()
     )
-    if preferred == "gemini":
-        preferred = "google"
-    return preferred if preferred in {"openai", "google"} else None
+    from backend.llm_gateway.provider_manifest import PROVIDER_ALIASES
+
+    return PROVIDER_ALIASES.get(preferred)
 
 
 def _resolve_active_cloud_configuration() -> Optional[tuple[str, str, str, str | None]]:
@@ -79,9 +78,13 @@ def _resolve_active_cloud_configuration() -> Optional[tuple[str, str, str, str |
                 .all()
             )
             if preferred:
-                preferred_types = {preferred}
-                if preferred == "google":
-                    preferred_types.add("gemini")
+                from backend.llm_gateway.provider_manifest import PROVIDER_ALIASES
+
+                preferred_types = {
+                    name
+                    for name, canonical in PROVIDER_ALIASES.items()
+                    if canonical == preferred
+                }
                 rows = [
                     row
                     for row in rows
@@ -129,18 +132,32 @@ def _resolve_active_cloud_configuration() -> Optional[tuple[str, str, str, str |
         logger.debug("Active cloud model resolution (DB) failed: %s", exc)
 
     # 2. Environment fallback.
-    google_key = os.environ.get("GOOGLE_API_KEY") or os.environ.get("GEMINI_API_KEY")
-    openai_key = os.environ.get("OPENAI_API_KEY")
+    from backend.llm_gateway.provider_manifest import PROVIDERS
+
+    def _env_key(provider_type: str) -> str | None:
+        definition = next(p for p in PROVIDERS if p.id == provider_type)
+        return next(
+            (
+                os.environ[name]
+                for name in definition.api_key_environment
+                if os.environ.get(name)
+            ),
+            None,
+        )
+
     providers = {
-        "openai": ("openai", openai_key, OPENAI_LATEST_MODEL),
-        "google": ("google", google_key, GOOGLE_LATEST_MODEL),
+        "google": ("google", _env_key("google"), GOOGLE_LATEST_MODEL),
+        "openai": ("openai", _env_key("openai"), OPENAI_LATEST_MODEL),
+        "anthropic": (
+            "anthropic",
+            _env_key("anthropic"),
+            default_model_for_provider("anthropic"),
+        ),
     }
     provider_order = [preferred] if preferred else []
-    # Gemini is the everyday default; OpenAI is used when it is the only key
-    # or when the operator prefers it explicitly.
-    provider_order.extend(
-        provider for provider in ("google", "openai") if provider != preferred
-    )
+    # Gemini is the everyday default; OpenAI and Anthropic are used when one
+    # is the only key or when the operator prefers it explicitly.
+    provider_order.extend(provider for provider in providers if provider != preferred)
     for provider in provider_order:
         provider_type, api_key, model = providers[provider]
         if api_key:
@@ -185,11 +202,17 @@ def generate_with_active_model(
     provider_type, api_key, model, endpoint = resolved
 
     try:
-        from backend.llm_gateway.providers import GoogleProvider, OpenAIProvider
+        from backend.llm_gateway.providers import (
+            AnthropicProvider,
+            GoogleProvider,
+            OpenAIProvider,
+        )
 
-        provider: GoogleProvider | OpenAIProvider
+        provider: AnthropicProvider | GoogleProvider | OpenAIProvider
         if provider_type == "google":
             provider = GoogleProvider(api_key=api_key, base_url=endpoint)
+        elif provider_type == "anthropic":
+            provider = AnthropicProvider(api_key=api_key, base_url=endpoint)
         else:
             provider = OpenAIProvider(api_key=api_key, base_url=endpoint)
 

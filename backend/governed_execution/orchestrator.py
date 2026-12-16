@@ -1884,8 +1884,10 @@ class GovernedExecutionOrchestrator:
             and request.metadata.get("desktop_fallback_enabled") is True
         )
         if desktop_fallback:
+            # Gemini is the everyday default; OpenAI is the alternate only
+            # when Gemini itself was first.
             alternate = (
-                "google" if first_provider.provider_type == "openai" else "openai"
+                "openai" if first_provider.provider_type == "google" else "google"
             )
             providers += await self.gateway._get_eligible_providers(
                 alternate,

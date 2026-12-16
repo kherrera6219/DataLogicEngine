@@ -67,10 +67,17 @@ def test_ai_settings_rejects_unsupported_provider_and_model(app, client):
 
     provider_response = client.post(
         "/api/v1/settings/ai",
-        json={"preferred_provider": "anthropic", "preferred_model": "claude-opus-4-7"},
+        json={"preferred_provider": "mistral", "preferred_model": "mistral-large"},
     )
     assert provider_response.status_code == 400
     assert provider_response.get_json()["error"] == "Invalid provider selection"
+
+    retired_claude = client.post(
+        "/api/v1/settings/ai",
+        json={"preferred_provider": "anthropic", "preferred_model": "claude-opus-4-7"},
+    )
+    assert retired_claude.status_code == 400
+    assert retired_claude.get_json()["error"] == "Invalid model selection"
 
     model_response = client.post(
         "/api/v1/settings/ai",
