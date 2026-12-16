@@ -20,6 +20,9 @@
 
 ## Unreleased source after 4.4.6 - 2026-12-13
 
+- Frontend: moved every `semver` copy to a patched release (7.8.6, 6.3.2,
+  5.7.3) for the ReDoS advisory GHSA-rfgr-cjwv-66j6. `app-builder-lib` and
+  `electron-updater` pin `~7.7.3`, so an npm override lifts them to `^7.8.6`.
 - SDKs expose `governance_score`. Python SDK 0.8.0 adds `governance_score`
   and `governance_score_measurement` to `GatewayResult` and `governance_score`
   to `TruthResult` and the overlay result; TypeScript SDK 0.2.0 adds the same
