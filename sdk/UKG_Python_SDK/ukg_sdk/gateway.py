@@ -6,7 +6,7 @@ import json
 from typing import Any, AsyncIterator, Iterator, Literal
 import uuid
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 GATEWAY_CONTRACT_VERSION = "dle-gateway.v1"
@@ -25,8 +25,30 @@ class GatewayResult(BaseModel):
     contract_version: str
     status: str
     usage: dict[str, Any] = Field(default_factory=dict)
-    confidence_score: float | None = None
+    governance_score: float | None = None
+    governance_score_measurement: dict[str, Any] | None = None
+    confidence_score: float | None = Field(
+        default=None,
+        deprecated="Use governance_score; confidence_score is kept for older gateways.",
+    )
     citations: list[dict[str, Any]] = Field(default_factory=list)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _mirror_score_fields(cls, data: Any) -> Any:
+        """Fill governance_score from confidence_score for older gateways, and back."""
+        if not isinstance(data, dict):
+            return data
+        mirrored = dict(data)
+        if mirrored.get("governance_score") is None:
+            mirrored["governance_score"] = mirrored.get("confidence_score")
+        if mirrored.get("confidence_score") is None:
+            mirrored["confidence_score"] = mirrored.get("governance_score")
+        if mirrored.get("governance_score_measurement") is None:
+            mirrored["governance_score_measurement"] = mirrored.get(
+                "confidence_measurement"
+            )
+        return mirrored
 
 
 class GatewayCapabilities(BaseModel):

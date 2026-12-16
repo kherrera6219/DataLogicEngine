@@ -7,6 +7,7 @@ import pytest
 
 from ukg_sdk import UKGAsyncClient, UKGClient
 from ukg_sdk.exceptions import ConflictError, UKGError
+from ukg_sdk.gateway import GatewayResult
 
 
 def _result_payload() -> dict:
@@ -210,3 +211,24 @@ async def test_async_gateway_chat_uses_the_same_contract() -> None:
     finally:
         await client.close()
     assert result.run_id == "run-123"
+
+
+@pytest.mark.parametrize(
+    ("scores", "expected"),
+    [
+        ({"governance_score": 0.97, "confidence_score": 0.97}, 0.97),
+        ({"confidence_score": 0.5}, 0.5),
+        ({"governance_score": 0.8}, 0.8),
+        ({}, None),
+    ],
+)
+def test_gateway_result_exposes_governance_score_with_deprecated_alias(
+    scores, expected
+) -> None:
+    base = _result_payload()["data"]
+    base.pop("confidence_score")
+    result = GatewayResult.model_validate({**base, **scores})
+
+    assert result.governance_score == expected
+    with pytest.warns(DeprecationWarning):
+        assert result.confidence_score == expected

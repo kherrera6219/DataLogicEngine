@@ -49,6 +49,8 @@ Main is at `780f35d`.
       (PRs #125, #126).
 - [x] Rename the governed score to `governance_score` (CR-D1/CR-D2) and block
       high-stakes requests that are unmeasured or below 0.995 (PRs #127, #130).
+- [x] Expose `governance_score` in the Python SDK 0.8.0 and TypeScript SDK
+      0.2.0, keeping `confidence_score` as a deprecated alias.
 - [x] Move to OpenAI `gpt-6.3-astra` and Google `gemini-4-carbon`, with Gemini
       as the default (PR #129).
 - [ ] Investigate the Deploy failure on main:

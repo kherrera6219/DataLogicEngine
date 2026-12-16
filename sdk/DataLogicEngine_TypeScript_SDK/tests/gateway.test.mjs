@@ -54,6 +54,34 @@ test("chat is automatically idempotent and returns the governed contract", async
   assert.ok(seen[0].idempotency_key.length >= 8);
 });
 
+test("chat exposes governance_score and keeps confidence_score as an alias", async () => {
+  const measured = new DataLogicEngineClient({
+    apiKey: "ukg_test",
+    fetch: async () => Response.json({
+      data: { ...result, governance_score: 0.97, confidence_score: 0.97, governance_score_measurement: { formula: "dle-confidence.v1" } },
+    }),
+  });
+  const fresh = await measured.chat([{ role: "user", content: "hello" }]);
+  assert.equal(fresh.governance_score, 0.97);
+  assert.equal(fresh.confidence_score, 0.97);
+  assert.deepEqual(fresh.governance_score_measurement, { formula: "dle-confidence.v1" });
+
+  const older = new DataLogicEngineClient({
+    apiKey: "ukg_test",
+    fetch: async () => Response.json({ data: { ...result, confidence_score: 0.5 } }),
+  });
+  const legacy = await older.chat([{ role: "user", content: "hello" }]);
+  assert.equal(legacy.governance_score, 0.5);
+
+  const unmeasured = new DataLogicEngineClient({
+    apiKey: "ukg_test",
+    fetch: async () => Response.json({ data: result }),
+  });
+  const none = await unmeasured.chat([{ role: "user", content: "hello" }]);
+  assert.equal(none.governance_score, null);
+  assert.equal(none.confidence_score, null);
+});
+
 test("only idempotent writes retry", async () => {
   let calls = 0;
   const client = new DataLogicEngineClient({

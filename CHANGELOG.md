@@ -20,6 +20,11 @@
 
 ## Unreleased source after 4.4.6 - 2026-12-13
 
+- SDKs expose `governance_score`. Python SDK 0.8.0 adds `governance_score`
+  and `governance_score_measurement` to `GatewayResult` and `governance_score`
+  to `TruthResult` and the overlay result; TypeScript SDK 0.2.0 adds the same
+  fields to `GatewayResult`. `confidence_score` stays as a deprecated alias,
+  and older gateways that send only `confidence_score` still fill the new field.
 - Model selector across the three providers. The manifest now lists each
   provider's current lineup: OpenAI `gpt-6.3-astra` (default), `gpt-6.2-sol`,
   `gpt-6.1-terra`, `gpt-6-luna`; Google `gemini-4-carbon` (default),

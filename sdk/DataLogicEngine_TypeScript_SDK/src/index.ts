@@ -50,10 +50,28 @@ export type GatewayResult = {
   contract_version: string;
   status: string;
   usage: Record<string, unknown>;
+  /** Governance score for the answer, or null when it was not measured. */
+  governance_score: number | null;
+  governance_score_measurement?: Record<string, unknown> | null;
+  /** @deprecated Use governance_score. Kept for older gateways and callers. */
   confidence_score: number | null;
   citations: Array<Record<string, unknown>>;
   [key: string]: unknown;
 };
+
+function withGovernanceScore(data: GatewayResult): GatewayResult {
+  const governance = data.governance_score ?? data.confidence_score ?? null;
+  const measurement =
+    data.governance_score_measurement ??
+    (data.confidence_measurement as Record<string, unknown> | null | undefined) ??
+    null;
+  return {
+    ...data,
+    governance_score: governance,
+    governance_score_measurement: measurement,
+    confidence_score: data.confidence_score ?? governance,
+  };
+}
 
 export type GatewayCapabilities = {
   contract_version: typeof GATEWAY_CONTRACT_VERSION;
@@ -175,7 +193,7 @@ export class DataLogicEngineClient {
       Accept: accept,
       Authorization: `Bearer ${this.apiKey}`,
       "Content-Type": "application/json",
-      "User-Agent": "datalogicengine-typescript/0.1.0",
+      "User-Agent": "datalogicengine-typescript/0.2.0",
       "X-API-Version": GATEWAY_CONTRACT_VERSION,
     };
   }
@@ -253,7 +271,7 @@ export class DataLogicEngineClient {
         details: data.gateway_contract_version,
       });
     }
-    return data;
+    return withGovernanceScore(data);
   }
 
   async capabilities(signal?: AbortSignal): Promise<GatewayCapabilities> {

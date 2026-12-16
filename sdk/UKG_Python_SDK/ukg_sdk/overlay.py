@@ -17,6 +17,14 @@ import httpx
 from .egress import async_client
 
 
+def _governance_score(data: Dict[str, Any]) -> Optional[float]:
+    """Read governance_score, falling back to confidence_score from older gateways."""
+    score = data.get("governance_score")
+    if score is None:
+        score = data.get("confidence_score")
+    return score
+
+
 class UKGOverlay:
     """Compatibility facade over the canonical DataLogicEngine gateway."""
 
@@ -118,7 +126,9 @@ class UKGOverlay:
             "model_used": data.get("model_used"),
             "usage": data.get("usage", {}),
             "coordinate": data.get("coordinates"),
-            "confidence": data.get("confidence_score"),
+            "governance_score": _governance_score(data),
+            # Deprecated alias of governance_score, kept for existing callers.
+            "confidence": _governance_score(data),
             "claims": data.get("claims", []),
             "evidence_count": data.get("evidence_count", 0),
             "trace": (data.get("trace_summary") or {}).get("steps", [])

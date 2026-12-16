@@ -100,7 +100,9 @@ async def main():
 asyncio.run(main())
 ```
 
-`confidence` is `None` until a versioned evidence-confidence formula is
-implemented. The validation stage remains available in the authoritative trace.
+`governance_score` is the gateway's measured governance score, or `None` when
+the gateway did not measure one. `confidence` (and `confidence_score` on
+`GatewayResult`) is a deprecated alias that holds the same value. The validation
+stage remains available in the authoritative trace.
 
 See `docs/API_REFERENCE.md` and `docs/HOWTO.md`.

@@ -50,6 +50,7 @@ async def test_run_uses_canonical_gateway_and_preserves_unmeasured_confidence():
 
     assert result["answer"] == "service answer"
     assert result["contract_version"] == "governed.v1"
+    assert result["governance_score"] is None
     assert result["confidence"] is None
     assert result["trace"] == ["admission", "provider"]
     assert seen == [

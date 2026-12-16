@@ -14,8 +14,13 @@ const result = await client.chat([
   { role: "user", content: "Summarize the approved evidence." },
 ]);
 
-console.log(result.response, result.run_id);
+console.log(result.response, result.run_id, result.governance_score);
 ```
+
+`governance_score` is the gateway's measured governance score, or `null` when
+it was not measured. `confidence_score` is a deprecated alias holding the same
+value; responses from older gateways that send only `confidence_score` still
+fill `governance_score`.
 
 Synchronous chat retries are protected by an automatically generated
 idempotency key. `client.stream()` exposes live governed stage events and
