@@ -94,6 +94,8 @@ a = Analysis(
         'pypdf',
         'docx',
         'openai',
+        'anthropic',
+        'httpx2',
         'langchain_openai',
         'langchain_community',
         'dotenv',

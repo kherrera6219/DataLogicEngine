@@ -307,11 +307,12 @@ class TestModelDefaults:
         assert default_model_for_provider("openai") == OPENAI_LATEST_MODEL
         assert default_model_for_provider("google") == GOOGLE_PRIMARY_MODEL
         assert default_model_for_provider("gemini") == GOOGLE_PRIMARY_MODEL
-        assert SUPPORTED_PROVIDER_TYPES == {"openai", "google"}
+        assert default_model_for_provider("claude") == "claude-opus-5-5"
+        assert SUPPORTED_PROVIDER_TYPES == {"openai", "google", "anthropic"}
 
     def test_unknown_provider_fails_closed(self):
         provider = MagicMock()
-        provider.provider_type = "anthropic"
+        provider.provider_type = "mistral"
         provider.model_id = None
 
         with pytest.raises(ValueError, match="Unsupported provider"):

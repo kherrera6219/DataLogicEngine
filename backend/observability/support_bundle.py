@@ -249,6 +249,7 @@ def safe_environment() -> dict[str, Any]:
         "google": bool(
             os.environ.get("GOOGLE_API_KEY") or os.environ.get("GEMINI_API_KEY")
         ),
+        "anthropic": bool(os.environ.get("ANTHROPIC_API_KEY")),
     }
     return safe_env
 

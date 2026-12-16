@@ -686,7 +686,7 @@ GovernedExecutionOrchestrator
   -> construct approved provider messages
   -> LLMGateway bounded provider method
   -> _get_eligible_providers()   (DB first, supported env fallback)
-  -> select exactly one OpenAI or Google provider/model
+  -> select exactly one OpenAI, Google or Anthropic provider/model
   -> enforce request/session/day/month call, token, and known-spend budgets
   -> CircuitBreaker.can_execute()?
   -> backend async provider.complete()
@@ -769,7 +769,7 @@ provider call.
 - `backend/llm_gateway/gateway.py` — `execute()` adapter/orchestrator entry,
   bounded provider handling, eligibility, error classification, circuit breaker,
   and usage persistence
-- `backend/llm_gateway/providers/` — backend-owned async OpenAI/Google adapters
+- `backend/llm_gateway/providers/` — backend-owned async OpenAI, Google and Anthropic adapters
 - `backend/llm_gateway/provider_budget.py` — server-owned budget policy
 - `backend/llm_gateway/provider_errors.py` — typed retry/replay/failure policy
 - `backend/llm_gateway/api.py` — gateway, cancellation, queue, status, and ledger routes

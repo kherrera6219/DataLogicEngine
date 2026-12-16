@@ -57,7 +57,7 @@ policy. The approved product is not a vendor-operated multi-tenant SaaS.
 | Application | Electron desktop shell with a backend bound to loopback by default |
 | Integration | Versioned same-host API gateway; private Windows gateway only after its separate qualification |
 | Identity | Single owner/operator with Windows and installation-bound controls; not multi-tenant identity |
-| Providers | Owner-configured OpenAI or Google credentials and approved manifest models |
+| Providers | Owner-configured OpenAI, Google or Anthropic credentials and approved manifest models |
 | Data plane | App-owned PostgreSQL, Redis, Neo4j, ChromaDB, and app-owned S3-compatible object store production services |
 | Connectors | Owner-approved local MCP stdio processes within recorded scope and consent |
 | Distribution | Signed, timestamped Windows installer after all release authorities pass |
@@ -84,7 +84,7 @@ connectors are also excluded unless a later approved requirement reopens them.
 | DLE-FR-001 | Every approved client request shall enter through the versioned gateway/security envelope and the backend-owned governed request path. | Route inventory, contract tests, built-in-chat parity, installed native/SSE/async traces |
 | DLE-FR-002 | The governed path shall record one causal run identity across admission, policy, routing, personas, model/tool execution, evidence, convergence, memory, audit, and response. | Trace schema/tests and installed correlation walkthrough |
 | DLE-FR-003 | The product shall distinguish completed, blocked, failed, cancelled, capability-unavailable, and not-measured outcomes without fabricating stages, confidence, provider state, or durable effects. | API/UI contract tests, failure injection, trace review |
-| DLE-FR-004 | The owner shall be able to configure and bounded-test OpenAI or Google credentials without exposing plaintext credentials to the renderer or clients. | Credential tests, provider manifest, installed provider matrix |
+| DLE-FR-004 | The owner shall be able to configure and bounded-test OpenAI, Google or Anthropic credentials without exposing plaintext credentials to the renderer or clients. | Credential tests, provider manifest, installed provider matrix |
 | DLE-FR-005 | The desktop shall provide real backend-backed chat, session history, trace, graph/knowledge, simulation, Truth Engine, MCP, settings, privacy, diagnostics, and administration workflows. | UI inventory, handler-to-durable-effect matrix, installed walkthrough |
 | DLE-FR-006 | Knowledge ingestion shall preserve source identity and provenance across PostgreSQL, object storage, graph, vector, retrieval, update, repair, and deletion operations. | Ingestion/reconciliation tests and populated installed drill |
 | DLE-FR-007 | Memory promotion, export, deletion, compaction, and recovery shall be owner-controlled, integrity-checked, and trust-aware. | Memory contract tests and retained-data recovery evidence |

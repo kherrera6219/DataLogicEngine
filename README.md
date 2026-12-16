@@ -33,7 +33,7 @@ between people or applications and cloud AI models. It provides one governed
 path for AI requests, knowledge retrieval, reasoning, validation, durable
 effects, evidence, and audit. The product combines a desktop control center, an
 authenticated API gateway, the Universal Knowledge Graph (UKG), a governed
-reasoning pipeline, and owner-selected OpenAI or Google inference.
+reasoning pipeline, and owner-selected OpenAI, Google or Anthropic inference.
 
 The built-in chat is a reference client for the same gateway that approved
 applications, agents, and chatbots can use. DataLogicEngine is not a model and
@@ -165,7 +165,7 @@ Core capabilities include:
 - Universal Knowledge Graph and 17-axis knowledge framework
 - 10-layer Truth Engine and 12-step refinement workflow
 - 213-capability Knowledge Algorithm framework
-- Governed OpenAI or Google model-provider integration using owner-supplied keys
+- Governed OpenAI, Google or Anthropic model-provider integration using owner-supplied keys
 - Provenance-aware knowledge ingestion, graph and vector retrieval, and memory
 - Budgeted simulations with lifecycle, checkpoints, and retained artifacts
 - Owner-approved MCP connectors with explicit scope and consent
@@ -184,7 +184,7 @@ Core capabilities include:
 4. The governed reasoning path coordinates personas, Knowledge Algorithms,
    refinement, tools, and simulations that are allowed for the request.
 5. If external inference is needed and permitted, the backend calls the
-   owner-selected OpenAI or Google model without exposing that provider key to
+   owner-selected OpenAI, Google or Anthropic model without exposing that provider key to
    the client.
 6. Truth, evidence, and policy checks evaluate the outcome and distinguish
    completed, blocked, failed, cancelled, unavailable, and unmeasured states.
@@ -232,7 +232,7 @@ certifications.
 - Access: Electron desktop shell and a same-host, loopback-bound gateway by
   default
 - Identity: single owner/operator with installation-bound local controls
-- Providers: owner-configured OpenAI or Google credentials and approved models
+- Providers: owner-configured OpenAI, Google or Anthropic credentials and approved models
 - Connectors: owner-approved local MCP processes with recorded scope and consent
 - Data: app-owned PostgreSQL, Redis, Neo4j, ChromaDB, and S3-compatible storage
 - Excluded from 4.4.6: public-internet exposure, public self-registration,
@@ -280,7 +280,7 @@ flowchart LR
   DesktopAPI --> Governed["Governed request orchestrator"]
   Policy --> Governed
   Governed --> Reasoning["Retrieval, UKG, KAs, DMRF, TruthCore"]
-  Governed --> Provider["OpenAI or Google"]
+  Governed --> Provider["OpenAI, Google or Anthropic"]
   Governed --> Stores["App-owned local data plane"]
   Stores --> PostgreSQL
   Stores --> Redis
@@ -471,7 +471,7 @@ Invoke-RestMethod http://localhost:5000/ready
 ```
 
 Approved clients authenticate with DataLogicEngine-issued credentials. They do
-not receive the underlying OpenAI or Google credential. See the [OpenAPI
+not receive the underlying OpenAI, Google or Anthropic credential. See the [OpenAPI
 contract](docs/openapi.yaml) for the integration surface.
 
 ## Configuration
@@ -481,7 +481,7 @@ include:
 
 - Application signing, session, JWT, and CSRF secrets
 - PostgreSQL, Redis, Neo4j, ChromaDB, and object-store endpoints
-- OpenAI or Google provider selection and credentials
+- OpenAI, Google or Anthropic provider selection and credentials
 - Gateway listener, client scopes, quotas, and trusted hosts
 - Logging, audit retention, backup, and support-bundle policies
 

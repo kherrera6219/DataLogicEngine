@@ -13,6 +13,7 @@ from typing import Any, Callable, NoReturn, cast
 from urllib.parse import unquote, urlsplit
 
 import httpx
+import httpx2
 import requests
 from requests import exceptions
 
@@ -513,6 +514,104 @@ class GuardedAsyncHTTPTransport(httpx.AsyncHTTPTransport):
         return response
 
 
+class _CountingAsyncX2Request(httpx2.AsyncByteStream):
+    def __init__(self, stream: httpx2.AsyncByteStream, audit: _AuditAttempt) -> None:
+        self.stream, self.audit = stream, audit
+
+    async def __aiter__(self):
+        async for chunk in self.stream:
+            self.audit.count(outgoing=True, size=len(chunk))
+            yield chunk
+
+    async def aclose(self) -> None:
+        await self.stream.aclose()
+
+
+class _CountingAsyncX2Response(httpx2.AsyncByteStream):
+    def __init__(self, stream: httpx2.AsyncByteStream, audit: _AuditAttempt) -> None:
+        self.stream, self.audit = stream, audit
+
+    async def __aiter__(self):
+        try:
+            async for chunk in self.stream:
+                self.audit.count(outgoing=False, size=len(chunk))
+                yield chunk
+        finally:
+            await asyncio.to_thread(self.audit.emit, "allow")
+
+    async def aclose(self) -> None:
+        try:
+            await self.stream.aclose()
+        finally:
+            await asyncio.to_thread(self.audit.emit, "allow")
+
+
+class GuardedAsyncHTTPX2Transport(httpx2.AsyncHTTPTransport):
+    """The async egress guard for SDKs built on ``httpx2`` (Anthropic 2.x).
+
+    Same policy check, audit binding and byte counting as
+    :class:`GuardedAsyncHTTPTransport`; only the HTTP library differs.
+    """
+
+    def __init__(
+        self,
+        policy: EgressPolicy,
+        *,
+        audit_sink: Callable[..., object] | None = None,
+        request_id: str | None = None,
+        audit_resolver: Callable[[], AuditBinding | None] | None = None,
+    ) -> None:
+        super().__init__(trust_env=False)
+        self.policy = policy
+        if audit_sink is not None and (not request_id or audit_resolver is not None):
+            raise ValueError("An audit request ID is required")
+        self.audit_sink, self.request_id = audit_sink, request_id
+        self.audit_resolver = audit_resolver
+
+    async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
+        binding = (
+            self.audit_resolver()
+            if self.audit_resolver is not None
+            else (
+                (self.audit_sink, self.request_id or "")
+                if self.audit_sink is not None
+                else None
+            )
+        )
+        if binding is None:
+            self.policy.check(cast(httpx.Request, request))
+            return await super().handle_async_request(request)
+        sink, request_id = binding[:2]
+        audit = _AuditAttempt(
+            sink,
+            cast(httpx.Request, request),
+            request_id,
+            binding[2] if len(binding) == 3 else None,
+        )
+        try:
+            self.policy.check(cast(httpx.Request, request))
+        except EgressDenied:
+            await asyncio.to_thread(audit.emit, "deny")
+            raise
+        await asyncio.to_thread(audit.start)
+        request.stream = _CountingAsyncX2Request(
+            cast(httpx2.AsyncByteStream, request.stream), audit
+        )
+        try:
+            response = await super().handle_async_request(request)
+        except BaseException:
+            await asyncio.to_thread(audit.emit, "allow")
+            raise
+        if response.is_stream_consumed:
+            audit.count(outgoing=False, size=len(response.content))
+            await asyncio.to_thread(audit.emit, "allow")
+        else:
+            response.stream = _CountingAsyncX2Response(
+                cast(httpx2.AsyncByteStream, response.stream), audit
+            )
+        return response
+
+
 class _LoopbackRequestsAdapter(requests.adapters.HTTPAdapter):
     """Enforce one local origin for libraries that require requests.Session."""
 
@@ -673,6 +772,21 @@ def model_async_client(
 ) -> httpx.AsyncClient:
     return httpx.AsyncClient(
         transport=GuardedAsyncHTTPTransport(policy, audit_resolver=audit_resolver),
+        follow_redirects=False,
+        trust_env=False,
+        timeout=timeout,
+    )
+
+
+def model_async_httpx2_client(
+    policy: EgressPolicy,
+    *,
+    timeout: float,
+    audit_resolver: Callable[[], AuditBinding | None] | None = None,
+) -> httpx2.AsyncClient:
+    """``model_async_client`` for SDKs built on ``httpx2`` (Anthropic 2.x)."""
+    return httpx2.AsyncClient(
+        transport=GuardedAsyncHTTPX2Transport(policy, audit_resolver=audit_resolver),
         follow_redirects=False,
         trust_env=False,
         timeout=timeout,

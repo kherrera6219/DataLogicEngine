@@ -10,7 +10,7 @@ from models import UserAIPreferences
 
 settings_bp = Blueprint("settings", __name__, url_prefix="/api/v1/settings")
 logger = logging.getLogger(__name__)
-ALLOWED_AI_PREFERENCE_PROVIDERS = frozenset({"auto", "openai", "google"})
+ALLOWED_AI_PREFERENCE_PROVIDERS = frozenset({"auto", "openai", "google", "anthropic"})
 
 
 def _get_or_create_prefs(user_id: int) -> UserAIPreferences:

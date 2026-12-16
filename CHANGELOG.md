@@ -20,6 +20,22 @@
 
 ## Unreleased source after 4.4.6 - 2026-12-13
 
+- Model selector across the three providers. The manifest now lists each
+  provider's current lineup: OpenAI `gpt-6.3-astra` (default), `gpt-6.2-sol`,
+  `gpt-6.1-terra`, `gpt-6-luna`; Google `gemini-4-carbon` (default),
+  `gemini-4-argon`, `gemini-4-hydrogen`, `gemini-3.8-flash`,
+  `gemini-3.5-flash-lite`; and the new Anthropic provider with
+  `claude-opus-5-5` (default), `claude-fable-5-2`, `claude-sonnet-5-5`,
+  `claude-haiku-5-5`. AI Model Controls shows provider and model names and
+  marks each default. Gemini stays the everyday default; OpenAI and Anthropic
+  are used only when selected, preferred, or the only key.
+- New dependency `anthropic==2.22.0` (official SDK, built on `httpx2`). Its
+  client runs through a new `httpx2` variant of the egress guard with the same
+  origin policy, redirect and proxy refusal, and metadata-only audit events.
+  Claude requests always stream, send the manifest effort as
+  `output_config.effort`, send no sampling parameters, and map a `refusal`
+  stop reason to `safety_blocked`. New model endpoint origin:
+  `https://api.anthropic.com` (override with `ANTHROPIC_BASE_URL`).
 - Move Next.js (with `@next/bundle-analyzer` and `eslint-config-next`) from
   16.5.1 to 16.5.2, the December 15, 2026 security release.
 - Move the dev-only Vite from 6.4.5 to 6.4.6 for GHSA-p4f5-76q4-ffq7

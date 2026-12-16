@@ -88,14 +88,19 @@ ports must not be exposed to client machines.
 
 ## Provider operations
 
-An owner-requested candidate adds an opt-in fallback for desktop chat between
-the already configured OpenAI and Google providers. Each attempt remains subject
+An owner-requested candidate adds an opt-in fallback for desktop chat to an
+already configured second provider: Google when the first provider is OpenAI or
+Anthropic, and OpenAI when the first is Google. Each attempt remains subject
 to the request, session, token, time, and spending controls. The second provider
 may receive the question and selected context, so review both providers' data
 handling and billing before enabling it. Installed fallback acceptance is open;
 see `audits/CHAT_PROVIDER_EXPERIENCE_2026-11-02.md`.
 
-The supported providers are OpenAI and Google. The owner saves credentials
+The supported providers are OpenAI, Google and Anthropic, each with the
+current models listed in `config/provider_manifest.v1.json`; Google Gemini is
+the default, and the owner picks the provider and model in AI Model Controls.
+Anthropic adds `api.anthropic.com` (or `ANTHROPIC_BASE_URL`) as a model
+endpoint origin under the same egress guard. The owner saves credentials
 through Provider Connections or the approved protected source. The renderer and
 gateway clients never receive plaintext provider credentials. A key may be
 `stored` but is not `available` until a bounded live test succeeds.

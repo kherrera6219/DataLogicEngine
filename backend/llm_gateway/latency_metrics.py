@@ -12,6 +12,7 @@ from typing import Any, Dict, Optional
 KNOWN_PROVIDER_LABELS = {
     "openai",
     "google",
+    "anthropic",
     "unknown",
     "none",
 }

@@ -230,9 +230,29 @@ describe('AiModelSettings', () => {
     await waitFor(() => {
       expect(request).toHaveBeenCalled();
       // Gemini is the everyday default provider; its thinking level is provider-managed.
-      expect(screen.getByRole('option', { name: 'gemini-4-carbon' })).toBeInTheDocument();
+      expect(screen.getByRole('option', { name: 'Gemini 4 Carbon (default)' })).toBeInTheDocument();
       expect(screen.queryByText(/Reasoning level:/)).not.toBeInTheDocument();
     });
+  });
+
+  it('offers every manifest provider and lists the Claude lineup when Anthropic is chosen', async () => {
+    render(<AiModelSettings />);
+
+    const providerSelect = await screen.findByLabelText('Provider');
+    expect(screen.getByRole('option', { name: 'OpenAI' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Google' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Anthropic' })).toBeInTheDocument();
+
+    fireEvent.change(providerSelect, { target: { value: 'anthropic' } });
+
+    await waitFor(() => {
+      expect(screen.getByRole('option', { name: 'Claude Opus 5.5 (default)' })).toBeInTheDocument();
+    });
+    for (const name of ['Claude Fable 5.2', 'Claude Sonnet 5.5', 'Claude Haiku 5.5']) {
+      expect(screen.getByRole('option', { name })).toBeInTheDocument();
+    }
+    expect((screen.getByLabelText('Model') as HTMLSelectElement).value).toBe('claude-opus-5-5');
+    expect(screen.getByText(/Reasoning level:/)).toHaveTextContent('medium');
   });
 
   it('should handle API key input', async () => {
