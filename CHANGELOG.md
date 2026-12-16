@@ -20,6 +20,8 @@
 
 ## Unreleased source after 4.4.6 - 2026-12-13
 
+- Move Next.js (with `@next/bundle-analyzer` and `eslint-config-next`) from
+  16.5.1 to 16.5.2, the December 15, 2026 security release.
 - Move the dev-only Vite from 6.4.5 to 6.4.6 for GHSA-p4f5-76q4-ffq7
   (critical, network-exposed dev server), which failed the
   `npm audit --audit-level=high` gate.
