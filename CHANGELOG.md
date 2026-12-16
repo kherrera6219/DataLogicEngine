@@ -20,6 +20,9 @@
 
 ## Unreleased source after 4.4.6 - 2026-12-13
 
+- Desktop: remote feature flags load again. The renderer requested
+  `/api/v1/api/v1/feature-flags` (the API base already ends in `/api/v1`) and
+  got a 404, so it silently used build-time flag values.
 - Frontend: moved every `semver` copy to a patched release (7.8.6, 6.3.2,
   5.7.3) for the ReDoS advisory GHSA-rfgr-cjwv-66j6. `app-builder-lib` and
   `electron-updater` pin `~7.7.3`, so an npm override lifts them to `^7.8.6`.
