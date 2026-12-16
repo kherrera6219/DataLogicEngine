@@ -154,7 +154,7 @@ def test_sdk_v070_dsqp_and_coordinate_resolver_work_offline():
     import ukg_sdk
     from ukg_sdk import CoordinateResolver17, DSQPClient
 
-    assert ukg_sdk.__version__ == "0.7.0"
+    assert ukg_sdk.__version__ == "0.8.0"
     coordinate = CoordinateResolver17().resolve("compliance audit risk").to_dict()
     persona = DSQPClient().construct(
         "compliance audit risk", coordinate, axis_number=10
