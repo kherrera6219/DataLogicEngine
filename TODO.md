@@ -39,6 +39,8 @@ Main is at `780f35d`.
       failure by relaxing KA plan per-node timeouts.
 - [x] Clear the Next.js advisories with 16.5.1 (PR #121). GitHub reported
       zero open Dependabot alerts on December 13.
+- [x] Move to Next.js 16.5.2, the December 15 security release. The
+      critical Vite dev-server advisory was cleared with Vite 6.4.6 (PR #132).
 - [x] Bring mypy to zero errors under a CI ratchet gate and fix the 79 real
       bugs behind the last errors (PRs #121, #122).
 - [x] Apply `ruff format` repo-wide and gate it in CI (PR #124).
