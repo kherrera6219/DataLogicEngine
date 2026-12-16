@@ -20,6 +20,12 @@
 
 ## Unreleased source after 4.4.6 - 2026-12-13
 
+- Move the dev-only Vite from 6.4.5 to 6.4.6 for GHSA-p4f5-76q4-ffq7
+  (critical, network-exposed dev server), which failed the
+  `npm audit --audit-level=high` gate.
+- Audit-log integrity verification (`/api/security/audit/verify`) now only
+  opens files inside the audit log directory; other paths return
+  `verified: false` with "Log file is outside the audit log directory".
 - The TruthGate policy (`policies/truthgate.rego` and its Python fallback)
   now treats `high_risk`, `high` and `critical` as critical domains. Layer 8
   sends `high_risk` for every high-stakes request, so before this a measured

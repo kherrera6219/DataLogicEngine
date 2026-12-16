@@ -329,6 +329,19 @@ class TestLogIntegrity:
         assert result["verified"] is False
         assert "error" in result
 
+    def test_verify_log_integrity_rejects_paths_outside_log_dir(
+        self, audit_logger, tmp_path
+    ):
+        """Callers cannot use the verifier to probe files outside the log dir."""
+        outside = tmp_path / "outside.jsonl"
+        outside.write_text('{"event_id": "x"}\n')
+
+        for candidate in (str(outside), "../outside.jsonl"):
+            result = audit_logger.verify_audit_log_integrity(log_file=candidate)
+            assert result["verified"] is False
+            assert result["error"] == "Log file is outside the audit log directory"
+            assert result["total_entries"] == 0
+
     def test_verify_log_integrity_hides_exception_details(self, audit_logger):
         """Internal file errors are logged without entering API result data."""
         sentinel = "secret-audit-log-path"
