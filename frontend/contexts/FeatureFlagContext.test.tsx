@@ -13,6 +13,14 @@ describe('FeatureFlagProvider remote flag loading', () => {
     vi.restoreAllMocks();
   });
 
+  it('requests flags relative to the API base, without repeating /api/v1', async () => {
+    vi.mocked(request).mockResolvedValueOnce({ flags: {} });
+
+    render(<FeatureFlagProvider><div /></FeatureFlagProvider>);
+
+    await vi.waitFor(() => expect(request).toHaveBeenCalledWith('/feature-flags'));
+  });
+
   it('warns when the backend flags cannot be loaded while mounted', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     vi.mocked(request).mockRejectedValueOnce(new Error('backend unavailable'));

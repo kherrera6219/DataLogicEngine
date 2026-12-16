@@ -116,8 +116,8 @@ export function FeatureFlagProvider({ children }: { children: React.ReactNode })
     let cancelled = false;
     // The renderer is served from app:// in the desktop app, so a relative URL
     // would never reach the backend; request() targets the local API base and
-    // adds the desktop request signature.
-    request<{ flags?: Record<string, { value: boolean; is_locked: boolean }> }>('/api/v1/feature-flags')
+    // adds the desktop request signature. API_BASE already ends in /api/v1.
+    request<{ flags?: Record<string, { value: boolean; is_locked: boolean }> }>('/feature-flags')
       .then((data) => {
         if (cancelled || !data?.flags) return;
         const remote: Partial<FeatureFlagState> = {};
