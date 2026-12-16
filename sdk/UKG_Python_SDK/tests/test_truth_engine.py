@@ -34,6 +34,7 @@ def test_evaluate_is_thin_canonical_service_call():
     assert result.ok is True
     assert result.verdict == "completed"
     assert result.answer == "measured answer"
+    assert result.governance_score is None
     assert result.confidence is None
     assert client.calls[0][0] == "/gateway/chat"
     assert client.calls[0][1]["meta"]["purpose"] == "test"
@@ -56,3 +57,30 @@ def test_failure_is_not_converted_to_a_local_answer():
 def test_removed_client_side_components_fail_explicitly():
     with pytest.raises(TypeError, match="removed in SDK 0.6"):
         TruthEngine(truthgate=object())
+
+
+@pytest.mark.parametrize(
+    "payload_score",
+    [
+        {"governance_score": 0.97, "confidence_score": 0.97},
+        {"confidence_score": 0.97},
+    ],
+)
+def test_governance_score_is_read_from_new_and_older_gateways(payload_score):
+    engine = TruthEngine(
+        client=FakeClient(
+            {
+                "data": {
+                    "contract_version": "governed.v1",
+                    "status": "completed",
+                    "response": "measured answer",
+                    **payload_score,
+                }
+            }
+        )
+    )
+
+    result = engine.evaluate("score me")
+
+    assert result.governance_score == 0.97
+    assert result.confidence == 0.97

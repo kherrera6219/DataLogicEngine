@@ -16,8 +16,8 @@
     "data_plane_schema": "e5f6a7b8c9d0"
   },
   "sdks": {
-    "python": "0.7.0",
-    "typescript": "0.1.0"
+    "python": "0.8.0",
+    "typescript": "0.2.0"
   },
   "upgrade": {
     "supported_product_sources": [

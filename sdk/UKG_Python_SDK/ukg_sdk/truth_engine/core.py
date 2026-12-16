@@ -33,6 +33,8 @@ class TruthResult:
     ok: bool
     verdict: str
     answer: str = ""
+    governance_score: Optional[float] = None
+    # Deprecated alias of governance_score, kept for existing callers.
     confidence: Optional[float] = None
     run_id: Optional[str] = None
     contract_version: Optional[str] = None
@@ -95,11 +97,15 @@ class TruthEngine:
         failure = (
             _raw_value if isinstance(_raw_value := data.get("failure"), dict) else None
         )
+        score = data.get("governance_score")
+        if score is None:
+            score = data.get("confidence_score")
         return TruthResult(
             ok=status == "completed" and failure is None,
             verdict=status,
             answer=str(data.get("response") or ""),
-            confidence=data.get("confidence_score"),
+            governance_score=score,
+            confidence=score,
             run_id=data.get("run_id"),
             contract_version=data.get("contract_version"),
             failure=failure,

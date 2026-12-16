@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.0 (2026-12-16)
+
+- Added `governance_score` and `governance_score_measurement` to `GatewayResult`,
+  plus `governance_score` on `TruthResult` and the overlay `run()` result.
+- `confidence_score` / `confidence` stay as deprecated aliases holding the same
+  value. Older gateways that send only `confidence_score` still fill
+  `governance_score`.
+- Raised the minimum pydantic to 2.7 (needed for deprecated fields).
+
 ## 0.7.0 (2026-07-13)
 
 - Added thin synchronous and asynchronous `dle-gateway.v1` clients.
