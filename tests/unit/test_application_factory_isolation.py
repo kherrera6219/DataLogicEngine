@@ -25,8 +25,24 @@ def _test_config(database_path: Path, runtime_root: Path, marker: str) -> dict:
     }
 
 
+def _wait_for_transient_timers(timeout: float = 2.0) -> None:
+    """Let one-shot timers left by earlier tests finish before snapshotting.
+
+    In the full suite an earlier app's in-memory rate-limit storage
+    (``limits.storage.memory.MemoryStorage``) can leave a 10 ms
+    ``threading.Timer`` running. If it is alive in the "before" snapshot and
+    exits during this test, the thread sets differ even though
+    ``create_app`` started nothing. Waiting for those timers keeps the
+    no-new-threads check exact without hiding threads this test starts.
+    """
+    for thread in threading.enumerate():
+        if isinstance(thread, threading.Timer) and thread.is_alive():
+            thread.join(timeout)
+
+
 def test_create_app_builds_two_isolated_instances(tmp_path):
     """Configuration, extension, metrics, and runtime state must not leak."""
+    _wait_for_transient_timers()
     threads_before = {thread.ident for thread in threading.enumerate()}
     first = create_app(
         config_overrides=_test_config(

@@ -109,6 +109,14 @@ def _replica_guard(directory: str):
             thread_lock.release()
 
 
+def _is_within(path: str, root: str) -> bool:
+    """Return True when ``path`` is ``root`` or lies beneath it."""
+    try:
+        return os.path.commonpath([root, path]) == root
+    except ValueError:  # e.g. different drives on Windows
+        return False
+
+
 class AuditLogger:
     """
     Audit Logger for UKG Enterprise System
@@ -950,6 +958,23 @@ class AuditLogger:
             "invalid_entries": 0,
             "invalid_entry_ids": [],
         }
+
+        # Only files inside the audit log directory may be verified; a caller
+        # must not be able to probe arbitrary paths on the host. Relative
+        # names are accepted either from the working directory (as the
+        # default current_log_file is) or from the audit log directory.
+        log_root = os.path.realpath(self.log_dir)
+        candidates = [os.path.realpath(log_file)]
+        if not os.path.isabs(log_file):
+            candidates.append(os.path.realpath(os.path.join(log_root, log_file)))
+        resolved_log_file = next(
+            (path for path in candidates if _is_within(path, log_root)), None
+        )
+        if resolved_log_file is None:
+            results["verified"] = False
+            results["error"] = "Log file is outside the audit log directory"
+            return results
+        log_file = resolved_log_file
 
         try:
             if not os.path.exists(log_file):
