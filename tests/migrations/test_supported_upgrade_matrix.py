@@ -19,6 +19,7 @@ from backend.storage.runtime_migrations import (
     BACKUP_REQUIRED_RUNTIME_MIGRATION_PATHS,
     POSTGRESQL_PROVIDER_DEFAULT_SOURCE_REVISION,
     POSTGRESQL_PREVIOUS_TARGET_REVISION,
+    POSTGRESQL_PROVIDER_MODELS_REVISION,
     POSTGRESQL_RELEASED_TARGET_REVISION,
     POSTGRESQL_TARGET_REVISION,
     POSTGRESQL_TIME_CONTEXT_REVISION,
@@ -33,12 +34,12 @@ ROOT = Path(__file__).resolve().parents[2]
 def test_alembic_revision_graph_has_one_ordered_base_and_head():
     graph = inventory_alembic_revisions(ROOT / "migrations" / "versions")
 
-    assert len(graph["revisions"]) == 30
+    assert len(graph["revisions"]) == 31
     assert graph["bases"] == ["000000000001"]
-    assert graph["heads"] == ["e5f6a7b8c9d0"]
+    assert graph["heads"] == ["a0b1c2d3e4f5"]
     assert graph["errors"] == []
     assert graph["linear_order"][0] == "000000000001"
-    assert graph["linear_order"][-1] == "e5f6a7b8c9d0"
+    assert graph["linear_order"][-1] == "a0b1c2d3e4f5"
 
 
 def test_empty_database_upgrades_from_frozen_baseline(tmp_path):
@@ -74,7 +75,7 @@ def test_empty_database_upgrades_from_frozen_baseline(tmp_path):
         "cancellation_requested",
     } <= ka_run_columns
     assert "uq_ka_product_run_principal_idempotency" in ka_run_constraints
-    assert current == "e5f6a7b8c9d0"
+    assert current == "a0b1c2d3e4f5"
 
 
 def test_provider_default_migration_updates_only_known_retired_models(tmp_path):
@@ -163,6 +164,11 @@ def test_runtime_authorizes_only_the_lossless_provider_default_revision():
             POSTGRESQL_TIME_CONTEXT_REVISION,
             POSTGRESQL_TARGET_REVISION,
         ),
+        (
+            "postgresql",
+            POSTGRESQL_PROVIDER_MODELS_REVISION,
+            POSTGRESQL_TARGET_REVISION,
+        ),
     }
     assert BACKUP_REQUIRED_RUNTIME_MIGRATION_PATHS == set()
 
@@ -207,3 +213,35 @@ def test_inventory_reports_real_blockers_instead_of_authorizing_migration():
     assert inventory["release_constraints"]["coordinated_restore_available"] is True
     assert "4.4.0" in SUPPORTED_UPGRADE_SOURCES
     assert "4.4.1" in SUPPORTED_UPGRADE_SOURCES
+
+
+def test_provider_timeout_migration_moves_only_the_retired_default(tmp_path):
+    app = Flask("provider-timeout-default-migration")
+    app.config.update(
+        SQLALCHEMY_DATABASE_URI=f"sqlite:///{tmp_path / 'provider-timeouts.db'}",
+        SQLALCHEMY_TRACK_MODIFICATIONS=False,
+    )
+    db.init_app(app)
+    migrate.init_app(app, db)
+
+    with app.app_context():
+        upgrade(directory=str(ROOT / "migrations"), revision="e5f6a7b8c9d0")
+        db.session.execute(
+            text("""
+            INSERT INTO llm_providers (id, name, provider_type, model_id, timeout_seconds)
+            VALUES
+              ('11111111-1111-1111-1111-111111111111', 'Google', 'google', 'gemini-4-carbon', 30),
+              ('22222222-2222-2222-2222-222222222222', 'OpenAI', 'openai', 'gpt-6.3-astra', NULL),
+              ('33333333-3333-3333-3333-333333333333', 'Custom', 'openai', 'owner-pinned', 45)
+        """)
+        )
+        db.session.commit()
+
+        upgrade(directory=str(ROOT / "migrations"), revision="head")
+        timeouts = dict(
+            db.session.execute(
+                text("SELECT name, timeout_seconds FROM llm_providers")
+            ).all()
+        )
+
+    assert timeouts == {"Google": 120, "OpenAI": 120, "Custom": 45}

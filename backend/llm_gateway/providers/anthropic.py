@@ -36,7 +36,7 @@ class AnthropicProvider(LLMProvider):
         *,
         api_key: str | None = None,
         base_url: str | None = None,
-        timeout_seconds: float = 30.0,
+        timeout_seconds: float = 120.0,
     ) -> None:
         resolved_key = api_key or os.environ.get("ANTHROPIC_API_KEY")
         if not resolved_key:

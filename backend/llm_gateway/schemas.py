@@ -201,4 +201,4 @@ class ProviderCreate(BaseModel):
     is_active: bool = True
     is_default: bool = False
     priority: int = 100
-    timeout_seconds: int = Field(30, ge=1)
+    timeout_seconds: int = Field(120, ge=1)

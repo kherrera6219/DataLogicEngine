@@ -20,6 +20,13 @@
 
 ## Unreleased source after 4.4.6 - 2026-12-13
 
+- Gemini chats no longer fail with 504 Gateway Timeout. Each provider call had
+  a 30s budget, which Gemini enforces server-side (`X-Server-Timeout`), so any
+  reasoning turn on `gemini-4-carbon` longer than 30s came back as a 504 and
+  the chat failed. The default per-call timeout is now 120s (matching the
+  governed request deadline) for OpenAI, Google and Anthropic, and Alembic
+  `a0b1c2d3e4f5` moves saved providers still at the old 30s default to 120s.
+  `LLM_PROVIDER_TIMEOUT_SECONDS` still overrides it (1-300).
 - Desktop: remote feature flags load again. The renderer requested
   `/api/v1/api/v1/feature-flags` (the API base already ends in `/api/v1`) and
   got a 404, so it silently used build-time flag values.
