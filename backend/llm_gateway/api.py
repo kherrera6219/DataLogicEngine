@@ -2763,7 +2763,7 @@ def create_provider():
         priority=data.get("priority", 100),
         rate_limit_rpm=data.get("rate_limit_rpm"),
         rate_limit_tpm=data.get("rate_limit_tpm"),
-        timeout_seconds=data.get("timeout_seconds", 30),
+        timeout_seconds=data.get("timeout_seconds", 120),
         max_retries=min(2, max(1, int(data.get("max_retries", 2)))),
         config={
             **(

@@ -841,7 +841,7 @@ class LLMProvider(Model):
     priority = db.Column(db.Integer, default=100)
     rate_limit_rpm = db.Column(db.Integer, nullable=True)
     rate_limit_tpm = db.Column(db.Integer, nullable=True)
-    timeout_seconds = db.Column(db.Integer, default=30)
+    timeout_seconds = db.Column(db.Integer, default=120)
     max_retries = db.Column(db.Integer, default=3)
     config = db.Column(JSON, nullable=True)
     tenant_id = db.Column(db.String(100), nullable=True)

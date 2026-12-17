@@ -44,6 +44,11 @@ from backend.llm_gateway.providers import (
 
 logger = logging.getLogger(__name__)
 
+# Reasoning models (Gemini 4, GPT-6, Claude) routinely take 30-90s on governed
+# prompts. Gemini enforces this value server-side via X-Server-Timeout and
+# answers 504 when it expires, so it must cover a full reasoning turn.
+DEFAULT_PROVIDER_TIMEOUT_SECONDS = 120
+
 
 @dataclass
 class GatewayRequest:
@@ -420,7 +425,10 @@ class LLMGateway:
 
     def _provider_timeout_seconds(self, provider_record: Any) -> int:
         env_default = self._positive_int(
-            os.environ.get("LLM_PROVIDER_TIMEOUT_SECONDS"), 30, minimum=1, maximum=300
+            os.environ.get("LLM_PROVIDER_TIMEOUT_SECONDS"),
+            DEFAULT_PROVIDER_TIMEOUT_SECONDS,
+            minimum=1,
+            maximum=300,
         )
         return self._positive_int(
             getattr(provider_record, "timeout_seconds", None),
@@ -861,7 +869,7 @@ class LLMGateway:
                 self.is_default = False
                 self.timeout_seconds = LLMGateway._positive_int(
                     os.environ.get("LLM_PROVIDER_TIMEOUT_SECONDS"),
-                    30,
+                    DEFAULT_PROVIDER_TIMEOUT_SECONDS,
                     minimum=1,
                     maximum=300,
                 )
