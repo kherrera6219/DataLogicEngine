@@ -23,6 +23,9 @@ class IngestionRag:
     def search_user_chat_history(self, **kwargs):
         return []
 
+    def search_web_sources(self, query, k=3):
+        return []
+
 
 def test_failed_vector_search_is_distinct_from_empty_results():
     class FailedStore:
@@ -228,7 +231,9 @@ def test_graph_status_distinguishes_disabled_missing_and_failed(monkeypatch):
     )
     item = {"id": "ki_source", "text": "approved evidence", "score": 0.9}
     service = IngestionRag(item)
+    # Graph context is on by default; a request opts out explicitly.
     disabled = _request()
+    disabled.constraints["use_graph_context"] = False
     retrieve_evidence(disabled, "evidence", rag_service=service)
     assert disabled.metadata["_graph_context_status"] == "not_enabled"
 
@@ -255,6 +260,10 @@ def test_graph_status_distinguishes_disabled_missing_and_failed(monkeypatch):
     monkeypatch.setattr(module, "_load_graph_context", lambda _source: ([], None))
     retrieve_evidence(empty, "evidence", rag_service=service)
     assert empty.metadata["_graph_context_status"] == "no_selected_relationships"
+
+    by_default = _request()
+    retrieve_evidence(by_default, "evidence", rag_service=service)
+    assert by_default.metadata["_graph_context_status"] == "no_selected_relationships"
 
     retrieval_off = _request(use_rag=False)
     retrieval_off.constraints["use_graph_context"] = True

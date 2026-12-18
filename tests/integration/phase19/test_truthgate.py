@@ -251,6 +251,7 @@ async def test_ka_010_owning_path(monkeypatch: pytest.MonkeyPatch):
             messages,
             temperature,
             max_tokens,
+            web_search=False,
         ):
             self.provider_calls += 1
             self.provider_messages.append(messages)

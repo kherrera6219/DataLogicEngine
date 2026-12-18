@@ -1,42 +1,42 @@
 {
   "schema_version": "dle.product-version-parity.v1",
-  "generated_at": "2026-12-17T05:50:58.805962+00:00",
+  "generated_at": "2026-12-18T05:45:05.419790+00:00",
   "authority": "config/product-versions.json",
   "checks": [
     {
       "surface": "pyproject",
-      "expected": "4.4.6",
-      "actual": "4.4.6",
+      "expected": "4.5.0",
+      "actual": "4.5.0",
       "passed": true
     },
     {
       "surface": "frontend-package",
-      "expected": "4.4.6",
-      "actual": "4.4.6",
+      "expected": "4.5.0",
+      "actual": "4.5.0",
       "passed": true
     },
     {
       "surface": "frontend-lock",
-      "expected": "4.4.6",
-      "actual": "4.4.6",
+      "expected": "4.5.0",
+      "actual": "4.5.0",
       "passed": true
     },
     {
       "surface": "frontend-lock-root",
-      "expected": "4.4.6",
-      "actual": "4.4.6",
+      "expected": "4.5.0",
+      "actual": "4.5.0",
       "passed": true
     },
     {
       "surface": "python-sdk",
-      "expected": "0.8.0",
-      "actual": "0.8.0",
+      "expected": "0.9.0",
+      "actual": "0.9.0",
       "passed": true
     },
     {
       "surface": "typescript-sdk",
-      "expected": "0.2.0",
-      "actual": "0.2.0",
+      "expected": "0.3.0",
+      "actual": "0.3.0",
       "passed": true
     },
     {
@@ -47,8 +47,8 @@
     },
     {
       "surface": "data-plane-schema",
-      "expected": "a0b1c2d3e4f5",
-      "actual": "a0b1c2d3e4f5",
+      "expected": "c7d8e9f0a1b2",
+      "actual": "c7d8e9f0a1b2",
       "passed": true
     },
     {
@@ -66,7 +66,7 @@
     {
       "surface": "changelog-lineage",
       "expected": ">=4.4.2",
-      "actual": "4.4.6",
+      "actual": "4.5.0",
       "passed": true
     },
     {

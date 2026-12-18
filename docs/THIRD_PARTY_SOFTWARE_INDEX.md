@@ -7,7 +7,7 @@
 | Document ID | DLE-ASR-007 |
 | Title | SBOM, licensing, redistribution, and notices index |
 | Document version | v1.1.6 |
-| Product version | 4.4.6 |
+| Product version | 4.5.0 |
 | Status | release_blocked |
 | Audience | Release/legal/security engineering, procurement, operators, independent reviewers, and release authority |
 | Owner | Release Engineering |

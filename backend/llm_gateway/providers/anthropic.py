@@ -18,6 +18,11 @@ from backend.llm_gateway.completion import (
 )
 from backend.llm_gateway.provider_manifest import provider_model_definition
 from backend.llm_gateway.providers.base import LLMProvider, LLMResponse
+from backend.llm_gateway.web_grounding import (
+    ANTHROPIC_WEB_SEARCH_TOOL,
+    anthropic_answer_and_grounding,
+    max_searches,
+)
 from backend.security.egress_audit_context import resolve_model_egress_audit
 from core.security.egress_guard import (
     EgressDenied,
@@ -70,6 +75,7 @@ class AnthropicProvider(LLMProvider):
         messages: list[dict[str, Any]],
         model: str,
         max_tokens: int,
+        web_search: bool = False,
     ) -> dict[str, Any]:
         """Build a Messages API request.
 
@@ -102,6 +108,14 @@ class AnthropicProvider(LLMProvider):
             request["system"] = "\n\n".join(system_parts)
         if model_contract.reasoning_effort:
             request["output_config"] = {"effort": model_contract.reasoning_effort}
+        if web_search:
+            request["tools"] = [
+                {
+                    "type": ANTHROPIC_WEB_SEARCH_TOOL,
+                    "name": "web_search",
+                    "max_uses": max_searches(),
+                }
+            ]
         return request
 
     def _stream(self, request: dict[str, Any]) -> Any:
@@ -119,10 +133,11 @@ class AnthropicProvider(LLMProvider):
         model: str,
         temperature: float = 0.7,
         max_tokens: int = 1024,
+        web_search: bool = False,
     ) -> LLMResponse:
         from anthropic import APIConnectionError
 
-        request = self._request(messages, model, max_tokens)
+        request = self._request(messages, model, max_tokens, web_search=web_search)
         try:
             async with self._stream(request) as stream:
                 message = await stream.get_final_message()
@@ -130,10 +145,8 @@ class AnthropicProvider(LLMProvider):
             self._reraise_egress_denial(exc)
             raise
         completion = self._completion_metadata(message)
-        text = "".join(
-            str(getattr(block, "text", "") or "")
-            for block in getattr(message, "content", None) or []
-            if getattr(block, "type", None) == "text"
+        text, grounding = anthropic_answer_and_grounding(
+            list(getattr(message, "content", None) or [])
         )
         if not text and completion.disposition not in {
             CompletionDisposition.SAFETY_BLOCKED,
@@ -148,9 +161,12 @@ class AnthropicProvider(LLMProvider):
             "completion_tokens": completion_tokens,
             "total_tokens": prompt_tokens + completion_tokens,
         }
+        raw: dict[str, Any] = {"response_id": completion.response_id}
+        if web_search:
+            raw["web_grounding"] = grounding
         return LLMResponse(
             text=text,
-            raw={"response_id": completion.response_id},
+            raw=raw,
             model=request["model"],
             usage=usage,
             completion=completion,

@@ -62,9 +62,9 @@ def test_profiles_are_versioned_and_provisioning_preserves_legacy_collections():
     assert replace(profile, weights_sha256="2" * 64).collection_name(
         "documents"
     ) != profile.collection_name("documents")
-    assert len(client.collections) == 7
+    assert len(client.collections) == 8  # legacy "documents" + 7 profiled
     provision_profile_collections(client, profile)
-    assert len(client.collections) == 7
+    assert len(client.collections) == 8  # legacy "documents" + 7 profiled
 
 
 @pytest.mark.parametrize("tamper", ["model", "metric"])

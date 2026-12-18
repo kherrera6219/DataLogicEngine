@@ -7,7 +7,7 @@
 | Document ID | DLE-USER-004 |
 | Title | Troubleshooting and support guide |
 | Document version | v1.3.3 |
-| Product version | 4.4.6 |
+| Product version | 4.5.0 |
 | Status | qualification_only |
 | Audience | Users, evaluators, operators, support engineers, and security reviewers |
 | Owner | Support Engineering |

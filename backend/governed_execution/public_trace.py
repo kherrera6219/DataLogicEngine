@@ -61,9 +61,9 @@ def _public_name(raw_name: Any) -> str:
 
 
 def _layer_index(stage: Any, inputs: dict[str, Any]) -> int | None:
-    recorded = _value(stage, "layer_index")
-    if isinstance(recorded, int):
-        return recorded
+    # The stage's own layer identity wins: traces persisted before 2026-12-17
+    # recorded the stage's position as layer_index, which put each layer's
+    # narrative on the wrong stage.
     layer_id = inputs.get("layer_id")
     if isinstance(layer_id, str) and layer_id.startswith("L"):
         try:
@@ -71,7 +71,12 @@ def _layer_index(stage: Any, inputs: dict[str, Any]) -> int | None:
         except ValueError:
             return None
     match = _LAYER_NAME.match(str(_value(stage, "name", "")))
-    return int(match.group(1)) if match else None
+    if match:
+        return int(match.group(1))
+    if _value(stage, "stage_type", None) == "reasoning_layer":
+        recorded = _value(stage, "layer_index")
+        return recorded if isinstance(recorded, int) else None
+    return None
 
 
 def _step_index(stage: Any, inputs: dict[str, Any]) -> int | None:

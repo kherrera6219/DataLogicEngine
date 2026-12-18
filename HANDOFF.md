@@ -7,7 +7,7 @@
 | Document ID | DLE-ROOT-006 |
 | Title | Current checkpoint and next action |
 | Document version | v1.23.0 |
-| Product version | 4.4.6 |
+| Product version | 4.5.0 |
 | Status | active |
 | Audience | Product owner, maintainers, release reviewers, and the next execution session |
 | Owner | Production Program Owner |

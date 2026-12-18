@@ -7,11 +7,11 @@ Instructions for autonomous coding agents (Codex) working in this repository.
 
 ## 1. What this repo is
 
-DataLogicEngine is **installed software**, not a SaaS product. It runs on a customer's workstation, server, or VM. Its approved boundary permits provider egress only to owner-configured model endpoints and exposes a local API to client software. CR-B must prove that enforcement; air-gapped operation is a target, not a currently verified capability. There is no approved license check-in, telemetry, or phone-home.
+DataLogicEngine is **installed software**, not a SaaS product. It runs on a customer's workstation, server, or VM. Its approved boundary permits provider egress only to owner-configured model endpoints and exposes a local API to client software. Cloud answers use the provider's hosted web search (approved 2026-12-17); the provider runs it, so no new destination is opened. CR-B must prove that enforcement; air-gapped operation is a target, not a currently verified capability. There is no approved license check-in, telemetry, or phone-home.
 
 That deployment model is load-bearing for almost every decision here. **Do not add an outbound network call, a telemetry hook, an update check, or a crash reporter.** Any of those silently falsifies the product's central compliance claim. If a task seems to require one, stop and ask.
 
-Current version 4.4.6, status `release_blocked`. Market: **United States only** — the product is not placed on the EU market, so EU CRA / EU AI Act / GDPR / NIS2 / DORA are out of scope.
+Current version 4.5.0, status `release_blocked`. Market: **United States only** — the product is not placed on the EU market, so EU CRA / EU AI Act / GDPR / NIS2 / DORA are out of scope.
 
 ---
 

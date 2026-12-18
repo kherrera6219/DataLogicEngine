@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import re
 import uuid
 from datetime import UTC, datetime
 from typing import Any
@@ -26,6 +27,22 @@ from models import (
 )
 
 logger = logging.getLogger(__name__)
+
+_LAYER_STAGE_NAME = re.compile(r"^layer_(\d+)_")
+
+
+def _design_layer_index(name: str, item: dict[str, Any]) -> int | None:
+    """Return the stage's L1-L10 design layer, or None for non-layer stages.
+
+    The public trace picks each stage's narrative by this value, so it must be
+    the design layer, never the stage's position in the run.
+    """
+    inputs = item.get("input")
+    layer_id = inputs.get("layer_id") if isinstance(inputs, dict) else None
+    if isinstance(layer_id, str) and layer_id[1:].isdigit() and layer_id[0] == "L":
+        return int(layer_id[1:])
+    match = _LAYER_STAGE_NAME.match(name)
+    return int(match.group(1)) if match else None
 
 
 def _stable(run_id: uuid.UUID, kind: str, key: Any) -> uuid.UUID:
@@ -288,7 +305,7 @@ def persist_governed_trace(
             stage_record.run_id = run.run_id
             stage_record.name = name
             stage_record.stage_type = str(item.get("stage_type") or "stage")
-            stage_record.layer_index = index + 1
+            stage_record.layer_index = _design_layer_index(name, item)
             stage_record.step_index = index + 1
             stage_record.status = gateway._normalize_trace_status(item.get("status"))
             stage_record.start_time = started

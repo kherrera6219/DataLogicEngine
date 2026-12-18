@@ -71,7 +71,9 @@ class KA012PersonaSimulation(KnowledgeAlgorithm):
                 or "general evidence and operational impact"
             )
             name = profile.get("name") or configured.get("name") or persona.title()
-            finding = self._finding(persona, str(name), str(focus), query_terms)
+            finding = self._finding(
+                persona, str(name), str(focus), query_terms, input_data.query
+            )
             results.append(
                 {
                     **finding,
@@ -124,6 +126,7 @@ class KA012PersonaSimulation(KnowledgeAlgorithm):
         name: str,
         focus: str,
         query_terms: list[str],
+        query: str = "",
     ) -> dict[str, Any]:
         focus_terms = sorted(normalized_tokens(focus))
         topic_terms = query_terms[:12]
@@ -133,7 +136,7 @@ class KA012PersonaSimulation(KnowledgeAlgorithm):
                 {"persona": persona, "focus": focus, "terms": topic_terms},
             ),
             "persona": persona,
-            "text": f"Evaluate {', '.join(topic_terms) or 'the request'} for {focus}.",
+            "text": f"Evaluate {_question_phrase(query)} for {focus}.",
         }
         objection = {
             "id": stable_identifier(
@@ -157,3 +160,16 @@ class KA012PersonaSimulation(KnowledgeAlgorithm):
 
 def run(context: dict[str, Any]) -> dict[str, Any]:
     return KA012PersonaSimulation(context).run(context)
+
+
+_QUESTION_PHRASE_LIMIT = 160
+
+
+def _question_phrase(query: str) -> str:
+    """Quote the question itself; a sorted word list reads as noise."""
+    text = " ".join(str(query or "").split()).rstrip(" ?.!")
+    if not text:
+        return "the request"
+    if len(text) > _QUESTION_PHRASE_LIMIT:
+        text = text[: _QUESTION_PHRASE_LIMIT - 3].rstrip() + "..."
+    return f'"{text}"'

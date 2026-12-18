@@ -3,8 +3,8 @@
   "authority": "config/product-versions.json",
   "product": {
     "name": "DataLogicEngine Desktop",
-    "version": "4.4.6",
-    "windows_file_version": "4.4.6.0",
+    "version": "4.5.0",
+    "windows_file_version": "4.5.0.0",
     "release_channel": "pre-production"
   },
   "contracts": {
@@ -13,11 +13,11 @@
     "gateway": "dle-gateway.v1",
     "virtual_model_manifest": "dle-virtual-models.v1",
     "provider_manifest": "provider-manifest.v1",
-    "data_plane_schema": "a0b1c2d3e4f5"
+    "data_plane_schema": "c7d8e9f0a1b2"
   },
   "sdks": {
-    "python": "0.8.0",
-    "typescript": "0.2.0"
+    "python": "0.9.0",
+    "typescript": "0.3.0"
   },
   "upgrade": {
     "supported_product_sources": [
@@ -28,7 +28,8 @@
       "4.4.2",
       "4.4.3",
       "4.4.4",
-      "4.4.5"
+      "4.4.5",
+      "4.4.6"
     ]
   }
 }

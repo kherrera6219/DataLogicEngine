@@ -6,17 +6,72 @@
 |---|---|
 | Document ID | DLE-ROOT-002 |
 | Title | Product change log |
-| Document version | v1.14.0 |
-| Product version | 4.4.6 |
+| Document version | v1.15.0 |
+| Product version | 4.5.0 |
 | Status | active |
 | Audience | Users, operators, integrators, maintainers, and release reviewers |
 | Owner | Release Engineering |
 | Approver | Kevin Herrera, Product Owner |
 | Source of authority | Merged source history, release manifests, and validated phase evidence |
 | Confidentiality | Public |
-| Last reviewed | 2026-12-13 |
+| Last reviewed | 2026-12-17 |
 | Next-review trigger | Any user-visible, operational, security, migration, or compatibility change |
 | Requirements and evidence | Commit history and `reports/production-readiness/2026/` |
+
+## 4.5.0 engineering candidate - 2026-12-17
+
+Version 4.5.0 includes every "Unreleased source after 4.4.6" entry below, plus:
+
+- Cloud answers search the web and cite their sources. Gemini, OpenAI and
+  Claude answer calls carry the provider's own hosted web search tool
+  (Google Search grounding, the Responses `web_search` tool, Claude
+  `web_search_20250305`). The search runs on the configured model endpoint,
+  so the app opens no new egress destination, but the provider now sends
+  search queries derived from the prompt to its search service. Pages the
+  provider ties to passages of the answer become `web_search` evidence,
+  labelled after the local sources, with `[S#]` written at the end of each
+  supported passage. They are marked `provider_reported`, not independently
+  verified and low authority, with quality, freshness and provenance left
+  unmeasured, so they cannot raise the governance score. Gemini and OpenAI
+  return no page text, so their citations count as cited but unsupported;
+  Claude returns the quoted page text, which the claim checker can use.
+  Turn it off with `PROVIDER_WEB_SEARCH_ENABLED=false`.
+- New additive `sources` field in the native gateway response, the
+  OpenAI-compatible response (`dle.sources`) and the stream's
+  `evidence.ready` event: the cited sources in label order with `label`,
+  `title`, `url`, `source_type`, `provider_reported` and
+  `independently_verified`. Python SDK 0.9.0 and TypeScript SDK 0.3.0 expose
+  it. The chat's Sources panel lists each cited source once and links web
+  pages; a link opens in the user's default browser, never inside the app.
+- The local knowledge base grows from web answers. Pages a released answer
+  cites are saved to a new `web_sources` vector collection, and later
+  questions retrieve them in L2 as low-authority, provider-reported evidence.
+  The user's question is never stored there. Validated memory is unchanged:
+  it still needs the KA-1079 promotion gate (confidence 0.8, 2 evidence
+  records, 1 citation, complete provenance).
+- Dynamic personas. L4 asks the chat's own cloud model to answer the seven
+  DSQP role-construction questions for axes 8-11 (knowledge, sector,
+  regulatory, compliance) for each question. The four sub-calls run in
+  parallel, are recorded in the usage ledger as `purpose=persona`, respect
+  the daily and monthly provider budget, and do not use the answer-call
+  budget. The DSQP chain validates each component and fills anything
+  missing from the deterministic scaffold; the L4 trace records per-axis
+  status, and a failed axis adds a warning instead of failing the request.
+  Turn it off with `DSQP_DYNAMIC_PERSONAS=false`.
+- The governed request deadline default rises from 120s to 240s
+  (`GOVERNED_REQUEST_DEADLINE_SECONDS`, still capped at 300s) to fit
+  persona generation ahead of a reasoning-model answer.
+- Graph context is on by default for retrieved knowledge items; a request
+  can opt out with the `use_graph_context: false` constraint. L3 now records
+  the provider-hosted web search as the authorized external research channel.
+- Persona review findings quote the question ("Evaluate "What changed in
+  NIST CSF 2.0" for ...") instead of an alphabetized word list.
+- Trace Explorer shows each stage's own narrative again. The trace stored a
+  stage's position in the run as its `layer_index`, so the viewer described
+  stage N with layer N's text (for example "retrieval" under DMRF routing).
+  Stages now store their L1-L10 design layer (none for non-layer stages),
+  readers order by `step_index`, and Alembic `c7d8e9f0a1b2` corrects saved
+  traces.
 
 ## Unreleased source after 4.4.6 - 2026-12-13
 

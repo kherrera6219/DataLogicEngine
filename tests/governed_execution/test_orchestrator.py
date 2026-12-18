@@ -105,7 +105,13 @@ class _Gateway:
         return provider
 
     async def _direct_llm_call(
-        self, provider, model, messages, temperature, max_tokens
+        self,
+        provider,
+        model,
+        messages,
+        temperature,
+        max_tokens,
+        web_search=False,
     ):
         self.provider_calls += 1
         self.provider_messages.append(messages)
@@ -154,7 +160,13 @@ class _RefinementGateway(_Gateway):
         self.converges = converges
 
     async def _direct_llm_call(
-        self, provider, model, messages, temperature, max_tokens
+        self,
+        provider,
+        model,
+        messages,
+        temperature,
+        max_tokens,
+        web_search=False,
     ):
         self.provider_calls += 1
         self.provider_messages.append(messages)
@@ -185,7 +197,13 @@ class _SlowGateway(_Gateway):
         return 30
 
     async def _direct_llm_call(
-        self, provider, model, messages, temperature, max_tokens
+        self,
+        provider,
+        model,
+        messages,
+        temperature,
+        max_tokens,
+        web_search=False,
     ):
         self.provider_calls += 1
         self.provider_started.set()
@@ -211,6 +229,7 @@ class _PIIGateway(_Gateway):
         messages,
         temperature,
         max_tokens,
+        web_search=False,
     ):
         self.provider_calls += 1
         self.provider_messages.append(messages)
@@ -400,7 +419,13 @@ async def test_desktop_fallback_uses_other_provider_and_records_attempts(
             ]
 
         async def _direct_llm_call(
-            self, provider, model, messages, temperature, max_tokens
+            self,
+            provider,
+            model,
+            messages,
+            temperature,
+            max_tokens,
+            web_search=False,
         ):
             if provider.provider_type == primary:
                 self.provider_calls += 1
@@ -461,7 +486,13 @@ async def test_desktop_fallback_does_not_bypass_policy_failure(monkeypatch):
             ]
 
         async def _direct_llm_call(
-            self, provider, model, messages, temperature, max_tokens
+            self,
+            provider,
+            model,
+            messages,
+            temperature,
+            max_tokens,
+            web_search=False,
         ):
             self.provider_calls += 1
             return {"ok": False, "error": "blocked by security policy"}
@@ -511,7 +542,13 @@ async def test_fallback_respects_opt_in_client_and_request_limit(monkeypatch, ca
             ]
 
         async def _direct_llm_call(
-            self, provider, model, messages, temperature, max_tokens
+            self,
+            provider,
+            model,
+            messages,
+            temperature,
+            max_tokens,
+            web_search=False,
         ):
             self.provider_calls += 1
             return {"ok": False, "error": "provider outage: service unavailable"}
@@ -1363,3 +1400,65 @@ async def test_unmeasured_governance_score_blocks_only_high_stakes_requests(
         assert "governance_score_not_measured" in recorded
     else:
         assert "governance_score_not_measured" not in recorded
+
+
+@pytest.mark.asyncio
+async def test_cloud_answer_searches_the_web_and_cites_what_it_found(monkeypatch):
+    import backend.governed_execution.orchestrator as module
+
+    monkeypatch.delenv("PROVIDER_WEB_SEARCH_ENABLED", raising=False)
+    monkeypatch.setattr(
+        module,
+        "retrieve_evidence",
+        lambda *args, **kwargs: (
+            [
+                EvidenceRecord(
+                    source_id="source-1", citation_label="S1", text="alpha evidence"
+                )
+            ],
+            [],
+        ),
+    )
+
+    class _WebGateway(_Gateway):
+        def __init__(self):
+            super().__init__()
+            self.web_search_flags: list[bool] = []
+
+        async def _direct_llm_call(
+            self, provider, model, messages, temperature, max_tokens, web_search=False
+        ):
+            self.web_search_flags.append(web_search)
+            answer = "Answer from alpha evidence [S1]. Xenon ions give low thrust."
+            return {
+                "ok": True,
+                "answer": answer,
+                "usage": {"prompt_tokens": 10, "completion_tokens": 5},
+                "completion": {"disposition": "complete", "native_reason": "STOP"},
+                "web_grounding": {
+                    "provider": "openai",
+                    "queries": ["ion drive xenon"],
+                    "sources": [
+                        {
+                            "url": "https://example.org/ion",
+                            "title": "Ion propulsion",
+                            "spans": [[answer.index("Xenon"), len(answer)]],
+                        }
+                    ],
+                },
+            }
+
+    gateway = _WebGateway()
+    result = await _orchestrator(gateway).execute(_request(mode=GovernedMode.STANDARD))
+
+    assert result.ok, result.to_dict()
+    assert gateway.web_search_flags[0] is True
+    assert result.answer.endswith("give low thrust [S2].")
+    web = [item for item in result.evidence if item.source_type == "web_search"]
+    assert [item.citation_label for item in web] == ["S2"]
+    assert web[0].metadata["independently_verified"] is False
+    provider_stage = next(
+        stage for stage in result.stages if stage.name == "provider_execution"
+    )
+    assert provider_stage.outputs["web_search"]["cited_sources"] == 1
+    assert provider_stage.outputs["web_search"]["queries"] == ["ion drive xenon"]

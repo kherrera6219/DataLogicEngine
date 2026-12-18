@@ -20,6 +20,7 @@ from backend.storage.runtime_migrations import (
     POSTGRESQL_PROVIDER_DEFAULT_SOURCE_REVISION,
     POSTGRESQL_PREVIOUS_TARGET_REVISION,
     POSTGRESQL_PROVIDER_MODELS_REVISION,
+    POSTGRESQL_PROVIDER_TIMEOUT_REVISION,
     POSTGRESQL_RELEASED_TARGET_REVISION,
     POSTGRESQL_TARGET_REVISION,
     POSTGRESQL_TIME_CONTEXT_REVISION,
@@ -34,12 +35,12 @@ ROOT = Path(__file__).resolve().parents[2]
 def test_alembic_revision_graph_has_one_ordered_base_and_head():
     graph = inventory_alembic_revisions(ROOT / "migrations" / "versions")
 
-    assert len(graph["revisions"]) == 31
+    assert len(graph["revisions"]) == 32
     assert graph["bases"] == ["000000000001"]
-    assert graph["heads"] == ["a0b1c2d3e4f5"]
+    assert graph["heads"] == ["c7d8e9f0a1b2"]
     assert graph["errors"] == []
     assert graph["linear_order"][0] == "000000000001"
-    assert graph["linear_order"][-1] == "a0b1c2d3e4f5"
+    assert graph["linear_order"][-1] == "c7d8e9f0a1b2"
 
 
 def test_empty_database_upgrades_from_frozen_baseline(tmp_path):
@@ -75,7 +76,7 @@ def test_empty_database_upgrades_from_frozen_baseline(tmp_path):
         "cancellation_requested",
     } <= ka_run_columns
     assert "uq_ka_product_run_principal_idempotency" in ka_run_constraints
-    assert current == "a0b1c2d3e4f5"
+    assert current == "c7d8e9f0a1b2"
 
 
 def test_provider_default_migration_updates_only_known_retired_models(tmp_path):
@@ -169,6 +170,11 @@ def test_runtime_authorizes_only_the_lossless_provider_default_revision():
             POSTGRESQL_PROVIDER_MODELS_REVISION,
             POSTGRESQL_TARGET_REVISION,
         ),
+        (
+            "postgresql",
+            POSTGRESQL_PROVIDER_TIMEOUT_REVISION,
+            POSTGRESQL_TARGET_REVISION,
+        ),
     }
     assert BACKUP_REQUIRED_RUNTIME_MIGRATION_PATHS == set()
 
@@ -245,3 +251,63 @@ def test_provider_timeout_migration_moves_only_the_retired_default(tmp_path):
         )
 
     assert timeouts == {"Google": 120, "OpenAI": 120, "Custom": 45}
+
+
+def test_trace_stage_migration_stores_the_design_layer(tmp_path):
+    app = Flask("trace-stage-layer-migration")
+    app.config.update(
+        SQLALCHEMY_DATABASE_URI=f"sqlite:///{tmp_path / 'trace-stages.db'}",
+        SQLALCHEMY_TRACK_MODIFICATIONS=False,
+    )
+    db.init_app(app)
+    migrate.init_app(app, db)
+
+    run_id = "11111111-1111-1111-1111-111111111111"
+    names = [
+        "admission",
+        "dmrf_routing",
+        "layer_1_normalize_route",
+        "layer_2_retrieve_context",
+        "provider_execution",
+        "layer_10_release_gate",
+        "persistence",
+    ]
+    with app.app_context():
+        upgrade(directory=str(ROOT / "migrations"), revision="a0b1c2d3e4f5")
+        db.session.execute(
+            text(
+                "INSERT INTO trace_runs (run_id, input_message, status) "
+                "VALUES (:run_id, 'q', 'completed')"
+            ),
+            {"run_id": run_id},
+        )
+        for position, name in enumerate(names, start=1):
+            db.session.execute(
+                text(
+                    "INSERT INTO trace_stages "
+                    "(stage_id, run_id, name, layer_index, step_index) "
+                    "VALUES (:stage_id, :run_id, :name, :position, :position)"
+                ),
+                {
+                    "stage_id": f"2222222{position}-2222-2222-2222-222222222222",
+                    "run_id": run_id,
+                    "name": name,
+                    "position": position,
+                },
+            )
+        db.session.commit()
+
+        upgrade(directory=str(ROOT / "migrations"), revision="head")
+        layers = dict(
+            db.session.execute(text("SELECT name, layer_index FROM trace_stages")).all()
+        )
+
+    assert layers == {
+        "admission": None,
+        "dmrf_routing": None,
+        "layer_1_normalize_route": 1,
+        "layer_2_retrieve_context": 2,
+        "provider_execution": None,
+        "layer_10_release_gate": 10,
+        "persistence": None,
+    }

@@ -342,7 +342,7 @@ async def test_gateway_persists_full_governed_trace_when_legacy_bypass_is_reques
         assert run.final_answer == "Direct trace response"
         assert run.model_name == "gpt-6.3-astra"
         assert run.user_id is None
-        stages = run.stages.order_by(TraceStage.layer_index).all()
+        stages = run.stages.order_by(TraceStage.step_index).all()
         assert [stage.name for stage in stages] == [
             "admission",
             "dmrf_routing",

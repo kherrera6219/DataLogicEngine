@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from backend.llm_gateway.web_grounding import web_search_enabled
 from backend.governed_execution.contracts import (
     ConvergenceDecision,
     GovernedContext,
@@ -250,8 +251,18 @@ class GovernedTenLayerStages:
             ok=True,
             outputs={
                 "layer_id": "L3",
-                "acquisition_mode": "bounded_local_retrieval",
-                "external_research_authorized": False,
+                # Local retrieval runs here; when web search is on, the cloud
+                # provider searches during the answer call and the cited pages
+                # join the evidence after it (see web_evidence.py).
+                "acquisition_mode": (
+                    "bounded_local_retrieval_plus_provider_web_search"
+                    if web_search_enabled()
+                    else "bounded_local_retrieval"
+                ),
+                "external_research_authorized": web_search_enabled(),
+                "external_research_channel": (
+                    "provider_hosted_web_search" if web_search_enabled() else None
+                ),
                 "provider_or_connector_disclosure": evidence_disclosures,
                 "retrieval_decisions": retrieval_decisions,
                 "evidence_budget_used": len(context.evidence),
@@ -595,7 +606,7 @@ class GovernedTenLayerStages:
                 "contains_source_ids": all(
                     item.source_id in system_text for item in context.evidence
                 ),
-                "contains_dsqp": ("Deterministic persona context" in system_text),
+                "contains_dsqp": ("Expert persona context (axes 8-11)" in system_text),
                 "contains_persona_ka_results": (
                     "Governed persona analysis and synthesis" in system_text
                 ),

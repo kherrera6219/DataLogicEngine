@@ -28,7 +28,9 @@ def retrieve_evidence(
     the provider and later accepted by output validation.
     """
 
-    graph_requested = request.constraints.get("use_graph_context") is True
+    # Graph context enriches ingested knowledge items whenever one is
+    # retrieved; a request can still opt out with use_graph_context=false.
+    graph_requested = request.constraints.get("use_graph_context") is not False
     request.metadata["_graph_context_status"] = (
         "not_evaluated" if graph_requested else "not_enabled"
     )
@@ -76,6 +78,31 @@ def retrieve_evidence(
         )
     except Exception as exc:
         warnings.append(f"knowledge_retrieval_failed:{type(exc).__name__}")
+
+    try:
+        for item in rag_service.search_web_sources(query, k=per_source):
+            if not isinstance(item, dict):
+                raw.append(("web_source", item))
+                continue
+            item_metadata = item.get("metadata")
+            item_metadata = item_metadata if isinstance(item_metadata, dict) else {}
+            url = str(item_metadata.get("url") or "")
+            raw.append(
+                (
+                    "web_source",
+                    {
+                        **item,
+                        "citation": {
+                            "source_type": "web_search",
+                            "source_title": item_metadata.get("title") or url,
+                            "source_path": url or None,
+                            "locator": {"url": url} if url else {},
+                        },
+                    },
+                )
+            )
+    except Exception as exc:
+        warnings.append(f"web_source_retrieval_failed:{type(exc).__name__}")
 
     if request.user_id is not None:
         try:
@@ -239,10 +266,7 @@ def retrieve_evidence(
                 "ingestion_id": authority_metadata["_authority_ingestion_id"],
             }
             content_hash = authority_metadata["_authority_content_hash"]
-        if (
-            source_id.startswith("ki_")
-            and request.constraints.get("use_graph_context") is True
-        ):
+        if source_id.startswith("ki_") and graph_requested:
             graph_attempts += 1
             graph_context, graph_error = _load_graph_context(
                 authority_locator["parent_source_id"]
@@ -316,6 +340,16 @@ def retrieve_evidence(
                     "retention_class": metadata.get("retention_class"),
                     "retrieval_disposition": "selected",
                     "graph_context": metadata.get("graph_context"),
+                    **(
+                        {
+                            "provider_reported": True,
+                            "independently_verified": False,
+                            "authority": "low",
+                            "from_local_web_index": True,
+                        }
+                        if source_kind == "web_source"
+                        else {}
+                    ),
                 },
                 source=SourceRecord(
                     source_id=source_id,

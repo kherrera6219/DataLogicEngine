@@ -12,6 +12,7 @@ from backend.llm_gateway.completion import (
 )
 from backend.llm_gateway.provider_manifest import validate_provider_model
 from backend.llm_gateway.providers.base import LLMProvider, LLMResponse
+from backend.llm_gateway.web_grounding import google_grounding
 from backend.security.egress_audit_context import resolve_model_egress_audit
 from core.security.egress_guard import (
     model_endpoint_policy,
@@ -78,6 +79,7 @@ class GoogleProvider(LLMProvider):
         model: str,
         temperature: float,
         max_tokens: int,
+        web_search: bool = False,
     ) -> dict[str, Any]:
         system_parts: list[str] = []
         prompt_parts: list[str] = []
@@ -95,6 +97,11 @@ class GoogleProvider(LLMProvider):
                 temperature=temperature,
                 max_output_tokens=max(1, int(max_tokens or 0)),
                 system_instruction="\n\n".join(system_parts) or None,
+                tools=(
+                    [self.types.Tool(google_search=self.types.GoogleSearch())]
+                    if web_search
+                    else None
+                ),
             ),
         }
 
@@ -105,8 +112,11 @@ class GoogleProvider(LLMProvider):
         model: str,
         temperature: float = 0.7,
         max_tokens: int = 1024,
+        web_search: bool = False,
     ) -> LLMResponse:
-        request = self._request(messages, model, temperature, max_tokens)
+        request = self._request(
+            messages, model, temperature, max_tokens, web_search=web_search
+        )
         response = await self.client.aio.models.generate_content(**request)
         completion = self._completion_metadata(response)
         try:
@@ -126,9 +136,12 @@ class GoogleProvider(LLMProvider):
             ),
             "total_tokens": int(getattr(usage_object, "total_token_count", 0) or 0),
         }
+        raw: dict[str, Any] = {"response_id": completion.response_id}
+        if web_search:
+            raw["web_grounding"] = google_grounding(response, text)
         return LLMResponse(
             text=text,
-            raw={"response_id": completion.response_id},
+            raw=raw,
             model=request["model"],
             usage=usage,
             completion=completion,

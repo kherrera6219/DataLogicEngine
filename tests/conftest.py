@@ -22,6 +22,10 @@ os.environ["SESSION_TYPE"] = "null"  # Disable flask-session for tests if possib
 # listening but a slow/unloadable model would otherwise add a 20s timeout per
 # persona axis.) Tests that exercise the LLM path set this flag themselves.
 os.environ["DSQP_LLM_ASSISTED"] = "false"
+# Same reasoning for the governed path's cloud persona sub-calls: fake gateways
+# count every provider call, so persona generation is exercised by its own
+# tests (tests/governed_execution/test_dynamic_personas.py), which turn it on.
+os.environ["DSQP_DYNAMIC_PERSONAS"] = "false"
 os.environ.setdefault(
     "ENCRYPTION_KEK_SECRET", "pytest-only-encryption-kek-secret-32-bytes"
 )

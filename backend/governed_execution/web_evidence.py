@@ -1,0 +1,198 @@
+"""Turn provider-reported web sources into cited governed evidence.
+
+The provider searched the web and says which passages each page supports.
+Those pages become ``EvidenceRecord`` entries labelled after the locally
+retrieved ones (S{n+1}, S{n+2}, ...) and the labels are written inline at the
+end of each supported passage, so the answer reads like a cited answer and the
+existing claim, citation and trace machinery records them.
+
+Nothing here verifies a page. The records say so (``provider_reported`` and
+``independently_verified: False``), carry ``authority: low``, and leave quality,
+freshness and provenance scores unmeasured, so the governance score cannot be
+lifted by a source nobody checked. Evidence text is the page title, URL and,
+when the provider returns it, the page's own quoted text. It is never the
+answer's own sentence, which would let the answer validate itself.
+"""
+
+from __future__ import annotations
+
+from hashlib import sha256
+from typing import Any
+
+from backend.governed_execution.contracts import (
+    EvidenceRecord,
+    GovernedContext,
+    SourceRecord,
+)
+
+CLOUD_PROVIDER_TYPES = frozenset({"google", "openai", "anthropic"})
+WEB_SOURCE_TYPE = "web_search"
+
+
+def _web_source_id(url: str) -> str:
+    return "web_" + sha256(url.encode("utf-8")).hexdigest()[:24]
+
+
+def _insert_labels(answer: str, inserts: dict[int, list[str]]) -> str:
+    """Write ``[S#]`` markers at span ends, last position first."""
+
+    text = answer
+    for position in sorted(inserts, reverse=True):
+        before = text[:position]
+        # Skip a label the model already wrote at this exact spot.
+        labels = [
+            label
+            for label in inserts[position]
+            if not before.rstrip(" .!?").endswith(f"[{label}]")
+        ]
+        if not labels:
+            continue
+        markers = "".join(f"[{label}]" for label in labels)
+        # Keep the marker inside the sentence: "... ion thrust [S3]." not "...thrust. [S3]"
+        if before and before[-1] in ".!?" and not before.endswith(("...", "..")):
+            text = f"{before[:-1]} {markers}{before[-1]}{text[position:]}"
+        else:
+            spacer = "" if not before or before[-1].isspace() else " "
+            text = f"{before}{spacer}{markers}{text[position:]}"
+    return text
+
+
+def apply_web_grounding(
+    context: GovernedContext,
+    answer: str,
+    grounding: dict[str, Any] | None,
+    *,
+    provider: str,
+    model: str,
+) -> tuple[str, dict[str, Any]]:
+    """Add cited web sources to ``context.evidence`` and label the answer.
+
+    Only sources the provider tied to a passage of this answer become
+    evidence; consulted-but-uncited pages stay in the returned summary, so the
+    evidence list never holds a source the answer does not cite.
+    """
+
+    summary: dict[str, Any] = {
+        "requested": True,
+        "provider": provider,
+        "queries": [],
+        "cited_sources": 0,
+        "consulted_sources": 0,
+    }
+    if not isinstance(grounding, dict):
+        summary["status"] = "no_grounding_returned"
+        return answer, summary
+    sources = [
+        item for item in grounding.get("sources") or [] if isinstance(item, dict)
+    ]
+    summary["queries"] = [str(query) for query in grounding.get("queries") or []][:10]
+    summary["consulted_sources"] = len(sources)
+
+    by_url = {
+        item.locator.get("url"): item
+        for item in context.evidence
+        if item.source_type == WEB_SOURCE_TYPE and item.locator.get("url")
+    }
+    next_label = len(context.evidence) + 1
+    inserts: dict[int, list[str]] = {}
+    cited = 0
+    for source in sources:
+        spans = [
+            span
+            for span in source.get("spans") or []
+            if isinstance(span, (list, tuple))
+            and len(span) == 2
+            and 0 <= int(span[1]) <= len(answer)
+        ]
+        url = str(source.get("url") or "")
+        if not spans or not url.startswith(("https://", "http://")):
+            continue
+        record = by_url.get(url)
+        if record is None:
+            title = str(source.get("title") or url)[:500]
+            cited_text = str(source.get("cited_text") or "").strip()
+            text = "\n".join(part for part in (title, url, cited_text) if part)
+            source_id = _web_source_id(url)
+            record = EvidenceRecord(
+                source_id=source_id,
+                citation_label=f"S{next_label}",
+                text=text,
+                source_type=WEB_SOURCE_TYPE,
+                title=title,
+                locator={"url": url},
+                metadata={
+                    "origin": "provider_web_search",
+                    "provider": provider,
+                    "model": model,
+                    "provider_reported": True,
+                    "independently_verified": False,
+                    "authority": "low",
+                    "retrieval_method": "provider_web_search",
+                    "source_text_available": bool(cited_text),
+                },
+                source=SourceRecord(
+                    source_id=source_id,
+                    source_type=WEB_SOURCE_TYPE,
+                    origin=url,
+                    title=title,
+                ),
+            )
+            record.bind_to_trace(context.trace_id)
+            context.evidence.append(record)
+            by_url[url] = record
+            next_label += 1
+            cited += 1
+        for span in spans:
+            inserts.setdefault(int(span[1]), [])
+            if record.citation_label not in inserts[int(span[1])]:
+                inserts[int(span[1])].append(record.citation_label)
+    summary["cited_sources"] = cited
+    summary["status"] = "cited" if cited else "no_cited_sources"
+    return _insert_labels(answer, inserts), summary
+
+
+def index_cited_web_sources(
+    evidence: list[EvidenceRecord],
+    answer: str,
+    *,
+    rag_service: Any | None = None,
+) -> dict[str, Any]:
+    """Save the web sources a released answer cites into the local index.
+
+    They land in the ``web_sources`` collection, apart from the trusted
+    validated-memory store, so later questions can retrieve them as
+    low-authority, provider-reported evidence. Only the page title, link and
+    the page text the provider quoted are stored, never the user's question.
+    """
+
+    cited = [
+        item
+        for item in evidence
+        if item.source_type == WEB_SOURCE_TYPE
+        and not item.metadata.get("from_local_web_index")
+        and f"[{item.citation_label}]" in answer
+    ]
+    status: dict[str, Any] = {"attempted": len(cited), "stored": 0, "failed": 0}
+    if not cited:
+        return status
+    if rag_service is None:
+        from backend.services.rag_service import get_rag_service
+
+        rag_service = get_rag_service()
+    for item in cited:
+        stored = rag_service.store_web_source(
+            item.source_id,
+            item.text,
+            {
+                "url": item.locator.get("url"),
+                "title": item.title,
+                "provider": item.metadata.get("provider"),
+                "source_text_available": bool(
+                    item.metadata.get("source_text_available")
+                ),
+                "content_hash": item.content_hash,
+                "captured_at": item.retrieved_at,
+            },
+        )
+        status["stored" if stored else "failed"] += 1
+    return status

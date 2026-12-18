@@ -97,7 +97,7 @@ async def test_governed_request_uses_loopback_model(app, monkeypatch):
             run = db.session.get(TraceRun, uuid.UUID(response.run_id))
             assert run is not None
             assert run.final_answer == "Local response"
-            stages = run.stages.order_by(TraceStage.layer_index).all()
+            stages = run.stages.order_by(TraceStage.step_index).all()
             assert {
                 "admission",
                 "provider_execution",

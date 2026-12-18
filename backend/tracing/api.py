@@ -351,7 +351,7 @@ def _count_frost_snapshots(stages: list[TraceStage], run: TraceRun) -> int:
 def _serialize_layer_progress(run: TraceRun) -> dict:
     stages = (
         TraceStage.query.filter_by(run_id=run.run_id)
-        .order_by(TraceStage.layer_index, TraceStage.step_index)
+        .order_by(TraceStage.step_index, TraceStage.layer_index)
         .all()
     )
     current_stage = (
@@ -453,7 +453,7 @@ def _rollback_trace_session() -> None:
 def _build_trace_bundle(run: TraceRun) -> dict:
     stages = (
         TraceStage.query.filter_by(run_id=run.run_id)
-        .order_by(TraceStage.layer_index, TraceStage.step_index)
+        .order_by(TraceStage.step_index, TraceStage.layer_index)
         .all()
     )
     evidence = TraceEvidence.query.filter_by(run_id=run.run_id).all()
@@ -733,7 +733,7 @@ def get_run_stages(run_id):
 
     stages = (
         TraceStage.query.filter_by(run_id=run.run_id)
-        .order_by(TraceStage.layer_index, TraceStage.step_index)
+        .order_by(TraceStage.step_index, TraceStage.layer_index)
         .all()
     )
 

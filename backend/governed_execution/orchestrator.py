@@ -29,6 +29,10 @@ from backend.governed_execution.contracts import (
     RefinementDisposition,
     RefinementDispositionStatus,
 )
+from backend.governed_execution.dynamic_personas import (
+    PrecomputedPersonaClient,
+    generate_persona_answers,
+)
 from backend.governed_execution.extended_subsystems import (
     ExtendedSubsystemCoordinator,
 )
@@ -45,6 +49,11 @@ from backend.governed_execution.quality import (
 )
 from backend.governed_execution.refinement import CanonicalRefinementWorkflow
 from backend.governed_execution.retrieval import retrieve_evidence
+from backend.governed_execution.web_evidence import (
+    CLOUD_PROVIDER_TYPES,
+    apply_web_grounding,
+    index_cited_web_sources,
+)
 from backend.governed_execution.ten_layers import (
     LAYER_NAMES,
     GovernedTenLayerStages,
@@ -56,6 +65,7 @@ from backend.llm_gateway.completion import (
 )
 from backend.llm_gateway.latency_metrics import record_ai_request
 from backend.llm_gateway.provider_budget import ProviderBudgetPolicy
+from backend.llm_gateway.web_grounding import web_search_enabled
 from backend.llm_gateway.provider_manifest import (
     provider_model_definition,
     validate_provider_model,
@@ -127,7 +137,7 @@ class GovernedExecutionOrchestrator:
         request.metadata["_trace_id"] = context.trace_id
         token = _ACTIVE_TRACE.set(context.trace_id)
         server_deadline = self._bounded_int(
-            os.environ.get("GOVERNED_REQUEST_DEADLINE_SECONDS"), 120, 5, 300
+            os.environ.get("GOVERNED_REQUEST_DEADLINE_SECONDS"), 240, 5, 300
         )
         requested_deadline = self._bounded_int(
             request.constraints.get("deadline_seconds"),
@@ -525,22 +535,35 @@ class GovernedExecutionOrchestrator:
                 "source_ids": [item.source_id for item in context.evidence],
             },
         )
-        if request.metadata.get("dsqp_llm_assisted"):
-            context.warnings.append(
-                "cloud_dsqp_not_authorized_without_accounted_subcall_budget"
-            )
-        if self.dsqp_factory is None:
-            from backend.dsqp import DSQPOrchestrator
-
-            dsqp = DSQPOrchestrator(timeout_seconds=30)
-        else:
-            dsqp = self.dsqp_factory(timeout_seconds=30)
         axis_vector = context.routing.get("axis_vector", {})
         risk_domain = (
             ((axis_vector.get("axes") or {}).get("15") or {}).get("value")
             if isinstance(axis_vector, dict)
             else None
         ) or "standard"
+        persona_answers, persona_generation = await generate_persona_answers(
+            context,
+            self.gateway,
+            risk_domain=str(risk_domain),
+            remaining_seconds=self._remaining_seconds(context),
+        )
+        if persona_generation["status"] in {"partial", "failed"}:
+            context.warnings.append(
+                f"dynamic_persona_generation_{persona_generation['status']}"
+            )
+        if self.dsqp_factory is None:
+            from backend.dsqp import DSQPAnswerGenerator, DSQPChain, DSQPOrchestrator
+
+            dsqp = DSQPOrchestrator(
+                chain=DSQPChain(
+                    answer_generator=DSQPAnswerGenerator(
+                        client=PrecomputedPersonaClient(persona_answers)
+                    )
+                ),
+                timeout_seconds=30,
+            )
+        else:
+            dsqp = self.dsqp_factory(timeout_seconds=30)
         context.dsqp = await dsqp.construct_all(
             context.query,
             axis_vector=axis_vector,
@@ -548,9 +571,10 @@ class GovernedExecutionOrchestrator:
                 **request.metadata,
                 "risk_domain": risk_domain,
                 "evidence_source_ids": [item.source_id for item in context.evidence],
-                "dsqp_llm_assisted": False,
+                "dsqp_llm_assisted": bool(persona_answers),
             },
         )
+        context.dsqp["dynamic_generation"] = persona_generation
         expected_persona_axes = {"8", "9", "10", "11"}
         constructed_persona_axes = set((context.dsqp.get("profiles") or {}).keys())
         dsqp_failures = context.dsqp.get("failures") or {}
@@ -665,6 +689,16 @@ class GovernedExecutionOrchestrator:
                 retryable=bool(provider_result.get("retryable")),
                 details={"provider_failure": provider_result.get("failure") or {}},
             )
+        provider_answer = str(provider_result.get("answer") or "")
+        web_search_summary: dict[str, Any] = {"requested": False}
+        if provider_result.get("web_search_requested"):
+            provider_answer, web_search_summary = apply_web_grounding(
+                context,
+                provider_answer,
+                provider_result.get("web_grounding"),
+                provider=str(provider_result.get("provider_used") or ""),
+                model=str(provider_result.get("model_used") or ""),
+            )
         self._finish(
             context,
             provider_stage,
@@ -672,6 +706,7 @@ class GovernedExecutionOrchestrator:
             outputs={
                 "provider": provider_result.get("provider_used"),
                 "model": provider_result.get("model_used"),
+                "web_search": web_search_summary,
                 "attempts": provider_result.get("attempts", []),
                 "ka_lifecycle": provider_result.get("ka_lifecycle", {}),
                 "effect_receipt": provider_result.get("effect_receipt"),
@@ -709,7 +744,7 @@ class GovernedExecutionOrchestrator:
         )
         evaluation = await self._evaluate_candidate(
             context,
-            answer=str(provider_result.get("answer") or ""),
+            answer=provider_answer,
             tier=dmrf_result.tier,
             iteration=0,
             max_iterations=max_refinements,
@@ -1024,6 +1059,7 @@ class GovernedExecutionOrchestrator:
                 context, provider_result=provider_result, validation=validation
             ),
         )
+        self._index_web_sources(context, result)
         if not await self._persist(context, result):
             self.knowledge_lifecycle.rollback_validated_memory(context.memory_proposal)
             self._apply_persistence_failure(context, result)
@@ -1056,6 +1092,20 @@ class GovernedExecutionOrchestrator:
             elif getattr(persistence_result, "rag_status", None) == "failed":
                 context.warnings.append("assistant_chat_index_unavailable")
         return result
+
+    def _index_web_sources(self, context: GovernedContext, result: Any) -> None:
+        """Grow the local web-source index from a released, cited answer."""
+        try:
+            status = index_cited_web_sources(context.evidence, result.answer)
+        except Exception as exc:
+            status = {"attempted": None, "error_type": type(exc).__name__}
+            context.warnings.append(
+                f"web_source_index_unavailable:{type(exc).__name__}"
+            )
+        else:
+            if status["failed"]:
+                context.warnings.append(f"web_source_index_failed:{status['failed']}")
+        result.metadata["web_source_index"] = status
 
     async def _evaluate_candidate(
         self,
@@ -2012,6 +2062,9 @@ class GovernedExecutionOrchestrator:
         last_failure_payload: dict[str, Any] | None = None
         started = datetime.now(UTC)
         purpose = "refinement" if context.refinement_cycles else "answer"
+        # A refinement rewrites an already-cited answer against the same
+        # evidence, so only the answer call searches the web.
+        web_search_allowed = purpose == "answer" and web_search_enabled()
         disclosed_categories = self._disclosed_categories(context)
 
         for provider_index, provider_record in enumerate(providers):
@@ -2033,6 +2086,9 @@ class GovernedExecutionOrchestrator:
                 else self.gateway._resolve_model(request, provider_record)
             )
             provider_type = str(getattr(provider_record, "provider_type", "unknown"))
+            web_search = (
+                web_search_allowed and provider_type.lower() in CLOUD_PROVIDER_TYPES
+            )
             if provider_index:
                 alternate_contract = provider_model_definition(provider_type, model)
                 alternate_input_limit = alternate_contract.max_input_tokens
@@ -2159,6 +2215,7 @@ class GovernedExecutionOrchestrator:
                             context.provider_messages,
                             request.temperature,
                             request.max_tokens,
+                            web_search=web_search,
                         ),
                         timeout=min(float(timeout_seconds), remaining),
                     )
@@ -2336,6 +2393,8 @@ class GovernedExecutionOrchestrator:
                     return {
                         "ok": True,
                         "answer": provider_output.get("answer", ""),
+                        "web_grounding": provider_output.get("web_grounding"),
+                        "web_search_requested": web_search,
                         "usage": usage,
                         "provider_used": provider_type,
                         "model_used": model,

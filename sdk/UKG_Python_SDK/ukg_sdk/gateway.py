@@ -32,6 +32,8 @@ class GatewayResult(BaseModel):
         deprecated="Use governance_score; confidence_score is kept for older gateways.",
     )
     citations: list[dict[str, Any]] = Field(default_factory=list)
+    # Sources the answer cites; web results carry a url. Empty from older gateways.
+    sources: list[dict[str, Any]] = Field(default_factory=list)
 
     @model_validator(mode="before")
     @classmethod

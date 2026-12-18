@@ -292,3 +292,17 @@ def test_ka_1084_owning_path():
     assert output["consensus_reached"] is True
     assert output["truth_established"] is False
     assert output["consensus_applied"] is False
+
+
+def test_persona_finding_quotes_the_question_not_a_word_list():
+    from backend.knowledge_algorithms.ka_12_persona_simulation import (
+        _question_phrase,
+    )
+
+    assert (
+        _question_phrase("  What changed in NIST CSF 2.0?  ")
+        == '"What changed in NIST CSF 2.0"'
+    )
+    assert _question_phrase("") == "the request"
+    long_phrase = _question_phrase("word " * 100)
+    assert long_phrase.endswith('..."') and len(long_phrase) <= 162

@@ -129,7 +129,7 @@ describe('ChatInterface', () => {
   it('should load sessions and initial messages on mount', async () => {
     renderChatInterface();
     await waitFor(() => expect(screen.getByText('Session 1')).toBeInTheDocument());
-    expect(screen.getByText(/Graph relationships are used only when graph context is explicitly enabled/i)).toBeInTheDocument();
+    expect(screen.getByText(/Graph relationships are used when an eligible local source is retrieved/i)).toBeInTheDocument();
   });
 
   it('restores the recorded model for each saved answer', async () => {

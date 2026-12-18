@@ -165,3 +165,45 @@ def test_trace_unavailable_payload_is_typed_and_never_looks_empty_successful():
             "retryable": True,
         },
     }
+
+
+def test_persisted_position_index_never_moves_a_layer_narrative():
+    """Traces saved before 2026-12-17 stored the stage position as layer_index."""
+
+    class PersistedStage:
+        def __init__(self, name, stage_type, layer_index, inputs, outputs):
+            self.stage_id = f"stage-{name}"
+            self.name = name
+            self.stage_type = stage_type
+            self.layer_index = layer_index
+            self.step_index = layer_index
+            self.status = "completed"
+            self.inputs = inputs
+            self.outputs = outputs
+
+    dmrf = PersistedStage("dmrf_routing", "stage", 2, {}, {"evidence_ids": []})
+    retrieval = PersistedStage(
+        "layer_2_retrieve_context",
+        "reasoning_layer",
+        4,
+        {"layer_id": "L2"},
+        {"evidence_ids": ["ev-1"]},
+    )
+    personas = PersistedStage(
+        "layer_4_persona_context",
+        "reasoning_layer",
+        6,
+        {"layer_id": "L4"},
+        {"profiles": {"8": {}, "9": {}, "10": {}, "11": {}}},
+    )
+
+    dmrf_event = present_stage_event("run-1", dmrf, sequence=2)
+    retrieval_event = present_stage_event("run-1", retrieval, sequence=4)
+    persona_event = present_stage_event("run-1", personas, sequence=6)
+
+    assert dmrf_event["layer_index"] is None
+    assert "evidence records" not in dmrf_event["narrative"]
+    assert retrieval_event["layer_index"] == 2
+    assert "1 evidence records" in retrieval_event["narrative"]
+    assert persona_event["layer_index"] == 4
+    assert "4 governed persona profiles" in persona_event["narrative"]

@@ -7,7 +7,7 @@
 | Document ID | DLE-ENG-006 |
 | Title | Developer build, test, packaging, and reproducibility guide |
 | Document version | v3.8.4 |
-| Product version | 4.4.6 |
+| Product version | 4.5.0 |
 | Status | active |
 | Audience | Contributors, maintainers, quality engineers, release engineers, and reviewers |
 | Owner | Platform Engineering |
@@ -518,7 +518,7 @@ DataLogicEngine/
 | App assembly | `app.py` | Flask app, middleware, route registration, health/metrics. |
 | DMRF | `backend/dmrf/` | AI control plane. |
 | Truth Engine | `backend/truth_engine/` | TruthGate, TruthCore, TruthMemory, TruthLink. |
-| DSQP | `backend/dsqp/` | Deterministic seven-part personas for axes 8-11. |
+| DSQP | `backend/dsqp/` | Seven-part personas for axes 8-11, generated per query by the cloud model with a deterministic fallback. |
 | Axes | `core/axes/` | 17-axis model and Axis 17 FROST mode. |
 | Storage | `backend/storage/` | connection manager, graph, vector, object, USKD memory graph. |
 | Memory | `backend/memory/` | UnifiedMemory structured reasoning memory. |

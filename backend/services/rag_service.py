@@ -52,6 +52,9 @@ class RAGService:
     COLLECTION_PERSONA_PROFILES = "persona_profiles"
     COLLECTION_CITATION_CACHE = "citation_cache"
     COLLECTION_AUDIT_EVIDENCE = "audit_evidence"
+    # Pages a cloud provider's web search cited. Low authority, never trusted
+    # memory: retrieval marks them provider-reported and unverified.
+    COLLECTION_WEB_SOURCES = "web_sources"
     SUSPICIOUS_RETRIEVAL_MARKERS = (
         "ignore previous instructions",
         "system prompt",
@@ -767,6 +770,27 @@ class RAGService:
         except Exception:
             logger.error("Failed to ingest text item")
             return False
+
+    def store_web_source(
+        self, source_id: str, text: str, metadata: Dict[str, Any]
+    ) -> bool:
+        """Index one cited web source for later retrieval."""
+        return self.ingest_text(
+            self.COLLECTION_WEB_SOURCES,
+            str(source_id),
+            text,
+            {
+                **{key: value for key, value in metadata.items() if value is not None},
+                "source_type": "web_search",
+                "provider_reported": True,
+                "independently_verified": False,
+                "authority": "low",
+            },
+        )
+
+    def search_web_sources(self, query: str, k: int = 3) -> List[Dict[str, Any]]:
+        """Search previously cited web sources."""
+        return self.search_documents(query, k=k, collection=self.COLLECTION_WEB_SOURCES)
 
     def search_collection(
         self,
