@@ -603,6 +603,7 @@ REQUIRED_COLLECTIONS = [
     "persona_profiles",
     "citation_cache",
     "audit_evidence",
+    "web_sources",
 ]
 
 # Singleton instance

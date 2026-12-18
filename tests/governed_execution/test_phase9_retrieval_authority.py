@@ -23,6 +23,9 @@ class IngestionRag:
     def search_user_chat_history(self, **kwargs):
         return []
 
+    def search_web_sources(self, query, k=3):
+        return []
+
 
 def test_failed_vector_search_is_distinct_from_empty_results():
     class FailedStore:

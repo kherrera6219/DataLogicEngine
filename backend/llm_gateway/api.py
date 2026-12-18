@@ -684,6 +684,7 @@ def _gateway_result_payload(response, data: dict) -> tuple[dict, int]:
         "convergence": convergence,
         "claims": response.claims if isinstance(response.claims, list) else [],
         "citations": response.citations if isinstance(response.citations, list) else [],
+        "sources": response.sources if isinstance(response.sources, list) else [],
         "validators": response.validators
         if isinstance(response.validators, list)
         else [],
@@ -1369,6 +1370,7 @@ async def openai_compatible_chat_completions():
                 "confidence_measurement": native_payload.get("confidence_measurement"),
                 "provider_used": native_payload.get("provider_used"),
                 "model_used": native_payload.get("model_used"),
+                "sources": native_payload.get("sources") or [],
             },
         }
     )
@@ -1592,6 +1594,9 @@ async def gateway_chat():
     validators = getattr(response, "validators", None)
     if not isinstance(validators, list):
         validators = []
+    sources = getattr(response, "sources", None)
+    if not isinstance(sources, list):
+        sources = []
 
     response_payload = {
         "response": response.content,
@@ -1610,6 +1615,7 @@ async def gateway_chat():
         "convergence": convergence,
         "claims": claims,
         "citations": citations,
+        "sources": sources,
         "validators": validators,
         "evidence_count": evidence_count,
         "output_classification": output_classification,

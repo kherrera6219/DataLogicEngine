@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, powerMonitor, protocol, safeStorage, session } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, powerMonitor, protocol, safeStorage, session, shell } from 'electron';
 import type { IpcMainInvokeEvent, OpenDialogOptions } from 'electron';
 import { autoUpdater } from 'electron-updater';
 import * as path from 'path';
@@ -777,9 +777,15 @@ function createWindow() {
     }
   });
 
-  // Security: Block new window creation
+  // Security: never open a window inside the app. A user-clicked https link
+  // (a cited web source) opens in the user's own browser instead; the app
+  // itself fetches nothing.
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    console.warn(`Blocked window open request to: ${url}`);
+    if (isExternalSourceLink(url)) {
+      void shell.openExternal(url);
+    } else {
+      console.warn(`Blocked window open request to: ${url}`);
+    }
     return { action: 'deny' };
   });
 
@@ -798,6 +804,15 @@ function createWindow() {
     const lifecycleEvent = event.reasons.includes('logoff') ? 'logoff' : 'shutdown';
     void notifyBackendLifecycleEvent(lifecycleEvent);
   });
+}
+
+function isExternalSourceLink(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'https:' && !parsed.username && !parsed.password;
+  } catch {
+    return false;
+  }
 }
 
 function assertTrustedIpcSender(event: IpcMainInvokeEvent, channel: string): void {

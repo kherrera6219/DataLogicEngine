@@ -68,6 +68,35 @@ class GatewayRequest:
     meta: dict[str, Any] = field(default_factory=dict)  # For 17-axis coordinate hints
 
 
+def cited_sources(answer: str, evidence: list[Any]) -> list[dict[str, Any]]:
+    """List the sources the released answer actually cites, in label order.
+
+    Web sources carry their link and are marked ``provider_reported`` with
+    ``independently_verified: False``; local sources leave that field null.
+    """
+
+    text = str(answer or "")
+    sources: list[dict[str, Any]] = []
+    for item in evidence or []:
+        label = str(getattr(item, "citation_label", "") or "")
+        if not label or f"[{label}]" not in text:
+            continue
+        locator = getattr(item, "locator", None) or {}
+        metadata = getattr(item, "metadata", None) or {}
+        sources.append(
+            {
+                "label": label,
+                "title": getattr(item, "title", None),
+                "url": locator.get("url") if isinstance(locator, dict) else None,
+                "source_type": getattr(item, "source_type", None),
+                "source_id": getattr(item, "source_id", None),
+                "provider_reported": bool(metadata.get("provider_reported", False)),
+                "independently_verified": metadata.get("independently_verified"),
+            }
+        )
+    return sources
+
+
 @dataclass
 class GatewayResponse:
     """Gateway response with UKG enhancements."""
@@ -95,6 +124,7 @@ class GatewayResponse:
     citations: list[dict[str, Any]] = field(default_factory=list)
     validators: list[dict[str, Any]] = field(default_factory=list)
     evidence_count: int = 0
+    sources: list[dict[str, Any]] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     error: Optional[str] = None
     meta: dict[str, Any] = field(default_factory=dict)
@@ -628,6 +658,7 @@ class LLMGateway:
             citations=[citation.to_dict() for citation in governed.citations],
             validators=[validator.to_dict() for validator in governed.validators],
             evidence_count=len(governed.evidence),
+            sources=cited_sources(governed.answer, governed.evidence),
             warnings=list(governed.warnings),
             error=governed.failure.message if governed.failure else None,
             meta=dict(governed.metadata),
@@ -748,6 +779,7 @@ class LLMGateway:
                 "run_id": response.run_id,
                 "evidence_count": response.evidence_count,
                 "citations": response.citations or [],
+                "sources": response.sources or [],
             }
 
         sequence += 1
@@ -1096,17 +1128,20 @@ class LLMGateway:
         messages: list[dict[str, str]],
         temperature: float,
         max_tokens: int,
+        web_search: bool = False,
     ) -> dict[str, Any]:
         """Execute one orchestrator-authorized provider call."""
         if sdk_provider is None:
             return {"ok": False, "error": "No provider configured"}
 
         try:
+            options: dict[str, Any] = {"web_search": True} if web_search else {}
             response = await sdk_provider.complete(
                 messages=messages,
                 model=model,
                 temperature=temperature,
                 max_tokens=max_tokens,
+                **options,
             )
             # Some providers signal errors via response.raw["ok"] == False rather
             # than raising; check the sentinel so those failures propagate correctly.
@@ -1153,6 +1188,7 @@ class LLMGateway:
                 "answer": response.text,
                 "usage": response.usage or {},
                 "completion": completion.to_dict(),
+                "web_grounding": raw.get("web_grounding"),
             }
         except Exception as e:
             return {"ok": False, "error": str(e), "exception": e}

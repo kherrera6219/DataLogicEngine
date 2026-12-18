@@ -713,6 +713,14 @@ components:
           type: array
           items:
             type: object
+        sources:
+          type: array
+          description: >-
+            Sources the answer cites, in label order. Web sources found by the
+            provider's own web search carry their url and are marked
+            provider_reported with independently_verified false.
+          items:
+            $ref: '#/components/schemas/CitedSource'
         validators:
           type: array
           items:
@@ -722,6 +730,30 @@ components:
           items:
             type: string
       additionalProperties: true
+    CitedSource:
+      type: object
+      required: [label, source_type, provider_reported]
+      properties:
+        label:
+          type: string
+          description: The inline citation label, such as S3.
+        title:
+          type: string
+          nullable: true
+        url:
+          type: string
+          nullable: true
+        source_type:
+          type: string
+          description: web_search for provider web results, otherwise the local source kind.
+        source_id:
+          type: string
+          nullable: true
+        provider_reported:
+          type: boolean
+        independently_verified:
+          type: boolean
+          nullable: true
     GatewayError:
       type: object
       required: [error, code]

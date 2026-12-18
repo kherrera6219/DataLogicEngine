@@ -12,6 +12,7 @@ from backend.llm_gateway.completion import (
 )
 from backend.llm_gateway.provider_manifest import provider_model_definition
 from backend.llm_gateway.providers.base import LLMProvider, LLMResponse
+from backend.llm_gateway.web_grounding import openai_grounding
 from backend.security.egress_audit_context import resolve_model_egress_audit
 from core.security.egress_guard import (
     EgressDenied,
@@ -69,6 +70,7 @@ class OpenAIProvider(LLMProvider):
         model: str,
         temperature: float,
         max_tokens: int,
+        web_search: bool = False,
     ) -> dict[str, Any]:
         model_contract = provider_model_definition("openai", model)
         target_model = model_contract.id
@@ -82,6 +84,8 @@ class OpenAIProvider(LLMProvider):
             request["reasoning"] = {"effort": model_contract.reasoning_effort}
         else:
             request["temperature"] = temperature
+        if web_search:
+            request["tools"] = [{"type": "web_search"}]
         return request
 
     async def complete(
@@ -91,8 +95,11 @@ class OpenAIProvider(LLMProvider):
         model: str,
         temperature: float = 0.7,
         max_tokens: int = 1024,
+        web_search: bool = False,
     ) -> LLMResponse:
-        request = self._request(messages, model, temperature, max_tokens)
+        request = self._request(
+            messages, model, temperature, max_tokens, web_search=web_search
+        )
         response = await self._create_response(**request)
         completion = self._completion_metadata(response)
         text = str(getattr(response, "output_text", "") or "")
@@ -107,9 +114,12 @@ class OpenAIProvider(LLMProvider):
             "completion_tokens": int(getattr(usage_object, "output_tokens", 0) or 0),
             "total_tokens": int(getattr(usage_object, "total_tokens", 0) or 0),
         }
+        raw: dict[str, Any] = {"response_id": completion.response_id}
+        if web_search:
+            raw["web_grounding"] = openai_grounding(response)
         return LLMResponse(
             text=text,
-            raw={"response_id": completion.response_id},
+            raw=raw,
             model=request["model"],
             usage=usage,
             completion=completion,

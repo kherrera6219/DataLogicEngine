@@ -189,6 +189,7 @@ class _PersonaCausalGateway(_Gateway):
         messages: list[dict[str, Any]],
         temperature: float,
         max_tokens: int,
+        web_search=False,
     ) -> dict[str, Any]:
         self.provider_calls += 1
         self.provider_messages.append(messages)

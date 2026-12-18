@@ -29,7 +29,13 @@ class LLMProvider(ABC):
         model: str,
         temperature: float = 0.2,
         max_tokens: int = 1024,
-    ) -> LLMResponse: ...
+        web_search: bool = False,
+    ) -> LLMResponse:
+        """Return one completion.
+
+        ``web_search`` asks the provider to run its own hosted web search and
+        report the sources in ``raw["web_grounding"]``.
+        """
 
     @abstractmethod
     def stream(

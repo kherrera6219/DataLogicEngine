@@ -7,6 +7,7 @@ import re
 from typing import Any
 
 from backend.governed_execution.contracts import ConvergenceDecision, GovernedContext
+from backend.llm_gateway.web_grounding import web_search_enabled
 
 
 def build_provider_messages(context: GovernedContext) -> list[dict[str, Any]]:
@@ -44,6 +45,14 @@ def build_provider_messages(context: GovernedContext) -> list[dict[str, Any]]:
         part
         for part in (
             "You are executing one DataLogicEngine governed request. Follow the admitted user intent and policy constraints. Do not invent source IDs. When retrieved evidence supports a factual statement, cite it using the supplied label such as [S1].",
+            (
+                "Web search: you may search the web for current or external facts "
+                "the retrieved evidence does not cover. Web sources are labelled "
+                "and cited automatically after you answer, so use [S#] labels only "
+                "for the retrieved evidence listed below and never invent one."
+                if web_search_enabled()
+                else ""
+            ),
             f"Contract: {request.contract_version}\nMode: {request.mode.value}\nSource: {request.source}",
             (
                 "Response-depth requirements:\n"

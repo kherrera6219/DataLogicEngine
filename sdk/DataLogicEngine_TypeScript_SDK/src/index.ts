@@ -56,7 +56,19 @@ export type GatewayResult = {
   /** @deprecated Use governance_score. Kept for older gateways and callers. */
   confidence_score: number | null;
   citations: Array<Record<string, unknown>>;
+  /** Sources the answer cites; web results carry a url. Empty from older gateways. */
+  sources: CitedSource[];
   [key: string]: unknown;
+};
+
+export type CitedSource = {
+  label: string;
+  title: string | null;
+  url: string | null;
+  source_type: string | null;
+  source_id: string | null;
+  provider_reported: boolean;
+  independently_verified: boolean | null;
 };
 
 function withGovernanceScore(data: GatewayResult): GatewayResult {
@@ -70,6 +82,7 @@ function withGovernanceScore(data: GatewayResult): GatewayResult {
     governance_score: governance,
     governance_score_measurement: measurement,
     confidence_score: data.confidence_score ?? governance,
+    sources: Array.isArray(data.sources) ? data.sources : [],
   };
 }
 
