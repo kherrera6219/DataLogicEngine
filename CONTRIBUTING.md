@@ -7,7 +7,7 @@
 | Document ID | DLE-ROOT-004 |
 | Title | Contribution controls |
 | Document version | v1.3.0 |
-| Product version | 4.4.6 |
+| Product version | 4.5.0 |
 | Status | active |
 | Audience | Contributors, maintainers, and reviewers |
 | Owner | Platform Engineering |

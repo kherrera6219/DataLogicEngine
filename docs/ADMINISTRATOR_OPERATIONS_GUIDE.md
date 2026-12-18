@@ -7,7 +7,7 @@
 | Document ID | DLE-USER-003 |
 | Title | Administrator and operations guide |
 | Document version | v1.3.5 |
-| Product version | 4.4.6 |
+| Product version | 4.5.0 |
 | Status | qualification_only |
 | Audience | Single owner/operator, Windows administrators, support engineers, and release reviewers |
 | Owner | Platform Operations |

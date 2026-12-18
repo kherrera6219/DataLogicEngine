@@ -7,7 +7,7 @@
 | Document ID | DLE-ENG-007 |
 | Title | Maintenance and disaster-recovery plan |
 | Document version | v1.2.2 |
-| Product version | 4.4.6 |
+| Product version | 4.5.0 |
 | Status | qualification_only |
 | Audience | Owner/operator, platform and data engineering, support, security, quality, and recovery reviewers |
 | Owner | Platform Operations |

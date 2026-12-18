@@ -7,7 +7,7 @@
 | Document ID | DLE-USER-001 |
 | Title | User guide |
 | Document version | v4.3.0 |
-| Product version | 4.4.6 |
+| Product version | 4.5.0 |
 | Status | release_blocked |
 | Audience | Analysts, operators, pilot users, evaluators, and professional reviewers |
 | Owner | Product Engineering |

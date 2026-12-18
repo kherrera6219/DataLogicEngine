@@ -7,7 +7,7 @@
 | Document ID | DLE-ENG-001 |
 | Title | System architecture description |
 | Document version | v5.2.2 |
-| Product version | 4.4.6 |
+| Product version | 4.5.0 |
 | Status | active |
 | Audience | Architecture, engineering, security, operations, quality, and professional reviewers |
 | Owner | Architecture |
