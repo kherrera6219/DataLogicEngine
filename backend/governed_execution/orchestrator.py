@@ -29,6 +29,10 @@ from backend.governed_execution.contracts import (
     RefinementDisposition,
     RefinementDispositionStatus,
 )
+from backend.governed_execution.dynamic_personas import (
+    PrecomputedPersonaClient,
+    generate_persona_answers,
+)
 from backend.governed_execution.extended_subsystems import (
     ExtendedSubsystemCoordinator,
 )
@@ -133,7 +137,7 @@ class GovernedExecutionOrchestrator:
         request.metadata["_trace_id"] = context.trace_id
         token = _ACTIVE_TRACE.set(context.trace_id)
         server_deadline = self._bounded_int(
-            os.environ.get("GOVERNED_REQUEST_DEADLINE_SECONDS"), 120, 5, 300
+            os.environ.get("GOVERNED_REQUEST_DEADLINE_SECONDS"), 240, 5, 300
         )
         requested_deadline = self._bounded_int(
             request.constraints.get("deadline_seconds"),
@@ -531,22 +535,35 @@ class GovernedExecutionOrchestrator:
                 "source_ids": [item.source_id for item in context.evidence],
             },
         )
-        if request.metadata.get("dsqp_llm_assisted"):
-            context.warnings.append(
-                "cloud_dsqp_not_authorized_without_accounted_subcall_budget"
-            )
-        if self.dsqp_factory is None:
-            from backend.dsqp import DSQPOrchestrator
-
-            dsqp = DSQPOrchestrator(timeout_seconds=30)
-        else:
-            dsqp = self.dsqp_factory(timeout_seconds=30)
         axis_vector = context.routing.get("axis_vector", {})
         risk_domain = (
             ((axis_vector.get("axes") or {}).get("15") or {}).get("value")
             if isinstance(axis_vector, dict)
             else None
         ) or "standard"
+        persona_answers, persona_generation = await generate_persona_answers(
+            context,
+            self.gateway,
+            risk_domain=str(risk_domain),
+            remaining_seconds=self._remaining_seconds(context),
+        )
+        if persona_generation["status"] in {"partial", "failed"}:
+            context.warnings.append(
+                f"dynamic_persona_generation_{persona_generation['status']}"
+            )
+        if self.dsqp_factory is None:
+            from backend.dsqp import DSQPAnswerGenerator, DSQPChain, DSQPOrchestrator
+
+            dsqp = DSQPOrchestrator(
+                chain=DSQPChain(
+                    answer_generator=DSQPAnswerGenerator(
+                        client=PrecomputedPersonaClient(persona_answers)
+                    )
+                ),
+                timeout_seconds=30,
+            )
+        else:
+            dsqp = self.dsqp_factory(timeout_seconds=30)
         context.dsqp = await dsqp.construct_all(
             context.query,
             axis_vector=axis_vector,
@@ -554,9 +571,10 @@ class GovernedExecutionOrchestrator:
                 **request.metadata,
                 "risk_domain": risk_domain,
                 "evidence_source_ids": [item.source_id for item in context.evidence],
-                "dsqp_llm_assisted": False,
+                "dsqp_llm_assisted": bool(persona_answers),
             },
         )
+        context.dsqp["dynamic_generation"] = persona_generation
         expected_persona_axes = {"8", "9", "10", "11"}
         constructed_persona_axes = set((context.dsqp.get("profiles") or {}).keys())
         dsqp_failures = context.dsqp.get("failures") or {}

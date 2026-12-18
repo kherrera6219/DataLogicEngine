@@ -63,7 +63,7 @@ def build_provider_messages(context: GovernedContext) -> list[dict[str, Any]]:
             ),
             "Policy constraints:\n" + _json(request.constraints),
             "Measured routing:\n" + _json(routing_summary),
-            "Deterministic persona context:\n" + _json(persona_summary),
+            "Expert persona context (axes 8-11):\n" + _json(persona_summary),
             "Governed persona analysis and synthesis:\n" + _json(persona_ka_summary),
             "Executed TruthCore/KA context:\n" + _json(workflow_summary),
             "Retrieved evidence:\n"

@@ -595,7 +595,7 @@ class GovernedTenLayerStages:
                 "contains_source_ids": all(
                     item.source_id in system_text for item in context.evidence
                 ),
-                "contains_dsqp": ("Deterministic persona context" in system_text),
+                "contains_dsqp": ("Expert persona context (axes 8-11)" in system_text),
                 "contains_persona_ka_results": (
                     "Governed persona analysis and synthesis" in system_text
                 ),
