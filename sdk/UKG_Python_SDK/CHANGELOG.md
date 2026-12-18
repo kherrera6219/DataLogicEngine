@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.0 (2026-12-17)
+
+- Added `sources` to `GatewayResult`: the sources the answer cites, in label
+  order. Web pages found by the provider's own web search carry their `url`
+  and are marked `provider_reported` with `independently_verified: false`.
+  Older gateways leave it empty.
+
 ## 0.8.0 (2026-12-16)
 
 - Added `governance_score` and `governance_score_measurement` to `GatewayResult`,

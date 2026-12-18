@@ -28,7 +28,9 @@ def retrieve_evidence(
     the provider and later accepted by output validation.
     """
 
-    graph_requested = request.constraints.get("use_graph_context") is True
+    # Graph context enriches ingested knowledge items whenever one is
+    # retrieved; a request can still opt out with use_graph_context=false.
+    graph_requested = request.constraints.get("use_graph_context") is not False
     request.metadata["_graph_context_status"] = (
         "not_evaluated" if graph_requested else "not_enabled"
     )
@@ -264,10 +266,7 @@ def retrieve_evidence(
                 "ingestion_id": authority_metadata["_authority_ingestion_id"],
             }
             content_hash = authority_metadata["_authority_content_hash"]
-        if (
-            source_id.startswith("ki_")
-            and request.constraints.get("use_graph_context") is True
-        ):
+        if source_id.startswith("ki_") and graph_requested:
             graph_attempts += 1
             graph_context, graph_error = _load_graph_context(
                 authority_locator["parent_source_id"]

@@ -136,6 +136,17 @@ async def generate_persona_answers(
         summary["reason"] = "request_deadline_too_short"
         return {}, summary
 
+    from backend.llm_gateway.provider_budget import ProviderBudgetPolicy
+
+    budget = ProviderBudgetPolicy(getattr(gateway, "db", None)).evaluate(
+        context=context,
+        projected_input_tokens=len(AXIS_PERSONA_TYPES) * 1000,
+        projected_output_tokens=len(AXIS_PERSONA_TYPES) * _PERSONA_MAX_TOKENS,
+    )
+    if not budget.allowed:
+        summary["reason"] = f"provider_budget:{budget.code}"
+        return {}, summary
+
     registry = DSQPRegistry()
 
     async def one(axis: int) -> tuple[str, str | None, dict[str, Any]]:

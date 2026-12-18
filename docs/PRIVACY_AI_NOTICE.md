@@ -87,6 +87,17 @@ preflight identifies applicable data categories before external processing. The
 renderer does not directly call model providers and does not receive provider
 credentials.
 
+From 4.5.0 each cloud answer also uses the provider's own hosted web search
+(Google Search grounding for Gemini, the `web_search` tool for OpenAI and
+Claude). The provider, not the application, runs the search, so the provider
+may send search queries derived from the question to its search service under
+its own terms. The pages it cites are shown with the answer, and their title,
+link and any quoted page text are kept in the local `web_sources` index; the
+question is not stored there. Each request also makes four short persona
+sub-calls to the same provider and model with the question text, recorded in
+the usage ledger as `persona`. Operators can turn these off with
+`PROVIDER_WEB_SEARCH_ENABLED=false` and `DSQP_DYNAMIC_PERSONAS=false`.
+
 An owner-requested candidate adds an optional desktop-chat fallback to the
 other configured provider after certain availability failures. When enabled,
 the same question and selected context may be sent to both providers in

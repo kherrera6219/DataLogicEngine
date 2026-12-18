@@ -7,7 +7,7 @@
 | Document ID | DLE-ROOT-001 |
 | Title | Product entry point |
 | Document version | v1.14.0 |
-| Product version | 4.4.6 |
+| Product version | 4.5.0 |
 | Status | release_blocked |
 | Audience | Users, evaluators, integrators, and professional reviewers |
 | Owner | Product Engineering |
@@ -41,11 +41,13 @@ is not a vendor-hosted SaaS: the owner controls the Windows system, provider
 accounts, connector credentials, local data, retention, backups, and operating
 policy. The approved boundary permits owner-configured model endpoints and
 explicitly enabled connectors; end-to-end egress enforcement proof remains an
-open remediation gate. There is no approved telemetry, license check-in,
+open remediation gate. From 4.5.0, cloud answers use the provider's own hosted
+web search: the provider runs the search and the app still talks only to the
+configured model endpoint. There is no approved telemetry, license check-in,
 update check, crash-reporting egress, or phone-home.
 
 > [!WARNING]
-> **Engineering evaluation only. DataLogicEngine 4.4.6 is not approved for a
+> **Engineering evaluation only. DataLogicEngine 4.5.0 is not approved for a
 > production or public release.** The current build is unsigned and final
 > installed-system, accessibility, provider, recovery, independent-review,
 > pilot, and soak acceptance remain release gates.
@@ -145,7 +147,7 @@ control plane.
 | Software developers and integrators | A versioned API, generated Python and TypeScript SDKs, asynchronous jobs, streaming responses, and provider-key separation |
 | Operators, reviewers, and pilot users | A desktop experience for configuration, governed chat, monitoring, trace review, privacy, diagnostics, and support |
 
-The current 4.4.6 product boundary is a single owner/operator on Windows 11 or
+The current 4.5.0 product boundary is a single owner/operator on Windows 11 or
 an owner-controlled Windows VM. It is not a public web service or a multi-tenant
 identity platform.
 
@@ -235,7 +237,7 @@ certifications.
 - Providers: owner-configured OpenAI, Google or Anthropic credentials and approved models
 - Connectors: owner-approved local MCP processes with recorded scope and consent
 - Data: app-owned PostgreSQL, Redis, Neo4j, ChromaDB, and S3-compatible storage
-- Excluded from 4.4.6: public-internet exposure, public self-registration,
+- Excluded from 4.5.0: public-internet exposure, public self-registration,
   multi-tenancy, vendor-hosted customer data or API spend, Kubernetes, managed
   cloud databases as production authorities, mobile clients, and macOS/Linux
   packaging
@@ -441,7 +443,7 @@ npm --prefix frontend run electron:dist
 Without a configured signing certificate, the recorded local engineering build
 was unsigned. Verify the signature of each artifact; an unsigned build is not a
 public release artifact. Installer output is generated as
-`DataLogicEngine Setup 4.4.6.exe` with its checksum and block map when the
+`DataLogicEngine Setup 4.5.0.exe` with its checksum and block map when the
 standard copy step completes. That step removes older root installer copies;
 preserve any historical artifacts separately before running it.
 
@@ -585,6 +587,6 @@ DataLogicEngine's **project-owned source code is open source under the [MIT Lice
 
 **Scope:** MIT applies to code and other materials for which DataLogicEngine has the right to grant that license. Third-party packages, models, assets, bundled services, and provider APIs retain their own licenses, access requirements, and redistribution conditions. See [third-party software index](docs/THIRD_PARTY_SOFTWARE_INDEX.md), [SDK license notice](sdk/LICENSE_NOTICE.md), and [licensing details/history](COMMERCIAL_LICENSE.md).
 
-**Source availability is not release approval.** Product 4.4.6 remains engineering-evaluation-only and `release_blocked`. Public distribution of a Windows installer, production deployment, and claims of security or regulatory certification remain subject to the documented release gates; see [release readiness](docs/RELEASE_READINESS_RECORD.md).
+**Source availability is not release approval.** Product 4.5.0 remains engineering-evaluation-only and `release_blocked`. Public distribution of a Windows installer, production deployment, and claims of security or regulatory certification remain subject to the documented release gates; see [release readiness](docs/RELEASE_READINESS_RECORD.md).
 
 **License history:** Versions 1.4.0 and earlier were MIT; the repository subsequently declared PolyForm Noncommercial effective January 15, 2026; MIT was restored for the current project-owned source through [PR #106](https://github.com/kherrera6219/DataLogicEngine/pull/106). Git history retains historical notices.

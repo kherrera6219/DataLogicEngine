@@ -190,13 +190,27 @@ rebuild.
 
 The Phase 19 canonical lifecycle treats Layers 1-5 as candidate preparation and
 Layers 6-10 as candidate validation/release. L1 normalizes, clarifies,
-classifies, and routes the request; L2 retrieves bounded evidence/graph/memory;
-L3 plans authorized research; L4 constructs DSQP axes 8-11 profiles and
-applicable persona analysis through `KA-012`; L5 executes `KA-013`/`KA-030`
+classifies, and routes the request; L2 retrieves bounded evidence/graph/memory
+(graph context is on by default for ingested knowledge items, and pages that
+earlier answers cited from the web come back as low-authority `web_search`
+evidence); L3 plans authorized research, including the provider-hosted web
+search that cloud answers use; L4 has the chat's cloud model generate
+query-specific DSQP axes 8-11 profiles (four ledgered `persona` sub-calls,
+deterministic fallback per component) and applicable persona analysis through
+`KA-012`; L5 executes `KA-013`/`KA-030`
 and records measured weighting, retained dissent, sufficiency, conflict
 constraints, and the candidate prompt plan. Required persona failure blocks
 before the provider and the canonical gateway then performs one bounded
-candidate execution. L6 measures evidence/provenance/contradiction/confidence,
+candidate execution. For OpenAI, Gemini and Claude that call carries the
+provider's own hosted web search tool; the search runs on the configured model
+endpoint, so the application opens no new egress destination. Pages the
+provider ties to passages of the answer become `web_search` evidence labelled
+after the local sources, `[S#]` markers are written at each supported passage,
+and the records are marked provider-reported and not independently verified,
+with quality, freshness and provenance left unmeasured so they cannot raise
+the governance score. The released answer's cited pages are then saved to the
+local `web_sources` vector collection; validated memory stays behind the
+KA-1079 promotion gate. L6 measures evidence/provenance/contradiction/confidence,
 L7 performs applicable causal/planning/boundary review, L8 applies trust/risk/
 ethics/privacy/compliance, L9 makes the bounded convergence decision, and L10
 owns containment and release. The one 12-step KA refinement subgraph is entered
@@ -478,7 +492,7 @@ The current architecture baseline is defined by these code-backed subsystems:
 1. **DMRF control plane** — `backend/dmrf/orchestrator.py` coordinates injection defense, TruthGate, tiering, 17-axis routing, DSQP, TruthCore planning, evidence/convergence, memory, tracking, TruthLink, and observability.
 2. **17-axis model** — `core/axes/` and `backend/dmrf/router.py` convert user context into an `AxisVector` with active axes, confidence, FROST depth, and Truth Engine mode.
 3. **Axis 17 FROST mode selector** — `core/axes/axis17_frost_mode.py` maps reasoning tier to FROST layer depth and TruthCore mode.
-4. **DSQP persona construction** — `backend/dsqp/` creates deterministic seven-part personas for axes 8-11 and persists deliverables to object storage when available.
+4. **DSQP persona construction** — `backend/dsqp/` builds seven-part personas for axes 8-11. On the governed path the chat's cloud model answers the seven role-construction questions for each axis (`backend/governed_execution/dynamic_personas.py`); the chain validates each component and fills anything missing from the deterministic scaffold, and the L4 trace records which path each persona took. Deliverables persist to object storage when available.
 5. **Truth Engine v7.3** — `backend/truth_engine/` exposes TruthGate, TruthCore, TruthMemory, and TruthLink through API and DMRF adapters.
 6. **Multi-store memory** — Neo4j/SQL graph, USKD NetworkX graph, ChromaDB vectors, UnifiedMemory structured graph, TruthMemory audit memory, and local object store all serve distinct roles.
 7. **Local-first runtime** — desktop/local/hybrid behavior uses loopback auth, per-install secret, nonce/HMAC signatures, DPAPI helper, and app-owned storage services.

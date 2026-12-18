@@ -1,6 +1,6 @@
 {
   "name": "@datalogicengine/sdk",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Thin TypeScript client for the installed DataLogicEngine governed gateway",
   "type": "module",
   "main": "dist/index.js",

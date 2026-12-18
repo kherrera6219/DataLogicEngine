@@ -18,7 +18,7 @@ from .gateway import (
 )
 from .coordinates17 import CoordinateResolver17, Coordinate17
 
-__version__ = "0.8.0"
+__version__ = "0.9.0"
 
 from .dsqp import DSQPClient
 

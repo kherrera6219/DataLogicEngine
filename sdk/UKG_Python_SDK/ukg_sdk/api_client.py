@@ -70,7 +70,7 @@ class BaseClient:
         headers = {
             "Content-Type": "application/json",
             "Accept": "application/json",
-            "User-Agent": "ukg-sdk-python/0.8.0",
+            "User-Agent": "ukg-sdk-python/0.9.0",
             "X-API-Version": "dle-gateway.v1",
         }
         if self.api_key:
