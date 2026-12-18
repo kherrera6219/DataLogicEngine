@@ -692,7 +692,9 @@ def test_legacy_ka_alias_emits_deprecation_headers(tmp_path, monkeypatch):
     )
 
 
-def test_ka_algorithm_detail_includes_input_schema_and_example(app, client, monkeypatch):
+def test_ka_algorithm_detail_includes_input_schema_and_example(
+    app, client, monkeypatch
+):
     monkeypatch.setattr(ka_routes, "_controller", None)
     _install_api_key_user(app, monkeypatch, username="ka_input_contract_user")
 
