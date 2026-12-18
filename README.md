@@ -52,6 +52,24 @@ update check, crash-reporting egress, or phone-home.
 > installed-system, accessibility, provider, recovery, independent-review,
 > pilot, and soak acceptance remain release gates.
 
+**4.5.0 results (December 17, 2026).** Version 4.5.0 adds web search with
+citations, dynamic personas, a local web sources index and a trace display
+fix (PR #139). It was built as an unsigned Windows installer and installed on
+the owner's Windows 11 workstation. Two questions were then run through the
+desktop chat on Gemini `gemini-4-carbon` in Standard mode:
+
+| Check | Result |
+|---|---|
+| "What were the main changes in NIST CSF 2.0 compared to version 1.1?" | Completed in about 95s across 14 stages; persona generation took 25s and the answer call 65s |
+| Inline citations | The answer carries `[S#]` markers; the Sources panel listed 8 web pages (nist.gov and others), each linked and marked "not independently verified" |
+| Dynamic personas | L4 built four question-specific roles, for example "Principal Cybersecurity Standards & GRC Knowledge Architect" |
+| Trace | Stages read admission, DMRF routing, then L1 Normalize route to L10 in design order |
+| Follow-up "What does the new GOVERN function in NIST CSF 2.0 cover?" | Completed with cited sections and the same persona and trace behavior |
+| Governance score | "Not measured": web pages carry no measured quality, freshness or provenance, so they cannot raise the score |
+| Automated tests | 4,029 Python tests passed on Windows; the 19 failures also fail on `main` on that machine (environment-specific) |
+
+This is an engineering check on one machine, not release acceptance.
+
 **December 12–13 progress.** The following pull requests are merged:
 
 - **Local API hardening (Phase C, PR #119).** The packaged listener accepts

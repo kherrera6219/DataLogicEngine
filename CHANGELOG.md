@@ -64,6 +64,8 @@ Version 4.5.0 includes every "Unreleased source after 4.4.6" entry below, plus:
 - Graph context is on by default for retrieved knowledge items; a request
   can opt out with the `use_graph_context: false` constraint. L3 now records
   the provider-hosted web search as the authorized external research channel.
+- Persona review findings quote the question ("Evaluate "What changed in
+  NIST CSF 2.0" for ...") instead of an alphabetized word list.
 - Trace Explorer shows each stage's own narrative again. The trace stored a
   stage's position in the run as its `layer_index`, so the viewer described
   stage N with layer N's text (for example "retrieval" under DMRF routing).
