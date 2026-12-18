@@ -1915,8 +1915,8 @@ def get_gateway_trace(run_id: str):
         TraceStage.query.filter_by(run_id=parsed)
         .order_by(
             TraceStage.start_time.asc(),
-            TraceStage.layer_index.asc(),
             TraceStage.step_index.asc(),
+            TraceStage.layer_index.asc(),
         )
         .all()
     )

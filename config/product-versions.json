@@ -13,7 +13,7 @@
     "gateway": "dle-gateway.v1",
     "virtual_model_manifest": "dle-virtual-models.v1",
     "provider_manifest": "provider-manifest.v1",
-    "data_plane_schema": "a0b1c2d3e4f5"
+    "data_plane_schema": "c7d8e9f0a1b2"
   },
   "sdks": {
     "python": "0.8.0",

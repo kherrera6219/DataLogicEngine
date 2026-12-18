@@ -1,6 +1,6 @@
 {
   "schema_version": "dle.product-version-parity.v1",
-  "generated_at": "2026-12-17T05:50:58.805962+00:00",
+  "generated_at": "2026-12-18T05:09:50.292734+00:00",
   "authority": "config/product-versions.json",
   "checks": [
     {
@@ -47,8 +47,8 @@
     },
     {
       "surface": "data-plane-schema",
-      "expected": "a0b1c2d3e4f5",
-      "actual": "a0b1c2d3e4f5",
+      "expected": "c7d8e9f0a1b2",
+      "actual": "c7d8e9f0a1b2",
       "passed": true
     },
     {

@@ -260,7 +260,7 @@ async def test_trace_transaction_persists_exact_stages_and_governance_artifacts(
         run = db.session.get(TraceRun, run_id)
         stages = (
             TraceStage.query.filter_by(run_id=run_id)
-            .order_by(TraceStage.layer_index)
+            .order_by(TraceStage.step_index)
             .all()
         )
         assert run.status == "completed"
@@ -270,6 +270,9 @@ async def test_trace_transaction_persists_exact_stages_and_governance_artifacts(
             (admission_id, "admission", "completed"),
             (persistence_id, "persistence", "completed"),
         ]
+        # Non-layer stages carry no design layer; position lives in step_index.
+        assert [stage.layer_index for stage in stages] == [None, None]
+        assert [stage.step_index for stage in stages] == [1, 2]
         assert stages[0].inputs == {"request_id": "request-1"}
         assert stages[0].outputs["refinement"]["steps"][0]["name"] == "Claim inventory"
         assert stages[1].end_time is not None
@@ -365,3 +368,15 @@ async def test_trace_preserves_long_failure_status_and_unmeasured_confidence(app
         assert run.status == "capability_unavailable"
         assert run.confidence is None
         assert run.data_snapshot["failure"]["code"] == "SIMULATION_DURABLE_JOB_REQUIRED"
+
+
+def test_design_layer_index_is_the_layer_not_the_stage_position():
+    from backend.governed_execution.trace_persistence import _design_layer_index
+
+    assert (
+        _design_layer_index("layer_2_retrieve_context", {"input": {"layer_id": "L2"}})
+        == 2
+    )
+    assert _design_layer_index("layer_10_release_gate", {"input": {}}) == 10
+    assert _design_layer_index("dmrf_routing", {"input": {"layer_id": None}}) is None
+    assert _design_layer_index("provider_execution", {}) is None
