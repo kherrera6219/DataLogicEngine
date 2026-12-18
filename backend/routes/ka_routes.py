@@ -21,6 +21,7 @@ from backend.knowledge_algorithms.contracts import (
     KAExecutionMode,
 )
 from backend.knowledge_algorithms.ka_master_controller import get_controller
+from backend.knowledge_algorithms.input_contract import describe_input_contract
 from backend.knowledge_algorithms.product_workflow import (
     TERMINAL_STATES,
     KAProductWorkflowError,
@@ -912,6 +913,9 @@ def get_algorithm(ka_id):
         algorithm["runtime_contract"] = definition.model_dump(
             mode="json",
             exclude={"implementation": {"entrypoint"}},
+        )
+        algorithm["input_contract"] = describe_input_contract(
+            definition, algorithm.get("inputs")
         )
         return jsonify({"success": True, "algorithm": algorithm}), 200
     except Exception:

@@ -11,7 +11,6 @@ import AlgorithmsError from './algorithms/error';
 import AnalyticsError from './analytics/error';
 import ChatError from './chat/error';
 import DashboardError from './dashboard/error';
-import GraphError from './graph/error';
 import KnowledgeError from './knowledge/error';
 import McpError from './mcp/error';
 import ProfileError from './profile/error';
@@ -20,7 +19,6 @@ import RunsError from './runs/error';
 import SettingsError from './settings/error';
 import SimulationsError from './simulations/error';
 import ToolHistoryError from './tools/history/error';
-import TruthEngineError from './truth-engine/error';
 
 const mockPush = vi.fn();
 const mockReportClientError = vi.fn();
@@ -101,7 +99,6 @@ describe('frontend app surfaces', () => {
         <AnalyticsError error={error} reset={reset} />
         <ChatError error={error} reset={reset} />
         <DashboardError error={error} reset={reset} />
-        <GraphError error={error} reset={reset} />
         <KnowledgeError error={error} reset={reset} />
         <McpError error={error} reset={reset} />
         <ProfileError error={error} reset={reset} />
@@ -110,7 +107,6 @@ describe('frontend app surfaces', () => {
         <SettingsError error={error} reset={reset} />
         <SimulationsError error={error} reset={reset} />
         <ToolHistoryError error={error} reset={reset} />
-        <TruthEngineError error={error} reset={reset} />
       </>,
     );
 
@@ -119,8 +115,7 @@ describe('frontend app surfaces', () => {
     expect(screen.getByTestId('route-error-analytics')).toHaveTextContent('Analytics:route failed');
     expect(screen.getByTestId('route-error-chat')).toHaveTextContent('Chat:route failed');
     expect(screen.getByTestId('route-error-dashboard')).toHaveTextContent('Dashboard:route failed');
-    expect(screen.getByTestId('route-error-graph')).toHaveTextContent('Graph:route failed');
-    expect(screen.getByTestId('route-error-knowledge base')).toHaveTextContent('Knowledge Base:route failed');
+    expect(screen.getByTestId('route-error-knowledge')).toHaveTextContent('Knowledge:route failed');
     expect(screen.getByTestId('route-error-mcp')).toHaveTextContent('MCP:route failed');
     expect(screen.getByTestId('route-error-profile')).toHaveTextContent('Profile:route failed');
     expect(screen.getByTestId('route-error-sessions')).toHaveTextContent('Sessions:route failed');
@@ -128,7 +123,6 @@ describe('frontend app surfaces', () => {
     expect(screen.getByTestId('route-error-settings')).toHaveTextContent('Settings:route failed');
     expect(screen.getByTestId('route-error-simulations')).toHaveTextContent('Simulations:route failed');
     expect(screen.getByTestId('route-error-tool execution history')).toHaveTextContent('Tool Execution History:route failed');
-    expect(screen.getByTestId('route-error-truth engine')).toHaveTextContent('Truth Engine:route failed');
   });
 
   it('reports and recovers from global errors', () => {

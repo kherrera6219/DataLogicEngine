@@ -20,8 +20,8 @@ const OUT_DIR = path.resolve(__dirname, '../../out');
 const AXE_PATH = require.resolve('axe-core/axe.min.js');
 
 const PAGES = [
-  '/', '/dashboard', '/chat', '/projects', '/simulations', '/mcp', '/knowledge', '/graph', '/runs',
-  '/truth-engine', '/analytics', '/algorithms', '/admin/diagnostics', '/admin/compliance', '/settings',
+  '/', '/dashboard', '/chat', '/projects', '/simulations', '/mcp', '/knowledge', '/knowledge?tab=graph', '/runs',
+  '/analytics', '/algorithms', '/admin/diagnostics', '/admin/compliance', '/settings',
   '/profile', '/about', '/legal/privacy', '/tools/history',
 ];
 

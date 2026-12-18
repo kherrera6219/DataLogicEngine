@@ -533,8 +533,8 @@ DataLogicEngine/
 | Root layout | `frontend/app/layout.tsx` | Provider stack, sidebar, nav, disclosure, desktop status. |
 | Chat | `frontend/app/chat/`, `frontend/components/Chat/` | Enterprise AI interaction surface. |
 | Trace | `frontend/app/runs/`, `frontend/lib/api/trace.ts` | Trace Explorer and run review/export. |
-| Graph | `frontend/app/graph/`, `frontend/app/knowledge/` | Knowledge graph and node/edge review. |
-| Truth monitor | `frontend/app/truth-engine/` | Truth Engine status surface. |
+| Knowledge | `frontend/app/knowledge/`, `frontend/components/knowledge/` | Sources tab (ingestion, memory) and Graph tab (node/edge review). `/graph` redirects here. |
+| Trace review | `frontend/app/runs/` | Trace Explorer with gate verdicts and confidence summaries. `/truth-engine` redirects here. |
 | MCP hub | `frontend/app/mcp/`, `frontend/components/mcp/` | Connector/server management. |
 | Admin | `frontend/app/admin/` | Admin compliance/provider/MCP views (single owner; no user management). |
 | Runtime policy | `frontend/lib/runtime/policy.ts` | local/hybrid/cloud runtime behavior. |

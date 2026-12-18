@@ -78,12 +78,12 @@ export default function ToolExecutionHistoryPage() {
 
   return (
     <PageLayout
-      title="Tool Execution History"
+      title="Run History"
       description="Principal-owned plans and executions from the durable Knowledge Algorithm ledger."
       breadcrumbs={[
         { label: 'Dashboard', href: '/dashboard' },
-        { label: 'Tools', href: '/tools' },
-        { label: 'History' },
+        { label: 'Tools' },
+        { label: 'Run History' },
       ]}
     >
       <div className="flex justify-end mb-4">

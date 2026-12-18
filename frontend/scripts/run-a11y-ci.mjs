@@ -28,8 +28,8 @@ const defaultRoutes = [
   '/admin/diagnostics',
   '/algorithms',
   '/analytics',
-  '/graph',
   '/knowledge',
+  '/knowledge?tab=graph',
   '/mcp',
   '/profile',
   '/projects',
@@ -38,7 +38,6 @@ const defaultRoutes = [
   '/runs/view?id=a11y-run',
   '/simulations',
   '/tools/history',
-  '/truth-engine',
 ];
 
 function normalizeRoute(route) {

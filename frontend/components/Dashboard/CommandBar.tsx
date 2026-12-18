@@ -31,7 +31,7 @@ export function CommandBar() {
   
   const getBreadcrumbs = () => {
     if (pathname === '/dashboard') return [{ label: "Executive Dashboard" }];
-    if (pathname === '/graph') return [{ label: "Knowledge Graph Explorer" }];
+    if (pathname === '/knowledge') return [{ label: "Knowledge Graph Explorer" }];
     if (pathname === '/chat') return [{ label: "Intelligence Interface" }];
     return [];
   };
@@ -69,7 +69,7 @@ export function CommandBar() {
           onSubmit={(event) => {
             event.preventDefault();
             const trimmed = query.trim();
-            router.push(trimmed ? `/graph?search=${encodeURIComponent(trimmed)}` : '/graph');
+            router.push(trimmed ? `/knowledge?tab=graph&search=${encodeURIComponent(trimmed)}` : '/knowledge?tab=graph');
           }}
         >
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500 group-focus-within:text-blue-500" />

@@ -70,7 +70,7 @@ describe('CommandBar', () => {
     fireEvent.change(input, { target: { value: 'risk register' } });
     fireEvent.submit(input.closest('form')!);
 
-    expect(mockPush).toHaveBeenCalledWith('/graph?search=risk%20register');
+    expect(mockPush).toHaveBeenCalledWith('/knowledge?tab=graph&search=risk%20register');
   });
 
   it('routes empty searches to the graph landing page', () => {
@@ -80,11 +80,11 @@ describe('CommandBar', () => {
     fireEvent.change(input, { target: { value: '   ' } });
     fireEvent.submit(input.closest('form')!);
 
-    expect(mockPush).toHaveBeenCalledWith('/graph');
+    expect(mockPush).toHaveBeenCalledWith('/knowledge?tab=graph');
   });
 
   it('renders graph and chat breadcrumbs for those routes', () => {
-    mockPathname = '/graph';
+    mockPathname = '/knowledge';
     const { rerender } = render(<CommandBar />);
     expect(screen.getByText('Knowledge Graph Explorer')).toBeInTheDocument();
 

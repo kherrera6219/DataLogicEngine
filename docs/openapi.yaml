@@ -1856,7 +1856,11 @@ paths:
           schema: {type: string}
       responses:
         "200":
-          description: Canonical detail without an implementation entrypoint.
+          description: >
+            Canonical detail without an implementation entrypoint. Includes
+            input_contract (dle-ka-input-contract.v1): the JSON Schema of the
+            KA's input model when it has one, a filled-in example, and whether
+            that example passes the model's validation.
         "404":
           description: KA not found.
 
