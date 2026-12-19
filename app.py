@@ -25,7 +25,6 @@ from flask import (
     has_request_context,
     jsonify,
     redirect,
-    render_template,
     request,
 )
 from flask_login import current_user
@@ -1512,29 +1511,9 @@ def metrics() -> Response:
 # Simulation API routes are registered via routes.register_routes()
 
 
-@core_bp.route("/api-docs")
-def api_docs():
-    return render_template("api_docs.html")
-
-
-@core_bp.route("/about")
-def about():
-    return render_template("about.html")
-
-
-@core_bp.route("/contact")
-def contact():
-    return render_template("contact.html")
-
-
-@core_bp.route("/terms")
-def terms():
-    return render_template("terms.html")
-
-
-@core_bp.route("/privacy")
-def privacy():
-    return render_template("privacy.html")
+# The former /api-docs, /about, /contact, /terms and /privacy template routes
+# were removed: their templates were deleted long ago, so they only answered
+# 500. The desktop UI owns those pages; the API reference is docs/openapi.yaml.
 
 
 # Note: /profile and /settings are defined in routes.py with more complete implementations
