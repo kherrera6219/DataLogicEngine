@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ASR-003 |
 | Title | AI system card and evaluation report |
-| Document version | v1.4.2 |
+| Document version | v1.5.0 |
 | Product version | 4.5.0 |
 | Status | release_blocked |
 | Audience | Users, evaluators, AI assurance reviewers, risk reviewers, and release authority |
@@ -14,7 +14,7 @@
 | Approver | Kevin Herrera, Product Owner |
 | Source of authority | Implemented governed request path, evaluation protocol, model records, and acceptance evidence |
 | Confidentiality | Public |
-| Last reviewed | 2026-10-26 |
+| Last reviewed | 2026-12-19 |
 | Next-review trigger | Model/provider, evaluation method, risk, limitation, metric, or release-status change |
 | Requirements and evidence | Evaluation suite, golden corpus, model manifest, risk records, and Phase 12 evidence |
 
@@ -51,9 +51,11 @@ release decisions.
 ## Governed AI lifecycle
 
 Requests pass the API/security envelope, injection defense, TruthGate admission,
-tier classification, 17-axis routing, deterministic DSQP persona construction,
+tier classification, 17-axis routing, DSQP persona construction (dynamic,
+model-assisted personas for axes 8-11 with a deterministic fallback),
 production-enabled TruthCore KAs, bounded local retrieval, and a configured
-OpenAI or Google model when needed. Output controls, claim/citation validation,
+OpenAI, Google, or Anthropic model when needed, with the provider's hosted web
+search for cited, provider-reported web evidence. Output controls, claim/citation validation,
 bounded convergence, and transactional trace persistence follow execution.
 
 The current manifest `2026.08.11-al10.2` contains 213 qualified capabilities,

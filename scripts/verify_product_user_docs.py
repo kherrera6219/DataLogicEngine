@@ -89,7 +89,7 @@ TARGETS = {
         "sources": {"docs/PRIVACY_POLICY.md"},
         "markers": {
             "Local-first does not mean air-gapped",
-            "OpenAI and Google processing",
+            "OpenAI, Google, and Anthropic processing",
             "## Retention",
             "External telemetry",
             "AI purpose and limitations",

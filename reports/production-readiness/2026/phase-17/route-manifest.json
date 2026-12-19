@@ -1,6 +1,6 @@
 {
   "schema_version": "1.1.0",
-  "generated_at": "2026-12-10T06:46:57.618437+00:00",
+  "generated_at": "2026-12-19T05:21:37.333626+00:00",
   "source": "live Flask app.url_map",
   "allowed_classifications": [
     "authenticated-mutation",
@@ -13,11 +13,11 @@
     "public-health"
   ],
   "summary": {
-    "routes": 356,
+    "routes": 351,
     "classifications": {
       "authenticated-mutation": 88,
       "authenticated-read": 177,
-      "desktop-only": 13,
+      "desktop-only": 8,
       "external-client-governed-execution": 6,
       "external-client-read": 8,
       "internal-only": 1,
@@ -36,32 +36,6 @@
   },
   "routes": [
     {
-      "path": "/about",
-      "endpoint": "dle_core.about",
-      "methods": [
-        "GET"
-      ],
-      "classification": "desktop-only",
-      "required_principal": "desktop-only",
-      "auth_evidence": [],
-      "source_module": "app",
-      "blueprint": "dle_core",
-      "mutation_without_auth_evidence": false
-    },
-    {
-      "path": "/api-docs",
-      "endpoint": "dle_core.api_docs",
-      "methods": [
-        "GET"
-      ],
-      "classification": "desktop-only",
-      "required_principal": "desktop-only",
-      "auth_evidence": [],
-      "source_module": "app",
-      "blueprint": "dle_core",
-      "mutation_without_auth_evidence": false
-    },
-    {
       "path": "/api/contextual/branch-structure",
       "endpoint": "contextual.get_branch_structure",
       "methods": [
@@ -69,7 +43,11 @@
       ],
       "classification": "authenticated-read",
       "required_principal": "authenticated-read",
-      "auth_evidence": [],
+      "auth_evidence": [
+        "authenticated-session-desktop-or-api-key",
+        "backend.contextual_api:api_login_required_wrapper",
+        "backend.contextual_api:require_authenticated_caller"
+      ],
       "source_module": "backend.contextual_api",
       "blueprint": "contextual",
       "mutation_without_auth_evidence": false
@@ -82,7 +60,11 @@
       ],
       "classification": "authenticated-read",
       "required_principal": "authenticated-read",
-      "auth_evidence": [],
+      "auth_evidence": [
+        "authenticated-session-desktop-or-api-key",
+        "backend.contextual_api:api_login_required_wrapper",
+        "backend.contextual_api:require_authenticated_caller"
+      ],
       "source_module": "backend.contextual_api",
       "blueprint": "contextual",
       "mutation_without_auth_evidence": false
@@ -95,7 +77,11 @@
       ],
       "classification": "authenticated-read",
       "required_principal": "authenticated-read",
-      "auth_evidence": [],
+      "auth_evidence": [
+        "authenticated-session-desktop-or-api-key",
+        "backend.contextual_api:api_login_required_wrapper",
+        "backend.contextual_api:require_authenticated_caller"
+      ],
       "source_module": "backend.contextual_api",
       "blueprint": "contextual",
       "mutation_without_auth_evidence": false
@@ -108,7 +94,11 @@
       ],
       "classification": "authenticated-read",
       "required_principal": "authenticated-read",
-      "auth_evidence": [],
+      "auth_evidence": [
+        "authenticated-session-desktop-or-api-key",
+        "backend.contextual_api:api_login_required_wrapper",
+        "backend.contextual_api:require_authenticated_caller"
+      ],
       "source_module": "backend.contextual_api",
       "blueprint": "contextual",
       "mutation_without_auth_evidence": false
@@ -121,7 +111,11 @@
       ],
       "classification": "authenticated-read",
       "required_principal": "authenticated-read",
-      "auth_evidence": [],
+      "auth_evidence": [
+        "authenticated-session-desktop-or-api-key",
+        "backend.contextual_api:api_login_required_wrapper",
+        "backend.contextual_api:require_authenticated_caller"
+      ],
       "source_module": "backend.contextual_api",
       "blueprint": "contextual",
       "mutation_without_auth_evidence": false
@@ -5544,19 +5538,6 @@
       "mutation_without_auth_evidence": false
     },
     {
-      "path": "/contact",
-      "endpoint": "dle_core.contact",
-      "methods": [
-        "GET"
-      ],
-      "classification": "desktop-only",
-      "required_principal": "desktop-only",
-      "auth_evidence": [],
-      "source_module": "app",
-      "blueprint": "dle_core",
-      "mutation_without_auth_evidence": false
-    },
-    {
       "path": "/graphql",
       "endpoint": "graphql.handle_graphql",
       "methods": [
@@ -5633,19 +5614,6 @@
       "mutation_without_auth_evidence": false
     },
     {
-      "path": "/privacy",
-      "endpoint": "dle_core.privacy",
-      "methods": [
-        "GET"
-      ],
-      "classification": "desktop-only",
-      "required_principal": "desktop-only",
-      "auth_evidence": [],
-      "source_module": "app",
-      "blueprint": "dle_core",
-      "mutation_without_auth_evidence": false
-    },
-    {
       "path": "/ready",
       "endpoint": "dle_core.ready",
       "methods": [
@@ -5671,19 +5639,6 @@
       ],
       "source_module": "flask.app",
       "blueprint": null,
-      "mutation_without_auth_evidence": false
-    },
-    {
-      "path": "/terms",
-      "endpoint": "dle_core.terms",
-      "methods": [
-        "GET"
-      ],
-      "classification": "desktop-only",
-      "required_principal": "desktop-only",
-      "auth_evidence": [],
-      "source_module": "app",
-      "blueprint": "dle_core",
       "mutation_without_auth_evidence": false
     },
     {

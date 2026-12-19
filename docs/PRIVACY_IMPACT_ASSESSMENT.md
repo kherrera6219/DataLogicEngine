@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ASR-005 |
 | Title | Privacy impact assessment and data inventory |
-| Document version | v1.2.1 |
+| Document version | v1.3.0 |
 | Product version | 4.5.0 |
 | Status | not_evaluated |
 | Audience | Product owner, privacy/security, data engineering, operations, legal reviewers, and release authority |
@@ -14,7 +14,7 @@
 | Approver | Kevin Herrera, Product Owner |
 | Source of authority | Implemented data flows, privacy/provider/connector controls, retention/deletion contracts, and current evidence gaps |
 | Confidentiality | Public |
-| Last reviewed | 2026-09-27 |
+| Last reviewed | 2026-12-19 |
 | Next-review trigger | Purpose, data category, subject group, store, provider/connector, retention, deletion, telemetry, region, or legal basis change |
 | Requirements and evidence | Product requirements, privacy notice, data/security architecture, tests, provider/connector records, and independent review |
 
@@ -61,7 +61,8 @@ essential services.
 | Identity/configuration | Windows/install identity, sessions, preferences, provider/client/connector config | PostgreSQL and protected local settings | None by default |
 | Restricted secrets | Provider/connector/service keys, install secret, certificate key, recovery passphrase | DPAPI/approved protected store; passphrase not persisted | Provider/connector auth only; never UI/support/log |
 | User content | Prompts, messages, documents, notes, uploads, normalized/chunked content | PostgreSQL, app-owned S3-compatible object store, Neo4j, ChromaDB, memory | Selected provider/connector/client/export path |
-| AI context/output | Retrieved evidence, personas/context, tool results, model input/output | Trace/data authorities according to workflow | One configured provider when owner initiates |
+| AI context/output | Retrieved evidence, personas/context, tool results, model input/output | Trace/data authorities according to workflow | One configured provider when owner initiates, including provider-hosted web search queries derived from the prompt |
+| Web sources | Title, URL, and any quoted page text of pages a released answer cites (never the question) | ChromaDB `web_sources` collection, low authority | None; retrieved locally in later requests |
 | Trace/audit | Runs, stages, policy, claims/citations, confidence, convergence, safe errors | PostgreSQL/object/memory/log authorities | Scoped client/export/support metadata |
 | Knowledge/simulation | Sources, provenance, graph/vector revisions, checkpoints/artifacts/results | PostgreSQL, app-owned S3-compatible object store, Neo4j, ChromaDB, memory | Provider/tool/export if initiated |
 | Gateway/MCP | Client identity/scopes/jobs, connector fingerprint/consent/calls/result hashes | PostgreSQL, Redis, encrypted app-owned S3-compatible object store objects | Approved client or local connector |
@@ -75,11 +76,15 @@ security, and independent license behavior remain installed release gates.
 
 ## Data flows and recipients
 
-### OpenAI and Google
+### OpenAI, Google, and Anthropic
 
 For an owner-initiated governed request, selected prompt/message content,
 retrieved text/chunks, persona/context, tool results, and provider/model metadata
-may be sent to one configured provider. Provider terms, region, retention,
+may be sent to one configured provider. Since 4.5.0 that provider also runs its
+hosted web search with queries derived from the prompt
+(`PROVIDER_WEB_SEARCH_ENABLED=false` turns it off), and L4 makes up to four
+short persona calls to the same model (`DSQP_DYNAMIC_PERSONAS=false` turns them
+off). Provider terms, region, retention,
 enterprise controls, billing, and account security are the owner's responsibility.
 The renderer does not call providers or receive their credentials.
 
@@ -140,7 +145,9 @@ memory, usage metadata, and other named workflows; provider/model and processing
 preferences; connector consent/revocation; client-key lifecycle; support preview;
 external-telemetry-disabled status; backup/restore; and uninstall data choice. Exact installed
 discoverability, accessibility, durable effects, deletion completeness, and
-response timing remain validation gates.
+response timing remain validation gates. The `/api/v1/gdpr/delete`,
+`/consent` and `/access-request` endpoints answer `501` until a data-rights
+request workflow exists; they no longer report success without acting.
 
 ## Required approvals before production
 

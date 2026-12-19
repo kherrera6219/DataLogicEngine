@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ASR-008 |
 | Title | Release readiness and go-no-go record |
-| Document version | v1.8.11 |
+| Document version | v1.9.0 |
 | Product version | 4.5.0 |
 | Status | release_blocked |
 | Audience | Product owner, release authority, engineering, quality, security/legal reviewers, operators, and professional evaluators |
@@ -14,7 +14,7 @@
 | Approver | Kevin Herrera, Product Owner |
 | Source of authority | Production completion plan, TODO, traceability/V&V records, release manifests, phase evidence, and owner decisions |
 | Confidentiality | Public |
-| Last reviewed | 2026-12-13 |
+| Last reviewed | 2026-12-19 |
 | Next-review trigger | Candidate artifact, gate result, finding, authority, risk acceptance, reviewer disposition, or go-no-go change |
 | Requirements and evidence | Product requirements, Phase 0-19 gates, exact artifact records, independent/manual acceptance, and signed owner decision |
 
@@ -22,13 +22,22 @@
 
 **Production/public release: NO-GO.**
 
+The December 19 checkpoint: main is at `ed2efa7` with PRs #131 through #141 merged, and CI/CD,
+Security Scan and Deploy pass. Version 4.5.0 adds the OpenAI, Gemini and
+Anthropic Claude model selector, provider web search with `[S#]` citations,
+dynamic personas and the merged navigation; the unsigned 4.5.0 engineering
+installer has no recorded installed acceptance. PR #142 (code-review fixes) is
+open. Phase A disposition, the rest of Phase B, installed acceptance, signing
+and CP19-M remain open. See the
+[December 19 restart point](../HANDOFF.md#december-19-restart-point).
+
 The December 13 checkpoint is main `780f35d`. CI/CD and Security pass there;
 Deploy fails one intermittent Linux test in
 `tests/unit/test_application_factory_isolation.py`. Phase C and CR-D1/CR-D2
 are merged, and high-stakes requests now fail closed at the 0.995 gate.
 Phase A disposition, the remaining Phase B proof, installed acceptance,
 signing and CP19-M remain open. See the
-[December 13 restart point](../HANDOFF.md#december-13-restart-point).
+[archived December 13 restart point](archive/session-history/HANDOFF_2026-12-11_through_2026-12-13.md#december-13-restart-point).
 
 The November 25 checkpoint records passing main CI and security scans at
 `ce5255e0` after the connector and model-endpoint fixes. The Deploy workflow
@@ -145,8 +154,8 @@ keep the decision **NO-GO**.
 
 ## Candidate identity
 
-The installed historical qualification artifact and the current 4.4.6
-engineering build are distinct. Evidence remains bound to its exact hash and
+The installed historical qualification artifact, the current 4.5.0
+engineering build, and the previous 4.4.6 build are distinct. Evidence remains bound to its exact hash and
 is never transferred between them.
 
 ### Last installed qualification artifact
@@ -172,6 +181,25 @@ current installed candidate identity.
 The final release record must replace candidate data with the exact clean signed
 artifact, source/tag, publisher, timestamp, manifests/SBOMs/attestations, and
 accepted installed evidence. Different-hash artifacts are separate candidates.
+
+### Current local engineering build
+
+| Item | Recorded 4.5.0 candidate | Later local rebuild |
+|---|---|---|
+| Product / Windows file version | 4.5.0 / 4.5.0.0 | 4.5.0 / 4.5.0.0 |
+| Artifact | `DataLogicEngine Setup 4.5.0.exe` | `DataLogicEngine Setup 4.5.0.exe` |
+| Built | 2026-12-17 | 2026-12-19 |
+| Runtime source input | Commit `91b63db70d525ba1211a52eceecabc7c4b4e273e` | Not recorded |
+| Size | 369,437,123 bytes | 369,447,123 bytes |
+| SHA-256 | `4bc12229e20635117f87a2f8928bbdc152d62da7b1fe1a416f4a93be8a69ee6e` | `707d68e6798e84fcbef533f3caa8f2e8a574ecda557472ac703ee5c2325419ac` |
+| Signature | Unsigned | Unsigned |
+| Packaged-payload, portable, installed, provider, lifecycle acceptance | Not run | Not recorded |
+| Release use | Engineering build only | Engineering build only |
+
+The two builds share a file name but are different artifacts; no result
+transfers between them, and no result from an earlier hash is attributed to
+either. A release candidate must be rebuilt from a recorded clean commit and
+signed before CP19-M.
 
 ### Previous local engineering build
 

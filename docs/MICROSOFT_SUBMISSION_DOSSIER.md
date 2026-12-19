@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-EXT-002 |
 | Title | Microsoft distribution and submission dossier |
-| Document version | v1.1.3 |
+| Document version | v1.2.0 |
 | Product version | 4.5.0 |
 | Status | not_evaluated |
 | Audience | Distribution owner, product/release authority, legal/privacy/security, accessibility, operations, and Microsoft submission reviewers |
@@ -14,7 +14,7 @@
 | Approver | Kevin Herrera, Product Owner |
 | Source of authority | Current official Microsoft Store/Partner Center guidance, exact signed artifact, canonical product records, and submission results |
 | Confidentiality | Public |
-| Last reviewed | 2026-10-26 |
+| Last reviewed | 2026-12-19 |
 | Next-review trigger | Microsoft policy/guidance, route/package, Partner Center field, artifact/signature, privacy/legal, certification, or submission-result change |
 | Requirements and evidence | Official Microsoft policy snapshot, Partner Center submission, signed installer, WACK/applicable tests, metadata/assets, and certification correspondence |
 
@@ -27,8 +27,8 @@ recorded. This dossier is `not_evaluated` and production/public distribution is
 **NO-GO**.
 
 An earlier unsigned per-machine NSIS candidate installed and launched, but it
-is engineering evidence only. The available unsigned 4.4.6 installer was built
-from source `0f0d51d1`; no signed/installed candidate has completed qualification. Microsoft
+is engineering evidence only. The available 4.5.0 installer is unsigned; no
+signed/installed candidate has completed qualification. Microsoft
 submission, publisher signing, WACK/applicable tests, legal metadata, and
 certification remain `not_evaluated`.
 
@@ -127,12 +127,12 @@ The reviewed WACK guidance notes that an active user session is required and
 that environment/performance can affect results. Applicability and Store-side
 testing can differ by app/package type; do not mark a test `pass` merely because
 it was unavailable or grayed out. Use `not_applicable` only with policy/reviewer
-basis. No WACK run has been performed for a signed 4.4.6 release candidate.
+basis. No WACK run has been performed for a signed 4.5.0 release candidate.
 
 ## Submission blockers
 
 - No final signed/timestamped installer or trusted publisher.
-- The 4.4.6 engineering installer is unsigned and lacks installed/provider
+- The 4.5.0 engineering installer is unsigned and lacks installed/provider
   acceptance. Historical NLTK and refinement-test failures remain retained;
   the replacement dependency scans and refinement tests pass.
 - Reproducibility hashes differ; exact final artifact is not frozen.

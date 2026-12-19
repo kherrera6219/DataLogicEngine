@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-USER-003 |
 | Title | Administrator and operations guide |
-| Document version | v1.3.5 |
+| Document version | v1.4.0 |
 | Product version | 4.5.0 |
 | Status | qualification_only |
 | Audience | Single owner/operator, Windows administrators, support engineers, and release reviewers |
@@ -14,21 +14,20 @@
 | Approver | Kevin Herrera, Product Owner |
 | Source of authority | Implemented runtime supervision, data lifecycle, gateway, diagnostics, and operational controls |
 | Confidentiality | Public |
-| Last reviewed | 2026-12-10 |
+| Last reviewed | 2026-12-19 |
 | Next-review trigger | Service, readiness, migration, backup, recovery, gateway, connector, diagnostics, or incident-control change |
 | Requirements and evidence | Product requirements, architecture, runbook sources, tests, and installed qualification evidence |
 
 ## Operating boundary
 
-The available 4.4.6 engineering installer includes the October 26 dependency
-and chat repair. Its payload/resources/NSIS checks pass; local and GitHub
-dependency scans pass without exceptions. It is unsigned and has not passed
-local portable, installed, provider, or lifecycle acceptance. Exact source,
-size, hash, and CI evidence are in `audits/CI_CHAT_REPAIR_2026-10-26.md`.
-Earlier Program Files readiness evidence belongs to another artifact.
+The available 4.5.0 engineering installer is unsigned and has not passed
+recorded portable, installed, provider, or lifecycle acceptance. Its size and
+hash are in [the Installation Guide](INSTALLATION_GUIDE.md#current-distribution-status)
+and the [release readiness record](RELEASE_READINESS_RECORD.md#candidate-identity).
+Earlier Program Files readiness evidence belongs to other artifacts.
 Production/public release remains **NO-GO**.
 
-DataLogicEngine 4.4.6 is a single-owner local-first Windows application. The
+DataLogicEngine 4.5.0 is a single-owner local-first Windows application. The
 normal desktop profile binds the backend and internal services to installation-
 specific local boundaries. The application owns PostgreSQL, Redis, Neo4j,
 ChromaDB, and app-owned S3-compatible object-store production responsibilities; externally managed databases
@@ -101,7 +100,7 @@ current models listed in `config/provider_manifest.v1.json`; Google Gemini is
 the default, and the owner picks the provider and model in AI Model Controls.
 Anthropic adds `api.anthropic.com` (or `ANTHROPIC_BASE_URL`) as a model
 endpoint origin under the same egress guard. The owner saves credentials
-through Provider Connections or the approved protected source. The renderer and
+through Settings > AI Models or the approved protected source. The renderer and
 gateway clients never receive plaintext provider credentials. A key may be
 `stored` but is not `available` until a bounded live test succeeds.
 

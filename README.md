@@ -18,8 +18,10 @@ accountability, not just a model response.**
 [Features](#features) ·
 [How it works](#how-it-works) ·
 [Quickstart](#quickstart) ·
+[Configuration](#configuration) ·
+[Security](#security-and-compliance) ·
 [Documentation](#documentation) ·
-[FAQ](#faq) ·
+[Support](#support) ·
 [Contributing](#contributing)
 
 ![DataLogicEngine governed chat with its trace panel](frontend/public/screenshots/chat-1440x900.png)
@@ -48,7 +50,7 @@ memory, credentials, and policy stay on a Windows machine you control.
 |---|---|
 | Document ID | DLE-ROOT-001 |
 | Title | Product entry point |
-| Document version | v2.0.0 |
+| Document version | v2.1.0 |
 | Product version | 4.5.0 |
 | Status | release_blocked |
 | Audience | Users, evaluators, integrators, and professional reviewers |
@@ -125,16 +127,26 @@ flowchart LR
 |---|---|
 | Desktop | Electron 43, Next.js 16, React 18 |
 | Backend | Python 3.11, Flask 3.1, SQLAlchemy, Socket.IO |
-| Data | PostgreSQL, Redis, Neo4j, ChromaDB, SeaweedFS (S3-compatible) |
-| AI providers | OpenAI `gpt-6.3-astra`, Google `gemini-4-carbon` (default), Anthropic Claude |
+| Data | PostgreSQL, Redis, Neo4j, ChromaDB, and an S3-compatible object store (SeaweedFS in the packaged app, MinIO in the development Compose file) |
+| AI providers | Google Gemini (default `gemini-4-carbon`), OpenAI (default `gpt-6.3-astra`), Anthropic Claude (default `claude-opus-5-5`) |
+| Integration | Versioned REST API (`/api/v1`), OpenAPI 3, Python SDK 0.9.0, TypeScript SDK 0.3.0 |
 
 Read [Architecture](docs/ARCHITECTURE.md) and
 [Data Architecture](docs/DATA_ARCHITECTURE.md) for the full design.
 
 ## Quickstart
 
-**Requirements:** Windows 11, Python 3.11, Node.js 24, and Docker Desktop with
-Compose v2. Cloud inference needs an OpenAI, Google, or Anthropic API key.
+### System requirements
+
+| Component | Supported |
+|---|---|
+| Operating system | Windows 11 x64, or an owner-controlled Windows 11 VM |
+| Python | 3.11 (dependencies pinned with hashes in `requirements.lock`) |
+| Node.js | 24, with the npm version that matches `frontend/package-lock.json` |
+| Containers (development only) | Docker Desktop with Compose v2 |
+| Model access | A Google Gemini, OpenAI, or Anthropic API key and internet access |
+
+### Run from source
 
 ```powershell
 # 1. Get the source
@@ -158,11 +170,18 @@ npm --prefix frontend run dev             # web console on http://localhost:3000
 ```
 
 Add your model key under **Settings → AI Models**. Health checks are at
-`/health` and `/ready`, and Swagger UI is at `http://localhost:5000/api/docs`.
-Never commit `.env` or provider keys.
+`/health` and `/ready`, and the API contract is
+[`docs/openapi.yaml`](docs/openapi.yaml). The Compose file publishes every
+port on `127.0.0.1` only. Never commit `.env` or provider keys.
 
-**Build the Windows installer** with `npm --prefix frontend run electron:dist`.
-Packaging verification, signing, and upgrade steps are in the
+### Build the Windows installer
+
+```powershell
+npm --prefix frontend run electron:dist
+```
+
+The installer is unsigned until release signing is authorized. Packaging
+verification, signing, and upgrade steps are in the
 [Developer Guide](docs/DEVELOPER_GUIDE.md#build-and-packaging) and the
 [Installation Guide](docs/INSTALLATION_GUIDE.md).
 
@@ -181,8 +200,20 @@ and never receive the underlying provider key. Start with the
 Invoke-RestMethod http://localhost:5000/health
 ```
 
-Configuration options (stores, providers, gateway scopes, retention, logging)
-are documented in [`.env.template`](.env.template).
+## Configuration
+
+Every setting is documented in [`.env.template`](.env.template). Model keys are
+normally saved encrypted in the app under **Settings → AI Models**; the
+environment variables below are for headless and development runs.
+
+| Variable | Purpose | Default |
+|---|---|---|
+| `GOOGLE_API_KEY` / `GEMINI_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` | Provider keys, held by the backend only | Unset |
+| `LLM_DEFAULT_PROVIDER` | `google`, `openai`, or `anthropic` when several keys are set | `google` |
+| `PROVIDER_WEB_SEARCH_ENABLED` | Provider-hosted web search with `[S#]` citations | `true` |
+| `DSQP_DYNAMIC_PERSONAS` | Model-assisted reasoning personas (four short calls per request) | `true` |
+| `GOVERNED_REQUEST_DEADLINE_SECONDS` | Deadline for one governed request (maximum 300) | `240` |
+| `DLE_LEGACY_API_PREFIXES` | Re-enable the retired `/api/*` mirrors | Off |
 
 ## Development
 
@@ -197,6 +228,31 @@ CI runs these on Linux and Windows, plus coverage gates (80% per scope),
 security scans, documentation checks, SDK checks, and Windows packaging. The
 full test matrix, repository layout, and coding rules are in the
 [Developer Guide](docs/DEVELOPER_GUIDE.md).
+
+## Security and compliance
+
+- **Local by design.** The gateway listens on loopback only, anonymous reads
+  are limited to a recorded allowlist of probe and sign-in routes, and the
+  audit log is hash-chained (`--verify-audit-log` checks it).
+- **Secrets stay in the backend.** Provider and connector keys are encrypted
+  with Windows DPAPI and never reach the renderer, SDKs, or API clients.
+- **Controlled egress.** Outbound calls go only to the configured model
+  endpoint and owner-approved connectors through an egress guard. Telemetry,
+  crash reporting, and update checks are not product behavior.
+- **Encrypted recovery.** Backups require a recovery passphrase that is never
+  stored and are written as AES-256-GCM archives.
+- **Supply chain.** Hash-pinned Python and npm locks, `pip-audit`, `npm audit`,
+  Bandit, TruffleHog, CodeQL, and Cosign-signed SBOMs run in CI.
+- **Honest APIs.** Endpoints that are not implemented, such as the data-rights
+  request endpoints, answer `501` rather than reporting work they did not do.
+
+Compliance mappings (NIST CSF 2.0, SP 800-53 Rev. 5, NIST AI RMF, WCAG 2.2)
+are design references, not certifications. See the
+[Security Architecture](docs/SECURITY_ARCHITECTURE.md),
+[Privacy and AI Notice](docs/PRIVACY_AI_NOTICE.md),
+[Privacy Impact Assessment](docs/PRIVACY_IMPACT_ASSESSMENT.md),
+[AI System Card](docs/evaluation/AI_SYSTEM_CARD.md), and the
+[compliance program](docs/compliance/README.md).
 
 ## Project status
 
@@ -227,6 +283,10 @@ macOS/Linux packaging. See [Product Requirements](docs/PRODUCT_REQUIREMENTS.md).
 | [Developer Guide](docs/DEVELOPER_GUIDE.md) | Setup, testing, packaging, and repository layout |
 | [Architecture](docs/ARCHITECTURE.md) | System design and runtime boundaries |
 | [Interface Integration](docs/INTERFACE_INTEGRATION.md) | Building an app or agent on the API |
+| [User Guide](docs/USER_GUIDE.md) | Using the desktop app, page by page |
+| [Security Architecture](docs/SECURITY_ARCHITECTURE.md) | Trust boundaries and controls |
+| [Privacy and AI Notice](docs/PRIVACY_AI_NOTICE.md) | What data is processed, where it goes, and AI limits |
+| [Maintenance and Disaster Recovery](docs/MAINTENANCE_DISASTER_RECOVERY.md) | Backup, restore, and upgrade procedures |
 | [Troubleshooting and Support](docs/TROUBLESHOOTING_SUPPORT_GUIDE.md) | Diagnosing problems |
 | [Verification and Validation Report](docs/VERIFICATION_VALIDATION_REPORT.md) | Test and evidence summary |
 
@@ -252,15 +312,35 @@ enforcement proof is still an open release gate.
 **Is it certified for compliance (NIST, HIPAA, and so on)?**
 No. Compliance mappings are design references, not certifications.
 
+## Support
+
+DataLogicEngine is an engineering candidate maintained by its product owner;
+there is no commercial support agreement or response-time commitment.
+
+| Need | Where |
+|---|---|
+| How-to questions and diagnostics | [Troubleshooting and Support Guide](docs/TROUBLESHOOTING_SUPPORT_GUIDE.md) and **Tools → Diagnostics** in the app |
+| Bugs and feature requests | [GitHub issues](https://github.com/kherrera6219/DataLogicEngine/issues) using the issue templates |
+| Security vulnerabilities | [Private vulnerability report](https://github.com/kherrera6219/DataLogicEngine/security/advisories/new), never a public issue ([SECURITY.md](SECURITY.md)) |
+
+Attach a previewed, redacted support bundle from Diagnostics rather than raw
+logs, and never post credentials or private prompts.
+
+## Versioning and releases
+
+The product follows semantic versioning; the single source of truth is
+[`config/product-versions.json`](config/product-versions.json), which also
+pins the API (`v1`), gateway, schema, and SDK versions. Every change is
+recorded in [CHANGELOG.md](CHANGELOG.md). Only the current 4.5.x line receives
+fixes. A release requires a signed installer built from a recorded commit and
+the gates in the [release readiness record](docs/RELEASE_READINESS_RECORD.md).
+
 ## Contributing
 
 Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) and the
 [Code of Conduct](CODE_OF_CONDUCT.md), run the checks above, and open a focused
 pull request using the [template](.github/pull_request_template.md).
 
-- Bugs and feature requests: [GitHub issues](https://github.com/kherrera6219/DataLogicEngine/issues)
-- Security vulnerabilities: report privately as described in [SECURITY.md](SECURITY.md).
-  Never post credentials, private prompts, or unredacted logs in a public issue.
 
 ## License
 

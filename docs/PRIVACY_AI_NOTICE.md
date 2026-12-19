@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-USER-005 |
 | Title | Privacy, provider, retention, and AI limitations notice |
-| Document version | v1.2.1 |
+| Document version | v1.3.0 |
 | Product version | 4.5.0 |
 | Status | release_blocked |
 | Audience | Users, evaluators, administrators, privacy/security reviewers, and release authority |
@@ -14,26 +14,24 @@
 | Approver | Kevin Herrera, Product Owner |
 | Source of authority | Implemented data paths, provider/connector controls, retention/deletion contracts, and AI evaluation records |
 | Confidentiality | Public |
-| Last reviewed | 2026-09-27 |
+| Last reviewed | 2026-12-19 |
 | Next-review trigger | Data category, storage, provider, connector, gateway, telemetry, retention, deletion, AI limitation, or legal change |
 | Requirements and evidence | Product requirements, architecture, privacy/security tests, AI system card, and Phase 7/9/11/13 evidence |
 
 ## Important current status
 
-DataLogicEngine 4.4.6 is not approved for production or public distribution.
+DataLogicEngine 4.5.0 is not approved for production or public distribution.
 This notice describes the implemented and approved local-first contract while
 clearly retaining installed, independent, legal, security, provider, deletion,
 backup/restore, and release evidence that remains open. It is not a claim of
 certification, regulatory approval, or legal suitability for a particular use.
 
-The available 4.4.6 engineering installer is unsigned, includes the October 26
-repair, and passes payload checks. It has not been installed or provider-tested.
-Earlier 4.4.3 Program Files readiness evidence is historical and cannot
-establish 4.4.6 all-output redaction/no-egress, provider, deletion/recovery,
-independent privacy, lifecycle, or exact signed-artifact acceptance; those
-gates remain open. Replacement local/GitHub dependency scans pass without
-exceptions. Source integration does not alter the production/public release
-**NO-GO**; exact repair evidence is in `audits/CI_CHAT_REPAIR_2026-10-26.md`.
+The available 4.5.0 engineering installer is unsigned, and no installed or
+provider acceptance is recorded for it. Earlier 4.4.x Program Files evidence is
+historical and cannot establish 4.5.0 all-output redaction/no-egress, provider,
+deletion/recovery, independent privacy, lifecycle, or exact signed-artifact
+acceptance; those gates remain open. Source integration does not alter the
+production/public release **NO-GO**.
 
 ## Local-first does not mean air-gapped
 
@@ -78,7 +76,7 @@ ADR-0010 selects SeaweedFS 4.40-dle.1 as the implementation of the app-owned
 S3-compatible object-store capability for rebuilt installed qualification.
 Production use remains disabled until installed privacy/security acceptance.
 
-## OpenAI and Google processing
+## OpenAI, Google, and Anthropic processing
 
 For an owner-initiated governed request, the backend may send selected prompt or
 message content, retrieved text or document chunks, persona/context material,
@@ -237,3 +235,9 @@ Use the deployment administrator or the support route in
 deletion requests, or retention clarification. Suspected vulnerability, secret
 exposure, unauthorized access, or privacy incident must follow the private
 reporting process in `SECURITY.md`, never a public issue.
+
+The `/api/v1/gdpr/delete`, `/consent` and `/access-request` API endpoints do
+not yet run a data-rights request workflow, so they answer
+`501 DATA_RIGHTS_REQUEST_NOT_IMPLEMENTED` instead of reporting success. Use the
+desktop **Settings > Privacy** export and delete controls, or the deployment
+administrator, for those requests.
