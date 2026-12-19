@@ -20,6 +20,19 @@
 
 ## Unreleased source after 4.5.0
 
+- Code review fixes (2026-12-18). Backups on the legacy data plane now
+  require the recovery passphrase and are written as encrypted `.dlebackup`
+  archives, like managed backups; they were plain zips. The anonymous-read
+  security gate counts only 401/403 as a refusal, not a crash. The five
+  `/api/contextual/*` routes, which always crashed, now require sign-in and
+  answer 501 because context experts are not implemented. The
+  `/api-docs`, `/about`, `/contact`, `/terms` and `/privacy` Flask routes,
+  whose templates no longer existed, are removed. The legacy REST blueprint
+  requires sign-in. First launch no longer fails when parallel requests
+  provision the desktop user. The web console CSP allows only same-origin
+  and the loopback backend. `docker-compose.yml` publishes its data services
+  on 127.0.0.1 only. Provider environment variables no longer leak into the
+  egress and network-state tests.
 - Navigation cleanup. Knowledge Base and Knowledge Graph are one Knowledge
   page with Sources and Graph tabs, and the duplicate Settings > Knowledge tab
   is gone (its memory controls moved to the Sources tab). Truth Engine verdicts
