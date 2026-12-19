@@ -492,9 +492,10 @@ def csrf_for_forms_only():
     if current_app.config.get("TESTING") or os.environ.get("FLASK_ENV") == "testing":
         return None
 
-    is_api_like_request = request.path.startswith("/api/") or request.path.startswith(
-        "/graphql"
-    )
+    # /v1/* is the OpenAI-compatible client facade (backend/llm_gateway/api.py);
+    # it authenticates with bearer client keys, so it follows the API rules
+    # rather than the HTML form CSRF check.
+    is_api_like_request = request.path.startswith(("/api/", "/graphql", "/v1/"))
     if is_api_like_request:
         if _request_uses_session_cookie() and not _request_uses_stateless_auth():
             if _request_uses_signed_desktop_auth():
