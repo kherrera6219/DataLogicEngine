@@ -301,9 +301,7 @@ def _create_backup(
         manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
 
         plaintext_zip = Path(
-            shutil.make_archive(
-                str(working_root / "recovery-set"), "zip", staging_dir
-            )
+            shutil.make_archive(str(working_root / "recovery-set"), "zip", staging_dir)
         )
         manifest["encryption"] = _encrypt_file(
             plaintext_zip, final_path, recovery_secret
