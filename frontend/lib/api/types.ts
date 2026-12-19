@@ -119,6 +119,11 @@ export interface TraceRun {
   model_name?: string | null;
   /** Provider that served this run (e.g. "openai", "google"). */
   provider_used?: string | null;
+  /** Gate and audit fields recorded for this run. */
+  audit_bundle?: {
+    truthgate_decision?: string | null;
+    [key: string]: unknown;
+  } | null;
   data_snapshot?: {
     confidence_measurement?: ConfidenceMeasurement | null;
     confidence_display?: ConfidenceDisplay | null;

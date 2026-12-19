@@ -14,7 +14,7 @@
 | Approver | Kevin Herrera, Product Owner |
 | Source of authority | Approved product boundary, live user workflows, and acceptance evidence |
 | Confidentiality | Public |
-| Last reviewed | 2026-12-13 |
+| Last reviewed | 2026-12-18 |
 | Next-review trigger | User workflow, UI, supported provider, installation, or release-status change |
 | Requirements and evidence | Root plan, product requirements, UI code, and acceptance evidence |
 
@@ -22,7 +22,7 @@
 
 Provide task-focused instructions for day-to-day use of DataLogicEngine by analysts, operators, admins, pilot users, and technical evaluators.
 
-This guide reflects the current local-first product: dashboard, chat, Session Library, traces, graph/knowledge, simulations, Truth Engine, MCP, settings, privacy, Diagnostics, and admin workflows.
+This guide reflects the current local-first product: dashboard, chat, Session Library, traces and gate verdicts, knowledge sources and graph, simulations, MCP, settings, privacy, Diagnostics, and admin workflows.
 
 The 4.4.6 source explains the refinement budget beside each answer. Standard
 normally uses one provider attempt and does not enable the 12-step rewrite workflow;
@@ -102,40 +102,43 @@ the local desktop trust boundary.
 | `/projects` | Session/workspace list. |
 | `/projects/view?id=<session_id>` | Session detail timeline. |
 | `/simulations` | Simulation runs and scenario status. |
-| `/runs` | Trace/run history. |
+| `/runs` | Trace Explorer: recent runs with gate verdicts, confidence, and failed-run rate. |
 | `/runs/view?id=<run_id>` | Trace detail, evidence, stages, and export path. |
 | `/analytics` | Trace and run analytics where data is available. |
-| `/graph` | Knowledge graph exploration. |
-| `/knowledge` | Knowledge records and graph-related review. |
-| `/truth-engine` | Truth Engine status and monitoring. |
+| `/knowledge` | Knowledge: **Sources** tab (ingestion, revisions, retrieval status, memory controls) and **Graph** tab (`/knowledge?tab=graph`, relationship explorer). |
 | `/mcp` | MCP connector hub where enabled. |
-| `/algorithms` | Owner-visible Knowledge Algorithm catalog and execution plan. |
-| `/tools/history` | Owner-visible durable algorithm execution history. |
-| `/settings` | API, storage, AI model, preferences, Dataset Exporter, and local configuration. |
+| `/algorithms` | Tools › Algorithms: owner-visible Knowledge Algorithm catalog and execution plan, with each KA's expected input and a filled-in example. |
+| `/tools/history` | Tools › Run History: owner-visible durable algorithm execution history. |
+| `/settings` | General, Client Gateway, Storage, Security, AI Models (provider keys and model choice), and Dataset Exporter. |
 | `/settings/privacy` | Export/delete profile data and manage privacy controls. |
 | `/admin/diagnostics` | Content-free runtime diagnostics and previewed support-bundle export. |
 | `/admin/compliance` | Owner-visible compliance status. |
 | `/admin/mcp/servers` | MCP server registry management. |
 | `/legal/privacy` | Privacy policy surface. |
 
+Retired routes redirect so old links keep working: `/graph` opens
+`/knowledge?tab=graph`, `/truth-engine` opens `/runs`, and
+`/settings?tab=knowledge` opens `/knowledge?tab=sources`. The sidebar groups
+Diagnostics, Algorithms, and Run History under **Tools** for owners and admins.
+
 ## First-run workflow
 
 1. Launch the desktop app or local stack.
 2. Open `/dashboard`.
 3. Open `/settings`.
-4. Configure at least one provider under **Provider Connections** or AI Models.
+4. Configure at least one provider under **AI Models**.
 5. Test the provider connection.
 6. Open `/chat` and run a simple prompt.
 7. Open `/runs` and inspect the trace/run record.
 8. Open `/settings/privacy` and confirm export/delete controls are visible.
-9. Open `/graph` or `/knowledge` if graph/knowledge data is available.
+9. Open `/knowledge` (Sources or Graph tab) if graph/knowledge data is available.
 
 ## Core workflows
 
 ### 1. Configure provider access
 
 1. Open `/settings`.
-2. Select **Provider Connections** or `AI Models`.
+2. Select **AI Models**.
 3. Choose provider and model.
 4. Enter API key.
 5. Select `Save Key` or `Save Model`.
@@ -206,7 +209,11 @@ The `/algorithms` view reads the live canonical catalog and provides the
 source-qualified Phase 19 product workflow:
 
 1. Select **Plan and run** on a KA.
-2. Enter a JSON object that matches that KA's documented input contract.
+2. Review **Expected input**: the field list (required fields are marked) comes
+   from the KA's input model, and the editor starts with a filled-in example.
+   Edit it, or select **Reset to example**. A few KAs have extra validation
+   rules and say so; a few publish no schema and get an example built from
+   their catalog field names.
 3. Select **Review execution plan**. Review the selected dependencies, risk
    tier, proposal count, and validation state derived by the server.
 4. If required, select **Confirm and execute** and confirm the exact plan. A
@@ -217,7 +224,7 @@ source-qualified Phase 19 product workflow:
 7. After completion, inspect the integrity-checked result, causal trace,
    artifact records, and effect proposals/authoritative receipts.
 
-The **Tool Execution History** page reads only the current desktop principal's
+The **Run History** page (Tools › Run History) reads only the current desktop principal's
 durable KA ledger. External client keys see only runs created by that exact key.
 Inputs and results are encrypted at rest and are not included in list/status
 records. Runs disappear after the configured retention period; expired
@@ -245,9 +252,9 @@ Trace review is one of the main ways to understand why the system answered the w
 
 ### 7. Explore graph and knowledge data
 
-1. Open `/graph`.
+1. Open `/knowledge` and select the **Graph** tab.
 2. Inspect available nodes and relationships.
-3. Open `/knowledge` where available for knowledge records.
+3. Use the **Sources** tab for knowledge records, ingestion, and memory controls.
 4. Use graph context to validate reasoning inputs, evidence, or project knowledge.
 
 Graph/knowledge features may depend on local SQL, Neo4j, ChromaDB, object-store, or ingestion state.
@@ -274,11 +281,14 @@ Fixed-seed mode is for deterministic qualification, does not call an external
 provider, and never establishes production result quality. Installed live-mode
 acceptance remains gated until the rebuilt application is qualified.
 
-### 9. Use Truth Engine monitoring
+### 9. Review gate verdicts
 
-1. Open `/truth-engine`.
-2. Review Truth Engine status where enabled.
-3. Inspect health, budget, gate, memory, or link/event information where exposed by the current build.
+1. Open `/runs` (Trace Explorer).
+2. Review average run confidence, the number of runs the gate blocked, and the
+   failed-run rate across the last 30 runs. Confidence is not a measure of
+   factual accuracy; **Not measured** is not zero.
+3. Each row shows its gate verdict (Allowed, Blocked, Review, or Not recorded)
+   and confidence. Open a run for the full gate record.
 
 ### 10. Manage MCP connectors
 
@@ -317,11 +327,10 @@ blocked until the installed Windows connector qualification passes.
 2. Use `Export My Data` for JSON export where enabled.
 3. Use delete action with confirmation for local data removal.
 4. Review AI processing/history preferences where available.
-5. Review notification preferences where available.
 
 ### 13. Review provider usage and offline replay
 
-1. Open `/settings` and select **Provider Connections** for provider usage or
+1. Open `/settings` and select **AI Models** for provider usage or
    **Client Gateway** for inbound client state.
 2. Review session/day/month call and token limits, remaining allowance, and
    pricing status. `Unknown` means no trusted price metadata is configured; it
@@ -423,6 +432,17 @@ Review `docs/PRIVACY_AI_NOTICE.md` for details.
    for a fresh draft. This change has not been verified in a rebuilt installed
    app; the existing 4.4.6 installer predates the fix. Installed verification
    remains in root `TODO.md`.
+
+## Change notes, 2026-12-18 navigation cleanup
+
+1. Knowledge Base and Knowledge Graph are one **Knowledge** page with Sources
+   and Graph tabs; the duplicate Settings > Knowledge tab is gone.
+2. Truth Engine verdicts and confidence summaries moved into Trace Explorer.
+3. Provider Connections merged into AI Models; Settings > Notifications was
+   removed because nothing read those preferences.
+4. Diagnostics, Algorithms, and Run History sit under **Tools** in the sidebar.
+   Algorithms shows each KA's expected input with a filled-in example.
+5. Profile is the single account summary; Security links to it.
 
 ## Change notes for v3.5.0
 

@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   LayoutDashboard, MessageSquare, Database, Folder, FlaskConical,
-  BookOpen, Share2, Binary, ScrollText, ShieldCheck, BarChart3,
+  BookOpen, Binary, ScrollText, BarChart3, History,
   ClipboardCheck, Settings, Hexagon, PanelLeftClose, PanelLeftOpen, Activity
 } from 'lucide-react';
 import { cn } from "@/lib/utils";
@@ -157,27 +157,27 @@ export function AppSidebar() {
          <SidebarItem icon={MessageSquare} label="Governed Chat" href="/chat" isActive={isActive('/chat')} isCollapsed={isCollapsed} />
          <SidebarItem icon={Folder} label="Sessions" href="/projects" isActive={isActive('/projects')} isCollapsed={isCollapsed} />
          <SidebarItem icon={FlaskConical} label="Simulations" href="/simulations" isActive={isActive('/simulations')} isCollapsed={isCollapsed} />
+         <SidebarItem icon={BookOpen} label="Knowledge" href="/knowledge" isActive={isActive('/knowledge')} isCollapsed={isCollapsed} />
          <SidebarItem icon={Database} label="MCP Hub" href="/mcp" isActive={isActive('/mcp')} isCollapsed={isCollapsed} />
-
-         <div className="my-4 border-t border-white/5 mx-2" role="separator" aria-hidden="true"></div>
-         <SectionLabel label="Knowledge" isCollapsed={isCollapsed} />
-         <SidebarItem icon={BookOpen} label="Knowledge Base" href="/knowledge" isActive={isActive('/knowledge')} isCollapsed={isCollapsed} />
-         <SidebarItem icon={Share2} label="Knowledge Graph" href="/graph" isActive={isActive('/graph')} isCollapsed={isCollapsed} />
 
          <div className="my-4 border-t border-white/5 mx-2" role="separator" aria-hidden="true"></div>
          <SectionLabel label="Trace & Review" isCollapsed={isCollapsed} />
          <SidebarItem icon={ScrollText} label="Trace Explorer" href="/runs" isActive={isActive('/runs')} isCollapsed={isCollapsed} />
-         <SidebarItem icon={ShieldCheck} label="Truth Engine" href="/truth-engine" isActive={isActive('/truth-engine')} isCollapsed={isCollapsed} />
          <SidebarItem icon={BarChart3} label="Analytics" href="/analytics" isActive={isActive('/analytics')} isCollapsed={isCollapsed} />
 
          <div className="my-4 border-t border-white/5 mx-2" role="separator" aria-hidden="true"></div>
-         <SectionLabel label="System" isCollapsed={isCollapsed} />
          {isAdmin && (
            <>
-             <SidebarItem icon={Binary} label="Algorithms" href="/algorithms" isActive={isActive('/algorithms')} isCollapsed={isCollapsed} />
+             <SectionLabel label="Tools" isCollapsed={isCollapsed} />
              <SidebarItem icon={Activity} label="Diagnostics" href="/admin/diagnostics" isActive={isActive('/admin/diagnostics')} isCollapsed={isCollapsed} />
-             <SidebarItem icon={ClipboardCheck} label="Compliance" href="/admin/compliance" isActive={isActive('/admin/compliance')} isCollapsed={isCollapsed} />
+             <SidebarItem icon={Binary} label="Algorithms" href="/algorithms" isActive={isActive('/algorithms')} isCollapsed={isCollapsed} />
+             <SidebarItem icon={History} label="Run History" href="/tools/history" isActive={isActive('/tools/history')} isCollapsed={isCollapsed} />
+             <div className="my-4 border-t border-white/5 mx-2" role="separator" aria-hidden="true"></div>
            </>
+         )}
+         <SectionLabel label="System" isCollapsed={isCollapsed} />
+         {isAdmin && (
+           <SidebarItem icon={ClipboardCheck} label="Compliance" href="/admin/compliance" isActive={isActive('/admin/compliance')} isCollapsed={isCollapsed} />
          )}
          <SidebarItem icon={Settings} label="Settings" href="/settings" isActive={isActive('/settings')} isCollapsed={isCollapsed} />
      </nav>

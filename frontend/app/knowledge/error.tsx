@@ -9,5 +9,5 @@ export default function KnowledgeError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
-  return <RouteErrorFallback error={error} reset={reset} moduleName="Knowledge Base" />;
+  return <RouteErrorFallback error={error} reset={reset} moduleName="Knowledge" />;
 }

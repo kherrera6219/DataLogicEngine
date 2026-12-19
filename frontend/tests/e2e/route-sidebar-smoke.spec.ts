@@ -37,7 +37,16 @@ const STATIC_ROUTES = [
   '/settings',
   '/settings/privacy',
   '/simulations',
+  '/tools/history',
   '/truth-engine',
+];
+
+// Retired pages stay reachable as redirects so old bookmarks and links work.
+const LEGACY_REDIRECTS: Array<{ from: string; to: RegExp }> = [
+  { from: '/graph', to: /\/knowledge\?tab=graph$/ },
+  { from: '/graph?search=finance', to: /\/knowledge\?tab=graph&search=finance$/ },
+  { from: '/truth-engine', to: /\/runs$/ },
+  { from: '/settings?tab=knowledge', to: /\/knowledge\?tab=sources$/ },
 ];
 
 test.describe('Route And Sidebar Smoke', () => {
@@ -73,6 +82,16 @@ test.describe('Route And Sidebar Smoke', () => {
         if (route === '/analytics') {
           await expect(page.getByText('No governed runs match these filters.')).toBeVisible();
         }
+      });
+    }
+  });
+
+  test('retired routes redirect to their merged pages', async ({ page }) => {
+    for (const redirect of LEGACY_REDIRECTS) {
+      await test.step(`redirect ${redirect.from}`, async () => {
+        await page.goto(redirect.from, { waitUntil: 'domcontentloaded' });
+        await expect(page).toHaveURL(redirect.to, { timeout: 15_000 });
+        await assertNoNotFound(page);
       });
     }
   });

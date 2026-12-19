@@ -77,17 +77,18 @@ frontend/
 │   │   └── register/           # Disabled local-first route; redirects to dashboard
 │   ├── dashboard/              # Main dashboard
 │   ├── chat/                   # AI chat interface
-│   ├── graph/                  # Knowledge graph (Three.js 3D)
-│   ├── knowledge/              # Knowledge node/edge browser
+│   ├── graph/                  # Redirect to /knowledge?tab=graph
+│   ├── knowledge/              # Knowledge page: Sources and Graph tabs
 │   ├── runs/                   # Trace runs explorer
 │   │   └── view/               # Run detail view
 │   ├── analytics/              # System analytics
-│   ├── algorithms/             # Knowledge Algorithm browser
+│   ├── algorithms/             # Knowledge Algorithm browser (Tools)
 │   ├── simulations/            # Simulation management
 │   ├── projects/               # Project management
 │   │   └── [id]/               # Dynamic project detail
 │   ├── mcp/                    # MCP connector registry
-│   ├── truth-engine/           # Truth Engine monitoring
+│   ├── truth-engine/           # Redirect to /runs (Trace Explorer)
+│   ├── tools/history/          # KA Run History (Tools)
 │   ├── admin/                  # Admin section
 │   │   ├── compliance/         # Compliance audit
 │   │   └── mcp/                # MCP server management
@@ -205,16 +206,14 @@ FeatureFlagProvider
 - Evidence and claims viewer
 - Persona and policy decision tracking
 - Export functionality
+- Truth-gate verdict and confidence per run, with summary cards
 
-### Knowledge Graph
-- Interactive 3D graph visualization (Three.js + react-force-graph-3d)
+### Knowledge
+- Sources tab: ingestion, revisions, retrieval status, memory controls
+- Graph tab: interactive 3D graph visualization (Three.js + react-force-graph-3d)
 - Node and edge browser
 - Search and filter capabilities
 - 17-axis coordinate navigation
-
-### Truth Engine Monitor
-- Real-time Truth Engine execution status
-- Tier routing visibility
 
 ### Simulations
 - Simulation configuration and launch

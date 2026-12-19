@@ -22,7 +22,7 @@ const ROUTES = [
   { slug: 'chat', route: '/chat', label: 'AI chat workspace' },
   { slug: 'settings-privacy', route: '/settings/privacy', label: 'Privacy controls' },
   { slug: 'cloud-services', route: '/about/cloud-services', label: 'Cloud services disclosure' },
-  { slug: 'knowledge-graph', route: '/graph', label: 'Knowledge graph view' },
+  { slug: 'knowledge-graph', route: '/knowledge?tab=graph', label: 'Knowledge graph view' },
   { slug: 'provider-settings', route: '/settings', label: 'Settings' },
 ];
 

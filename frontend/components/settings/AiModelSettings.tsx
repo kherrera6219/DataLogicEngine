@@ -430,7 +430,11 @@ export function AiModelSettings() {
           AI Model Controls
         </h2>
         <p className="text-sm text-muted-foreground">
-          Configure provider model selection and validate connectivity. AI requests require internet access and may send prompts and selected context to the configured provider.
+          Connect providers, choose models and validate connectivity. AI requests require internet access and may send prompts and selected context to the configured provider.
+        </p>
+        <p className="mt-2 flex items-start gap-2 text-xs text-muted-foreground" data-testid="provider-credential-boundary">
+          <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>Provider API keys stay on this computer, are never shown again after saving, and are never issued to external applications. Keys for apps that call DataLogicEngine are created in Client Gateway.</span>
         </p>
       </div>
 

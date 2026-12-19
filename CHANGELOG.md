@@ -14,9 +14,30 @@
 | Approver | Kevin Herrera, Product Owner |
 | Source of authority | Merged source history, release manifests, and validated phase evidence |
 | Confidentiality | Public |
-| Last reviewed | 2026-12-17 |
+| Last reviewed | 2026-12-18 |
 | Next-review trigger | Any user-visible, operational, security, migration, or compatibility change |
 | Requirements and evidence | Commit history and `reports/production-readiness/2026/` |
+
+## Unreleased source after 4.5.0
+
+- Navigation cleanup. Knowledge Base and Knowledge Graph are one Knowledge
+  page with Sources and Graph tabs, and the duplicate Settings > Knowledge tab
+  is gone (its memory controls moved to the Sources tab). Truth Engine verdicts
+  and confidence summaries now show in Trace Explorer. Provider Connections is
+  merged into AI Models, which already saved and tested the same keys and also
+  covers Claude. Settings > Notifications is removed: nothing read those
+  preferences and there is no email sender (the `/api/v1/user/notifications`
+  API is unchanged). Profile is the single account summary. Diagnostics,
+  Algorithms and Run History sit under a Tools group in the sidebar. `/graph`,
+  `/truth-engine`, `?tab=providers` and `?tab=knowledge` redirect to their new
+  homes.
+- The Algorithms page shows each KA's expected input (fields, types, required
+  marks) and starts the editor with a filled-in example instead of
+  `{"query": ""}`. `GET /api/v1/ka/algorithms/{ka_id}` gains an additive
+  `input_contract` field (`dle-ka-input-contract.v1`): the JSON Schema of the
+  KA's Pydantic input model, the example, and whether the example validates.
+  198 of 213 KAs publish a schema and 194 of those examples validate; the rest
+  are flagged on the page.
 
 ## 4.5.0 engineering candidate - 2026-12-17
 

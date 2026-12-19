@@ -64,3 +64,37 @@ describe('TraceRunsPage', () => {
     expect(screen.queryByText('No traces found.')).not.toBeInTheDocument();
   });
 });
+
+describe('TraceRunsPage gate verdicts', () => {
+  beforeEach(() => {
+    traceListMock.mockReset();
+  });
+
+  it('shows gate verdicts, confidence and summaries formerly on the Truth Engine page', async () => {
+    traceListMock.mockResolvedValueOnce([
+      { run_id: 'run-a', status: 'completed', created_at: null, input_message: 'Is it safe?', scores: { confidence: 0.9 }, audit_bundle: { truthgate_decision: 'allow' } },
+      { run_id: 'run-b', status: 'failed', created_at: null, scores: { confidence: NaN }, audit_bundle: { truthgate_decision: 'block' } },
+      { run_id: 'run-c', status: 'completed', created_at: null, scores: { confidence: 0.5 }, audit_bundle: { truthgate_decision: 'escalate' } },
+    ]);
+
+    render(<TraceRunsPage />);
+
+    expect(await screen.findByText('Is it safe?')).toBeInTheDocument();
+    expect(traceListMock).toHaveBeenCalledWith(30);
+    expect(screen.getByText('Allowed')).toBeInTheDocument();
+    expect(screen.getByText('Blocked')).toBeInTheDocument();
+    expect(screen.getByText('Review')).toBeInTheDocument();
+    expect(screen.getByText('90.0%')).toBeInTheDocument();
+    expect(screen.getByText('70.0%')).toBeInTheDocument();
+    expect(screen.getByText(/2 measured of 3 recent runs/)).toBeInTheDocument();
+    expect(screen.getByText('33.3%')).toBeInTheDocument();
+    expect(screen.queryByText('NaN%')).not.toBeInTheDocument();
+  });
+
+  it('distinguishes an empty history from unmeasured confidence', async () => {
+    traceListMock.mockResolvedValueOnce([]);
+    render(<TraceRunsPage />);
+    expect(await screen.findByText('No traces found.')).toBeInTheDocument();
+    expect(screen.getAllByText('Not measured')).toHaveLength(2);
+  });
+});

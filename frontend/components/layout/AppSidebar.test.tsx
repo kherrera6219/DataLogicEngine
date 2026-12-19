@@ -25,10 +25,9 @@ vi.mock('lucide-react', () => ({
   Folder: () => <svg data-testid="icon-folder" />,
   FlaskConical: () => <svg data-testid="icon-simulations" />,
   BookOpen: () => <svg data-testid="icon-knowledge" />,
-  Share2: () => <svg data-testid="icon-graph" />,
+  History: () => <svg data-testid="icon-history" />,
   Binary: () => <svg data-testid="icon-algorithms" />,
   ScrollText: () => <svg data-testid="icon-runs" />,
-  ShieldCheck: () => <svg data-testid="icon-truth" />,
   BarChart3: () => <svg data-testid="icon-analytics" />,
   ClipboardCheck: () => <svg data-testid="icon-compliance" />,
   Activity: () => <svg data-testid="icon-diagnostics" />,
@@ -62,9 +61,19 @@ describe('AppSidebar', () => {
     expect(screen.getByText('Diagnostics')).toBeInTheDocument();
   });
 
-  it('shows Algorithms in the System group for an admin', () => {
+  it('groups Diagnostics, Algorithms and Run History under Tools for an admin', () => {
     render(<AppSidebar />);
-    expect(screen.getByText('Algorithms')).toBeInTheDocument();
+    expect(screen.getByText('Tools')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Algorithms' })).toHaveAttribute('href', '/algorithms');
+    expect(screen.getByRole('link', { name: 'Run History' })).toHaveAttribute('href', '/tools/history');
+  });
+
+  it('shows one Knowledge entry and no separate graph or Truth Engine pages', () => {
+    render(<AppSidebar />);
+    expect(screen.getByRole('link', { name: 'Knowledge' })).toHaveAttribute('href', '/knowledge');
+    expect(screen.queryByText('Knowledge Graph')).not.toBeInTheDocument();
+    expect(screen.queryByText('Knowledge Base')).not.toBeInTheDocument();
+    expect(screen.queryByText('Truth Engine')).not.toBeInTheDocument();
   });
 
   it('hides Algorithms from a non-admin', () => {
@@ -78,7 +87,9 @@ describe('AppSidebar', () => {
     render(<AppSidebar />);
     expect(screen.queryByText('Algorithms')).not.toBeInTheDocument();
     expect(screen.queryByText('Diagnostics')).not.toBeInTheDocument();
-    expect(screen.getByText('Knowledge Base')).toBeInTheDocument();
+    expect(screen.queryByText('Run History')).not.toBeInTheDocument();
+    expect(screen.queryByText('Tools')).not.toBeInTheDocument();
+    expect(screen.getByText('Knowledge')).toBeInTheDocument();
   });
 
   it('should highlight active route', () => {

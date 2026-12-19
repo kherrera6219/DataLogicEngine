@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import AlgorithmsPage from './page';
@@ -255,6 +255,66 @@ describe('AlgorithmsPage', () => {
       'run-19j',
       'confirm-19j',
     );
+  });
+
+  it('shows the expected input schema and pre-fills a filled-in example', async () => {
+    mockedRequest.mockImplementation(async (path: string) => {
+      if (path === '/ka/algorithms/KA-001') {
+        return {
+          success: true,
+          algorithm: {
+            id: 'KA-001',
+            input_contract: {
+              version: 'dle-ka-input-contract.v1',
+              schema_available: true,
+              example_validates: true,
+              schema: {
+                properties: {
+                  query: { type: 'string', description: 'The complex query to decompose' },
+                  depth: { type: 'integer', default: 2 },
+                  dependency_results: { type: 'object' },
+                },
+                required: ['query'],
+              },
+              example: { query: 'What changed?', depth: 2 },
+            },
+          },
+        };
+      }
+      return { algorithms: [{ id: 'KA-001', name: 'Algorithm of Thought', production_enabled: true }] };
+    });
+
+    render(<AlgorithmsPage />);
+
+    expect(await screen.findByText('Algorithm of Thought')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Plan and run' }));
+
+    expect(await screen.findByText('Expected input')).toBeInTheDocument();
+    const fields = screen.getByTestId('ka-input-fields');
+    expect(fields).toHaveTextContent('query');
+    expect(fields).toHaveTextContent('The complex query to decompose');
+    expect(fields).toHaveTextContent('integer');
+    expect(fields).not.toHaveTextContent('dependency_results');
+    const editor = screen.getByLabelText('Algorithm input (JSON object)') as HTMLTextAreaElement;
+    await waitFor(() => expect(JSON.parse(editor.value)).toEqual({ query: 'What changed?', depth: 2 }));
+
+    fireEvent.change(editor, { target: { value: '{"query":"edited"}' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Reset to example' }));
+    expect(JSON.parse(editor.value)).toEqual({ query: 'What changed?', depth: 2 });
+  });
+
+  it('says so when the expected input cannot be loaded', async () => {
+    mockedRequest.mockImplementation(async (path: string) => {
+      if (path.startsWith('/ka/algorithms/KA-')) throw new Error('detail unavailable');
+      return { algorithms: [{ id: 'KA-002', name: 'Tree of Thought', production_enabled: true }] };
+    });
+
+    render(<AlgorithmsPage />);
+
+    expect(await screen.findByText('Tree of Thought')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Plan and run' }));
+
+    expect(await screen.findByText(/Expected input could not be loaded: detail unavailable/)).toBeInTheDocument();
   });
 
   it('opens any principal-owned history link and renders artifact/effect evidence', async () => {

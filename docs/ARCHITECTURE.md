@@ -310,7 +310,7 @@ authenticated request
 
 The major architecture planes are:
 
-1. **Experience plane** — Next.js/Electron frontend, dashboard, chat, graph, runs/trace explorer, Truth Engine monitor, MCP hub, admin, privacy/disclosures.
+1. **Experience plane** — Next.js/Electron frontend, dashboard, chat, knowledge (sources and graph), trace explorer with gate verdicts, MCP hub, tools, admin, privacy/disclosures.
 2. **Runtime ownership plane** — app factory, installation identity, runtime lock,
    startup phases, service supervisor, readiness/capabilities, admission drain,
    and Windows lifecycle coordination.
@@ -358,8 +358,8 @@ flowchart TD
         Dashboard[/dashboard]
         Chat[/chat]
         Runs[/runs]
-        Graph[/graph + /knowledge]
-        Monitor[/truth-engine]
+        Graph[/knowledge sources + graph]
+        Monitor[/runs gate verdicts]
         MCP[/mcp]
         Admin[/admin]
     end
@@ -496,7 +496,7 @@ The current architecture baseline is defined by these code-backed subsystems:
 5. **Truth Engine v7.3** — `backend/truth_engine/` exposes TruthGate, TruthCore, TruthMemory, and TruthLink through API and DMRF adapters.
 6. **Multi-store memory** — Neo4j/SQL graph, USKD NetworkX graph, ChromaDB vectors, UnifiedMemory structured graph, TruthMemory audit memory, and local object store all serve distinct roles.
 7. **Local-first runtime** — desktop/local/hybrid behavior uses loopback auth, per-install secret, nonce/HMAC signatures, DPAPI helper, and app-owned storage services.
-8. **Frontend review surface** — `/chat`, `/runs`, `/graph`, `/knowledge`, `/truth-engine`, `/mcp`, `/admin`, and disclosure pages expose system operation to users and reviewers.
+8. **Frontend review surface** — `/chat`, `/runs`, `/knowledge`, `/mcp`, `/algorithms`, `/admin`, and disclosure pages expose system operation to users and reviewers.
 9. **Testing/release governance** — CI validates backend, frontend, contract, parity, security, packaging, environment, lockfile, Docker, and release governance gates.
 10. **Cloud AI model** — `backend/llm_gateway/`: every request is served by the user-selected cloud model (OpenAI `gpt-6.3-astra` or Google `gemini-4-carbon`), resolved from `UserAIPreferences` / configured `LLMProvider` records. There is no local model tier or escalation engine; an API key + internet are required for reasoning.
 
@@ -670,7 +670,7 @@ Approved client + ukg_ key
 ```
 
 Client keys contain only protected verification material and are returned once.
-Provider keys remain a separate outbound Provider Connections boundary. Large
+Provider keys remain a separate outbound provider boundary, managed in Settings > AI Models. Large
 retained job results are encrypted, hash-verified, and materialized into the
 app-owned `gateway-results` S3 bucket; clients never receive object-store
 credentials or direct object URLs.
@@ -833,8 +833,8 @@ Primary product surfaces:
 1. `/dashboard` — system overview.
 2. `/chat` — Enterprise AI interface.
 3. `/runs` and `/runs/view` — Trace Explorer and run detail review.
-4. `/graph` and `/knowledge` — graph and knowledge-node inspection.
-5. `/truth-engine` — Truth Engine monitor.
+4. `/knowledge` — knowledge sources and the graph tab for node inspection (`/graph` redirects here).
+5. `/runs` — Trace Explorer with truth-gate verdicts and confidence (`/truth-engine` redirects here).
 6. `/mcp` — MCP connector hub.
 7. `/projects` — project management.
 8. `/admin` — governance, compliance, provider, and audit views (single authenticated owner).

@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { PageLayout } from "@/components/ui/page-layout";
-import { Mail, Briefcase, Calendar, ShieldCheck } from "lucide-react";
+import { Mail, FlaskConical, Calendar, ShieldCheck } from "lucide-react";
 import { useAuth } from '@/contexts/AuthContext';
 import { request } from '@/lib/api';
 
@@ -36,12 +36,14 @@ function getInitials(username?: string): string {
 export default function ProfilePage() {
   const { user, isLoading } = useAuth();
   const [simulationCount, setSimulationCount] = useState<number | null>(null);
+  const [accountCreated, setAccountCreated] = useState<string | undefined>(undefined);
 
   useEffect(() => {
     if (!user) return;
     void request<UserDataSummary>('/user/data/summary')
       .then((summary) => {
         setSimulationCount(summary.data_summary?.total_simulations ?? 0);
+        setAccountCreated(summary.account_created);
       })
       .catch(() => {
         setSimulationCount(null);
@@ -113,15 +115,15 @@ export default function ProfilePage() {
             </div>
             <div className="space-y-1">
               <div className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest flex items-center gap-2">
-                <Briefcase className="h-3 w-3" aria-hidden="true" /> Department
+                <FlaskConical className="h-3 w-3" aria-hidden="true" /> Local simulation records
               </div>
-              <div className="text-sm font-semibold">{simulationCount !== null ? `${simulationCount} simulation records` : 'Not available'}</div>
+              <div className="text-sm font-semibold">{simulationCount !== null ? simulationCount : 'Not available'}</div>
             </div>
             <div className="space-y-1">
               <div className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest flex items-center gap-2">
-                <Calendar className="h-3 w-3" aria-hidden="true" /> Identity Provisioned
+                <Calendar className="h-3 w-3" aria-hidden="true" /> Account provisioned
               </div>
-              <div className="text-sm font-semibold">{formatDate(user.created_at)}</div>
+              <div className="text-sm font-semibold">{formatDate(user.created_at || accountCreated)}</div>
             </div>
           </CardContent>
         </Card>
@@ -147,7 +149,7 @@ export default function ProfilePage() {
               </div>
               <div className="rounded-xl border border-white/10 bg-white/5 p-4">
                 <dt className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Provisioned</dt>
-                <dd className="mt-2 text-sm font-semibold">{formatDate(user.created_at)}</dd>
+                <dd className="mt-2 text-sm font-semibold">{formatDate(user.created_at || accountCreated)}</dd>
               </div>
             </dl>
           </CardContent>

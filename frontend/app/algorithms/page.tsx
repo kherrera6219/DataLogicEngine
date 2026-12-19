@@ -52,6 +52,72 @@ interface AlgorithmRecord {
   catalog_version?: string;
 }
 
+interface JsonSchemaProperty {
+  type?: string | string[];
+  description?: string;
+  title?: string;
+  enum?: unknown[];
+  default?: unknown;
+  anyOf?: JsonSchemaProperty[];
+  $ref?: string;
+  items?: JsonSchemaProperty;
+}
+
+interface AlgorithmInputContract {
+  version?: string;
+  source?: string | null;
+  schema?: {
+    properties?: Record<string, JsonSchemaProperty>;
+    required?: string[];
+    [key: string]: unknown;
+  } | null;
+  schema_available: boolean;
+  example: Record<string, unknown>;
+  example_validates: boolean;
+}
+
+interface InputContractState {
+  kaId: string;
+  status: 'loading' | 'ready' | 'error';
+  contract?: AlgorithmInputContract;
+  error?: string;
+}
+
+interface InputField {
+  name: string;
+  type: string;
+  required: boolean;
+  description: string;
+}
+
+function describeType(property: JsonSchemaProperty): string {
+  if (property.enum?.length) return `one of ${property.enum.map(String).join(', ')}`;
+  if (property.$ref) return property.$ref.split('/').pop() || 'object';
+  if (property.anyOf?.length) {
+    return property.anyOf
+      .map((option) => describeType(option))
+      .filter((label) => label !== 'null')
+      .join(' or ') || 'any';
+  }
+  const kind = Array.isArray(property.type) ? property.type.filter((t) => t !== 'null').join(' or ') : property.type;
+  if (kind === 'array' && property.items) return `list of ${describeType(property.items)}`;
+  return kind || 'any';
+}
+
+function inputFields(contract?: AlgorithmInputContract): InputField[] {
+  const properties = contract?.schema?.properties ?? {};
+  const required = new Set(contract?.schema?.required ?? []);
+  return Object.entries(properties)
+    .filter(([name]) => name !== 'dependency_results')
+    .map(([name, property]) => ({
+      name,
+      type: describeType(property),
+      required: required.has(name),
+      description: property.description || property.title || '',
+    }))
+    .sort((left, right) => Number(right.required) - Number(left.required));
+}
+
 interface AlgorithmListResponse {
   algorithms?: AlgorithmRecord[];
   total_count?: number;
@@ -104,6 +170,69 @@ function formatJson(value: unknown): string {
   return JSON.stringify(value, null, 2);
 }
 
+function ExpectedInputPanel({ state, onReset }: { state: InputContractState; onReset: () => void }) {
+  if (state.status === 'loading') {
+    return (
+      <div className="flex items-center gap-2 rounded-md border p-3 text-sm text-muted-foreground" role="status">
+        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Loading expected input…
+      </div>
+    );
+  }
+  if (state.status === 'error' || !state.contract) {
+    return (
+      <div role="alert" className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-300">
+        Expected input could not be loaded: {state.error}. Enter the input JSON by hand.
+      </div>
+    );
+  }
+  const { contract } = state;
+  const fields = inputFields(contract);
+  return (
+    <section aria-labelledby="ka-expected-input" className="space-y-3 rounded-md border p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 id="ka-expected-input" className="text-sm font-semibold">Expected input</h3>
+        <Button type="button" size="sm" variant="outline" onClick={onReset}>Reset to example</Button>
+      </div>
+      {!contract.schema_available && (
+        <p className="text-xs text-muted-foreground">
+          This algorithm does not publish an input schema. The example below is built from the field names in its catalog entry.
+        </p>
+      )}
+      {contract.schema_available && !contract.example_validates && (
+        <p className="text-xs text-amber-700 dark:text-amber-300">
+          This algorithm has extra validation rules. Adjust the example values before running it.
+        </p>
+      )}
+      {fields.length > 0 ? (
+        <table className="w-full text-left text-xs" data-testid="ka-input-fields">
+          <thead>
+            <tr className="text-muted-foreground">
+              <th className="py-1 pr-3 font-medium">Field</th>
+              <th className="py-1 pr-3 font-medium">Type</th>
+              <th className="py-1 font-medium">Description</th>
+            </tr>
+          </thead>
+          <tbody>
+            {fields.map((field) => (
+              <tr key={field.name} className="border-t align-top">
+                <td className="py-1 pr-3 font-mono">
+                  {field.name}
+                  {field.required && <span className="ml-1 text-red-600 dark:text-red-400" title="Required">*</span>}
+                </td>
+                <td className="py-1 pr-3">{field.type}</td>
+                <td className="py-1 text-muted-foreground">{field.description}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        contract.schema_available && <p className="text-xs text-muted-foreground">This algorithm takes no input fields.</p>
+      )}
+      <p className="text-xs text-muted-foreground">Fields marked * are required. The editor below starts with a filled-in example.</p>
+    </section>
+  );
+}
+
 export default function AlgorithmsPage() {
   const [catalog, setCatalog] = useState<AlgorithmRecord[]>([]);
   const [recentRuns, setRecentRuns] = useState<KAProductRun[]>([]);
@@ -112,7 +241,9 @@ export default function AlgorithmsPage() {
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<AlgorithmRecord | null>(null);
   const [workflowOpen, setWorkflowOpen] = useState(false);
-  const [inputJson, setInputJson] = useState('{\n  "query": ""\n}');
+  const [inputJson, setInputJson] = useState('{}');
+  const [inputContract, setInputContract] = useState<InputContractState | null>(null);
+  const inputEdited = useRef(false);
   const [plan, setPlan] = useState<KAProductPlanEnvelope | null>(null);
   const [currentRun, setCurrentRun] = useState<KAProductRun | null>(null);
   const [evidence, setEvidence] = useState<RunEvidence>({});
@@ -221,10 +352,39 @@ export default function AlgorithmsPage() {
     return () => globalThis.clearTimeout(timer);
   }, [currentRun, refreshRun]);
 
+  const loadInputContract = useCallback(async (kaId: string) => {
+    inputEdited.current = false;
+    setInputContract({ kaId, status: 'loading' });
+    try {
+      const response = await request<{ algorithm?: { input_contract?: AlgorithmInputContract } }>(
+        `/ka/algorithms/${encodeURIComponent(kaId)}`,
+      );
+      const contract = response.algorithm?.input_contract;
+      if (!contract) throw new Error('The server did not return an input description for this algorithm.');
+      setInputContract({ kaId, status: 'ready', contract });
+      if (!inputEdited.current) setInputJson(formatJson(contract.example));
+    } catch (caught) {
+      setInputContract({
+        kaId,
+        status: 'error',
+        error: caught instanceof Error ? caught.message : 'The input description could not be loaded.',
+      });
+    }
+  }, []);
+
+  function resetToExample() {
+    if (inputContract?.contract) {
+      inputEdited.current = false;
+      setInputJson(formatJson(inputContract.contract.example));
+      idempotencyKey.current = newIdempotencyKey();
+    }
+  }
+
   function openWorkflow(entry: AlgorithmRecord) {
     setSelected(entry);
     setWorkflowOpen(true);
-    setInputJson('{\n  "query": ""\n}');
+    setInputJson('{}');
+    void loadInputContract(entry.id);
     setPlan(null);
     setCurrentRun(null);
     setEvidence({});
@@ -235,6 +395,9 @@ export default function AlgorithmsPage() {
   }
 
   function editRequest() {
+    if (selected && inputContract?.kaId !== selected.id) {
+      void loadInputContract(selected.id);
+    }
     setPlan(null);
     setCurrentRun(null);
     setEvidence({});
@@ -545,6 +708,10 @@ export default function AlgorithmsPage() {
             </div>
           )}
 
+          {!currentRun && selected && inputContract?.kaId === selected.id && (
+            <ExpectedInputPanel state={inputContract} onReset={resetToExample} />
+          )}
+
           {!currentRun && (
             <div className="space-y-2">
               <Label htmlFor="ka-input">Algorithm input (JSON object)</Label>
@@ -554,6 +721,7 @@ export default function AlgorithmsPage() {
                 value={inputJson}
                 onChange={(event) => {
                   setInputJson(event.target.value);
+                  inputEdited.current = true;
                   idempotencyKey.current = newIdempotencyKey();
                 }}
                 spellCheck={false}

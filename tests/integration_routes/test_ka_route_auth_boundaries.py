@@ -690,3 +690,22 @@ def test_legacy_ka_alias_emits_deprecation_headers(tmp_path, monkeypatch):
     assert (
         response.headers["Link"] == '</api/v1/ka/algorithms>; rel="successor-version"'
     )
+
+
+def test_ka_algorithm_detail_includes_input_schema_and_example(
+    app, client, monkeypatch
+):
+    monkeypatch.setattr(ka_routes, "_controller", None)
+    _install_api_key_user(app, monkeypatch, username="ka_input_contract_user")
+
+    response = client.get(
+        "/api/v1/ka/algorithms/KA-001",
+        headers={"X-API-Key": "ukg_valid_ka_key"},
+    )
+
+    assert response.status_code == 200
+    contract = response.get_json()["algorithm"]["input_contract"]
+    assert contract["schema_available"] is True
+    assert contract["schema"]["required"] == ["query"]
+    assert contract["example"]["query"]
+    assert contract["example_validates"] is True
