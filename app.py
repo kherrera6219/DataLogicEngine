@@ -432,6 +432,23 @@ def _parse_cors_origins(raw_origins):
     return []
 
 
+# Any http(s) origin on this machine, on any port.
+LOOPBACK_ORIGIN_PATTERN = r"^https?://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$"
+
+
+def _gateway_cors_origins(raw_origins) -> list[str]:
+    """Browser origins allowed to call the /v1 client API.
+
+    ``DLE_GATEWAY_CORS_ORIGINS`` is a comma list of origins; the word
+    ``loopback`` (the default) allows any localhost origin on any port.
+    """
+    origins = _parse_cors_origins(raw_origins) or ["loopback"]
+    return [
+        LOOPBACK_ORIGIN_PATTERN if origin.lower() == "loopback" else origin
+        for origin in origins
+    ]
+
+
 # Initialize Celery
 # Exempt JSON API endpoints from CSRF (they use session auth or API keys)
 # CSRF is still enforced on all HTML form submissions
@@ -471,6 +488,22 @@ def _request_uses_signed_desktop_auth() -> bool:
     return desktop_auth
 
 
+@limiter.request_filter
+def _desktop_owner_requests_skip_global_limit() -> bool:
+    """Keep the desktop window's own calls out of the global per-IP limit.
+
+    The window and every client app share 127.0.0.1, so the global
+    "200 per hour" default could throttle the owner's own screens. Requests
+    signed by the desktop shell or carrying the owner's signed-in session
+    are not counted; anonymous requests (sign-in, bad keys) still are.
+    """
+    if getattr(current_app, "login_manager", None) is None:
+        return False
+    if _request_uses_signed_desktop_auth():
+        return True
+    return bool(current_user and current_user.is_authenticated)
+
+
 def _is_trusted_origin_request() -> bool:
     trusted_origins = current_app.config.get("DLE_TRUSTED_CSRF_ORIGINS", set())
     origin_header = request.headers.get("Origin", "")
@@ -492,9 +525,10 @@ def csrf_for_forms_only():
     if current_app.config.get("TESTING") or os.environ.get("FLASK_ENV") == "testing":
         return None
 
-    is_api_like_request = request.path.startswith("/api/") or request.path.startswith(
-        "/graphql"
-    )
+    # /v1/* is the OpenAI-compatible client facade (backend/llm_gateway/api.py);
+    # it authenticates with bearer client keys, so it follows the API rules
+    # rather than the HTML form CSRF check.
+    is_api_like_request = request.path.startswith(("/api/", "/graphql", "/v1/"))
     if is_api_like_request:
         if _request_uses_session_cookie() and not _request_uses_stateless_auth():
             if _request_uses_signed_desktop_auth():
@@ -1880,9 +1914,44 @@ def _configure_caching_and_extensions(app: Flask) -> None:
         )
     if not cors_origins:
         cors_origins = ["http://localhost:3000", "http://127.0.0.1:3000", "app://-"]
+    gateway_cors_origins = _gateway_cors_origins(
+        app.config.get("DLE_GATEWAY_CORS_ORIGINS")
+        or os.environ.get("DLE_GATEWAY_CORS_ORIGINS")
+    )
+    if (
+        app.config.get("DLE_PRODUCTION_MODE")
+        and not app.config.get("TESTING")
+        and "*" in gateway_cors_origins
+    ):
+        raise RuntimeError(
+            "DLE_GATEWAY_CORS_ORIGINS must list origins or use 'loopback' in "
+            "production (wildcard is disallowed)"
+        )
     cors.init_app(
         app,
-        resources={r"/api/*": {"origins": cors_origins}},
+        resources={
+            # OpenAI-compatible client API: bearer client keys only, never
+            # cookies, so browser apps on other origins can call it.
+            r"/v1/*": {
+                "origins": gateway_cors_origins,
+                "supports_credentials": False,
+                "allow_headers": [
+                    "Authorization",
+                    "Content-Type",
+                    "Idempotency-Key",
+                    "X-API-Key",
+                    "X-Request-ID",
+                ],
+                "expose_headers": [
+                    "Retry-After",
+                    "X-DLE-Ignored-Parameters",
+                    "X-RateLimit-Limit",
+                    "X-RateLimit-Remaining",
+                ],
+                "methods": ["GET", "POST", "OPTIONS"],
+            },
+            r"/api/*": {"origins": cors_origins},
+        },
         supports_credentials="*" not in cors_origins,
     )
     trusted_origins = {

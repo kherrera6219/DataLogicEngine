@@ -56,6 +56,65 @@ function formatDate(value: string | null | undefined): string {
   return Number.isNaN(parsed.getTime()) ? 'Unknown' : parsed.toLocaleString();
 }
 
+const TAB_LABELS: Record<string, string> = {
+  models: 'Virtual Models & Routing',
+  examples: 'Connect an app',
+};
+
+const FALLBACK_VIRTUAL_MODELS = ['dle-standard', 'dle-enhanced', 'dle-local-review'];
+const KEY_PLACEHOLDER = 'ukg_REPLACE_WITH_COPY_ONCE_KEY';
+
+/** `http://host:5000/api/v1/` -> `http://host:5000/v1` (the OpenAI-compatible API). */
+export function openAiCompatibleBaseUrl(apiUrl: string): string {
+  try {
+    return `${new URL(apiUrl).origin}/v1`;
+  } catch {
+    return 'http://127.0.0.1:5000/v1';
+  }
+}
+
+export function buildConnectSamples(baseUrl: string, model: string) {
+  return [
+    {
+      id: 'python',
+      title: 'Python (OpenAI SDK)',
+      code: `from openai import OpenAI
+
+client = OpenAI(base_url="${baseUrl}", api_key="${KEY_PLACEHOLDER}")
+reply = client.chat.completions.create(
+    model="${model}",
+    messages=[{"role": "user", "content": "Hello"}],
+)
+print(reply.choices[0].message.content)`,
+    },
+    {
+      id: 'javascript',
+      title: 'JavaScript (fetch)',
+      code: `const response = await fetch("${baseUrl}/chat/completions", {
+  method: "POST",
+  headers: {
+    Authorization: "Bearer ${KEY_PLACEHOLDER}",
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({
+    model: "${model}",
+    messages: [{ role: "user", content: "Hello" }],
+  }),
+});
+const data = await response.json();
+console.log(data.choices[0].message.content);`,
+    },
+    {
+      id: 'curl',
+      title: 'curl',
+      code: `curl ${baseUrl}/chat/completions \\
+  -H "Authorization: Bearer ${KEY_PLACEHOLDER}" \\
+  -H "Content-Type: application/json" \\
+  -d '{"model":"${model}","messages":[{"role":"user","content":"Hello"}]}'`,
+    },
+  ];
+}
+
 function humanize(value: unknown): string {
   return String(value ?? 'unknown').replaceAll('_', ' ');
 }
@@ -170,7 +229,18 @@ export function ClientGatewayConfig() {
     toast('Client key copied.', 'success');
   };
 
+  const copyText = async (text: string, label: string) => {
+    await navigator.clipboard.writeText(text);
+    toast(`${label} copied.`, 'success');
+  };
+
   const nativeEndpoint = useMemo(() => buildApiUrl('/gateway/chat'), []);
+  const openAiBaseUrl = useMemo(() => openAiCompatibleBaseUrl(buildApiUrl('/')), []);
+  const modelIds = useMemo(() => {
+    const ids = Object.keys(snapshot.capabilities?.virtual_models || {});
+    return ids.length ? ids : FALLBACK_VIRTUAL_MODELS;
+  }, [snapshot.capabilities]);
+  const connectSamples = useMemo(() => buildConnectSamples(openAiBaseUrl, modelIds[0]), [openAiBaseUrl, modelIds]);
   const example = useMemo(() => `Invoke-RestMethod -Method Post -Uri "${nativeEndpoint}" \`
   -Headers @{ Authorization = "Bearer ukg_REPLACE_WITH_COPY_ONCE_KEY" } \`
   -ContentType "application/json" \`
@@ -208,7 +278,7 @@ export function ClientGatewayConfig() {
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList className="flex h-auto flex-wrap justify-start">
           {['server', 'clients', 'models', 'policies', 'usage', 'audit', 'health', 'examples'].map((tab) => (
-            <TabsTrigger key={tab} value={tab}>{tab === 'models' ? 'Virtual Models & Routing' : tab[0].toUpperCase() + tab.slice(1)}</TabsTrigger>
+            <TabsTrigger key={tab} value={tab}>{TAB_LABELS[tab] || tab[0].toUpperCase() + tab.slice(1)}</TabsTrigger>
           ))}
         </TabsList>
 
@@ -297,7 +367,38 @@ export function ClientGatewayConfig() {
         </TabsContent>
 
         <TabsContent value="examples" className="space-y-4">
-          <Card><CardHeader><CardTitle>PowerShell</CardTitle><CardDescription>Replace the placeholder with a copy-once DataLogicEngine client key.</CardDescription></CardHeader><CardContent><pre className="overflow-x-auto rounded bg-black/30 p-4 text-xs">{example}</pre></CardContent></Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>Connection details</CardTitle>
+              <CardDescription>Any OpenAI-compatible app or library on this PC can use these. Create a key on the Clients tab first.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3 text-sm">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <span className="w-24 text-muted-foreground">Base URL</span>
+                <code className="min-w-0 flex-1 overflow-x-auto rounded bg-black/30 p-2 text-xs" data-testid="openai-base-url">{openAiBaseUrl}</code>
+                <Button size="sm" variant="outline" onClick={() => void copyText(openAiBaseUrl, 'Base URL')}><Copy className="mr-2 h-4 w-4" /> Copy base URL</Button>
+              </div>
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <span className="w-24 text-muted-foreground">API key</span>
+                <span>Your <code>ukg_</code> client key, sent as <code>Authorization: Bearer ukg_…</code></span>
+              </div>
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <span className="w-24 text-muted-foreground">Models</span>
+                <div className="flex flex-wrap gap-2">{modelIds.map((id) => <Badge key={id} variant="outline" className="font-mono">{id}</Badge>)}</div>
+              </div>
+              <p className="text-xs text-muted-foreground">Only apps on this PC can connect. Browser apps on any localhost port are allowed. Settings like <code>top_p</code> and <code>stop</code> are accepted but not applied, because the governed pipeline controls generation.</p>
+            </CardContent>
+          </Card>
+          {connectSamples.map((sample) => (
+            <Card key={sample.id}>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0">
+                <CardTitle className="text-base">{sample.title}</CardTitle>
+                <Button size="sm" variant="outline" onClick={() => void copyText(sample.code, `${sample.title} example`)} aria-label={`Copy ${sample.title} example`}><Copy className="mr-2 h-4 w-4" /> Copy</Button>
+              </CardHeader>
+              <CardContent><pre className="overflow-x-auto rounded bg-black/30 p-4 text-xs">{sample.code}</pre></CardContent>
+            </Card>
+          ))}
+          <Card><CardHeader><CardTitle>PowerShell (native API)</CardTitle><CardDescription>Replace the placeholder with a copy-once DataLogicEngine client key.</CardDescription></CardHeader><CardContent><pre className="overflow-x-auto rounded bg-black/30 p-4 text-xs">{example}</pre></CardContent></Card>
           <Card><CardHeader><CardTitle>Supported clients</CardTitle></CardHeader><CardContent className="text-sm text-muted-foreground">Python and TypeScript SDKs support chat, live governed SSE, durable runs, result polling, cancellation, capability discovery, safe retry, idempotency, and typed errors. The bounded OpenAI facade is available at <code>/v1/chat/completions</code>.</CardContent></Card>
         </TabsContent>
       </Tabs>

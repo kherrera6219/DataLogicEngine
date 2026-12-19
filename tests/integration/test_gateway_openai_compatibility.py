@@ -100,9 +100,11 @@ def test_openai_chat_rejects_unsupported_fields_instead_of_ignoring_them(
         json={
             "model": "dle-standard",
             "messages": [{"role": "user", "content": "hello"}],
-            "stop": ["END"],
+            "tools": [{"type": "function", "function": {"name": "x"}}],
         },
     )
     assert response.status_code == 422
-    errors = response.get_json()["error"]["details"]["validation_errors"]
-    assert "stop" in errors
+    error = response.get_json()["error"]
+    assert error["type"] == "invalid_request_error"
+    assert error["param"] == "tools"
+    assert "tools" in error["details"]["validation_errors"]

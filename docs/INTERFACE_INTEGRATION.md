@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ENG-003 |
 | Title | Interface and client-integration specification |
-| Document version | v1.7.0 |
+| Document version | v1.8.0 |
 | Product version | 4.5.0 |
 | Status | active |
 | Audience | API/client engineers, application integrators, security, quality, operators, and professional reviewers |
@@ -14,7 +14,7 @@
 | Approver | Kevin Herrera, Product Owner |
 | Source of authority | Registered routes, OpenAPI/schema contracts, gateway/MCP implementation, ADRs, and contract tests |
 | Confidentiality | Public |
-| Last reviewed | 2026-12-13 |
+| Last reviewed | 2026-12-19 |
 | Next-review trigger | Route, schema, auth, version, streaming, SDK, gateway profile, MCP, or compatibility change |
 | Requirements and evidence | Product requirements, generated contracts, route inventory, SDK tests, and Phase 5/8/11 evidence |
 
@@ -27,8 +27,9 @@ call model providers or internal data services directly.
 
 The default listener is loopback-only. Same-host clients are supported at the
 engineering checkpoint. `private_windows_gateway` remains disabled until the
-signed two-machine TLS/firewall qualification passes. Browser/CORS and public-
-internet exposure are outside the 4.4.6 contract.
+signed two-machine TLS/firewall qualification passes. Browser apps on the same
+machine may call the `/v1` client API (see "OpenAI compatibility" below);
+public-internet exposure is outside the contract.
 
 The unsigned 4.4.6 engineering installer includes the October 26 dependency/chat
 repair and passes payload checks. Local/GitHub dependency scans pass without
@@ -110,7 +111,8 @@ cancellation, internal, readiness, and capability errors remain distinguishable.
 | `desktop_loopback` | Implemented | Built-in desktop/reference client |
 | `same_host_gateway` | Engineering checkpoint | Named local applications using native API/SDKs |
 | `private_windows_gateway` | Disabled/unqualified | Later approved Windows clients over qualified TLS/firewall policy |
-| Public/browser gateway | Unsupported | Not part of the product contract |
+| Same-host browser client | Engineering checkpoint | Browser app on this PC calling `/v1/*` with a client key (CORS, no cookies) |
+| Public gateway | Unsupported | Not part of the product contract |
 
 The owner issues each client one copy-once key and minimum scopes. Durable state
 records protected verification material, never the original key. Rotation may
@@ -127,7 +129,23 @@ audited lifecycle. Client A cannot read or cancel Client B's job or trace.
 - Trace read: safe stage metadata within the client boundary; evidence snippets
   require a separate scope.
 - OpenAI compatibility: intentionally bounded translation, not full OpenAI API
-  parity; unsupported fields/features fail explicitly.
+  parity; unsupported fields/features fail explicitly. Base URL
+  `http://127.0.0.1:5000/v1`, models `dle-standard`, `dle-enhanced`,
+  `dle-local-review`, client key as `Authorization: Bearer ukg_...`.
+  - Accepted and applied: `messages` (roles `system`, `developer` (treated as
+    `system`), `user`, `assistant`; `name` is dropped), `stream`,
+    `stream_options.include_usage`, `temperature`, one output-token limit,
+    `user`, `n=1`, `logprobs=false`, `response_format={"type":"text"}`.
+  - Accepted, not applied (the governed pipeline owns sampling): `top_p`,
+    `presence_penalty`, `frequency_penalty`, `seed`, `stop`. They are listed in
+    `dle.ignored_parameters` and the `X-DLE-Ignored-Parameters` header.
+  - Rejected with 422: anything else, including `tools`, `functions`,
+    `logit_bias`, `logprobs=true`, and JSON response formats.
+  - Every `/v1` error, including auth, CSRF, scope and rate-limit errors, uses
+    OpenAI's `{"error": {"message", "type", "param", "code"}}` envelope.
+  - Browser origins: `DLE_GATEWAY_CORS_ORIGINS` (comma list; default
+    `loopback` = any localhost origin on any port). `/v1` CORS never allows
+    credentials.
 
 Python and TypeScript SDKs must preserve the native error, streaming,
 cancellation, idempotency, and trace contracts. SDK convenience must not create
@@ -140,6 +158,12 @@ rate/concurrency, coordination, event, and cancellation functions. A provider
 call has a bounded deadline, call/token/spend policy, and one attempt identity.
 Retries apply only to approved transient classes, remain within the original
 budget/deadline, and do not silently switch providers or duplicate spend.
+
+Client-key requests on `/v1/*` and `/api/v1/gateway/*` are admitted by each
+key's own minute, daily and concurrency limits, not by the global per-IP limit
+(`GLOBAL_RATE_LIMIT`), because every local client shares 127.0.0.1. Requests
+signed by the desktop shell or carrying the owner's session are also outside the
+global limit; anonymous requests and unknown keys remain under it.
 
 Cancellation propagates through gateway, governed execution, provider/tool call,
 durable job, and trace state where applicable. A cancelled operation must not be

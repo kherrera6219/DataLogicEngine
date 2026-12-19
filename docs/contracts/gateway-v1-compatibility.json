@@ -59,7 +59,15 @@
         "max_tokens": {"type": "integer"},
         "max_completion_tokens": {"type": "integer"},
         "n": {"type": "integer"},
-        "user": {"type": "string"}
+        "user": {"type": "string"},
+        "stream_options": {"type": "object"},
+        "top_p": {"type": "number"},
+        "presence_penalty": {"type": "number"},
+        "frequency_penalty": {"type": "number"},
+        "seed": {"type": "integer"},
+        "stop": {},
+        "logprobs": {"type": "boolean"},
+        "response_format": {"type": "object"}
       }
     }
   }
