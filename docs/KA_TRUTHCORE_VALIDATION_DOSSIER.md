@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ASR-004 |
 | Title | KA and TruthCore validation dossier |
-| Document version | v1.5.3 |
+| Document version | v1.6.0 |
 | Product version | 4.5.0 |
 | Status | release_blocked |
 | Audience | AI assurance, quality, product owner, architecture, independent reviewers, and evaluators |
@@ -14,7 +14,7 @@
 | Approver | Kevin Herrera, Product Owner |
 | Source of authority | Live KA registry/classification, governed orchestration, evidence contracts, evaluation corpus, tests, and Phase 6 evidence |
 | Confidentiality | Public |
-| Last reviewed | 2026-10-26 |
+| Last reviewed | 2026-12-19 |
 | Next-review trigger | KA registry/implementation/classification, TruthCore, evidence/confidence, evaluation, provider/model, or risk change |
 | Requirements and evidence | Product requirements, production catalog, semantic fixtures, golden corpus, Phase 6 reports, and AI system card |
 
@@ -33,9 +33,8 @@ source, and representative KAs executed from an installed frozen backend. Live
 provider corpus and blinded-human acceptance remain open and release-blocking.
 The earlier 4.4.3 Program Files payload had narrow readiness/core-file
 identity evidence, but that does not prove installed per-KA/provider acceptance
-for the available local unsigned 4.4.6 engineering installer. That artifact
-includes the October repair and passes payload checks, but has not passed
-installed or provider acceptance. The historical NLTK path was removed and the
+for the available local unsigned 4.5.0 engineering installer, which has no
+recorded installed or provider acceptance. The historical NLTK path was removed and the
 replacement dependency scans and Linux refinement module pass. The earlier
 negative results remain retained; the original refinement failure cause was not
 isolated. Repository integration is not installed acceptance, and production/

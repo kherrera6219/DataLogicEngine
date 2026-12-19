@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ENG-003 |
 | Title | Interface and client-integration specification |
-| Document version | v1.7.0 |
+| Document version | v1.8.0 |
 | Product version | 4.5.0 |
 | Status | active |
 | Audience | API/client engineers, application integrators, security, quality, operators, and professional reviewers |
@@ -14,7 +14,7 @@
 | Approver | Kevin Herrera, Product Owner |
 | Source of authority | Registered routes, OpenAPI/schema contracts, gateway/MCP implementation, ADRs, and contract tests |
 | Confidentiality | Public |
-| Last reviewed | 2026-12-13 |
+| Last reviewed | 2026-12-19 |
 | Next-review trigger | Route, schema, auth, version, streaming, SDK, gateway profile, MCP, or compatibility change |
 | Requirements and evidence | Product requirements, generated contracts, route inventory, SDK tests, and Phase 5/8/11 evidence |
 
@@ -28,14 +28,12 @@ call model providers or internal data services directly.
 The default listener is loopback-only. Same-host clients are supported at the
 engineering checkpoint. `private_windows_gateway` remains disabled until the
 signed two-machine TLS/firewall qualification passes. Browser/CORS and public-
-internet exposure are outside the 4.4.6 contract.
+internet exposure are outside the 4.5.0 contract.
 
-The unsigned 4.4.6 engineering installer includes the October 26 dependency/chat
-repair and passes payload checks. Local/GitHub dependency scans pass without
-exceptions. Installed gateway/provider, authenticated-client, load, lifecycle,
-and two-machine acceptance remain open; earlier Program Files observations
-belong to another artifact. Exact build/CI evidence is in
-`audits/CI_CHAT_REPAIR_2026-10-26.md`. Production/public release is **NO-GO**.
+The unsigned 4.5.0 engineering installer has no recorded installed
+gateway/provider, authenticated-client, load, lifecycle, or two-machine
+acceptance; earlier Program Files observations belong to other artifacts.
+Production/public release is **NO-GO**.
 
 ## Version and route policy
 
@@ -103,6 +101,14 @@ class, correlation/trace identity when available, retry guidance, and no secret
 or private content. Validation, policy, provider, rate/quota, timeout,
 cancellation, internal, readiness, and capability errors remain distinguishable.
 
+Since 4.5.0 the native gateway response, the OpenAI-compatible response
+(`dle.sources`) and the stream's `evidence.ready` event also carry an additive
+`sources` array: the cited sources in `[S#]` label order, each with `label`,
+`title`, `url`, `source_type`, `provider_reported` and
+`independently_verified`. Web pages found by the provider's hosted web search
+are `provider_reported: true` and `independently_verified: false`; they never
+raise the governance score.
+
 ## Client Gateway profiles
 
 | Profile | Status | Use |
@@ -130,7 +136,10 @@ audited lifecycle. Client A cannot read or cancel Client B's job or trace.
   parity; unsupported fields/features fail explicitly.
 
 Python and TypeScript SDKs must preserve the native error, streaming,
-cancellation, idempotency, and trace contracts. SDK convenience must not create
+cancellation, idempotency, and trace contracts. The current SDK versions are
+Python `0.9.0` and TypeScript `0.3.0` (see `config/product-versions.json`); both
+expose `governance_score` and `sources`, and keep `confidence_score` as a
+deprecated alias. SDK convenience must not create
 authority or hide unsupported behavior.
 
 ## Rate, budget, retry, and cancellation
@@ -195,6 +204,12 @@ fail with a stable public error. Python and TypeScript SDKs and the desktop
 Algorithms/history views call this contract; they do not own private handlers
 or registries.
 
+`GET /api/v1/ka/algorithms/{ka_id}` includes an additive `input_contract`
+object (`dle-ka-input-contract.v1`): the JSON Schema of the KA's typed input
+model, a filled-in example, and whether that example validates. KAs whose
+input model publishes no schema, or whose example does not validate, say so in
+the object instead of omitting it.
+
 Direct execution derives principal and scope on the server, applies per-KA risk,
 policy, confirmation, budget, idempotency, deadline, cancellation, and service-
 capability rules, and cannot bypass the canonical controller. High-risk or
@@ -250,6 +265,22 @@ scope/isolation, native/SSE/async/SDK/compatibility, provider/service/network/
 disk/restart failures, backup/restore, upgrade/rollback/repair/uninstall,
 redaction/no-egress, diagnostics, and two-machine owner approval. Internal
 service/supervisor/diagnostic ports remain unreachable.
+
+## Unimplemented and retired endpoints
+
+Endpoints that cannot do what their name says answer with an explicit error
+instead of a success they did not earn:
+
+| Endpoint | Response | Reason |
+|---|---|---|
+| `POST /api/v1/gdpr/delete`, `GET`/`POST /api/v1/gdpr/consent`, `POST /api/v1/gdpr/access-request` | `501 DATA_RIGHTS_REQUEST_NOT_IMPLEMENTED` | No data-rights request workflow exists yet. Use the desktop **Settings > Privacy** export and delete controls. |
+| `POST /api/v1/gdpr/export` | `500 DATA_EXPORT_FAILED` when any section cannot be read | The export fails rather than silently omitting a section. |
+| `/api/contextual/*` (5 routes) | `401` when signed out, `501` when signed in | Context experts are not implemented. |
+| `/api-docs`, `/about`, `/contact`, `/terms`, `/privacy` (Flask pages) | Removed | Their templates no longer existed. The API contract is `docs/openapi.yaml`. |
+
+The legacy `rest_api` blueprint requires authentication, and anonymous reads
+are limited to the recorded probe and sign-in allowlist; a route counts as
+protected only when it answers `401` or `403`.
 
 ## Integration acceptance
 

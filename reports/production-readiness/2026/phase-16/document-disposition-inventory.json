@@ -1,12 +1,12 @@
 {
   "schema_version": "dle.documentation-disposition-inventory.v1",
-  "generated_at": "2026-12-19T02:27:31.142963+00:00",
+  "generated_at": "2026-12-19T05:19:46.986011+00:00",
   "authority_version": "2026.08.10-cp19l-installed-evidence",
   "authority_status": "approved_phase16_replacement_closed",
   "manual_review_required": true,
   "status": "approved_map_pass",
   "summary": {
-    "markdown_file_count": 210,
+    "markdown_file_count": 212,
     "canonical_document_count": 30,
     "canonical_limit": 30,
     "existing_canonical_count": 30,
@@ -16,7 +16,7 @@
     "disposition_prefix_counts": {
       "authoritative": 36,
       "generated": 6,
-      "historical": 147,
+      "historical": 149,
       "supporting": 21
     }
   },
@@ -1136,6 +1136,14 @@
       "basis": "historical audit, research, wireframe, whitepaper, or session material"
     },
     {
+      "path": "docs/archive/session-history/HANDOFF_2026-12-11_through_2026-12-13.md",
+      "document_class": "historical_research",
+      "disposition": "historical archive",
+      "target": "docs/archive/session-history/HANDOFF_2026-12-11_through_2026-12-13.md",
+      "cap_counted": false,
+      "basis": "historical audit, research, wireframe, whitepaper, or session material"
+    },
+    {
       "path": "docs/archive/session-history/HANDOFF_through_2026-07-12.md",
       "document_class": "historical_research",
       "disposition": "historical archive",
@@ -1164,6 +1172,14 @@
       "document_class": "historical_research",
       "disposition": "historical archive",
       "target": "docs/archive/session-history/TODO_history_2026-07-13_through_2026-12-13.md",
+      "cap_counted": false,
+      "basis": "historical audit, research, wireframe, whitepaper, or session material"
+    },
+    {
+      "path": "docs/archive/session-history/TODO_history_2026-12-13_checkpoint.md",
+      "document_class": "historical_research",
+      "disposition": "historical archive",
+      "target": "docs/archive/session-history/TODO_history_2026-12-13_checkpoint.md",
       "cap_counted": false,
       "basis": "historical audit, research, wireframe, whitepaper, or session material"
     },

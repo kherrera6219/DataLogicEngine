@@ -6,13 +6,13 @@
 
 ## Authority and release status
 
-- Generated: `2026-12-13`
+- Generated: `2026-12-19`
 - Documentation authority: `2026.08.10-cp19l-installed-evidence` (`approved_phase16_replacement_closed`)
 - Canonical hand-maintained documents: `30` of `30`
-- CP16-F replacement status: `pass`
+- CP16-F replacement status: `fail`
 - Routed sources: `72`; archived: `72`; unmigrated links: `0`
-- Current program checkpoint: Phase 19 release program with compliance remediation Phases B and D in progress. Main is at `780f35d` (PRs #118–#130 merged). Installed acceptance, signing, Phase A and CP19-M remain open.
-- Current evidence: all 213/213 KAs are individually qualified and the 186-row baseline backlog is closed through 36 dependency-safe groups. The 4.4.6 clean-source engineering build from commit `0f0d51d1fea7aadfb1f739c98c1b1565063b880c` produced `DataLogicEngine Setup 4.4.6.exe` (350186546 bytes; SHA-256 `303148bf4f559937d1a49a8cd98c353e42d36e6c2f7b96bdd13a3a5d4f9b763e`). Its packaged-payload check passed, but it is unsigned. Portable smoke: not run; installed-mode acceptance: not run; live-provider acceptance: not run. Earlier 4.4.3 build reports do not bind to it. It has not passed installed-mode acceptance and does not replace the distinct 2026-08-10 installed qualification artifact recorded in the release and V&V records. The earlier 2026-08-10 installed candidate's one-time retained-data adoption preserved 22,068 listed relational rows, 20 graph nodes/18 relationships, and eight objects. The reviewed dataset exporter remains supporting owner tooling and does not satisfy installed training/provider acceptance. CP19-M remains open for the signed exact artifact and every retained installed/manual/external/provider/pilot/soak gate.
+- Current program checkpoint: Phase 19 release program with compliance remediation Phases B and D in progress. Main is at `ed2efa7` (PRs #118–#141 merged; #142 open). Installed acceptance, signing, Phase A and CP19-M remain open.
+- Current evidence: all 213/213 KAs are individually qualified and the 186-row baseline backlog is closed through 36 dependency-safe groups. The 4.5.0 clean-source engineering build from commit `91b63db70d525ba1211a52eceecabc7c4b4e273e` produced `DataLogicEngine Setup 4.5.0.exe` (369437123 bytes; SHA-256 `4bc12229e20635117f87a2f8928bbdc152d62da7b1fe1a416f4a93be8a69ee6e`). Its packaged-payload check not run, but it is unsigned. Portable smoke: not run; installed-mode acceptance: not run; live-provider acceptance: not run. Earlier 4.4.3 build reports do not bind to it. It has not passed installed-mode acceptance and does not replace the distinct 2026-08-10 installed qualification artifact recorded in the release and V&V records. The earlier 2026-08-10 installed candidate's one-time retained-data adoption preserved 22,068 listed relational rows, 20 graph nodes/18 relationships, and eight objects. The reviewed dataset exporter remains supporting owner tooling and does not satisfy installed training/provider acceptance. CP19-M remains open for the signed exact artifact and every retained installed/manual/external/provider/pilot/soak gate.
 - Production/public release: **NO-GO** until the installed, accessibility, security, signing, external-review, and release gates in root `TODO.md` pass.
 
 The authoritative program is root `PRODUCTION_COMPLETION_PLAN_2026.md`; root

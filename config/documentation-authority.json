@@ -476,7 +476,7 @@
         "Important current status",
         "Local-first does not mean air-gapped",
         "Data the application may process or retain",
-        "OpenAI and Google processing",
+        "OpenAI, Google, and Anthropic processing",
         "MCP connectors and external tools",
         "Data protection",
         "Retention",

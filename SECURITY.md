@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-003 |
 | Title | Vulnerability reporting and disclosure policy |
-| Document version | v2.8.2 |
+| Document version | v2.9.0 |
 | Product version | 4.5.0 |
 | Status | active |
 | Audience | Security researchers, users, maintainers, and release reviewers |
@@ -14,7 +14,7 @@
 | Approver | Kevin Herrera, Product Owner |
 | Source of authority | Security policy, supported-version authority, and release-risk records |
 | Confidentiality | Public |
-| Last reviewed | 2026-10-26 |
+| Last reviewed | 2026-12-19 |
 | Next-review trigger | Supported-version, reporting, threat, or disclosure-process change |
 | Requirements and evidence | `docs/SECURITY_ARCHITECTURE.md`, `docs/RELEASE_READINESS_RECORD.md`, and security workflow evidence |
 
@@ -33,24 +33,21 @@ maintained line is not necessarily an approved production release.
 
 | Version | Supported | Notes |
 |---|---|---|
-| Current 4.x line | Source maintenance | Version 4.4.6 remains an engineering candidate with production/public release **NO-GO**. |
-| Older lines | No, unless separately announced | Upgrade to the current maintained line. |
+| 4.5.x (current `main`) | Source maintenance | Version 4.5.0 is an engineering candidate; production/public release is **NO-GO**. Fixes land on `main`. |
+| 4.4.x and earlier | No | Upgrade to the current line. No backports are made. |
 
 ---
 
 ## Reporting a vulnerability
 
-Do not report security vulnerabilities through public GitHub issues, pull requests, or discussions.
+Do not report security vulnerabilities through public GitHub issues or pull
+requests. Use a private channel only:
 
-Use private reporting channels only.
-
-Primary reporting channel:
-
-```text
-security@datalogicengine.com
-```
-
-You may also use GitHub private security advisory reporting if enabled for the repository.
+1. **GitHub private vulnerability reporting (preferred).** It is enabled for
+   this repository: open
+   [Report a vulnerability](https://github.com/kherrera6219/DataLogicEngine/security/advisories/new)
+   on the Security tab.
+2. **Email:** `security@datalogicengine.com`.
 
 Include as much of the following as possible:
 
@@ -107,7 +104,9 @@ DataLogicEngine uses a layered security model:
 6. TruthGate policy controls;
 7. MCP connector scope and contract validation;
 8. trace/export integrity controls;
-9. privacy export/delete controls;
+9. privacy export controls (the data-rights delete, consent, and access-request
+   endpoints answer `501` until a real request workflow exists, rather than
+   reporting work they did not do);
 10. release and supply-chain governance checks.
 
 Detailed controls are documented in:
@@ -132,12 +131,14 @@ Current documentation may include mappings, roadmaps, and evidence-guided contro
 
 ## Known release caveats
 
-The 4.4.5 source checkpoint had an unsuppressed transitive NLTK finding and a
-failed dependency scan. The owner-approved 4.4.6 repair removed the LlamaIndex/
-NLTK dependency path, and its Python and NPM audits passed without exceptions.
-See `docs/audits/CI_CHAT_REPAIR_2026-10-26.md` for the historical failure and
-replacement evidence. Future exact-artifact scans and signed-installed
-qualification remain required; production/public release remains **NO-GO**.
+Version 4.5.0 is an unsigned engineering candidate. The
+[Security Scan workflow](.github/workflows/security.yml) runs dependency audits
+(`pip-audit` on the locked requirements and `npm audit`), a Bandit delta gate,
+TruffleHog secret scanning, CodeQL, and SBOM generation with Cosign-signed
+SBOMs on every push and pull request to `main` and daily. Exact-artifact scans and signed-installed qualification are still
+required, and production/public release remains **NO-GO**. The historical
+4.4.5 NLTK finding and its 4.4.6 repair are recorded in
+`docs/audits/CI_CHAT_REPAIR_2026-10-26.md`.
 
 Other release caveats include:
 

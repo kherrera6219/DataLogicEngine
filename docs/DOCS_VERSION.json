@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.17.1",
-  "updated_at": "2026-12-17",
-  "document_version": "v2.19.0",
+  "version": "2026.12.19.1",
+  "updated_at": "2026-12-19",
+  "document_version": "v2.20.0",
   "owner": "Platform Engineering",
   "policy": "docs/SOFTWARE_LIFECYCLE_PLAN.md",
   "coverage_matrix": "docs/REQUIREMENTS_TRACEABILITY.md",

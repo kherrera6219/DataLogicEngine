@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-EXT-001 |
 | Title | Professional review index |
-| Document version | v1.1.3 |
+| Document version | v1.2.0 |
 | Product version | 4.5.0 |
 | Status | release_blocked |
 | Audience | Independent reviewers, procurement/evaluation teams, product owner, engineering, and release authority |
@@ -14,7 +14,7 @@
 | Approver | Kevin Herrera, Product Owner |
 | Source of authority | Canonical documentation BOM, requirements/V&V/release records, immutable evidence, and reviewer dispositions |
 | Confidentiality | Public |
-| Last reviewed | 2026-10-26 |
+| Last reviewed | 2026-12-19 |
 | Next-review trigger | Canonical document/evidence, reviewer scope/assignment, finding/disposition, candidate artifact, or release decision change |
 | Requirements and evidence | Canonical 30-document set, generated BOM/crosswalk, phase evidence, independent review record, and final artifact bundle |
 
@@ -36,7 +36,7 @@ must bind the exact signed artifact.
 
 The final review subject must bind:
 
-- DataLogicEngine Desktop 4.4.6 / Windows file version 4.4.6.0;
+- DataLogicEngine Desktop 4.5.0 / Windows file version 4.5.0.0;
 - one source commit/tag and clean build inputs;
 - canonical signed/timestamped installer filename, size, SHA-256, publisher, and
   timestamp chain;

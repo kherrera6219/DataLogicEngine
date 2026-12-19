@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-EXT-003 |
 | Title | Independent review record |
-| Document version | v1.1.3 |
+| Document version | v1.2.0 |
 | Product version | 4.5.0 |
 | Status | not_evaluated |
 | Audience | Independent reviewers, product/release authority, engineering, procurement/evaluation teams, and auditors |
@@ -14,7 +14,7 @@
 | Approver | Kevin Herrera, Product Owner |
 | Source of authority | Reviewer scope/independence records, exact artifact/evidence, findings, retests, and signed dispositions |
 | Confidentiality | Public |
-| Last reviewed | 2026-10-26 |
+| Last reviewed | 2026-12-19 |
 | Next-review trigger | Reviewer assignment/conflict, scope, artifact/evidence, finding/remediation, retest, disposition, or release decision change |
 | Requirements and evidence | Professional review index, canonical documents, immutable evidence bundle, reviewer workpapers, and final release record |
 
@@ -23,12 +23,12 @@
 No independent reviewer is assigned and no independent architecture, security,
 privacy, API, accessibility, usability, operations/recovery, AI assurance,
 licensing/supply-chain, or documentation review has been completed for the exact
-signed DataLogicEngine 4.4.6 release candidate. This record is `not_evaluated`.
+signed DataLogicEngine 4.5.0 release candidate. This record is `not_evaluated`.
 It does not claim endorsement, certification, audit opinion, or approval.
 
-The unsigned August 10 installed engineering candidate and the 4.4.6
-installer are pre-review evidence only. The 4.4.6 installer was built from
-`0f0d51d1` and has not passed installed-mode acceptance. No independent gate is closed
+The unsigned August 10 installed engineering candidate and the 4.4.6 and
+4.5.0 engineering installers are pre-review evidence only. Neither installer
+has recorded installed-mode acceptance. No independent gate is closed
 until a reviewer binds work, findings, retests, and disposition to the exact
 signed candidate.
 
@@ -38,7 +38,7 @@ Populate only after the review coordinator verifies:
 
 | Field | Required value | Current value |
 |---|---|---|
-| Product/version | DataLogicEngine Desktop 4.4.6 / Windows 4.4.6.0 | Engineering target only |
+| Product/version | DataLogicEngine Desktop 4.5.0 / Windows 4.5.0.0 | Engineering target only |
 | Source commit/tag | Clean immutable release source | Not established |
 | Installer | Filename, size, SHA-256 | Unsigned qualification candidate is not final subject |
 | Signature | Publisher, chain, timestamp, revocation result | Not established |
