@@ -33,6 +33,9 @@
   and the loopback backend. `docker-compose.yml` publishes its data services
   on 127.0.0.1 only. Provider environment variables no longer leak into the
   egress and network-state tests.
+  The `/api/v1/gdpr/delete`, `/consent` and `/access-request` endpoints,
+  which reported success but stored nothing, now answer 501, and
+  `/api/v1/gdpr/export` fails instead of omitting a section it cannot read.
 - Navigation cleanup. Knowledge Base and Knowledge Graph are one Knowledge
   page with Sources and Graph tabs, and the duplicate Settings > Knowledge tab
   is gone (its memory controls moved to the Sources tab). Truth Engine verdicts
