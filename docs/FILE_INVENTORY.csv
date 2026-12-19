@@ -1020,7 +1020,8 @@ docs\archive\retired-2026-12-13\tests\TEST_IMPROVEMENTS_SUMMARY.md,11886,.md,202
 docs\archive\session-history\ALGORITHMS_PAGE_REMEDIATION_PLAN_2026-08-10.md,11607,.md,2026-10-26 15:26:21 UTC
 docs\archive\session-history\HANDOFF_2026-07-13_through_2026-12-10.md,182205,.md,2026-12-13 07:34:43 UTC
 docs\archive\session-history\HANDOFF_through_2026-07-12.md,113580,.md,2026-10-26 15:26:21 UTC
-docs\archive\session-history\README.md,708,.md,2026-10-26 15:26:21 UTC
+docs\archive\session-history\README_v1.14.0_2026-12-13.md,34662,.md,2026-12-19 03:00:00 UTC
+docs\archive\session-history\README.md,1228,.md,2026-12-19 03:00:00 UTC
 docs\archive\session-history\TODO_history_2026-07-13_through_2026-12-13.md,33071,.md,2026-12-13 07:34:43 UTC
 docs\archive\session-history\TODO_through_2026-07-12.md,166844,.md,2026-10-26 15:26:21 UTC
 docs\archive\whitepapers\4D_Database_Solution Metadata acquation knowleagde graph.pdf,293190,.pdf,2026-10-26 15:26:21 UTC
@@ -1542,11 +1543,10 @@ models.py,168923,.py,2026-10-26 15:26:21 UTC
 patches\accessibility-fixes.patch,2850,.patch,2026-10-26 15:26:21 UTC
 patches\fix-typography.patch,238,.patch,2026-10-26 15:26:21 UTC
 patches\improve-csp.patch,378,.patch,2026-10-26 15:26:21 UTC
-playwright-report\index.html,529181,.html,2026-10-26 15:26:21 UTC
 policies\truthgate.rego,752,.rego,2026-10-26 15:26:21 UTC
 PRODUCTION_COMPLETION_PLAN_2026.md,388264,.md,2026-10-27 21:45:17 UTC
 pyproject.toml,1342,.toml,2026-10-26 15:52:51 UTC
-README.md,34479,.md,2026-10-27 21:39:37 UTC
+README.md,13048,.md,2026-12-19 03:00:00 UTC
 reports\app-readiness-screenshot-capture.json,1463,.json,2026-10-26 15:26:21 UTC
 reports\app-readiness\a11y-ci-report.json,5614,.json,2026-10-26 15:26:21 UTC
 reports\app-readiness\keyboard-navigation-report.json,621,.json,2026-10-26 15:26:21 UTC

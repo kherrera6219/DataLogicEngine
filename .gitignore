@@ -144,3 +144,6 @@ API KEY/key.txt
 /.gitout.txt
 /commit_msg.txt
 /refcheck.txt
+
+# Playwright HTML reports
+playwright-report/

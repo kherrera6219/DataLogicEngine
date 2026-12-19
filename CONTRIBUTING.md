@@ -612,8 +612,7 @@ test/mcp-oauth-scope-enforcement
 
 | Channel | Purpose |
 |---------|---------|
-| [GitHub Issues](https://github.com/kherrera6219/DataLogicEngine/issues) | Bug reports |
-| [GitHub Discussions](https://github.com/kherrera6219/DataLogicEngine/discussions) | Questions, ideas, design discussions |
+| [GitHub Issues](https://github.com/kherrera6219/DataLogicEngine/issues) | Bug reports, questions, and feature ideas |
 | [Security Reports](mailto:security@datalogicengine.com) | Responsible vulnerability disclosure |
 
 ---
