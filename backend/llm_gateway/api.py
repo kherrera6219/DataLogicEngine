@@ -1006,6 +1006,53 @@ def _release_client_concurrency(lease) -> None:
 
 # ============== API Key Authentication ==============
 
+CLIENT_GATEWAY_PATH_PREFIXES = ("/v1/", "/api/v1/gateway/")
+
+
+def _presented_client_key() -> Optional[str]:
+    """Return the client key from X-API-Key or a bearer header, if any."""
+    auth_header = request.headers.get("Authorization", "")
+    api_key = request.headers.get("X-API-Key")
+    if not api_key and auth_header.lower().startswith("bearer "):
+        api_key = auth_header.split(" ", 1)[1].strip()
+    return api_key or None
+
+
+@limiter.request_filter
+def _client_key_requests_use_per_key_limits() -> bool:
+    """Keep client-key gateway calls out of the global per-IP limit.
+
+    Every client app reaches the loopback listener from 127.0.0.1, so the
+    global "200 per hour" per-IP default would make all apps and the desktop
+    window share one small bucket and override each key's own limits. Client
+    keys are already admitted by per-key minute, daily and concurrency limits
+    in ``api_key_required``. Unknown, revoked or expired keys stay under the
+    global limit.
+    """
+    if not request.path.startswith(CLIENT_GATEWAY_PATH_PREFIXES):
+        return False
+    return _verified_client_key() is not None
+
+
+def _verified_client_key():
+    """Verify the presented ``ukg_`` key once per request.
+
+    The cache is keyed by the presented key and lives on ``request`` (not
+    ``g``), because ``g`` can outlive one request when an outer app context
+    is already pushed.
+    """
+    api_key = _presented_client_key()
+    cached = getattr(request, "_dle_client_key_check", None)
+    if cached is not None and cached[0] == api_key:
+        return cached[1]
+    record = (
+        ExternalAPIKey.verify_key(api_key)
+        if api_key and api_key.startswith("ukg_")
+        else None
+    )
+    setattr(request, "_dle_client_key_check", (api_key, record))
+    return record
+
 
 def api_key_required(f):
     """Decorator for endpoints that accept API key or session auth."""
@@ -1013,15 +1060,11 @@ def api_key_required(f):
 
     @wraps(f)
     async def decorated(*args, **kwargs):
-        # Check for API key in header
-        auth_header = request.headers.get("Authorization", "")
-        api_key = request.headers.get("X-API-Key")
-        if not api_key and auth_header.lower().startswith("bearer "):
-            api_key = auth_header.split(" ", 1)[1].strip()
+        api_key = _presented_client_key()
 
         if api_key and api_key.startswith("ukg_"):
-            # Validate API key
-            key_record = ExternalAPIKey.verify_key(api_key)
+            # Validate API key (the rate-limit filter may have done it already)
+            key_record = _verified_client_key()
             if not key_record:
                 return jsonify({"error": "Invalid API key"}), 401
 
