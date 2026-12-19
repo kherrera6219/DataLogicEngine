@@ -3,10 +3,8 @@ Comprehensive GDPR Compliance Testing Suite
 
 Tests for GDPR compliance endpoints covering:
 - Data export (Article 20 - Data Portability)
-- Data deletion (Article 17 - Right to Erasure)
-- Consent management
-- Data access requests
-- Grace periods and cancellation
+- Data deletion, consent management and access requests, which are not
+  implemented and must answer 501 instead of claiming success
 - Data completeness verification
 """
 
@@ -137,18 +135,18 @@ class TestGDPRDataExport:
                     pytest.fail("Export data is not valid JSON")
 
     @patch("backend.routes.gdpr_routes.db")
-    def test_export_handles_missing_chat_sessions(
+    def test_export_fails_instead_of_omitting_chat_sessions(
         self, mock_db, authenticated_client, app
     ):
-        """Test export handles missing chat sessions gracefully"""
-        # Mock database query to raise exception
+        """A section that cannot be read fails the export; no partial file."""
         mock_db.session.query.side_effect = Exception("Database error")
 
         response = authenticated_client.post("/api/v1/gdpr/export")
 
-        # Should still return 200 with partial data
-        # The route logs warnings but continues
-        assert response.status_code == 200
+        assert response.status_code == 500
+        assert response.is_json
+        assert response.get_json()["code"] == "DATA_EXPORT_FAILED"
+        assert "attachment" not in response.headers.get("Content-Disposition", "")
 
     def test_export_does_not_expose_other_users_data(self, client, app):
         """Test export only includes requesting user's data"""
@@ -212,18 +210,23 @@ class TestGDPRDataExport:
         assert response2.status_code == 200
 
 
+NOT_IMPLEMENTED_CODE = "DATA_RIGHTS_REQUEST_NOT_IMPLEMENTED"
+
+
+def _assert_not_implemented(response):
+    """Unbuilt data-rights requests must say so, never claim success."""
+    assert response.status_code == 501
+    payload = response.get_json()
+    assert payload["success"] is False
+    assert payload["code"] == NOT_IMPLEMENTED_CODE
+    assert "request_id" not in json.dumps(payload)
+
+
 class TestGDPRDataDeletion:
-    """Test GDPR data deletion functionality (Article 17)"""
+    """Deletion requests are not implemented and must not pretend otherwise."""
 
-    def test_request_data_deletion_authenticated(self, authenticated_client, app):
-        """Test authenticated user can request deletion"""
-        response = authenticated_client.post("/api/v1/gdpr/delete")
-
-        assert response.status_code == 200
-        data = response.get_json()
-        assert data["success"] is True
-        assert "message" in data
-        assert "data" in data
+    def test_deletion_request_answers_not_implemented(self, authenticated_client, app):
+        _assert_not_implemented(authenticated_client.post("/api/v1/gdpr/delete"))
 
     def test_deletion_requires_authentication(self, client):
         """Test deletion request requires authentication"""
@@ -233,85 +236,33 @@ class TestGDPRDataDeletion:
         assert response.is_json
         assert response.get_json()["code"] == "UNAUTHORIZED"
 
-    def test_deletion_request_includes_grace_period(self, authenticated_client, app):
-        """Test deletion request includes grace period"""
-        response = authenticated_client.post("/api/v1/gdpr/delete")
+    def test_deletion_request_promises_no_grace_period_or_schedule(
+        self, authenticated_client, app
+    ):
+        payload = authenticated_client.post("/api/v1/gdpr/delete").get_json()
 
-        assert response.status_code == 200
-        data = response.get_json()
-        assert "data" in data
-        assert "grace_period_days" in data["data"]
-        assert data["data"]["grace_period_days"] >= 1
-
-    def test_deletion_request_returns_request_id(self, authenticated_client, app):
-        """Test deletion request returns unique request ID"""
-        response = authenticated_client.post("/api/v1/gdpr/delete")
-
-        assert response.status_code == 200
-        data = response.get_json()
-        assert "data" in data
-        assert "request_id" in data["data"]
-        assert len(data["data"]["request_id"]) > 0
-
-    def test_deletion_request_includes_scheduled_date(self, authenticated_client, app):
-        """Test deletion request includes scheduled deletion date"""
-        response = authenticated_client.post("/api/v1/gdpr/delete")
-
-        assert response.status_code == 200
-        data = response.get_json()
-        assert "data" in data
-        assert "scheduled_deletion" in data["data"]
-
-    def test_deletion_request_includes_instructions(self, authenticated_client, app):
-        """Test deletion request includes cancellation instructions"""
-        response = authenticated_client.post("/api/v1/gdpr/delete")
-
-        assert response.status_code == 200
-        data = response.get_json()
-        assert "data" in data
-        assert "instructions" in data["data"]
-        assert "grace period" in data["data"]["instructions"].lower()
-
-    def test_deletion_request_logged(self, authenticated_client, app):
-        """Test deletion request is logged"""
-        with patch("backend.routes.gdpr_routes.logger") as mock_logger:
-            response = authenticated_client.post("/api/v1/gdpr/delete")
-
-            assert response.status_code == 200
-            mock_logger.info.assert_called()
-
-    def test_multiple_deletion_requests(self, authenticated_client, app):
-        """Test user can make multiple deletion requests"""
-        # First request
-        response1 = authenticated_client.post("/api/v1/gdpr/delete")
-        assert response1.status_code == 200
-
-        # Second request
-        response2 = authenticated_client.post("/api/v1/gdpr/delete")
-        assert response2.status_code == 200
-
-    @patch("backend.routes.gdpr_routes.db")
-    def test_deletion_request_handles_errors(self, mock_db, authenticated_client, app):
-        """Test deletion request handles database errors gracefully"""
-        mock_db.session.add.side_effect = Exception("Database error")
-
-        response = authenticated_client.post("/api/v1/gdpr/delete")
-
-        # Should return error response
-        assert response.status_code in [200, 500]
+        assert "data" not in payload
+        for promise in ("grace_period", "scheduled_deletion", "instructions"):
+            assert promise not in json.dumps(payload)
 
 
 class TestGDPRConsentManagement:
-    """Test GDPR consent management"""
+    """Consent preferences are not stored, so none are reported or saved."""
 
-    def test_get_consent_status_authenticated(self, authenticated_client, app):
-        """Test authenticated user can get consent status"""
-        response = authenticated_client.get("/api/v1/gdpr/consent")
+    def test_get_consent_answers_not_implemented(self, authenticated_client, app):
+        _assert_not_implemented(authenticated_client.get("/api/v1/gdpr/consent"))
 
-        assert response.status_code == 200
-        data = response.get_json()
-        assert data["success"] is True
-        assert "data" in data
+    def test_get_consent_reports_no_invented_values(self, authenticated_client, app):
+        payload = authenticated_client.get("/api/v1/gdpr/consent").get_json()
+
+        for category in (
+            "analytics",
+            "marketing_emails",
+            "third_party_sharing",
+            "ai_training",
+            "personalization",
+        ):
+            assert category not in payload
 
     def test_get_consent_requires_authentication(self, client):
         """Test getting consent status requires authentication"""
@@ -321,43 +272,13 @@ class TestGDPRConsentManagement:
         assert response.is_json
         assert response.get_json()["code"] == "UNAUTHORIZED"
 
-    def test_consent_status_includes_all_categories(self, authenticated_client, app):
-        """Test consent status includes all processing categories"""
-        response = authenticated_client.get("/api/v1/gdpr/consent")
-
-        assert response.status_code == 200
-        data = response.get_json()
-        consent_data = data["data"]
-
-        required_categories = [
-            "analytics",
-            "marketing_emails",
-            "third_party_sharing",
-            "ai_training",
-            "personalization",
-        ]
-        for category in required_categories:
-            assert category in consent_data
-
-    def test_consent_status_includes_last_updated(self, authenticated_client, app):
-        """Test consent status includes last updated timestamp"""
-        response = authenticated_client.get("/api/v1/gdpr/consent")
-
-        assert response.status_code == 200
-        data = response.get_json()
-        assert "last_updated" in data["data"]
-
-    def test_update_consent_authenticated(self, authenticated_client, app):
-        """Test authenticated user can update consent"""
-        consent_updates = {"analytics": False, "marketing_emails": True}
-
-        response = authenticated_client.post(
-            "/api/v1/gdpr/consent", json=consent_updates
+    def test_update_consent_answers_not_implemented(self, authenticated_client, app):
+        _assert_not_implemented(
+            authenticated_client.post(
+                "/api/v1/gdpr/consent",
+                json={"analytics": False, "marketing_emails": True},
+            )
         )
-
-        assert response.status_code == 200
-        data = response.get_json()
-        assert data["success"] is True
 
     def test_update_consent_requires_authentication(self, client):
         """Test updating consent requires authentication"""
@@ -367,79 +288,16 @@ class TestGDPRConsentManagement:
         assert response.is_json
         assert response.get_json()["code"] == "UNAUTHORIZED"
 
-    def test_update_consent_filters_allowed_fields(self, authenticated_client, app):
-        """Test consent update only accepts allowed fields"""
-        consent_updates = {
-            "analytics": False,
-            "invalid_field": True,  # Should be filtered out
-            "marketing_emails": True,
-        }
-
-        response = authenticated_client.post(
-            "/api/v1/gdpr/consent", json=consent_updates
-        )
-
-        assert response.status_code == 200
-        data = response.get_json()
-        returned_data = data["data"]
-
-        # Should only include allowed fields
-        assert "analytics" in returned_data
-        assert "marketing_emails" in returned_data
-        assert "invalid_field" not in returned_data
-
-    def test_update_consent_with_empty_data(self, authenticated_client, app):
-        """Test consent update with no fields"""
-        response = authenticated_client.post("/api/v1/gdpr/consent", json={})
-
-        assert response.status_code == 200
-
-    def test_update_consent_logs_changes(self, authenticated_client, app):
-        """Test consent updates are logged"""
-        with patch("backend.routes.gdpr_routes.logger") as mock_logger:
-            response = authenticated_client.post(
-                "/api/v1/gdpr/consent", json={"analytics": False}
-            )
-
-            assert response.status_code == 200
-            mock_logger.info.assert_called()
-
-    def test_consent_boolean_values(self, authenticated_client, app):
-        """Test consent accepts boolean values"""
-        consent_updates = {"analytics": True, "marketing_emails": False}
-
-        response = authenticated_client.post(
-            "/api/v1/gdpr/consent", json=consent_updates
-        )
-
-        assert response.status_code == 200
-        data = response.get_json()
-        assert data["data"]["analytics"] is True
-        assert data["data"]["marketing_emails"] is False
-
-    def test_consent_granular_control(self, authenticated_client, app):
-        """Test user can selectively enable/disable consent categories"""
-        # Enable only analytics
-        response = authenticated_client.post(
-            "/api/v1/gdpr/consent",
-            json={"analytics": True, "marketing_emails": False, "ai_training": False},
-        )
-
-        assert response.status_code == 200
-
 
 class TestGDPRAccessRequests:
-    """Test GDPR data access requests (Article 15)"""
+    """Access requests are not implemented; /export is the working path."""
 
-    def test_submit_access_request_authenticated(self, authenticated_client, app):
-        """Test authenticated user can submit access request"""
-        response = authenticated_client.post(
-            "/api/v1/gdpr/access-request", json={"type": "full_export"}
+    def test_access_request_answers_not_implemented(self, authenticated_client, app):
+        _assert_not_implemented(
+            authenticated_client.post(
+                "/api/v1/gdpr/access-request", json={"type": "full_export"}
+            )
         )
-
-        assert response.status_code == 200
-        data = response.get_json()
-        assert data["success"] is True
 
     def test_access_request_requires_authentication(self, client):
         """Test access request requires authentication"""
@@ -449,97 +307,15 @@ class TestGDPRAccessRequests:
         assert response.is_json
         assert response.get_json()["code"] == "UNAUTHORIZED"
 
-    def test_access_request_returns_request_id(self, authenticated_client, app):
-        """Test access request returns unique request ID"""
-        response = authenticated_client.post(
-            "/api/v1/gdpr/access-request", json={"type": "full_export"}
-        )
+    def test_access_request_promises_no_response_time_or_contact(
+        self, authenticated_client, app
+    ):
+        payload = authenticated_client.post(
+            "/api/v1/gdpr/access-request", json={}
+        ).get_json()
 
-        assert response.status_code == 200
-        data = response.get_json()
-        assert "data" in data
-        assert "request_id" in data["data"]
-        assert "gdpr-access-" in data["data"]["request_id"]
-
-    def test_access_request_includes_response_time(self, authenticated_client, app):
-        """Test access request includes estimated response time"""
-        response = authenticated_client.post(
-            "/api/v1/gdpr/access-request", json={"type": "full_export"}
-        )
-
-        assert response.status_code == 200
-        data = response.get_json()
-        assert "data" in data
-        assert "estimated_response_time" in data["data"]
-        assert "30 days" in data["data"]["estimated_response_time"]
-
-    def test_access_request_includes_contact_info(self, authenticated_client, app):
-        """Test access request includes contact information"""
-        response = authenticated_client.post(
-            "/api/v1/gdpr/access-request", json={"type": "full_export"}
-        )
-
-        assert response.status_code == 200
-        data = response.get_json()
-        assert "data" in data
-        assert "contact_email" in data["data"]
-
-    def test_access_request_with_specific_data(self, authenticated_client, app):
-        """Test access request for specific data categories"""
-        response = authenticated_client.post(
-            "/api/v1/gdpr/access-request",
-            json={
-                "type": "specific",
-                "specific_data": ["chat_history", "knowledge_nodes"],
-            },
-        )
-
-        assert response.status_code == 200
-        data = response.get_json()
-        assert data["success"] is True
-
-    def test_access_request_without_body(self, authenticated_client, app):
-        """Test access request without request body"""
-        response = authenticated_client.post("/api/v1/gdpr/access-request", json={})
-
-        assert response.status_code == 200
-        data = response.get_json()
-        assert data["success"] is True
-
-    def test_access_request_logged(self, authenticated_client, app):
-        """Test access requests are logged"""
-        with patch("backend.routes.gdpr_routes.logger") as mock_logger:
-            response = authenticated_client.post(
-                "/api/v1/gdpr/access-request", json={"type": "full_export"}
-            )
-
-            assert response.status_code == 200
-            mock_logger.info.assert_called()
-
-    def test_access_request_unique_ids(self, authenticated_client, app):
-        """Test multiple access requests get unique IDs"""
-        import time
-
-        response1 = authenticated_client.post(
-            "/api/v1/gdpr/access-request", json={"type": "full_export"}
-        )
-
-        # Small sleep to ensure timestamp differs (if ID includes seconds)
-        # or use patch if it only uses minutes
-        time.sleep(1.1)
-
-        response2 = authenticated_client.post(
-            "/api/v1/gdpr/access-request", json={"type": "specific"}
-        )
-
-        assert response1.status_code == 200
-        assert response2.status_code == 200
-
-        data1 = response1.get_json()
-        data2 = response2.get_json()
-
-        # IDs should be different (include timestamp)
-        assert data1["data"]["request_id"] != data2["data"]["request_id"]
+        for promise in ("estimated_response_time", "contact_email", "30 days"):
+            assert promise not in json.dumps(payload)
 
 
 class TestGDPRComplianceRequirements:
@@ -557,25 +333,22 @@ class TestGDPRComplianceRequirements:
         # Export should complete in under 10 seconds
         assert elapsed < 10
 
-    def test_consent_withdrawal_respected(self, authenticated_client, app):
-        """Test consent can be withdrawn"""
-        # Withdraw all consent
-        response = authenticated_client.post(
-            "/api/v1/gdpr/consent",
-            json={
-                "analytics": False,
-                "marketing_emails": False,
-                "third_party_sharing": False,
-                "ai_training": False,
-                "personalization": False,
-            },
+    def test_consent_withdrawal_is_not_falsely_confirmed(
+        self, authenticated_client, app
+    ):
+        """Nothing stores consent, so a withdrawal must not be confirmed."""
+        _assert_not_implemented(
+            authenticated_client.post(
+                "/api/v1/gdpr/consent",
+                json={
+                    "analytics": False,
+                    "marketing_emails": False,
+                    "third_party_sharing": False,
+                    "ai_training": False,
+                    "personalization": False,
+                },
+            )
         )
-
-        assert response.status_code == 200
-        data = response.get_json()
-        # All should be set to False
-        for key in data["data"]:
-            assert data["data"][key] is False
 
     def test_user_only_accesses_own_data(self, client, app):
         """Test users can only access their own data"""
@@ -622,17 +395,6 @@ class TestGDPRComplianceRequirements:
                     db.session.delete(user)
             db.session.commit()
 
-    def test_deletion_grace_period_length(self, authenticated_client, app):
-        """Test deletion grace period meets GDPR recommendations"""
-        response = authenticated_client.post("/api/v1/gdpr/delete")
-
-        assert response.status_code == 200
-        data = response.get_json()
-        grace_period = data["data"]["grace_period_days"]
-
-        # GDPR recommends at least 30 days for data erasure requests
-        assert grace_period >= 1
-
 
 class TestGDPRErrorHandling:
     """Test error handling in GDPR endpoints"""
@@ -644,26 +406,16 @@ class TestGDPRErrorHandling:
 
         response = authenticated_client.post("/api/v1/gdpr/export")
 
-        # Should return error response
-        assert response.status_code in [200, 500]
+        assert response.status_code == 500
+        assert response.get_json()["code"] == "DATA_EXPORT_FAILED"
 
     def test_consent_update_with_invalid_json(self, authenticated_client, app):
-        """Test consent update handles invalid JSON"""
+        """Invalid JSON gets the same honest answer: consent is not stored."""
         response = authenticated_client.post(
             "/api/v1/gdpr/consent", data="invalid json", content_type="application/json"
         )
 
-        assert response.status_code in [200, 400, 500]
-
-    def test_access_request_handles_exceptions(self, authenticated_client, app):
-        """Test access request handles internal exceptions"""
-        with patch("backend.routes.gdpr_routes.datetime") as mock_datetime:
-            mock_datetime.now.side_effect = Exception("Time error")
-
-            response = authenticated_client.post("/api/v1/gdpr/access-request")
-
-        # Should return error response
-        assert response.status_code in [200, 500]
+        _assert_not_implemented(response)
 
 
 class TestGDPRIntegration:
@@ -683,17 +435,12 @@ class TestGDPRIntegration:
             export_response = client.post("/api/v1/gdpr/export")
             assert export_response.status_code == 200
 
-        # Step 2: Check consent
-        consent_response = client.get("/api/v1/gdpr/consent")
-        assert consent_response.status_code == 200
-
-        # Step 3: Update consent
-        update_response = client.post("/api/v1/gdpr/consent", json={"analytics": False})
-        assert update_response.status_code == 200
-
-        # Step 4: Request deletion
-        delete_response = client.post("/api/v1/gdpr/delete")
-        assert delete_response.status_code == 200
+        # Steps 2-4: consent and deletion are not implemented and say so.
+        _assert_not_implemented(client.get("/api/v1/gdpr/consent"))
+        _assert_not_implemented(
+            client.post("/api/v1/gdpr/consent", json={"analytics": False})
+        )
+        _assert_not_implemented(client.post("/api/v1/gdpr/delete"))
 
         # User cleanup is handled by the per-test schema teardown in conftest.
 
