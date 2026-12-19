@@ -12,6 +12,8 @@ import json
 import os
 import shutil
 import sqlite3
+import tempfile
+import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import unquote, urlparse
@@ -234,6 +236,13 @@ def _create_backup(
         return create_managed_backup(
             current_flask_app(), runtime, target, recovery_secret
         )
+    # The legacy data plane writes the same kind of passphrase-encrypted
+    # archive as the managed one. A backup holds the whole local knowledge
+    # store, so it is never left on disk as a readable zip.
+    if not recovery_secret:
+        raise RuntimeError("portable_recovery_secret_required")
+    from backend.storage.coordinated_backup import _encrypt_file
+
     root = _runtime_root()
     backup_root = (
         Path(target_dir).expanduser().resolve() if target_dir else root / "backups"
@@ -241,54 +250,69 @@ def _create_backup(
     backup_root.mkdir(parents=True, exist_ok=True)
 
     timestamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-    staging_dir = backup_root / f"datalogic_backup_{timestamp}"
-    staging_dir.mkdir(parents=True, exist_ok=False)
+    final_path = (
+        backup_root / f"datalogic_backup_{timestamp}_{uuid.uuid4().hex[:8]}.dlebackup"
+    )
+    if final_path.exists():
+        raise FileExistsError(f"Backup archive already exists: {final_path.name}")
 
-    components: dict[str, dict[str, Any]] = {}
-    manifest: dict[str, Any] = {
-        "created_at": datetime.now(UTC).isoformat(),
-        "runtime_root": str(root),
-        "components": components,
-    }
+    working_root = Path(tempfile.mkdtemp(prefix=".dle-backup-", dir=backup_root))
+    try:
+        staging_dir = working_root / "recovery-set"
+        staging_dir.mkdir()
 
-    db_path = _sqlite_path_from_database_url()
-    if db_path and db_path.exists():
-        sqlite_target = staging_dir / "ukg_database.db"
-        with (
-            sqlite3.connect(db_path) as source_db,
-            sqlite3.connect(sqlite_target) as target_db,
-        ):
-            source_db.backup(target_db)
-        components["sqlite"] = {"path": str(db_path), "included": True}
-    else:
-        components["sqlite"] = {
-            "path": str(db_path) if db_path else None,
-            "included": False,
+        components: dict[str, dict[str, Any]] = {}
+        manifest: dict[str, Any] = {
+            "created_at": datetime.now(UTC).isoformat(),
+            "runtime_root": str(root),
+            "components": components,
+            "encrypted": True,
         }
 
-    for name, relative_path in {
-        "chroma": "databases/chroma",
-        "objects": "databases/objects",
-        "memory": "databases/memory",
-    }.items():
-        source_path = (root / relative_path).resolve()
-        if source_path.exists():
-            shutil.copytree(source_path, staging_dir / name, dirs_exist_ok=True)
-            components[name] = {"path": str(source_path), "included": True}
+        db_path = _sqlite_path_from_database_url()
+        if db_path and db_path.exists():
+            sqlite_target = staging_dir / "ukg_database.db"
+            with (
+                sqlite3.connect(db_path) as source_db,
+                sqlite3.connect(sqlite_target) as target_db,
+            ):
+                source_db.backup(target_db)
+            components["sqlite"] = {"path": str(db_path), "included": True}
         else:
-            components[name] = {"path": str(source_path), "included": False}
+            components["sqlite"] = {
+                "path": str(db_path) if db_path else None,
+                "included": False,
+            }
 
-    manifest["metrics"] = _build_desktop_metrics()
-    manifest_path = staging_dir / "manifest.json"
-    manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+        for name, relative_path in {
+            "chroma": "databases/chroma",
+            "objects": "databases/objects",
+            "memory": "databases/memory",
+        }.items():
+            source_path = (root / relative_path).resolve()
+            if source_path.exists():
+                shutil.copytree(source_path, staging_dir / name, dirs_exist_ok=True)
+                components[name] = {"path": str(source_path), "included": True}
+            else:
+                components[name] = {"path": str(source_path), "included": False}
 
-    archive_base = str(staging_dir)
-    archive_path = shutil.make_archive(archive_base, "zip", staging_dir)
-    shutil.rmtree(staging_dir)
+        manifest["metrics"] = _build_desktop_metrics()
+        manifest_path = staging_dir / "manifest.json"
+        manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+
+        plaintext_zip = Path(
+            shutil.make_archive(str(working_root / "recovery-set"), "zip", staging_dir)
+        )
+        manifest["encryption"] = _encrypt_file(
+            plaintext_zip, final_path, recovery_secret
+        )
+    finally:
+        shutil.rmtree(working_root, ignore_errors=True)
+
     return {
-        "artifact_path": archive_path,
+        "artifact_path": str(final_path),
         "manifest": manifest,
-        "size_bytes": Path(archive_path).stat().st_size,
+        "size_bytes": final_path.stat().st_size,
     }
 
 
@@ -683,15 +707,16 @@ def _test_object(data: dict) -> dict:
     provider = data.get("provider", "local")
 
     if provider == "local":
-        local_path = data.get("local_path", "./databases/objects")
+        local_path = data.get("local_path", "databases/objects")
         try:
-            import os
+            from backend.utils.safe_path import get_safe_path
 
-            os.makedirs(local_path, exist_ok=True)
+            safe_local_path = get_safe_path(os.getcwd(), local_path)
+            os.makedirs(safe_local_path, exist_ok=True)
             return {
                 "service": "object",
                 "connected": True,
-                "message": f"Local object storage path accessible: {local_path}",
+                "message": f"Local object storage path accessible: {safe_local_path}",
             }
         except Exception:
             logger.exception("Local object storage path check failed")

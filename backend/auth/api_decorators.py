@@ -5,6 +5,7 @@ from typing import Any
 
 from flask import current_app, jsonify, request, g
 from flask_login import current_user
+from sqlalchemy.exc import IntegrityError
 from extensions import db
 from models import ExternalAPIKey, User
 from backend.security.api_csrf import is_api_csrf_enforced, validate_api_csrf_request
@@ -141,7 +142,18 @@ def _get_or_create_desktop_user() -> User:
     user.set_password(secrets.token_urlsafe(32) + "!A1a")
     user.sid = sid
     db.session.add(user)
-    db.session.commit()
+    try:
+        db.session.commit()
+    except IntegrityError:
+        # On first launch the renderer sends several signed requests at once,
+        # and each may try to provision the same Windows identity. The loser of
+        # that race uses the row the winner created. Any other integrity
+        # failure has no row for this SID and is raised unchanged.
+        db.session.rollback()
+        existing = User.query.filter_by(sid=sid).first()
+        if existing is None:
+            raise
+        return existing
     return user
 
 

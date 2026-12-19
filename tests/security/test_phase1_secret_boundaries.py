@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import zipfile
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -66,6 +67,69 @@ def test_runtime_storage_credentials_are_dpapi_protected(tmp_path, monkeypatch):
     assert loaded["s3_bucket"] == "documents"
 
 
+LEGACY_BACKUP_PASSPHRASE = "legacy-backup-passphrase"
+
+
+def _legacy_backup_app(tmp_path, monkeypatch):
+    from app import create_app
+
+    runtime_root = tmp_path / "runtime"
+    memory_dir = runtime_root / "databases" / "memory"
+    memory_dir.mkdir(parents=True)
+    (memory_dir / "plaintext-sentinel.json").write_text(
+        '{"secret_note": "legacy-plaintext-sentinel"}', encoding="utf-8"
+    )
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    return create_app(
+        "testing",
+        {
+            "DLE_RUNTIME_ROOT": str(runtime_root),
+            "DLE_INITIALIZE_STORES": False,
+            "SQLALCHEMY_DATABASE_URI": f"sqlite:///{runtime_root / 'ukg_database.db'}",
+        },
+        start_runtime=False,
+    )
+
+
+def _decrypt_legacy_backup(result, tmp_path):
+    from backend.storage.coordinated_backup import _decrypt_file
+
+    decrypted = tmp_path / "decrypted-recovery-set.zip"
+    _decrypt_file(Path(result["artifact_path"]), decrypted, LEGACY_BACKUP_PASSPHRASE)
+    return decrypted
+
+
+def test_legacy_backup_requires_recovery_passphrase(tmp_path, monkeypatch):
+    from backend.routes.storage_routes import _create_backup
+
+    application = _legacy_backup_app(tmp_path, monkeypatch)
+    target = tmp_path / "backups"
+    with application.app_context():
+        with pytest.raises(RuntimeError, match="portable_recovery_secret_required"):
+            _create_backup(str(target))
+    assert not target.exists() or not any(target.iterdir())
+
+
+def test_legacy_backup_leaves_only_an_encrypted_archive(tmp_path, monkeypatch):
+    from backend.routes.storage_routes import _create_backup
+
+    application = _legacy_backup_app(tmp_path, monkeypatch)
+    target = tmp_path / "backups"
+    with application.app_context():
+        result = _create_backup(str(target), recovery_secret=LEGACY_BACKUP_PASSPHRASE)
+
+    artifact = Path(result["artifact_path"])
+    assert [entry.name for entry in target.iterdir()] == [artifact.name]
+    assert result["manifest"]["encrypted"] is True
+    raw = artifact.read_bytes()
+    assert raw.startswith(b"DLEBACKUP1\n")
+    assert not zipfile.is_zipfile(artifact)
+    assert b"legacy-plaintext-sentinel" not in raw
+
+    with zipfile.ZipFile(_decrypt_legacy_backup(result, tmp_path)) as archive:
+        assert "memory/plaintext-sentinel.json" in archive.namelist()
+
+
 def test_backup_excludes_secret_and_settings_files(tmp_path, monkeypatch):
     from app import create_app
     from backend.routes.storage_routes import _create_backup
@@ -99,9 +163,11 @@ def test_backup_excludes_secret_and_settings_files(tmp_path, monkeypatch):
         start_runtime=False,
     )
     with application.app_context():
-        result = _create_backup(str(tmp_path / "backups"))
+        result = _create_backup(
+            str(tmp_path / "backups"), recovery_secret=LEGACY_BACKUP_PASSPHRASE
+        )
 
-    with zipfile.ZipFile(result["artifact_path"]) as archive:
+    with zipfile.ZipFile(_decrypt_legacy_backup(result, tmp_path)) as archive:
         names = set(archive.namelist())
         payloads = b"\n".join(
             archive.read(name) for name in names if not name.endswith("/")
