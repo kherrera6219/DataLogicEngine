@@ -1,7 +1,7 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ClientGatewayConfig } from './ClientGatewayConfig';
+import { buildConnectSamples, ClientGatewayConfig, openAiCompatibleBaseUrl } from './ClientGatewayConfig';
 
 const mocks = vi.hoisted(() => ({
   toast: vi.fn(),
@@ -210,8 +210,14 @@ describe('ClientGatewayConfig', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Health' }));
     expect(screen.getByText(/Gateway health: degraded mode/)).toBeInTheDocument();
     expect(screen.getByText('database')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('tab', { name: 'Examples' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Connect an app' }));
     expect(screen.getByText(/Invoke-RestMethod/)).toBeInTheDocument();
+    expect(screen.getByTestId('openai-base-url')).toHaveTextContent('http://localhost:5000/v1');
+    expect(screen.getByText(/from openai import OpenAI/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Copy base URL' }));
+    await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledWith('http://localhost:5000/v1'));
+    fireEvent.click(screen.getByRole('button', { name: 'Copy curl example' }));
+    await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledWith(expect.stringContaining('/v1/chat/completions')));
   });
 
   it('runs every confirmed client-key lifecycle action and honors cancellation', async () => {
@@ -269,5 +275,22 @@ describe('ClientGatewayConfig', () => {
       'Client key action failed: rotation denied',
       'error',
     ));
+  });
+});
+
+describe('connect-an-app helpers', () => {
+  it('derives the OpenAI-compatible base URL from the API URL', () => {
+    expect(openAiCompatibleBaseUrl('http://127.0.0.1:5000/api/v1/')).toBe('http://127.0.0.1:5000/v1');
+    expect(openAiCompatibleBaseUrl('not a url')).toBe('http://127.0.0.1:5000/v1');
+  });
+
+  it('builds samples that use the base URL, model and key placeholder', () => {
+    const samples = buildConnectSamples('http://127.0.0.1:5000/v1', 'dle-standard');
+    expect(samples.map((sample) => sample.id)).toEqual(['python', 'javascript', 'curl']);
+    for (const sample of samples) {
+      expect(sample.code).toContain('http://127.0.0.1:5000/v1');
+      expect(sample.code).toContain('dle-standard');
+      expect(sample.code).toContain('ukg_REPLACE_WITH_COPY_ONCE_KEY');
+    }
   });
 });

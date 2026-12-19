@@ -74,4 +74,6 @@ def test_cookie_only_cross_site_post_to_v1_is_still_blocked(
         json={"model": "dle-standard", **CHAT},
     )
     assert response.status_code == 403
-    assert response.get_json()["code"] == "CSRF_ORIGIN_CHECK_FAILED"
+    error = response.get_json()["error"]
+    assert error["code"] == "CSRF_ORIGIN_CHECK_FAILED"
+    assert error["type"] == "permission_error"

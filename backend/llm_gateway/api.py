@@ -22,6 +22,7 @@ from backend.utils.flask_app import current_flask_app
 from flask_login import current_user
 import hashlib
 import json
+from http import HTTPStatus
 import logging
 import os
 import uuid
@@ -1155,18 +1156,113 @@ def gateway_capabilities():
     )
 
 
+def _openai_usage(raw_usage) -> dict:
+    usage = raw_usage if isinstance(raw_usage, dict) else {}
+    prompt_tokens = int(usage.get("prompt_tokens") or usage.get("tokens_in") or 0)
+    completion_tokens = int(
+        usage.get("completion_tokens") or usage.get("tokens_out") or 0
+    )
+    return {
+        "prompt_tokens": prompt_tokens,
+        "completion_tokens": completion_tokens,
+        "total_tokens": prompt_tokens + completion_tokens,
+    }
+
+
+def _ignored_parameters_header(ignored_parameters: list[str]) -> dict[str, str]:
+    if not ignored_parameters:
+        return {}
+    return {"X-DLE-Ignored-Parameters": ",".join(ignored_parameters)}
+
+
 def _openai_error(message: str, code: str, *, request_id: str, status: int):
     return jsonify(
         {
             "error": {
                 "message": message,
-                "type": "datalogicengine_gateway_error",
+                "type": _OPENAI_ERROR_TYPES.get(
+                    status,
+                    "server_error" if status >= 500 else "invalid_request_error",
+                ),
+                "param": None,
                 "code": code,
             },
             "request_id": request_id,
             "gateway_contract_version": GATEWAY_CONTRACT_VERSION,
         }
     ), status
+
+
+_OPENAI_ERROR_TYPES = {
+    400: "invalid_request_error",
+    401: "authentication_error",
+    403: "permission_error",
+    404: "not_found_error",
+    409: "conflict_error",
+    413: "invalid_request_error",
+    422: "invalid_request_error",
+    429: "rate_limit_error",
+}
+
+
+def _openai_error_body(body, status: int) -> dict:
+    """Map any gateway or app error body to OpenAI's error envelope."""
+    body = body if isinstance(body, dict) else {}
+    raw_error = body.get("error")
+    nested = raw_error if isinstance(raw_error, dict) else {}
+    message = (
+        nested.get("message")
+        or (raw_error if isinstance(raw_error, str) else None)
+        or body.get("message")
+        or HTTPStatus(status).phrase
+    )
+    code = body.get("code") or nested.get("code")
+    details = nested.get("details")
+    field_map = details.get("validation_errors") if isinstance(details, dict) else None
+    param = None
+    if isinstance(field_map, dict) and field_map:
+        param = next(iter(field_map))
+        field_errors = field_map.get(param)
+        if isinstance(field_errors, list) and field_errors:
+            message = f"{message}: {param}: {field_errors[0]}"
+    envelope = {
+        "error": {
+            "message": str(message),
+            "type": _OPENAI_ERROR_TYPES.get(
+                status, "server_error" if status >= 500 else "invalid_request_error"
+            ),
+            "param": param,
+            "code": str(code) if code else None,
+        }
+    }
+    if details:
+        envelope["error"]["details"] = details
+    for key in ("request_id", "gateway_contract_version", "retry_after"):
+        if key in body:
+            envelope[key] = body[key]
+    return envelope
+
+
+@openai_compat_bp.after_request
+def _openai_shaped_errors(response: Response) -> Response:
+    """Every /v1 error uses OpenAI's envelope so client SDKs can read it.
+
+    Covers errors raised before the view as well (auth, CSRF, rate limits).
+    """
+    if response.status_code < 400 or response.is_streamed:
+        return response
+    body = response.get_json(silent=True)
+    error = body.get("error") if isinstance(body, dict) else None
+    if (
+        isinstance(error, dict)
+        and error.get("type")
+        and "message" in error
+        and "param" in error
+    ):
+        return response
+    response.set_data(json.dumps(_openai_error_body(body, response.status_code)))
+    response.mimetype = "application/json"
+    return response
 
 
 @openai_compat_bp.route("/models", methods=["GET"])
@@ -1211,9 +1307,21 @@ async def openai_compatible_chat_completions():
     if validation_error:
         return validation_error
     compatibility = validated.model_dump()
+    ignored_parameters = validated.ignored_parameters()
+    include_usage = bool(
+        compatibility.get("stream_options")
+        and compatibility["stream_options"].get("include_usage")
+    )
     request_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
     native = {
-        "messages": compatibility["messages"],
+        "messages": [
+            {
+                # OpenAI's ``developer`` role is its newer name for ``system``.
+                "role": "system" if message["role"] == "developer" else message["role"],
+                "content": message["content"],
+            }
+            for message in compatibility["messages"]
+        ],
         "virtual_model": compatibility["model"],
         "request_id": request_id,
         "idempotency_key": request.headers.get("Idempotency-Key"),
@@ -1311,13 +1419,24 @@ async def openai_compatible_chat_completions():
                             "dle": {
                                 "run_id": item.get("run_id"),
                                 "usage": item.get("usage") or {},
+                                "ignored_parameters": ignored_parameters,
                             },
                         }
+                        if include_usage:
+                            yield {
+                                "id": f"chatcmpl-{request_id}",
+                                "object": "chat.completion.chunk",
+                                "created": int(datetime.now(UTC).timestamp()),
+                                "model": compatibility["model"],
+                                "choices": [],
+                                "usage": _openai_usage(item.get("usage")),
+                            }
                     elif item_type == "error":
                         yield {
                             "error": {
                                 "message": _public_gateway_error(item.get("error")),
-                                "type": "datalogicengine_gateway_error",
+                                "type": "server_error",
+                                "param": None,
                                 "code": "GATEWAY_STREAM_FAILED",
                             },
                             "request_id": request_id,
@@ -1338,7 +1457,11 @@ async def openai_compatible_chat_completions():
         return Response(
             stream_with_context(generate()),
             mimetype="text/event-stream",
-            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+            headers={
+                "Cache-Control": "no-cache",
+                "X-Accel-Buffering": "no",
+                **_ignored_parameters_header(ignored_parameters),
+            },
         )
 
     idempotency_record, idempotency_response = _begin_gateway_idempotency(native)
@@ -1370,15 +1493,6 @@ async def openai_compatible_chat_completions():
             run_id=native_payload.get("run_id"),
             failed=native_status >= 500,
         )
-    usage = (
-        _raw_value
-        if isinstance(_raw_value := native_payload.get("usage"), dict)
-        else {}
-    )
-    prompt_tokens = int(usage.get("prompt_tokens") or usage.get("tokens_in") or 0)
-    completion_tokens = int(
-        usage.get("completion_tokens") or usage.get("tokens_out") or 0
-    )
     result = jsonify(
         {
             "id": f"chatcmpl-{request_id}",
@@ -1397,13 +1511,10 @@ async def openai_compatible_chat_completions():
                     ),
                 }
             ],
-            "usage": {
-                "prompt_tokens": prompt_tokens,
-                "completion_tokens": completion_tokens,
-                "total_tokens": prompt_tokens + completion_tokens,
-            },
+            "usage": _openai_usage(native_payload.get("usage")),
             "dle": {
                 "gateway_contract_version": GATEWAY_CONTRACT_VERSION,
+                "ignored_parameters": ignored_parameters,
                 "request_id": request_id,
                 "run_id": native_payload.get("run_id"),
                 "trace": native_payload.get("audit_trail"),
@@ -1417,6 +1528,7 @@ async def openai_compatible_chat_completions():
             },
         }
     )
+    result.headers.update(_ignored_parameters_header(ignored_parameters))
     return _complete_gateway_idempotency(
         idempotency_record,
         result,

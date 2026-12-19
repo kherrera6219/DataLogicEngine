@@ -886,15 +886,58 @@ components:
           type: string
           enum: [dle-standard, dle-enhanced, dle-local-review]
         messages:
-          $ref: "#/components/schemas/ChatRequest/properties/messages"
+          type: array
+          minItems: 1
+          maxItems: 64
+          items:
+            type: object
+            required: [role, content]
+            properties:
+              role:
+                type: string
+                enum: [user, system, assistant, developer]
+              content:
+                oneOf:
+                  - type: string
+                  - type: array
+                    items: {type: object}
+              name:
+                type: string
+                maxLength: 64
+            additionalProperties: false
         stream:
           type: boolean
           default: false
+        stream_options:
+          type: object
+          properties:
+            include_usage: {type: boolean, default: false}
+          additionalProperties: false
         temperature:
           type: number
           minimum: 0
           maximum: 2
           default: 0.7
+        top_p: {type: number, minimum: 0, maximum: 1, description: Accepted, not applied.}
+        presence_penalty: {type: number, minimum: -2, maximum: 2, description: Accepted, not applied.}
+        frequency_penalty: {type: number, minimum: -2, maximum: 2, description: Accepted, not applied.}
+        seed: {type: integer, description: Accepted, not applied.}
+        stop:
+          description: Accepted, not applied.
+          oneOf:
+            - type: string
+            - type: array
+              maxItems: 4
+              items: {type: string}
+        logprobs:
+          type: boolean
+          enum: [false]
+        response_format:
+          type: object
+          required: [type]
+          properties:
+            type: {type: string, enum: [text]}
+          additionalProperties: false
         max_tokens:
           type: integer
           minimum: 1
@@ -1567,10 +1610,16 @@ paths:
     post:
       summary: Execute the bounded OpenAI-compatible chat facade
       description: >
-        Supports one completion, the three governed virtual models, sync or SSE,
-        temperature, one output-token limit, and an optional user/session ID.
+        Supports one completion, the three governed virtual models, sync or SSE
+        (with optional stream_options.include_usage), temperature, one
+        output-token limit, an optional user/session ID, and the developer role
+        (treated as system). top_p, presence_penalty, frequency_penalty, seed
+        and stop are accepted but not applied; they are listed in
+        dle.ignored_parameters and the X-DLE-Ignored-Parameters header.
         Unknown OpenAI fields are rejected and this facade always enters the
-        native DataLogicEngine governed contract.
+        native DataLogicEngine governed contract. Every error uses OpenAI's
+        error envelope. Browser origins are set by DLE_GATEWAY_CORS_ORIGINS
+        (default: any localhost origin); credentials are never allowed.
       tags: [LLM Gateway]
       servers:
         - url: http://localhost:5000
