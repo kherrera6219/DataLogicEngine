@@ -25,14 +25,23 @@ function buildCsp(nonce: string): string {
     scriptSrc.push("'unsafe-eval'");
   }
 
-  const styleSrc = [`'self'`, 'https://fonts.googleapis.com'];
+  const styleSrc = [`'self'`];
   if (isDevelopment) {
     styleSrc.push("'unsafe-inline'");
   } else {
     styleSrc.push(`'nonce-${nonce}'`);
   }
 
-  const connectSrc = [`'self'`, 'https:', 'ws:', 'wss:'];
+  // Same-origin plus the loopback backend (HTTP API and Socket.IO), matching
+  // the packaged desktop policy. No wildcard schemes: the UI talks to no
+  // other host, and the product makes no outbound calls from the renderer.
+  const connectSrc = [
+    `'self'`,
+    'http://localhost:5000',
+    'http://127.0.0.1:5000',
+    'ws://localhost:5000',
+    'ws://127.0.0.1:5000',
+  ];
   if (isDevelopment) {
     connectSrc.push('http://localhost:*', 'http://127.0.0.1:*');
   }
@@ -41,8 +50,8 @@ function buildCsp(nonce: string): string {
       default-src 'self';
       script-src ${scriptSrc.join(' ')};
       style-src ${styleSrc.join(' ')};
-      img-src 'self' blob: data: https://images.unsplash.com;
-      font-src 'self' https://fonts.gstatic.com;
+      img-src 'self' blob: data:;
+      font-src 'self' data:;
       connect-src ${connectSrc.join(' ')};
       frame-src 'none';
       object-src 'none';
