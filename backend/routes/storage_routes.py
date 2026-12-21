@@ -141,7 +141,7 @@ def _sqlite_metrics() -> dict:
         "rows": 0,
     }
     try:
-        with sqlite3.connect(f"file:{db_path}?mode=ro", uri=True) as conn:
+        with closing(sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)) as conn:
             table_names = [
                 row[0]
                 for row in conn.execute(

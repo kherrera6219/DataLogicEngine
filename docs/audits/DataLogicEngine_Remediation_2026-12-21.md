@@ -35,4 +35,12 @@ Kevin approved explicit 501 responses for unsupported requests, unavailable usag
 
 Windows Python 3.13.15, synthetic inputs and isolated SQLite databases. Two overlapping selections passed 564 and 498 tests respectively, covering 574 distinct passing test IDs. The post-refactor selection passed 184 tests. All three JUnit records show zero errors and failures and one common optional skip for missing Schemathesis. The full frontend suite passed 576 tests in 103 files. TypeScript, ESLint, Ruff lint and format, documentation references and generated contract index checks passed.
 
+### Windows CI follow-up
+
+The first #147 Windows run reported a sharing violation at database teardown
+after desktop metrics. A regression test retained the SQLite reader and
+confirmed it still accepted queries after the function returned. The metrics
+reader now closes the handle explicitly. All 16 local backup and storage route
+checks passed with the original teardown controls intact.
+
 These are targeted backend runs. The complete backend suite, locked mypy environment, broader Windows connector ACL checks, signed installation, egress proof, installed recovery, accessibility, pilot, soak and independent acceptance remain outstanding. The earlier connector ACL issue has no passing replacement evidence here. No production or air-gap claim follows from this review.
