@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-002 |
 | Title | Product change log |
-| Document version | v1.15.0 |
+| Document version | v1.16.0 |
 | Product version | 4.5.0 |
 | Status | active |
 | Audience | Users, operators, integrators, maintainers, and release reviewers |
@@ -14,12 +14,36 @@
 | Approver | Kevin Herrera, Product Owner |
 | Source of authority | Merged source history, release manifests, and validated phase evidence |
 | Confidentiality | Public |
-| Last reviewed | 2026-12-18 |
+| Last reviewed | 2026-12-21 |
 | Next-review trigger | Any user-visible, operational, security, migration, or compatibility change |
 | Requirements and evidence | Commit history and `reports/production-readiness/2026/` |
 
 ## Unreleased source after 4.5.0
 
+- December 21 remediation. Restore activation journals each transition and
+  blocks startup during unresolved rollback. Legacy backups handle Windows
+  SQLite paths. Desktop export lists exclusions and audit warnings.
+- Gateway responses distinguish missing counts from zero. Incomplete daily
+  ledgers block metered requests. Provider notices and evaluation coverage
+  now include Claude. All 198 published algorithm examples validate against
+  their schemas. See the [verification record](docs/audits/DataLogicEngine_Remediation_2026-12-21.md).
+
+- Code review fixes (2026-12-18). Backups on the legacy data plane now
+  require the recovery passphrase and are written as encrypted `.dlebackup`
+  archives, like managed backups; they were plain zips. The anonymous-read
+  security gate counts only 401/403 as a refusal, not a crash. The five
+  `/api/contextual/*` routes, which always crashed, now require sign-in and
+  answer 501 because context experts are not implemented. The
+  `/api-docs`, `/about`, `/contact`, `/terms` and `/privacy` Flask routes,
+  whose templates no longer existed, are removed. The legacy REST blueprint
+  requires sign-in. First launch no longer fails when parallel requests
+  provision the desktop user. The web console CSP allows only same-origin
+  and the loopback backend. `docker-compose.yml` publishes its data services
+  on 127.0.0.1 only. Provider environment variables no longer leak into the
+  egress and network-state tests.
+  The `/api/v1/gdpr/delete`, `/consent` and `/access-request` endpoints,
+  which reported success but stored nothing, now answer 501, and
+  `/api/v1/gdpr/export` fails instead of omitting a section it cannot read.
 - Navigation cleanup. Knowledge Base and Knowledge Graph are one Knowledge
   page with Sources and Graph tabs, and the duplicate Settings > Knowledge tab
   is gone (its memory controls moved to the Sources tab). Truth Engine verdicts

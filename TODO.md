@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-005 |
 | Title | Open production work and release blockers |
-| Document version | v1.21.0 |
+| Document version | v1.22.0 |
 | Product version | 4.5.0 |
 | Status | release_blocked |
 | Audience | Product owner, engineering, assurance, and release reviewers |
@@ -14,23 +14,33 @@
 | Approver | Kevin Herrera, Product Owner |
 | Source of authority | `PRODUCTION_COMPLETION_PLAN_2026.md` and validated phase evidence |
 | Confidentiality | Public |
-| Last reviewed | 2026-12-13 |
+| Last reviewed | 2026-12-21 |
 | Next-review trigger | Phase checkpoint, blocker disposition, or release-decision change |
 | Requirements and evidence | Active plan and `reports/production-readiness/2026/` |
 | Active plan | `PRODUCTION_COMPLETION_PLAN_2026.md` v1.84.0 |
 | Supporting compliance program | `docs/compliance/REMEDIATION_PLAN.md` (CR-A0 … CR-G12); agent entry point `AGENTS.md` |
 | Completed phase | Phase 18 closed incomplete with all unresolved integration transferred without waiver |
-| Current phase | Phase 19 release program with compliance remediation Phases B and D in progress. Main is at `780f35d` (PRs #118–#130 merged). Installed acceptance, signing, Phase A and CP19-M remain open. |
+| Current phase | Phase 19 release program with compliance remediation Phases B and D in progress. Source review baseline `eeab648` with #142. Installed acceptance, signing, Phase A and CP19-M remain open. |
 | Release decision | Production/public release: **NO-GO** |
 | Historical backlog | `docs/archive/session-history/TODO_through_2026-07-12.md` and `docs/archive/session-history/TODO_history_2026-07-13_through_2026-12-13.md` |
 
 This file contains current open work only. Detailed requirements, stop
 conditions, and exit gates remain authoritative in the active root plan.
 
+## December 21 checkpoint
+
+- [x] Test restore compensation, legacy archive contents, profile export scope,
+      missing token counts, governance fields and degraded audit receipts.
+- [ ] Reconcile the #143 draft against the current README and generated contract index.
+- [ ] Complete the [review inventory](docs/audits/DataLogicEngine_Review_Inventory_2026-12-21.md)
+      dispositions under the existing compliance work orders.
+- [ ] Verify recovery, provider evaluations, connector permissions and private
+      network restrictions on the exact signed candidate. Retain Phase A and B gates.
+
 ## December 13 checkpoint
 
 See the [December 13 restart point](HANDOFF.md#december-13-restart-point).
-Main is at `780f35d`.
+On December 13, main was at `780f35d`.
 
 - [x] Merge CR-B6 (effective egress configuration endpoint and CLI), the CR-B3
       gate file and the full Ruff gate (PR #118).

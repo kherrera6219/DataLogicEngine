@@ -46,6 +46,7 @@ from models import (
     UserAIPreferences,
 )
 from backend.llm_gateway.gateway import LLMGateway, NetworkState
+from backend.llm_gateway.score_fields import measured_score
 from backend.governed_execution import GovernedRequest
 from backend.governed_execution.contracts import GovernedMode
 from backend.llm_gateway.model_defaults import (
@@ -661,14 +662,17 @@ def _gateway_result_payload(response, data: dict) -> tuple[dict, int]:
                 fallback="Gateway failed to generate a response",
             ),
             "code": code,
+            "governance_score": measured_score(
+                confidence_measurement, getattr(response, "confidence", None)
+            ),
             "governance_score_measurement": confidence_measurement,
             "confidence_measurement": confidence_measurement,
             "convergence": convergence,
         }, status
 
-    confidence_score = getattr(response, "confidence", None)
-    if not isinstance(confidence_score, (int, float)):
-        confidence_score = None
+    confidence_score = measured_score(
+        confidence_measurement, getattr(response, "confidence", None)
+    )
     explainability = (
         response.explainability if isinstance(response.explainability, dict) else {}
     )
@@ -1156,16 +1160,34 @@ def gateway_capabilities():
     )
 
 
-def _openai_usage(raw_usage) -> dict:
-    usage = raw_usage if isinstance(raw_usage, dict) else {}
-    prompt_tokens = int(usage.get("prompt_tokens") or usage.get("tokens_in") or 0)
-    completion_tokens = int(
-        usage.get("completion_tokens") or usage.get("tokens_out") or 0
+def _openai_usage(raw_usage: Any) -> dict[str, int] | None:
+    if not isinstance(raw_usage, dict):
+        return None
+    prompt = raw_usage.get("prompt_tokens", raw_usage.get("tokens_in"))
+    completion = raw_usage.get("completion_tokens", raw_usage.get("tokens_out"))
+    if (
+        type(prompt) is not int
+        or type(completion) is not int
+        or prompt < 0
+        or completion < 0
+    ):
+        return None
+    return {
+        "prompt_tokens": prompt,
+        "completion_tokens": completion,
+        "total_tokens": prompt + completion,
+    }
+
+
+def _score_fields(payload: dict) -> dict:
+    measurement = payload.get(
+        "governance_score_measurement", payload.get("confidence_measurement")
     )
     return {
-        "prompt_tokens": prompt_tokens,
-        "completion_tokens": completion_tokens,
-        "total_tokens": prompt_tokens + completion_tokens,
+        "governance_score": measured_score(
+            measurement, payload.get("governance_score")
+        ),
+        "governance_score_measurement": measurement,
     }
 
 
@@ -1175,9 +1197,17 @@ def _ignored_parameters_header(ignored_parameters: list[str]) -> dict[str, str]:
     return {"X-DLE-Ignored-Parameters": ",".join(ignored_parameters)}
 
 
-def _openai_error(message: str, code: str, *, request_id: str, status: int):
+def _openai_error(
+    message: str,
+    code: str,
+    *,
+    request_id: str,
+    status: int,
+    evidence: dict | None = None,
+):
     return jsonify(
         {
+            **({"dle": _score_fields(evidence)} if evidence is not None else {}),
             "error": {
                 "message": message,
                 "type": _OPENAI_ERROR_TYPES.get(
@@ -1366,6 +1396,7 @@ async def openai_compatible_chat_completions():
             asyncio.set_event_loop(loop)
 
             async def events():
+                scores = _score_fields({})
                 yield {
                     "id": f"chatcmpl-{request_id}",
                     "object": "chat.completion.chunk",
@@ -1381,7 +1412,9 @@ async def openai_compatible_chat_completions():
                 }
                 async for item in gateway.process_stream(governed_request):
                     item_type = item.get("type") if isinstance(item, dict) else None
-                    if item_type == "chunk":
+                    if item_type == "validation":
+                        scores = _score_fields(item)
+                    elif item_type == "chunk":
                         yield {
                             "id": f"chatcmpl-{request_id}",
                             "object": "chat.completion.chunk",
@@ -1418,7 +1451,8 @@ async def openai_compatible_chat_completions():
                             ],
                             "dle": {
                                 "run_id": item.get("run_id"),
-                                "usage": item.get("usage") or {},
+                                **scores,
+                                "usage": item.get("usage") or None,
                                 "ignored_parameters": ignored_parameters,
                             },
                         }
@@ -1433,6 +1467,7 @@ async def openai_compatible_chat_completions():
                             }
                     elif item_type == "error":
                         yield {
+                            "dle": _score_fields(item),
                             "error": {
                                 "message": _public_gateway_error(item.get("error")),
                                 "type": "server_error",
@@ -1486,6 +1521,7 @@ async def openai_compatible_chat_completions():
             str(native_payload.get("code") or "GATEWAY_ERROR"),
             request_id=request_id,
             status=native_status,
+            evidence=native_payload,
         )
         return _complete_gateway_idempotency(
             idempotency_record,
@@ -1518,9 +1554,7 @@ async def openai_compatible_chat_completions():
                 "request_id": request_id,
                 "run_id": native_payload.get("run_id"),
                 "trace": native_payload.get("audit_trail"),
-                "governance_score_measurement": native_payload.get(
-                    "confidence_measurement"
-                ),
+                **_score_fields(native_payload),
                 "confidence_measurement": native_payload.get("confidence_measurement"),
                 "provider_used": native_payload.get("provider_used"),
                 "model_used": native_payload.get("model_used"),
@@ -1717,6 +1751,9 @@ async def gateway_chat():
                     "virtual_model": data.get("virtual_model"),
                     "status": response.status,
                     "failure": response.failure,
+                    "governance_score": measured_score(
+                        confidence_measurement, getattr(response, "confidence", None)
+                    ),
                     "governance_score_measurement": confidence_measurement,
                     "confidence_measurement": confidence_measurement,
                     "convergence": convergence,
@@ -1734,9 +1771,9 @@ async def gateway_chat():
     output_classification = None
     if isinstance(response.explainability, dict):
         output_classification = response.explainability.get("output_classification")
-    confidence_score = getattr(response, "confidence", None)
-    if not isinstance(confidence_score, (int, float)):
-        confidence_score = None
+    confidence_score = measured_score(
+        confidence_measurement, getattr(response, "confidence", None)
+    )
     claims = getattr(response, "claims", None)
     if not isinstance(claims, list):
         claims = []

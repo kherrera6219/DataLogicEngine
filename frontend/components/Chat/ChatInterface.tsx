@@ -1003,7 +1003,7 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
             </div>
             
             <p className="max-w-4xl mx-auto mt-2 text-[11px] leading-relaxed text-slate-500 dark:text-gray-400">
-              External data preflight: this request sends your prompt and may include attachments, selected retrieved text, persona context, and tool results. {mode === 'quad' ? 'Enhanced mode permits one conditional refinement cycle and at most 2 counted provider attempts.' : 'Standard chat permits 1 counted provider attempt; refinement is not enabled.'} The model also builds the four expert personas for your question (4 short sub-calls) and may search the web; cited pages are listed under Sources.
+              External data preflight: this request sends your prompt and may include attachments, selected retrieved text, persona context, and tool results. {mode === 'quad' ? 'Enhanced mode permits one conditional refinement cycle and at most 2 counted provider attempts.' : 'Standard chat permits 1 counted provider attempt; refinement is not enabled.'} When enabled, dynamic personas can add four short provider calls. Provider-hosted search may derive queries from your request. Review cited pages under Sources.
             </p>
             <p className="max-w-4xl mx-auto mt-1 text-[11px] leading-relaxed text-slate-500 dark:text-gray-400">
               Graph relationships are used when an eligible local source is retrieved. Saved chats are not automatically verified graph facts.

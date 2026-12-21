@@ -26,3 +26,25 @@ def test_pending_installed_and_human_evidence_cannot_approve_release():
         if row["provider"] in {"openai", "google"}:
             assert row["quarantined"] is True
             assert row["owner_approval"] is False
+
+
+def test_all_manifest_providers_need_evidence_even_if_a_row_is_missing():
+    from backend.llm_gateway.provider_manifest import DEFAULT_MODEL_BY_PROVIDER
+
+    matrix = load_provider_model_matrix()
+    assert not detect_provider_model_drift(matrix, DEFAULT_MODEL_BY_PROVIDER)
+    rows = matrix["combinations"]
+    for row in rows:
+        if row["provider"] in DEFAULT_MODEL_BY_PROVIDER:
+            assert row["release_required"] and row["quarantined"]
+        row.update(
+            automated_status="passed",
+            human_review_status="passed",
+            owner_approval=True,
+            quarantined=False,
+        )
+    assert provider_matrix_release_ready(matrix)
+    for provider in DEFAULT_MODEL_BY_PROVIDER:
+        assert not provider_matrix_release_ready(
+            {"combinations": [r for r in rows if r["provider"] != provider]}
+        )

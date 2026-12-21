@@ -27,6 +27,12 @@ from core.security.egress_guard import EgressDenied, require_loopback_host
 logger = logging.getLogger("UKG-Audit")
 
 
+class DegradedAuditId(str):
+    """Correlation only. The event did not reach all configured sinks."""
+
+    degraded = True
+
+
 class AuditReplicaError(EgressDenied):
     """The audit replica could not be safely verified or written."""
 
@@ -552,6 +558,41 @@ class AuditLogger:
             raise AuditReplicaError("egress_audit_reconciliation_failed") from exc
         return list(pending.values())
 
+    def _degraded_receipt(
+        self,
+        event_id: str,
+        sinks: list[str],
+        digest: str | None,
+        request_id: str | None,
+    ) -> DegradedAuditId:
+        # Reconciliation metadata only. Never replay the action or store its input.
+        record = {
+            "event_id": event_id,
+            "failed_sinks": sinks,
+            "time": datetime.now(UTC).isoformat(),
+            "event_hash": digest,
+        }
+        if (
+            isinstance(request_id, str)
+            and len(request_id) == 32
+            and all(c in "0123456789abcdef" for c in request_id)
+        ):
+            record["request_id"] = request_id
+        logger.error(
+            "Audit degraded event=%s failed_sinks=%s", event_id, ",".join(sinks)
+        )
+        try:
+            with self._write_lock:
+                with (Path(self.log_dir) / "pending-reconciliation.jsonl").open(
+                    "a", encoding="utf-8"
+                ) as out:
+                    out.write(json.dumps(record, sort_keys=True) + "\n")
+                    out.flush()
+                    os.fsync(out.fileno())
+        except OSError:
+            logger.error("Audit recovery receipt unavailable event=%s", event_id)
+        return DegradedAuditId(event_id)
+
     def log_audit_event(
         self,
         event_type: str,
@@ -579,9 +620,11 @@ class AuditLogger:
         Returns:
             The generated event ID
         """
+        event_id = str(uuid.uuid4())
+        digest = None
+        failed_sinks: list[str] = []
         try:
             timestamp = datetime.now(UTC).isoformat()
-            event_id = str(uuid.uuid4())
 
             # Create the audit event
             audit_event: Dict[str, Any] = {
@@ -611,7 +654,8 @@ class AuditLogger:
                 audit_event["ip_address"] = ip_address
 
             # Generate event hash for integrity
-            audit_event["hash"] = self._hash_json(audit_event)
+            digest = self._hash_json(audit_event)
+            audit_event["hash"] = digest
 
             # Write to the audit log file
             with self._write_lock:
@@ -619,10 +663,8 @@ class AuditLogger:
                     f.write(json.dumps(audit_event) + "\n")
                 try:
                     self._append_immutable_replica(audit_event)
-                except Exception as immutable_err:
-                    logger.warning(
-                        f"Failed to append immutable audit replica: {immutable_err}"
-                    )
+                except Exception:
+                    failed_sinks.append("replica")
 
             # --- Windows Desktop: Database Persistence ---
             try:
@@ -650,7 +692,7 @@ class AuditLogger:
 
                     db.session.add(db_audit)
                     db.session.commit()
-            except Exception as db_err:
+            except Exception:
                 # Roll back failed transaction so the request-scoped session stays usable.
                 try:
                     from extensions import db as _db
@@ -659,21 +701,12 @@ class AuditLogger:
                 except Exception:
                     pass
                 # Log error but don't fail the primary file logging
-                logger.warning(f"Failed to persist audit event to DB: {db_err}")
-
-            return event_id
-
-        except Exception as e:
-            logger.error(f"Failed to log audit event: {str(e)}")
-
-            # Try to log to a fallback location
-            try:
-                with open("logs/audit_errors.log", "a") as f:
-                    f.write(f"{datetime.now(UTC).isoformat()} | ERROR | {str(e)}\n")
-            except (IOError, OSError):
-                pass
-
-            return str(uuid.uuid4())  # Return a generated ID even on failure
+                failed_sinks.append("database")
+        except Exception:
+            failed_sinks.append("primary")
+        if failed_sinks:
+            return self._degraded_receipt(event_id, failed_sinks, digest, request_id)
+        return event_id
 
     def log_authentication(
         self,

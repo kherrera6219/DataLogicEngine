@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-006 |
 | Title | Current checkpoint and next action |
-| Document version | v1.23.0 |
+| Document version | v1.24.0 |
 | Product version | 4.5.0 |
 | Status | active |
 | Audience | Product owner, maintainers, release reviewers, and the next execution session |
@@ -14,21 +14,33 @@
 | Approver | Kevin Herrera, Product Owner |
 | Source of authority | `PRODUCTION_COMPLETION_PLAN_2026.md`, `TODO.md`, and validated evidence |
 | Confidentiality | Public |
-| Last reviewed | 2026-12-13 |
+| Last reviewed | 2026-12-21 |
 | Next-review trigger | Every checkpoint, handoff, blocker, or release-decision change |
 | Requirements and evidence | Active plan, open-work ledger, and `reports/production-readiness/2026/` |
-| Active plan | `PRODUCTION_COMPLETION_PLAN_2026.md` v1.83.9 (release program) |
+| Active plan | `PRODUCTION_COMPLETION_PLAN_2026.md` v1.84.0 (release program) |
 | Supporting compliance program | `docs/compliance/REMEDIATION_PLAN.md` (CR-A0 … CR-G12). Phase A remains open; owner authorized Phase B to proceed before its disposition on 2026-11-16. Phase C source work and CR-D1/CR-D2 are merged. Agent entry point: `AGENTS.md`. |
 | Supporting update plan | `docs/audits/DataLogicEngine_Consolidated_Update_Plan_2026-08-18.md` (CU-2 4.4.3 exact-source portable engineering rebuild is complete while fresh-installed/provider/signing proof remains open; CU-3 decision-gated; CU-4 copy-only scope owner-approved and deferred until after CU-2; CU-5 source/publication partial) |
 | Supporting installed-chat repair plan | `docs/audits/INSTALLED_GOVERNED_CHAT_REPAIR_PLAN_2026-08-26.md` (source work through CHAT-QC-05 and the 4.4.6 clean-commit engineering rebuild are complete; installed CHAT-QC-06 acceptance remains open) |
 | Completed phase | Phase 18 closed incomplete with unresolved integration transferred without waiver |
-| Current phase | Phase 19 release program with compliance remediation Phases B and D in progress. Main is at `780f35d` (PRs #118–#130 merged). Installed acceptance, signing, lifecycle, Phase A and CP19-M remain open. |
+| Current phase | Phase 19 release program with compliance remediation Phases B and D in progress. Source review baseline `eeab648` with #142. Installed acceptance, signing, lifecycle, Phase A and CP19-M remain open. |
 | Release verdict | Production/public release: **NO-GO** |
 | Historical handoff | `docs/archive/session-history/HANDOFF_2026-07-13_through_2026-12-10.md` and `docs/archive/session-history/HANDOFF_through_2026-07-12.md` |
 
+## December 21 restart point
+
+Start with the [4.5.0 remediation record](docs/audits/DataLogicEngine_Remediation_2026-12-21.md)
+and [open release checks](TODO.md#december-21-checkpoint). The integrated
+source includes #142, the client gateway changes and the December 21 fixes.
+A source merge does not update installed workstations. Record the candidate
+commit and installer hash before starting installed qualification.
+
+For interrupted recovery, preserve both directories and the marker. For
+degraded audit writes, reconcile the reference without replaying the action.
+See the [operator procedure](docs/audits/DataLogicEngine_Remediation_2026-12-21.md#recovery-and-reconciliation).
+
 ## December 13 restart point
 
-Main is at `780f35d`. Everything from PR #118 through PR #130 is merged. On
+On December 13, main was at `780f35d`. Everything from PR #118 through PR #130 is merged. On
 that commit the CI/CD Pipeline and Security Scan workflows pass. The Deploy
 workflow fails one Linux test,
 `tests/unit/test_application_factory_isolation.py::test_create_app_builds_two_isolated_instances`

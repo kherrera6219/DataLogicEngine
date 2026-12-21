@@ -195,7 +195,7 @@ function ExpectedInputPanel({ state, onReset }: { state: InputContractState; onR
       </div>
       {!contract.schema_available && (
         <p className="text-xs text-muted-foreground">
-          This algorithm does not publish an input schema. The example below is built from the field names in its catalog entry.
+          This algorithm does not publish an input schema. The example is an unvalidated catalog template. Check the owning workflow before running it.
         </p>
       )}
       {contract.schema_available && !contract.example_validates && (

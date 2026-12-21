@@ -273,6 +273,14 @@ for unsupported features such as tool calling or JSON output can return 422.
 | Client receives 429 | Check the client's rate and daily limits. Respect retry guidance and avoid resubmitting a job already accepted. |
 | A citation looks wrong | Compare the exact claim with the cited text and document revision. Preserve the run ID and flag unsupported claims for review. |
 | A run is blocked | Inspect the policy decision before retrying. Keep controls intact while diagnosing the request. |
+| Restore recovery is pending | Keep the application stopped. Preserve both data directories and follow the [offline recovery procedure](docs/audits/DataLogicEngine_Remediation_2026-12-21.md#recovery-and-reconciliation). |
+| A completed action has an audit warning | Save the audit reference. Reconcile the record before considering any retry. |
+| Usage is unavailable | Check the provider counters and daily ledger. A missing count is unknown, even when the response succeeded. |
+
+**Export and recovery serve different purposes.** The desktop JSON export
+contains the local profile and simulation results. It excludes chat history,
+knowledge files, indexes, credentials and application settings. For migration,
+use a recovery archive and keep the recovery passphrase separately.
 
 Before an upgrade, record the build and data schema, create a backup, and
 verify recovery in an isolated environment. Keep recovery material separate

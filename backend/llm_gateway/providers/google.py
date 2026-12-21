@@ -11,6 +11,7 @@ from backend.llm_gateway.completion import (
     native_reason,
 )
 from backend.llm_gateway.provider_manifest import validate_provider_model
+from backend.llm_gateway.usage_counts import provider_usage
 from backend.llm_gateway.providers.base import LLMProvider, LLMResponse
 from backend.llm_gateway.web_grounding import google_grounding
 from backend.security.egress_audit_context import resolve_model_egress_audit
@@ -129,13 +130,12 @@ class GoogleProvider(LLMProvider):
         }:
             raise ValueError("Malformed provider response: missing output text")
         usage_object = getattr(response, "usage_metadata", None)
-        usage = {
-            "prompt_tokens": int(getattr(usage_object, "prompt_token_count", 0) or 0),
-            "completion_tokens": int(
-                getattr(usage_object, "candidates_token_count", 0) or 0
-            ),
-            "total_tokens": int(getattr(usage_object, "total_token_count", 0) or 0),
-        }
+        usage = provider_usage(
+            usage_object,
+            "prompt_token_count",
+            "candidates_token_count",
+            "total_token_count",
+        )
         raw: dict[str, Any] = {"response_id": completion.response_id}
         if web_search:
             raw["web_grounding"] = google_grounding(response, text)

@@ -29,3 +29,15 @@ def test_ci_and_compose_give_frontend_dockerfile_repository_context():
 
     assert "context: .\n        file: frontend/Dockerfile" in workflow
     assert "context: .\n      dockerfile: frontend/Dockerfile" in compose
+
+
+def test_compose_publishes_ports_on_loopback_only():
+    """The local data services must not be reachable from other machines."""
+    import re
+
+    compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+    published = re.findall(r'^\s+- "([^"]+:\d+)"\s*$', compose, flags=re.MULTILINE)
+
+    assert published, "expected published ports in docker-compose.yml"
+    exposed = [port for port in published if not port.startswith("127.0.0.1:")]
+    assert exposed == []

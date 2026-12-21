@@ -15,6 +15,8 @@ from backend.storage.coordinated_backup import (
     BackupComponent,
     CoordinatedBackupCoordinator,
     CoordinatedBackupError,
+    recover_pending_restore,
+    restore_marker,
 )
 from backend.storage.managed_backup import (
     MANAGED_BACKUP_COMPONENTS,
@@ -218,6 +220,12 @@ def _assert_target_offline(target_root: Path) -> None:
         lock.release()
 
 
+def recover_managed_restore_offline(target_root: str | Path) -> bool:
+    target = Path(target_root).resolve()
+    _assert_target_offline(target)
+    return recover_pending_restore(target)
+
+
 def restore_managed_backup_offline(
     archive: str | Path,
     target_root: str | Path,
@@ -233,6 +241,8 @@ def restore_managed_backup_offline(
     """Restore and activate a new installation identity while the app is offline."""
     target = Path(target_root).expanduser().resolve()
     _assert_target_offline(target)
+    if restore_marker(target).exists():
+        raise CoordinatedBackupError("restore_recovery_required")
     environment = (
         environment_factory()
         if environment_factory is not None
@@ -257,17 +267,23 @@ def restore_managed_backup_offline(
         cross_store_verifier=environment.verify_cross_store,
     )
     success = False
+    identity: dict[str, Any] = {}
+
+    def validate_activation(root: Path) -> bool:
+        record = json.loads((root / "installation.json").read_text(encoding="utf-8"))
+        if not isinstance(record, dict) or not record.get("installation_id"):
+            return False
+        identity.update(record)
+        return post_swap_validator is None or post_swap_validator(root)
+
     try:
         result = coordinator.restore_to_clean_root(
             archive,
             target,
             recovery_secret=recovery_secret,
-            post_swap_validator=post_swap_validator,
+            post_swap_validator=validate_activation,
         )
         success = True
-        identity = json.loads(
-            (target / "installation.json").read_text(encoding="utf-8")
-        )
         result.update(
             {
                 "activation": "restart_application",

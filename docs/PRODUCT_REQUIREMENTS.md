@@ -71,11 +71,10 @@ acceptance passes.
 
 ## Explicit exclusions
 
-The 4.4.6 contract excludes public-internet gateway exposure, public
+The 4.5.0 production boundary excludes public-internet gateway exposure, public
 self-registration, multi-tenancy, vendor-hosted customer data or API spend,
 Kubernetes, managed cloud databases as production authorities, mobile clients,
-and macOS or Linux packaging. CORS/browser gateway use and network MCP
-connectors are also excluded unless a later approved requirement reopens them.
+and macOS or Linux packaging. Same-host browser access to /v1 with client keys and no cookies is an engineering checkpoint only. Production browser access, remote clients and network MCP connectors remain outside the approved boundary.
 
 ## Functional requirements
 

@@ -12,6 +12,7 @@ from contextlib import suppress
 from contextvars import ContextVar
 from datetime import UTC, datetime
 from hashlib import sha256
+from backend.llm_gateway.usage_counts import measured_tokens
 from typing import Any
 
 from backend.dmrf.truth_integration.core_adapter import TruthCoreDMRFAdapter
@@ -714,10 +715,8 @@ class GovernedExecutionOrchestrator:
             },
             metrics={
                 "provider_call_count": context.provider_call_count,
-                "tokens_in": provider_result.get("usage", {}).get("prompt_tokens", 0),
-                "tokens_out": provider_result.get("usage", {}).get(
-                    "completion_tokens", 0
-                ),
+                "tokens_in": provider_result.get("usage", {}).get("prompt_tokens"),
+                "tokens_out": provider_result.get("usage", {}).get("completion_tokens"),
             },
         )
         if self._cancel_requested(request):
@@ -1877,6 +1876,30 @@ class GovernedExecutionOrchestrator:
             ),
         )
 
+    def _price_provider_usage(
+        self, provider_output: dict[str, Any], model: str, started: datetime
+    ) -> tuple[dict[str, Any], int | None, int | None, float | None]:
+        """Annotate the provider's usage with price availability and elapsed time."""
+        usage = (
+            _raw_value
+            if isinstance(_raw_value := provider_output.get("usage"), dict)
+            else {}
+        )
+        tokens_in, tokens_out = measured_tokens(usage)
+        cost = (
+            None
+            if tokens_in is None or tokens_out is None
+            else self.gateway._governance.estimate_cost_usd(
+                model, tokens_in, tokens_out
+            )
+        )
+        usage["estimated_cost_usd"] = cost
+        usage["pricing_status"] = "available" if cost is not None else "unknown"
+        usage["latency_ms"] = max(
+            0, int((datetime.now(UTC) - started).total_seconds() * 1000)
+        )
+        return usage, tokens_in, tokens_out, cost
+
     async def _execute_provider(
         self,
         context: GovernedContext,
@@ -2241,22 +2264,8 @@ class GovernedExecutionOrchestrator:
                 context.provider_latency_ms += duration_ms
                 if provider_output.get("ok"):
                     circuit.record_success()
-                    usage = (
-                        _raw_value
-                        if isinstance(_raw_value := provider_output.get("usage"), dict)
-                        else {}
-                    )
-                    tokens_in = int(usage.get("prompt_tokens", 0) or 0)
-                    tokens_out = int(usage.get("completion_tokens", 0) or 0)
-                    cost = self.gateway._governance.estimate_cost_usd(
-                        model, tokens_in, tokens_out
-                    )
-                    usage["estimated_cost_usd"] = cost
-                    usage["pricing_status"] = (
-                        "available" if cost is not None else "unknown"
-                    )
-                    usage["latency_ms"] = max(
-                        0, int((datetime.now(UTC) - started).total_seconds() * 1000)
+                    usage, tokens_in, tokens_out, cost = self._price_provider_usage(
+                        provider_output, model, started
                     )
                     attempts.append(
                         {
@@ -2966,8 +2975,8 @@ class GovernedExecutionOrchestrator:
             request_tokens_estimate=context.request.metadata.get(
                 "estimated_request_tokens"
             ),
-            tokens_in=usage.get("prompt_tokens", 0),
-            tokens_out=usage.get("completion_tokens", 0),
+            tokens_in=usage.get("prompt_tokens"),
+            tokens_out=usage.get("completion_tokens"),
             estimated_cost_usd=usage.get("estimated_cost_usd"),
             success=True,
             metadata={

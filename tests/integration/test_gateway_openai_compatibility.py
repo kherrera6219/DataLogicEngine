@@ -85,6 +85,7 @@ def test_openai_chat_adapts_to_the_governed_contract_and_is_idempotent(
     assert body["choices"][0]["message"]["content"] == "Governed compatibility answer"
     assert body["choices"][0]["finish_reason"] == "stop"
     assert body["dle"]["run_id"] == governed.run_id
+    assert body["dle"]["governance_score"] == 0.9
     assert body["dle"]["provider_used"] == "openai"
     assert replay.headers["Idempotent-Replay"] == "true"
     assert process.await_count == 1

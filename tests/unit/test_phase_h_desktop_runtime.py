@@ -2,6 +2,7 @@ import os
 
 from backend.desktop.offline_queue import enqueue_chat_request, list_queue, mark_item
 from backend.llm_gateway.gateway import NetworkState
+from backend.llm_gateway.provider_manifest import PROVIDERS
 from backend.storage.database_manager import DatabaseLifecycleManager
 from backend.storage.runtime_settings import (
     get_local_slm_audit_mode,
@@ -9,6 +10,15 @@ from backend.storage.runtime_settings import (
     set_local_slm_audit_mode,
     set_offline_queue_enabled,
 )
+
+
+# Every provider key variable, from the manifest, so a host environment that
+# sets one (for example ANTHROPIC_API_KEY) cannot change the detected state.
+_ALL_PROVIDER_ENV = sorted(
+    {name for provider in PROVIDERS for name in provider.api_key_environment}
+    | {"OPENAI_API_KEY", "GOOGLE_API_KEY", "GEMINI_API_KEY"}
+)
+_OTHER_PROVIDER_ENV = [name for name in _ALL_PROVIDER_ENV if name != "OPENAI_API_KEY"]
 
 
 def test_database_manager_prefers_app_owned_jre(tmp_path, monkeypatch):
@@ -28,7 +38,7 @@ def test_database_manager_prefers_app_owned_jre(tmp_path, monkeypatch):
 def test_network_state_reports_online_with_cloud_provider(monkeypatch):
     NetworkState._last_checked = None
     NetworkState._last_result = {}
-    for env_name in ["GOOGLE_API_KEY", "GEMINI_API_KEY"]:
+    for env_name in _OTHER_PROVIDER_ENV:
         monkeypatch.delenv(env_name, raising=False)
     monkeypatch.setenv("OPENAI_API_KEY", "test-key")
     monkeypatch.setattr(
@@ -45,7 +55,7 @@ def test_network_state_reports_online_with_cloud_provider(monkeypatch):
 def test_network_state_reports_offline_without_provider(monkeypatch):
     NetworkState._last_checked = None
     NetworkState._last_result = {}
-    for env_name in ["OPENAI_API_KEY", "GOOGLE_API_KEY", "GEMINI_API_KEY"]:
+    for env_name in _ALL_PROVIDER_ENV:
         monkeypatch.delenv(env_name, raising=False)
     monkeypatch.setattr(
         NetworkState, "_db_configured_provider_types", staticmethod(list)
@@ -62,7 +72,7 @@ def test_network_state_includes_db_configured_providers(monkeypatch):
     even when no matching *_API_KEY environment variable is present."""
     NetworkState._last_checked = None
     NetworkState._last_result = {}
-    for env_name in ["OPENAI_API_KEY", "GOOGLE_API_KEY", "GEMINI_API_KEY"]:
+    for env_name in _ALL_PROVIDER_ENV:
         monkeypatch.delenv(env_name, raising=False)
     monkeypatch.delenv("LOCAL_SLM_ENDPOINT", raising=False)
     monkeypatch.delenv("OLLAMA_BASE_URL", raising=False)

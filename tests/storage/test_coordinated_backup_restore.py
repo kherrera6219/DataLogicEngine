@@ -173,3 +173,53 @@ def test_failed_post_swap_validation_rolls_back_prior_root(tmp_path):
 def test_short_recovery_secret_is_rejected_before_export(tmp_path):
     with pytest.raises(CoordinatedBackupError, match="recovery_secret_too_short"):
         _coordinator().create_backup(tmp_path, recovery_secret="too-short")
+
+
+@pytest.mark.parametrize("fault", ["first", "second", "validator", "rollback"])
+def test_activation_failure_preserves_prior_and_gates_startup(
+    tmp_path, monkeypatch, fault
+):
+    import os
+    import uuid
+    from backend.runtime.ownership import RuntimeOwnership, RuntimeOwnershipError
+    from backend.storage.coordinated_backup import (
+        _activate_restore,
+        recover_pending_restore,
+        restore_marker,
+    )
+
+    target, incoming = tmp_path / "live", tmp_path / "incoming"
+    target.mkdir()
+    incoming.mkdir()
+    (target / "sentinel").write_text("prior")
+    (incoming / "sentinel").write_text("rejected")
+    replace = os.replace
+
+    def move(source, dest):
+        if (
+            (fault == "first" and ".previous-" in dest.name)
+            or (fault == "second" and source == incoming)
+            or (fault == "rollback" and ".failed-" in dest.name)
+        ):
+            raise PermissionError("simulated denial")
+        replace(source, dest)
+
+    def validate(_):
+        if fault == "validator":
+            raise ValueError("unexpected validator failure")
+        return False
+
+    with monkeypatch.context() as ctx:
+        ctx.setattr(os, "replace", move)
+        expected = {"rollback": CoordinatedBackupError, "validator": ValueError}.get(
+            fault, PermissionError
+        )
+        with pytest.raises(expected):
+            _activate_restore(target, incoming, uuid.uuid4().hex, validate)
+    if fault == "rollback":
+        assert restore_marker(target).exists()
+        with pytest.raises(RuntimeOwnershipError, match="restore_recovery_required"):
+            RuntimeOwnership(target, version="4.5.0").prepare()
+        assert recover_pending_restore(target)
+    assert (target / "sentinel").read_text() == "prior"
+    assert not recover_pending_restore(target)

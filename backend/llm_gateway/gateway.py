@@ -7,6 +7,7 @@ the legacy ``GatewayRequest``/``GatewayResponse`` transport adapter.
 """
 
 import asyncio
+from backend.llm_gateway.score_fields import measured_score
 import logging
 import os
 import uuid
@@ -14,6 +15,7 @@ from datetime import datetime, UTC, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, AsyncIterator, Optional
 from dataclasses import dataclass, field
+from sqlalchemy import null
 from sqlalchemy.exc import SQLAlchemyError
 
 from models import LLMProvider, LLMProviderUsage, ChatSession, ChatMessage
@@ -614,8 +616,12 @@ class LLMGateway:
         governed, request: "GatewayRequest | GovernedRequest"
     ) -> GatewayResponse:
         usage = dict(governed.usage or {})
-        usage.setdefault("tokens_in", usage.get("prompt_tokens", 0))
-        usage.setdefault("tokens_out", usage.get("completion_tokens", 0))
+        for alias, key in (
+            ("tokens_in", "prompt_tokens"),
+            ("tokens_out", "completion_tokens"),
+        ):
+            if key in usage:
+                usage.setdefault(alias, usage[key])
         return GatewayResponse(
             content=governed.answer,
             run_id=governed.trace_id,
@@ -762,6 +768,10 @@ class LLMGateway:
                 "type": "error",
                 "event": "stream.error",
                 "delivery_mode": "live_governed_stage",
+                "governance_score": measured_score(
+                    response.confidence_measurement, response.confidence
+                ),
+                "governance_score_measurement": response.confidence_measurement,
                 "error": response.error or "Gateway failed",
                 "run_id": response.run_id,
                 "provider_used": response.provider_used,
@@ -789,6 +799,9 @@ class LLMGateway:
             "event_id": sequence,
             "delivery_mode": "validated_output",
             "run_id": response.run_id,
+            "governance_score": measured_score(
+                response.confidence_measurement, response.confidence
+            ),
             "governance_score_measurement": response.confidence_measurement,
             "confidence_measurement": response.confidence_measurement,
             "convergence": response.convergence,
@@ -1202,8 +1215,8 @@ class LLMGateway:
         run_id: str,
         session_id: Optional[str],
         model: Optional[str],
-        tokens_in: int,
-        tokens_out: int,
+        tokens_in: int | None,
+        tokens_out: int | None,
         latency_ms: int,
         success: bool,
         estimated_cost_usd: Optional[float] = None,
@@ -1257,8 +1270,8 @@ class LLMGateway:
                 "request_stage": request_stage,
                 "attempt_number": max(1, int(attempt_number)),
                 "retry_index": max(0, int(retry_index)),
-                "tokens_in": tokens_in,
-                "tokens_out": tokens_out,
+                "tokens_in": tokens_in if tokens_in is not None else null(),
+                "tokens_out": tokens_out if tokens_out is not None else null(),
                 "latency_ms": latency_ms,
                 "pricing_status": "available"
                 if estimated_cost_usd is not None

@@ -30,6 +30,102 @@ class CoordinatedBackupError(RuntimeError):
     """Redaction-safe coordinated backup or restore failure."""
 
 
+def restore_marker(target: Path) -> Path:
+    return target.with_name(f".{target.name}.restore-pending")
+
+
+def _record_phase(marker: Path, state: dict, phase: str) -> None:
+    # An interrupted update must leave the last complete intent readable.
+    pending = marker.with_name(f"{marker.name}.{uuid.uuid4().hex}.tmp")
+    try:
+        with pending.open("x", encoding="utf-8") as stream:
+            json.dump({**state, "phase": phase}, stream)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(pending, marker)
+    finally:
+        pending.unlink(missing_ok=True)
+
+
+def recover_pending_restore(target_root: str | Path) -> bool:
+    """Offline compensation. Never promote the rejected tree or guess a path."""
+    target = Path(target_root).resolve()
+    marker = restore_marker(target)
+    if not marker.exists():
+        return False
+    try:
+        state = json.loads(marker.read_text(encoding="utf-8"))
+        token = uuid.UUID(hex=state["id"]).hex
+        if token != state["id"] or type(state["had_prior"]) is not bool:
+            raise ValueError("invalid_restore_state")
+        prior = target.with_name(f".{target.name}.previous-{token}")
+        rejected = target.with_name(f".{target.name}.failed-{token}")
+        if state["had_prior"]:
+            candidate = prior if prior.exists() else target
+            identity = candidate.stat()
+            if (
+                not candidate.is_dir()
+                or [identity.st_dev, identity.st_ino] != state["prior_identity"]
+                or not identity.st_ino
+            ):
+                raise CoordinatedBackupError("restore_prior_root_missing")
+        if state["had_prior"] and not prior.exists():
+            # Either the first move never happened or compensation already ran.
+            if not target.is_dir():
+                raise CoordinatedBackupError("restore_prior_root_missing")
+        else:
+            if target.exists():
+                if rejected.exists():
+                    raise CoordinatedBackupError("restore_ambiguous_recovery_state")
+                _record_phase(marker, state, "quarantine")
+                os.replace(target, rejected)
+            if state["had_prior"]:
+                _record_phase(marker, state, "reinstate")
+                os.replace(prior, target)
+        marker.unlink()
+        return True
+    except (OSError, ValueError, TypeError, AttributeError, KeyError) as exc:
+        raise CoordinatedBackupError("restore_recovery_required") from exc
+
+
+def _activate_restore(
+    target: Path, isolated: Path, token: str, validator: Callable[[Path], bool] | None
+) -> Path:
+    prior = target.with_name(f".{target.name}.previous-{token}")
+    marker = restore_marker(target)
+    had_prior = target.exists()
+    identity = target.stat() if had_prior else None
+    if identity and not identity.st_ino:
+        raise CoordinatedBackupError("restore_prior_identity_unavailable")
+    prior_identity = [identity.st_dev, identity.st_ino] if identity else None
+    state = {
+        "id": token,
+        "had_prior": had_prior,
+        "prior_identity": prior_identity,
+        "phase": "save_prior",
+    }
+    try:
+        with marker.open("x", encoding="utf-8") as stream:
+            json.dump(state, stream)
+            stream.flush()
+            os.fsync(stream.fileno())
+    except FileExistsError as exc:
+        raise CoordinatedBackupError("restore_recovery_required") from exc
+    try:
+        if had_prior:
+            os.replace(target, prior)
+        _record_phase(marker, state, "activate")
+        os.replace(isolated, target)
+        _record_phase(marker, state, "validate")
+        if validator is not None and not validator(target):
+            raise CoordinatedBackupError("backup_post_restore_validation_failed")
+        marker.unlink()
+        return prior
+    except Exception:
+        recover_pending_restore(target)
+        raise
+
+
 @dataclass(frozen=True, slots=True)
 class BackupComponent:
     name: str
@@ -340,8 +436,6 @@ class CoordinatedBackupCoordinator:
         extracted = working / "extracted"
         isolated = working / "isolated-root"
         plaintext = working / "recovery-set.zip"
-        prior = parent / f".{target.name}.previous-{restore_id}"
-        swapped = False
         try:
             _decrypt_file(
                 Path(archive).expanduser().resolve(), plaintext, recovery_secret
@@ -382,12 +476,7 @@ class CoordinatedBackupCoordinator:
             if cross_store.get("status") != "pass":
                 raise CoordinatedBackupError("backup_cross_store_verification_failed")
 
-            if target.exists():
-                os.replace(target, prior)
-            os.replace(isolated, target)
-            swapped = True
-            if post_swap_validator is not None and not post_swap_validator(target):
-                raise CoordinatedBackupError("backup_post_restore_validation_failed")
+            prior = _activate_restore(target, isolated, restore_id, post_swap_validator)
             return {
                 "backup_id": manifest["backup_id"],
                 "restored_root": str(target),
@@ -397,13 +486,6 @@ class CoordinatedBackupCoordinator:
                 "status": "restored",
             }
         except CoordinatedBackupError:
-            if swapped:
-                failed = parent / f".{target.name}.failed-{restore_id}"
-                if target.exists():
-                    os.replace(target, failed)
-                if prior.exists():
-                    os.replace(prior, target)
-                shutil.rmtree(failed, ignore_errors=True)
             raise
         except Exception as exc:
             raise CoordinatedBackupError("coordinated_restore_failed") from exc

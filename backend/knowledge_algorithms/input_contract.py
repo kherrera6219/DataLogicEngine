@@ -210,6 +210,22 @@ def _contract_for(definition: KADefinition) -> dict[str, Any] | None:
     if model is not None:
         json_schema = model.model_json_schema()
         example = build_input_example(json_schema)
+        # Cross-field and allow-list validators are not described by JSON Schema.
+        if canonical_id in {"KA-012", "KA-013"}:
+            field = (
+                "active_personas" if canonical_id == "KA-012" else "required_personas"
+            )
+            example[field] = model.model_fields[field].get_default(
+                call_default_factory=True
+            )
+            if canonical_id == "KA-013":
+                example["persona_results"] = []
+        elif canonical_id == "KA-060":
+            example["branches"] = [{"id": "branch-1"}, {"id": "branch-2"}]
+        elif canonical_id == "KA-082":
+            example.update(
+                predictions=["approved", "review"], labels=["approved", "review"]
+            )
         try:
             model.model_validate(example)
             example_validates = True

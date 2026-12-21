@@ -168,3 +168,82 @@ def test_desktop_auto_login_can_bootstrap_owner_when_explicitly_enabled(
     assert payload["success"] is True
     assert payload["data"]["user"]["role"] == "owner"
     assert payload["data"]["user"]["is_admin"] is True
+
+
+class _RacingUserModel:
+    """Stand-in for ``User`` whose first SID lookup misses a row another request
+    commits a moment later, reproducing the first-launch provisioning race."""
+
+    def __init__(self, winner_sid: str):
+        self._winner_sid = winner_sid
+        self._sid_lookups = 0
+
+    def __call__(self):
+        return User()
+
+    @property
+    def query(self):
+        model = self
+
+        class _Query:
+            def filter_by(self, **kwargs):
+                if kwargs.get("sid") == model._winner_sid:
+                    model._sid_lookups += 1
+                    if model._sid_lookups == 1:
+                        return type("_Miss", (), {"first": lambda self: None})()
+                return User.query.filter_by(**kwargs)
+
+            def count(self):
+                return User.query.count()
+
+        return _Query()
+
+
+def test_desktop_user_provisioning_race_reuses_the_winning_row(app, monkeypatch):
+    import secrets
+
+    from backend.auth import api_decorators
+    from extensions import db
+
+    sid = "S-1-5-21-race"
+    winner = User()
+    winner.username = "race_winner"
+    winner.email = "race_winner@local.ukg"
+    winner.set_password(secrets.token_urlsafe(32) + "!A1a")
+    winner.sid = sid
+    db.session.add(winner)
+    db.session.commit()
+
+    monkeypatch.setattr(
+        "backend.auth.windows_identity.get_windows_user_identity",
+        lambda: {"sid": sid, "username": "race_loser"},
+    )
+    monkeypatch.setattr(api_decorators, "User", _RacingUserModel(sid))
+
+    user = api_decorators._get_or_create_desktop_user()
+
+    assert user.id == winner.id
+    assert User.query.filter_by(sid=sid).count() == 1
+
+
+def test_desktop_user_provisioning_reraises_unrelated_integrity_errors(
+    app, monkeypatch
+):
+    import pytest
+    from sqlalchemy.exc import IntegrityError
+
+    from backend.auth import api_decorators
+    from extensions import db
+
+    monkeypatch.setattr(
+        "backend.auth.windows_identity.get_windows_user_identity",
+        lambda: {"sid": "S-1-5-21-other", "username": "other_user"},
+    )
+
+    def _fail_commit():
+        raise IntegrityError("INSERT", {}, Exception("unrelated constraint"))
+
+    monkeypatch.setattr(db.session, "commit", _fail_commit)
+
+    with pytest.raises(IntegrityError):
+        api_decorators._get_or_create_desktop_user()
