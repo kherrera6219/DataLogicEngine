@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-002 |
 | Title | Product change log |
-| Document version | v1.15.0 |
+| Document version | v1.16.0 |
 | Product version | 4.5.0 |
 | Status | active |
 | Audience | Users, operators, integrators, maintainers, and release reviewers |
@@ -14,11 +14,19 @@
 | Approver | Kevin Herrera, Product Owner |
 | Source of authority | Merged source history, release manifests, and validated phase evidence |
 | Confidentiality | Public |
-| Last reviewed | 2026-12-18 |
+| Last reviewed | 2026-12-21 |
 | Next-review trigger | Any user-visible, operational, security, migration, or compatibility change |
 | Requirements and evidence | Commit history and `reports/production-readiness/2026/` |
 
 ## Unreleased source after 4.5.0
+
+- December 21 remediation. Restore activation journals each transition and
+  blocks startup during unresolved rollback. Legacy backups handle Windows
+  SQLite paths. Desktop export lists exclusions and audit warnings.
+- Gateway responses distinguish missing counts from zero. Incomplete daily
+  ledgers block metered requests. Provider notices and evaluation coverage
+  now include Claude. All 198 published algorithm examples validate against
+  their schemas. See the [verification record](docs/audits/DataLogicEngine_Remediation_2026-12-21.md).
 
 - Code review fixes (2026-12-18). Backups on the legacy data plane now
   require the recovery passphrase and are written as encrypted `.dlebackup`
