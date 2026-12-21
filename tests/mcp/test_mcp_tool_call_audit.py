@@ -74,3 +74,15 @@ def test_audit_failure_does_not_change_the_tool_result(monkeypatch):
     result = _call(_server(lambda args: args["value"]))
 
     assert result["content"][0]["text"] == "hi"
+
+
+def test_audit_outage_reports_reconciliation_without_replaying_tool(monkeypatch):
+    recorder = MagicMock()
+    recorder.log_audit_event.side_effect = RuntimeError("no audit sink")
+    monkeypatch.setattr(extensions, "audit_logger", recorder)
+    action = MagicMock(return_value="finished")
+    result = _call(_server(action))
+    action.assert_called_once()
+    assert result["content"][0]["text"] == "finished"
+    assert result["_meta"]["audit_status"] == "degraded"
+    assert result["_meta"]["audit_reference"]

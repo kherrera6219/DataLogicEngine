@@ -83,6 +83,10 @@ def test_common_client_fields_are_accepted_and_reported(app, client_key) -> None
 
 def test_stream_include_usage_sends_a_final_usage_chunk(app, client_key) -> None:
     async def fake_stream(self, request):
+        yield {
+            "type": "validation",
+            "governance_score_measurement": {"status": "measured", "value": 0.0},
+        }
         yield {"type": "chunk", "content": "hi", "run_id": "r1"}
         yield {
             "type": "done",
@@ -108,6 +112,7 @@ def test_stream_include_usage_sends_a_final_usage_chunk(app, client_key) -> None
             if line.startswith("data: ")
         ]
     assert events[-1] == "[DONE]"
+    assert json.loads(events[-3])["dle"]["governance_score"] == 0.0
     usage_chunk = json.loads(events[-2])
     assert usage_chunk["choices"] == []
     assert usage_chunk["usage"]["total_tokens"] == 5
@@ -169,3 +174,56 @@ def test_auth_and_scope_errors_use_the_openai_envelope(
     assert denied.status_code == 403
     assert denied.get_json()["error"]["type"] == "permission_error"
     assert denied.get_json()["error"]["message"]
+
+
+@pytest.mark.parametrize("stream", [False, True])
+def test_unmeasured_completion_keeps_nulls_on_wire(app, client_key, stream):
+    from dataclasses import replace
+
+    measurement = {"status": "not_measured", "value": None}
+
+    async def events(self, request):
+        yield {"type": "validation", "governance_score_measurement": measurement}
+        yield {
+            "type": "done",
+            "run_id": "fixture",
+            "usage": {},
+            "completion": {"disposition": "complete"},
+        }
+
+    target = "backend.llm_gateway.api.LLMGateway."
+    payload = {
+        "model": "dle-standard",
+        "messages": [{"role": "user", "content": "hello"}],
+        "stream": stream,
+    }
+    if stream:
+        payload["stream_options"] = {"include_usage": True}
+    with (
+        patch(target + "process_stream", new=events),
+        patch(
+            target + "process",
+            new=AsyncMock(
+                return_value=replace(
+                    _governed(), usage={}, confidence_measurement=measurement
+                )
+            ),
+        ),
+    ):
+        response = app.test_client().post(
+            URL, headers={"Authorization": f"Bearer {client_key}"}, json=payload
+        )
+        assert response.status_code == 200
+        if stream:
+            chunks = [
+                json.loads(line[6:])
+                for line in response.get_data(as_text=True).splitlines()
+                if line.startswith("data: ") and line != "data: [DONE]"
+            ]
+            assert chunks[-1]["usage"] is None
+            dle = chunks[-2]["dle"]
+        else:
+            assert response.get_json()["usage"] is None
+            dle = response.get_json()["dle"]
+    assert dle["governance_score"] is None
+    assert dle["governance_score_measurement"]["status"] == "not_measured"

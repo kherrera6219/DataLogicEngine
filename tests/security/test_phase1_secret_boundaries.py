@@ -229,3 +229,53 @@ def test_wrong_kek_fails_without_overwriting_dek_registry(tmp_path, monkeypatch)
         EncryptionManager(key_dir=str(key_dir))
 
     assert registry_path.read_bytes() == original_registry
+
+
+def test_legacy_recovery_parity_and_rejection(tmp_path, monkeypatch):
+    import sqlite3
+    from contextlib import closing
+    from backend.routes.storage_routes import _create_backup
+    from backend.storage.coordinated_backup import _decrypt_file, CoordinatedBackupError
+
+    application = _legacy_backup_app(tmp_path, monkeypatch)
+    with closing(sqlite3.connect(tmp_path / "runtime" / "ukg_database.db")) as db:
+        db.executescript(
+            "CREATE TABLE fixture(n INTEGER); INSERT INTO fixture VALUES (42);"
+        )
+    target = tmp_path / "backups"
+    with application.app_context():
+        result = _create_backup(str(target), recovery_secret=LEGACY_BACKUP_PASSPHRASE)
+    with zipfile.ZipFile(_decrypt_legacy_backup(result, tmp_path)) as archive:
+        restored = archive.extract("ukg_database.db", tmp_path / "isolated")
+        assert any(
+            b"legacy-plaintext-sentinel" in archive.read(name)
+            for name in archive.namelist()
+            if name.endswith(".json")
+        )
+    with closing(sqlite3.connect(restored)) as db:
+        assert db.execute("SELECT n FROM fixture").fetchall() == [(42,)]
+    artifact = Path(result["artifact_path"])
+    dest = tmp_path / "bad.zip"
+    for secret in ["incorrect-recovery-secret", LEGACY_BACKUP_PASSPHRASE]:
+        if secret == LEGACY_BACKUP_PASSPHRASE:
+            artifact.write_bytes(artifact.read_bytes()[:-1])
+        with pytest.raises(CoordinatedBackupError):
+            _decrypt_file(artifact, dest, secret)
+        assert not dest.exists() and not dest.with_suffix(".zip.tmp").exists()
+
+
+def test_interrupted_legacy_archive_cleans_staging(tmp_path, monkeypatch):
+    import shutil
+    from backend.routes.storage_routes import _create_backup
+
+    application = _legacy_backup_app(tmp_path, monkeypatch)
+    target = tmp_path / "backups"
+
+    def interrupt(base, *args):
+        Path(base + ".zip").write_bytes(b"partial")
+        raise OSError("interrupted")
+
+    monkeypatch.setattr(shutil, "make_archive", interrupt)
+    with application.app_context(), pytest.raises(OSError, match="interrupted"):
+        _create_backup(str(target), recovery_secret=LEGACY_BACKUP_PASSPHRASE)
+    assert not list(target.iterdir())

@@ -21,6 +21,7 @@ describe('CloudDisclosureBanner', () => {
     
     expect(screen.getByText(/Cloud AI Data Notice/i)).toBeInTheDocument();
     expect(screen.getByText(/Local data stays in app-owned services on this device/i)).toBeInTheDocument();
+    expect(screen.getByText(/Anthropic.*provider-hosted web search/i)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /LEARN MORE/i })).toHaveAttribute('href', '/about/cloud-services');
   });
 

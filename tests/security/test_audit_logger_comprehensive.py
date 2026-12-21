@@ -799,3 +799,22 @@ class TestIntegration:
         # Filter failures
         failures = audit_logger.get_audit_events(status="failure")
         assert len(failures) == 2
+
+
+def test_audit_sink_failure_writes_content_free_reconciliation_receipt(
+    audit_logger, monkeypatch
+):
+    from pathlib import Path
+    import json
+
+    monkeypatch.setattr(audit_logger, "current_log_file", audit_logger.log_dir)
+    receipt = audit_logger.log_audit_event(
+        event_type="test", request_id="b" * 32, details={"prompt": "private-example"}
+    )
+    assert receipt.degraded
+    raw = (Path(audit_logger.log_dir) / "pending-reconciliation.jsonl").read_text()
+    assert "private-example" not in raw
+    row = json.loads(raw)
+    assert row["request_id"] == "b" * 32
+    assert row["event_id"] == receipt
+    assert row["failed_sinks"] == ["primary"]

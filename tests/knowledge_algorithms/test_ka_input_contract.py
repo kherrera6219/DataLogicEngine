@@ -93,3 +93,18 @@ def test_nested_refs_and_bounds_are_filled():
     assert example == {
         "items": [{"item_id": "item-001", "score": 0.5, "digest_sha256": "0" * 64}]
     }
+
+
+def test_all_published_examples_validate_and_untyped_entries_are_explicit(manifest):
+    contracts = {
+        key: describe_input_contract(row) for key, row in manifest.entries.items()
+    }
+    internal = {"KA-Master"} | {
+        f"L{layer}-KA-{i:03d}" for layer in (9, 10) for i in range(1, 8)
+    }
+    assert {
+        key for key, row in contracts.items() if not row["schema_available"]
+    } == internal
+    assert all(
+        c["example_validates"] for c in contracts.values() if c["schema_available"]
+    )
