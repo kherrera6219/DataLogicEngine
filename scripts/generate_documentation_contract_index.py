@@ -66,6 +66,11 @@ def render(*, root: Path = ROOT, route_report: Path = DEFAULT_ROUTE_REPORT) -> s
     )
     environment = _environment_keys(root / ".env.template")
     product = versions["product"]
+    if openapi["info"]["version"] != product["version"]:
+        raise ValueError(
+            f"OpenAPI info.version {openapi['info']['version']} does not match "
+            f"product version {product['version']}"
+        )
     route_summary = routes["summary"]
     installers = installer_report.get("results", {}).get("installers", [])
     installer = installers[0] if installers else {}
