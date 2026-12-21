@@ -1,6 +1,6 @@
 # DataLogicEngine 4.5.0 review inventory
 
-December 21, 2026 · Integrated source with #142 and the gap work order.
+December 21, 2026 Â· Integrated source with #142 and the gap work order.
 
 Python AST and comment-token scan of 688 files in backend, core, app.py and models.py. Line numbers refer to this snapshot. Counts flag code for review. They do not establish defects or satisfy the CR-D4 disposition gate.
 
@@ -9,7 +9,7 @@ Python AST and comment-token scan of 688 files in backend, core, app.py and mode
 | File | Line | Function | Lines |
 |---|---|---|---|
 | backend/governed_execution/orchestrator.py | 222 | _execute | 872 |
-| backend/governed_execution/orchestrator.py | 1879 | _execute_provider | 638 |
+| backend/governed_execution/orchestrator.py | 1903 | _execute_provider | 621 |
 | backend/governed_execution/trace_persistence.py | 144 | persist_governed_trace | 596 |
 | backend/ingestion/local_ingestion.py | 272 | ingest_path | 520 |
 | backend/simulation/jobs.py | 143 | _execute | 511 |
@@ -51,8 +51,8 @@ Python AST and comment-token scan of 688 files in backend, core, app.py and mode
 | backend/dsqp/dsqp_answer_generator.py | 150 |
 | backend/dsqp/dsqp_answer_generator.py | 243 |
 | backend/dsqp/dsqp_answer_generator.py | 139 |
-| backend/governed_execution/orchestrator.py | 2748 |
-| backend/governed_execution/orchestrator.py | 3123 |
+| backend/governed_execution/orchestrator.py | 2755 |
+| backend/governed_execution/orchestrator.py | 3130 |
 | backend/governed_execution/trace_persistence.py | 736 |
 | backend/graphql_schema.py | 187 |
 | backend/graphql_schema.py | 225 |
@@ -163,10 +163,10 @@ Python AST and comment-token scan of 688 files in backend, core, app.py and mode
 | backend/governed_execution/l8_security_controls.py | 31 | noqa |
 | backend/governed_execution/l8_security_controls.py | 65 | noqa |
 | backend/governed_execution/orchestrator.py | 358 | noqa |
-| backend/governed_execution/orchestrator.py | 2227 | noqa |
-| backend/governed_execution/orchestrator.py | 2748 | noqa |
-| backend/governed_execution/orchestrator.py | 2906 | noqa |
-| backend/governed_execution/orchestrator.py | 3123 | noqa |
+| backend/governed_execution/orchestrator.py | 2234 | noqa |
+| backend/governed_execution/orchestrator.py | 2755 | noqa |
+| backend/governed_execution/orchestrator.py | 2913 | noqa |
+| backend/governed_execution/orchestrator.py | 3130 | noqa |
 | backend/governed_execution/refinement.py | 172 | noqa |
 | backend/governed_execution/ten_layers.py | 1084 | noqa |
 | backend/governed_execution/ten_layers.py | 1264 | noqa |
