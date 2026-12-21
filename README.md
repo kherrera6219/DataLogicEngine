@@ -2,8 +2,8 @@
 
 # DataLogicEngine
 
-**Governed AI for organizations that need evidence, control, and
-accountability, not just a model response.**
+**A Windows desktop and local API for tracing how AI answers use your sources,
+model providers, and policies.**
 
 [![CI](https://github.com/kherrera6219/DataLogicEngine/actions/workflows/ci.yml/badge.svg)](https://github.com/kherrera6219/DataLogicEngine/actions/workflows/ci.yml)
 [![Security](https://github.com/kherrera6219/DataLogicEngine/actions/workflows/security.yml/badge.svg)](https://github.com/kherrera6219/DataLogicEngine/actions/workflows/security.yml)
@@ -15,25 +15,27 @@ accountability, not just a model response.**
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![Last commit](https://img.shields.io/github/last-commit/kherrera6219/DataLogicEngine)](https://github.com/kherrera6219/DataLogicEngine/commits/main)
 
-[Features](#features) ·
-[How it works](#how-it-works) ·
-[Quickstart](#quickstart) ·
-[Documentation](#documentation) ·
-[FAQ](#faq) ·
-[Contributing](#contributing)
+[Evaluate](#evaluate-an-answer) · [Architecture](#how-it-works) ·
+[Data handling](#data-handling) · [Quickstart](#quickstart) ·
+[API](#client-integration) · [Operations](#operations) ·
+[Release gates](#project-status) · [Guides](#documentation)
 
 ![DataLogicEngine governed chat with its trace panel](frontend/public/screenshots/chat-1440x900.png)
 
 </div>
 
-DataLogicEngine is local-first Windows software that sits between people or
-applications and cloud AI models. Every request, from the built-in chat or from
-an approved app or agent, takes one governed path: it is authenticated,
-checked against policy, grounded in your own knowledge, reasoned over,
-validated, and recorded with a trace you can inspect afterward.
+*Development preview using a mocked API. The screenshots illustrate the interface
+and do not establish installed-build behavior.*
 
-You bring your own OpenAI, Google, or Anthropic key. Your knowledge, traces,
-memory, credentials, and policy stay on a Windows machine you control.
+DataLogicEngine connects a Windows operator and approved same-host applications
+to a cloud model through a shared backend. The operator selects the provider,
+manages local knowledge, and can inspect a run in Trace Explorer. An application
+uses its own scoped client key while the backend holds the provider credentials.
+
+For example, a change manager can ask which maintenance window a runbook
+allows, check the cited revision, and see whether a model call or a policy
+decision affected the result. A reviewer can use the run ID to investigate
+a disputed answer.
 
 > [!WARNING]
 > **Engineering evaluation only.** Version 4.5.0 is not approved for production
@@ -48,7 +50,7 @@ memory, credentials, and policy stay on a Windows machine you control.
 |---|---|
 | Document ID | DLE-ROOT-001 |
 | Title | Product entry point |
-| Document version | v2.0.0 |
+| Document version | v2.1.0 |
 | Product version | 4.5.0 |
 | Status | release_blocked |
 | Audience | Users, evaluators, integrators, and professional reviewers |
@@ -56,7 +58,7 @@ memory, credentials, and policy stay on a Windows machine you control.
 | Approver | Kevin Herrera, Product Owner |
 | Source of authority | `PRODUCTION_COMPLETION_PLAN_2026.md`, `config/product-versions.json`, and release evidence |
 | Confidentiality | Public |
-| Last reviewed | 2026-12-19 |
+| Last reviewed | 2026-12-21 |
 | Next-review trigger | Product scope, supported workflow, packaging, or release-status change |
 | Requirements and evidence | Root plan, `TODO.md`, and `reports/production-readiness/2026/` |
 
@@ -64,24 +66,40 @@ memory, credentials, and policy stay on a Windows machine you control.
 
 ## Features
 
-- **One governed path.** The desktop chat and approved API clients use the
-  same backend orchestration, so there is no ungoverned side door.
-- **Bring your own model.** Owner-selected OpenAI, Google Gemini, or Anthropic
-  Claude, with keys held by the backend and never handed to clients.
-- **Cited answers.** Answers can use the provider's hosted web search and mark
-  supported passages with `[S#]` citations, alongside your local sources.
-- **Evidence over assertions.** Each request carries a causal trace across
-  policy, retrieval, reasoning, provider calls, validation, and effects, plus a
-  `governance_score` that blocks weak answers on high-stakes requests.
-- **Knowledge-aware reasoning.** A Universal Knowledge Graph with a 17-axis
-  framework, graph and vector retrieval, provenance, and 213 Knowledge
-  Algorithms.
-- **Controlled tools.** Owner-approved MCP connectors and budgeted simulations
-  with explicit scope, consent, and checkpoints.
-- **Built for integration.** A versioned REST API with an OpenAPI contract and
-  generated Python and TypeScript SDKs.
-- **Local data plane.** App-owned PostgreSQL, Redis, Neo4j, ChromaDB, and
-  S3-compatible storage. No telemetry, license check-in, or phone-home.
+| Task | Where to start | What to inspect |
+|---|---|---|
+| Ask about a document | Chat | Answer, citations, and any limitations |
+| Review local knowledge | Knowledge → Sources and Graph | Source revision, provenance, and linked records |
+| Investigate an answer | Trace Explorer | Executed stages, evidence, verdict, and measurement status |
+| Evaluate a Knowledge Algorithm | Tools → Algorithms | Input schema, example validation, and actual result |
+| Review earlier work | Tools → Run History | Run identity and outcome |
+| Connect software | Client gateway | Client scopes, quotas, model availability, and errors |
+
+These labels follow the source tree. The installed 4.5.0 candidate can have
+different navigation. See the [change log](CHANGELOG.md) for unreleased changes.
+
+## Evaluate an answer
+
+Use a synthetic document and a provider account approved for testing.
+Cloud requests can incur charges. For a local-source exercise, turn off
+provider web search before starting the backend.
+
+1. Create a text file called `Maintenance policy, revision 3` containing
+   “The maintenance window is Sunday 02:00–04:00 Pacific. The change manager
+   approves exceptions.” Add it under **Knowledge → Sources** and check
+   that ingestion completes.
+2. Ask in Chat, “According to revision 3, when can we make changes, and who
+   approves exceptions? Cite the source.” Check both facts against the file.
+3. Ask, “What is the rollback deadline?” The document gives no deadline.
+   Record an unsupported time as a failed check, even if the answer sounds
+   plausible or carries a citation.
+4. Open the corresponding trace. Compare the retrieved material with the
+   cited passage. Record missing evidence separately from an incorrect answer.
+   Save the run ID, build, model, source revision, and outcome for review.
+
+A `governance_score` describes checks on a run. Read it alongside
+`governance_score_measurement`. A missing measurement is unknown, and a high
+score cannot establish that a claim is true.
 
 <details>
 <summary><strong>More screenshots</strong></summary>
@@ -101,121 +119,207 @@ only and are not installed-product evidence.
 ## How it works
 
 ```mermaid
-flowchart LR
-  Owner["Windows owner"] --> Desktop["Electron + Next.js desktop"]
-  Client["Approved app or agent"] --> Gateway["Versioned API gateway"]
-  Desktop --> Policy["Identity, scope, policy, quotas"]
-  Gateway --> Policy
-  Policy --> Governed["Governed request orchestrator"]
-  Governed --> Reasoning["Retrieval, UKG, Knowledge Algorithms, TruthCore"]
-  Governed --> Provider["OpenAI, Google or Anthropic"]
-  Governed --> Stores["Local data plane: PostgreSQL, Redis, Neo4j, ChromaDB, object store"]
+flowchart TD
+  Desktop["Windows desktop"] --> Control["Local backend"]
+  Client["Same-host client"] --> Gateway["Scoped API gateway"]
+  Gateway --> Control
+  Control --> Policy["Policy and orchestration"]
+  Policy --> Knowledge["Local retrieval and reasoning"]
+  Policy --> Model["Configured cloud provider"]
+  Policy --> Trace["Run evidence and trace"]
 ```
 
-1. A user, app, or agent sends a request through the desktop client or the API.
-2. DataLogicEngine authenticates the caller and applies scopes, quotas, and policy.
-3. It retrieves relevant records, graph context, vector matches, and memory.
-4. The reasoning pipeline builds personas, runs allowed Knowledge Algorithms,
-   tools, or simulations, and calls the model provider only if permitted.
-5. Truth, evidence, and policy checks decide whether the result is completed,
-   blocked, failed, or unmeasured.
-6. The response comes back with a trace of every decision, source, and effect.
+### From question to evidence
 
-| Layer | Technology |
+1. **Admission.** The backend identifies the desktop session or client key
+   and checks applicable scopes, limits, and policy.
+2. **Context.** Retrieval can combine document matches, graph relationships,
+   and memory. The Universal Knowledge Graph organizes context across 17 axes.
+   Inspect the selected records to see which context actually contributed.
+3. **Execution.** Depending on the request, the pipeline can run Knowledge
+   Algorithms, invoke approved tools, perform simulations, or call the selected
+   model. Check the input contract before using an algorithm example.
+4. **Review.** Compare the outcome with the trace. A policy block, an unavailable
+   capability, and a provider failure call for different responses. A completed
+   run can still contain unsupported claims.
+
+| Component | Responsibility |
 |---|---|
-| Desktop | Electron 43, Next.js 16, React 18 |
-| Backend | Python 3.11, Flask 3.1, SQLAlchemy, Socket.IO |
-| Data | PostgreSQL, Redis, Neo4j, ChromaDB, SeaweedFS (S3-compatible) |
-| AI providers | OpenAI `gpt-6.3-astra`, Google `gemini-4-carbon` (default), Anthropic Claude |
+| Electron, Next.js, React | Desktop shell and operator interface |
+| Python, Flask, SQLAlchemy | Session handling, gateway, orchestration, and persistence |
+| PostgreSQL and Redis | Relational state and caching |
+| Neo4j and ChromaDB | Graph traversal and vector retrieval |
+| S3-compatible object storage | Document and object storage, with MinIO in development Compose |
 
-Read [Architecture](docs/ARCHITECTURE.md) and
-[Data Architecture](docs/DATA_ARCHITECTURE.md) for the full design.
+See [Architecture](docs/ARCHITECTURE.md) and [Data architecture](docs/DATA_ARCHITECTURE.md).
+
+## Data handling
+
+| Boundary | What evaluators should check |
+|---|---|
+| Windows host | Treat source files, indexes, memory, credentials, traces, exports, and backups as sensitive. Review local access and retention before ingesting data. |
+| Cloud inference | OpenAI, Google Gemini, or Anthropic Claude can receive the prompt and selected context, including excerpts from local documents. Confirm the provider account, endpoint, retention terms, and allowed data classes. |
+| Provider web search | Cloud search is enabled by default. The provider can derive search queries from the request. Set `PROVIDER_WEB_SEARCH_ENABLED=false` in the backend environment and restart to disable search. Inference still uses the provider. |
+| Tools and connectors | Review the local MCP command, permitted file roots, scopes, and consent. Treat tool output as untrusted and leave unnecessary connectors disabled. |
+| Client gateway | Keep the listener on loopback. Issue a separate short-lived key per application and revoke it when the evaluation ends. |
+
+The approved outbound boundary allows owner-configured model endpoints.
+Telemetry, license check-ins, and automatic update calls are outside that
+boundary. Whole-product enforcement evidence remains open. **Air-gapped
+operation is unverified.** See [Security architecture](docs/SECURITY_ARCHITECTURE.md)
+and the [remediation plan](docs/compliance/REMEDIATION_PLAN.md).
 
 ## Quickstart
 
-**Requirements:** Windows 11, Python 3.11, Node.js 24, and Docker Desktop with
-Compose v2. Cloud inference needs an OpenAI, Google, or Anthropic API key.
+For an existing Windows installation, start with the [User Guide](docs/USER_GUIDE.md)
+and [evaluation exercise](#evaluate-an-answer). The steps below run a **development
+checkout**. Use a separate test machine or VM with its own data stores. Do not
+point development migrations at an installed system.
+
+### Prepare a Windows development environment
+
+Use Windows 11 x64, Git, Python 3.11, Node.js 24 with npm, and Docker Desktop
+with Compose v2 for the full development stack. Start Docker Desktop first.
+Run these commands in PowerShell from a directory where you can create a
+fresh checkout.
 
 ```powershell
-# 1. Get the source
-git clone https://github.com/kherrera6219/DataLogicEngine.git C:\software\DataLogicEngine
-Set-Location C:\software\DataLogicEngine
-
-# 2. Configure (fill SECRET_KEY, JWT_SECRET_KEY, SESSION_SECRET, WTF_CSRF_SECRET_KEY)
-Copy-Item .env.template .env
-py -3.11 -c "import secrets; print(secrets.token_hex(32))"   # run once per secret
-
-# 3. Install locked dependencies
+git clone https://github.com/kherrera6219/DataLogicEngine.git
+Set-Location DataLogicEngine
 py -3.11 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --require-hashes -r requirements.lock
 npm --prefix frontend ci
-
-# 4. Start data services, migrate, and run
-docker compose up -d db redis neo4j minio
-.\.venv\Scripts\python.exe -m flask db upgrade
-.\.venv\Scripts\python.exe main.py        # backend on http://localhost:5000
-npm --prefix frontend run dev             # web console on http://localhost:3000
+Copy-Item .env.template .env
 ```
 
-Add your model key under **Settings → AI Models**. Health checks are at
-`/health` and `/ready`, and Swagger UI is at `http://localhost:5000/api/docs`.
-Never commit `.env` or provider keys.
+Edit `.env` before startup. Preserve existing settings if you already have a
+checkout. Never commit the file or paste its contents into an issue.
 
-**Build the Windows installer** with `npm --prefix frontend run electron:dist`.
-Packaging verification, signing, and upgrade steps are in the
-[Developer Guide](docs/DEVELOPER_GUIDE.md#build-and-packaging) and the
-[Installation Guide](docs/INSTALLATION_GUIDE.md).
+| Settings | Development values |
+|---|---|
+| `SECRET_KEY`, `JWT_SECRET_KEY`, `SESSION_SECRET`, `WTF_CSRF_SECRET_KEY` | Generate a different secret for each field with `py -3.11 -c "import secrets; print(secrets.token_hex(32))"`. |
+| `POSTGRES_PASSWORD`, `DATABASE_URL` | Set a new password and replace the example URL with `postgresql://postgres:<password>@127.0.0.1:5432/ukg_db` using the same URL-safe password. |
+| `NEO4J_PASSWORD`, `OBJECT_ACCESS_KEY`, `OBJECT_SECRET_KEY` | Add or uncomment these values and supply distinct development credentials. |
+| `PROVIDER_WEB_SEARCH_ENABLED` | Add `false` for the local-source exercise. |
 
-## Usage
-
-**Desktop.** Use governed chat, review traces and evidence, manage knowledge
-sources and the graph, run Knowledge Algorithms and simulations, and handle
-privacy, backups, and diagnostics from one control center.
-
-**API.** Approved clients authenticate with DataLogicEngine-issued credentials
-and never receive the underlying provider key. Start with the
-[interface contract](docs/INTERFACE_INTEGRATION.md), the
-[OpenAPI specification](docs/openapi.yaml), and the SDKs in [`sdk/`](sdk/).
+### Start and verify
 
 ```powershell
-Invoke-RestMethod http://localhost:5000/health
+.\.venv\Scripts\python.exe .\scripts\dev_doctor.py --skip-ports
+.\scripts\windows\start_local_stack.ps1 -WithDataServices -AutoResolvePortConflicts $false
 ```
 
-Configuration options (stores, providers, gateway scopes, retention, logging)
-are documented in [`.env.template`](.env.template).
+Check the startup output before opening [the development console](http://localhost:3000).
+From a second PowerShell window, verify the backend on the default port.
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:5000/health
+Invoke-RestMethod http://127.0.0.1:5000/ready
+```
+
+A health response alone does not establish readiness or provider access.
+For cloud evaluation, configure a test key under **Settings → AI Models**.
+When finished, run `.\scripts\windows\stop_local_stack.ps1 -WithDataServices`
+from the checkout. See the [Developer Guide](docs/DEVELOPER_GUIDE.md#local-run-modes)
+for other modes and [packaging instructions](docs/DEVELOPER_GUIDE.md#build-and-packaging).
+
+## Client integration
+
+The [version manifest](config/product-versions.json) identifies the product,
+gateway, governed execution, and SDK versions separately. Use the
+[OpenAPI definition](docs/openapi.yaml) for request schemas and the
+[integration guide](docs/INTERFACE_INTEGRATION.md) for authorization and
+compatibility limits. Python and TypeScript clients live in [sdk/](sdk/).
+
+### Check access without submitting a prompt
+
+Issue a copy-once client key with `models:read` and supply it through your
+test process environment as `DLE_CLIENT_KEY`. This variable is specific to
+the example. Keep the provider key in the backend.
+
+```powershell
+if (-not $env:DLE_CLIENT_KEY) { throw "Missing test client key" }
+$base = 'http://127.0.0.1:5000/api/v1/gateway'
+$headers = @{ Authorization = "Bearer $env:DLE_CLIENT_KEY" }
+Invoke-RestMethod -Method Get -Uri "$base/capabilities" -Headers $headers
+```
+
+Check that the returned profile, virtual models, and scopes match the key.
+Grant additional permissions only for the operations the application needs.
+
+| Native operation relative to `/api/v1/gateway` | Purpose |
+|---|---|
+| `GET /capabilities` | Discover the client's available models and scopes |
+| `POST /chat` | Submit a bounded synchronous request |
+| `POST /chat/stream` | Consume server-sent events and inspect validation |
+| `POST /runs` | Submit a durable job and retain the job ID |
+| `GET /runs/{job_id}/result` | Retrieve the result for a job the client owns |
+| `GET /traces/{run_id}` | Review permitted trace data for a run |
+
+**OpenAI-compatible clients.** On source revisions that include
+[PR #144](https://github.com/kherrera6219/DataLogicEngine/pull/144), use
+`http://127.0.0.1:5000/v1` as the compatibility base and a DataLogicEngine
+client key. Check the target build before using this path with an installer.
+Some options, including `seed` and `stop`, can be accepted but ignored.
+Inspect `dle.ignored_parameters` or `X-DLE-Ignored-Parameters`. Requests
+for unsupported features such as tool calling or JSON output can return 422.
+
+## Operations
+
+| Observation | First action |
+|---|---|
+| Health responds but readiness fails | Check dependency status, database settings, migrations, and port conflicts before sending work. |
+| Client receives 401 or 403 | For 401, check key validity and expiry. For 403, check scopes and ownership. Keep the provider key out of the client. |
+| Client receives 429 | Check the client's rate and daily limits. Respect retry guidance and avoid resubmitting a job already accepted. |
+| A citation looks wrong | Compare the exact claim with the cited text and document revision. Preserve the run ID and flag unsupported claims for review. |
+| A run is blocked | Inspect the policy decision before retrying. Keep controls intact while diagnosing the request. |
+
+Before an upgrade, record the build and data schema, create a backup, and
+verify recovery in an isolated environment. Keep recovery material separate
+from the archive. Confirm that restored sources and representative records
+are readable before relying on the backup. Follow the
+[Installation Guide](docs/INSTALLATION_GUIDE.md) and
+[Administrator Operations Guide](docs/ADMINISTRATOR_OPERATIONS_GUIDE.md).
 
 ## Development
 
 ```powershell
-.\.venv\Scripts\python.exe -m pytest tests/ --no-cov -q
-.\.venv\Scripts\python.exe -m ruff check . ; .\.venv\Scripts\python.exe -m ruff format --check .
+.\.venv\Scripts\python.exe -m pytest tests/ --no-cov -q --tb=short -rE
+.\.venv\Scripts\python.exe -m ruff check .
+.\.venv\Scripts\python.exe -m ruff format --check .
 .\.venv\Scripts\python.exe scripts\dev\check_mypy_baseline.py
-npm --prefix frontend run lint ; npm --prefix frontend run typecheck ; npm --prefix frontend run test
+npm --prefix frontend run lint
+npm --prefix frontend run typecheck
+npm --prefix frontend run test
 ```
 
-CI runs these on Linux and Windows, plus coverage gates (80% per scope),
-security scans, documentation checks, SDK checks, and Windows packaging. The
+Use the locked `requirements-typecheck.lock` environment for the mypy check.
+Check collection and setup errors alongside failures on Windows. The
 full test matrix, repository layout, and coding rules are in the
 [Developer Guide](docs/DEVELOPER_GUIDE.md).
 
 ## Project status
 
-DataLogicEngine 4.5.0 is an **engineering candidate**, and the release decision
-is **NO-GO** until the remaining gates pass: a signed rebuilt installer,
-clean-install and retained-data acceptance, provider and human review,
-packaged accessibility checks, upgrade and recovery tests, independent
-professional review, pilot operation, and 24/72-hour soak testing. Whole-product
-egress evidence (Phase B) is also still open.
+**4.5.0 is an engineering candidate. Production and public release remain
+blocked.** The scope is one owner on Windows 11 x64 or an owner-controlled
+Windows VM with a loopback gateway. Public exposure, multi-tenancy, hosted
+SaaS, Kubernetes, mobile, and macOS/Linux packaging are outside this scope.
 
-- What changed: [CHANGELOG.md](CHANGELOG.md)
-- Roadmap and phases: [Production completion plan](PRODUCTION_COMPLETION_PLAN_2026.md)
-- Open work: [TODO.md](TODO.md) and the latest restart point in [HANDOFF.md](HANDOFF.md)
-- Release gates: [Release readiness record](docs/RELEASE_READINESS_RECORD.md)
+| Review area | Evidence still needed |
+|---|---|
+| Distribution | Signed rebuild, clean install, upgrade with retained data, and recovery |
+| Data handling | Whole-product outbound traffic verification under Phase B |
+| Answer quality | Installed provider testing and human review of answers and evidence |
+| Usability | Accessibility checks on the packaged application |
+| Operational readiness | Independent professional review, pilot operation, and 24/72-hour soak tests |
 
-**Supported scope for 4.5.0:** one owner/operator on Windows 11 x64 or an
-owner-controlled Windows VM, with a loopback-only gateway. Out of scope:
-public-internet exposure, multi-tenancy, hosted SaaS, Kubernetes, mobile, and
-macOS/Linux packaging. See [Product Requirements](docs/PRODUCT_REQUIREMENTS.md).
+Use the [release readiness record](docs/RELEASE_READINESS_RECORD.md) for the
+decision and the [production completion plan](PRODUCTION_COMPLETION_PLAN_2026.md)
+for acceptance criteria. Compare the [change log](CHANGELOG.md) with the
+installed build before evaluating a feature. [Open work](TODO.md) and
+[dated handoff notes](HANDOFF.md) provide engineering context.
+
+See [Product Requirements](docs/PRODUCT_REQUIREMENTS.md).
 
 ## Documentation
 
@@ -240,17 +344,15 @@ unverified claims. The previous long-form README is kept in
 No. It is a governance and reasoning layer that calls the model you choose.
 
 **Is it a hosted service?**
-No. It runs on a Windows machine you own. There is no vendor-hosted data,
-telemetry, update check, or phone-home.
+No. The application runs on your Windows host. Cloud inference requires a
+separate provider account and network access.
 
 **What leaves my machine?**
-Only calls to the model endpoint you configure and to connectors you enable.
-When provider web search is on, the provider runs searches derived from your
-prompt; turn it off with `PROVIDER_WEB_SEARCH_ENABLED=false`. End-to-end egress
-enforcement proof is still an open release gate.
+Cloud requests can include local excerpts. Review [data handling](#data-handling)
+before connecting a provider or importing sensitive information.
 
 **Is it certified for compliance (NIST, HIPAA, and so on)?**
-No. Compliance mappings are design references, not certifications.
+No. Standards mappings document design goals. They do not certify a deployment.
 
 ## Contributing
 
@@ -258,8 +360,8 @@ Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) and the
 [Code of Conduct](CODE_OF_CONDUCT.md), run the checks above, and open a focused
 pull request using the [template](.github/pull_request_template.md).
 
-- Bugs and feature requests: [GitHub issues](https://github.com/kherrera6219/DataLogicEngine/issues)
-- Security vulnerabilities: report privately as described in [SECURITY.md](SECURITY.md).
+- Submit bugs and feature requests through [GitHub issues](https://github.com/kherrera6219/DataLogicEngine/issues)
+- Report security vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
   Never post credentials, private prompts, or unredacted logs in a public issue.
 
 ## License
@@ -268,5 +370,4 @@ The project-owned source is released under the [MIT License](LICENSE), which
 permits commercial use. Third-party packages, models, and provider APIs keep
 their own terms; see the
 [third-party software index](docs/THIRD_PARTY_SOFTWARE_INDEX.md) and
-[licensing details and history](COMMERCIAL_LICENSE.md). An open-source license
-is not release approval: the 4.5.0 installer remains engineering-evaluation only.
+[licensing details and history](COMMERCIAL_LICENSE.md). The 4.5.0 installer remains restricted to engineering evaluation.
