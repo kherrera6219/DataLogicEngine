@@ -38,11 +38,19 @@ def _anonymous_get_responses(app, client):
         yield rule, client.get(_sample_route_path(rule.rule))
 
 
+# A refusal is an explicit authentication or authorization answer. A 5xx is
+# not: a route that crashes for an anonymous caller has no guard, and it starts
+# answering the moment its bug is fixed. Counting it as refused let ten broken,
+# unguarded routes pass this gate.
+REFUSAL_STATUSES = frozenset({401, 403})
+
+
 def test_only_allowlisted_reads_answer_anonymous_callers(app, client):
     unexpected = [
         f"{rule.rule} ({rule.endpoint}) -> {response.status_code}"
         for rule, response in _anonymous_get_responses(app, client)
-        if response.status_code < 400 and rule.endpoint not in ANONYMOUS_READ_ALLOWLIST
+        if response.status_code not in REFUSAL_STATUSES
+        and rule.endpoint not in ANONYMOUS_READ_ALLOWLIST
     ]
     assert unexpected == [], (
         "anonymous read routes outside the allowlist:\n" + "\n".join(unexpected)

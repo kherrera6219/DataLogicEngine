@@ -121,6 +121,35 @@ describe('Proxy', () => {
         }
     });
 
+    it('limits the production CSP to same-origin and the loopback backend', () => {
+        const req = createRequest('/dashboard', { session: 'valid-token' });
+        const originalNodeEnv = process.env.NODE_ENV;
+        process.env.NODE_ENV = 'production';
+
+        const mockResHeaderSet = vi.fn();
+        vi.mocked(NextResponse.next).mockReturnValue({
+            headers: {
+                set: mockResHeaderSet
+            }
+        } as any);
+
+        try {
+            proxy(req);
+            const csp = String(mockResHeaderSet.mock.calls.find((call) => call[0] === 'Content-Security-Policy')?.[1]);
+            const connectSrc = csp.split(';').find((directive) => directive.trim().startsWith('connect-src')) ?? '';
+            expect(connectSrc.trim().split(/\s+/).slice(1)).toEqual([
+                "'self'",
+                'http://localhost:5000',
+                'http://127.0.0.1:5000',
+                'ws://localhost:5000',
+                'ws://127.0.0.1:5000',
+            ]);
+            expect(csp).not.toMatch(/googleapis|gstatic|unsplash/);
+        } finally {
+            process.env.NODE_ENV = originalNodeEnv;
+        }
+    });
+
     it('should not permit desktop bypass when runtime mode is cloud', () => {
         const req = createRequest('/dashboard', {}, { 'x-datalogic-desktop': 'true' });
         const originalRuntimeMode = process.env.NEXT_PUBLIC_APP_RUNTIME_MODE;

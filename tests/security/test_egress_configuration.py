@@ -11,6 +11,7 @@ import pytest
 from sqlalchemy.exc import OperationalError
 
 from backend import egress_configuration_cli
+from backend.llm_gateway.provider_manifest import PROVIDERS
 from backend.llm_gateway.egress_configuration import (
     build_effective_egress_configuration,
     resolve_model_endpoint,
@@ -20,7 +21,22 @@ URL = "/api/v1/admin/gateway/egress-configuration"
 SECRET_KEY = "sk-test-cr-b6-secret-value"
 ENDPOINT_SECRET = "endpoint-credential-cr-b6"
 
+# Every provider's key and base-URL variables come from the manifest, so a new
+# provider is cleared automatically. A host that sets one (ANTHROPIC_BASE_URL
+# is common on developer machines) must not leak into these assertions.
+_PROVIDER_ENV = tuple(
+    sorted(
+        {name for provider in PROVIDERS for name in provider.api_key_environment}
+        | {
+            provider.base_url_environment
+            for provider in PROVIDERS
+            if provider.base_url_environment
+        }
+    )
+)
+
 _ENV = (
+    *_PROVIDER_ENV,
     "OPENAI_API_KEY",
     "GOOGLE_API_KEY",
     "GEMINI_API_KEY",

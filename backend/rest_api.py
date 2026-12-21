@@ -8,6 +8,7 @@ All endpoints follow RESTful conventions and return consistent JSON responses.
 from flask import Blueprint, request, jsonify, current_app, g
 from datetime import datetime, UTC
 import logging
+from backend.auth.api_decorators import api_login_required
 from backend.utils.error_normalization import normalize_public_error_message
 
 # Set up logging
@@ -15,6 +16,14 @@ logger = logging.getLogger(__name__)
 
 # Create Blueprint for REST API
 rest_api = Blueprint("rest_api", __name__, url_prefix="/api/v1")
+
+
+@rest_api.before_request
+@api_login_required
+def require_authenticated_caller():
+    """Refuse anonymous callers. Only the legacy app factory registers this
+    blueprint, but /query reaches the model gateway, so it is never public."""
+    return None
 
 
 # Standard response formatters

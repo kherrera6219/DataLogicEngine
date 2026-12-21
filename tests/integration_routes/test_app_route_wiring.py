@@ -20,3 +20,33 @@ def test_removed_server_rendered_page_routes_are_not_registered(app):
 
     assert "/chat" not in rules
     assert "/knowledge-graph" not in rules
+    # Template pages whose templates no longer exist (they only answered 500).
+    for removed in ("/api-docs", "/about", "/contact", "/terms", "/privacy"):
+        assert removed not in rules
+
+
+def test_unimplemented_context_expert_routes_refuse_anonymous_callers(client):
+    """Context experts have no backing store: anonymous callers get 401."""
+    response = client.get("/api/contextual/experts")
+
+    assert response.status_code == 401
+    assert response.get_json()["code"] == "UNAUTHORIZED"
+
+
+def test_unimplemented_context_expert_routes_answer_501_when_signed_in(
+    client, monkeypatch
+):
+    """A signed-in caller learns the capability is missing instead of seeing 500."""
+    from backend.auth import api_decorators
+
+    monkeypatch.setattr(api_decorators, "check_api_auth", lambda: (True, object()))
+    for path in (
+        "/api/contextual/experts",
+        "/api/contextual/experts/e1",
+        "/api/contextual/expertise-model/e1",
+        "/api/contextual/by-sector/s1",
+        "/api/contextual/branch-structure",
+    ):
+        response = client.get(path)
+        assert response.status_code == 501, path
+        assert response.get_json()["code"] == "CONTEXT_EXPERTS_NOT_IMPLEMENTED"

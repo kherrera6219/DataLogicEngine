@@ -205,7 +205,26 @@ def test_node_repository_paths(monkeypatch):
     db_session.rollback.assert_called()
 
 
+def test_rest_api_refuses_anonymous_callers():
+    app = Flask(__name__)
+    app.config["TESTING"] = True
+    app.config["LOGIN_DISABLED"] = False
+    from extensions import login_manager
+
+    login_manager.init_app(app)
+    app.register_blueprint(rest_api_module.rest_api)
+    client = app.test_client()
+
+    for method, path in (("get", "/api/v1/graph/stats"), ("post", "/api/v1/query")):
+        response = getattr(client, method)(path, json={"query": "hello"})
+        assert response.status_code == 401, path
+        assert response.get_json()["code"] == "UNAUTHORIZED"
+
+
 def test_rest_api_paths(monkeypatch):
+    from backend.auth import api_decorators
+
+    monkeypatch.setattr(api_decorators, "check_api_auth", lambda: (True, object()))
     app = Flask(__name__)
     app.config["TESTING"] = True
     app.register_blueprint(rest_api_module.rest_api)

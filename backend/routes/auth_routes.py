@@ -14,6 +14,7 @@ import os
 
 from flask import Blueprint, request, jsonify, session, current_app
 from flask_login import current_user, login_user
+from sqlalchemy.exc import IntegrityError
 
 from extensions import db
 from backend.auth.api_decorators import check_desktop_request_auth
@@ -198,7 +199,21 @@ def desktop_auto_login():
         # subsequent user); it is no longer stored on User (single-mode, Phase E).
 
         db.session.add(user)
-        db.session.commit()
+        try:
+            db.session.commit()
+        except IntegrityError:
+            # A signed request racing this sign-in provisioned the same SID
+            # first. Sign in as that row; any other integrity failure has no
+            # row for this SID and is raised unchanged.
+            db.session.rollback()
+            existing = User.query.filter_by(sid=sid).first()
+            if existing is None:
+                raise
+            login_user(existing, remember=True)
+            return success_response(
+                message="Desktop auto-login successful",
+                data={"user": existing.to_dict()},
+            )
 
         from models import AuditLog
 
