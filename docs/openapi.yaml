@@ -21,7 +21,7 @@ tags:
   - name: Authentication
     description: Desktop single-owner auth and CSRF helpers.
   - name: LLM Gateway
-    description: User-selected OpenAI or Google/Gemini cloud model execution.
+    description: Configured cloud model execution. Provider availability depends on the route and policy.
   - name: Truth Engine
     description: Truth Engine sessions, gate checks, memory, and event surfaces.
   - name: Knowledge Algorithms
@@ -1641,10 +1641,25 @@ paths:
             schema: {$ref: "#/components/schemas/OpenAIChatCompletionRequest"}
       responses:
         "200":
-          description: OpenAI-shaped completion JSON or SSE chunks with a `dle` governance extension.
+          description: OpenAI-shaped completion JSON or SSE chunks. The finish chunk carries governance fields in dle. The optional stream usage chunk can report null for missing counts.
           content:
             application/json:
-              schema: {type: object}
+              schema:
+                type: object
+                properties:
+                  dle:
+                    type: object
+                    properties:
+                      governance_score: {$ref: "#/components/schemas/ChatResponse/properties/governance_score"}
+                      governance_score_measurement: {$ref: "#/components/schemas/ChatResponse/properties/governance_score_measurement"}
+                  usage:
+                    type: object
+                    nullable: true
+                    description: Null if either count is unavailable. Zero requires a measurement.
+                    properties:
+                      prompt_tokens: {type: integer, minimum: 0}
+                      completion_tokens: {type: integer, minimum: 0}
+                      total_tokens: {type: integer, minimum: 0}
             text/event-stream:
               schema: {type: string}
         "401": {description: Invalid client key.}

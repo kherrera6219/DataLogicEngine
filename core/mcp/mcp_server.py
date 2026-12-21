@@ -301,11 +301,18 @@ class MCPServer(MCPRequestHandler):
                 raise MCPError(MCPErrorCode.TOOL_EXECUTION_ERROR, str(exc)) from exc
             success = True
 
-            self._audit_tool_call(
+            receipt = self._audit_tool_call(
                 tool_name, arguments, execution_context, status="success"
             )
-
-            return {"content": [{"type": "text", "text": str(result)}]}
+            payload: dict[str, Any] = {
+                "content": [{"type": "text", "text": str(result)}]
+            }
+            if receipt:
+                payload["_meta"] = {
+                    "audit_status": "degraded",
+                    "audit_reference": receipt,
+                }
+            return payload
         except Exception as e:
             self._audit_tool_call(
                 tool_name,
@@ -396,27 +403,29 @@ class MCPServer(MCPRequestHandler):
         *,
         status: str,
         error_code: Optional[str] = None,
-    ) -> None:
+    ) -> str | None:
         """Record one MCP tool execution in the enterprise audit log.
 
         Audit failures are logged but never change the tool result.
         """
-        details: Dict[str, Any] = {
-            "server": self.name,
-            "tool": tool_name,
-            "arguments_sha256": hashlib.sha256(
-                json.dumps(arguments, sort_keys=True, default=str).encode("utf-8")
-            ).hexdigest(),
-            "status": status,
-        }
-        if error_code is not None:
-            details["error_code"] = error_code
-        user_id = getattr(execution_context, "user_id", None)
+        reference = uuid.uuid4().hex
         try:
+            details: Dict[str, Any] = {
+                "server": self.name,
+                "tool": tool_name,
+                "arguments_sha256": hashlib.sha256(
+                    json.dumps(arguments, sort_keys=True, default=str).encode("utf-8")
+                ).hexdigest(),
+                "status": status,
+            }
+            if error_code is not None:
+                details["error_code"] = error_code
+            user_id = getattr(execution_context, "user_id", None)
             from extensions import audit_logger
 
-            audit_logger.log_audit_event(
+            event_id = audit_logger.log_audit_event(
                 event_type="mcp_tool_execution",
+                request_id=reference,
                 user_id=str(user_id) if user_id is not None else "system",
                 resource_id=tool_name,
                 action="TOOL_CALL",
@@ -424,12 +433,17 @@ class MCPServer(MCPRequestHandler):
                 details=details,
                 ip_address="127.0.0.1",
             )
+            if getattr(event_id, "degraded", False) is True:
+                return str(event_id)
+            return None
         except Exception as audit_err:
-            logger.warning(
-                "Failed to audit MCP tool call %s: %s",
-                tool_name,
+            logger.error(
+                "MCP audit degraded reference=%s outcome=%s error=%s",
+                reference,
+                status,
                 type(audit_err).__name__,
             )
+            return reference
 
     def register_tool(
         self,

@@ -1,5 +1,6 @@
 'use client';
 
+import { providerNames } from '@/lib/provider-disclosure';
 import React from 'react';
 import Link from "next/link";
 import {
@@ -308,7 +309,7 @@ export default function DashboardPage() {
                           <span className="text-xs text-gray-300">
                             {configuredProviderCount > 0
                               ? `${configuredProviderCount} provider key${configuredProviderCount === 1 ? '' : 's'} saved`
-                              : 'Save an OpenAI or Google key to enable'}
+                              : `Save a provider key to enable (${providerNames})`}
                           </span>
                           <Link href="/settings">
                              <Button size="sm" variant="ghost" className="h-6 text-xs text-blue-400 hover:text-white px-2 py-0">

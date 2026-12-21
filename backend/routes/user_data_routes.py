@@ -6,6 +6,7 @@ Implements GDPR Article 17 (Right to Erasure) and Article 20 (Data Portability).
 """
 
 import json
+import uuid
 from datetime import datetime, UTC
 from typing import Tuple, Dict, Any, Union
 
@@ -34,13 +35,13 @@ user_data_bp = Blueprint("user_data", __name__, url_prefix="/api/v1/user/data")
 @limiter.limit("5 per hour")  # Rate limit exports to prevent abuse
 def export_user_data() -> Union[Response, Tuple[Response, int]]:
     """
-    Export all data associated with the current user in JSON format.
+    Export the current profile and simulation results as JSON.
 
     Includes profile, simulation history (results only), and metadata.
     Implements GDPR Article 20 (Data Portability).
 
     Returns:
-        JSON file download with all user data
+        JSON file download with profile and simulation results
     """
     try:
         auth_user = get_authenticated_principal()
@@ -78,10 +79,11 @@ def export_user_data() -> Union[Response, Tuple[Response, int]]:
         json_data = json.dumps(data, indent=2, default=str)
 
         # Log the export for audit
+        audit_headers: dict[str, str] = {}
         try:
             from extensions import audit_logger
 
-            audit_logger.log_audit_event(
+            receipt = audit_logger.log_audit_event(
                 event_type="DATA_EXPORT",
                 user_id=user_id,
                 action="USER_DATA_EXPORTED",
@@ -91,14 +93,21 @@ def export_user_data() -> Union[Response, Tuple[Response, int]]:
                     "simulation_count": len(simulation_results),
                 },
             )
-        except Exception as e:
-            logger.warning(f"Failed to log data export audit event: {e}")
+            if getattr(receipt, "degraded", False) is True:
+                audit_headers["X-DLE-Audit-Reference"] = str(receipt)
+        except Exception:
+            audit_headers["X-DLE-Audit-Reference"] = uuid.uuid4().hex
+            logger.error(
+                "Export audit degraded reference=%s",
+                audit_headers["X-DLE-Audit-Reference"],
+            )
 
         return Response(
             json_data,
             mimetype="application/json",
             headers={
-                "Content-Disposition": f"attachment;filename=ukg_data_export_{auth_user.username}.json"
+                **audit_headers,
+                "Content-Disposition": f"attachment;filename=ukg_data_export_{auth_user.username}.json",
             },
         )
 
@@ -146,6 +155,7 @@ def delete_user_profile() -> Tuple[Response, int]:
         # local user on next launch). The legacy owner-self-delete guard was removed
         # with roles (auth-deprecation Phase E).
 
+        audit_warnings: list[str] = []
         # Audit destructive action BEFORE deletion
         sid = getattr(
             auth_user, "windows_sid", getattr(auth_user, "sid", "LOCAL_FALLBACK")
@@ -153,7 +163,7 @@ def delete_user_profile() -> Tuple[Response, int]:
         try:
             from extensions import audit_logger
 
-            audit_logger.log_audit_event(
+            receipt = audit_logger.log_audit_event(
                 event_type="DATA_DELETION",
                 user_id=user_id,
                 action="PROFILE_WIPE",
@@ -164,8 +174,11 @@ def delete_user_profile() -> Tuple[Response, int]:
                     "scope": "FULL_PROFILE_AND_SIMULATIONS",
                 },
             )
-        except Exception as e:
-            logger.warning(f"Failed to log deletion audit event: {e}")
+            if getattr(receipt, "degraded", False) is True:
+                audit_warnings.append(str(receipt))
+        except Exception:
+            audit_warnings.append(uuid.uuid4().hex)
+            logger.error("Deletion audit degraded reference=%s", audit_warnings[-1])
 
         from backend.storage.user_deletion import run_user_deletion
 
@@ -191,7 +204,7 @@ def delete_user_profile() -> Tuple[Response, int]:
         try:
             from extensions import audit_logger
 
-            audit_logger.log_audit_event(
+            receipt = audit_logger.log_audit_event(
                 event_type="DATA_DELETION",
                 user_id=None,  # User no longer exists
                 action="PROFILE_WIPE",
@@ -202,8 +215,11 @@ def delete_user_profile() -> Tuple[Response, int]:
                     "policy_version": tombstone.policy_version,
                 },
             )
-        except Exception as e:
-            logger.warning(f"Failed to log deletion completion audit: {e}")
+            if getattr(receipt, "degraded", False) is True:
+                audit_warnings.append(str(receipt))
+        except Exception:
+            audit_warnings.append(uuid.uuid4().hex)
+            logger.error("Deletion audit degraded reference=%s", audit_warnings[-1])
 
         return success_response(
             {
@@ -211,6 +227,11 @@ def delete_user_profile() -> Tuple[Response, int]:
                 "policy_version": tombstone.policy_version,
                 "store_status": tombstone.store_status,
                 "postgresql_rows_deleted": postgres_deleted,
+                **(
+                    {"audit_status": "degraded", "audit_references": audit_warnings}
+                    if audit_warnings
+                    else {}
+                ),
             },
             "Your profile and associated data have been permanently deleted.",
         )

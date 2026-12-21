@@ -1,5 +1,6 @@
 'use client';
 
+import { providerNames } from '@/lib/provider-disclosure';
 import React, { useState } from 'react';
 import { Cloud, X, ExternalLink, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
@@ -36,7 +37,7 @@ export function CloudDisclosureBanner() {
               <ShieldCheck className="h-3 w-3" />
             </p>
             <p className="text-xs text-white/95 font-medium leading-tight">
-              Local data stays in app-owned services on this device, but governed AI requests may send disclosed prompts and selected context to the configured OpenAI or Google provider.
+              Local data stays in app-owned services on this device at rest. Cloud requests may send prompts, selected context and tool results to your configured provider ({providerNames}). Provider-hosted web search is on by default.
             </p>
           </div>
         </div>

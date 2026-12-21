@@ -12,11 +12,12 @@ import json
 import os
 import shutil
 import sqlite3
+from contextlib import closing
 import tempfile
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
-from urllib.parse import unquote, urlparse
+from sqlalchemy.engine import make_url
 from typing import Any
 
 from flask import Blueprint, current_app, jsonify, request
@@ -97,12 +98,13 @@ def _sqlite_path_from_database_url() -> Path | None:
     url = str(current_app.config.get("SQLALCHEMY_DATABASE_URI") or "")
     if not url.startswith("sqlite"):
         return None
-    parsed = urlparse(url)
-    if parsed.path:
-        return Path(unquote(parsed.path)).resolve()
-    if ":///" in url:
-        return Path(unquote(url.split(":///", 1)[1])).resolve()
-    return None
+    database = make_url(url).database
+    if not database or database == ":memory:":
+        return None
+    path = Path(database)
+    if not path.is_absolute():
+        path = Path(current_app.instance_path) / path
+    return path.resolve()
 
 
 def _directory_size(path: Path) -> int:
@@ -273,8 +275,8 @@ def _create_backup(
         if db_path and db_path.exists():
             sqlite_target = staging_dir / "ukg_database.db"
             with (
-                sqlite3.connect(db_path) as source_db,
-                sqlite3.connect(sqlite_target) as target_db,
+                closing(sqlite3.connect(db_path)) as source_db,
+                closing(sqlite3.connect(sqlite_target)) as target_db,
             ):
                 source_db.backup(target_db)
             components["sqlite"] = {"path": str(db_path), "included": True}
@@ -307,7 +309,7 @@ def _create_backup(
             plaintext_zip, final_path, recovery_secret
         )
     finally:
-        shutil.rmtree(working_root, ignore_errors=True)
+        shutil.rmtree(working_root)
 
     return {
         "artifact_path": str(final_path),

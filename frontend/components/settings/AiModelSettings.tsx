@@ -1,5 +1,6 @@
 'use client';
 
+import { providerNames } from '@/lib/provider-disclosure';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Brain, CheckCircle2, Download, Eye, FlaskConical, RefreshCw, Save, Power, History, ShieldCheck, Trash2 } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -539,7 +540,7 @@ export function AiModelSettings() {
         <Card className="xl:col-span-2">
           <CardHeader>
             <CardTitle className="text-base">Active Model Configuration</CardTitle>
-            <CardDescription>Choose any supported OpenAI, Google Gemini or Anthropic Claude model and save its credentials. Gemini is the default; other providers are used only when you select them.</CardDescription>
+            <CardDescription>Choose a supported model from {providerNames} and save its credentials. Gemini is the default; other providers are used only when you select them.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
             <div className="grid gap-4 md:grid-cols-2">

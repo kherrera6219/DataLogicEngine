@@ -31,12 +31,10 @@ signed two-machine TLS/firewall qualification passes. Browser apps on the same
 machine may call the `/v1` client API (see "OpenAI compatibility" below);
 public-internet exposure is outside the contract.
 
-The unsigned 4.4.6 engineering installer includes the October 26 dependency/chat
-repair and passes payload checks. Local/GitHub dependency scans pass without
-exceptions. Installed gateway/provider, authenticated-client, load, lifecycle,
-and two-machine acceptance remain open; earlier Program Files observations
-belong to another artifact. Exact build/CI evidence is in
-`audits/CI_CHAT_REPAIR_2026-10-26.md`. Production/public release is **NO-GO**.
+The December 21 review targets 4.5.0 source at main `eeab648` with the
+data-rights and backup changes from #142 under evaluation. The October 26
+[installer evidence](audits/CI_CHAT_REPAIR_2026-10-26.md) applies only to the earlier
+build. Production and public release remain **NO-GO**.
 
 ## Version and route policy
 
@@ -95,24 +93,32 @@ unavailable, and offline/queued where explicitly allowed.
 
 Responses must report only executed stages and measured values. Null confidence
 or quality remains `not measured`.
-Gateway chat responses, failure payloads, the OpenAI-compatible `dle` block
-and the stream `validation` event carry `governance_score` and
-`governance_score_measurement`. The older `confidence_score` and
-`confidence_measurement` fields carry the same values and are deprecated;
-new clients should read the `governance_score` fields. Safe error envelopes contain a stable code/
+Read `governance_score` together with `governance_score_measurement`.
+A missing measurement or a `not_measured` result can produce a null score.
+Preserve measured zero. Native confidence aliases remain deprecated.
+
+| Response | Where to read scores | Usage |
+|---|---|---|
+| Native chat | Governed response or failure payload | Use available counters only |
+| Native stream | Validation event | Completion event |
+| Compatible JSON | Completion `dle` extension | Top-level `usage` is null for incomplete counters |
+| Compatible stream | Finish chunk in `dle` | Request `stream_options.include_usage` for a separate usage chunk. Its value can be null. |
+| Compatible failure | Read `dle` when governed evidence exists | Admission failures can precede measurement |
+
+Safe error envelopes contain a stable code/
 class, correlation/trace identity when available, retry guidance, and no secret
 or private content. Validation, policy, provider, rate/quota, timeout,
 cancellation, internal, readiness, and capability errors remain distinguishable.
 
 ## Client Gateway profiles
 
-| Profile | Status | Use |
+| 4.5.0 profile | Client and evidence | Approval |
 |---|---|---|
-| `desktop_loopback` | Implemented | Built-in desktop/reference client |
-| `same_host_gateway` | Engineering checkpoint | Named local applications using native API/SDKs |
-| `private_windows_gateway` | Disabled/unqualified | Later approved Windows clients over qualified TLS/firewall policy |
-| Same-host browser client | Engineering checkpoint | Browser app on this PC calling `/v1/*` with a client key (CORS, no cookies) |
-| Public gateway | Unsupported | Not part of the product contract |
+| `desktop_loopback` | Built-in client, source and factory tests | Installed qualification open |
+| `same_host_gateway` | Local applications, native and compatible API fixtures | Engineering only |
+| Same-host browser | Client key on this PC, cookie-free `/v1/*`, CORS and CSRF tests | Engineering only |
+| `private_windows_gateway` | Separate two-machine TLS and firewall test required | Disabled and unqualified |
+| Public gateway | Outside the deployment boundary | Unsupported |
 
 The owner issues each client one copy-once key and minimum scopes. Durable state
 records protected verification material, never the original key. Rotation may

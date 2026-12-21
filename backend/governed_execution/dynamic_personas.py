@@ -22,6 +22,7 @@ import logging
 import os
 import time
 from datetime import UTC, datetime
+from backend.llm_gateway.usage_counts import measured_tokens
 from typing import Any
 
 from backend.dsqp.dsqp_answer_generator import _SYSTEM_PROMPT
@@ -183,8 +184,7 @@ async def generate_persona_answers(
                     logger.debug("Persona provider client close failed", exc_info=True)
         duration_ms = int((time.monotonic() - clock) * 1000)
         usage = output.get("usage") if isinstance(output.get("usage"), dict) else {}
-        tokens_in = int(usage.get("prompt_tokens", 0) or 0)
-        tokens_out = int(usage.get("completion_tokens", 0) or 0)
+        tokens_in, tokens_out = measured_tokens(usage)
         ok = bool(output.get("ok")) and bool(str(output.get("answer") or "").strip())
         error_class = None
         if not ok:
@@ -205,9 +205,9 @@ async def generate_persona_answers(
             tokens_out,
             duration_ms,
             ok,
-            estimated_cost_usd=gateway._governance.estimate_cost_usd(
-                model, tokens_in, tokens_out
-            ),
+            estimated_cost_usd=None
+            if tokens_in is None or tokens_out is None
+            else gateway._governance.estimate_cost_usd(model, tokens_in, tokens_out),
             purpose="persona",
             request_stage="layer_4_persona_context",
             attempt_number=axis - 7,

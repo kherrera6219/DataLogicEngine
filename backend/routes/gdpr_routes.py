@@ -29,7 +29,7 @@ def export_user_data():
     Export all user data (GDPR Article 20 - Data Portability).
 
     Returns:
-        JSON file with all user's personal data
+        JSON file containing the profile, chat sessions and available knowledge metadata
     """
     try:
         user_id = current_user.id
@@ -55,7 +55,7 @@ def export_user_data():
         sessions = db.session.query(Chat).filter_by(user_id=user_id).all()
         for session in sessions:
             session_data = {
-                "id": session.id,
+                "id": str(session.id),
                 "created_at": str(session.created_at),
                 "messages": [],
             }

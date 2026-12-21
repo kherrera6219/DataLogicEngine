@@ -46,6 +46,15 @@ def provider_matrix_release_ready(matrix: Mapping[str, Any]) -> bool:
     required = [
         row for row in matrix.get("combinations", []) if row.get("release_required")
     ]
+    from backend.llm_gateway.provider_manifest import DEFAULT_MODEL_BY_PROVIDER
+
+    provider_rows = [
+        row for row in required if row.get("workflow") == "governed-provider-answer"
+    ]
+    if detect_provider_model_drift(
+        {"combinations": provider_rows}, DEFAULT_MODEL_BY_PROVIDER
+    ):
+        return False
     return bool(required) and all(
         row.get("automated_status") == "passed"
         and row.get("human_review_status") == "passed"

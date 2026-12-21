@@ -17,6 +17,7 @@ from backend.llm_gateway.completion import (
     native_reason,
 )
 from backend.llm_gateway.provider_manifest import provider_model_definition
+from backend.llm_gateway.usage_counts import provider_usage
 from backend.llm_gateway.providers.base import LLMProvider, LLMResponse
 from backend.llm_gateway.web_grounding import (
     ANTHROPIC_WEB_SEARCH_TOOL,
@@ -154,13 +155,7 @@ class AnthropicProvider(LLMProvider):
         }:
             raise ValueError("Malformed provider response: missing output text")
         usage_object = getattr(message, "usage", None)
-        prompt_tokens = int(getattr(usage_object, "input_tokens", 0) or 0)
-        completion_tokens = int(getattr(usage_object, "output_tokens", 0) or 0)
-        usage = {
-            "prompt_tokens": prompt_tokens,
-            "completion_tokens": completion_tokens,
-            "total_tokens": prompt_tokens + completion_tokens,
-        }
+        usage = provider_usage(usage_object, "input_tokens", "output_tokens")
         raw: dict[str, Any] = {"response_id": completion.response_id}
         if web_search:
             raw["web_grounding"] = grounding
