@@ -279,3 +279,23 @@ def test_interrupted_legacy_archive_cleans_staging(tmp_path, monkeypatch):
     with application.app_context(), pytest.raises(OSError, match="interrupted"):
         _create_backup(str(target), recovery_secret=LEGACY_BACKUP_PASSPHRASE)
     assert not list(target.iterdir())
+
+
+def test_backup_metrics_release_database_before_return(tmp_path, monkeypatch):
+    """A retained connection must not keep the Windows database file open."""
+    import sqlite3
+    from contextlib import closing
+    from backend.routes import storage_routes
+
+    path = tmp_path / "metrics.sqlite"
+    with closing(sqlite3.connect(path)) as db:
+        db.executescript(
+            "CREATE TABLE fixture(n INTEGER); INSERT INTO fixture VALUES (42);"
+        )
+    monkeypatch.setattr(storage_routes, "_sqlite_path_from_database_url", lambda: path)
+    with closing(sqlite3.connect(path)) as reader:
+        monkeypatch.setattr(storage_routes.sqlite3, "connect", lambda *a, **kw: reader)
+        metrics = storage_routes._sqlite_metrics()
+        assert metrics["available"] and metrics["rows"] == 1
+        with pytest.raises(sqlite3.ProgrammingError, match="closed"):
+            reader.execute("SELECT 1")
