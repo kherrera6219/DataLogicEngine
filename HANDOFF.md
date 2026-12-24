@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-006 |
 | Title | Current checkpoint and next action |
-| Document version | v1.27.0 |
+| Document version | v1.28.0 |
 | Product version | 4.5.0 |
 | Status | active |
 | Audience | Product owner, maintainers, release reviewers, and the next execution session |
@@ -28,13 +28,27 @@
 
 ## December 24 restart point
 
-**Local engineering only. Phase A and enterprise Stages 0, 1 and 2 remain open.**
+**Source integration. Phase A and enterprise Stages 0, 1 and 2 remain open.**
 The pre-repair 4.5.0 sources matched the reviewed tree at `cbeb9673` after
 line-ending normalization and exclusion of one additional audit document.
 The local Phase A checkpoint is `e7839f8b`. The provisional memory changes
 are on `enterprise/stage-1-memory` at `e856ff64`. The evidence changes
 build on that checkpoint on `enterprise/stage-2-evidence` in the same
-separate local Git checkout. Neither branch has been published.
+separate local Git checkout. [PR #148](https://github.com/kherrera6219/DataLogicEngine/pull/148)
+integrates the work. GitHub assigned new commit IDs. Each commit records
+its local source ID and each published tree matched its local counterpart.
+
+**Integration checks on `5bacb578`.** Windows reported 4,362 passes,
+19 skips and one CP19-F persona attribution failure. The [local repair
+checks](reports/remediation/2026-12-24-CP19-DEH-local/persona_attribution.json)
+retain the original test and verify the review label against the applied
+persona before checking the cited text. The broad selection had
+1,813 passes, 1 skipped and zero errors or failures.
+The frontend build and Windows packaging smoke passed on the initial
+PR revision. Python and npm audits failed on unchanged dependency locks.
+The Linux suite stopped at the audit. Rerun all checks on the integration
+head before making a merge or release decision.
+
 The installed December 18 application has no verified link to this source.
 Production and publication remain blocked.
 

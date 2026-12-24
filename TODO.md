@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-005 |
 | Title | Open production work and release blockers |
-| Document version | v1.25.0 |
+| Document version | v1.26.0 |
 | Product version | 4.5.0 |
 | Status | release_blocked |
 | Audience | Product owner, engineering, assurance, and release reviewers |
@@ -28,6 +28,13 @@ This file contains current open work only. Detailed requirements, stop
 conditions, and exit gates remain authoritative in the active root plan.
 
 ## December 24 checkpoint
+
+- [ ] Resolve the npm and Python findings in [PR #148](https://github.com/kherrera6219/DataLogicEngine/pull/148).
+      The first audits flagged axios, es-toolkit, parse5, Pillow, pypdf and
+      transformers. Record the owner decision for any new dependency.
+      Keep audit enforcement intact. Recheck Windows after the [CP19-F
+      repair](reports/remediation/2026-12-24-CP19-DEH-local/persona_attribution.json)
+      and verify Linux coverage and the downstream build jobs.
 
 - [x] Preserve the [December baseline](reports/remediation/2026-12-24-CR-A0-local/BASELINE.md)
       and November evidence. Record both Windows runs and the test environment.

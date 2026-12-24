@@ -1,0 +1,85 @@
+{
+  "pr": "https://github.com/kherrera6219/DataLogicEngine/pull/148",
+  "github_source": "5bacb578470bfaba2e7b564b71218051d8527e04",
+  "local_source": "f7ce922d11ebf119e36a3a0c198922cfebb77157",
+  "source_tree": "7b56823a848b4e63e65ede2e1ae8476bd15f7458",
+  "github_windows": {
+    "job": 159757732322,
+    "passed": 4362,
+    "failed": 1,
+    "skipped": 19,
+    "failed_test": "tests/knowledge_algorithms/test_phase19_cp19f_persona_causality.py::test_cp19f_persona_output_changes_prompt_and_single_candidate"
+  },
+  "finding": "The failure reproduced before repair. The existing persona causality test is correct. An applied deterministic focus label in the system prompt was evaluated as part of the cited proposition, which blocked both responses at convergence.",
+  "change": "Retain original text and offsets. Accept only a leading one-token label bound to the validated deterministic role, system message, applied receipt and complete evidence identity set. Check the entire remaining proposition, including polarity, duration and each citation. Preserve the original test unmodified.",
+  "limits": "Local Windows source checks with simulated providers and isolated test data. The broad and focused runs overlap. No installed or release qualification.",
+  "local": {
+    "pfred": {
+      "tests": 3,
+      "failures": 1,
+      "errors": 0,
+      "skipped": 0,
+      "passed": 2,
+      "failed": [
+        "test_cp19f_persona_output_changes_prompt_and_single_candidate"
+      ],
+      "skip_names": []
+    },
+    "pftagbefore": {
+      "tests": 14,
+      "failures": 3,
+      "errors": 0,
+      "skipped": 0,
+      "passed": 11,
+      "failed": [
+        "test_applied_label_preserves_proposition_and_citation_offsets[focused-regulatory-Logs must be retained for 30 days-supported]",
+        "test_applied_label_preserves_proposition_and_citation_offsets[focused-regulatory-Logs must be retained for 90 days-contradicted]",
+        "test_applied_label_preserves_proposition_and_citation_offsets[focused-regulatory-Logs must not be retained for 30 days-contradicted]"
+      ],
+      "skip_names": []
+    },
+    "pftagproof": {
+      "tests": 72,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "passed": 72,
+      "failed": [],
+      "skip_names": []
+    },
+    "pfcheck": {
+      "tests": 1814,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1,
+      "passed": 1813,
+      "failed": [],
+      "skip_names": [
+        "test_truthcore_reads_and_writes_memory_each_layer"
+      ]
+    }
+  },
+  "broad_args": [
+    "-m",
+    "pytest",
+    "tests/governed_execution",
+    "tests/e2e/test_governed_evidence_causality.py",
+    "tests/truth_engine",
+    "tests/unit/test_web_grounding.py",
+    "tests/unit/test_stage2_web_grounding.py",
+    "tests/integration/phase19",
+    "tests/memory",
+    "tests/evaluation",
+    "tests/knowledge_algorithms",
+    "--no-cov",
+    "-q",
+    "--tb=short",
+    "-rEf",
+    "--strict-markers"
+  ],
+  "hashes_lf": {
+    "tests/governed_execution/test_persona_attribution.py": "f037bfe174974542403d35db46b51353966d1a9bfc9fbcedaa3fababe0682cce",
+    "backend/governed_execution/ten_layers.py": "c3341a1c7af8f09d03f66cf64922b2bd7a5bbf14eeaf7db90c5079272f9316af",
+    "backend/governed_execution/validation.py": "df649cbca5ee0d440bafc0f283682335118213509754070efc2ed6d87cf63105"
+  }
+}
