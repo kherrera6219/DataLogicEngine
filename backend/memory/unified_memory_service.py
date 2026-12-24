@@ -177,27 +177,30 @@ class UnifiedMemoryService:
             logger.warning("Structured memory graph save skipped: %s", exc)
 
     def _atomic_write(self, payload: dict[str, Any], *, preserve_backup: bool) -> None:
-        temporary = self.storage_path.with_suffix(self.storage_path.suffix + ".tmp")
         backup = self.storage_path.with_suffix(self.storage_path.suffix + ".bak")
+        self.storage_path.parent.mkdir(parents=True, exist_ok=True)
+        if self.storage_path.is_file() and not preserve_backup:
+            try:
+                current = json.loads(self.storage_path.read_text(encoding="utf-8"))
+                if (
+                    isinstance(current, dict)
+                    and current.get("version") == self.SCHEMA_VERSION
+                    and current.get("integrity_sha256") == self._payload_sha256(current)
+                ):
+                    shutil.copy2(self.storage_path, backup)
+            except (OSError, ValueError):
+                pass
+        self._replace_graph_file(self.storage_path, payload)
+
+    @staticmethod
+    def _replace_graph_file(destination: Path, payload: dict[str, Any]) -> None:
+        temporary = destination.with_suffix(destination.suffix + ".tmp")
         try:
-            self.storage_path.parent.mkdir(parents=True, exist_ok=True)
-            if self.storage_path.is_file() and not preserve_backup:
-                try:
-                    current = json.loads(self.storage_path.read_text(encoding="utf-8"))
-                    if (
-                        isinstance(current, dict)
-                        and current.get("version") == self.SCHEMA_VERSION
-                        and current.get("integrity_sha256")
-                        == self._payload_sha256(current)
-                    ):
-                        shutil.copy2(self.storage_path, backup)
-                except (OSError, ValueError):
-                    pass
             with temporary.open("w", encoding="utf-8", newline="\n") as handle:
                 handle.write(json.dumps(payload, sort_keys=True, indent=2) + "\n")
                 handle.flush()
                 os.fsync(handle.fileno())
-            os.replace(temporary, self.storage_path)
+            os.replace(temporary, destination)
         finally:
             temporary.unlink(missing_ok=True)
 
@@ -311,22 +314,35 @@ class UnifiedMemoryService:
             layer=layer,
             persona=persona,
             validation_state=metadata["validation_state"],
+            scope=metadata,
         )
-        vertex = self.graph.memory_consolidation(
-            {
-                "content": content,
-                "embedding": self._embedding(content),
-                "importance": importance,
-                "metadata": metadata,
-            },
-            existing_memory=existing,
-        )
-        if vertex.timestamp.tzinfo is None:
-            vertex.timestamp = vertex.timestamp.replace(tzinfo=UTC)
-        if vertex.last_accessed.tzinfo is None:
-            vertex.last_accessed = vertex.last_accessed.replace(tzinfo=UTC)
-        vertex.metadata.update(metadata)
-        self.save()
+        # Trusted writes must be durable even when ordinary working memory is
+        # configured for best-effort saves. Consolidation can mutate an existing
+        # vertex, so retain the complete pre-write graph until replacement.
+        previous = self.export_graph() if trusted else None
+        try:
+            vertex = self.graph.memory_consolidation(
+                {
+                    "content": content,
+                    "embedding": self._embedding(content),
+                    "importance": importance,
+                    "metadata": metadata,
+                },
+                existing_memory=existing,
+            )
+            if vertex.timestamp.tzinfo is None:
+                vertex.timestamp = vertex.timestamp.replace(tzinfo=UTC)
+            if vertex.last_accessed.tzinfo is None:
+                vertex.last_accessed = vertex.last_accessed.replace(tzinfo=UTC)
+            vertex.metadata.update(metadata)
+            if trusted:
+                self._atomic_write(self.export_graph(), preserve_backup=False)
+            else:
+                self.save()
+        except Exception:
+            if previous is not None:
+                self.load_graph(previous)
+            raise
         return vertex
 
     def record_layer_result(
@@ -394,7 +410,11 @@ class UnifiedMemoryService:
         if not payload:
             return False
         self.load_graph(copy.deepcopy(payload))
-        self.save()
+        # A normal save rotates the withdrawn graph into the recovery copy.
+        # Rollback must persist both copies or raise, even in non-strict mode.
+        self._atomic_write(payload, preserve_backup=True)
+        backup = self.storage_path.with_suffix(self.storage_path.suffix + ".bak")
+        self._replace_graph_file(backup, payload)
         return True
 
     def stats(self) -> dict[str, Any]:
@@ -536,6 +556,7 @@ class UnifiedMemoryService:
         layer: str,
         persona: str,
         validation_state: str,
+        scope: dict[str, Any],
     ) -> MemoryVertex | None:
         for vertex in self.graph.vertices.values():
             if (
@@ -544,6 +565,13 @@ class UnifiedMemoryService:
                 and vertex.metadata.get("persona") == persona
                 and vertex.metadata.get("validation_state") == validation_state
             ):
+                # Consolidation updates metadata in place. Only strengthen a
+                # validated record within its original authorization scope.
+                if validation_state == "validated" and any(
+                    vertex.metadata.get(key) != scope.get(key)
+                    for key in ("owner_user_id", "principal_id", "tenant_id")
+                ):
+                    continue
                 return vertex
         return None
 
