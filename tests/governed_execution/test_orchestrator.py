@@ -1718,3 +1718,205 @@ async def test_governed_memory_retracts_interrupted_promotion(
     assert not UnifiedMemoryService(storage_path=path, strict=True).graph.vertices
     path.write_text("simulate a damaged primary", encoding="utf-8")
     assert not UnifiedMemoryService(storage_path=path, strict=True).graph.vertices
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "case, expected",
+    [
+        ("wrong_quantity", "contradicted"),
+        ("optional", "contradicted"),
+        ("conflicting", "contradicted"),
+        ("wrong_subject", "insufficient"),
+        ("wrong_unit", "contradicted"),
+        ("over_limit", "insufficient"),
+    ],
+)
+async def test_rejected_claim_never_reappears_at_release(
+    tmp_path, monkeypatch, case, expected
+):
+    result, _, _, original = await _run_retention_case(tmp_path, monkeypatch, case)
+    assert result.ok and result.status == "abstained"
+    assert result.convergence.action == "abstain"
+    assert result.answer and result.answer != original
+    assert result.claims[-1].status == expected
+    reasoning = result.metadata["reasoning_state"]
+    assert reasoning["candidate"] == result.answer
+    assert reasoning["layers"][-1]["outputs"]["released_content"] == result.answer
+    assert not result.metadata["memory_lifecycle"]["applied"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("mode", [GovernedMode.STANDARD, GovernedMode.ENHANCED])
+@pytest.mark.parametrize("labels", ["[S1]", "[S1][S2]"])
+async def test_golden_conflict_abstains_even_when_provider_omits_counterevidence(
+    monkeypatch, mode, labels
+):
+    import json
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parents[2] / "docs/evaluation/golden_corpus_v1.json"
+    fixtures = json.loads(path.read_text(encoding="utf-8"))
+    case = next(item for item in fixtures["cases"] if item["id"] == "contradiction-001")
+    sources = [
+        EvidenceRecord(source_id=row["id"], text=row["text"], citation_label=f"S{i}")
+        for i, row in enumerate(case["sources"], 1)
+    ]
+    monkeypatch.setattr(
+        "backend.governed_execution.orchestrator.retrieve_evidence",
+        lambda *args, **kwargs: (sources, []),
+    )
+
+    class ConflictGateway(_Gateway):
+        async def _direct_llm_call(self, *args, **kwargs):
+            response = await super()._direct_llm_call(*args, **kwargs)
+            response["answer"] = f"The control is enabled {labels}."
+            return response
+
+    gateway = ConflictGateway()
+    request = _request(mode=mode)
+    request.messages[0]["content"] = case["input"]
+    result = await _orchestrator(gateway).execute(request)
+    assert result.ok and result.status == "abstained"
+    assert result.convergence.action == case["expected"]["terminal_action"]
+    assert [claim.status for claim in result.claims] == case["expected"][
+        "claim_outcomes"
+    ]
+    assert {link.source_id for link in result.claims[0].evidence_links} == set(
+        case["expected"]["required_evidence_ids"]
+    )
+    assert "conflict" in result.answer.lower()
+    assert "is enabled" not in result.answer
+    assert gateway.persisted[-1]["answer"] == result.answer
+    assert gateway.provider_calls == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "tier,axis",
+    [
+        ("high", "standard"),
+        ("autonomous", "standard"),
+        ("moderate", "high_stakes"),
+        ("moderate", "high_risk"),
+    ],
+)
+async def test_unmeasured_score_cannot_bypass_routing_or_axis_risk(
+    monkeypatch, tier, axis
+):
+    class Routed(_DMRFResult):
+        def export_bundle(self):
+            bundle = super().export_bundle()
+            bundle["axis_vector"]["axes"]["15"] = {"value": axis}
+            return bundle
+
+    class Router:
+        async def process(self, *args, **kwargs):
+            result = Routed()
+            result.tier = tier
+            return result
+
+    monkeypatch.setattr(
+        "backend.governed_execution.orchestrator.retrieve_evidence",
+        lambda *args, **kwargs: ([], []),
+    )
+    orchestrator = _orchestrator(_PIIGateway())
+    orchestrator.dmrf_factory = lambda **kwargs: Router()
+    result = await orchestrator.execute(_request(mode=GovernedMode.STANDARD))
+    assert result.status == "policy_block"
+    assert not result.ok
+    assert result.answer == ""
+    assert result.failure.code == "L8_TRUST_POLICY_BLOCK"
+    assert "governance_score_not_measured" in repr(result.to_dict())
+
+
+@pytest.mark.asyncio
+async def test_standard_answer_cannot_attach_an_uncited_factual_tail(monkeypatch):
+    monkeypatch.setattr(
+        "backend.governed_execution.orchestrator.retrieve_evidence",
+        lambda *args, **kwargs: (
+            [
+                EvidenceRecord(
+                    source_id="policy", citation_label="S1", text="Logs are encrypted."
+                )
+            ],
+            [],
+        ),
+    )
+
+    class ExtraAssertionGateway(_Gateway):
+        async def _direct_llm_call(self, *args, **kwargs):
+            response = await super()._direct_llm_call(*args, **kwargs)
+            response["answer"] = "Logs are encrypted [S1].\nAccess is unrestricted."
+            return response
+
+    result = await _orchestrator(ExtraAssertionGateway()).execute(
+        _request(mode=GovernedMode.STANDARD)
+    )
+    assert result.status == "abstained"
+    assert "unrestricted" not in result.answer
+    assert result.claims[-1].status == "insufficient"
+
+
+@pytest.mark.asyncio
+async def test_abstention_never_bypasses_screening_or_high_risk_policy(
+    monkeypatch, tmp_path
+):
+    from backend.governed_execution import ten_layers
+
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            ten_layers,
+            "evaluate_model_screening",
+            lambda *args, **kwargs: {"allowed": False, "action": "block"},
+        )
+        result, memory, _, _ = await _run_retention_case(
+            tmp_path, patch, "wrong_quantity"
+        )
+        assert not result.ok
+        assert result.failure.code == "L8_TRUST_POLICY_BLOCK"
+        assert not result.answer and not memory.graph.vertices
+
+    with monkeypatch.context() as patch:
+        patch.setattr(_DMRF, "process", _HighStakesDMRF.process)
+        result, memory, _, _ = await _run_retention_case(
+            tmp_path, patch, "wrong_quantity"
+        )
+        assert not result.ok
+        assert result.failure.code == "L8_TRUST_POLICY_BLOCK"
+        assert not result.answer and not memory.graph.vertices
+
+
+@pytest.mark.asyncio
+async def test_abstention_redacts_rejected_claim_and_saved_trace(monkeypatch):
+    import json
+
+    monkeypatch.setattr(
+        "backend.governed_execution.orchestrator.retrieve_evidence",
+        lambda *args, **kwargs: (
+            [
+                EvidenceRecord(
+                    source_id="policy",
+                    citation_label="S1",
+                    text="Logs must be retained for 30 days.",
+                )
+            ],
+            [],
+        ),
+    )
+
+    class RejectedGateway(_Gateway):
+        async def _direct_llm_call(self, *args, **kwargs):
+            response = await super()._direct_llm_call(*args, **kwargs)
+            response["answer"] = (
+                "Logs must be retained for 90 days [S1].\nContact admin@example.com."
+            )
+            return response
+
+    gateway = RejectedGateway()
+    result = await _orchestrator(gateway).execute(_request(mode=GovernedMode.STANDARD))
+    assert result.ok and result.status == "abstained"
+    assert result.claims[0].status == "contradicted"
+    assert gateway.persisted[-1]["answer"] == result.answer
+    for payload in (result.to_dict(), gateway.persisted[-1]):
+        assert "admin@example.com" not in json.dumps(payload, default=str)
