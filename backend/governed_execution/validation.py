@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import re
+from collections import Counter
+from collections.abc import Iterator
+from dataclasses import dataclass
 from hashlib import sha256
 from typing import Any
 
@@ -18,27 +21,217 @@ from backend.governed_execution.quality import stable_validator_id
 
 
 _CITATION_PATTERN = re.compile(r"\[(S\d+)\]")
-_SENTENCE_PATTERN = re.compile(r"[^.!?\n]+(?:[.!?]|$)")
-_WORD_PATTERN = re.compile(r"[a-z0-9][a-z0-9_-]{2,}", re.IGNORECASE)
-_STOP_WORDS = {
-    "the",
-    "and",
-    "that",
-    "this",
-    "with",
-    "from",
-    "into",
-    "for",
-    "are",
-    "was",
-    "were",
-    "will",
-    "would",
-    "should",
-    "could",
-    "answer",
-    "source",
+_BOUNDARY = re.compile(r"[\r\n]+|(?<=[;.!?])(?=\s|$)")
+_LIST_PREFIX = re.compile(r"^(?:[-*â€¢]|\d+[.)])\s+")
+_QUANTITY = re.compile(
+    r"(?<![\w.])[+-]?\d+(?:(?:[.:/-])\d+)*"
+    r"(?:\s+(?:seconds?|minutes?|hours?|days?|weeks?|months?|years?|"
+    r"UTC|GMT|[ECMP][DS]T)|\s*[KMGT]?i?[Bb](?:it|yte)?s?(?:ps|/s)?)?(?!\w)",
+    re.IGNORECASE,
+)
+_QUALIFIER = re.compile(
+    r"^(?:unless|except|excluding|only|if|when|provided|subject to|but|however|"
+    r"where|during|until|while|for|before|after)\b",
+    re.IGNORECASE,
+)
+_TENS = dict(
+    zip(
+        "twenty thirty forty fifty sixty seventy eighty ninety".split(),
+        range(20, 100, 10),
+        strict=True,
+    )
+)
+_WRITTEN_DURATION = re.compile(
+    r"(?<![\w-])("
+    + "|".join(_TENS)
+    + r")(?= (?:seconds?|minutes?|hours?|days?|weeks?|months?|years?)\b)",
+    re.IGNORECASE,
+)
+_MODAL = re.compile(r"(.+?) (must not|shall not|must|shall|may|need not) (.+)")
+_RULE = re.compile(
+    r"(?:the )?(?:control|policy) (requires|prohibits|does not require|allows) (.+)"
+)
+_STATE = re.compile(
+    r"(.+) (?:is|are) (not required|not mandatory|not permitted|required|mandatory|optional|"
+    r"prohibited|forbidden|permitted|enabled|disabled|not enabled|not disabled)"
+)
+_MEANING = {
+    "requires": "required",
+    "mandatory": "required",
+    "must": "required",
+    "shall": "required",
+    "does not require": "optional",
+    "not required": "optional",
+    "not mandatory": "optional",
+    "need not": "optional",
+    "may": "permitted",
+    "allows": "permitted",
+    "prohibits": "prohibited",
+    "forbidden": "prohibited",
+    "not permitted": "prohibited",
+    "must not": "prohibited",
+    "shall not": "prohibited",
+    "not enabled": "disabled",
+    "not disabled": "enabled",
 }
+
+
+def _spans(text: str) -> Iterator[tuple[int, int]]:
+    """Preserve original positions across line breaks, short lines and decimals."""
+    start = 0
+    for boundary in _BOUNDARY.finditer(text):
+        end = boundary.start()
+        if text[start:end].strip() and not (
+            not boundary.group() and re.fullmatch(r"\s*\d+\.", text[start:end])
+        ):
+            yield start, end
+            start = boundary.end()
+        elif boundary.group():
+            start = boundary.end()
+    if text[start:].strip():
+        yield start, len(text)
+
+
+@dataclass(frozen=True)
+class _Proposition:
+    body: str
+    modality: str
+    quantities: tuple[str, ...]
+    actor: str | None
+
+
+def _proposition(text: str) -> _Proposition | None:
+    """Recognize bounded policy forms. Unrecognized wording requires literal agreement."""
+    value = _LIST_PREFIX.sub("", text.strip()).rstrip(" .;")
+    if re.search(r"\w\[S\d+\]\w", value):
+        return None
+    value = " ".join(_CITATION_PATTERN.sub(" ", value).split())
+    value = re.sub(r"^answer from ", "", value, flags=re.IGNORECASE)
+    if not value or not any(char.isalnum() for char in value) or value.endswith("?"):
+        return None
+    value = _WRITTEN_DURATION.sub(lambda m: str(_TENS[m[1].lower()]), value)
+    quantities = tuple(match.group() for match in _QUANTITY.finditer(value))
+    body = _QUANTITY.sub("<number>", value).casefold()
+    mode = "literal"
+    actor = None
+    if rule := _RULE.fullmatch(body):
+        mode, body = rule.groups()
+    elif state := _STATE.fullmatch(body):
+        body, mode = state.groups()
+    elif modal := _MODAL.fullmatch(body):
+        subject, mode, action = modal.groups()
+        # Only an explicitly named operational role can corroborate the
+        # corresponding passive retention statement, with its full duration.
+        if subject in {
+            "operations staff",
+            "security staff",
+            "compliance staff",
+            "it staff",
+        }:
+            active = re.fullmatch(r"([a-z]+) (.+) for (<number>)", action)
+            if active:
+                actor = subject
+                verb, subject, duration = active.groups()
+                action = f"be {verb}ed for {duration}"
+        body = f"{subject} {action}"
+    return _Proposition(body, _MEANING.get(mode, mode), quantities, actor)
+
+
+def _passages(evidence: EvidenceRecord) -> tuple[_Proposition, ...]:
+    meta = evidence.metadata
+    source = evidence.source
+    if (
+        not source
+        or source.source_id != evidence.source_id
+        or not source.permissions.get("read", True)
+    ):
+        return ()
+    revision = evidence.locator.get("revision")
+    if revision is not None and meta.get("source_revision", revision) != revision:
+        return ()
+    for left, right in (("start", "end"), ("source_span_start", "source_span_end")):
+        if left in evidence.locator or right in evidence.locator:
+            start, end = evidence.locator.get(left), evidence.locator.get(right)
+            if (
+                type(start) is not int
+                or type(end) is not int
+                or start < 0
+                or end - start != len(evidence.text)
+            ):
+                return ()
+    if (
+        not evidence.evidence_id
+        or not evidence.text.strip()
+        or evidence.text.strip() == (evidence.title or "").strip()
+        or meta.get("source_text_available", True) is not True
+        or any(
+            meta.get(key)
+            for key in ("disputed", "superseded", "quarantined", "expired")
+        )
+        or (
+            meta.get("provider_reported")
+            and meta.get("independently_verified") is not True
+        )
+        or evidence.freshness_score == 0
+        or evidence.content_hash != sha256(evidence.text.encode("utf-8")).hexdigest()
+        or source.content_hash != evidence.content_hash
+    ):
+        return ()
+    # A wrapped exception qualifies the preceding rule. Never expose its
+    # first line as independently sufficient evidence for a broader claim.
+    segments: list[str] = []
+    for start, end in _spans(evidence.text):
+        part = _LIST_PREFIX.sub("", evidence.text[start:end].strip())
+        if segments and _QUALIFIER.match(part):
+            segments[-1] = segments[-1].rstrip(" .;") + " " + part
+        else:
+            segments.append(part)
+    return tuple(
+        proposition
+        for part in segments
+        if (proposition := _proposition(part)) is not None
+    )
+
+
+def _relationship(
+    claim: _Proposition | None,
+    evidence: EvidenceRecord,
+    passages: tuple[_Proposition, ...],
+    *,
+    cited: bool,
+) -> tuple[str, float | None, str]:
+    explicit = str(evidence.metadata.get("claim_relationship") or "").strip().lower()
+    if not passages or not claim or explicit in {"insufficient", "unrelated"}:
+        return "insufficient", None, "No verifiable passage or complete proposition."
+    if cited and explicit in {"contradicts", "contradicting", "conflicts"}:
+        return "contradicts", None, "Source metadata explicitly marks a conflict."
+    matched = False
+    for passage in passages:
+        if passage.body != claim.body or (claim.actor and claim.actor != passage.actor):
+            continue
+        if (
+            passage.modality == claim.modality
+            and passage.quantities == claim.quantities
+        ):
+            matched = True
+        elif (
+            passage.modality == claim.modality
+            or {passage.modality, claim.modality} <= {"enabled", "disabled"}
+            or {passage.modality, claim.modality}
+            <= {"required", "optional", "permitted", "prohibited"}
+        ):
+            return (
+                "contradicts",
+                None,
+                "The same subject has a conflicting value, state or obligation.",
+            )
+    if matched:
+        return (
+            "supports",
+            1.0,
+            "A complete passage matches the proposition and its qualifiers.",
+        )
+    return "insufficient", None, "No complete passage matches this proposition."
 
 
 def validate_output(
@@ -54,7 +247,12 @@ def validate_output(
     moderated, classification, governance_warnings = (
         governance_engine.apply_output_controls(answer)
     )
-    known = {item.citation_label: item for item in evidence}
+    counts = Counter(item.citation_label for item in evidence)
+    known = {
+        item.citation_label: item
+        for item in evidence
+        if counts[item.citation_label] == 1
+    }
     cited_labels = _CITATION_PATTERN.findall(moderated)
     unknown = sorted(set(cited_labels) - set(known))
     cited = sorted(set(cited_labels) & set(known))
@@ -120,13 +318,12 @@ def _claims(
     claims: list[ClaimRecord] = []
     citations: list[CitationRecord] = []
     validators: list[ValidatorRecord] = []
-    for sentence_match in _SENTENCE_PATTERN.finditer(answer):
-        raw = sentence_match.group(0)
+    passages = {label: _passages(item) for label, item in evidence_by_label.items()}
+    for position, stop in _spans(answer):
+        raw = answer[position:stop]
         leading = len(raw) - len(raw.lstrip())
         trailing_text = raw.strip()
-        if len(trailing_text) < 8:
-            continue
-        start = sentence_match.start() + leading
+        start = position + leading
         end = start + len(trailing_text)
         claim_id = (
             "claim_"
@@ -135,15 +332,18 @@ def _claims(
         links: list[EvidenceLinkRecord] = []
         claim_citation_ids: list[str] = []
 
-        for citation_match in _CITATION_PATTERN.finditer(trailing_text):
+        assertion = _proposition(trailing_text)
+        markers = list(_CITATION_PATTERN.finditer(trailing_text))
+        labels = {marker[1] for marker in markers}
+        validator_id = stable_validator_id("claim_support", claim_id)
+        for citation_match in markers:
             label = citation_match.group(1)
             evidence = evidence_by_label.get(label)
             if evidence is None or evidence.evidence_id is None:
                 continue
             relationship, support_score, rationale = _relationship(
-                trailing_text, evidence
+                assertion, evidence, passages[label], cited=True
             )
-            validator_id = stable_validator_id("claim_support", claim_id)
             links.append(
                 EvidenceLinkRecord(
                     evidence_id=evidence.evidence_id,
@@ -177,10 +377,29 @@ def _claims(
             )
             claim_citation_ids.append(citation_id)
 
+        # A provider cannot resolve a disagreement by citing just the side
+        # it prefers. Record counterevidence without fabricating a citation.
+        for label, item in evidence_by_label.items():
+            if label in labels or not item.evidence_id:
+                continue
+            relation, score, rationale = _relationship(
+                assertion, item, passages[label], cited=False
+            )
+            if relation == "contradicts":
+                links.append(
+                    EvidenceLinkRecord(
+                        evidence_id=item.evidence_id,
+                        source_id=item.source_id,
+                        relationship=relation,
+                        rationale=rationale,
+                        validator_id=validator_id,
+                        score=score,
+                    )
+                )
         relationships = {link.relationship for link in links}
         if "contradicts" in relationships:
             status = "contradicted"
-        elif "supports" in relationships:
+        elif relationships == {"supports"} and len(markers) == len(claim_citation_ids):
             status = "supported"
         else:
             status = "insufficient"
@@ -211,7 +430,7 @@ def _claims(
             ValidatorRecord(
                 validator_id=stable_validator_id("claim_support", claim_id),
                 validator_type="claim_support",
-                version="claim-support.v1",
+                version="claim-support.v2",
                 status=validator_status,
                 claim_id=claim_id,
                 inputs={
@@ -227,56 +446,7 @@ def _claims(
                 else [],
             )
         )
-        if len(claims) >= 50:
-            break
     return claims, citations, validators
-
-
-def _relationship(
-    claim_text: str, evidence: EvidenceRecord
-) -> tuple[str, float | None, str]:
-    explicit = str(evidence.metadata.get("claim_relationship") or "").strip().lower()
-    if explicit in {"contradicts", "contradicting", "conflicts"}:
-        return (
-            "contradicts",
-            None,
-            "Source metadata explicitly marks contradictory evidence.",
-        )
-    if explicit in {"insufficient", "unrelated"}:
-        return (
-            "insufficient",
-            None,
-            "Source metadata explicitly marks insufficient evidence.",
-        )
-
-    claim_terms = _terms(_CITATION_PATTERN.sub("", claim_text))
-    evidence_terms = _terms(evidence.text)
-    if not claim_terms:
-        return (
-            "insufficient",
-            None,
-            "No factual terms were available for support validation.",
-        )
-    overlap = round(len(claim_terms & evidence_terms) / len(claim_terms), 4)
-    if overlap >= 0.2:
-        return (
-            "supports",
-            overlap,
-            "Citation resolved and met the deterministic term-support threshold.",
-        )
-    return (
-        "insufficient",
-        overlap,
-        "Citation resolved but did not meet the term-support threshold.",
-    )
-
-
-def _terms(text: str) -> set[str]:
-    return {
-        token.lower()
-        for token in _WORD_PATTERN.findall(text)
-        if token.lower() not in _STOP_WORDS
-    }
 
 
 def _claim_type(text: str) -> str:
