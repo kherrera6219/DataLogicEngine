@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from hashlib import sha256
+from math import isfinite
 from typing import Any, Iterable
 
 from backend.governed_execution.contracts import (
@@ -45,7 +46,7 @@ def calculate_governance_score(
     """
 
     claim_rows = [item for item in claims if item.claim_type == "factual"]
-    evidence_rows = list(evidence)
+    evidence_rows = _claim_evidence(claim_rows, list(evidence))
     validator_rows = list(validators)
     measured_validators = [
         item for item in validator_rows if item.status in {"passed", "failed"}
@@ -126,6 +127,11 @@ def build_governance_score_display(
     formula_version = measurement.formula_version if measurement else None
     missing = list(measurement.missing_components) if measurement else []
 
+    score = _bounded_float(measurement.value) if measurement else None
+    measurement_status = measurement.status if measurement else "not_available"
+    if measurement_status == "measured" and score is None:
+        measurement_status = "not_measured"
+
     if failed_validators:
         status = "validation_failed"
         reason = "one_or_more_governed_validators_failed"
@@ -144,10 +150,10 @@ def build_governance_score_display(
         reason = "confidence_measurement_unavailable"
         value = None
         explanation = "The governed confidence formula did not produce a measurement."
-    elif measurement.status == "measured" and measurement.value is not None:
+    elif measurement_status == "measured":
         status = "measured"
         reason = "all_required_components_measured"
-        value = measurement.value
+        value = score
         explanation = measurement.explanation
     else:
         status = "not_measured"
@@ -158,7 +164,7 @@ def build_governance_score_display(
     return {
         "schema_version": "dle.confidence-display.v1",
         "status": status,
-        "measurement_status": measurement.status if measurement else "not_available",
+        "measurement_status": measurement_status,
         "value": value,
         "formula_version": formula_version,
         "reason": reason,
@@ -300,15 +306,20 @@ def measure_evidence(evidence: EvidenceRecord, *, now: datetime | None = None) -
     evidence.quality_score = _bounded_float(explicit_quality)
 
     observed = _parse_time(source.effective_at or source.captured_at)
-    max_age = _bounded_float(evidence.metadata.get("freshness_max_age_days"))
+    max_age = _finite_number(evidence.metadata.get("freshness_max_age_days"))
     if observed is None or max_age is None or max_age <= 0:
         evidence.freshness_score = None
         return
     reference = now or datetime.now(UTC)
     if reference.tzinfo is None:
         reference = reference.replace(tzinfo=UTC)
-    age_days = max(0.0, (reference - observed).total_seconds() / 86400)
-    evidence.freshness_score = round(max(0.0, min(1.0, 1.0 - age_days / max_age)), 4)
+    age_days = (reference - observed).total_seconds() / 86400
+    if age_days < 0:
+        evidence.freshness_score = None
+        return
+    evidence.freshness_score = (
+        0.0 if age_days >= max_age else round(1.0 - age_days / max_age, 4)
+    )
 
 
 def _decision(
@@ -338,12 +349,71 @@ def stable_validator_id(kind: str, claim_id: str | None = None) -> str:
     return f"validator_{digest}"
 
 
+def _claim_evidence(
+    claims: list[ClaimRecord], evidence: list[EvidenceRecord]
+) -> list[EvidenceRecord]:
+    """Measure the distinct sources of factual claims, including counterevidence.
+
+    Retrieval rank and unrelated results are not support. An unresolved reference
+    makes the source components unavailable instead of borrowing another row.
+    """
+    ids = {eid for claim in claims for eid in claim.evidence_ids}
+    sources: dict[str, str] = {}
+    for claim in claims:
+        for link in claim.evidence_links:
+            if link.relationship not in {"supports", "contradicts"}:
+                continue
+            if not link.evidence_id or not link.source_id:
+                return []
+            if sources.setdefault(link.evidence_id, link.source_id) != link.source_id:
+                return []
+            ids.add(link.evidence_id)
+
+    if not ids:
+        # Legacy formula callers can supply preselected, wholly unbound records.
+        if any(row.evidence_id is not None for row in evidence) or any(
+            claim.evidence_links or claim.citation_ids for claim in claims
+        ):
+            return []
+        return evidence
+
+    selected: dict[str, EvidenceRecord] = {}
+    for row in evidence:
+        eid = row.evidence_id
+        if not eid or eid not in ids:
+            continue
+        if not row.source_id or sources.get(eid, row.source_id) != row.source_id:
+            return []
+        previous = selected.setdefault(eid, row)
+        if previous is not row and _scoring_identity(previous) != _scoring_identity(
+            row
+        ):
+            return []
+    if selected.keys() != ids:
+        return []
+    return [selected[eid] for eid in sorted(ids)]
+
+
+def _scoring_identity(row: EvidenceRecord) -> tuple[object, ...]:
+    """Ignore rank, citation order and retrieval time when detecting duplicates."""
+    return (
+        row.source_id,
+        row.content_hash,
+        row.text,
+        _bounded_float(row.quality_score),
+        _bounded_float(row.provenance_completeness),
+        _bounded_float(row.freshness_score),
+    )
+
+
 def _average(values: Iterable[float | None]) -> float | None:
-    rows = list(values)
-    if not rows or any(value is None for value in rows):
-        return None
-    measured = [float(value) for value in rows if value is not None]
-    return round(sum(measured) / len(measured), 4)
+    measured = []
+    for value in values:
+        component = _bounded_float(value)
+        if component is None:
+            return None
+        measured.append(component)
+    return round(sum(measured) / len(measured), 4) if measured else None
 
 
 def _ratio(numerator: int, denominator: int) -> float | None:
@@ -352,13 +422,19 @@ def _ratio(numerator: int, denominator: int) -> float | None:
     return round(numerator / denominator, 4)
 
 
-def _bounded_float(value: Any) -> float | None:
-    try:
-        if value is None:
-            return None
-        return max(0.0, min(1.0, float(value)))
-    except (TypeError, ValueError):
+def _finite_number(value: Any) -> float | None:
+    if value is None or isinstance(value, bool):
         return None
+    try:
+        number = float(value)
+    except (OverflowError, TypeError, ValueError):
+        return None
+    return number if isfinite(number) else None
+
+
+def _bounded_float(value: Any) -> float | None:
+    number = _finite_number(value)
+    return number if number is not None and 0.0 <= number <= 1.0 else None
 
 
 def _parse_time(value: str | None) -> datetime | None:
