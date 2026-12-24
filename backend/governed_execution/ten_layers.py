@@ -7,6 +7,7 @@ result, or create a second public request lifecycle.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -670,6 +671,54 @@ class GovernedTenLayerStages:
             error_code="L5_CANDIDATE_PLAN_FAILURE" if not ok else None,
         )
 
+    @staticmethod
+    def _applied_review_labels(context: GovernedContext) -> frozenset[str]:
+        """Bind a one-token review label to the applied local persona and sources."""
+        receipt = context.dsqp.get("persona_context_receipt") or {}
+        if (
+            receipt.get("service") != "PersonaContextService"
+            or receipt.get("status") != "applied"
+            or receipt.get("context_target") != "provider_system_message"
+            or not context.provider_messages
+            or context.provider_messages[0].get("role") != "system"
+        ):
+            return frozenset()
+
+        system = str(context.provider_messages[0].get("content") or "")
+        ids = {item.evidence_id for item in context.evidence if item.evidence_id}
+        profiles = context.dsqp.get("profiles") or {}
+        labels: set[str] = set()
+        for item in context.dsqp.get("persona_contributions") or []:
+            focus = str(item.get("focus") or "")
+            role = item.get("persona_type")
+            match = re.fullmatch(
+                r"[a-z]{2,32}-(knowledge|sector|regulatory|compliance)", focus
+            )
+            if (
+                not match
+                or role != match[1]
+                or item.get("provider_generated") is not False
+                or not ids
+                or set(item.get("evidence_ids") or []) != ids
+                or not re.search(
+                    r"(?<![\w-])" + re.escape(focus) + r"(?![\w-])", system
+                )
+            ):
+                continue
+            for profile in profiles.values():
+                if (
+                    profile.get("persona_type") == role
+                    and (profile.get("metadata") or {}).get("construction_mode")
+                    == "deterministic"
+                    and (profile.get("validation") or {}).get("valid") is True
+                    and ((profile.get("components") or {}).get("job_role") or {}).get(
+                        "focus_area"
+                    )
+                    == focus
+                ):
+                    labels.add(focus)
+        return frozenset(labels)
+
     def l6(
         self,
         context: GovernedContext,
@@ -682,6 +731,7 @@ class GovernedTenLayerStages:
             context.evidence,
             mode=context.request.mode,
             governance_engine=governance_engine,
+            review_labels=self._applied_review_labels(context),
         )
         context.claims = validation.pop("claims")
         context.citations = validation.pop("citations")

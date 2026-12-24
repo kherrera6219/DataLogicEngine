@@ -240,6 +240,7 @@ def validate_output(
     *,
     mode: GovernedMode | str,
     governance_engine: Any,
+    review_labels: frozenset[str] = frozenset(),
 ) -> dict[str, Any]:
     """Validate returned text using observed structure and evidence links."""
 
@@ -272,7 +273,7 @@ def validate_output(
     if mode is GovernedMode.ENHANCED and evidence and not cited:
         passed_required = False
 
-    claims, citations, claim_validators = _claims(moderated, known)
+    claims, citations, claim_validators = _claims(moderated, known, review_labels)
     structural_validators = [
         _validator(
             "non_empty",
@@ -314,6 +315,7 @@ def validate_output(
 def _claims(
     answer: str,
     evidence_by_label: dict[str, EvidenceRecord],
+    review_labels: frozenset[str] = frozenset(),
 ) -> tuple[list[ClaimRecord], list[CitationRecord], list[ValidatorRecord]]:
     claims: list[ClaimRecord] = []
     citations: list[CitationRecord] = []
@@ -332,7 +334,11 @@ def _claims(
         links: list[EvidenceLinkRecord] = []
         claim_citation_ids: list[str] = []
 
-        assertion = _proposition(trailing_text)
+        # L5 can supply a local review label. Only the first token can be
+        # attribution. Keep the unmodified answer and all original offsets.
+        label_prefix, separator, remainder = trailing_text.partition(" ")
+        attributed = bool(separator and label_prefix in review_labels)
+        assertion = _proposition(remainder if attributed else trailing_text)
         markers = list(_CITATION_PATTERN.finditer(trailing_text))
         labels = {marker[1] for marker in markers}
         validator_id = stable_validator_id("claim_support", claim_id)
@@ -435,6 +441,7 @@ def _claims(
                 claim_id=claim_id,
                 inputs={
                     "citation_ids": claim_citation_ids,
+                    **({"review_label": label_prefix} if attributed else {}),
                     "evidence_ids": [link.evidence_id for link in links],
                 },
                 outputs={
