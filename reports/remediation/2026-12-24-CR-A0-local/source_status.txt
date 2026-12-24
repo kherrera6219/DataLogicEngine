@@ -1,0 +1,68 @@
+ M .env.template
+ M CHANGELOG.md
+ M HANDOFF.md
+ M README.md
+ M TODO.md
+ M app.py
+ M backend/evaluation/contracts.py
+ M backend/governed_execution/dynamic_personas.py
+ M backend/governed_execution/orchestrator.py
+ M backend/knowledge_algorithms/input_contract.py
+ M backend/llm_gateway/api.py
+ M backend/llm_gateway/gateway.py
+ M backend/llm_gateway/governance.py
+ M backend/llm_gateway/providers/anthropic.py
+ M backend/llm_gateway/providers/google.py
+ M backend/llm_gateway/providers/openai.py
+ M backend/llm_gateway/schemas.py
+ M backend/routes/gdpr_routes.py
+ M backend/routes/storage_routes.py
+ M backend/routes/user_data_routes.py
+ M backend/runtime/ownership.py
+ M backend/security/audit_logger.py
+ M backend/storage/coordinated_backup.py
+ M backend/storage/database_manager.py
+ M backend/storage/managed_restore.py
+ M core/mcp/mcp_server.py
+ M docs/INTERFACE_INTEGRATION.md
+ M docs/PRODUCT_REQUIREMENTS.md
+ M docs/RELEASE_READINESS_RECORD.md
+ M docs/contracts/gateway-v1-compatibility.json
+ M docs/evaluation/provider_model_matrix_v1.json
+ M docs/generated/PRODUCTION_CONTRACT_INDEX.md
+ M docs/openapi.yaml
+ M frontend/app/about/page.tsx
+ M frontend/app/algorithms/page.tsx
+ M frontend/app/dashboard/page.tsx
+ M frontend/app/legal/privacy/page.tsx
+ M frontend/app/settings/privacy/page.tsx
+ M frontend/components/Chat/ChatInterface.tsx
+ M frontend/components/CloudDisclosureBanner.test.tsx
+ M frontend/components/CloudDisclosureBanner.tsx
+ M frontend/components/settings/AiModelSettings.tsx
+ M frontend/components/settings/ClientGatewayConfig.test.tsx
+ M frontend/components/settings/ClientGatewayConfig.tsx
+ M scripts/generate_documentation_contract_index.py
+ M scripts/restore_managed_backup.py
+ M tests/compliance/test_gdpr_comprehensive.py
+ M tests/evaluation/test_provider_model_regression.py
+ M tests/integration/test_gateway_api_coverage.py
+ M tests/integration/test_gateway_openai_compatibility.py
+ M tests/knowledge_algorithms/test_ka_input_contract.py
+ M tests/mcp/test_mcp_tool_call_audit.py
+ M tests/security/test_audit_logger_comprehensive.py
+ M tests/security/test_phase1_secret_boundaries.py
+ M tests/storage/test_coordinated_backup_restore.py
+ M tests/unit/test_llm_governance_engine.py
+?? .codex/config.toml
+?? backend/llm_gateway/score_fields.py
+?? backend/llm_gateway/usage_counts.py
+?? docs/audits/DataLogicEngine_Gap_Analysis_2026-12-21.md
+?? docs/audits/DataLogicEngine_Remediation_2026-12-21.md
+?? docs/audits/DataLogicEngine_Review_Inventory_2026-12-21.md
+?? frontend/lib/provider-disclosure.ts
+?? tests/integration/test_gateway_client_cors.py
+?? tests/integration/test_gateway_client_csrf.py
+?? tests/integration/test_gateway_openai_client_fields.py
+?? tests/unit/test_desktop_owner_rate_limit.py
+?? tests/unit/test_gateway_client_key_rate_limit.py
