@@ -1462,3 +1462,259 @@ async def test_cloud_answer_searches_the_web_and_cites_what_it_found(monkeypatch
     )
     assert provider_stage.outputs["web_search"]["cited_sources"] == 1
     assert provider_stage.outputs["web_search"]["queries"] == ["ion drive xenon"]
+
+
+async def _run_retention_case(tmp_path, monkeypatch, case):
+    """Use real governed stages and on-disk memory with no external retrieval or model."""
+    from datetime import UTC, datetime
+
+    from backend.governed_execution.contracts import SourceRecord
+    from backend.governed_execution.knowledge_lifecycle import (
+        KnowledgeLifecycleCoordinator,
+    )
+    from backend.memory.unified_memory_service import UnifiedMemoryService
+
+    local = case.startswith("local_")
+    days = 90 if case in {"wrong_quantity", "local_wrong"} else 30
+    answer = f"Logs must be retained for {days} days [S1][S2]."
+    source = "Logs must be retained for 30 days."
+    corroboration = {
+        "copied": source,
+        "negative_actor": "No staff must retain logs for 30 days.",
+        "wrong_subject": "Operations staff must retain invoices for 30 days.",
+        "negation": "Operations staff must not retain logs for 30 days.",
+        "wrong_unit": "Operations staff must retain logs for 30 months.",
+    }.get(case, "Operations staff must retain logs for 30 days.")
+    records = []
+    if case in {"alternative_control", "optional", "conflicting"}:
+        source = "Backup files must be encrypted."
+        corroboration = "Backup files shall be encrypted."
+        answer = "Backup files must be encrypted [S1][S2]."
+        if case == "optional":
+            answer = "Backup files may be encrypted [S1][S2]."
+        if case == "conflicting":
+            corroboration = "Backup files must not be encrypted."
+    if case == "uncited_tail":
+        answer += "\nArchives may be deleted immediately."
+    if case == "over_limit":
+        answer = "\n".join([answer] * 50 + ["Archives may be deleted immediately."])
+    for index, passage in enumerate((source, corroboration), 1):
+        sid = f"policy-{index}"
+        origin = "policy-1" if case == "one_origin" else sid
+        title = f"Retention standard {index} for {days if local else 30} days"
+        record = EvidenceRecord(
+            source_id=sid,
+            citation_label=f"S{index}",
+            text=passage,
+            title=title,
+            source=SourceRecord(
+                source_id=sid,
+                source_type="vector",
+                origin=f"fixture:{origin}",
+                title=title,
+                author_publisher=f"Publisher {index}",
+                captured_at=datetime.now(UTC).isoformat(),
+                permissions={"read": "owner-1"},
+                embedding_revision="fixture-v1",
+            ),
+            locator={"revision": "r1", "start": 0, "end": len(passage)},
+            metadata={"source_quality_score": 0.99, "freshness_max_age_days": 2},
+            score=0.99,
+        )
+        records.append(record)
+    if case == "denied_read":
+        records[0].source.permissions = {"read": False}
+    if case == "disputed":
+        records[0].metadata["disputed"] = True
+    if case == "wrong_scope":
+        records[0].source.permissions = {"owner_user_id": 2}
+    if case == "one_document":
+        for record in records:
+            record.metadata["document_uid"] = "one-document"
+    if case == "bad_bounds":
+        records[0].locator["end"] += 1
+    if case == "no_revision":
+        del records[0].locator["revision"]
+    if case == "no_passage":
+        records[0].metadata["source_text_available"] = False
+    if case == "wrong_digest":
+        records[0].content_hash = "0" * 64
+
+    def retrieve(*args, **kwargs):
+        return records, []
+
+    monkeypatch.setattr(
+        "backend.governed_execution.orchestrator.retrieve_evidence", retrieve
+    )
+    gateway = _Gateway()
+    provider = gateway._direct_llm_call
+
+    async def respond(*args, **kwargs):
+        result = await provider(*args, **kwargs)
+        result["answer"] = answer
+        return result
+
+    monkeypatch.setattr(gateway, "_direct_llm_call", respond)
+    path = tmp_path / "memory.json"
+    memory = UnifiedMemoryService(storage_path=path, auto_load=False, strict=True)
+    orchestrator = _orchestrator(gateway)
+    lifecycle = KnowledgeLifecycleCoordinator(
+        ka_controller=orchestrator.layer_stages.ka_controller, memory_service=memory
+    )
+    orchestrator.knowledge_lifecycle = lifecycle
+    qualify = orchestrator._qualify_and_commit_memory
+
+    async def challenge_proof(context):
+        if case == "wrong_citation":
+            context.citations[0].source_id = "different-source"
+        if case == "missing_claims":
+            context.claims.clear()
+        if case == "stale_span":
+            context.claims[0].answer_span_start = 1
+        if case == "changed_candidate":
+            context.reasoning.candidate = "A different answer."
+        if case == "incomplete_release":
+            context.reasoning.release["required_suite_complete"] = False
+        await qualify(context)
+
+    monkeypatch.setattr(orchestrator, "_qualify_and_commit_memory", challenge_proof)
+    execute = lifecycle.execute_operation
+
+    async def challenge_release(**kwargs):
+        execution = await execute(**kwargs)
+        if kwargs["operation"] == "release":
+            release = execution.results["KA-1096"]["output"]
+            if case == "missing_plan":
+                release["release_plans"] = []
+            if case == "wrong_trace":
+                release["release_plans"][0]["knowledge_version_ids"] = ["other-run"]
+        return execution
+
+    monkeypatch.setattr(lifecycle, "execute_operation", challenge_release)
+    if case in {"trace_failure", "cancel_trace"}:
+
+        async def interrupt_trace(payload, *args):
+            if payload["ok"]:
+                if case == "cancel_trace":
+                    raise asyncio.CancelledError
+                return False
+            return True
+
+        monkeypatch.setattr(gateway, "_create_trace_run", interrupt_trace)
+    request = _request(
+        mode=GovernedMode.LOCAL_REVIEW if local else GovernedMode.ENHANCED,
+        # Test one supplied candidate without a second model refinement.
+        constraints={"max_refinement_cycles": 0},
+        session_id="original",
+        user_id=1,
+        principal_id="desktop-1",
+        metadata={"tenant_id": "tenant-1", "_store_chat_history": case != "opt_out"},
+    )
+    result = await orchestrator.execute(request)
+    assert gateway.provider_calls == (0 if local else 1)
+    return result, memory, path, answer
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "case",
+    [
+        "control",
+        "wrong_quantity",
+        "alternative_control",
+        "optional",
+        "conflicting",
+        "uncited_tail",
+        "over_limit",
+        "negative_actor",
+        "denied_read",
+        "disputed",
+        "wrong_scope",
+        "one_document",
+        "bad_bounds",
+        "copied",
+        "one_origin",
+        "wrong_subject",
+        "negation",
+        "wrong_unit",
+        "no_revision",
+        "no_passage",
+        "wrong_digest",
+        "wrong_citation",
+        "missing_claims",
+        "stale_span",
+        "changed_candidate",
+        "incomplete_release",
+        "missing_plan",
+        "wrong_trace",
+        "opt_out",
+        "local_correct",
+        "local_wrong",
+    ],
+)
+async def test_governed_memory_requires_independent_proof(tmp_path, monkeypatch, case):
+    from backend.memory.unified_memory_service import UnifiedMemoryService
+
+    result, memory, path, answer = await _run_retention_case(
+        tmp_path, monkeypatch, case
+    )
+    if case == "uncited_tail":
+        # The uncited newline is caught at L9, before a proposal can exist.
+        assert not result.ok
+        assert result.status == "policy_block"
+        assert result.failure.code == "L9_CONVERGENCE_BLOCK"
+        assert result.answer == ""
+        assert result.metadata["memory_lifecycle"] is None
+        assert not memory.graph.vertices
+        assert not path.exists()
+        assert not path.with_suffix(".json.bak").exists()
+        assert not UnifiedMemoryService(storage_path=path, strict=True).graph.vertices
+        return
+    assert result.ok
+    lifecycle = result.metadata["memory_lifecycle"]
+    expected = case in {"control", "alternative_control"}
+    assert lifecycle["applied"] is expected
+    assert len(memory.graph.vertices) == int(expected)
+    reopened = UnifiedMemoryService(storage_path=path, strict=True)
+    assert len(reopened.graph.vertices) == int(expected)
+    if expected:
+        assert result.answer == answer
+        vertex = next(iter(reopened.graph.vertices.values()))
+        assert vertex.content == answer
+        assert vertex.metadata["validation_state"] == "validated"
+        assert vertex.metadata["source_run_id"] == result.trace_id
+        scope = {
+            "session_id": "new",
+            "principal_id": "desktop-1",
+            "tenant_id": "tenant-1",
+        }
+        assert reopened.recall(answer, context={**scope, "owner_user_id": 1}) == [
+            vertex
+        ]
+        assert reopened.recall(answer, context={**scope, "owner_user_id": 2}) == []
+    else:
+        assert lifecycle["state"] in {"not_promoted", "quarantined"}
+        assert not path.with_suffix(".json.bak").exists()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("case", ["trace_failure", "cancel_trace"])
+async def test_governed_memory_retracts_interrupted_promotion(
+    tmp_path, monkeypatch, case
+):
+    from backend.memory.unified_memory_service import UnifiedMemoryService
+
+    result, memory, path, _ = await _run_retention_case(tmp_path, monkeypatch, case)
+    assert not result.ok
+    assert not result.answer
+    assert result.failure.code == (
+        "REQUEST_CANCELLED" if case == "cancel_trace" else "TRACE_PERSISTENCE_FAILURE"
+    )
+    lifecycle = result.metadata["memory_lifecycle"]
+    assert lifecycle["state"] == "rolled_back"
+    assert lifecycle["applied"] is False
+    assert not lifecycle["content"]
+    assert not memory.graph.vertices
+    assert not UnifiedMemoryService(storage_path=path, strict=True).graph.vertices
+    path.write_text("simulate a damaged primary", encoding="utf-8")
+    assert not UnifiedMemoryService(storage_path=path, strict=True).graph.vertices
