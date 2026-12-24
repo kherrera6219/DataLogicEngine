@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-006 |
 | Title | Current checkpoint and next action |
-| Document version | v1.26.0 |
+| Document version | v1.27.0 |
 | Product version | 4.5.0 |
 | Status | active |
 | Audience | Product owner, maintainers, release reviewers, and the next execution session |
@@ -28,11 +28,13 @@
 
 ## December 24 restart point
 
-**Local engineering only. Stage 0, Phase A and the memory gate remain open.**
+**Local engineering only. Phase A and enterprise Stages 0, 1 and 2 remain open.**
 The pre-repair 4.5.0 sources matched the reviewed tree at `cbeb9673` after
 line-ending normalization and exclusion of one additional audit document.
 The local Phase A checkpoint is `e7839f8b`. The provisional memory changes
-are on `enterprise/stage-1-memory` in a separate local Git checkout.
+are on `enterprise/stage-1-memory` at `e856ff64`. The evidence changes
+build on that checkpoint on `enterprise/stage-2-evidence` in the same
+separate local Git checkout. Neither branch has been published.
 The installed December 18 application has no verified link to this source.
 Production and publication remain blocked.
 
@@ -53,7 +55,60 @@ resolve the same service. Rerun the complete suite. Keep the first
 failed evidence, the Windows required check and the Phase A decision open
 until the [qualification criteria](docs/compliance/README.md) are met.
 
-### Validated memory, local CP19-H check
+### Stage 2 local checks for claims, sources and release
+
+The [ingestion replay](reports/remediation/2026-12-24-CP19-DEH-local/ingestion.json)
+started with two text files requiring 30-day retention. It used the local
+ingestion service, file storage, SQLite, outbox delivery, reconciliation,
+retrieval and governed release. Local test adapters handled vector search
+and graph writes. The provider and trace sink were simulated. The test
+reopened the memory graph and checked exact recall under two identities.
+
+| Proposed answer | Stage 1 source | Stage 2 source | Trusted records after restart |
+|---|---|---|---|
+| 30 days, no source quality policy | Completed, unmeasured | Completed, unmeasured | 0 |
+| 30 days, measured sources | Completed, 0.9766 | Completed, 0.9766 | 1, owner only |
+| 90 days, same measured sources | Completed, 0.9766 | Contradicted, 0.5016, abstained | 0 |
+
+After a revision to 45 days, governed retrieval excluded the old dependent
+memory both before indexing finished and after reconciliation. The stored
+history digest stayed unchanged. Other readers still need review.
+
+The validator compares each proposed statement with its cited passages
+and checks retrieved counterevidence. The rules cover a limited set of
+policy forms, names, quantities, times, units and exceptions. Unusual
+paraphrases can be refused and unrecognized conflicts can still be missed.
+The [KA-026 comparison](reports/remediation/2026-12-24-CP19-DEH-local/contradictions.json)
+fell from eight mismatches in eleven cases to zero. KA-1042 propagated
+the detected conflicts to the affected test dependency. The Layer 6
+validator evaluates claims separately. Both tests used synthetic examples.
+
+Standard-risk conflicts now produce a fixed refusal. The original Layer 6
+score and link judgments remain in the trace. The Layer 8 binary policy
+check applies to the refusal. It does not rate the rejected answer.
+The redaction test covers the rejected claim in both the result and the
+saved trace. Distinct quotes at one URL survive a database reload.
+Standard mode can still display a single provider-reported reference as
+unverified. Multiple unsupported links can trigger abstention. Saved chat,
+export, display parity and installed-client behavior remain unverified.
+
+**Policy decision required before changing release behavior.** The
+[routing replay](reports/remediation/2026-12-24-CP19-DEH-local/risk.json)
+used 55 correct proposals and one incorrect control. Layer 8 blocked all
+32 high-risk proposals with unmeasured or sub-0.995 scores. The remaining
+12 high-risk proposals met that cutoff and all were refused at Layer 10.
+Even a score of 1.0 falls to 0.98 after decay, below 0.985. Three of
+eleven standard proposals were also refused after decay. Thresholds and
+weights remain unchanged. Decide how decay and the release cutoff should
+interact, then rerun the matrix and retain the refusal counts.
+
+**Windows verification.** The [local checks](reports/remediation/2026-12-24-CP19-DEH-local/checks.json)
+record 797 passes, one Neo4j skip and zero errors or failures. Collection
+retained all 4,148 previous IDs and added 234. Repository lint, changed
+Python formatting, the type baseline, runtime manifests, frontend lint
+and frontend typechecking passed. The full patched suite is still due.
+
+### Stage 1 baseline for validated memory, local CP19-H check
 
 The [before and after evidence](reports/remediation/2026-12-24-CP19-H-local/memory_checks.json)
 uses synthetic sources, a simulated provider and trace sink, the governed
@@ -68,7 +123,7 @@ exact content, validation state and trace ID under two owners.
 | Required trace fails, then recovery uses the backup | Withdrawn record reappears | Both copies empty, rollback reported |
 | Local review with either title | Quarantined | Quarantined, no provider call |
 
-**The 90-day answer still reached the caller with a score of 0.998.** The
+**In the Stage 1 synthetic fixture the 90-day answer reached the caller at 0.998.** The
 new checks restrict promotion to memory. They do not establish semantic
 entailment. The local review path listed titles without generating an answer.
 
@@ -98,8 +153,8 @@ in the isolated repository after an archive-only run lacked Git history.
 **Next memory work.** Bind consent, sensitivity and required approvals to
 server-side policy results. Verify revision supersession, distinct prior
 and proposed snapshots, every direct write path and crash-safe retries.
-Then exercise real ingestion through release and require the 90-day
-substitution to fail before delivery. Keep historical data untouched,
+Extend the local ingestion replay to the installed storage stack.
+Keep historical data untouched,
 the metric-repair stop, signed-candidate requirements and the existing
 Phase B exception in place.
 
