@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-006 |
 | Title | Current checkpoint and next action |
-| Document version | v1.24.0 |
+| Document version | v1.25.0 |
 | Product version | 4.5.0 |
 | Status | active |
 | Audience | Product owner, maintainers, release reviewers, and the next execution session |
@@ -14,7 +14,7 @@
 | Approver | Kevin Herrera, Product Owner |
 | Source of authority | `PRODUCTION_COMPLETION_PLAN_2026.md`, `TODO.md`, and validated evidence |
 | Confidentiality | Public |
-| Last reviewed | 2026-12-21 |
+| Last reviewed | 2026-12-24 |
 | Next-review trigger | Every checkpoint, handoff, blocker, or release-decision change |
 | Requirements and evidence | Active plan, open-work ledger, and `reports/production-readiness/2026/` |
 | Active plan | `PRODUCTION_COMPLETION_PLAN_2026.md` v1.84.0 (release program) |
@@ -25,6 +25,39 @@
 | Current phase | Phase 19 release program with compliance remediation Phases B and D in progress. Source review baseline `eeab648` with #142. Installed acceptance, signing, lifecycle, Phase A and CP19-M remain open. |
 | Release verdict | Production/public release: **NO-GO** |
 | Historical handoff | `docs/archive/session-history/HANDOFF_2026-07-13_through_2026-12-10.md` and `docs/archive/session-history/HANDOFF_through_2026-07-12.md` |
+
+## December 24 restart point
+
+**Local engineering only. Stage 0 and Phase A are open.** The local project
+files match the reviewed 4.5.0 tree at `cbeb9673` after line-ending
+normalization and exclusion of one additional audit document. Keep the
+existing checkout changes separate. The installed December 18 application
+has no verified link to this source. Production and publication remain blocked.
+
+Start with the [Windows baseline](reports/remediation/2026-12-24-CR-A0-local/BASELINE.md)
+and [remaining work](TODO.md#december-24-checkpoint). The corrected full
+run on the original snapshot had 4,053 passes, 29 connector failures,
+19 skips and zero setup or collection errors. Seven test dependency
+versions differed from the lock. The original run also exposed a directory
+containment defect. The separate local repair passed all 55 selected tests.
+The patched source collected 4,104 cases, including all 4,101 previous cases.
+A full run on the repaired source is still due.
+
+**Next Windows action.** On an isolated standard-user host outside the
+nested AppContainer, verify the exact test locks, compatible and
+incompatible file permissions, junctions and connector profile creation.
+Use a disposable Neo4j database and confirm the test and application
+resolve the same service. Rerun the complete suite. Keep the first
+failed evidence, the Windows required check and the Phase A decision open
+until the [qualification criteria](docs/compliance/README.md) are met.
+
+**Next memory check.** Use an isolated store and the same two independent
+30-day sources for both candidates. Compare a valid 30-day answer with
+the 90-day substitution through the actual release and memory path.
+Inspect the stored record and exact recall after restart, including the
+different-owner denial. Do not infer storage behavior from the validator
+score alone. Keep the metric-repair stop, signed-candidate requirements
+and existing Phase B exception in place.
 
 ## December 21 restart point
 

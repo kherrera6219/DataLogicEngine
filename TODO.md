@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-005 |
 | Title | Open production work and release blockers |
-| Document version | v1.22.0 |
+| Document version | v1.23.0 |
 | Product version | 4.5.0 |
 | Status | release_blocked |
 | Audience | Product owner, engineering, assurance, and release reviewers |
@@ -14,7 +14,7 @@
 | Approver | Kevin Herrera, Product Owner |
 | Source of authority | `PRODUCTION_COMPLETION_PLAN_2026.md` and validated phase evidence |
 | Confidentiality | Public |
-| Last reviewed | 2026-12-21 |
+| Last reviewed | 2026-12-24 |
 | Next-review trigger | Phase checkpoint, blocker disposition, or release-decision change |
 | Requirements and evidence | Active plan and `reports/production-readiness/2026/` |
 | Active plan | `PRODUCTION_COMPLETION_PLAN_2026.md` v1.84.0 |
@@ -26,6 +26,26 @@
 
 This file contains current open work only. Detailed requirements, stop
 conditions, and exit gates remain authoritative in the active root plan.
+
+## December 24 checkpoint
+
+- [x] Preserve the [December baseline](reports/remediation/2026-12-24-CR-A0-local/BASELINE.md)
+      and November evidence. Record both Windows runs and the test environment.
+- [x] Repair path containment and retain the existing tests. The 55 focused
+      cases passed and all original case IDs remain in collection.
+- [x] Align the CR-D3 caller inventory and CR-D5 generator command in the
+      [orders](docs/compliance/REMEDIATION_PLAN.md) and
+      [task data](docs/compliance/remediation_tasks.json). Implementation
+      gates remain open. Defer CU-3 during the first two repair gates.
+- [ ] Requalify all 29 connector failures and all 19 skipped cases on Windows
+      with the approved locks and isolated services. Run the full patched
+      suite with zero failures and zero setup or collection errors. Preserve
+      all 4,104 collected cases and justify any subsequent change.
+- [ ] Verify the effective Windows Backend Tests requirement on main at
+      integration time. Record CR-A3 disposition and Kevin's Phase A decision.
+- [ ] Demonstrate valid memory promotion, rejection of unsupported claims,
+      trace rollback and owner isolation. Keep the current release hold.
+      Follow the [December 24 restart point](HANDOFF.md#december-24-restart-point).
 
 ## December 21 checkpoint
 
