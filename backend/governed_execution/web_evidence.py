@@ -29,8 +29,11 @@ CLOUD_PROVIDER_TYPES = frozenset({"google", "openai", "anthropic"})
 WEB_SOURCE_TYPE = "web_search"
 
 
-def _web_source_id(url: str) -> str:
-    return "web_" + sha256(url.encode("utf-8")).hexdigest()[:24]
+def _web_source_id(url: str, quote: str = "") -> str:
+    # Preserve the URL-only identity for unquoted references. Two excerpts
+    # from one page have distinct IDs but still share a single origin.
+    identity = f"{url}\0{quote}" if quote else url
+    return "web_" + sha256(identity.encode("utf-8")).hexdigest()[:24]
 
 
 def _insert_labels(answer: str, inserts: dict[int, list[str]]) -> str:
@@ -88,8 +91,8 @@ def apply_web_grounding(
     summary["queries"] = [str(query) for query in grounding.get("queries") or []][:10]
     summary["consulted_sources"] = len(sources)
 
-    by_url = {
-        item.locator.get("url"): item
+    by_id = {
+        item.source_id: item
         for item in context.evidence
         if item.source_type == WEB_SOURCE_TYPE and item.locator.get("url")
     }
@@ -97,22 +100,30 @@ def apply_web_grounding(
     inserts: dict[int, list[str]] = {}
     cited = 0
     for source in sources:
+        raw_spans = source.get("spans")
+        if not isinstance(raw_spans, (list, tuple)):
+            continue
         spans = [
             span
-            for span in source.get("spans") or []
+            for span in raw_spans
             if isinstance(span, (list, tuple))
             and len(span) == 2
-            and 0 <= int(span[1]) <= len(answer)
+            and type(span[0]) is int
+            and type(span[1]) is int
+            and 0 <= span[0] < span[1] <= len(answer)
+            and answer[span[0] : span[1]].strip()
         ]
-        url = str(source.get("url") or "")
+        url = str(source.get("url") or "").strip()
         if not spans or not url.startswith(("https://", "http://")):
             continue
-        record = by_url.get(url)
+        cited_text = str(source.get("cited_text") or "").strip()
+        if len(cited_text) > 2000:
+            continue
+        source_id = _web_source_id(url, cited_text)
+        record = by_id.get(source_id)
         if record is None:
             title = str(source.get("title") or url)[:500]
-            cited_text = str(source.get("cited_text") or "").strip()
             text = "\n".join(part for part in (title, url, cited_text) if part)
-            source_id = _web_source_id(url)
             record = EvidenceRecord(
                 source_id=source_id,
                 citation_label=f"S{next_label}",
@@ -139,7 +150,7 @@ def apply_web_grounding(
             )
             record.bind_to_trace(context.trace_id)
             context.evidence.append(record)
-            by_url[url] = record
+            by_id[source_id] = record
             next_label += 1
             cited += 1
         for span in spans:
