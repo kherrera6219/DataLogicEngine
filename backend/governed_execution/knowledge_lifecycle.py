@@ -9,9 +9,19 @@ Authoritative services remain the only owners of persistence and other effects.
 from __future__ import annotations
 
 import asyncio
-from dataclasses import dataclass, field
+import re
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
+from hashlib import sha256
 from typing import Any
+
+from backend.governed_execution.contracts import (
+    CitationRecord,
+    ClaimRecord,
+    EvidenceRecord,
+    GovernedContext,
+    GovernedStageStatus,
+)
 
 from backend.knowledge_algorithms.contracts import (
     KABudget,
@@ -97,6 +107,247 @@ class StagedMemoryWrite:
             "receipt": self.receipt,
             "checkpoint_id": self.checkpoint_id,
         }
+
+
+def _memory_release_staged(outputs: dict[str, dict[str, Any]], trace_id: str) -> bool:
+    release = outputs.get("KA-1096", {})
+    plans = release.get("release_plans")
+    if not isinstance(plans, list) or len(plans) != 1 or not isinstance(plans[0], dict):
+        return False
+    plan = plans[0]
+    return (
+        release.get("success") is True
+        and release.get("promotion_approved") is True
+        and plan.get("release_id") == f"release-{trace_id}"
+        and plan.get("knowledge_version_ids") == [trace_id]
+        and plan.get("decision") == "stage"
+        and plan.get("blockers") == []
+        and plan.get("rollback_plan_ref") == f"rollback-{trace_id}"
+    )
+
+
+def _memory_release_matches(
+    context: GovernedContext, proposal: StagedMemoryWrite
+) -> bool:
+    reasoning = context.reasoning
+    release = reasoning.release or {}
+    if not reasoning.layers:
+        return False
+    layer = reasoning.layers[-1]
+    return (
+        layer.layer_id == "L10"
+        and layer.status == GovernedStageStatus.COMPLETED
+        and layer.inputs.get("candidate_status") == "completed"
+        and release == layer.outputs.get("release")
+        and release.get("decision") == "release"
+        and release.get("final_action") == "finalize"
+        and release.get("required_suite_complete") is True
+        and release.get("containment_decision") == "RELEASE"
+        and release.get("released_content_modified") is False
+        and layer.outputs.get("released_content")
+        == proposal.content
+        == reasoning.candidate
+        and proposal.source_run_id == context.trace_id == reasoning.trace_id
+        and proposal.session_id == context.request.session_id
+        and proposal.owner_user_id == context.request.user_id
+        and proposal.principal_id == context.request.principal_id
+        and proposal.tenant_id == context.request.metadata.get("tenant_id")
+        and (proposal.owner_user_id is not None or bool(proposal.principal_id))
+        and context.request.metadata.get("_store_chat_history", True) is True
+    )
+
+
+def _memory_source_matches(item: EvidenceRecord, proposal: StagedMemoryWrite) -> bool:
+    source = item.source
+    meta = item.metadata
+    if (
+        not source
+        or not item.source_id
+        or source.source_id != item.source_id
+        or not (source.origin or "").strip()
+        or not source.permissions
+        or not source.permissions.get("read", True)
+        or not item.text.strip()
+        or item.text.strip() == (item.title or "").strip()
+        or item.source_type in {"truth_memory", "validated_memory", "chat", "memory"}
+        or meta.get("source_text_available", True) is not True
+        or any(
+            meta.get(flag)
+            for flag in (
+                "disputed",
+                "quarantined",
+                "provider_reported",
+                "from_local_web_index",
+            )
+        )
+    ):
+        return False
+    for field_name in ("owner_user_id", "principal_id", "tenant_id"):
+        required = source.permissions.get(field_name)
+        if required is not None and required != getattr(proposal, field_name):
+            return False
+    for left, right in (("start", "end"), ("source_span_start", "source_span_end")):
+        if left in item.locator or right in item.locator:
+            start, end = item.locator.get(left), item.locator.get(right)
+            if (
+                type(start) is not int
+                or type(end) is not int
+                or start < 0
+                or end - start != len(item.text)
+            ):
+                return False
+    revisions = {
+        str(value).strip()
+        for value in (item.locator.get("revision"), meta.get("source_revision"))
+        if value is not None
+    }
+    if len(revisions) != 1 or "" in revisions:
+        return False
+    # A digest for a parent document alone cannot authenticate a shorter excerpt.
+    digest = sha256(item.text.encode("utf-8")).hexdigest()
+    if item.content_hash != digest or source.content_hash != digest:
+        return False
+    unbound = replace(item, source=replace(source), evidence_id=None)
+    return unbound.bind_to_trace(proposal.source_run_id) == item.evidence_id
+
+
+def _corroborates(statement: str, passage: str) -> bool:
+    """Limit corroboration to literal text or narrow mandatory policy forms."""
+    if passage == statement:
+        return True
+    # Keep the object, obligation, quantity, units and qualifiers intact. Never
+    # infer equivalence from shared terms, a matching number or a source title.
+    modal = re.fullmatch(r"([A-Za-z][A-Za-z -]*) (must|shall) ([^.!?]+)\.", statement)
+    if not modal:
+        return False
+    subject, obligation, predicate = modal.groups()
+    alternate = "shall" if obligation == "must" else "must"
+    if passage == f"{subject} {alternate} {predicate}.":
+        return True
+    passive = re.fullmatch(r"be ([a-z]+)ed( for [0-9]+ [a-z]+)", predicate)
+    active = re.fullmatch(
+        r"(?:Operations|Security|IT|Compliance) (?:staff|personnel) (?:must|shall) (.+)\.",
+        passage,
+    )
+    if not passive or not active:
+        return False
+    verb, duration = passive.groups()
+    return active[1] == f"{verb} {subject[0].lower()}{subject[1:]}{duration}"
+
+
+def _memory_claim_matches(
+    proposal: StagedMemoryWrite,
+    claim: ClaimRecord,
+    records: dict[str, EvidenceRecord],
+    citations: dict[str, CitationRecord],
+) -> bool:
+    start, end = claim.answer_span_start, claim.answer_span_end
+    if (
+        start is None
+        or end is None
+        or claim.status != "supported"
+        or claim.claim_type != "factual"
+        or not claim.claim_id
+        or not claim.text.strip()
+        or proposal.content[start:end] != claim.text
+        or len(claim.evidence_links) != len(claim.evidence_ids)
+        or len(claim.citation_ids) != len(claim.evidence_ids)
+        or len(set(claim.evidence_ids)) != len(claim.evidence_ids)
+    ):
+        return False
+    links = {link.evidence_id: link for link in claim.evidence_links}
+    if set(links) != set(claim.evidence_ids):
+        return False
+    used: set[str] = set()
+    identities: set[str] = set()
+    passages: set[str] = set()
+    markers = list(re.finditer(r"\[(S[1-9][0-9]*)\]", claim.text))
+    if len(markers) != len(claim.citation_ids) or len(markers) < 2:
+        return False
+    # Removing an inline marker must never splice a number or two words.
+    tail = claim.text[markers[0].start() :]
+    if not re.fullmatch(r"(?:\[S[1-9][0-9]*\]\s*)+\.?", tail):
+        return False
+    statement = " ".join(claim.text[: markers[0].start()].split())
+    if tail.endswith("."):
+        statement += "."
+    for marker, citation_id in zip(markers, claim.citation_ids, strict=True):
+        citation = citations.get(citation_id)
+        if citation is None or citation.evidence_id in used:
+            return False
+        item = records.get(citation.evidence_id)
+        link = links.get(citation.evidence_id)
+        if (
+            not item
+            or not item.source
+            or not link
+            or link.relationship != "supports"
+            or link.source_id != item.source_id
+            or citation.source_id != item.source_id
+            or citation.claim_id != claim.claim_id
+            or citation.label != marker[1]
+            or item.citation_label != marker[1]
+            or citation.answer_span_start != start + marker.start()
+            or citation.answer_span_end != start + marker.end()
+            or not _memory_source_matches(item, proposal)
+        ):
+            return False
+        aliases = {
+            str(value).strip().casefold()
+            for value in (
+                item.source_id,
+                item.source.origin,
+                item.metadata.get("document_uid"),
+                item.locator.get("parent_source_id"),
+            )
+            if value
+        }
+        passage = " ".join(item.text.split())
+        if (
+            identities.intersection(aliases)
+            or passage in passages
+            or not _corroborates(statement, passage)
+        ):
+            return False
+        used.add(citation.evidence_id)
+        identities.update(aliases)
+        passages.add(passage)
+    return statement in passages
+
+
+def _verified_memory_sources(
+    context: GovernedContext,
+    proposal: StagedMemoryWrite,
+) -> list[str]:
+    """Return only sources bound to every released claim, or decline promotion."""
+    if not context.claims or not _memory_release_matches(context, proposal):
+        return []
+    records = {item.evidence_id: item for item in context.evidence if item.evidence_id}
+    citations = {
+        item.citation_id: item for item in context.citations if item.citation_id
+    }
+    if len(records) != len(context.evidence) or len(citations) != len(
+        context.citations
+    ):
+        return []
+    cursor = 0
+    cited: set[str] = set()
+    for claim in context.claims:
+        start, end = claim.answer_span_start, claim.answer_span_end
+        if (
+            start is None
+            or end is None
+            or not cursor <= start < end <= len(proposal.content)
+            or proposal.content[cursor:start].strip()
+            or not _memory_claim_matches(proposal, claim, records, citations)
+        ):
+            return []
+        cursor = end
+        cited.update(claim.citation_ids)
+    if proposal.content[cursor:].strip() or cited != set(citations):
+        return []
+    sources = {citation.source_id for citation in citations.values()}
+    return sorted(sources) if sources.issubset(proposal.source_ids) else []
 
 
 class KnowledgeLifecycleCoordinator:

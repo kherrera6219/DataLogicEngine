@@ -41,6 +41,8 @@ from backend.governed_execution.knowledge_lifecycle import (
     KnowledgeLifecycleCoordinator,
     KnowledgeLifecycleError,
     LifecycleTransitionPublisher,
+    _memory_release_staged,
+    _verified_memory_sources,
 )
 from backend.governed_execution.prompt import build_refinement_messages
 from backend.governed_execution.public_trace import present_stage_event
@@ -196,6 +198,8 @@ class GovernedExecutionOrchestrator:
         except asyncio.CancelledError:
             if execution_task is not None:
                 execution_task.cancel()
+                with suppress(asyncio.CancelledError):
+                    await execution_task
             return await self._failure(
                 context,
                 kind=GovernedFailureKind.CANCELLED,
@@ -1059,9 +1063,7 @@ class GovernedExecutionOrchestrator:
             ),
         )
         self._index_web_sources(context, result)
-        if not await self._persist(context, result):
-            self.knowledge_lifecycle.rollback_validated_memory(context.memory_proposal)
-            self._apply_persistence_failure(context, result)
+        await self._persist_release(context, result)
         if (
             request.session_id
             and result.ok
@@ -1832,28 +1834,49 @@ class GovernedExecutionOrchestrator:
             execution.to_dict()
         )
         outputs = {
-            canonical_id: payload.get("output", {})
+            canonical_id: payload["output"]
             for canonical_id, payload in execution.results.items()
+            if payload.get("success") is True
+            and payload.get("run_id") == knowledge_id
+            and isinstance(payload.get("output"), dict)
         }
-        quarantine = any(
-            item.get("decision") == "quarantine"
-            for item in outputs.get("KA-1094", {}).get("decisions", [])
-            if isinstance(item, dict)
+        containment = outputs.get("KA-1109", {}).get("decisions")
+        quarantine_decisions = outputs.get("KA-1094", {}).get("decisions")
+        promotion_result = outputs.get("KA-1079", {})
+        promotion = promotion_result.get("decision")
+        release_staged = _memory_release_staged(outputs, knowledge_id)
+        retained = (
+            isinstance(quarantine_decisions, list)
+            and len(quarantine_decisions) == 1
+            and isinstance(quarantine_decisions[0], dict)
+            and quarantine_decisions[0].get("knowledge_id") == knowledge_id
+            and quarantine_decisions[0].get("decision") == "retain"
+            and quarantine_decisions[0].get("human_release_review_required") is False
         )
-        never_persist = any(
-            item.get("containment_class") == "never_persist"
-            for item in outputs.get("KA-1109", {}).get("decisions", [])
-            if isinstance(item, dict)
+        persistable = (
+            isinstance(containment, list)
+            and len(containment) == 1
+            and isinstance(containment[0], dict)
+            and containment[0].get("knowledge_id") == knowledge_id
+            and containment[0].get("persistence_rule") == "approved_public_store"
+            and containment[0].get("containment_class") == "public"
         )
-        promotion = outputs.get("KA-1079", {}).get("decision")
-        release_staged = all(
-            item.get("decision") == "stage"
-            for item in outputs.get("KA-1096", {}).get("release_plans", [])
-            if isinstance(item, dict)
+        approved = (
+            execution.ok
+            and promotion == "approve"
+            and promotion_result.get("knowledge_id") == knowledge_id
+            and promotion_result.get("failed_criteria") == []
         )
-        if quarantine or never_persist or promotion != "approve" or not release_staged:
+        verified_sources = _verified_memory_sources(context, proposal)
+        if not (
+            retained
+            and persistable
+            and approved
+            and release_staged
+            and verified_sources
+        ):
             proposal.state = (
-                "quarantined" if quarantine or never_persist else "not_promoted"
+                "quarantined" if not retained or not persistable else "not_promoted"
             )
             proposal.receipt = {
                 "service": "KnowledgeLifecycleCoordinator",
@@ -1861,7 +1884,10 @@ class GovernedExecutionOrchestrator:
                 "promotion_decision": promotion,
                 "release_staged": release_staged,
             }
+            if not verified_sources:
+                context.warnings.append("validated_memory_proof_incomplete")
             return
+        proposal.source_ids = verified_sources
         self.knowledge_lifecycle.commit_validated_memory(proposal)
 
     @staticmethod
@@ -1915,7 +1941,8 @@ class GovernedExecutionOrchestrator:
             request.metadata.get("allowed_models")
         )
 
-        store_history = True
+        # A request can narrow storage. It cannot override an account opt-out.
+        store_history = request.metadata.get("_store_chat_history", True) is True
         if request.user_id:
             try:
                 from models import UserAIPreferences
@@ -1933,7 +1960,9 @@ class GovernedExecutionOrchestrator:
                         request.provider or preferences.preferred_provider
                     )
                     request.model = request.model or preferences.preferred_model
-                    store_history = bool(preferences.store_chat_history)
+                    store_history = store_history and bool(
+                        preferences.store_chat_history
+                    )
             except Exception:
                 logger.debug(
                     "User AI preferences could not be loaded",
@@ -2638,9 +2667,7 @@ class GovernedExecutionOrchestrator:
             warnings=context.warnings,
             metadata=self._metadata(context),
         )
-        if not await self._persist(context, result):
-            self.knowledge_lifecycle.rollback_validated_memory(context.memory_proposal)
-            self._apply_persistence_failure(context, result)
+        await self._persist_release(context, result)
         return result
 
     async def _cancel(self, context: GovernedContext, stage: str) -> GovernedResult:
@@ -2763,6 +2790,44 @@ class GovernedExecutionOrchestrator:
             context.warnings.append("trace_persistence_failed")
             result.stages = context.stages
             return False
+
+    def _withdraw_memory(self, context: GovernedContext) -> None:
+        proposal = context.memory_proposal
+        if proposal is None:
+            return
+        proposal.content = ""
+        if not proposal.applied:
+            return
+        try:
+            restored = self.knowledge_lifecycle.rollback_validated_memory(proposal)
+        except (OSError, ValueError, KnowledgeLifecycleError) as exc:
+            logger.error(
+                "Memory rollback failed for %s (%s)",
+                context.trace_id,
+                type(exc).__name__,
+            )
+            restored = False
+        if not restored:
+            proposal.state = "rollback_failed"
+            proposal.receipt = {
+                "service": "UnifiedMemoryService",
+                "status": proposal.state,
+            }
+            context.warnings.append("validated_memory_rollback_failed")
+
+    async def _persist_release(
+        self, context: GovernedContext, result: GovernedResult
+    ) -> None:
+        try:
+            if await self._persist(context, result):
+                return
+        except asyncio.CancelledError:
+            self._withdraw_memory(context)
+            raise
+        self._withdraw_memory(context)
+        if context.memory_proposal is not None:
+            result.metadata["memory_lifecycle"] = context.memory_proposal.to_dict()
+        self._apply_persistence_failure(context, result)
 
     @staticmethod
     def _apply_persistence_failure(
