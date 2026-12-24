@@ -189,6 +189,124 @@ def test_memory_review_delete_compaction_and_verified_backup_recovery(tmp_path):
     assert json.loads(path.read_text(encoding="utf-8"))["integrity_sha256"]
 
 
+@pytest.mark.parametrize("scope_field", ["owner_user_id", "principal_id", "tenant_id"])
+def test_validated_memory_same_content_isolated_by_scope_after_restart(
+    tmp_path, scope_field
+):
+    path = tmp_path / "memory_graph.json"
+    content = "Retain approved records for 30 days."
+    first = {"owner_user_id": "alice", "principal_id": "analyst", "tenant_id": "east"}
+    second = {**first, scope_field: "other"}
+    service = UnifiedMemoryService(storage_path=path, strict=True)
+
+    # Even a repeated run identifier must not transfer an existing record.
+    first_id = service.record_release_commit(
+        content=content, simulation_id="run-1", metadata=first
+    ).vertex_id
+    second_id = service.record_release_commit(
+        content=content, simulation_id="run-1", metadata=second
+    ).vertex_id
+
+    reloaded = UnifiedMemoryService(storage_path=path, strict=True)
+    assert first_id != second_id
+    assert {row["vertex_id"] for row in reloaded.review()} == {first_id, second_id}
+    for scope, expected in ((first, first_id), (second, second_id)):
+        hits = reloaded.recall(content, context={**scope, "session_id": "new-session"})
+        assert [item.vertex_id for item in hits] == [expected]
+        assert hits[0].metadata[scope_field] == scope[scope_field]
+    assert reloaded.recall(content, context={**first, scope_field: "unknown"}) == []
+    assert reloaded.recall(content) == []
+
+
+def test_validated_memory_retry_for_same_owner_and_run_keeps_one_record(tmp_path):
+    path = tmp_path / "memory_graph.json"
+    content = "Retain approved records for 30 days."
+    scope = {"owner_user_id": "alice", "principal_id": "analyst", "tenant_id": "east"}
+    service = UnifiedMemoryService(storage_path=path, strict=True)
+    original = service.record_release_commit(
+        content=content, simulation_id="retry-run", metadata=scope
+    )
+
+    restarted = UnifiedMemoryService(storage_path=path, strict=True)
+    retry = restarted.record_release_commit(
+        content=content, simulation_id="retry-run", metadata=scope
+    )
+
+    assert retry.vertex_id == original.vertex_id
+    final = UnifiedMemoryService(storage_path=path, strict=True)
+    assert [row["vertex_id"] for row in final.review()] == [original.vertex_id]
+    hits = final.recall(content, context=scope)
+    assert [item.vertex_id for item in hits] == [original.vertex_id]
+    assert hits[0].metadata["source_run_id"] == "retry-run"
+
+
+@pytest.mark.parametrize("has_prior, writes", [(False, 1), (True, 1), (True, 2)])
+def test_checkpoint_restore_excludes_withdrawn_memory_from_recovery(
+    tmp_path, has_prior, writes
+):
+    path = tmp_path / "memory_graph.json"
+    service = UnifiedMemoryService(storage_path=path, strict=True)
+    if has_prior:
+        service.record_release_commit(
+            content="Retain the approved record", simulation_id="approved"
+        )
+    expected = service.review()
+    service.checkpoint("before-trace")
+
+    for index in range(writes):
+        service.record_release_commit(
+            content=f"Withdraw this candidate {index}", simulation_id=f"failed-{index}"
+        )
+    staged = UnifiedMemoryService(storage_path=path, strict=True)
+    assert len(staged.review()) == len(expected) + writes
+
+    assert service.restore("before-trace") is True
+    assert service.review() == expected
+    assert UnifiedMemoryService(storage_path=path, strict=True).review() == expected
+
+    # Force a fresh load from backup without an intervening save.
+    path.write_text("{corrupt", encoding="utf-8")
+    recovered = UnifiedMemoryService(storage_path=path, strict=True)
+    assert recovered.review(include_working=True) == expected
+    expected_ids = {row["vertex_id"] for row in expected}
+    for source in (path, path.with_suffix(".json.bak")):
+        payload = json.loads(source.read_text(encoding="utf-8"))
+        assert {v["vertex_id"] for v in payload["vertices"]} == expected_ids
+    if has_prior:
+        assert {
+            item.vertex_id for item in recovered.recall("Retain the approved record")
+        } == expected_ids
+
+
+@pytest.mark.parametrize("destination", ["memory_graph.json", "memory_graph.json.bak"])
+def test_checkpoint_restore_reports_persistence_failure_and_can_retry(
+    tmp_path, monkeypatch, destination
+):
+    path = tmp_path / "memory_graph.json"
+    service = UnifiedMemoryService(storage_path=path, strict=False)
+    service.record_release_commit(content="Prior memory", simulation_id="prior")
+    expected = service.review()
+    service.checkpoint("before-trace")
+    service.record_release_commit(content="Withdrawn memory", simulation_id="failed")
+
+    replace = os.replace
+
+    def fail_replacement(source, target):
+        if target == tmp_path / destination:
+            raise OSError("checkpoint replacement failed")
+        return replace(source, target)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "replace", fail_replacement)
+        with pytest.raises(OSError, match="checkpoint replacement failed"):
+            service.restore("before-trace")
+
+    assert not list(tmp_path.glob("*.tmp"))
+    assert service.restore("before-trace") is True
+    path.write_text("{corrupt", encoding="utf-8")
+    assert UnifiedMemoryService(storage_path=path, strict=True).review() == expected
+
+
 @pytest.mark.skipif(
     not _neo4j_available(),
     reason="Local Neo4j not started (run scripts/windows/start_local_stack.ps1); "
@@ -259,3 +377,35 @@ def test_health_memory_stats_uses_unified_memory_service(tmp_path):
     assert stats["status"] == "ok"
     assert stats["memory_vertices"] == 1
     assert stats["memory_edges"] == 0
+
+
+@pytest.mark.parametrize("existing", [False, True])
+def test_trusted_write_failure_preserves_last_approved_state(
+    tmp_path, monkeypatch, existing
+):
+    path = tmp_path / "memory_graph.json"
+    service = UnifiedMemoryService(storage_path=path, strict=False)
+    service.record_release_commit(content="Already approved", simulation_id="prior")
+    before = service.review()
+    original = os.replace
+
+    def fail_primary(source, target):
+        if target == path:
+            raise OSError("trusted write interrupted")
+        return original(source, target)
+
+    candidate = "Already approved" if existing else "New candidate"
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "replace", fail_primary)
+        with pytest.raises(OSError, match="trusted write interrupted"):
+            service.record_release_commit(
+                content=candidate, simulation_id="interrupted"
+            )
+
+    assert service.review() == before
+    assert UnifiedMemoryService(storage_path=path, strict=True).review() == before
+    service.record_release_commit(content=candidate, simulation_id="interrupted")
+    rows = UnifiedMemoryService(storage_path=path, strict=True).review()
+    assert [
+        row["content"] for row in rows if row["source_run_id"] == "interrupted"
+    ] == [candidate]
