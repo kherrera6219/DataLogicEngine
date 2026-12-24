@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-005 |
 | Title | Open production work and release blockers |
-| Document version | v1.23.0 |
+| Document version | v1.24.0 |
 | Product version | 4.5.0 |
 | Status | release_blocked |
 | Audience | Product owner, engineering, assurance, and release reviewers |
@@ -40,12 +40,23 @@ conditions, and exit gates remain authoritative in the active root plan.
 - [ ] Requalify all 29 connector failures and all 19 skipped cases on Windows
       with the approved locks and isolated services. Run the full patched
       suite with zero failures and zero setup or collection errors. Preserve
-      all 4,104 collected cases and justify any subsequent change.
+      all 4,148 collected cases and justify any subsequent change.
 - [ ] Verify the effective Windows Backend Tests requirement on main at
       integration time. Record CR-A3 disposition and Kevin's Phase A decision.
-- [ ] Demonstrate valid memory promotion, rejection of unsupported claims,
-      trace rollback and owner isolation. Keep the current release hold.
-      Follow the [December 24 restart point](HANDOFF.md#december-24-restart-point).
+- [x] Compare the 30-day control, 90-day substitution, duplicate sources,
+      local title review and failed trace with a separate process after
+      restart. See the [CP19-H results](reports/remediation/2026-12-24-CP19-H-local/memory_checks.json).
+- [x] Test interrupted writes, cancellation during trace persistence,
+      restore from backup, same-owner retries and identical text across
+      separate owners, principals and tenants.
+- [ ] Keep G01-G04 open. Verify server-side consent and approval records,
+      sensitivity, source supersession, prior-state comparisons and all
+      direct trusted-write callers. Exercise concurrent writes, abrupt
+      termination between replacements and full-request retries.
+- [ ] Reproduce the incorrect 90-day answer through real ingestion and
+      retrieval. Require contradiction or insufficiency before delivery.
+      Cover competing sources, every claim and citation, and changed
+      source revisions. See the [handoff](HANDOFF.md#december-24-restart-point).
 
 ## December 21 checkpoint
 

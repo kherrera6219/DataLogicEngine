@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-006 |
 | Title | Current checkpoint and next action |
-| Document version | v1.25.0 |
+| Document version | v1.26.0 |
 | Product version | 4.5.0 |
 | Status | active |
 | Audience | Product owner, maintainers, release reviewers, and the next execution session |
@@ -28,11 +28,13 @@
 
 ## December 24 restart point
 
-**Local engineering only. Stage 0 and Phase A are open.** The local project
-files match the reviewed 4.5.0 tree at `cbeb9673` after line-ending
-normalization and exclusion of one additional audit document. Keep the
-existing checkout changes separate. The installed December 18 application
-has no verified link to this source. Production and publication remain blocked.
+**Local engineering only. Stage 0, Phase A and the memory gate remain open.**
+The pre-repair 4.5.0 sources matched the reviewed tree at `cbeb9673` after
+line-ending normalization and exclusion of one additional audit document.
+The local Phase A checkpoint is `e7839f8b`. The provisional memory changes
+are on `enterprise/stage-1-memory` in a separate local Git checkout.
+The installed December 18 application has no verified link to this source.
+Production and publication remain blocked.
 
 Start with the [Windows baseline](reports/remediation/2026-12-24-CR-A0-local/BASELINE.md)
 and [remaining work](TODO.md#december-24-checkpoint). The corrected full
@@ -51,13 +53,55 @@ resolve the same service. Rerun the complete suite. Keep the first
 failed evidence, the Windows required check and the Phase A decision open
 until the [qualification criteria](docs/compliance/README.md) are met.
 
-**Next memory check.** Use an isolated store and the same two independent
-30-day sources for both candidates. Compare a valid 30-day answer with
-the 90-day substitution through the actual release and memory path.
-Inspect the stored record and exact recall after restart, including the
-different-owner denial. Do not infer storage behavior from the validator
-score alone. Keep the metric-repair stop, signed-candidate requirements
-and existing Phase B exception in place.
+### Validated memory, local CP19-H check
+
+The [before and after evidence](reports/remediation/2026-12-24-CP19-H-local/memory_checks.json)
+uses synthetic sources, a simulated provider and trace sink, the governed
+orchestrator and an empty on-disk memory graph. A new process checked
+exact content, validation state and trace ID under two owners.
+
+| Experiment | Before | After |
+|---|---|---|
+| Two independent 30-day passages and a 30-day answer | One trusted record | One trusted record, visible only to its owner |
+| Same passages and a 90-day answer | One trusted record | Zero trusted records |
+| Two IDs for the same source | One trusted record | Zero trusted records |
+| Required trace fails, then recovery uses the backup | Withdrawn record reappears | Both copies empty, rollback reported |
+| Local review with either title | Quarantined | Quarantined, no provider call |
+
+**The 90-day answer still reached the caller with a score of 0.998.** The
+new checks restrict promotion to memory. They do not establish semantic
+entailment. The local review path listed titles without generating an answer.
+
+The write check binds the final text, trace, staged release, claim and
+citation spans, source identities, revision metadata and excerpt digests.
+It requires literal support and independent corroboration in a restricted
+set of policy sentence forms. Other paraphrases and spans verifiable only
+against a parent digest can be declined. A history opt-out vetoes promotion.
+No affirmative memory-consent authority was verified.
+
+The storage tests reproduced five recovery failures, three ownership
+collisions and two silent trusted-write failures. The repairs isolate
+validated records by owner, principal and tenant, surface failed writes
+and restore both disk copies. Each file replacement is atomic. A crash
+between replacements and overlapping writers remain unqualified.
+
+**Verification.** On Windows, 465 selected cases passed, one local Neo4j
+case skipped and no tests failed or errored. The selection covered governed
+execution, memory, Phase 19 integration and two documentation modules.
+Strict collection found 4,148 cases. All 4,104 earlier cases remain after
+normalizing the checkout path in 398 parameter IDs. The added 44 cases
+are in the orchestrator and unified memory tests. The single-candidate
+uncited-tail fixture now explicitly requires a Layer 9 block, an empty
+answer and no staged or stored memory. The documentation Git check passed
+in the isolated repository after an archive-only run lacked Git history.
+
+**Next memory work.** Bind consent, sensitivity and required approvals to
+server-side policy results. Verify revision supersession, distinct prior
+and proposed snapshots, every direct write path and crash-safe retries.
+Then exercise real ingestion through release and require the 90-day
+substitution to fail before delivery. Keep historical data untouched,
+the metric-repair stop, signed-candidate requirements and the existing
+Phase B exception in place.
 
 ## December 21 restart point
 
