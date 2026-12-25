@@ -10,7 +10,7 @@ from datetime import datetime
 from typing import Dict, List, Any, Optional
 
 # Import core components
-from core.simulation.location_context_engine import LocationContextEngine
+from core.orchestration.location_context_engine import LocationContextEngine
 
 
 class AppOrchestrator:

@@ -4,7 +4,7 @@ Tests complete simulation flow from query to final synthesis.
 """
 
 import pytest
-from core.simulation.legacy_simulation_engine import SimulationEngine
+from archive.core_simulation.legacy_simulation_engine import SimulationEngine
 
 
 class TestE2ESimulationPipeline:

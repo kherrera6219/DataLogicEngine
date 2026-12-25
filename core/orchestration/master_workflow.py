@@ -365,15 +365,13 @@ class MasterWorkflowOrchestrator:
         except (ImportError, Exception) as e:
             logger.warning(f"Could not initialize GraphManager: {e}")
 
-        try:
-            from core.simulation.memory_manager import StructuredMemoryManager
-
-            memory_manager = StructuredMemoryManager(
-                config=self.config.get("memory", {})
-            )
-            logger.info("StructuredMemoryManager initialized for RO")
-        except (ImportError, Exception) as e:
-            logger.warning(f"Could not initialize StructuredMemoryManager: {e}")
+        # CR-D3. Neither memory implementation has the legacy add_memory_entry
+        # and update_memory_entry protocol. Preserve the existing unavailable
+        # state. Substituting store_memory would incorrectly enable this path.
+        logger.warning(
+            "Legacy refinement memory integration unavailable. "
+            "No compatible entry writer is installed."
+        )
 
         try:
             from core.system.united_system_manager import UnitedSystemManager
@@ -384,7 +382,7 @@ class MasterWorkflowOrchestrator:
             logger.warning(f"Could not initialize UnitedSystemManager: {e}")
 
         try:
-            from core.simulation.refinement_orchestrator import (
+            from core.orchestration.refinement_orchestrator import (
                 SimulationRefinementOrchestrator,
             )
 
@@ -401,7 +399,7 @@ class MasterWorkflowOrchestrator:
             self.refinement_orchestrator = None
 
         try:
-            from core.simulation.layer1_entry import Layer1EntryEngine
+            from core.orchestration.layer1_entry import Layer1EntryEngine
 
             self.layer1_engine = Layer1EntryEngine(config=self.config.get("layer1", {}))
             logger.info("Layer1EntryEngine initialized")
@@ -410,7 +408,7 @@ class MasterWorkflowOrchestrator:
             self.layer1_engine = None
 
         try:
-            from core.simulation.layer2_knowledge import Layer2KnowledgeEngine
+            from core.orchestration.layer2_knowledge import Layer2KnowledgeEngine
 
             self.layer2_engine = Layer2KnowledgeEngine(
                 config=self.config.get("layer2", {})
@@ -421,7 +419,7 @@ class MasterWorkflowOrchestrator:
             self.layer2_engine = None
 
         try:
-            from core.simulation.layer3_expert import Layer3ExpertEngine
+            from core.orchestration.layer3_expert import Layer3ExpertEngine
 
             self.layer3_engine = Layer3ExpertEngine(
                 config=self.config.get("layer3", {}),

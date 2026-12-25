@@ -1,6 +1,6 @@
 """Location resolution, hierarchy, filtering, and rule application contracts."""
 
-from core.simulation.location_context_engine import LocationContextEngine
+from core.orchestration.location_context_engine import LocationContextEngine
 
 
 class GraphManager:

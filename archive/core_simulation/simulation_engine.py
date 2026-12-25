@@ -42,31 +42,10 @@ class SimulationEngine:
         self.max_passes = self.sim_config.get("max_simulation_passes", 3)
         self.target_confidence = self.sim_config.get("target_confidence_overall", 0.90)
 
-        # Phase 2 Infrastructure
-        try:
-            from backend.knowledge_algorithm.axis_mapper import (
-                AxisMapper,  # inversion:ok — lazy optional Phase 2 infrastructure
-            )
-            from backend.knowledge_algorithm.truth_engine import (
-                TruthEngine,  # inversion:ok
-            )
-            from backend.knowledge_algorithm.workflow_loader import (
-                WorkflowLoader,  # inversion:ok
-            )
-
-            self.axis_mapper = AxisMapper()
-            self.truth_engine = TruthEngine()
-            self.workflow_loader = WorkflowLoader()
-            logging.info(
-                f"[{datetime.now()}] Phase 2 Infrastructure (AxisMapper, TruthEngine, WorkflowLoader) initialized."
-            )
-        except Exception as e:
-            logging.error(
-                f"[{datetime.now()}] Failed to initialize Phase 2 Infrastructure: {e!s}"
-            )
-            self.axis_mapper = None
-            self.truth_engine = None
-            self.workflow_loader = None
+        # CR-D3 historical fixtures supply these collaborators explicitly.
+        self.axis_mapper = self.sim_config.get("axis_mapper")
+        self.truth_engine = self.sim_config.get("truth_engine")
+        self.workflow_loader = self.sim_config.get("workflow_loader")
 
         # Initialize all simulation layers (4-10)
         self._initialize_simulation_layers()
@@ -197,7 +176,9 @@ class SimulationEngine:
         self.layer4_engine = None
         if self.layer4_enabled:
             try:
-                from core.simulation.layer4_reasoning import Layer4ReasoningEngine
+                from archive.core_simulation.layer4_reasoning import (
+                    Layer4ReasoningEngine,
+                )
 
                 self.layer4_engine = Layer4ReasoningEngine(
                     config=self.config.get("layer4", {})
@@ -214,7 +195,9 @@ class SimulationEngine:
         self.layer5_engine = None
         if self.layer5_enabled:
             try:
-                from core.simulation.layer5_integration import Layer5IntegrationEngine
+                from archive.core_simulation.layer5_integration import (
+                    Layer5IntegrationEngine,
+                )
 
                 self.layer5_engine = Layer5IntegrationEngine(
                     config=self.config.get("layer5", {}),
@@ -234,7 +217,9 @@ class SimulationEngine:
         self.layer6_engine = None
         if self.layer6_enabled:
             try:
-                from core.simulation.layer6_enhancement import Layer6EnhancementEngine
+                from archive.core_simulation.layer6_enhancement import (
+                    Layer6EnhancementEngine,
+                )
 
                 self.layer6_engine = Layer6EnhancementEngine(
                     config=self.config.get("layer6", {})
@@ -253,7 +238,9 @@ class SimulationEngine:
         self.layer7_engine = None
         if self.layer7_enabled:
             try:
-                from core.simulation.layer7_agi_system import AGISimulationEngine
+                from archive.core_simulation.layer7_agi_system import (
+                    AGISimulationEngine,
+                )
 
                 self.layer7_engine = AGISimulationEngine(
                     config=self.config.get("layer7", {}),
@@ -273,7 +260,7 @@ class SimulationEngine:
         self.layer8_engine = None
         if self.layer8_enabled:
             try:
-                from core.simulation.layer8_quantum import Layer8QuantumEngine
+                from archive.core_simulation.layer8_quantum import Layer8QuantumEngine
 
                 self.layer8_engine = Layer8QuantumEngine(
                     config=self.config.get("layer8", {})
@@ -292,7 +279,9 @@ class SimulationEngine:
         self.layer9_engine = None
         if self.layer9_enabled:
             try:
-                from core.simulation.layer9_recursive import Layer9RecursiveEngine
+                from archive.core_simulation.layer9_recursive import (
+                    Layer9RecursiveEngine,
+                )
 
                 self.layer9_engine = Layer9RecursiveEngine(
                     config=self.config.get("layer9", {})
@@ -311,7 +300,9 @@ class SimulationEngine:
         self.layer10_engine = None
         if self.layer10_enabled:
             try:
-                from core.simulation.layer10_synthesis import Layer10SynthesisEngine
+                from archive.core_simulation.layer10_synthesis import (
+                    Layer10SynthesisEngine,
+                )
 
                 self.layer10_engine = Layer10SynthesisEngine(
                     config=self.config.get("layer10", {})
@@ -826,7 +817,7 @@ class SimulationEngine:
             }
 
             # Create or use existing Gatekeeper Agent
-            from core.simulation.gatekeeper_agent import GatekeeperAgent
+            from archive.core_simulation.gatekeeper_agent import GatekeeperAgent
 
             gatekeeper = GatekeeperAgent()
 

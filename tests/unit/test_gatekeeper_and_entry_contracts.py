@@ -1,7 +1,7 @@
 """Layer entry classification and gatekeeper activation contracts."""
 
-from core.simulation.gatekeeper_agent import GatekeeperAgent
-from core.simulation.layer1_entry import Layer1EntryEngine
+from archive.core_simulation.gatekeeper_agent import GatekeeperAgent
+from core.orchestration.layer1_entry import Layer1EntryEngine
 
 
 def test_gatekeeper_defaults_reset_and_range_checks():

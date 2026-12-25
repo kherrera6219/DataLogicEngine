@@ -3,8 +3,8 @@
 import random
 
 
-from core.simulation.layer9_recursive_agi import RecursiveAGICore
-from core.simulation.layer10_self_awareness import SelfAwarenessEngine
+from archive.core_simulation.layer9_recursive_agi import RecursiveAGICore
+from archive.core_simulation.layer10_self_awareness import SelfAwarenessEngine
 
 
 def _recursive_context():

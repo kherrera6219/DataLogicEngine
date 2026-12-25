@@ -7,7 +7,7 @@ fail-safe behavior, and read-only-by-default semantics.
 
 from unittest.mock import MagicMock
 
-from core.simulation.simulation_engine import SimulationEngine
+from archive.core_simulation.simulation_engine import SimulationEngine
 from core.self_evolving.sekre_engine import SekreEngine
 
 

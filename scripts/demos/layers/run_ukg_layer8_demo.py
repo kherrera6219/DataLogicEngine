@@ -18,9 +18,9 @@ from datetime import datetime
 
 # Import core UKG components
 from core.system.united_system_manager import UnitedSystemManager
-from core.simulation.gatekeeper_agent import GatekeeperAgent
-from core.simulation.layer7_agi_system import AGISimulationEngine
-from core.simulation.layer8_quantum_computer import SimulatedQuantumComputer
+from archive.core_simulation.gatekeeper_agent import GatekeeperAgent
+from archive.core_simulation.layer7_agi_system import AGISimulationEngine
+from archive.core_simulation.layer8_quantum_computer import SimulatedQuantumComputer
 
 # Configure logging
 logging.basicConfig(

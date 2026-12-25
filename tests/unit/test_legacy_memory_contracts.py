@@ -4,13 +4,13 @@ import json
 from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
 
-from core.simulation.memory_manager import (
+from core.orchestration.memory_manager import (
     MemoryEntry,
     MemoryManager,
     MemoryStream,
     WorkingMemory,
 )
-from core.simulation.memory_simulation import (
+from archive.core_simulation.memory_simulation import (
     MemorySimulationEngine,
     create_sample_simulation,
 )

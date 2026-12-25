@@ -15,7 +15,7 @@ def verify_final_integration():
     try:
         from app import app
         from core.engine.ka_engine import KAEngine
-        from core.simulation.simulation_engine import SimulationEngine
+        from archive.core_simulation.simulation_engine import SimulationEngine
 
         with app.app_context():
             ka_engine = KAEngine()

@@ -5,13 +5,13 @@ Tests validate Phase 2 implementation completeness.
 
 import pytest
 from unittest.mock import Mock
-from core.simulation.layer4_reasoning import Layer4ReasoningEngine
-from core.simulation.layer5_integration import Layer5IntegrationEngine
-from core.simulation.layer6_enhancement import Layer6EnhancementEngine
-from core.simulation.layer7_agi_system import AGISimulationEngine
-from core.simulation.layer8_quantum import Layer8QuantumEngine
-from core.simulation.layer9_recursive import Layer9RecursiveEngine
-from core.simulation.layer10_synthesis import Layer10SynthesisEngine
+from archive.core_simulation.layer4_reasoning import Layer4ReasoningEngine
+from archive.core_simulation.layer5_integration import Layer5IntegrationEngine
+from archive.core_simulation.layer6_enhancement import Layer6EnhancementEngine
+from archive.core_simulation.layer7_agi_system import AGISimulationEngine
+from archive.core_simulation.layer8_quantum import Layer8QuantumEngine
+from archive.core_simulation.layer9_recursive import Layer9RecursiveEngine
+from archive.core_simulation.layer10_synthesis import Layer10SynthesisEngine
 
 
 class TestLayer4ReasoningEngine:

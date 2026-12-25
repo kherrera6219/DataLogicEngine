@@ -25,22 +25,10 @@ class RefinementWorkflow:
 
     def __init__(self, config=None):
         self.config = config or {}
-        # Lazy imports: simulation workflow depends on backend KA infrastructure.
-        # Deferred to instantiation time so the module is importable without the
-        # backend stack — consistent with the core->backend lazy-import pattern.
-        from backend.knowledge_algorithm.registry import (
-            KARegistry,
-        )  # inversion:ok — simulation workflow KA dispatch
-        from backend.knowledge_algorithm.base import KAResult  # inversion:ok
-        from backend.knowledge_algorithm.context import (
-            create_default_context,
-        )  # inversion:ok
-
-        self._KARegistry = KARegistry
-        self._KAResult = KAResult
-        self.context = create_default_context()
-        self.workflow_steps = self._define_default_workflow()
-        logger.info("RefinementWorkflow initialized with 12 steps")
+        raise RuntimeError(
+            "CR-D3 archived this incomplete workflow. "
+            "Governed execution uses CanonicalRefinementWorkflow."
+        )
 
     def _define_default_workflow(self) -> List[Dict]:
         """Define the authoritative 12-step refinement workflow."""

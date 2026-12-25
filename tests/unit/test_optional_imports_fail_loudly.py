@@ -20,7 +20,7 @@ if str(SDK_PATH) not in sys.path:
         ("backend.security.dpapi_store", ("win32crypt",)),
         ("backend.security.export_integrity", ()),
         ("backend.truth_engine.truth_core.agi_planner", ()),
-        ("core.simulation.location_context_engine", ("ukg_db",)),
+        ("core.orchestration.location_context_engine", ("ukg_db",)),
         ("ukg_sdk.memory.redis", ("redis",)),
         ("ukg_sdk.memory.postgres", ("asyncpg",)),
         ("ukg_sdk.audit.postgres", ("asyncpg",)),

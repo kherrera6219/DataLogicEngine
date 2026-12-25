@@ -297,13 +297,18 @@ def test_production_simulation_entry_points_do_not_import_legacy_engines():
     production_entry_points = (
         root / "backend" / "routes" / "simulation_routes.py",
         root / "backend" / "truth_engine" / "api.py",
-        root / "core" / "simulation" / "app_orchestrator.py",
+        root / "archive" / "core_simulation" / "app_orchestrator.py",
+        root / "backend" / "simulation" / "jobs.py",
+        root / "backend" / "simulation" / "multi_agent_engine.py",
+        root / "backend" / "governed_execution" / "orchestrator.py",
         root / "core" / "system" / "system_initializer.py",
         root / "core" / "orchestration" / "master_workflow.py",
     )
     forbidden = (
         "core.simulation.simulation_engine",
         "core.simulation.legacy_simulation_engine",
+        "archive.core_simulation.simulation_engine",
+        "archive.core_simulation.legacy_simulation_engine",
     )
 
     for path in production_entry_points:

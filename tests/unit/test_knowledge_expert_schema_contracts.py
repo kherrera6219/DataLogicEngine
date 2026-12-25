@@ -3,9 +3,9 @@
 import pytest
 from pydantic import ValidationError
 
-from core.simulation.layer2_knowledge import Layer2KnowledgeEngine
-from core.simulation.layer3_expert import Layer3ExpertEngine
-from core.simulation.layer5_schemas import (
+from core.orchestration.layer2_knowledge import Layer2KnowledgeEngine
+from core.orchestration.layer3_expert import Layer3ExpertEngine
+from archive.core_simulation.layer5_schemas import (
     AxisCoord,
     Budget,
     Claim,

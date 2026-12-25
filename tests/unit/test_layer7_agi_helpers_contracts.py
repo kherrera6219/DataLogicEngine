@@ -2,7 +2,7 @@
 
 import pytest
 
-from core.simulation.layer7_agi_system import (
+from archive.core_simulation.layer7_agi_system import (
     ConfidenceDriftMonitor,
     EntropyScorer,
     LayerLinkHandler,

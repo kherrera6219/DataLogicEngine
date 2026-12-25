@@ -443,7 +443,7 @@ WORKFLOW_DISPOSITIONS = [
         "production_policy": "one_authorized_rewrite_after_step_findings",
     },
     {
-        "path": "core/simulation/refinement_workflow.py",
+        "path": "archive/core_simulation/refinement_workflow.py",
         "system": "twelve_step_refinement",
         "disposition": "broken_reference_removal_candidate",
         "target_checkpoint": "CP19-G",
@@ -457,7 +457,7 @@ WORKFLOW_DISPOSITIONS = [
         "production_policy": "forbidden_after_cp19_g",
     },
     {
-        "path": "core/simulation/refinement_orchestrator.py",
+        "path": "core/orchestration/refinement_orchestrator.py",
         "system": "twelve_step_refinement",
         "disposition": "legacy_simulation_only",
         "target_checkpoint": "CP19-G",

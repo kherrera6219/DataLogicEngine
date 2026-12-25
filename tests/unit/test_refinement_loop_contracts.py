@@ -2,7 +2,7 @@
 
 from unittest.mock import patch
 
-from core.simulation.refinement_loop_handler import RefinementLoopHandler
+from archive.core_simulation.refinement_loop_handler import RefinementLoopHandler
 
 
 class StubGatekeeper:
@@ -74,7 +74,7 @@ def test_refinement_errors_halt_convergence_and_delay():
         gatekeeper=StubGatekeeper(),
     )
     delay_id = delayed.start_refinement("delay")["simulation_id"]
-    with patch("core.simulation.refinement_loop_handler.time.sleep") as sleep:
+    with patch("archive.core_simulation.refinement_loop_handler.time.sleep") as sleep:
         delayed.run_refinement(delay_id)
     sleep.assert_called_once_with(0.01)
 

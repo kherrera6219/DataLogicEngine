@@ -11,7 +11,7 @@ import time
 from datetime import datetime
 from typing import Dict, Optional
 
-from core.simulation.gatekeeper_agent import GatekeeperAgent
+from archive.core_simulation.gatekeeper_agent import GatekeeperAgent
 
 
 class RefinementLoopHandler:

@@ -3,7 +3,7 @@
 from types import SimpleNamespace
 
 
-from core.simulation.simulation_engine import SimulationEngine
+from archive.core_simulation.simulation_engine import SimulationEngine
 
 
 DISABLED_LAYERS = {

@@ -1,6 +1,12 @@
+"""Historical LangGraph contract probe, excluded from production qualification.
+
+CR-D3 retains the original assertions against the only surviving Layer 5
+engine. Its memory synthesis does not implement the old persona graph.
+"""
+
 import logging
 import sys
-from core.simulation.layer5_legacy_integration import Layer5IntegrationEngine
+from archive.core_simulation.layer5_integration import Layer5IntegrationEngine
 
 # Configure logging
 logging.basicConfig(
