@@ -128,4 +128,16 @@ describe('AnswerSources', () => {
     rerender(<AnswerSources runId="run-2" />);
     expect(screen.queryByText('Local quotation')).not.toBeInTheDocument();
   });
+
+  it('withholds excerpts when the saved run inside the bundle contradicts the response ID', async () => {
+    vi.mocked(api.trace.getBundle).mockResolvedValueOnce({
+      run_id: 'run-1', run: { run_id: 'run-2' }, status: 'completed',
+      citations: [{ citation_id: 'c1', label: 'S1', evidence_id: 'e1' }],
+      evidence_sources: [{ evidence_id: 'e1', run_id: 'run-1', source_type: 'doc', snippet: 'Wrong passage' }],
+    } as Awaited<ReturnType<typeof api.trace.getBundle>>);
+    render(<AnswerSources runId="run-1" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Sources' }));
+    expect(await screen.findByText(/Recorded sources are unavailable/)).toBeInTheDocument();
+    expect(screen.queryByText('Wrong passage')).not.toBeInTheDocument();
+  });
 });
