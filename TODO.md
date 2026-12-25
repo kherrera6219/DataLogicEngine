@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-005 |
 | Title | Open production work and release blockers |
-| Document version | v1.28.0 |
+| Document version | v1.29.0 |
 | Product version | 4.5.0 |
 | Status | release_blocked |
 | Audience | Product owner, engineering, assurance, and release reviewers |
@@ -57,7 +57,7 @@ conditions, and exit gates remain authoritative in the active root plan.
 - [ ] Requalify all 29 connector failures and all 19 skipped cases on Windows
       with the approved locks and isolated services. Run the full patched
       suite with zero failures and zero setup or collection errors. Preserve
-      the 4,436 cases collected after the integrity checks and justify changes.
+      the 4,494 cases collected after the metering checks and justify changes.
 - [ ] Verify the effective Windows Backend Tests requirement on main at
       integration time. Record CR-A3 disposition and Kevin's Phase A decision.
 - [x] Compare the 30-day control, 90-day substitution, duplicate sources,
@@ -89,13 +89,21 @@ conditions, and exit gates remain authoritative in the active root plan.
 - [x] Exercise single, duplicate and multiple unverified web references.
       Show distinct excerpts in the chat Sources panel with provenance,
       explicit verification status and per-run isolation.
+- [x] Exclude provisional records and incident links from owner exports
+      and counts while keeping internal recovery snapshots complete.
 - [ ] Keep G01-G06 open pending wider wording and scope controls, direct
-      memory readers, raw exports and counts, installed storage, saved chat
-      and trace parity. Verify accessibility and review the installed UI.
-- [ ] Keep Stage 3 entry and paid testing on hold. Resolve the G09 preflight
-      failures in concurrent admission, cancellation accounting and failed
-      persona ledger writes. Reconcile the unknown-price test with the budget
-      owner's decision before changing price policy. Preserve existing tests.
+      readers, installed storage, saved chat and trace parity. Verify
+      accessibility and review the installed UI.
+- [x] Apply Kevin's decision to block unpriced calls under dollar caps.
+      Preserve the uncapped call and token controls. Test search with and
+      without a cap and prior unpriced usage in the current month.
+- [x] Recheck the three [G09 diagnostic failures](reports/remediation/2026-12-24-CP19-DEH-local/metering.json)
+      with simulated dispatch and disposable SQLite. Verify atomic
+      reservations, cancellation, retries and failed persona accounting.
+- [ ] Keep Stage 3 entry and paid testing on hold. Verify PostgreSQL,
+      cross-process interruption, abandoned reservations, owner scope,
+      provider-specific token bounds, tool costs and dated pricing.
+      Reconcile against the approved test budget before any paid run.
 
 ## December 21 checkpoint
 

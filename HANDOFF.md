@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-006 |
 | Title | Current checkpoint and next action |
-| Document version | v1.30.0 |
+| Document version | v1.31.0 |
 | Product version | 4.5.0 |
 | Status | active |
 | Audience | Product owner, maintainers, release reviewers, and the next execution session |
@@ -99,10 +99,9 @@ a competing update to it was rejected and an unrelated write survived.
 A failure trace did not approve the record. A storage outage during
 confirmation and withdrawal left no released record after restart.
 A process exit before a trace decision may leave a quarantined record
-requiring reconciliation. Raw graph exports and statistics can include
-provisional state. Keep direct-reader, consent, full-request retry and
-installed recovery checks open. Never replay a provider call to repair
-an audit receipt.
+requiring reconciliation. At this checkpoint raw graph exports and
+statistics could still include provisional state. See the follow-up below.
+Never replay a provider call to repair an audit receipt.
 
 **G01–G03.** The chat Sources panel displays separately recorded web quotes
 even when they share a URL. It checks run and evidence identity, preserves
@@ -112,12 +111,57 @@ reference or its identical duplicate. Two different references or two
 different quotes on a single claim caused abstention. Requiring evidence
 blocked the unverified answer. The release rules did not change.
 
-**Stage 3 preflight only.** On the dependency repair parent, 18 existing
-controls passed and three additional mock-provider diagnostics failed.
-Two parallel requests consumed one remaining slot twice. A cancelled
-attempt was missing from the ledger. An answer call still went through
-after persona accounting failed. Resolve G09 before any paid evaluation.
-The diagnostics are separate from the integration results above.
+### Memory visibility and provider budget preflight
+
+`enterprise/stage-2-metering-preflight` builds on `enterprise/stage-2-integrity`.
+[Windows verification](reports/remediation/2026-12-24-CP19-DEH-local/metering.json)
+records 1,216 passes, one existing Neo4j skip and zero failures or errors
+in the isolated selection. An earlier overlapping run had
+one teardown error from a locked SQLite fixture. Repeat these checks in separate
+checkouts. Collection reached 4,494 cases after one approved pricing test
+correction and 58 additions. Full CI, installed qualification, Stage 3
+entry, paid evaluation and release are still on hold.
+
+**CP19-H.** Seven checks reproduced premature visibility or stale reads.
+Nine follow-up cases tested owner exports and counts across concurrent
+readers, confirmation, withdrawal and recovery. Quarantined vertices
+and their links stay out of those views. Checkpoint, backup and rollback
+retain the complete internal graph. Verify orphan recovery, consent,
+other readers and installed storage separately.
+
+**G09.** The previous diagnostics admitted two calls against one slot,
+lost cancelled attempts and continued after persona accounting failed.
+All three now pass with simulated providers. Four independent SQLite
+sessions also competed for a single allowance in each of three tests
+covering calls, tokens and estimated dollars. Only one reservation
+succeeded in each test. In a separate probe four Windows processes
+competed for one slot. A fifth process still saw the hold after all
+four had exited. The first probe used an incomplete schema and refused
+all attempts. The successful probe used the complete mapped schema.
+
+- Each batch commits a reservation before dispatch. Optional personas
+  require four slots and room for an answer. The answer and each retry
+  must still qualify independently. Missing persona receipts stop the run.
+- Cancellation and failed writes can leave capacity committed. A failed
+  call with reported usage records those measurements. For unreported
+  usage, the ledger retains the unresolved estimate. In-flight and
+  unresolved holds contribute to the existing usage totals. A hold
+  does not establish a provider charge. Reconcile it without redispatch.
+- Kevin approved blocking unpriced calls under a monthly dollar cap on
+  December 24. The corrected test checks refusal and preserves the
+  unknown-price metadata assertions. A separate test covers uncapped
+  calls. Unknown prices in the applicable monthly ledger also block new
+  spend. Confirmation cannot override this rule.
+- Hosted search has no tool rate in the token price table. With a dollar
+  cap, cloud requests using hosted search stop before optional personas
+  and the answer. An uncapped search records unknown total cost. The
+  service does not silently turn search off or change providers.
+
+Continue G09 with PostgreSQL, process interruption and reconciliation,
+scope across owners, price dates, tool charges and provider-specific
+token estimates. Verify approved ceilings against actual billing data
+before claiming budget enforcement across deployments. No paid requests
+were authorized or made here.
 
 The installed December 18 application has no verified link to this source.
 Production and publication remain blocked.

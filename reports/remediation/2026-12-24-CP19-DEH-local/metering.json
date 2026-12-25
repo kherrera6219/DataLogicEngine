@@ -1,0 +1,228 @@
+{
+  "program": "CP19-H visibility and CP19-I / G09 local preflight, December 24, 2026",
+  "verdict": "Selected Windows tests only. Stage 3 entry, paid testing, merge and release remain blocked.",
+  "parent": {
+    "local": "cb1c249b4d8d62d2946c07ae28bbc419f6b3657b",
+    "github": "589a4deaa9e8ba4b127cc8b4b0a7d1ca620c3462",
+    "tree": "6cf5ecfced184c0526854c40fe5bf0407f24da6e"
+  },
+  "source_sha256_lf": {
+    "backend/memory/unified_memory_service.py": "74f6273a66b07a9ff9aad4f363402bef01a9581c0f306607fcbf249fe8928af4",
+    "tests/memory/test_unified_memory_service.py": "0f86d2fee04d9fe4cffe1a1b2c65a47dc0b070ea87be94b1a2d447e491c4f600",
+    "backend/governed_execution/orchestrator.py": "f2c7801b0bfed899bedbb22c6dccb7d3dad0685490ffc83bd0f99facc3215409",
+    "backend/governed_execution/dynamic_personas.py": "84c2eb6d063f2fd61b1396594fb7d3f9d7fccdb17274ae597eaa7fc2082e9ea7",
+    "backend/llm_gateway/provider_budget.py": "73bf273889d3b25b25ad3643943f6a98ab543d73a446da2bbbbf219de75becc2",
+    "backend/llm_gateway/governance.py": "24cb2133379e36ca019ab724cc3a035953fd50819e2a7fffde0ab02f7e1dcb29",
+    "backend/llm_gateway/gateway.py": "95fa6790737a3d209e0f4ba19742061641411c03a9222fdb34976bc9bab4a5d9",
+    "tests/unit/test_provider_execution_phase7.py": "9f6e8b2ae9cf410465e72046e5a3229b0d1ddbdb7f7c72ae89c875cd4661be20",
+    "tests/governed_execution/test_stage3_persona_limits.py": "15e949de3795b8c3114cb86f6ce2827644a7605282a77328e792d11b6643ca01",
+    "tests/governed_execution/test_stage3_interruption.py": "16f713b130318e3a99928215e2dd8226335cd59203252ba587f9ba3b77a5dfa6"
+  },
+  "platform": "Windows, Python 3.11.14, disposable SQLite and simulated providers in separate source export",
+  "selection": [
+    "tests/governed_execution",
+    "tests/memory",
+    "tests/integration/phase19",
+    "tests/knowledge_algorithms/test_phase19_per_ka_semantics.py",
+    "tests/knowledge_algorithms/test_phase19_cp19e_l9_l10_safety.py",
+    "tests/knowledge_algorithms/test_production_invariants.py",
+    "tests/unit/test_phase9_memory_authority.py",
+    "tests/unit/test_legacy_memory_contracts.py",
+    "tests/security/test_truth_memory_chain_verification.py",
+    "tests/unit/test_stage2_web_grounding.py",
+    "tests/unit/test_trace_export_lifecycle.py",
+    "tests/integration/test_gateway_api_coverage.py",
+    "tests/integration/test_gateway_async_runs.py",
+    "tests/parity/test_local_mode_parity.py",
+    "tests/unit/test_provider_execution_phase7.py",
+    "tests/unit/test_llm_governance_engine.py",
+    "tests/unit/test_llm_gateway_internal_units.py",
+    "tests/unit/test_gateway_failure_diagnostics.py",
+    "tests/unit/test_gateway_idempotency.py",
+    "tests/unit/test_gateway_admission_limiter.py",
+    "tests/unit/test_provider_completion_disposition.py",
+    "tests/unit/test_phase8_gateway_contract.py",
+    "tests/integration/test_gateway_openai_client_fields.py",
+    "tests/integration/test_llm_gateway_integration.py",
+    "tests/security/test_model_egress_audit_context.py",
+    "tests/security/test_configured_model_endpoint.py",
+    "tests/security/test_airgap_mode.py",
+    "--no-cov",
+    "-q",
+    "--tb=short",
+    "-rEf",
+    "--strict-markers"
+  ],
+  "junit": {
+    "tests": 1217,
+    "errors": 0,
+    "failures": 0,
+    "skipped": 1,
+    "passed": 1216,
+    "sha256": "ce1bfe8614e37ff41f98da43ca52e529e0aae0d1df1d30108b4f93f1c05a98ca",
+    "skips": [
+      "test_truthcore_reads_and_writes_memory_each_layer"
+    ],
+    "failures_by_case": []
+  },
+  "prior_failures": {
+    "previous_batch_and_partial_tokens": {
+      "tests": 14,
+      "errors": 0,
+      "failures": 10,
+      "skipped": 0,
+      "passed": 4,
+      "sha256": "24cd265e000b82a374d63eb5378d797c05f3e6bc72e4f51a59c1f5f56cbfd41a",
+      "skips": [],
+      "failures_by_case": [
+        "test_durable_slots_include_personas_and_answer[1-SESSION]",
+        "test_durable_slots_include_personas_and_answer[1-DAY]",
+        "test_durable_slots_include_personas_and_answer[1-MONTH]",
+        "test_durable_slots_include_personas_and_answer[4-SESSION]",
+        "test_durable_slots_include_personas_and_answer[4-DAY]",
+        "test_durable_slots_include_personas_and_answer[4-MONTH]",
+        "test_partial_usage_still_counts_known_tokens[tokens_in-DAY]",
+        "test_partial_usage_still_counts_known_tokens[tokens_in-MONTH]",
+        "test_partial_usage_still_counts_known_tokens[tokens_out-DAY]",
+        "test_partial_usage_still_counts_known_tokens[tokens_out-MONTH]"
+      ]
+    },
+    "previous_interruption_diagnostics": {
+      "tests": 21,
+      "errors": 0,
+      "failures": 3,
+      "skipped": 0,
+      "passed": 18,
+      "sha256": "cf3d5df5128817d3a37a8dd0b5912dbd5b48999b81d0b2f6f9b90cb2c09a9938",
+      "skips": [],
+      "failures_by_case": [
+        "test_one_slot_covers_concurrent_and_cancelled_attempts[two_requests]",
+        "test_one_slot_covers_concurrent_and_cancelled_attempts[cancel]",
+        "test_failed_persona_ledger_write_stops_answer"
+      ]
+    },
+    "memory_visibility": {
+      "tests": 7,
+      "errors": 0,
+      "failures": 7,
+      "skipped": 0,
+      "passed": 0,
+      "sha256": "03e88748488da56a42fecbc5860f1c058fef225022680ba2473103b57c396d2e",
+      "skips": [],
+      "failures_by_case": [
+        "test_owner_export_and_health_hide_provisional_records_and_links",
+        "test_preopened_readers_follow_other_writer_trace_decision[stats]",
+        "test_preopened_readers_follow_other_writer_trace_decision[export_graph]",
+        "test_recovery_keeps_pending_record_hidden_but_confirmable[checkpoint]",
+        "test_recovery_keeps_pending_record_hidden_but_confirmable[backup]",
+        "test_recovery_keeps_pending_record_hidden_but_confirmable[damaged_primary]",
+        "test_lifecycle_quarantine_without_flag_hides_working_record"
+      ]
+    },
+    "first_candidate_gateway_integration": {
+      "tests": 123,
+      "errors": 0,
+      "failures": 2,
+      "skipped": 0,
+      "passed": 121,
+      "sha256": "714de21a6de85f3b7ee3c66d54b64282ec97d438f0ecc885ff6c7e0b36d013e5",
+      "skips": [],
+      "failures_by_case": [
+        "test_gateway_respects_provider_retry_configuration",
+        "test_gateway_persists_full_governed_trace_when_legacy_bypass_is_requested"
+      ]
+    }
+  },
+  "resolution": [
+    "The failed new controls identified code defects. Optional batches require four durable slots and answer headroom. Partial usage counts the measured side.",
+    "Atomic holds cover concurrent admission, cancellation, retry and failed accounting. Missing persona receipts stop the answer.",
+    "Owner exports and stats hide provisional vertices and links while internal recovery preserves them.",
+    "Two gateway integration regressions involved retry receipts and a generated provider identifier without a matching row. Both tests passed without edits after the code corrections."
+  ],
+  "earlier_overlapping_run": {
+    "tests": 1218,
+    "errors": 1,
+    "failures": 0,
+    "skipped": 1,
+    "passed": 1216,
+    "sha256": "14d01f74caa98c5c5084861f37604cec37fed2588eb7465f68dbf1f5b6d1f173",
+    "skips": [
+      "test_truthcore_reads_and_writes_memory_each_layer"
+    ],
+    "failures_by_case": [],
+    "error_cases": [
+      "test_spoofed_citation_fields_do_not_override_sql"
+    ],
+    "disposition": "Overlapping processes shared a checkout with a fixed SQLite test file. Identical selection repeated in its own clean export."
+  },
+  "collection": {
+    "previous": 4436,
+    "current": 4494,
+    "owner_approved_replacement": {
+      "previous": "tests/unit/test_provider_execution_phase7.py::test_unknown_price_uses_call_and_token_limits_instead_of_zero_cost",
+      "current": "tests/unit/test_provider_execution_phase7.py::test_unknown_price_blocks_dispatch_under_a_dollar_cap"
+    },
+    "additions": {
+      "tests/governed_execution/test_stage3_interruption.py": 25,
+      "tests/governed_execution/test_stage3_persona_limits.py": 23,
+      "tests/memory/test_unified_memory_service.py": 9,
+      "tests/unit/test_provider_execution_phase7.py": 1
+    },
+    "net": 58,
+    "other_missing": 0,
+    "normalization": "Only root directories in generated Windows IDs were normalized."
+  },
+  "precommit": {
+    "ruff": "pass",
+    "typescript": "pass",
+    "eslint": "pass",
+    "mypy": "zero errors",
+    "frontend": "existing modules"
+  },
+  "G06": {
+    "high_risk_blocks": 20,
+    "owner_decision": "Preserve 2% reduction and high-risk hold."
+  },
+  "G09": {
+    "owner_decision": "Refuse unpriced calls when a monthly dollar cap is configured. The corresponding earlier test was explicitly approved for correction. No paid use authorized.",
+    "scope": "Existing user and session attribution. Hosted search is unpriced. In-flight and unresolved holds count toward usage totals.",
+    "separate_process_verification": {
+      "method": "Four Windows processes synchronized before admission to one session slot, then exited. A fifth checked the same file. The initial fixture omitted referenced tables and refused all reservations. The repeated probe used the complete mapped schema.",
+      "result": {
+        "concurrent": [
+          {
+            "code": "SESSION_CALLS_HARD_LIMIT",
+            "holds": 0
+          },
+          {
+            "code": "BUDGET_OK",
+            "holds": 1
+          },
+          {
+            "code": "SESSION_CALLS_HARD_LIMIT",
+            "holds": 0
+          },
+          {
+            "code": "SESSION_CALLS_HARD_LIMIT",
+            "holds": 0
+          }
+        ],
+        "fresh_process": {
+          "code": "SESSION_CALLS_HARD_LIMIT",
+          "holds": 0
+        },
+        "rows": 1,
+        "status": "reserved"
+      },
+      "probe_sha256": "1da97834c2aaa16499e0b8d56309360b3e3fa2dcb33bb9135e8956af1607a825"
+    },
+    "race_tests": "Four independent SQLite sessions competed for a single allowance under call, token and dollar ceilings. One admission in each case."
+  },
+  "open": [
+    "Full Windows and Linux CI and published Pillow repair",
+    "Installed storage, orphan recovery, consent and other memory readers",
+    "PostgreSQL and process restart reconciliation",
+    "Owner scope, tool bills, dated prices and real provider accounting",
+    "Independent review and release gates"
+  ]
+}
