@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-005 |
 | Title | Open production work and release blockers |
-| Document version | v1.26.0 |
+| Document version | v1.27.0 |
 | Product version | 4.5.0 |
 | Status | release_blocked |
 | Audience | Product owner, engineering, assurance, and release reviewers |
@@ -29,12 +29,22 @@ conditions, and exit gates remain authoritative in the active root plan.
 
 ## December 24 checkpoint
 
-- [ ] Resolve the npm and Python findings in [PR #148](https://github.com/kherrera6219/DataLogicEngine/pull/148).
-      The first audits flagged axios, es-toolkit, parse5, Pillow, pypdf and
-      transformers. Record the owner decision for any new dependency.
-      Keep audit enforcement intact. Recheck Windows after the [CP19-F
-      repair](reports/remediation/2026-12-24-CP19-DEH-local/persona_attribution.json)
-      and verify Linux coverage and the downstream build jobs.
+- [x] Recheck the [CP19-F repair](reports/remediation/2026-12-24-CP19-DEH-local/persona_attribution.json)
+      on [PR #148](https://github.com/kherrera6219/DataLogicEngine/pull/148).
+      Windows recorded 4,377 passes, 19 skips and zero failures or errors
+      on `3b5f496d` before the dependency changes.
+- [x] Prepare the five available dependency repairs on
+      `enterprise/pr148-dependency-repair`. The owner authorized the
+      required dependency updates. See the [Windows checks and limitations](HANDOFF.md#december-24-restart-point).
+- [ ] Resolve [CVE-2026-137940](https://github.com/python-pillow/Pillow/security/advisories/GHSA-rr9w-vmjp-9cg9)
+      with a published patched Pillow version. Verify the hashes, regenerate
+      the release lock and retest parsing, ingestion and packaging.
+      The first two Linux audits failed on this finding.
+- [ ] Run a clean Node 24 install and frontend tests with the new lock.
+      Verify both dependency audits before updating the PR branch.
+      Confirm Windows and Linux tests, coverage, Docker and packaging on
+      the exact PR head. Merge only after checks pass. Start Stage 3 from
+      the verified merge commit. Keep the release block in place.
 
 - [x] Preserve the [December baseline](reports/remediation/2026-12-24-CR-A0-local/BASELINE.md)
       and November evidence. Record both Windows runs and the test environment.
@@ -47,7 +57,7 @@ conditions, and exit gates remain authoritative in the active root plan.
 - [ ] Requalify all 29 connector failures and all 19 skipped cases on Windows
       with the approved locks and isolated services. Run the full patched
       suite with zero failures and zero setup or collection errors. Preserve
-      all 4,382 collected cases and justify any subsequent change.
+      the 4,396 cases collected after CP19-F and justify count changes.
 - [ ] Verify the effective Windows Backend Tests requirement on main at
       integration time. Record CR-A3 disposition and Kevin's Phase A decision.
 - [x] Compare the 30-day control, 90-day substitution, duplicate sources,

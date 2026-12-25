@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-006 |
 | Title | Current checkpoint and next action |
-| Document version | v1.28.0 |
+| Document version | v1.29.0 |
 | Product version | 4.5.0 |
 | Status | active |
 | Audience | Product owner, maintainers, release reviewers, and the next execution session |
@@ -38,16 +38,44 @@ separate local Git checkout. [PR #148](https://github.com/kherrera6219/DataLogic
 integrates the work. GitHub assigned new commit IDs. Each commit records
 its local source ID and each published tree matched its local counterpart.
 
-**Integration checks on `5bacb578`.** Windows reported 4,362 passes,
-19 skips and one CP19-F persona attribution failure. The [local repair
-checks](reports/remediation/2026-12-24-CP19-DEH-local/persona_attribution.json)
-retain the original test and verify the review label against the applied
-persona before checking the cited text. The broad selection had
-1,813 passes, 1 skipped and zero errors or failures.
-The frontend build and Windows packaging smoke passed on the initial
-PR revision. Python and npm audits failed on unchanged dependency locks.
-The Linux suite stopped at the audit. Rerun all checks on the integration
-head before making a merge or release decision.
+**PR #148 verification.** The first Windows run on `5bacb578` had
+4,362 passes, 19 skips and one persona attribution failure. The
+[CP19-F repair](reports/remediation/2026-12-24-CP19-DEH-local/persona_attribution.json)
+kept the original test. The [Windows rerun on `3b5f496d`](https://github.com/kherrera6219/DataLogicEngine/actions/runs/51684356193/job/159767173893)
+had 4,377 passes, 19 skips and zero failures or errors. Frontend build,
+Windows packaging smoke, type checks and lint passed on that revision.
+Both [first](https://github.com/kherrera6219/DataLogicEngine/actions/runs/51681480465/job/159757732303)
+and [second](https://github.com/kherrera6219/DataLogicEngine/actions/runs/51684356193/job/159767173397)
+Linux runs stopped at the dependency audit before pytest.
+
+**PR148-DEPS candidate.** Kevin authorized the available dependency repairs
+on December 24. The separate `enterprise/pr148-dependency-repair` branch
+starts from the PR tree. It pins pypdf 7.2.0 and transformers 5.25.0,
+aligns tokenizers 0.23.3 and huggingface-hub 2.4.0, and adds the required
+kernels 0.19.1 and tomlkit 0.13.3. The frontend lock selects axios 1.22.0,
+es-toolkit 1.53.1 and parse5 8.1.1 with entities 9.0.0.
+The runtime and Chroma test locks were compiled offline with uv 0.9.26.
+The six changed Python packages include all 85 release hashes from PyPI.
+Chroma remains restricted to isolated tests.
+
+A fresh Windows Python 3.11 environment matched all 285 applicable pins
+and passed `pip check`. Collection found 4,396 tests. All 579 selected
+governance, storage, ingestion, embedding, service and packaging tests
+passed with zero skips or errors. A synthetic local CPU model produced
+repeatable normalized embeddings without observed socket or DNS calls.
+PDF read/write and lockfile verification passed. The offline npm dry run
+resolved the lock. The cache lacked the new axios and es-toolkit archives.
+Frontend lint and type checking used existing modules. A clean frontend
+install, build and full candidate CI run remain due.
+
+**Merge hold.** Both audits reported CVE-2026-137940 on Pillow 13.0.0.
+The [maintainer advisory](https://github.com/python-pillow/Pillow/security/advisories/GHSA-rr9w-vmjp-9cg9)
+identifies 13.1.0. The [release notes](https://pillow.readthedocs.io/en/latest/releasenotes/13.1.0.html)
+still mark it unreleased at this checkpoint. Keep both audit gates intact.
+After a patched package is published, verify the release and hashes,
+refresh the locks, and validate the candidate before updating PR #148.
+Require green Windows, Linux, coverage, security and build checks before
+merging. Keep Stage 3 implementation separate until the merge.
 
 The installed December 18 application has no verified link to this source.
 Production and publication remain blocked.
