@@ -198,7 +198,7 @@ def test_monthly_spend_ceiling_is_server_enforced_when_price_is_known(monkeypatc
     assert decision.code == "MONTHLY_SPEND_USD_HARD_LIMIT"
 
 
-def test_unknown_price_uses_call_and_token_limits_instead_of_zero_cost(monkeypatch):
+def test_unknown_price_blocks_dispatch_under_a_dollar_cap(monkeypatch):
     monkeypatch.setenv("AI_PROVIDER_SPEND_USD_PER_MONTH", "1.00")
     request = GovernedRequest(
         messages=[{"role": "user", "content": "hello"}],
@@ -213,9 +213,32 @@ def test_unknown_price_uses_call_and_token_limits_instead_of_zero_cost(monkeypat
         projected_cost_usd=None,
     )
 
-    assert decision.allowed is True
+    assert decision.allowed is False
+    assert decision.code == "MONTHLY_SPEND_USD_PRICE_UNKNOWN"
     assert decision.usage["monthly_spend_usd"] is None
     assert decision.limits["monthly_spend_usd"] == 1.0
+
+
+def test_uncapped_unknown_price_still_enforces_call_limits(monkeypatch):
+    monkeypatch.delenv("AI_PROVIDER_SPEND_USD_PER_MONTH", raising=False)
+    request = GovernedRequest(
+        messages=[{"role": "user", "content": "hello"}],
+        mode=GovernedMode.STANDARD,
+    )
+    context = GovernedContext(request=request)
+    policy = ProviderBudgetPolicy()
+    decision = policy.evaluate(
+        context=context, projected_input_tokens=10, projected_output_tokens=10
+    )
+    assert decision.allowed is True
+    assert decision.usage["monthly_spend_usd"] is None
+    assert decision.limits["monthly_spend_usd"] is None
+    context.provider_call_count = 1
+    refused = policy.evaluate(
+        context=context, projected_input_tokens=10, projected_output_tokens=10
+    )
+    assert not refused.allowed
+    assert refused.code == "REQUEST_CALLS_HARD_LIMIT"
 
 
 def test_spend_warning_requires_explicit_owner_confirmation(monkeypatch):
