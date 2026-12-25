@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-USER-004 |
 | Title | Troubleshooting and support guide |
-| Document version | v1.3.3 |
+| Document version | v1.4.0 |
 | Product version | 4.5.0 |
 | Status | qualification_only |
 | Audience | Users, evaluators, operators, support engineers, and security reviewers |
@@ -14,7 +14,7 @@
 | Approver | Kevin Herrera, Product Owner |
 | Source of authority | Implemented error taxonomy, diagnostics/support controls, lifecycle runbooks, and release gates |
 | Confidentiality | Public |
-| Last reviewed | 2026-10-26 |
+| Last reviewed | 2026-12-19 |
 | Next-review trigger | User-visible error, diagnostics, support-bundle, recovery, reporting-channel, or release-status change |
 | Requirements and evidence | Product requirements, runtime/error contracts, support tests, operational procedures, and Phase 13/15 evidence |
 
@@ -117,8 +117,8 @@ gone before treating a retained lock as stale.
 
 ### No active provider or provider unavailable
 
-1. Open Settings > Provider Connections.
-2. Confirm an OpenAI or Google key is stored through the approved protected path.
+1. Open Settings > AI Models (Provider Connections was merged into it).
+2. Confirm an OpenAI, Google, or Anthropic key is stored through the approved protected path.
 3. Run the bounded live test; `stored` does not mean `available`.
 4. Confirm provider/model selection is allowed by the installed manifest.
 5. Review local network, time, provider status, account quota, and budget limits.

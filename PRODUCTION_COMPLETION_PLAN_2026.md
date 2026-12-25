@@ -4,7 +4,7 @@
 
 | Field | Value |
 |---|---|
-| Document version | v1.84.0 |
+| Document version | v1.85.0 |
 | Plan date | 2026-07-12 |
 | Status | Active production completion program |
 | Product target | Local-first Windows 11 x64 governed LLM middleware with a desktop control, administration, audit, and validation application |
@@ -19,6 +19,16 @@
 
 ### Current execution checkpoint
 
+December 19: main is at `ed2efa7` with PRs #131 through #141 merged, and CI/CD,
+Security Scan and Deploy pass. Version 4.5.0 adds the OpenAI, Gemini and
+Anthropic Claude model selector, provider web search with `[S#]` citations,
+dynamic personas and the merged navigation; the unsigned 4.5.0 engineering
+installer has no recorded installed acceptance. PR #142 (code-review fixes) is
+open. Phase A disposition, the rest of Phase B, installed acceptance, signing
+and CP19-M remain open. Read the
+[December 19 restart point](HANDOFF.md#december-19-restart-point). No release
+gate is waived.
+
 December 13: main is at `780f35d` with PRs #118 through #130 merged. Phase C
 (CR-C1 to CR-C4) and CR-D1/CR-D2 are merged; the governed score is now
 `governance_score`, and high-stakes requests that are unmeasured or below
@@ -27,9 +37,8 @@ December 13: main is at `780f35d` with PRs #118 through #130 merged. Phase C
 Google `gemini-4-carbon`, with Gemini the default. The Deploy workflow on
 main fails one intermittent Linux test in
 `tests/unit/test_application_factory_isolation.py`. Phase A disposition, the
-rest of Phase B, installed acceptance, signing and CP19-M remain open. Read the
-[December 13 restart point](HANDOFF.md#december-13-restart-point). No release
-gate is waived.
+rest of Phase B, installed acceptance, signing and CP19-M remain open. See the
+[archived December 13 restart point](docs/archive/session-history/HANDOFF_2026-12-11_through_2026-12-13.md#december-13-restart-point).
 
 December 10: PRs #116 (Phase B audit chain) and #117 (dependency fixes) are
 merged at `a1e27513`. PR #118 adds the CR-B6 effective egress configuration

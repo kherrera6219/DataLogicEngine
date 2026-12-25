@@ -2,13 +2,13 @@
 
 | Field | Value |
 |---|---|
-| Document version | v1.0.0 |
-| Product version | 4.4.6 |
+| Document version | v1.1.0 |
+| Product version | 4.5.0 |
 | Status | qualification_only |
 | Owner | Platform Operations |
 | Approver | Kevin Herrera, Product Owner |
 | Source of authority | `backend/security/privilege_check.py`, `backend/security/listener_policy.py`, `frontend/electron-builder.yml`, `frontend/electron/paths.ts` |
-| Last reviewed | 2026-12-10 |
+| Last reviewed | 2026-12-19 |
 | Requirements and evidence | CR-C4 in `docs/compliance/REMEDIATION_PLAN.md`; `tests/security/test_privilege_check.py`; `tests/security/test_bind_address.py` |
 
 This document records the rights DataLogicEngine needs on Windows and the

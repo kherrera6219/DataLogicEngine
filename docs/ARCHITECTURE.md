@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ENG-001 |
 | Title | System architecture description |
-| Document version | v5.2.2 |
+| Document version | v5.3.0 |
 | Product version | 4.5.0 |
 | Status | active |
 | Audience | Architecture, engineering, security, operations, quality, and professional reviewers |
@@ -14,7 +14,7 @@
 | Approver | Kevin Herrera, Product Owner |
 | Source of authority | Approved product boundary, implemented runtime, ADRs, and qualification evidence |
 | Confidentiality | Public |
-| Last reviewed | 2026-10-29 |
+| Last reviewed | 2026-12-19 |
 | Next-review trigger | Runtime boundary, service, interface, data-flow, or deployment-architecture change |
 | Requirements and evidence | Root plan, source tree, ADRs, diagrams, and production-readiness reports |
 
@@ -33,18 +33,16 @@ local data was adopted once with a verified recovery receipt; no new or fallback
 user database became authoritative. This is installed engineering evidence, not
 production release authorization.
 
-The 4.4.6 source selects OpenAI `gpt-6.3-astra` with High reasoning and Google
-`gemini-4-carbon`, with a forward migration for known retired saved defaults.
-The clean-source Windows build at `0f0d51d1fea7aadfb1f739c98c1b1565063b880c`
-produced an unsigned engineering installer. That build has not been installed
-or tested against live providers; prior 4.4.3 portable/installed observations
-do not transfer to it. CP19-M installed acceptance remains open.
-
-This artifact includes the October 26 dependency/chat repair: LlamaIndex/NLTK
-are removed, local/GitHub dependency scans pass without exceptions, and the
-replacement Linux suite passes the refinement module. Exact evidence is in
-`audits/CI_CHAT_REPAIR_2026-10-26.md`. Source integration does not authorize
-production/public release.
+The 4.5.0 source offers an owner-selected model lineup from three providers in
+`config/provider_manifest.v1.json`: Google Gemini (default `gemini-4-carbon`),
+OpenAI (default `gpt-6.3-astra` with High reasoning) and Anthropic Claude
+(default `claude-opus-5-5`), with forward migrations for retired saved
+defaults. Answer calls carry the provider's hosted web search tool, and L4
+builds dynamic personas with the same cloud model. The 4.5.0 engineering
+installer is unsigned and has no recorded installed or live-provider
+acceptance; earlier 4.4.x portable/installed observations do not transfer to
+it. CP19-M installed acceptance remains open, and source integration does not
+authorize production/public release.
 
 Define the current logical and runtime architecture of DataLogicEngine for engineering, security, operations, and technical-review stakeholders.
 

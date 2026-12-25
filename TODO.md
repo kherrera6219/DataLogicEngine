@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-005 |
 | Title | Open production work and release blockers |
-| Document version | v1.30.0 |
+| Document version | v1.31.0 |
 | Product version | 4.5.0 |
 | Status | release_blocked |
 | Audience | Product owner, engineering, assurance, and release reviewers |
@@ -14,18 +14,26 @@
 | Approver | Kevin Herrera, Product Owner |
 | Source of authority | `PRODUCTION_COMPLETION_PLAN_2026.md` and validated phase evidence |
 | Confidentiality | Public |
-| Last reviewed | 2026-12-24 |
+| Last reviewed | 2026-12-25 |
 | Next-review trigger | Phase checkpoint, blocker disposition, or release-decision change |
 | Requirements and evidence | Active plan and `reports/production-readiness/2026/` |
-| Active plan | `PRODUCTION_COMPLETION_PLAN_2026.md` v1.84.0 |
+| Active plan | `PRODUCTION_COMPLETION_PLAN_2026.md` v1.85.0 |
 | Supporting compliance program | `docs/compliance/REMEDIATION_PLAN.md` (CR-A0 … CR-G12); agent entry point `AGENTS.md` |
 | Completed phase | Phase 18 closed incomplete with all unresolved integration transferred without waiver |
-| Current phase | Phase 19 release program with compliance remediation Phases B and D in progress. Source review baseline `eeab648` with #142. Installed acceptance, signing, Phase A and CP19-M remain open. |
+| Current phase | Phase 19 release program with compliance remediation Phases B and D in progress. PR #148 covers source integration only. Installed acceptance, signing, Phase A and CP19-M remain open. |
 | Release decision | Production/public release: **NO-GO** |
-| Historical backlog | `docs/archive/session-history/TODO_through_2026-07-12.md` and `docs/archive/session-history/TODO_history_2026-07-13_through_2026-12-13.md` |
+| Historical backlog | `docs/archive/session-history/TODO_through_2026-07-12.md`, `docs/archive/session-history/TODO_history_2026-07-13_through_2026-12-13.md`, and `docs/archive/session-history/TODO_history_2026-12-13_checkpoint.md` |
 
 This file contains current open work only. Detailed requirements, stop
 conditions, and exit gates remain authoritative in the active root plan.
+
+## December 25 checkpoint
+
+- [x] Reconcile PR #143 with the enterprise README, contract index and release history.
+- [x] Record the owner's [one-time source merge decision](HANDOFF.md#december-25-restart-point)
+      for PR #148. The normal checks still apply to subsequent merges.
+- [ ] Verify the main commit and record the exact CI results. Resolve the
+      Pillow advisory and outstanding checks before release qualification.
 
 ## December 24 checkpoint
 
@@ -41,10 +49,10 @@ conditions, and exit gates remain authoritative in the active root plan.
       the release lock and retest parsing, ingestion and packaging.
       The first two Linux audits failed on this finding.
 - [ ] Run a clean Node 24 install and frontend tests with the new lock.
-      Verify both dependency audits before updating the PR branch.
+      Verify both dependency audits on the updated source.
       Confirm Windows and Linux tests, coverage, Docker and packaging on
-      the exact PR head. Merge only after checks pass. Start Stage 3 from
-      the verified merge commit. Keep the release block in place.
+      the exact integration commit. See the December 25 source exception.
+      Keep the release block in place.
 
 - [x] Preserve the [December baseline](reports/remediation/2026-12-24-CR-A0-local/BASELINE.md)
       and November evidence. Record both Windows runs and the test environment.
@@ -117,57 +125,45 @@ conditions, and exit gates remain authoritative in the active root plan.
 
 - [x] Test restore compensation, legacy archive contents, profile export scope,
       missing token counts, governance fields and degraded audit receipts.
-- [ ] Reconcile the #143 draft against the current README and generated contract index.
+- [x] Reconcile the #143 draft against the current README and generated contract index.
 - [ ] Complete the [review inventory](docs/audits/DataLogicEngine_Review_Inventory_2026-12-21.md)
       dispositions under the existing compliance work orders.
 - [ ] Verify recovery, provider evaluations, connector permissions and private
       network restrictions on the exact signed candidate. Retain Phase A and B gates.
 
-## December 13 checkpoint
+## December 19 checkpoint
 
-See the [December 13 restart point](HANDOFF.md#december-13-restart-point).
-On December 13, main was at `780f35d`.
+See the [December 19 restart point](HANDOFF.md#december-19-restart-point).
+Main is at `ed2efa7`; CI/CD, Security Scan and Deploy pass. The December 13
+checkpoint is archived in
+`docs/archive/session-history/TODO_history_2026-12-13_checkpoint.md`.
 
-- [x] Merge CR-B6 (effective egress configuration endpoint and CLI), the CR-B3
-      gate file and the full Ruff gate (PR #118).
-- [x] Merge Phase C local API hardening, CR-C1 to CR-C4 (PR #119). The same
-      PR fixed the recurring "confidence formula produced no measurement"
-      failure by relaxing KA plan per-node timeouts.
-- [x] Clear the Next.js advisories with 16.5.1 (PR #121). GitHub reported
-      zero open Dependabot alerts on December 13.
-- [x] Move to Next.js 16.5.2, the December 15 security release. The
-      critical Vite dev-server advisory was cleared with Vite 6.4.6 (PR #132).
-- [x] Bring mypy to zero errors under a CI ratchet gate and fix the 79 real
-      bugs behind the last errors (PRs #121, #122).
-- [x] Apply `ruff format` repo-wide and gate it in CI (PR #124).
-- [x] Fix the installed desktop QC findings, Diagnostics service status, the
-      backend server startup and the compliance standards registry
-      (PRs #125, #126).
-- [x] Rename the governed score to `governance_score` (CR-D1/CR-D2) and block
-      high-stakes requests that are unmeasured or below 0.995 (PRs #127, #130).
-- [x] Expose `governance_score` in the Python SDK 0.8.0 and TypeScript SDK
-      0.2.0, keeping `confidence_score` as a deprecated alias.
-- [x] Move to OpenAI `gpt-6.3-astra` and Google `gemini-4-carbon`, with Gemini
-      as the default (PR #129).
-- [ ] Investigate the Deploy failure on main:
-      `tests/unit/test_application_factory_isolation.py::test_create_app_builds_two_isolated_instances`
-      fails intermittently in the full Linux Deploy suite since December 12
-      and passes alone. Preserve
-      the assertion.
-- [ ] Triage the 13 CodeQL alerts that PR #124 re-flagged by moving lines.
-- [ ] Apply the Next.js 16.5.x security patch released on or after
-      December 15.
+- [x] Fix the full-suite thread-leak check behind the December 13 Deploy
+      failure and confine audit-log verification (PR #132).
+- [x] Move to Next.js 16.5.2 and patch the `semver` advisory (PRs #133, #136).
+- [x] Model selector across OpenAI, Gemini and Anthropic Claude (PR #134).
+- [x] Expose `governance_score` in the SDKs (PR #135); Python 0.9.0 and
+      TypeScript 0.3.0 also expose `sources` (PR #139).
+- [x] Release 4.5.0 source: provider web search with citations, dynamic
+      personas, Trace Explorer stage fix (PR #139).
+- [x] UI cleanup: Knowledge, Tools group, merged settings pages, KA input
+      examples (PR #140).
+- [x] Rewrite the README and bring the active documentation up to date with
+      4.5.0 (PR #141 and the December 19 documentation PR).
+- [ ] Fix the three GDPR tests in `tests/integration/test_additional_coverage.py`
+      that still expect invented success replies, then merge PR #142.
+- [ ] Owner: dismiss the 12 remaining CodeQL alerts using the recorded triage.
+- [ ] Rebuild the 4.5.0 installer from a recorded commit after PR #142, install
+      it and run on-screen QC with a live Gemini chat, including web citations
+      and the Sources panel.
+- [ ] Publish input schemas for the 15 KAs without one and fix the 4 examples
+      that do not validate.
+- [ ] Installed acceptance with a real Anthropic key.
+- [ ] Remove the unused `langchain_community` entry from `backend.spec`.
 - [ ] The main Linux failure
       `test_evidence_dsqp_and_ka_are_causal_and_trace_matches_execution` seen
-      at `a1e27513` did not recur in the main CI and Deploy runs checked on
-      December 13, after PR #119's timeout fix. Its
-      cause is not confirmed; reopen it if it fails again.
-- [x] Build a model selector covering OpenAI, Gemini and Anthropic Claude
-      models. The owner approved Anthropic and its official SDK on
-      December 16; its client runs under the CR-B egress guard (httpx2
-      variant). Installed acceptance with a real Anthropic key is still open.
-- [ ] Synchronize the local `.venv` with `requirements.lock` (PyJWT 2.15.1,
-      test-only `chromadb`).
+      at `a1e27513` has not recurred; reopen it if it fails again.
+- [ ] Synchronize the local `.venv` with `requirements.lock`.
 
 ## Phase B open work
 

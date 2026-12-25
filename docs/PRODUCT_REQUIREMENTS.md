@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-PROD-001 |
 | Title | Product requirements and acceptance specification |
-| Document version | v1.5.2 |
+| Document version | v1.6.0 |
 | Product version | 4.5.0 |
 | Status | active |
 | Audience | Product owner, engineering, quality, assurance, operators, and professional reviewers |
@@ -14,27 +14,22 @@
 | Approver | Kevin Herrera, Product Owner |
 | Source of authority | Approved product boundary, production completion plan, implemented runtime, and acceptance evidence |
 | Confidentiality | Public |
-| Last reviewed | 2026-10-26 |
+| Last reviewed | 2026-12-19 |
 | Next-review trigger | Product scope, supported workflow, architecture, interface, risk, or release-gate change |
 | Requirements and evidence | `PRODUCTION_COMPLETION_PLAN_2026.md`, `TODO.md`, architecture records, tests, and `reports/production-readiness/2026/` |
 
 ## Purpose
 
-Define the approved product contract for DataLogicEngine 4.4.6 and the evidence
+Define the approved product contract for DataLogicEngine 4.5.0 and the evidence
 needed to claim that contract is satisfied. This document states requirements;
 it does not convert an engineering checkpoint into production approval.
 
 CP19-L passed on 2026-08-10 and an older clean unsigned candidate installed and
-reached readiness with retained app-owned data. The 4.4.6 clean-source
-engineering build is a different, unsigned artifact whose packaged-payload
-check passes but which has not been installed or provider-tested. CP19-M signed
-installed and all retained acceptance requirements remain binding for the
-exact final artifact.
-
-The 4.4.6 engineering installer includes the October dependency/chat repair.
-The historical NLTK path was removed and replacement scans and Linux tests
-pass. Installed and provider acceptance have not been completed for this
-artifact; source integration does not authorize release.
+reached readiness with retained app-owned data. The two 4.5.0 engineering
+builds are distinct unsigned artifacts. Neither has recorded installed or
+provider acceptance. CP19-M signed installed and all retained acceptance
+requirements remain binding for the exact final artifact; source integration
+does not authorize release.
 
 ## Product definition
 

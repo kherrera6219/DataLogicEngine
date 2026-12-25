@@ -11,13 +11,14 @@
 2. **GovernedExecutionOrchestrator** runs L1–L10.
 3. **DMRF** contributes tier/axis routing and injection defense on that path.
 4. **Truth integration** on the live path is adapter-level (gate/scores), not a second private generative workflow.
-5. **TraceRun** stores evidence; Truth Engine UI shows **telemetry from traces**.
+5. **TraceRun** stores evidence; Trace Explorer shows **telemetry from traces** (the separate Truth Engine page
+   was merged into it; `/truth-engine` redirects there).
 
 ## Naming
 
 | Label in UI | Honest meaning |
 |---|---|
-| Truth Engine page | Gate/decision telemetry and scores from stored runs |
+| Trace Explorer truth summary (formerly the Truth Engine page) | Gate/decision telemetry and scores from stored runs |
 | Average Run Confidence | Average numeric confidence among available traces — not a separate AGI core or a calibrated probability of truth |
 
 The source display distinguishes unavailable confidence from a measured zero.

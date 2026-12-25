@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-USER-001 |
 | Title | User guide |
-| Document version | v4.3.0 |
+| Document version | v4.4.0 |
 | Product version | 4.5.0 |
 | Status | release_blocked |
 | Audience | Analysts, operators, pilot users, evaluators, and professional reviewers |
@@ -14,7 +14,7 @@
 | Approver | Kevin Herrera, Product Owner |
 | Source of authority | Approved product boundary, live user workflows, and acceptance evidence |
 | Confidentiality | Public |
-| Last reviewed | 2026-12-18 |
+| Last reviewed | 2026-12-19 |
 | Next-review trigger | User workflow, UI, supported provider, installation, or release-status change |
 | Requirements and evidence | Root plan, product requirements, UI code, and acceptance evidence |
 
@@ -79,7 +79,7 @@ negative results.
 
 1. Running local desktop or the Windows VM qualification profile.
 2. Internet access for cloud provider inference.
-3. At least one configured OpenAI or Google/Gemini API key for provider-backed chat/reasoning.
+3. At least one configured Google Gemini, OpenAI, or Anthropic Claude API key for provider-backed chat/reasoning.
 4. Local storage services running when testing graph/vector/object/data features.
 
 ## Mode behavior
@@ -149,7 +149,13 @@ Diagnostics, Algorithms, and Run History under **Tools** for owners and admins.
 8. If the test fails, use the specific reason: invalid key, unauthorized/invalid
    model, quota/rate/billing, network/outage, or timeout.
 
-**Choose a cloud model:** the app uses one user-selected cloud model. In **Settings → AI/Model**, pick **OpenAI** (`gpt-6.3-astra`, High reasoning) or **Google** (`gemini-4-carbon`) and save its API key. Every request is then served by that model. An API key and internet connection are required for reasoning.
+**Choose a cloud model:** the app uses one user-selected cloud model. In
+**Settings → AI Models**, pick a provider and one of its models from the
+manifest lineup: **Google Gemini** (default `gemini-4-carbon`), **OpenAI**
+(default `gpt-6.3-astra`, High reasoning), or **Anthropic Claude** (default
+`claude-opus-5-5`), and save that provider's API key. Every request is then
+served by that model; the app never switches provider silently. An API key and
+internet connection are required for reasoning.
 
 ### 2. Start governed AI chat
 
@@ -164,6 +170,14 @@ Diagnostics, Algorithms, and Run History under **Tools** for owners and admins.
    one stable request/trace identity and finalizes as cancelled.
 7. Review the answer.
 8. Follow run/session links to inspect trace details.
+9. Open the **Sources** panel to see each cited source once. `[S#]` markers in
+   the answer point to local sources or to web pages found by the provider's
+   hosted web search. Web pages are marked provider-reported, open in your
+   default browser, and cannot raise the governance score.
+
+Provider web search is on by default; an administrator can turn it off with
+`PROVIDER_WEB_SEARCH_ENABLED=false`. When it is on, the provider receives
+search queries derived from your prompt.
 
 Behind the scenes, governed requests pass through the single `governed.v1`
 path. The trace shows real sources/evidence, claims, citations, validators,
@@ -171,14 +185,14 @@ TruthCore/KA work, policy decisions, and convergence state that executed.
 
 ### 3. Approve a Client Gateway application
 
-1. Open `/settings` and select **Client Gateway**. Do not use Provider
-   Connections for inbound applications.
+1. Open `/settings` and select **Client Gateway**. Provider keys under AI
+   Models are for outbound model calls, never for inbound applications.
 2. Review the loopback listener and required-service health. Private Windows
    access remains disabled until the separate qualification passes.
 3. Set a client name, expiry, explicit scopes, requests-per-minute/day,
    token-per-request ceiling, and concurrency limit.
 4. Create the client and copy the `ukg_` key immediately. It is never shown
-   again. Do not place an OpenAI or Google key in the client application.
+   again. Never place a model provider key in the client application.
 5. Use the Integration Examples view or a supported SDK. Start with the minimum
    scopes needed by that application.
 6. Review per-client request count, last use, durable jobs, gateway health, and
@@ -426,12 +440,9 @@ Review `docs/PRIVACY_AI_NOTICE.md` for details.
 3. Release builds require trusted production code-signing evidence before public distribution.
 4. Provider-backed features require valid provider credentials and network access.
 5. Some graph/vector/object-store features require local data services to be started or initialized.
-6. The 4.4.6 installer is unsigned and has not passed installed or live-provider
-   acceptance. Replacement source scans and tests do not establish those gates.
-7. The newer source scopes Live Trace to the selected session and clears it
-   for a fresh draft. This change has not been verified in a rebuilt installed
-   app; the existing 4.4.6 installer predates the fix. Installed verification
-   remains in root `TODO.md`.
+6. The 4.5.0 installer is unsigned and has no recorded installed or
+   live-provider acceptance. Source scans and tests do not establish those
+   gates; installed verification remains in root `TODO.md`.
 
 ## Change notes, 2026-12-18 navigation cleanup
 
@@ -484,7 +495,7 @@ Review `docs/PRIVACY_AI_NOTICE.md` for details.
 
 ### Chat says no active providers found
 
-1. Open Settings -> AI Providers or AI Models.
+1. Open Settings > AI Models.
 2. Confirm at least one provider is saved and active.
 3. Confirm the running desktop/backend is using the same local database.
 4. Run the bounded live provider test; a stored key alone is not availability.

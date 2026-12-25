@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ENG-004 |
 | Title | Security architecture and threat model |
-| Document version | v1.5.4 |
+| Document version | v1.6.0 |
 | Product version | 4.5.0 |
 | Status | release_blocked |
 | Audience | Security/privacy engineers, architecture, platform operations, quality, incident responders, and independent reviewers |
@@ -14,7 +14,7 @@
 | Approver | Kevin Herrera, Product Owner |
 | Source of authority | Implemented trust boundaries, threat controls, security tests, release policy, and evidence |
 | Confidentiality | Public |
-| Last reviewed | 2026-10-26 |
+| Last reviewed | 2026-12-19 |
 | Next-review trigger | Trust boundary, identity, network, provider, connector, data protection, dependency, incident, or release-policy change |
 | Requirements and evidence | Product requirements, source controls, threat tests, security workflows, SBOMs, and Phase 1/3/7/8/11/13/14 evidence |
 
@@ -49,7 +49,8 @@ Source integration did not change the release-blocked security disposition.
 2. Electron main/preload versus the untrusted renderer surface.
 3. Loopback backend authentication and versioned API envelope.
 4. App-owned PostgreSQL, Redis, Neo4j, ChromaDB, and app-owned S3-compatible object store service identities.
-5. Owner-configured OpenAI or Google provider egress.
+5. Owner-configured OpenAI, Google, or Anthropic provider egress, including
+   the provider-hosted web search that runs on the same model endpoint.
 6. Same-host Client Gateway applications and copy-once scoped keys.
 7. Owner-approved MCP child processes, file roots, scopes, and credentials.
 8. Exports, backups, support bundles, logs, update/release artifacts, and any
