@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-005 |
 | Title | Open production work and release blockers |
-| Document version | v1.33.0 |
+| Document version | v1.34.0 |
 | Product version | 4.5.0 |
 | Status | release_blocked |
 | Audience | Product owner, engineering, assurance, and release reviewers |
@@ -48,9 +48,11 @@ conditions, and exit gates remain authoritative in the active root plan.
 - [x] Verify source client parity, export reconstruction, claim access
       and keyboard recovery. [Review the candidate comparisons](reports/remediation/2026-12-25-Stage3-local/ui-independent-review.json).
 - [ ] Obtain human visual baseline approval and installed acceptance.
-- [ ] Reconcile the latest Windows, PostgreSQL and dependency results from
-      [draft PR #149](https://github.com/kherrera6219/DataLogicEngine/pull/149).
-      Keep the release blocked and preserve every audit.
+- [x] Reconcile the [866e10fd results](README.md#verification-snapshot)
+      for [draft PR #149](https://github.com/kherrera6219/DataLogicEngine/pull/149).
+      Windows and PostgreSQL passed. Both dependency audits failed.
+- [ ] Verify the local engineering rebuild and reinstall separately.
+      Preserve user data and keep release acceptance open.
 - [ ] Verify linked execution before offering true trace replay. Keep
       Stage 3 entry and release approval on hold.
 
@@ -1246,15 +1248,15 @@ under the same sequencing. No exit gate is waived.
       sigmoid formula before CR-F3 exists. Detail:
       `docs/compliance/REMEDIATION_PLAN.md`, "December 12 Phase D verify-first
       checkpoint".
-- [ ] **CR-D3** moved 29 historical modules to the archive and six
+- [x] **CR-D3** moved 29 historical modules to the archive and six
       helpers to core orchestration. [Migration inventory](reports/remediation/2026-12-25-Stage3-local/migration_checks.json)
       records all 24 affected test files and 28 tools. The old graph demo
       lacks its persona engine and is excluded from production evidence.
-      Require a complete Windows pass on the corrected branch.
-- [ ] **CR-D4** attached executed tests to all nine surviving annotations.
+      The [complete Windows run](https://github.com/kherrera6219/DataLogicEngine/actions/runs/51764444454/job/160026975008) passed with 4,585 passes and 19 skips.
+- [x] **CR-D4** attached executed tests to all nine surviving annotations.
       [Per-site evidence](reports/remediation/D4_SUPPRESSIONS.md) reconciles
       the original count and distinguishes scanner examples.
-      Close together with the CR-D3 Windows gate.
+      The same 866e10fd Windows run passed the dependent CR-D4 gate.
 - [x] **CR-D5** checked all 213 IDs against observed source execution
       and classified the [results](reports/remediation/2026-12-25-Stage3-local/algorithm_effects.csv).
       Keep installed and committed effects separate from proposals.
