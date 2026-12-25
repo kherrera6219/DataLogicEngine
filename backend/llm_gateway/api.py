@@ -2263,7 +2263,12 @@ def delete_offline_queue_item(item_id: str):
 
 @gateway_bp.route("/offline-queue/replay", methods=["POST"])
 @api_session_login_required
-async def replay_offline_queue():
+def replay_offline_queue():
+    """Run the existing async queue operation inside the session guard."""
+    return current_app.ensure_sync(_replay_pending_requests)()
+
+
+async def _replay_pending_requests():
     """Replay pending desktop chat requests through the normal gateway path."""
     queue = list_queue(include_payload=True)
     pending = [item for item in queue["items"] if item.get("status") == "pending"]
