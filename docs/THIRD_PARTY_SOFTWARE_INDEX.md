@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ASR-007 |
 | Title | SBOM, licensing, redistribution, and notices index |
-| Document version | v1.1.6 |
+| Document version | v1.2.0 |
 | Product version | 4.5.0 |
 | Status | release_blocked |
 | Audience | Release/legal/security engineering, procurement, operators, independent reviewers, and release authority |
@@ -14,7 +14,7 @@
 | Approver | Kevin Herrera, Product Owner |
 | Source of authority | Exact dependency locks, service candidate lock, SBOMs, release manifest, ownership/legal registers, and review evidence |
 | Confidentiality | Public |
-| Last reviewed | 2026-12-13 |
+| Last reviewed | 2026-12-19 |
 | Next-review trigger | Dependency/service/artifact, license, notice, vulnerability, provider/model, asset, redistribution, region, or release change |
 | Requirements and evidence | Product requirement DLE-QR-002/004/006, exact locks, SBOMs, manifests, scans, legal actions, and approved notice bundle |
 
@@ -106,7 +106,7 @@ independent legal acceptance and installed release approval remain open.
 
 ## Providers, models, connectors, and content
 
-OpenAI and Google are external service providers controlled by the owner's
+OpenAI, Google, and Anthropic are external service providers controlled by the owner's
 accounts; their APIs/models are not shipped software. Their terms, model names,
 regions, retention, acceptable use, branding, output/data rights, and changes are
 recorded separately and must not be represented as endorsement.

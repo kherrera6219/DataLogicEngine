@@ -19,15 +19,40 @@ Generated evidence goes in `/reports/remediation/`, never here. This directory i
 
 ---
 
+## Local engineering checkpoint · December 24, 2026
+
+Stage 0 remains open for 4.5.0. Kevin selected the current local files and authorized local engineering through the plan. Leave commits, pushes and repository settings until the local work is ready. Preserve both the [December diagnostic evidence](../../reports/remediation/2026-12-24-CR-A0-local/BASELINE.md) and the [November baseline](../../reports/remediation/BASELINE.md). The diagnostic run has no release authority.
+
+### Next Windows qualification
+
+1. Start from a clean revision containing the approved path repair and all retained changes. Use a disposable Windows standard-user session capable of creating a connector isolation profile. Do not run the qualification inside a second AppContainer. Keep the installed product's stores and profile separate.
+2. Use the CI Python 3.11 runtime and install the exact hashed runtime and test-only Chroma locks in an isolated test environment. Verify dependencies. Keep Chroma out of the release environment. Use a separate environment for the runtime and type-check locks.
+3. On test-owned files verify the positive and negative permission fixtures, junction creation and isolation profile lifecycle. Preserve all connector checks. Configure a disposable Neo4j service and verify that the probe and active Flask configuration use the same endpoint and identity. Observe actual graph writes.
+4. Run the full Windows suite, capture all case outcomes and check setup, collection, failure and skip counts separately. Retain the original 4,101 cases and the three path regressions. Investigate any reduction. A passing subset cannot close Phase A.
+5. Before disposition, verify the effective required **Windows Backend Tests** rule on main, record CR-A3 results and obtain Kevin's decision. The Phase B sequencing exception remains in effect. The metric-repair stop remains in force.
+
+### Scope decisions
+
+- **CU-3** stays deferred during the baseline and evidence repairs. Revisit the four proposed splits in a separate structural work order after the first two repair gates, before candidate freeze. Preserve gateway, orchestrator, MCP and Electron behavior and retain all tests. This scheduling decision grants no release waiver.
+- **CR-D3 and CR-D5** require current paths, callers and a checked generator before any implementation or archive move. The [orders](REMEDIATION_PLAN.md) and [task data](remediation_tasks.json) must agree. Manifest consistency alone cannot demonstrate runtime use.
+- **Memory verification** starts after the Stage 0 decision. Give the provider path a real session and scoped owner. Pair a supported 30-day answer with the 90-day substitution against the same two independent confirming sources. Keep the one-source and duplicate-source cases separate. Treat local review without eligible claims as a denial control. Require proof of exactly one eligible record, rollback after a failed trace and isolation across reload, recovery and owners.
+- **External evidence** remains open. Confirm the intake contact and publication location before claiming disclosure coverage. Verify accessibility on the signed installed product with keyboard, visual and assistive-technology checks before making conformance claims. The external January standards assessment has no verified in-repository copy.
+
+---
+
 ## The program in one paragraph
 
 An independent code review on August 16, 2026 reported three things that matter: 40 security tests erroring at setup on its Windows baseline; a confidence score gated at 0.995 that is a weighted average of pass-rate fractions with a `0.5` fallback on exception and no calibration behind it; and 1,444 lines of "live pipeline engine" whose core imports failed. The setup-error count is historical: the 2026-08-27 4.4.3 qualification completed 3,317 Windows tests with 19 skipped and zero failures or setup errors, so CR-A0 must capture a fresh commit-bound baseline before CR-A1 is treated as open work. Deploy, Security, and CI/CD workflows passed at the older documentation/evidence commit `43fd86df...`; that result is historical, not the current source checkpoint, and it did not disposition the human gate. A compliance blueprint written the next day established that DataLogicEngine is installed software rather than SaaS — which removes FedRAMP, SOC 2, HITRUST, and multi-tenancy obligations entirely, and makes product-manufacturer duties (supply chain, signing, egress proof, honest documentation) the whole game. A market decision on August 18 excluded the EU, removing the Cyber Resilience Act, EU AI Act, GDPR, NIS2, and DORA. What remains is a verification-first 44-task program whose common purpose is making the system's claims about itself as strong as the claims it makes about everything else.
 
+**2026-12-19 status:** Phase B proof (now also covering `api.anthropic.com`
+and provider-hosted web search), Phase A disposition and CR-D3 to CR-D6 remain
+open. The [handoff](../../HANDOFF.md#december-19-restart-point) has the
+current order of work.
+
 **2026-12-13 status:** Phase C (CR-C1 to CR-C4, PR #119) and CR-D1/CR-D2
 (PRs #123, #127, #130) are merged. Phase B source work is merged, but its
 whole-product proof and dated attestation are open. Phase A still needs the
-required Windows check and the owner's disposition. The
-[handoff](../../HANDOFF.md#december-13-restart-point) has the current order of work.
+required Windows check and the owner's disposition.
 
 **2026-11-16 owner decision:** Phase B may proceed while Phase A remains open.
 This changes sequencing only; no exit gate or other human decision is waived.

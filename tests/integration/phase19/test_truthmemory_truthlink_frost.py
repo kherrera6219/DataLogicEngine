@@ -82,6 +82,81 @@ def test_cp19h_validated_memory_commit_has_receipt_and_rolls_back(tmp_path):
     assert len(memory.graph.vertices) == 0
 
 
+def _commit_scoped_memory(coordinator, run_id, owner, content):
+    proposal = coordinator.stage_validated_memory(
+        content=content,
+        session_id=f"session-{run_id}",
+        source_run_id=run_id,
+        source_ids=[f"source-{run_id}"],
+        owner_user_id=owner,
+        principal_id="desktop",
+        tenant_id="local",
+    )
+    result = coordinator.commit_validated_memory(proposal)
+    assert result.applied is True
+    assert result.receipt["source_run_id"] == run_id
+    return result
+
+
+@pytest.mark.parametrize("separate_writer", [False, True])
+@pytest.mark.parametrize("strengthen_existing", [False, True])
+def test_cp19h_withdrawal_preserves_interleaved_commit_and_prior_state(
+    tmp_path, separate_writer, strengthen_existing
+):
+    path = tmp_path / "memory.json"
+
+    def open_memory():
+        return UnifiedMemoryService(storage_path=path, strict=True)
+
+    def records(service):
+        return {row["vertex_id"]: row for row in service.export_graph()["vertices"]}
+
+    memory = open_memory()
+    first = KnowledgeLifecycleCoordinator(memory_service=memory)
+    _commit_scoped_memory(first, "prior", 1, "First approved fact")
+    expected = records(open_memory())
+    pending = _commit_scoped_memory(
+        first,
+        "pending",
+        1,
+        "First approved fact" if strengthen_existing else "New fact",
+    )
+    # A waits for its trace while B completes on a different owner's behalf.
+    second = (
+        KnowledgeLifecycleCoordinator(memory_service=open_memory())
+        if separate_writer
+        else first
+    )
+    other = _commit_scoped_memory(second, "other", 2, "Another approved fact")
+    other_id = other.receipt["vertex_id"]
+    expected[other_id] = records(open_memory())[other_id]
+    assert first.rollback_validated_memory(pending) is True
+    assert pending.state == "rolled_back"
+    assert not pending.applied
+    assert records(memory) == expected
+    assert records(open_memory()) == expected
+
+    # Strict recovery must retain B's exact receipt, restore A's earlier
+    # provenance and importance, and never reintroduce the withdrawn write.
+    path.write_text("{corrupt", encoding="utf-8")
+    assert records(open_memory()) == expected
+
+
+def test_cp19h_repeated_withdrawal_cannot_undo_a_later_commit(tmp_path):
+    path = tmp_path / "memory.json"
+    memory = UnifiedMemoryService(storage_path=path, strict=True)
+    coordinator = KnowledgeLifecycleCoordinator(memory_service=memory)
+    first = _commit_scoped_memory(coordinator, "withdrawn", 1, "Provisional fact")
+    assert coordinator.rollback_validated_memory(first) is True
+    second = _commit_scoped_memory(coordinator, "later", 2, "Later approved fact")
+    coordinator.rollback_validated_memory(first)
+    reloaded = UnifiedMemoryService(storage_path=path, strict=True)
+    assert [row["vertex_id"] for row in reloaded.review()] == [
+        second.receipt["vertex_id"]
+    ]
+    assert memory.review() == reloaded.review()
+
+
 def test_cp19h_registry_preserves_experimental_boundaries_and_declared_shared_ids():
     coordinator = KnowledgeLifecycleCoordinator()
     manifest = coordinator.ka_controller.manifest

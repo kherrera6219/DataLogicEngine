@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ASR-008 |
 | Title | Release readiness and go-no-go record |
-| Document version | v1.8.11 |
+| Document version | v1.9.0 |
 | Product version | 4.5.0 |
 | Status | release_blocked |
 | Audience | Product owner, release authority, engineering, quality, security/legal reviewers, operators, and professional evaluators |
@@ -22,22 +22,32 @@
 
 **Production/public release: NO-GO.**
 
-The December 21 source checkpoint is main `eeab648` (4.5.0). Review fixes
-integrate #142 locally. They have no signed installer or installed qualification.
+The owner authorized a one-time source merge for PR #148 despite the failed
+dependency audits and outstanding Pillow fix. This leaves the release block
+in place. A signed 4.5.0 installer and installed qualification remain open.
 Same-host browsers remain engineering-only under the
 [client profile matrix](INTERFACE_INTEGRATION.md#client-gateway-profiles).
 The release decision still requires independent evidence, Phase A disposition,
 remaining Phase B proof, provider qualification and explicit owner approval.
 
-### Historical checkpoint
+### Historical checkpoints
 
-The December 13 checkpoint was main `780f35d`. CI/CD and Security pass there;
+The December 21 source review used main `eeab648` (4.5.0) with the review
+fixes from #142 integrated locally.
+
+The December 19 record cites main `ed2efa7` with PRs #131 through #141
+merged and CI/CD, Security Scan and Deploy passing. Version 4.5.0 added the
+OpenAI, Gemini and Anthropic Claude model selector, provider web search with
+`[S#]` citations, dynamic personas and merged navigation. PR #142 was open
+at that checkpoint.
+
+The December 13 checkpoint was main `780f35d`. CI/CD and Security passed there.
 Deploy fails one intermittent Linux test in
 `tests/unit/test_application_factory_isolation.py`. Phase C and CR-D1/CR-D2
 are merged, and high-stakes requests now fail closed at the 0.995 gate.
 Phase A disposition, the remaining Phase B proof, installed acceptance,
 signing and CP19-M remain open. See the
-[December 13 restart point](../HANDOFF.md#december-13-restart-point).
+[archived December 13 restart point](archive/session-history/HANDOFF_2026-12-11_through_2026-12-13.md#december-13-restart-point).
 
 The November 25 checkpoint records passing main CI and security scans at
 `ce5255e0` after the connector and model-endpoint fixes. The Deploy workflow
@@ -154,8 +164,8 @@ keep the decision **NO-GO**.
 
 ## Candidate identity
 
-The installed historical qualification artifact and the current 4.4.6
-engineering build are distinct. Evidence remains bound to its exact hash and
+The installed historical qualification artifact, the current 4.5.0
+engineering build, and the previous 4.4.6 build are distinct. Evidence remains bound to its exact hash and
 is never transferred between them.
 
 ### Last installed qualification artifact
@@ -181,6 +191,25 @@ current installed candidate identity.
 The final release record must replace candidate data with the exact clean signed
 artifact, source/tag, publisher, timestamp, manifests/SBOMs/attestations, and
 accepted installed evidence. Different-hash artifacts are separate candidates.
+
+### Current local engineering build
+
+| Item | Recorded 4.5.0 candidate | Later local rebuild |
+|---|---|---|
+| Product / Windows file version | 4.5.0 / 4.5.0.0 | 4.5.0 / 4.5.0.0 |
+| Artifact | `DataLogicEngine Setup 4.5.0.exe` | `DataLogicEngine Setup 4.5.0.exe` |
+| Built | 2026-12-17 | 2026-12-19 |
+| Runtime source input | Commit `91b63db70d525ba1211a52eceecabc7c4b4e273e` | Not recorded |
+| Size | 369,437,123 bytes | 369,447,123 bytes |
+| SHA-256 | `4bc12229e20635117f87a2f8928bbdc152d62da7b1fe1a416f4a93be8a69ee6e` | `707d68e6798e84fcbef533f3caa8f2e8a574ecda557472ac703ee5c2325419ac` |
+| Signature | Unsigned | Unsigned |
+| Packaged-payload, portable, installed, provider, lifecycle acceptance | Not run | Not recorded |
+| Release use | Engineering build only | Engineering build only |
+
+The two builds share a file name but are different artifacts; no result
+transfers between them, and no result from an earlier hash is attributed to
+either. A release candidate must be rebuilt from a recorded clean commit and
+signed before CP19-M.
 
 ### Previous local engineering build
 

@@ -295,6 +295,10 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
               try {
                 const trace = await api.trace.get(runId);
                 if (cancelled) return;
+                // Older records can omit the ID. Never attribute another run's metadata.
+                if (trace.run_id != null && trace.run_id !== runId) {
+                  throw new Error('Saved answer trace identity mismatch');
+                }
                 const model = trace.model_name?.trim();
                 const available = model && !['unknown', 'none', 'offline-queue'].includes(model.toLowerCase());
                 setMessages((current) => current.map((message) => (
@@ -688,6 +692,10 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
     if (!selectedTraceId || activeRequestId) return () => { cancelled = true; };
     void api.trace.getStages(selectedTraceId).then(({ stages }) => {
       if (cancelled) return;
+      if (stages?.some((stage) => stage.run_id != null && stage.run_id !== selectedTraceId)) {
+        setRecordedTrace({ runId: selectedTraceId, trace: null, unavailable: true });
+        return;
+      }
       const steps: TracePipeline['steps'] = (stages || []).map((stage) => {
         const status: TracePipeline['steps'][number]['status'] =
           ['completed', 'success', 'ok', 'pass'].includes(stage.status) ? 'completed' :

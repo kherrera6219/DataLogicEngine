@@ -1,0 +1,446 @@
+{
+  "before": {
+    "method": "Local truthcore_l6_l8 manifest operation with case order reversed and an a-to-release dependency. Synthetic checks only. The governed L6 comparison is separate.",
+    "rows": [
+      {
+        "left": "control is enabled",
+        "right": "control is not enabled",
+        "expected_conflict": true,
+        "detected": true,
+        "conflicts": [
+          {
+            "type": "DIRECT_NEGATION",
+            "f1_id": "a",
+            "f2_id": "b",
+            "severity": 1.0,
+            "description": "Finding 2 contains an explicit negation of Finding 1."
+          }
+        ],
+        "dependencies_consumed": [
+          "KA-026"
+        ],
+        "paths": [
+          {
+            "conflict_id": "a",
+            "target_node": "release",
+            "path": [
+              "a",
+              "release"
+            ],
+            "depth": 1,
+            "impact": 0.85
+          }
+        ]
+      },
+      {
+        "left": "control is not enabled",
+        "right": "control is enabled",
+        "expected_conflict": true,
+        "detected": false,
+        "conflicts": [],
+        "dependencies_consumed": [
+          "KA-026"
+        ],
+        "paths": []
+      },
+      {
+        "left": "control is enabled",
+        "right": "control is disabled",
+        "expected_conflict": true,
+        "detected": false,
+        "conflicts": [],
+        "dependencies_consumed": [
+          "KA-026"
+        ],
+        "paths": []
+      },
+      {
+        "left": "control is disabled",
+        "right": "control is enabled",
+        "expected_conflict": true,
+        "detected": false,
+        "conflicts": [],
+        "dependencies_consumed": [
+          "KA-026"
+        ],
+        "paths": []
+      },
+      {
+        "left": "The policy requires encryption at rest.",
+        "right": "The policy prohibits encryption at rest.",
+        "expected_conflict": true,
+        "detected": false,
+        "conflicts": [],
+        "dependencies_consumed": [
+          "KA-026"
+        ],
+        "paths": []
+      },
+      {
+        "left": "The policy prohibits encryption at rest.",
+        "right": "The policy requires encryption at rest.",
+        "expected_conflict": true,
+        "detected": false,
+        "conflicts": [],
+        "dependencies_consumed": [
+          "KA-026"
+        ],
+        "paths": []
+      },
+      {
+        "left": "Logs must be retained for 30 days.",
+        "right": "Logs must be retained for 90 days.",
+        "expected_conflict": true,
+        "detected": false,
+        "conflicts": [],
+        "dependencies_consumed": [
+          "KA-026"
+        ],
+        "paths": []
+      },
+      {
+        "left": "Logs must be retained for 90 days.",
+        "right": "Logs must be retained for 30 days.",
+        "expected_conflict": true,
+        "detected": false,
+        "conflicts": [],
+        "dependencies_consumed": [
+          "KA-026"
+        ],
+        "paths": []
+      },
+      {
+        "left": "Backups run daily.",
+        "right": "Backups run daily.",
+        "expected_conflict": false,
+        "detected": false,
+        "conflicts": [],
+        "dependencies_consumed": [
+          "KA-026"
+        ],
+        "paths": []
+      },
+      {
+        "left": "Access is enabled.",
+        "right": "Access is enabled. No delay is expected.",
+        "expected_conflict": false,
+        "detected": true,
+        "conflicts": [
+          {
+            "type": "DIRECT_NEGATION",
+            "f1_id": "a",
+            "f2_id": "b",
+            "severity": 1.0,
+            "description": "Finding 2 contains an explicit negation of Finding 1."
+          }
+        ],
+        "dependencies_consumed": [
+          "KA-026"
+        ],
+        "paths": [
+          {
+            "conflict_id": "a",
+            "target_node": "release",
+            "path": [
+              "a",
+              "release"
+            ],
+            "depth": 1,
+            "impact": 0.85
+          }
+        ]
+      },
+      {
+        "left": "Access is enabled. No delay is expected.",
+        "right": "Access is enabled.",
+        "expected_conflict": false,
+        "detected": false,
+        "conflicts": [],
+        "dependencies_consumed": [
+          "KA-026"
+        ],
+        "paths": []
+      }
+    ],
+    "mismatches": 8
+  },
+  "after": {
+    "method": "Local truthcore_l6_l8 manifest operation with case order reversed and an a-to-release dependency. Synthetic checks only. The governed L6 comparison is separate.",
+    "rows": [
+      {
+        "left": "control is enabled",
+        "right": "control is not enabled",
+        "expected_conflict": true,
+        "detected": true,
+        "conflicts": [
+          {
+            "type": "DIRECT_NEGATION",
+            "f1_id": "a",
+            "f2_id": "b",
+            "severity": 1.0,
+            "description": "The findings disagree on an explicit obligation, state or retention duration."
+          }
+        ],
+        "dependencies_consumed": [
+          "KA-026"
+        ],
+        "paths": [
+          {
+            "conflict_id": "a",
+            "target_node": "release",
+            "path": [
+              "a",
+              "release"
+            ],
+            "depth": 1,
+            "impact": 0.85
+          }
+        ]
+      },
+      {
+        "left": "control is not enabled",
+        "right": "control is enabled",
+        "expected_conflict": true,
+        "detected": true,
+        "conflicts": [
+          {
+            "type": "DIRECT_NEGATION",
+            "f1_id": "a",
+            "f2_id": "b",
+            "severity": 1.0,
+            "description": "The findings disagree on an explicit obligation, state or retention duration."
+          }
+        ],
+        "dependencies_consumed": [
+          "KA-026"
+        ],
+        "paths": [
+          {
+            "conflict_id": "a",
+            "target_node": "release",
+            "path": [
+              "a",
+              "release"
+            ],
+            "depth": 1,
+            "impact": 0.85
+          }
+        ]
+      },
+      {
+        "left": "control is enabled",
+        "right": "control is disabled",
+        "expected_conflict": true,
+        "detected": true,
+        "conflicts": [
+          {
+            "type": "DIRECT_NEGATION",
+            "f1_id": "a",
+            "f2_id": "b",
+            "severity": 1.0,
+            "description": "The findings disagree on an explicit obligation, state or retention duration."
+          }
+        ],
+        "dependencies_consumed": [
+          "KA-026"
+        ],
+        "paths": [
+          {
+            "conflict_id": "a",
+            "target_node": "release",
+            "path": [
+              "a",
+              "release"
+            ],
+            "depth": 1,
+            "impact": 0.85
+          }
+        ]
+      },
+      {
+        "left": "control is disabled",
+        "right": "control is enabled",
+        "expected_conflict": true,
+        "detected": true,
+        "conflicts": [
+          {
+            "type": "DIRECT_NEGATION",
+            "f1_id": "a",
+            "f2_id": "b",
+            "severity": 1.0,
+            "description": "The findings disagree on an explicit obligation, state or retention duration."
+          }
+        ],
+        "dependencies_consumed": [
+          "KA-026"
+        ],
+        "paths": [
+          {
+            "conflict_id": "a",
+            "target_node": "release",
+            "path": [
+              "a",
+              "release"
+            ],
+            "depth": 1,
+            "impact": 0.85
+          }
+        ]
+      },
+      {
+        "left": "The policy requires encryption at rest.",
+        "right": "The policy prohibits encryption at rest.",
+        "expected_conflict": true,
+        "detected": true,
+        "conflicts": [
+          {
+            "type": "DIRECT_NEGATION",
+            "f1_id": "a",
+            "f2_id": "b",
+            "severity": 1.0,
+            "description": "The findings disagree on an explicit obligation, state or retention duration."
+          }
+        ],
+        "dependencies_consumed": [
+          "KA-026"
+        ],
+        "paths": [
+          {
+            "conflict_id": "a",
+            "target_node": "release",
+            "path": [
+              "a",
+              "release"
+            ],
+            "depth": 1,
+            "impact": 0.85
+          }
+        ]
+      },
+      {
+        "left": "The policy prohibits encryption at rest.",
+        "right": "The policy requires encryption at rest.",
+        "expected_conflict": true,
+        "detected": true,
+        "conflicts": [
+          {
+            "type": "DIRECT_NEGATION",
+            "f1_id": "a",
+            "f2_id": "b",
+            "severity": 1.0,
+            "description": "The findings disagree on an explicit obligation, state or retention duration."
+          }
+        ],
+        "dependencies_consumed": [
+          "KA-026"
+        ],
+        "paths": [
+          {
+            "conflict_id": "a",
+            "target_node": "release",
+            "path": [
+              "a",
+              "release"
+            ],
+            "depth": 1,
+            "impact": 0.85
+          }
+        ]
+      },
+      {
+        "left": "Logs must be retained for 30 days.",
+        "right": "Logs must be retained for 90 days.",
+        "expected_conflict": true,
+        "detected": true,
+        "conflicts": [
+          {
+            "type": "DIRECT_NEGATION",
+            "f1_id": "a",
+            "f2_id": "b",
+            "severity": 1.0,
+            "description": "The findings disagree on an explicit obligation, state or retention duration."
+          }
+        ],
+        "dependencies_consumed": [
+          "KA-026"
+        ],
+        "paths": [
+          {
+            "conflict_id": "a",
+            "target_node": "release",
+            "path": [
+              "a",
+              "release"
+            ],
+            "depth": 1,
+            "impact": 0.85
+          }
+        ]
+      },
+      {
+        "left": "Logs must be retained for 90 days.",
+        "right": "Logs must be retained for 30 days.",
+        "expected_conflict": true,
+        "detected": true,
+        "conflicts": [
+          {
+            "type": "DIRECT_NEGATION",
+            "f1_id": "a",
+            "f2_id": "b",
+            "severity": 1.0,
+            "description": "The findings disagree on an explicit obligation, state or retention duration."
+          }
+        ],
+        "dependencies_consumed": [
+          "KA-026"
+        ],
+        "paths": [
+          {
+            "conflict_id": "a",
+            "target_node": "release",
+            "path": [
+              "a",
+              "release"
+            ],
+            "depth": 1,
+            "impact": 0.85
+          }
+        ]
+      },
+      {
+        "left": "Backups run daily.",
+        "right": "Backups run daily.",
+        "expected_conflict": false,
+        "detected": false,
+        "conflicts": [],
+        "dependencies_consumed": [
+          "KA-026"
+        ],
+        "paths": []
+      },
+      {
+        "left": "Access is enabled.",
+        "right": "Access is enabled. No delay is expected.",
+        "expected_conflict": false,
+        "detected": false,
+        "conflicts": [],
+        "dependencies_consumed": [
+          "KA-026"
+        ],
+        "paths": []
+      },
+      {
+        "left": "Access is enabled. No delay is expected.",
+        "right": "Access is enabled.",
+        "expected_conflict": false,
+        "detected": false,
+        "conflicts": [],
+        "dependencies_consumed": [
+          "KA-026"
+        ],
+        "paths": []
+      }
+    ],
+    "mismatches": 0
+  }
+}

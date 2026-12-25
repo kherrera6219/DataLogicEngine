@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-USER-002 |
 | Title | Installation and lifecycle guide |
-| Document version | v1.4.3 |
+| Document version | v1.5.0 |
 | Product version | 4.5.0 |
 | Status | qualification_only |
 | Audience | Supported users, evaluators, desktop administrators, and release reviewers |
@@ -14,31 +14,30 @@
 | Approver | Kevin Herrera, Product Owner |
 | Source of authority | NSIS packaging controls, Windows runtime implementation, release trust policy, and installed qualification plan |
 | Confidentiality | Public |
-| Last reviewed | 2026-10-26 |
+| Last reviewed | 2026-12-19 |
 | Next-review trigger | Installer, signing, prerequisite, lifecycle, data-location, update, or supported-Windows change |
 | Requirements and evidence | Product requirements, release manifest, installer verification, Phase 15 evidence, and lifecycle acceptance |
 
 ## Current distribution status
 
-DataLogicEngine 4.4.6 is not approved for production or public installation.
-The current engineering installer is `DataLogicEngine Setup 4.4.6.exe`
-(350,186,546 bytes; SHA-256
-`303148bf4f559937d1a49a8cd98c353e42d36e6c2f7b96bdd13a3a5d4f9b763e`),
-built from clean source commit
-`0f0d51d1fea7aadfb1f739c98c1b1565063b880c`. It is unsigned. The
-packaged-payload check passes, but portable, installed-mode, provider-chat,
-upgrade, repair, uninstall, and retained-data acceptance have not been run
-for this exact artifact.
+DataLogicEngine 4.5.0 is not approved for production or public installation.
+The recorded engineering candidate is `DataLogicEngine Setup 4.5.0.exe`
+(369,437,123 bytes; SHA-256
+`4bc12229e20635117f87a2f8928bbdc152d62da7b1fe1a416f4a93be8a69ee6e`), built on
+2026-12-17 from source commit `91b63db70d525ba1211a52eceecabc7c4b4e273e`. It is
+unsigned. No packaged-payload, portable, installed-mode, provider-chat,
+upgrade, repair, uninstall, or retained-data acceptance is recorded for it.
 
-This artifact includes the owner-approved PR #94 dependency and chat repair.
-Local and GitHub dependency scans pass without exceptions, and the replacement
-Linux suite passes the previously failing refinement module. Build evidence is
-recorded in `docs/audits/CI_CHAT_REPAIR_2026-10-26.md`; it does not establish
-installed, live-provider, or production release acceptance.
+A later local rebuild with the same file name (369,447,123 bytes; SHA-256
+`707d68e6798e84fcbef533f3caa8f2e8a574ecda557472ac703ee5c2325419ac`, built
+2026-12-19) has no recorded source commit. It is a different artifact, and no
+result transfers between the two.
 
-The older 4.4.3 payload had a narrow Program Files loopback health/readiness
-observation. That evidence does not transfer to the 4.4.6 installer or prove
-its installation, lifecycle, provider chat, or signed release acceptance.
+The previous `DataLogicEngine Setup 4.4.6.exe` (350,186,546 bytes; SHA-256
+`303148bf4f559937d1a49a8cd98c353e42d36e6c2f7b96bdd13a3a5d4f9b763e`, clean
+source commit `0f0d51d1`) and the older 4.4.3 Program Files loopback
+observation are historical evidence for different artifacts. Their results do
+not transfer to the 4.5.0 installer.
 
 The earlier frozen candidate stopped safely at
 `at_rest_protection_not_ready`; that result remains historical negative evidence
@@ -65,7 +64,7 @@ yet ratified and must not be guessed from development machines.
 
 1. Obtain the installer only from the release location named in the approved
    release-readiness record.
-2. Confirm the filename matches the exact approved release-readiness record; the current unsigned `DataLogicEngine Setup 4.4.6.exe` is engineering-only.
+2. Confirm the filename matches the exact approved release-readiness record; the current unsigned `DataLogicEngine Setup 4.5.0.exe` is engineering-only.
 3. Confirm the published SHA-256 matches the installer.
 4. Open Windows file properties and verify a valid signature from the approved
    publisher, a trusted chain, a valid timestamp, and no revocation failure.
@@ -124,7 +123,7 @@ otherwise, restore only approved binaries/configuration, rerun readiness and
 migrations, and leave unrelated applications and ports untouched. Record the
 repair log and rerun the first-use acceptance steps.
 
-Repair behavior remains an open installed qualification gate for 4.4.6.
+Repair behavior remains an open installed qualification gate for 4.5.0.
 
 ## Upgrade
 

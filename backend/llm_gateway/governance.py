@@ -5,6 +5,7 @@ AI governance controls for the LLM gateway execution path.
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import uuid
@@ -363,7 +364,7 @@ class AIGovernanceEngine:
             return None
         try:
             pricing = json.loads(raw_pricing)
-        except Exception:
+        except (TypeError, ValueError):
             return None
         if not isinstance(pricing, dict):
             return None
@@ -373,14 +374,22 @@ class AIGovernanceEngine:
         if not isinstance(selected_rate, dict):
             return None
         try:
+            if any(isinstance(selected_rate[k], bool) for k in ("input", "output")):
+                return None
             input_rate = float(selected_rate["input"])
             output_rate = float(selected_rate["output"])
-        except (KeyError, TypeError, ValueError):
+        except (KeyError, TypeError, ValueError, OverflowError):
+            return None
+        if not all(
+            math.isfinite(rate) and rate >= 0 for rate in (input_rate, output_rate)
+        ):
             return None
 
         in_cost = (max(0, int(tokens_in)) / 1000.0) * input_rate
         out_cost = (max(0, int(tokens_out)) / 1000.0) * output_rate
-        return round(in_cost + out_cost, 8)
+        return (
+            round(in_cost + out_cost, 8) if math.isfinite(in_cost + out_cost) else None
+        )
 
     def record_audit_event(self, **payload: Any) -> None:
         if not self.db:

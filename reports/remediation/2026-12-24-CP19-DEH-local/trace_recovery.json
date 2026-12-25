@@ -1,0 +1,316 @@
+{
+  "program": "G02, G03 saved trace and G09 provider receipt checks",
+  "verdict": "Selected Windows tests only. Stage 3 entry, paid testing, merge and release remain blocked.",
+  "parent": {
+    "local": "34aafc21eccfb10f1a9f29ebdd59c389101f2fa4",
+    "github": "7d93c51d0da9c842b4c42ad445aa9b247b32d306",
+    "tree": "4ba36024273da8e629d37acce8837a4abda97df5"
+  },
+  "source_sha256_lf": {
+    "backend/tracing/api.py": "f5a9ac691a4f9d33c921c007bb8dd32b91a0790c4af2be4602a66b30763424ad",
+    "tests/governed_execution/test_saved_chat_citations.py": "cc784319f90066c0bd18728a0590cf656036990c432540bddb20f5f0fbb6c74d",
+    "tests/unit/test_trace_viewer_contract.py": "505ef63a577a961e993d994e4964e420d93aadc11f1d25c9ec834939a10febb7",
+    "backend/llm_gateway/gateway.py": "af34292a2074e1a64074e6de3bf966e22cb114b14f6caeee9c62277f0ec88c6f",
+    "tests/governed_execution/test_stage3_reconciliation.py": "31be7f9dec7f9f72b4bb8b6f0fb40713bf228a942522baedb25fba65e6b54934",
+    "frontend/components/Chat/ChatInterface.tsx": "82f02fe1036934722776096df8825d6e850c902d4d62d2ebeb74fc408f0f748f",
+    "frontend/components/Chat/ChatInterface.test.tsx": "58590ab8d2a0d5e195f624edb3ddff12ae31e695360d4300e5f1c9a695a0158c",
+    "frontend/components/Chat/ChatTracePanel.tsx": "ee6b547c1569952ac80e26dbaef2debb55c2cc130ab89b59f218e105f1c73e43",
+    "frontend/components/Chat/ChatTracePanel.test.tsx": "36ee0908f6d98a0cb38328c8f79de1a33bbe9431db87f8a0ca858185b8a300be",
+    "frontend/components/Chat/AnswerSources.tsx": "17338894b451db4be3477f2a462fd531e671be3ec89821d263a7e7188e3f56f4",
+    "frontend/components/Chat/AnswerSources.test.tsx": "f2eac73db8ef024b87388cccd2cc86a247428e9369e67bb9bbf61079ef17f4ea"
+  },
+  "platform": "Windows, Python 3.11.14, disposable SQLite and simulated providers. Test collection and the selected suite used different checkout roots.",
+  "selection": [
+    "tests/governed_execution",
+    "tests/memory",
+    "tests/integration/phase19",
+    "tests/knowledge_algorithms/test_phase19_per_ka_semantics.py",
+    "tests/knowledge_algorithms/test_phase19_cp19e_l9_l10_safety.py",
+    "tests/knowledge_algorithms/test_production_invariants.py",
+    "tests/unit/test_phase9_memory_authority.py",
+    "tests/unit/test_legacy_memory_contracts.py",
+    "tests/security/test_truth_memory_chain_verification.py",
+    "tests/unit/test_stage2_web_grounding.py",
+    "tests/unit/test_trace_export_lifecycle.py",
+    "tests/integration/test_gateway_api_coverage.py",
+    "tests/integration/test_gateway_async_runs.py",
+    "tests/parity/test_local_mode_parity.py",
+    "tests/unit/test_provider_execution_phase7.py",
+    "tests/unit/test_llm_governance_engine.py",
+    "tests/unit/test_llm_gateway_internal_units.py",
+    "tests/unit/test_gateway_failure_diagnostics.py",
+    "tests/unit/test_gateway_idempotency.py",
+    "tests/unit/test_gateway_admission_limiter.py",
+    "tests/unit/test_provider_completion_disposition.py",
+    "tests/unit/test_phase8_gateway_contract.py",
+    "tests/integration/test_gateway_openai_client_fields.py",
+    "tests/integration/test_llm_gateway_integration.py",
+    "tests/security/test_model_egress_audit_context.py",
+    "tests/security/test_configured_model_endpoint.py",
+    "tests/security/test_airgap_mode.py",
+    "tests/unit/test_trace_viewer_contract.py",
+    "tests/unit/test_trace_analytics.py",
+    "tests/integration/test_gateway_trace_access.py",
+    "tests/integration/test_gateway_chat_sessions.py",
+    "--no-cov",
+    "-q",
+    "--tb=short",
+    "-rEf",
+    "--strict-markers"
+  ],
+  "junit": {
+    "tests": 1273,
+    "errors": 0,
+    "failures": 0,
+    "skipped": 1,
+    "passed": 1272,
+    "sha256": "0f3dd3b8a40635898dc6c0f0e70fc5096e8f8e9d7cb63367e31eb6b76dee5d96",
+    "skips": [
+      "test_truthcore_reads_and_writes_memory_each_layer"
+    ],
+    "failures_by_case": []
+  },
+  "prior_failures": {
+    "citation_export": {
+      "tests": 2,
+      "errors": 0,
+      "failures": 1,
+      "skipped": 0,
+      "passed": 1,
+      "sha256": "7936720f8dd22e0412e911a97427403638184437e6a05e00f41a3b6821efbef9",
+      "skips": [],
+      "failures_by_case": [
+        "test_export_download_preserves_citations_and_positions"
+      ]
+    },
+    "partial_token_counts": {
+      "tests": 12,
+      "errors": 0,
+      "failures": 10,
+      "skipped": 0,
+      "passed": 2,
+      "sha256": "d2428730633a73e13dc7b2691f3492f4c9d9deb8d4274ba38625792101c7f286",
+      "skips": [],
+      "failures_by_case": [
+        "test_partial_provider_usage_keeps_trace_readable[measured1-expected1-bundle]",
+        "test_partial_provider_usage_keeps_trace_readable[measured1-expected1-metrics]",
+        "test_partial_provider_usage_keeps_trace_readable[measured2-expected2-bundle]",
+        "test_partial_provider_usage_keeps_trace_readable[measured2-expected2-metrics]",
+        "test_partial_provider_usage_keeps_trace_readable[measured3-expected3-bundle]",
+        "test_partial_provider_usage_keeps_trace_readable[measured3-expected3-metrics]",
+        "test_partial_provider_usage_keeps_trace_readable[measured4-expected4-bundle]",
+        "test_partial_provider_usage_keeps_trace_readable[measured4-expected4-metrics]",
+        "test_partial_provider_usage_keeps_trace_readable[measured5-expected5-bundle]",
+        "test_partial_provider_usage_keeps_trace_readable[measured5-expected5-metrics]"
+      ]
+    },
+    "usage_receipts": {
+      "tests": 25,
+      "errors": 0,
+      "failures": 21,
+      "skipped": 0,
+      "passed": 4,
+      "sha256": "c7f1835ca69c453042db1ffcd637531fda0f29d510d6977bda88726e5e5e29d3",
+      "skips": [],
+      "failures_by_case": [
+        "test_inconsistent_receipt_cannot_reassign_or_release_hold[reservation_id-None]",
+        "test_inconsistent_receipt_cannot_reassign_or_release_hold[provider_id-None]",
+        "test_inconsistent_receipt_cannot_reassign_or_release_hold[provider_type-google]",
+        "test_inconsistent_receipt_cannot_reassign_or_release_hold[model-other]",
+        "test_inconsistent_receipt_cannot_reassign_or_release_hold[user_id-None]",
+        "test_inconsistent_receipt_cannot_reassign_or_release_hold[api_key_id-None]",
+        "test_inconsistent_receipt_cannot_reassign_or_release_hold[run_id-00000000-0000-0000-0000-00000000007b]",
+        "test_inconsistent_receipt_cannot_reassign_or_release_hold[session_id-other]",
+        "test_inconsistent_receipt_cannot_reassign_or_release_hold[purpose-persona]",
+        "test_inconsistent_receipt_cannot_reassign_or_release_hold[request_stage-other]",
+        "test_inconsistent_receipt_cannot_reassign_or_release_hold[attempt_number-2]",
+        "test_inconsistent_receipt_cannot_reassign_or_release_hold[retry_index-1]",
+        "test_inconsistent_receipt_cannot_reassign_or_release_hold[attempt_number-0]",
+        "test_inconsistent_receipt_cannot_reassign_or_release_hold[retry_index--1]",
+        "test_inconsistent_receipt_cannot_reassign_or_release_hold[status-reserved]",
+        "test_inconsistent_receipt_cannot_reassign_or_release_hold[status-failed]",
+        "test_inconsistent_receipt_cannot_reassign_or_release_hold[tokens_in--1]",
+        "test_inconsistent_receipt_cannot_reassign_or_release_hold[tokens_out--1]",
+        "test_inconsistent_receipt_cannot_reassign_or_release_hold[estimated_cost_usd--0.01]",
+        "test_inconsistent_receipt_cannot_reassign_or_release_hold[estimated_cost_usd-nan]",
+        "test_inconsistent_receipt_cannot_reassign_or_release_hold[estimated_cost_usd-inf]"
+      ]
+    }
+  },
+  "collection": {
+    "previous": 4494,
+    "current": 4534,
+    "additions": {
+      "tests/governed_execution/test_saved_chat_citations.py": 3,
+      "tests/governed_execution/test_stage3_reconciliation.py": 25,
+      "tests/unit/test_trace_viewer_contract.py": 12
+    },
+    "net": 40,
+    "missing": 0,
+    "normalization": "Only root directories in generated Windows IDs were normalized."
+  },
+  "precommit": {
+    "ruff": "pass",
+    "typescript": "pass",
+    "eslint": "pass",
+    "mypy": "zero errors",
+    "frontend": "existing modules"
+  },
+  "G06": {
+    "high_risk_blocks": 20,
+    "owner_decision": "Preserve 2% reduction and high-risk hold."
+  },
+  "G02_G03": {
+    "decisions": [
+      "Kevin approved the existing citation records in new JSON exports. Saved export documents remain unchanged.",
+      "Kevin approved aligning the two inconsistent trace-panel fixture IDs while preserving all existing assertions."
+    ],
+    "findings": [
+      "Four references in the saved chat and trace produced no citation links in the original export. The same URL has two quotes, one repeated occurrence and one title-only reference. All four labels and their offsets survived the corrected download.",
+      "Missing provider counts caused the trace reader to return 503 or present incomplete totals. Both endpoints now keep the other direction readable. Missing measurements remain unknown.",
+      "Chat accepted records tagged to another run. Reject mismatched provenance, stages, nested run IDs and exports, including a delayed response after navigation."
+    ],
+    "frontend": {
+      "platform": "Windows, Node 24.14.0, Vitest 4.1.12, existing local modules, mocked API and jsdom",
+      "source_sha256_lf": {
+        "frontend/components/Chat/ChatInterface.tsx": "82f02fe1036934722776096df8825d6e850c902d4d62d2ebeb74fc408f0f748f",
+        "frontend/components/Chat/ChatInterface.test.tsx": "58590ab8d2a0d5e195f624edb3ddff12ae31e695360d4300e5f1c9a695a0158c",
+        "frontend/components/Chat/AnswerSources.tsx": "17338894b451db4be3477f2a462fd531e671be3ec89821d263a7e7188e3f56f4",
+        "frontend/components/Chat/AnswerSources.test.tsx": "f2eac73db8ef024b87388cccd2cc86a247428e9369e67bb9bbf61079ef17f4ea",
+        "frontend/components/Chat/ChatTracePanel.tsx": "ee6b547c1569952ac80e26dbaef2debb55c2cc130ab89b59f218e105f1c73e43",
+        "frontend/components/Chat/ChatTracePanel.test.tsx": "36ee0908f6d98a0cb38328c8f79de1a33bbe9431db87f8a0ca858185b8a300be"
+      },
+      "runs": {
+        "ui-red": {
+          "sha256": "ecb7ecee02990cf7f0f4add298178214e5515b2e35d0c6d53a69513e2d5d9334",
+          "total": 61,
+          "passed": 58,
+          "failed": 3,
+          "skipped": 0,
+          "failed_tests": [
+            "withholds excerpts when the saved run inside the bundle contradicts the response ID",
+            "withholds mismatched provenance and warnings while keeping the saved answer readable",
+            "withholds an inconsistent group of saved trace stages instead of combining runs"
+          ]
+        },
+        "ui-green": {
+          "sha256": "0375533a2d9215148e49254d7bdd16bbcad73d20f5a2593b8b0672d2b57ab316",
+          "total": 105,
+          "passed": 105,
+          "failed": 0,
+          "skipped": 0,
+          "failed_tests": []
+        },
+        "panel-red": {
+          "sha256": "3c13241a0d5841f123ec16e8f5d4356754339971a079cec54f3a63d788eb08f4",
+          "total": 24,
+          "passed": 10,
+          "failed": 14,
+          "skipped": 0,
+          "failed_tests": [
+            "withholds a bundle with a conflicting outer run",
+            "withholds a bundle with a conflicting run metadata",
+            "withholds a bundle with a conflicting persona",
+            "withholds a bundle with a conflicting stage",
+            "withholds a bundle with a conflicting citation",
+            "does not save a trace export with different run",
+            "does not save a trace export with different run in serialized JSON",
+            "does not save a trace export with missing identity",
+            "does not save a trace export with different nested run",
+            "does not save a trace export with different evidence",
+            "does not save a trace export with invalid JSON",
+            "does not save a trace export with unavailable document",
+            "resets a previously expanded trace and cancels its pending download on navigation",
+            "opens details for the selected run even if the saved audit URL names another run"
+          ]
+        },
+        "panel-green": {
+          "sha256": "1055f28cad5a46e8a70f753a2f0a94119c6ac0f62ff8649ce706d22e713218e8",
+          "total": 121,
+          "passed": 121,
+          "failed": 0,
+          "skipped": 0,
+          "failed_tests": []
+        }
+      },
+      "ui-lint": 0,
+      "ui-types": 0,
+      "panel-lint": 0,
+      "panel-types": 0
+    },
+    "route_to_ui": {
+      "scope": "Synthetic saved assistant message in a disposable fixture, real Flask session and trace routes, HTTP responses replayed through jsdom API doubles. The rendered Sources panel showed three unverified sources and two distinct quotes. The captured browser Blob matched the complete default export with four citations including its manifest. No installed acceptance.",
+      "route": {
+        "tests": 1,
+        "errors": 0,
+        "failures": 0,
+        "skipped": 0,
+        "passed": 1,
+        "sha256": "bf02812c4f53955449936794198a324858c5776326c1de5e84f583d43a54b370",
+        "skips": [],
+        "failures_by_case": []
+      },
+      "vitest_passed": 1,
+      "vitest_sha256": "8518569bf247194b6b8a5d925eb561a94392663ea157d7e614c93680927590a3"
+    }
+  },
+  "G09": {
+    "finding": "The old receipt writer could insert unreserved usage or change reservation identity. Only a matching live reservation can settle once. Conflicting or incomplete attribution leaves the hold in place.",
+    "recovery": "A separate process committed a reservation and exited. A matching synthetic receipt was accepted once. Two competing receipts settled a single hold exactly once. No provider redispatch or automatic refund.",
+    "postgresql": {
+      "scope": "G09 Windows, offline PostgreSQL dialect compilation and synthetic transaction decisions only",
+      "postgresql_server_executed": false,
+      "cross_session_race_executed": false,
+      "disposable_server_status": "blocked",
+      "blocker": "No PostgreSQL server or initdb on PATH or discovered in DLE installed and workspace paths. Two apparent postgres.exe files are four-byte test fixtures. Local Docker image discovery was denied and Podman CLI rejected named-pipe transport.",
+      "harness_note": "The initial compiler harness blocked the Windows asyncio self-pipe. The corrected harness directly advances the synchronous receipt coroutine and keeps the no-socket hook.",
+      "toolchain": {
+        "SQLAlchemy": "2.0.50",
+        "psycopg2_binary": "2.9.12"
+      },
+      "source_sha256_lf": {
+        "backend/llm_gateway/gateway.py": "af34292a2074e1a64074e6de3bf966e22cb114b14f6caeee9c62277f0ec88c6f",
+        "backend/llm_gateway/provider_budget.py": "73bf273889d3b25b25ad3643943f6a98ab543d73a446da2bbbbf219de75becc2",
+        "models.py": "e569c6e2f2cfb20a0fb3fafa2ab3b4097e970a25d52b7397eacbe27ce686a39c"
+      },
+      "status": "passed_offline_only",
+      "prior_measurements": "synthetic",
+      "sql_sent_to_server": 0,
+      "compiled_statement_count": 12,
+      "raw_lock_compiled": false,
+      "admission_cancellation": [
+        "begin",
+        "lock",
+        "SELECT",
+        "SELECT",
+        "SELECT",
+        "SELECT",
+        "INSERT",
+        "commit",
+        "begin",
+        "UPDATE",
+        "commit"
+      ],
+      "settlement": [
+        "begin",
+        "UPDATE",
+        "UPDATE",
+        "commit"
+      ],
+      "exhausted_slot": "SESSION_CALLS_HARD_LIMIT",
+      "failed_lock": "BUDGET_LEDGER_UNAVAILABLE",
+      "probe_sha256": "c644d6d5fd99591fd3b1e53be3ed9fd3b50311dac64b844377eec68f095dd9f7",
+      "pending": [
+        "Live PostgreSQL admission, locking and rollback",
+        "Concurrent sessions and cancellation against a real server",
+        "Recovery after an interrupted worker"
+      ]
+    }
+  },
+  "open": [
+    "Published Pillow repair and full CI",
+    "Installed saved chats, visual and accessibility checks",
+    "External billing evidence and PostgreSQL behavior",
+    "Independent review, signed artifact and release gates"
+  ]
+}

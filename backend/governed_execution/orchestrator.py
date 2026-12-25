@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import inspect
+import json
 import logging
 import os
 import time
@@ -41,6 +42,8 @@ from backend.governed_execution.knowledge_lifecycle import (
     KnowledgeLifecycleCoordinator,
     KnowledgeLifecycleError,
     LifecycleTransitionPublisher,
+    _memory_release_staged,
+    _verified_memory_sources,
 )
 from backend.governed_execution.prompt import build_refinement_messages
 from backend.governed_execution.public_trace import present_stage_event
@@ -65,7 +68,7 @@ from backend.llm_gateway.completion import (
     ProviderCompletion,
 )
 from backend.llm_gateway.latency_metrics import record_ai_request
-from backend.llm_gateway.provider_budget import ProviderBudgetPolicy
+from backend.llm_gateway.provider_budget import AttemptEstimate, ProviderBudgetPolicy
 from backend.llm_gateway.web_grounding import web_search_enabled
 from backend.llm_gateway.provider_manifest import (
     provider_model_definition,
@@ -196,6 +199,8 @@ class GovernedExecutionOrchestrator:
         except asyncio.CancelledError:
             if execution_task is not None:
                 execution_task.cancel()
+                with suppress(asyncio.CancelledError):
+                    await execution_task
             return await self._failure(
                 context,
                 kind=GovernedFailureKind.CANCELLED,
@@ -551,6 +556,25 @@ class GovernedExecutionOrchestrator:
         if persona_generation["status"] in {"partial", "failed"}:
             context.warnings.append(
                 f"dynamic_persona_generation_{persona_generation['status']}"
+            )
+        if persona_generation.get("reason") == "PROVIDER_LEDGER_PERSISTENCE_FAILED":
+            code = "PROVIDER_LEDGER_PERSISTENCE_FAILED"
+            self._finish_layer(
+                context,
+                dsqp_stage,
+                "L4",
+                LayerExecution(
+                    ok=False,
+                    outputs={"dsqp": {"dynamic_generation": persona_generation}},
+                    error_code=code,
+                ),
+            )
+            return await self._failure(
+                context,
+                kind=GovernedFailureKind.INTERNAL_FAILURE,
+                code=code,
+                message="Provider usage ledger persistence failed",
+                stage=dsqp_stage.name,
             )
         if self.dsqp_factory is None:
             from backend.dsqp import DSQPAnswerGenerator, DSQPChain, DSQPOrchestrator
@@ -1059,9 +1083,7 @@ class GovernedExecutionOrchestrator:
             ),
         )
         self._index_web_sources(context, result)
-        if not await self._persist(context, result):
-            self.knowledge_lifecycle.rollback_validated_memory(context.memory_proposal)
-            self._apply_persistence_failure(context, result)
+        await self._persist_release(context, result)
         if (
             request.session_id
             and result.ok
@@ -1832,28 +1854,49 @@ class GovernedExecutionOrchestrator:
             execution.to_dict()
         )
         outputs = {
-            canonical_id: payload.get("output", {})
+            canonical_id: payload["output"]
             for canonical_id, payload in execution.results.items()
+            if payload.get("success") is True
+            and payload.get("run_id") == knowledge_id
+            and isinstance(payload.get("output"), dict)
         }
-        quarantine = any(
-            item.get("decision") == "quarantine"
-            for item in outputs.get("KA-1094", {}).get("decisions", [])
-            if isinstance(item, dict)
+        containment = outputs.get("KA-1109", {}).get("decisions")
+        quarantine_decisions = outputs.get("KA-1094", {}).get("decisions")
+        promotion_result = outputs.get("KA-1079", {})
+        promotion = promotion_result.get("decision")
+        release_staged = _memory_release_staged(outputs, knowledge_id)
+        retained = (
+            isinstance(quarantine_decisions, list)
+            and len(quarantine_decisions) == 1
+            and isinstance(quarantine_decisions[0], dict)
+            and quarantine_decisions[0].get("knowledge_id") == knowledge_id
+            and quarantine_decisions[0].get("decision") == "retain"
+            and quarantine_decisions[0].get("human_release_review_required") is False
         )
-        never_persist = any(
-            item.get("containment_class") == "never_persist"
-            for item in outputs.get("KA-1109", {}).get("decisions", [])
-            if isinstance(item, dict)
+        persistable = (
+            isinstance(containment, list)
+            and len(containment) == 1
+            and isinstance(containment[0], dict)
+            and containment[0].get("knowledge_id") == knowledge_id
+            and containment[0].get("persistence_rule") == "approved_public_store"
+            and containment[0].get("containment_class") == "public"
         )
-        promotion = outputs.get("KA-1079", {}).get("decision")
-        release_staged = all(
-            item.get("decision") == "stage"
-            for item in outputs.get("KA-1096", {}).get("release_plans", [])
-            if isinstance(item, dict)
+        approved = (
+            execution.ok
+            and promotion == "approve"
+            and promotion_result.get("knowledge_id") == knowledge_id
+            and promotion_result.get("failed_criteria") == []
         )
-        if quarantine or never_persist or promotion != "approve" or not release_staged:
+        verified_sources = _verified_memory_sources(context, proposal)
+        if not (
+            retained
+            and persistable
+            and approved
+            and release_staged
+            and verified_sources
+        ):
             proposal.state = (
-                "quarantined" if quarantine or never_persist else "not_promoted"
+                "quarantined" if not retained or not persistable else "not_promoted"
             )
             proposal.receipt = {
                 "service": "KnowledgeLifecycleCoordinator",
@@ -1861,8 +1904,11 @@ class GovernedExecutionOrchestrator:
                 "promotion_decision": promotion,
                 "release_staged": release_staged,
             }
+            if not verified_sources:
+                context.warnings.append("validated_memory_proof_incomplete")
             return
-        self.knowledge_lifecycle.commit_validated_memory(proposal)
+        proposal.source_ids = verified_sources
+        self.knowledge_lifecycle.commit_validated_memory(proposal, awaiting_trace=True)
 
     @staticmethod
     def _remaining_deadline_ms(context: GovernedContext) -> int:
@@ -1877,7 +1923,12 @@ class GovernedExecutionOrchestrator:
         )
 
     def _price_provider_usage(
-        self, provider_output: dict[str, Any], model: str, started: datetime
+        self,
+        provider_output: dict[str, Any],
+        model: str,
+        started: datetime,
+        *,
+        web_search: bool,
     ) -> tuple[dict[str, Any], int | None, int | None, float | None]:
         """Annotate the provider's usage with price availability and elapsed time."""
         usage = (
@@ -1888,7 +1939,7 @@ class GovernedExecutionOrchestrator:
         tokens_in, tokens_out = measured_tokens(usage)
         cost = (
             None
-            if tokens_in is None or tokens_out is None
+            if web_search or tokens_in is None or tokens_out is None
             else self.gateway._governance.estimate_cost_usd(
                 model, tokens_in, tokens_out
             )
@@ -1915,7 +1966,8 @@ class GovernedExecutionOrchestrator:
             request.metadata.get("allowed_models")
         )
 
-        store_history = True
+        # A request can narrow storage. It cannot override an account opt-out.
+        store_history = request.metadata.get("_store_chat_history", True) is True
         if request.user_id:
             try:
                 from models import UserAIPreferences
@@ -1933,7 +1985,9 @@ class GovernedExecutionOrchestrator:
                         request.provider or preferences.preferred_provider
                     )
                     request.model = request.model or preferences.preferred_model
-                    store_history = bool(preferences.store_chat_history)
+                    store_history = store_history and bool(
+                        preferences.store_chat_history
+                    )
             except Exception:
                 logger.debug(
                     "User AI preferences could not be loaded",
@@ -2074,7 +2128,7 @@ class GovernedExecutionOrchestrator:
             if getattr(persistence_result, "rag_status", None) == "failed":
                 context.warnings.append("user_chat_index_unavailable")
 
-        budget_policy = ProviderBudgetPolicy(getattr(self.gateway, "db", None))
+        budget_policy = ProviderBudgetPolicy.for_gateway(self.gateway)
         max_calls = budget_policy.request_call_limit(
             request.mode, request.constraints, desktop_fallback=desktop_fallback
         )
@@ -2183,23 +2237,37 @@ class GovernedExecutionOrchestrator:
                         "attempts": attempts,
                         "failure": {"class": ProviderFailureClass.TIMEOUT.value},
                     }
-                estimated_input_tokens = max(
-                    1,
-                    sum(
-                        len(str(message.get("content") or ""))
-                        for message in context.provider_messages
+                # Reserve a conservative input projection including prompt framing.
+                # Hosted search has no tool price in the installed token price table.
+                estimated_input_tokens = len(
+                    json.dumps(context.provider_messages, ensure_ascii=False).encode(
+                        "utf-8"
                     )
-                    // 4,
                 )
-                budget = budget_policy.evaluate(
-                    context=context,
-                    projected_input_tokens=estimated_input_tokens,
-                    projected_output_tokens=request.max_tokens,
-                    projected_cost_usd=self.gateway._governance.estimate_cost_usd(
+                attempt = AttemptEstimate(
+                    provider_id=provider_record.id,
+                    provider_type=provider_type,
+                    model=model,
+                    purpose=purpose,
+                    request_stage="refinement_1"
+                    if purpose == "refinement"
+                    else "provider_execution",
+                    attempt_number=context.provider_call_count + 1,
+                    retry_index=retry_index,
+                    idempotency_key=f"{request.request_id}:{purpose}:{context.provider_call_count + 1}",
+                    tokens_in=estimated_input_tokens,
+                    tokens_out=request.max_tokens,
+                    cost_usd=None
+                    if web_search
+                    else self.gateway._governance.estimate_cost_usd(
                         model,
                         estimated_input_tokens,
                         request.max_tokens,
                     ),
+                )
+                budget, reservations = budget_policy.reserve(
+                    context=context,
+                    attempts=[attempt],
                     desktop_fallback=desktop_fallback,
                 )
                 request.metadata["provider_budget"] = {
@@ -2223,40 +2291,51 @@ class GovernedExecutionOrchestrator:
 
                 context.provider_call_count += 1
                 attempt_started = datetime.now(UTC)
-                provider = None
+                reservation_id = reservations[0]
                 try:
-                    provider = self.gateway._create_sdk_provider(provider_record)
-                    remaining = self._remaining_seconds(context)
-                    if remaining <= 0:
-                        raise TimeoutError(
-                            "Request deadline exceeded before provider call"
+                    provider = None
+                    try:
+                        provider = self.gateway._create_sdk_provider(provider_record)
+                        remaining = self._remaining_seconds(context)
+                        if remaining <= 0:
+                            raise TimeoutError(
+                                "Request deadline exceeded before provider call"
+                            )
+                        provider_output = await asyncio.wait_for(
+                            self.gateway._direct_llm_call(
+                                provider,
+                                model,
+                                context.provider_messages,
+                                request.temperature,
+                                request.max_tokens,
+                                web_search=web_search,
+                            ),
+                            timeout=min(float(timeout_seconds), remaining),
                         )
-                    provider_output = await asyncio.wait_for(
-                        self.gateway._direct_llm_call(
-                            provider,
-                            model,
-                            context.provider_messages,
-                            request.temperature,
-                            request.max_tokens,
-                            web_search=web_search,
-                        ),
-                        timeout=min(float(timeout_seconds), remaining),
-                    )
-                except TimeoutError as exc:
-                    provider_output = {
-                        "ok": False,
-                        "error": f"Provider request timed out after {timeout_seconds}s",
-                        "exception": exc,
-                    }
-                except Exception as exc:  # noqa: BLE001 - provider boundary
-                    provider_output = {"ok": False, "error": str(exc), "exception": exc}
-                finally:
-                    close_provider = getattr(provider, "close", None)
-                    if callable(close_provider):
-                        try:
-                            await close_provider()
-                        except Exception:
-                            logger.debug("Provider client close failed", exc_info=True)
+                    except TimeoutError as exc:
+                        provider_output = {
+                            "ok": False,
+                            "error": f"Provider request timed out after {timeout_seconds}s",
+                            "exception": exc,
+                        }
+                    except Exception as exc:  # provider boundary
+                        provider_output = {
+                            "ok": False,
+                            "error": str(exc),
+                            "exception": exc,
+                        }
+                    finally:
+                        close_provider = getattr(provider, "close", None)
+                        if callable(close_provider):
+                            try:
+                                await close_provider()
+                            except Exception:
+                                logger.debug(
+                                    "Provider client close failed", exc_info=True
+                                )
+                except asyncio.CancelledError:
+                    budget_policy.cancel(reservation_id)
+                    raise
 
                 duration_ms = max(
                     0, int((datetime.now(UTC) - attempt_started).total_seconds() * 1000)
@@ -2265,7 +2344,7 @@ class GovernedExecutionOrchestrator:
                 if provider_output.get("ok"):
                     circuit.record_success()
                     usage, tokens_in, tokens_out, cost = self._price_provider_usage(
-                        provider_output, model, started
+                        provider_output, model, started, web_search=web_search
                     )
                     attempts.append(
                         {
@@ -2296,19 +2375,20 @@ class GovernedExecutionOrchestrator:
                         duration_ms,
                         True,
                         estimated_cost_usd=cost,
-                        purpose=purpose,
-                        request_stage="refinement_1"
-                        if purpose == "refinement"
-                        else "provider_execution",
-                        attempt_number=context.provider_call_count,
-                        retry_index=retry_index,
+                        purpose=attempt.purpose,
+                        request_stage=attempt.request_stage,
+                        attempt_number=attempt.attempt_number,
+                        retry_index=attempt.retry_index,
+                        reservation_id=reservation_id,
                         status="completed",
                         disclosed_categories=disclosed_categories,
-                        idempotency_key=f"{request.request_id}:{purpose}:{context.provider_call_count}",
+                        idempotency_key=attempt.idempotency_key,
                         started_at=attempt_started,
                         ended_at=datetime.now(UTC),
                     )
-                    if persisted is False:
+                    if persisted is False or (
+                        reservation_id is not None and not persisted
+                    ):
                         return {
                             "ok": False,
                             "error": "Provider usage ledger persistence failed",
@@ -2464,6 +2544,9 @@ class GovernedExecutionOrchestrator:
                     duration_ms=duration_ms,
                     success=False,
                 )
+                _, failed_in, failed_out, failed_cost = self._price_provider_usage(
+                    provider_output, model, started, web_search=web_search
+                )
                 persisted = await self.gateway._record_usage(
                     provider_record.id,
                     provider_type,
@@ -2472,26 +2555,26 @@ class GovernedExecutionOrchestrator:
                     context.trace_id,
                     request.session_id,
                     model,
-                    0,
-                    0,
+                    failed_in,
+                    failed_out,
                     duration_ms,
                     False,
-                    purpose=purpose,
-                    request_stage="refinement_1"
-                    if purpose == "refinement"
-                    else "provider_execution",
-                    attempt_number=context.provider_call_count,
-                    retry_index=retry_index,
+                    estimated_cost_usd=failed_cost,
+                    purpose=attempt.purpose,
+                    request_stage=attempt.request_stage,
+                    attempt_number=attempt.attempt_number,
+                    retry_index=attempt.retry_index,
+                    reservation_id=reservation_id,
                     status="failed",
                     error_class=last_failure.failure_class.value,
                     error_code="PROVIDER_FAILURE",
                     error_message=last_error,
                     disclosed_categories=disclosed_categories,
-                    idempotency_key=f"{request.request_id}:{purpose}:{context.provider_call_count}",
+                    idempotency_key=attempt.idempotency_key,
                     started_at=attempt_started,
                     ended_at=datetime.now(UTC),
                 )
-                if persisted is False:
+                if persisted is False or (reservation_id is not None and not persisted):
                     return {
                         "ok": False,
                         "error": "Provider usage ledger persistence failed",
@@ -2638,9 +2721,7 @@ class GovernedExecutionOrchestrator:
             warnings=context.warnings,
             metadata=self._metadata(context),
         )
-        if not await self._persist(context, result):
-            self.knowledge_lifecycle.rollback_validated_memory(context.memory_proposal)
-            self._apply_persistence_failure(context, result)
+        await self._persist_release(context, result)
         return result
 
     async def _cancel(self, context: GovernedContext, stage: str) -> GovernedResult:
@@ -2663,6 +2744,13 @@ class GovernedExecutionOrchestrator:
         retryable: bool = False,
         details: dict[str, Any] | None = None,
     ) -> GovernedResult:
+        # A logged failure is not the successful release receipt. Withdraw
+        # any pending write before constructing the failure's audit payload.
+        if (
+            context.memory_proposal is not None
+            and context.memory_proposal.awaiting_trace
+        ):
+            self._withdraw_memory(context)
         if context.stages and context.stages[-1].status is GovernedStageStatus.RUNNING:
             terminal_status = (
                 GovernedStageStatus.CANCELLED
@@ -2750,6 +2838,14 @@ class GovernedExecutionOrchestrator:
             self._emit(context, persistence)
             if context.lifecycle_failures:
                 raise RuntimeError("lifecycle transition publication did not commit")
+            if (
+                result.ok
+                and context.memory_proposal is not None
+                and context.memory_proposal.awaiting_trace
+            ):
+                self.knowledge_lifecycle.confirm_validated_memory(
+                    context.memory_proposal
+                )
             result.stages = context.stages
             return True
         except Exception as exc:  # noqa: BLE001 - persistence boundary
@@ -2763,6 +2859,44 @@ class GovernedExecutionOrchestrator:
             context.warnings.append("trace_persistence_failed")
             result.stages = context.stages
             return False
+
+    def _withdraw_memory(self, context: GovernedContext) -> None:
+        proposal = context.memory_proposal
+        if proposal is None:
+            return
+        proposal.content = ""
+        if not proposal.applied:
+            return
+        try:
+            restored = self.knowledge_lifecycle.rollback_validated_memory(proposal)
+        except (OSError, ValueError, KnowledgeLifecycleError) as exc:
+            logger.error(
+                "Memory rollback failed for %s (%s)",
+                context.trace_id,
+                type(exc).__name__,
+            )
+            restored = False
+        if not restored:
+            proposal.state = "rollback_failed"
+            proposal.receipt = {
+                "service": "UnifiedMemoryService",
+                "status": proposal.state,
+            }
+            context.warnings.append("validated_memory_rollback_failed")
+
+    async def _persist_release(
+        self, context: GovernedContext, result: GovernedResult
+    ) -> None:
+        try:
+            if await self._persist(context, result):
+                return
+        except asyncio.CancelledError:
+            self._withdraw_memory(context)
+            raise
+        self._withdraw_memory(context)
+        if context.memory_proposal is not None:
+            result.metadata["memory_lifecycle"] = context.memory_proposal.to_dict()
+        self._apply_persistence_failure(context, result)
 
     @staticmethod
     def _apply_persistence_failure(

@@ -75,8 +75,8 @@ vi.mock('./DetailedResponseView', () => ({
   DetailedResponseView: ({ message }: { message: { id: string } }) => <div data-testid="detailed-view">{message.id}</div>
 }));
 vi.mock('./TraceVisualizer', () => ({
-  TraceVisualizer: ({ trace }: { trace?: { steps: Array<{ name: string }> } | null }) =>
-    <div data-testid="trace-visualizer">Visualizer{trace?.steps.map((step) => <span key={step.name}>{step.name}</span>)}</div>
+  TraceVisualizer: ({ trace, loadState }: { trace?: { steps: Array<{ name: string }> } | null; loadState?: string }) =>
+    <div data-testid="trace-visualizer" data-load-state={loadState}>Visualizer{trace?.steps.map((step) => <span key={step.name}>{step.name}</span>)}</div>
 }));
 
 describe('ChatInterface', () => {
@@ -804,5 +804,89 @@ describe('ChatInterface', () => {
     expect(screen.queryByTestId('trace-panel')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Show trace explorer' }));
     expect(screen.getByTestId('trace-panel')).toBeInTheDocument();
+  });
+
+  it('shows the same distinct unverified passages after reopening an answer without sending it again', async () => {
+    const runId = 'answer-run';
+    const response = 'Recorded answer [S1] [S2]';
+    const title = 'Transit policy';
+    const url = 'https://example.test/transit';
+    const passages = ['Northbound buses run at noon.', 'Southbound buses run at five.'];
+    const citations = passages.map((_, index) => ({
+      run_id: runId, label: `S${index + 1}`, citation_id: `c${index}`,
+      evidence_id: `e${index}`, source_id: `web_${index}`,
+    }));
+    const evidence = citations.map(({ evidence_id, source_id }, index) => ({
+      run_id: runId, evidence_id, source_id, source_type: 'web_search', title,
+      locator: { url }, source: { origin: url }, snippet: `${title}\n${url}\n${passages[index]}`,
+    }));
+    (api.chat.getSessionMessages as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ messages: [] });
+    (api.chat.sendMessage as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ response, run_id: runId });
+    (api.trace.getBundle as ReturnType<typeof vi.fn>).mockResolvedValue({
+      run_id: runId, run: { run_id: runId }, citations, evidence_sources: [...evidence].reverse(),
+    });
+    const inspectSources = async () => {
+      const sources = await screen.findByRole('button', { name: 'Sources' });
+      expect(sources).toHaveAttribute('aria-expanded', 'false');
+      fireEvent.click(sources);
+      const panel = within(screen.getByRole('region', { name: 'Answer sources' }));
+      await panel.findByText(passages[0]);
+      expect(sources).toHaveAttribute('aria-expanded', 'true');
+      expect(panel.getAllByText(/not independently verified/i)).toHaveLength(2);
+      const links = panel.getAllByRole('link', { name: title });
+      expect(links).toHaveLength(2);
+      for (const [i, link] of links.entries()) {
+        expect(link).toHaveAttribute('href', url);
+        expect(link.parentElement).toHaveTextContent(`[S${i + 1}]`);
+        expect(link.closest('div')).toHaveTextContent(passages[i]);
+      }
+    };
+    const firstView = renderChatInterface();
+    await waitFor(() => expect(api.chat.getSessionMessages).toHaveBeenCalledWith('session-1'));
+    fireEvent.change(screen.getByRole('textbox', { name: /message composer/i }), { target: { value: 'When are the buses?' } });
+    fireEvent.click(screen.getByRole('button', { name: /send message/i }));
+    await inspectSources();
+    firstView.unmount();
+
+    (api.chat.getSessionMessages as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      messages: [{ id: 'saved-answer', role: 'assistant', content: response, run_id: runId }],
+    });
+    renderChatInterface();
+    await inspectSources();
+    expect(api.trace.getBundle).toHaveBeenCalledTimes(2);
+    expect(api.trace.getBundle).toHaveBeenNthCalledWith(1, runId);
+    expect(api.trace.getBundle).toHaveBeenNthCalledWith(2, runId);
+    expect(api.chat.sendMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it('withholds mismatched provenance and warnings while keeping the saved answer readable', async () => {
+    (api.chat.getSessionMessages as ReturnType<typeof vi.fn>).mockResolvedValue({
+      messages: [{ id: 'answer', role: 'assistant', content: 'A saved response', run_id: 'recorded' }],
+    });
+    (api.trace.get as ReturnType<typeof vi.fn>).mockResolvedValue({
+      run_id: 'unrelated', model_name: 'wrong-model', provider_used: 'other-provider',
+      data_snapshot: { convergence: { unsupported_claim_ids: ['claim'] }, warnings: ['provider_fallback_used'] },
+    });
+    renderChatInterface();
+    await screen.findByText('A saved response');
+    expect(await screen.findByText('Model unavailable for this answer.')).toBeInTheDocument();
+    expect(screen.queryByText(/wrong-model|Evidence support was not established|fallback provider shown above/)).not.toBeInTheDocument();
+  });
+
+  it('withholds an inconsistent group of saved trace stages instead of combining runs', async () => {
+    (api.chat.getSessionMessages as ReturnType<typeof vi.fn>).mockResolvedValue({
+      messages: [{ id: 'answer', role: 'assistant', content: 'A saved response', run_id: 'recorded' }],
+    });
+    (api.trace.getStages as ReturnType<typeof vi.fn>).mockResolvedValue({
+      stages: [
+        { stage_id: 's1', run_id: 'recorded', name: 'Partial trace', status: 'completed' },
+        { stage_id: 's2', run_id: 'unrelated', name: 'Wrong stage', status: 'completed' },
+      ],
+    });
+    renderChatInterface();
+    await waitFor(() => expect(api.trace.getStages).toHaveBeenCalledWith('recorded'));
+    await waitFor(() => expect(screen.getByTestId('trace-visualizer')).toHaveAttribute('data-load-state', 'unavailable'));
+    expect(screen.getByTestId('trace-visualizer')).not.toHaveTextContent(/Partial trace|Wrong stage/);
+    expect(screen.getByText('A saved response')).toBeInTheDocument();
   });
 });

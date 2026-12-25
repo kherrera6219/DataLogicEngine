@@ -16,9 +16,9 @@ model providers, and policies.**
 [![Last commit](https://img.shields.io/github/last-commit/kherrera6219/DataLogicEngine)](https://github.com/kherrera6219/DataLogicEngine/commits/main)
 
 [Evaluate](#evaluate-an-answer) · [Architecture](#how-it-works) ·
-[Data handling](#data-handling) · [Quickstart](#quickstart) ·
+[Data handling](#data-handling) · [Quickstart](#quickstart) · [Configuration](#configuration) ·
 [API](#client-integration) · [Operations](#operations) ·
-[Release gates](#project-status) · [Guides](#documentation)
+[Release gates](#project-status) · [Guides](#documentation) · [Support](#support)
 
 ![DataLogicEngine governed chat with its trace panel](frontend/public/screenshots/chat-1440x900.png)
 
@@ -50,7 +50,7 @@ a disputed answer.
 |---|---|
 | Document ID | DLE-ROOT-001 |
 | Title | Product entry point |
-| Document version | v2.1.0 |
+| Document version | v2.2.0 |
 | Product version | 4.5.0 |
 | Status | release_blocked |
 | Audience | Users, evaluators, integrators, and professional reviewers |
@@ -58,7 +58,7 @@ a disputed answer.
 | Approver | Kevin Herrera, Product Owner |
 | Source of authority | `PRODUCTION_COMPLETION_PLAN_2026.md`, `config/product-versions.json`, and release evidence |
 | Confidentiality | Public |
-| Last reviewed | 2026-12-21 |
+| Last reviewed | 2026-12-25 |
 | Next-review trigger | Product scope, supported workflow, packaging, or release-status change |
 | Requirements and evidence | Root plan, `TODO.md`, and `reports/production-readiness/2026/` |
 
@@ -169,6 +169,13 @@ boundary. Whole-product enforcement evidence remains open. **Air-gapped
 operation is unverified.** See [Security architecture](docs/SECURITY_ARCHITECTURE.md)
 and the [remediation plan](docs/compliance/REMEDIATION_PLAN.md).
 
+## Security and compliance
+
+Before using sensitive data, review the [Privacy Impact Assessment](docs/PRIVACY_IMPACT_ASSESSMENT.md)
+and [AI System Card](docs/evaluation/AI_SYSTEM_CARD.md). The
+[compliance program](docs/compliance/README.md) tracks outstanding controls
+and evidence. Standards mappings do not certify an installation.
+
 ## Quickstart
 
 For an existing Windows installation, start with the [User Guide](docs/USER_GUIDE.md)
@@ -178,7 +185,7 @@ point development migrations at an installed system.
 
 ### Prepare a Windows development environment
 
-Use Windows 11 x64, Git, Python 3.11, Node.js 24 with npm, and Docker Desktop
+Use Windows 11 x64, Git, Python 3.11, Node.js 24 with npm 11 or later, and Docker Desktop
 with Compose v2 for the full development stack. Start Docker Desktop first.
 Run these commands in PowerShell from a directory where you can create a
 fresh checkout.
@@ -223,13 +230,46 @@ When finished, run `.\scripts\windows\stop_local_stack.ps1 -WithDataServices`
 from the checkout. See the [Developer Guide](docs/DEVELOPER_GUIDE.md#local-run-modes)
 for other modes and [packaging instructions](docs/DEVELOPER_GUIDE.md#build-and-packaging).
 
+For an engineering build, follow those packaging prerequisites before running
+`npm --prefix frontend run electron:dist`. A local build does not clear the
+[release gates](#project-status).
+
+## Configuration
+
+These settings describe the current checkout. Check the installed build before
+assuming it includes the same controls. Use the backend environment for source
+runs and keep real credentials out of [`.env.template`](.env.template).
+
+| Provider | Backend key | Default model in the [provider manifest](config/provider_manifest.v1.json) |
+|---|---|---|
+| Google Gemini | `GOOGLE_API_KEY` or `GEMINI_API_KEY` | `gemini-4-carbon` |
+| OpenAI | `OPENAI_API_KEY` | `gpt-6.3-astra` |
+| Anthropic Claude | `ANTHROPIC_API_KEY` | `claude-opus-5-5` |
+
+When several keys are configured, set `LLM_DEFAULT_PROVIDER` to `google`,
+`openai`, or `anthropic`. Confirm model access with the provider.
+Governed requests default to a 240-second deadline
+(`GOVERNED_REQUEST_DEADLINE_SECONDS`, maximum 300). Model-assisted personas
+can add four provider calls. Set `DSQP_DYNAMIC_PERSONAS=false` to disable them.
+
+**Monthly dollar caps.** When `AI_PROVIDER_SPEND_USD_PER_MONTH` is set, the
+gateway blocks calls if it cannot price the request or account for earlier
+usage that month. The model rates in `AI_MODEL_PRICING_USD_PER_1K` cover
+tokens only. Provider-hosted search is enabled by default and has no tool
+price in this checkout, so search-enabled cloud answers are blocked under
+a dollar cap. For a capped evaluation, set `PROVIDER_WEB_SEARCH_ENABLED=false`,
+configure model rates and restart the backend. Cloud inference can still
+send selected context to the provider. Compare estimated costs with the
+provider's billing records.
+
 ## Client integration
 
 The [version manifest](config/product-versions.json) identifies the product,
 gateway, governed execution, and SDK versions separately. Use the
 [OpenAPI definition](docs/openapi.yaml) for request schemas and the
 [integration guide](docs/INTERFACE_INTEGRATION.md) for authorization and
-compatibility limits. Python and TypeScript clients live in [sdk/](sdk/).
+compatibility limits. The [SDKs](sdk/) are versioned separately at
+Python 0.9.0 and TypeScript 0.3.0.
 
 ### Check access without submitting a prompt
 
@@ -321,6 +361,12 @@ SaaS, Kubernetes, mobile, and macOS/Linux packaging are outside this scope.
 | Usability | Accessibility checks on the packaged application |
 | Operational readiness | Independent professional review, pilot operation, and 24/72-hour soak tests |
 
+### Versioning and releases
+
+The [version manifest](config/product-versions.json) records the product,
+API, gateway, data schema, and SDK versions. The [security policy](SECURITY.md)
+lists the 4.5.x line for source maintenance.
+
 Use the [release readiness record](docs/RELEASE_READINESS_RECORD.md) for the
 decision and the [production completion plan](PRODUCTION_COMPLETION_PLAN_2026.md)
 for acceptance criteria. Compare the [change log](CHANGELOG.md) with the
@@ -339,6 +385,10 @@ See [Product Requirements](docs/PRODUCT_REQUIREMENTS.md).
 | [Developer Guide](docs/DEVELOPER_GUIDE.md) | Setup, testing, packaging, and repository layout |
 | [Architecture](docs/ARCHITECTURE.md) | System design and runtime boundaries |
 | [Interface Integration](docs/INTERFACE_INTEGRATION.md) | Building an app or agent on the API |
+| [User Guide](docs/USER_GUIDE.md) | Working with the installed application |
+| [Security Architecture](docs/SECURITY_ARCHITECTURE.md) | Reviewing trust boundaries |
+| [Privacy and AI Notice](docs/PRIVACY_AI_NOTICE.md) | Understanding data use |
+| [Maintenance and Disaster Recovery](docs/MAINTENANCE_DISASTER_RECOVERY.md) | Preparing and testing recovery |
 | [Troubleshooting and Support](docs/TROUBLESHOOTING_SUPPORT_GUIDE.md) | Diagnosing problems |
 | [Verification and Validation Report](docs/VERIFICATION_VALIDATION_REPORT.md) | Test and evidence summary |
 
@@ -362,15 +412,18 @@ before connecting a provider or importing sensitive information.
 **Is it certified for compliance (NIST, HIPAA, and so on)?**
 No. Standards mappings document design goals. They do not certify a deployment.
 
+## Support
+
+- Submit bugs and feature requests through [GitHub issues](https://github.com/kherrera6219/DataLogicEngine/issues)
+- [Report a vulnerability privately](https://github.com/kherrera6219/DataLogicEngine/security/advisories/new)
+  following [SECURITY.md](SECURITY.md).
+  Never post credentials, private prompts, or unredacted logs in a public issue.
+
 ## Contributing
 
 Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) and the
 [Code of Conduct](CODE_OF_CONDUCT.md), run the checks above, and open a focused
 pull request using the [template](.github/pull_request_template.md).
-
-- Submit bugs and feature requests through [GitHub issues](https://github.com/kherrera6219/DataLogicEngine/issues)
-- Report security vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
-  Never post credentials, private prompts, or unredacted logs in a public issue.
 
 ## License
 

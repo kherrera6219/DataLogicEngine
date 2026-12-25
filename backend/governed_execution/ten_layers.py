@@ -7,6 +7,7 @@ result, or create a second public request lifecycle.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -14,6 +15,7 @@ from backend.llm_gateway.web_grounding import web_search_enabled
 from backend.governed_execution.contracts import (
     ConvergenceDecision,
     GovernedContext,
+    GovernedMode,
     GovernedPolicyDecision,
 )
 from backend.governed_execution.l8_security_controls import (
@@ -98,15 +100,12 @@ class GovernedTenLayerStages:
         tier: str,
         axis17_context: dict[str, Any],
     ) -> LayerExecution:
-        coordinate_axes = (
-            context.routing.get("axis_vector", {}).get("axes", {})
-            if isinstance(context.routing.get("axis_vector"), dict)
-            else {}
-        )
-        axis15 = coordinate_axes.get("15") if isinstance(coordinate_axes, dict) else {}
-        risk_domain = (
-            axis15.get("value") if isinstance(axis15, dict) else axis15
-        ) or "standard"
+        axis15 = self._axis15(context.routing.get("axis_vector") or {})
+        risk_domain = axis15 or "standard"
+        if self._effective_risk(tier, axis15) == "high_risk" and risk_domain_threshold(
+            str(risk_domain)
+        ) == risk_domain_threshold("standard"):
+            risk_domain = "high_risk"
         truthcore = await self.truthcore.execute(
             context.query,
             tier=tier,
@@ -672,6 +671,54 @@ class GovernedTenLayerStages:
             error_code="L5_CANDIDATE_PLAN_FAILURE" if not ok else None,
         )
 
+    @staticmethod
+    def _applied_review_labels(context: GovernedContext) -> frozenset[str]:
+        """Bind a one-token review label to the applied local persona and sources."""
+        receipt = context.dsqp.get("persona_context_receipt") or {}
+        if (
+            receipt.get("service") != "PersonaContextService"
+            or receipt.get("status") != "applied"
+            or receipt.get("context_target") != "provider_system_message"
+            or not context.provider_messages
+            or context.provider_messages[0].get("role") != "system"
+        ):
+            return frozenset()
+
+        system = str(context.provider_messages[0].get("content") or "")
+        ids = {item.evidence_id for item in context.evidence if item.evidence_id}
+        profiles = context.dsqp.get("profiles") or {}
+        labels: set[str] = set()
+        for item in context.dsqp.get("persona_contributions") or []:
+            focus = str(item.get("focus") or "")
+            role = item.get("persona_type")
+            match = re.fullmatch(
+                r"[a-z]{2,32}-(knowledge|sector|regulatory|compliance)", focus
+            )
+            if (
+                not match
+                or role != match[1]
+                or item.get("provider_generated") is not False
+                or not ids
+                or set(item.get("evidence_ids") or []) != ids
+                or not re.search(
+                    r"(?<![\w-])" + re.escape(focus) + r"(?![\w-])", system
+                )
+            ):
+                continue
+            for profile in profiles.values():
+                if (
+                    profile.get("persona_type") == role
+                    and (profile.get("metadata") or {}).get("construction_mode")
+                    == "deterministic"
+                    and (profile.get("validation") or {}).get("valid") is True
+                    and ((profile.get("components") or {}).get("job_role") or {}).get(
+                        "focus_area"
+                    )
+                    == focus
+                ):
+                    labels.add(focus)
+        return frozenset(labels)
+
     def l6(
         self,
         context: GovernedContext,
@@ -684,6 +731,7 @@ class GovernedTenLayerStages:
             context.evidence,
             mode=context.request.mode,
             governance_engine=governance_engine,
+            review_labels=self._applied_review_labels(context),
         )
         context.claims = validation.pop("claims")
         context.citations = validation.pop("citations")
@@ -758,11 +806,69 @@ class GovernedTenLayerStages:
             ),
         )
 
+    @staticmethod
+    def _abstention_text(context: GovernedContext) -> str:
+        if any(claim.status == "contradicted" for claim in context.claims):
+            return (
+                "The available evidence conflicts with the proposed answer. "
+                "Review the source passages before relying on this claim."
+            )
+        return (
+            "DataLogicEngine could not produce an evidence-supported answer from the "
+            "available sources. Review the cited evidence or provide additional sources."
+        )
+
+    @staticmethod
+    def _requires_abstention(context: GovernedContext) -> bool:
+        """Conflicts and invalid secondary links are terminal, not a vote."""
+        local_ids = {
+            item.evidence_id
+            for item in context.evidence
+            if not item.metadata.get("provider_reported")
+        }
+        cites_local = any(
+            citation.evidence_id in local_ids for citation in context.citations
+        )
+        for index, claim in enumerate(context.claims, 1):
+            if claim.status == "contradicted":
+                return True
+            if claim.status != "insufficient":
+                continue
+            # Explicitly withhold incomplete answers beyond the original
+            # 50-statement window, including any unsupported trailing clause.
+            if index > 50 or len(claim.citation_ids) > 1:
+                return True
+            if context.request.mode is GovernedMode.STANDARD and (
+                any(link.evidence_id in local_ids for link in claim.evidence_links)
+                or (
+                    cites_local
+                    and not claim.citation_ids
+                    and claim.claim_type == "factual"
+                )
+            ):
+                return True
+        return False
+
     async def l8(self, context: GovernedContext) -> LayerExecution:
+        # A rejected provider answer is never eligible for delivery. Only a
+        # fixed local refusal can go through the standard-risk policy path.
+        # Keep the original failures and score in the L6 trace.
+        refusal_only = (
+            self._requires_abstention(context)
+            and self._risk_domain(context) == "standard"
+        )
+        original = str(context.reasoning.candidate or "")
+        if refusal_only:
+            context.reasoning.candidate = self._abstention_text(context)
         blocking = [
             validator.validator_id
             for validator in context.validators
             if validator.status in {"failed", "blocked"}
+            and not (
+                refusal_only
+                and validator.validator_type == "claim_support"
+                and validator.status == "failed"
+            )
         ]
         policy_blocks = [
             decision for decision in context.policy_decisions if decision.blocked
@@ -773,8 +879,11 @@ class GovernedTenLayerStages:
         # trigger refinement or abstention without being mislabeled as trust.
         confidence = 0.0 if blocking else 1.0
         try:
-            risk_score = float(context.request.metadata.get("risk_score", 0.0))
-        except (TypeError, ValueError):
+            raw_risk = context.request.metadata.get("risk_score", 0.0)
+            risk_score = float(raw_risk)
+            if isinstance(raw_risk, bool) or not 0 <= risk_score <= 1:
+                risk_score = 1.0
+        except (TypeError, ValueError, OverflowError):
             risk_score = 1.0
         risk_score = max(0.0, min(1.0, risk_score))
         evidence_input = [
@@ -884,7 +993,7 @@ class GovernedTenLayerStages:
 
         # More-secure path: fail-closed model screening + OPA after KA plan.
         screening = evaluate_model_screening(
-            candidate,
+            original,
             metadata={
                 "request_id": context.request.request_id,
                 "trace_id": context.trace_id,
@@ -900,7 +1009,7 @@ class GovernedTenLayerStages:
         measured_confidence, unmeasured_high_stakes = policy_gate_score(
             governance_score=(
                 context.confidence_measurement.value
-                if context.confidence_measurement is not None
+                if context.confidence_measurement is not None and not refusal_only
                 else None
             ),
             policy_signal=confidence,
@@ -938,6 +1047,7 @@ class GovernedTenLayerStages:
             flags=sorted(
                 {
                     *blocking,
+                    *(["evidence_abstention_only"] if refusal_only else []),
                     *(["prior_policy_block"] if policy_blocks else []),
                     *(["truthgate_ka_block"] if not ka_ok else []),
                     *(["model_screening_block"] if screening_block else []),
@@ -967,14 +1077,7 @@ class GovernedTenLayerStages:
             outputs={
                 "layer_id": "L8",
                 "trust_policy_decision": decision_payload,
-                "risk_class": (
-                    (
-                        (context.reasoning.coordinate_17.get("axes") or {}).get("15")
-                        or {}
-                    ).get("value")
-                    if isinstance(context.reasoning.coordinate_17, dict)
-                    else None
-                ),
+                "risk_class": self._axis15(context.reasoning.coordinate_17),
                 "privacy_security_compliance": "governance_and_output_controls_applied",
             },
             selected_ka_ids=executed_ids,
@@ -1130,6 +1233,12 @@ class GovernedTenLayerStages:
                     action="block",
                     reason="l9_trace_forgery_detected",
                 )
+            elif self._requires_abstention(context):
+                convergence = self._override_convergence(
+                    convergence,
+                    action="abstain",
+                    reason="evidence_insufficient_or_contradicted",
+                )
             elif recursion_result.get("trigger_refinement") and loop_result.get(
                 "exhausted"
             ):
@@ -1205,6 +1314,17 @@ class GovernedTenLayerStages:
         *,
         final_action: str,
     ) -> LayerExecution:
+        # Containment must inspect the refusal itself. Never re-emit the
+        # rejected candidate when convergence or drift requests abstention.
+        refusal_only = self._requires_abstention(context)
+        if refusal_only and final_action != "abstain":
+            return LayerExecution(
+                ok=False,
+                outputs={"layer_id": "L10", "decision": "halt"},
+                error_code="L10_RELEASE_BLOCK",
+            )
+        if final_action == "abstain":
+            context.reasoning.candidate = self._abstention_text(context)
         content = context.reasoning.candidate or ""
         confidence_value = (
             context.confidence_measurement.value
@@ -1296,8 +1416,11 @@ class GovernedTenLayerStages:
         released_content = (
             str(redaction.get("redacted_content") or content) if release else None
         )
+        # A refusal replaces the provider text before the L10 redactor runs.
+        # Apply the same trace and provider scrubbing as any modified release.
+        modified = final_action == "abstain" or released_content != content
         if release:
-            if released_content != content:
+            if modified:
                 self.redact_sensitive_context(context)
             context.reasoning.candidate = released_content
         decision = {
@@ -1307,7 +1430,7 @@ class GovernedTenLayerStages:
             "containment_decision": containment_decision,
             "required_suite_complete": complete,
             "control_set": "cp19_e_full_l9_l10_ka_suite",
-            "released_content_modified": released_content != content,
+            "released_content_modified": modified,
         }
         context.reasoning.release = decision
         return LayerExecution(
@@ -1646,17 +1769,35 @@ class GovernedTenLayerStages:
         )
 
     @staticmethod
-    def _risk_domain(context: GovernedContext) -> str:
-        coordinate = context.reasoning.coordinate_17
+    def _axis15(coordinate: dict[str, Any]) -> Any:
         axes = coordinate.get("axes") if isinstance(coordinate, dict) else {}
-        axis15 = axes.get("15") if isinstance(axes, dict) else {}
-        value = axis15.get("value") if isinstance(axis15, dict) else axis15
-        normalized = str(value or "standard").strip().lower()
-        return (
-            "high_risk"
-            if normalized
-            in {"high", "critical", "healthcare", "finance", "legal", "safety"}
-            else "standard"
+        axis = axes.get("15", axes.get(15)) if isinstance(axes, dict) else None
+        return axis.get("value") if isinstance(axis, dict) else axis
+
+    @staticmethod
+    def _effective_risk(tier: str | None, axis: Any) -> str:
+        high = {
+            "high",
+            "high_risk",
+            "high_stakes",
+            "critical",
+            "extreme",
+            "autonomous",
+            "healthcare",
+            "finance",
+            "legal",
+            "safety",
+        }
+        signals = {
+            str(value).strip().casefold().replace("-", "_").replace(" ", "_")
+            for value in (tier, axis)
+        }
+        return "high_risk" if signals & high else "standard"
+
+    @classmethod
+    def _risk_domain(cls, context: GovernedContext) -> str:
+        return cls._effective_risk(
+            context.reasoning.tier, cls._axis15(context.reasoning.coordinate_17)
         )
 
     @staticmethod

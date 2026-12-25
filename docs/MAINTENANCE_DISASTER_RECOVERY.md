@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ENG-007 |
 | Title | Maintenance and disaster-recovery plan |
-| Document version | v1.2.2 |
+| Document version | v1.3.0 |
 | Product version | 4.5.0 |
 | Status | qualification_only |
 | Audience | Owner/operator, platform and data engineering, support, security, quality, and recovery reviewers |
@@ -14,7 +14,7 @@
 | Approver | Kevin Herrera, Product Owner |
 | Source of authority | Implemented coordinated backup/restore, migration, service lifecycle, support, and release controls |
 | Confidentiality | Public |
-| Last reviewed | 2026-10-26 |
+| Last reviewed | 2026-12-19 |
 | Next-review trigger | Store, backup, restore, retention, migration, recovery, update, service, or support-policy change |
 | Requirements and evidence | Product/data requirements, recovery implementation/tests, runbooks, and Phase 3/4/13/15 evidence |
 
@@ -90,6 +90,13 @@ protected recovery mechanism.
    location, custodian, verification result, and next restore-test date.
 7. Protect the backup and passphrase separately and test restore on an isolated
    supported machine/root according to policy.
+
+Both data planes use the same format. Managed and legacy data-plane backups
+require the recovery passphrase and are written as AES-256-GCM `.dlebackup`
+archives. Before the 2026-12-18 code-review fix, the legacy data plane wrote an
+unencrypted zip and ignored the passphrase; treat any such older legacy zip as
+plaintext, store it under the same custody controls as the live data, and
+replace it with a new encrypted backup.
 
 Create a verified backup before upgrade, repair, rollback, destructive migration,
 bulk deletion, object-store migration, or incident remediation.

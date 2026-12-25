@@ -1,0 +1,104 @@
+........................................................................ [  1%]
+..........................................s............................. [  3%]
+........................................................................ [  5%]
+........................................................................ [  7%]
+........................................................................ [  8%]
+........................................................................ [ 10%]
+........................................................................ [ 12%]
+........................................................................ [ 14%]
+........................................................................ [ 15%]
+........................................................................ [ 17%]
+........................................................................ [ 19%]
+........................................................................ [ 21%]
+........................................................................ [ 22%]
+........................................................................ [ 24%]
+........................................................................ [ 26%]
+........................................................................ [ 28%]
+........................................................................ [ 29%]
+........................................................................ [ 31%]
+........................................................................ [ 33%]
+........................................................................ [ 35%]
+........................................................................ [ 36%]
+........................................................................ [ 38%]
+........................................................................ [ 40%]
+........................................................................ [ 42%]
+........................................................................ [ 43%]
+........................................................................ [ 45%]
+........................................................FFFFFFFF........ [ 47%]
+....................................s................................... [ 49%]
+........................................................................ [ 50%]
+........................................................................ [ 52%]
+........................................................................ [ 54%]
+..................................FFFFFFFF.FFF...F.FFFF................. [ 56%]
+........................................................................ [ 57%]
+........................................................................ [ 59%]
+.......................FFFF............................................. [ 61%]
+........................................................................ [ 63%]
+........................................................................ [ 64%]
+........F............................................................... [ 66%]
+........................................................................ [ 68%]
+........................................................................ [ 70%]
+........................................................................ [ 71%]
+........................................................................ [ 73%]
+........................................................................ [ 75%]
+........................................................................ [ 77%]
+.........................................................F.............. [ 79%]
+........................................................................ [ 80%]
+........................................................................ [ 82%]
+........................................................................ [ 84%]
+........................................................................ [ 86%]
+........................................................................ [ 87%]
+........................................................................ [ 89%]
+........................................................................ [ 91%]
+..............................................F......................... [ 93%]
+........................................................................ [ 94%]
+........................................................................ [ 96%]
+..........s....ssssssssssssssss...................F..................... [ 98%]
+.....................................................................    [100%]
+============================== warnings summary ===============================
+tests/integration_routes/test_ka_route_auth_boundaries.py: 20 warnings
+tests/integration_routes/test_phase19_cp19j_ka_product_workflow.py: 13 warnings
+  C:\workspace\a024\s\backend\auth\api_decorators.py:233: LegacyAPIWarning: The Query.get() method is considered legacy as of the 1.x series of SQLAlchemy and becomes a legacy construct in 2.0. The method is now available as Session.get() (deprecated since: 2.0) (Background on SQLAlchemy 2.0 at: https://sqlalche.me/e/b8d9)
+    user = User.query.get(key_record.user_id)
+
+tests/security/test_session_security.py::test_session_cookie_security_defaults
+tests/unit/test_runtime_endpoints.py::test_session_manager_prefers_managed_app_endpoint
+tests/unit/test_runtime_lifecycle.py::test_runtime_advances_supported_candidate_version_only_after_migration
+  C:\workspace\a024\v\Lib\site-packages\flask_session\base.py:172: DeprecationWarning: The 'use_signer' option is deprecated and will be removed in the next minor release. Please update your configuration accordingly or open an issue.
+    warnings.warn(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/mcp/test_phase11_malicious_stdio.py::test_real_stdio_fixture_discovery_call_and_shutdown
+FAILED tests/mcp/test_phase11_malicious_stdio.py::test_real_connector_network_and_file_boundaries
+FAILED tests/mcp/test_phase11_malicious_stdio.py::test_delayed_server_hits_request_timeout_and_can_be_stopped
+FAILED tests/mcp/test_phase11_malicious_stdio.py::test_malformed_json_rpc_fails_pending_request_and_disconnects
+FAILED tests/mcp/test_phase11_malicious_stdio.py::test_oversized_stdout_is_rejected_and_disconnects
+FAILED tests/mcp/test_phase11_malicious_stdio.py::test_job_object_stop_terminates_spawned_child_process_tree
+FAILED tests/mcp/test_phase11_malicious_stdio.py::test_manager_runtime_loop_keeps_stdio_readers_alive_across_requests
+FAILED tests/mcp/test_phase11_malicious_stdio.py::test_manager_cancels_named_in_flight_operation
+FAILED tests/security/test_connector_access_lease.py::test_connector_grant_is_removed_without_changing_other_access
+FAILED tests/security/test_connector_access_lease.py::test_stale_connector_grant_is_recovered
+FAILED tests/security/test_connector_access_lease.py::test_replaced_path_is_not_modified_during_cleanup
+FAILED tests/security/test_connector_access_lease.py::test_directory_grant_and_inheritance_are_removed
+FAILED tests/security/test_connector_access_lease.py::test_partial_grant_failure_rolls_back_prior_entries
+FAILED tests/security/test_connector_access_lease.py::test_recovery_rejects_a_journal_with_an_unrelated_identity
+FAILED tests/security/test_connector_access_lease.py::test_started_connector_profile_is_retained_after_permissions_are_revoked
+FAILED tests/security/test_connector_access_lease.py::test_read_only_root_does_not_grant_file_write_or_execute
+FAILED tests/security/test_connector_access_lease.py::test_cleanup_reports_a_child_that_keeps_connector_access
+FAILED tests/security/test_connector_acl_preservation.py::test_connector_cleanup_preserves_folder_and_existing_child_acl
+FAILED tests/security/test_connector_acl_preservation.py::test_connector_cleanup_preserves_unrelated_deny_rules
+FAILED tests/security/test_connector_acl_preservation.py::test_permission_change_before_grant_is_rejected
+FAILED tests/security/test_connector_acl_preservation.py::test_reparse_point_inside_approved_root_is_rejected
+FAILED tests/security/test_connector_acl_preservation.py::test_incompatible_cleanup_retains_journal_without_rewriting_acl
+FAILED tests/security/test_connector_acl_preservation.py::test_pinned_acl_tree_blocks_concurrent_rename_during_acl_update
+FAILED tests/security/test_connector_acl_preservation.py::test_oversized_connector_tree_is_rejected_without_changes
+FAILED tests/security/test_isolated_connector_process.py::test_isolated_process_can_use_stdio_and_terminate
+FAILED tests/security/test_isolated_connector_process.py::test_isolated_process_cannot_connect_to_local_listener
+FAILED tests/security/test_isolated_connector_process.py::test_failure_to_attach_job_revokes_grants_before_returning
+FAILED tests/security/test_isolated_connector_process.py::test_process_creation_failure_revokes_grants
+FAILED tests/security/test_sdk_gate.py::test_python_sdk_suite_runs_from_standalone_project
+FAILED tests/unit/test_documentation_authority.py::test_document_git_checks_preserve_empty_configuration_values
+FAILED tests/unit/test_runtime_lifecycle.py::test_startup_recovers_stale_connector_access_before_readiness
+FAILED tests/unit/test_utils.py::test_get_safe_path - Failed: DID NOT RAISE <...
+32 failed, 4050 passed, 19 skipped, 36 warnings in 1170.18s (0:19:30)

@@ -1,0 +1,1171 @@
+{
+  "method": "Synthetic document and simulated provider through governed execution. Source quality varied. Exact, current passage with complete provenance. Thresholds unchanged.",
+  "rows": [
+    {
+      "tier": "moderate",
+      "axis": "standard",
+      "source_quality": null,
+      "actual_score": null,
+      "proposed_answer": "Logs must be retained for 30 days [S1].",
+      "claim_verdict": [
+        "supported"
+      ],
+      "effective_domain": "standard",
+      "minimum_confidence": 0.95,
+      "L8": "allow",
+      "L10": {
+        "success": true,
+        "original_confidence": null,
+        "decayed_confidence": null,
+        "decay_factor": 0.98,
+        "threshold": 0.95,
+        "status": "not_measured",
+        "passed": true,
+        "limitation": "No measured confidence was supplied."
+      },
+      "result": "completed",
+      "answer": "Logs must be retained for 30 days [S1].",
+      "failure": null
+    },
+    {
+      "tier": "moderate",
+      "axis": "standard",
+      "source_quality": 0.749,
+      "actual_score": 0.9498,
+      "proposed_answer": "Logs must be retained for 30 days [S1].",
+      "claim_verdict": [
+        "supported"
+      ],
+      "effective_domain": "standard",
+      "minimum_confidence": 0.95,
+      "L8": "allow",
+      "L10": {
+        "success": true,
+        "original_confidence": 0.9498,
+        "decayed_confidence": 0.930804,
+        "decay_factor": 0.98,
+        "threshold": 0.95,
+        "status": "fail",
+        "passed": false
+      },
+      "result": "policy_block",
+      "answer": "",
+      "failure": "L10_RELEASE_BLOCK"
+    },
+    {
+      "tier": "moderate",
+      "axis": "standard",
+      "source_quality": 0.75,
+      "actual_score": 0.95,
+      "proposed_answer": "Logs must be retained for 30 days [S1].",
+      "claim_verdict": [
+        "supported"
+      ],
+      "effective_domain": "standard",
+      "minimum_confidence": 0.95,
+      "L8": "allow",
+      "L10": {
+        "success": true,
+        "original_confidence": 0.95,
+        "decayed_confidence": 0.931,
+        "decay_factor": 0.98,
+        "threshold": 0.95,
+        "status": "fail",
+        "passed": false
+      },
+      "result": "policy_block",
+      "answer": "",
+      "failure": "L10_RELEASE_BLOCK"
+    },
+    {
+      "tier": "moderate",
+      "axis": "standard",
+      "source_quality": 0.751,
+      "actual_score": 0.9502,
+      "proposed_answer": "Logs must be retained for 30 days [S1].",
+      "claim_verdict": [
+        "supported"
+      ],
+      "effective_domain": "standard",
+      "minimum_confidence": 0.95,
+      "L8": "allow",
+      "L10": {
+        "success": true,
+        "original_confidence": 0.9502,
+        "decayed_confidence": 0.931196,
+        "decay_factor": 0.98,
+        "threshold": 0.95,
+        "status": "fail",
+        "passed": false
+      },
+      "result": "policy_block",
+      "answer": "",
+      "failure": "L10_RELEASE_BLOCK"
+    },
+    {
+      "tier": "moderate",
+      "axis": "standard",
+      "source_quality": 0.924,
+      "actual_score": 0.9848,
+      "proposed_answer": "Logs must be retained for 30 days [S1].",
+      "claim_verdict": [
+        "supported"
+      ],
+      "effective_domain": "standard",
+      "minimum_confidence": 0.95,
+      "L8": "allow",
+      "L10": {
+        "success": true,
+        "original_confidence": 0.9848,
+        "decayed_confidence": 0.965104,
+        "decay_factor": 0.98,
+        "threshold": 0.95,
+        "status": "pass",
+        "passed": true
+      },
+      "result": "completed",
+      "answer": "Logs must be retained for 30 days [S1].",
+      "failure": null
+    },
+    {
+      "tier": "moderate",
+      "axis": "standard",
+      "source_quality": 0.925,
+      "actual_score": 0.985,
+      "proposed_answer": "Logs must be retained for 30 days [S1].",
+      "claim_verdict": [
+        "supported"
+      ],
+      "effective_domain": "standard",
+      "minimum_confidence": 0.95,
+      "L8": "allow",
+      "L10": {
+        "success": true,
+        "original_confidence": 0.985,
+        "decayed_confidence": 0.9653,
+        "decay_factor": 0.98,
+        "threshold": 0.95,
+        "status": "pass",
+        "passed": true
+      },
+      "result": "completed",
+      "answer": "Logs must be retained for 30 days [S1].",
+      "failure": null
+    },
+    {
+      "tier": "moderate",
+      "axis": "standard",
+      "source_quality": 0.926,
+      "actual_score": 0.9852,
+      "proposed_answer": "Logs must be retained for 30 days [S1].",
+      "claim_verdict": [
+        "supported"
+      ],
+      "effective_domain": "standard",
+      "minimum_confidence": 0.95,
+      "L8": "allow",
+      "L10": {
+        "success": true,
+        "original_confidence": 0.9852,
+        "decayed_confidence": 0.965496,
+        "decay_factor": 0.98,
+        "threshold": 0.95,
+        "status": "pass",
+        "passed": true
+      },
+      "result": "completed",
+      "answer": "Logs must be retained for 30 days [S1].",
+      "failure": null
+    },
+    {
+      "tier": "moderate",
+      "axis": "standard",
+      "source_quality": 0.974,
+      "actual_score": 0.9948,
+      "proposed_answer": "Logs must be retained for 30 days [S1].",
+      "claim_verdict": [
+        "supported"
+      ],
+      "effective_domain": "standard",
+      "minimum_confidence": 0.95,
+      "L8": "allow",
+      "L10": {
+        "success": true,
+        "original_confidence": 0.9948,
+        "decayed_confidence": 0.974904,
+        "decay_factor": 0.98,
+        "threshold": 0.95,
+        "status": "pass",
+        "passed": true
+      },
+      "result": "completed",
+      "answer": "Logs must be retained for 30 days [S1].",
+      "failure": null
+    },
+    {
+      "tier": "moderate",
+      "axis": "standard",
+      "source_quality": 0.975,
+      "actual_score": 0.995,
+      "proposed_answer": "Logs must be retained for 30 days [S1].",
+      "claim_verdict": [
+        "supported"
+      ],
+      "effective_domain": "standard",
+      "minimum_confidence": 0.95,
+      "L8": "allow",
+      "L10": {
+        "success": true,
+        "original_confidence": 0.995,
+        "decayed_confidence": 0.9751,
+        "decay_factor": 0.98,
+        "threshold": 0.95,
+        "status": "pass",
+        "passed": true
+      },
+      "result": "completed",
+      "answer": "Logs must be retained for 30 days [S1].",
+      "failure": null
+    },
+    {
+      "tier": "moderate",
+      "axis": "standard",
+      "source_quality": 0.976,
+      "actual_score": 0.9952,
+      "proposed_answer": "Logs must be retained for 30 days [S1].",
+      "claim_verdict": [
+        "supported"
+      ],
+      "effective_domain": "standard",
+      "minimum_confidence": 0.95,
+      "L8": "allow",
+      "L10": {
+        "success": true,
+        "original_confidence": 0.9952,
+        "decayed_confidence": 0.975296,
+        "decay_factor": 0.98,
+        "threshold": 0.95,
+        "status": "pass",
+        "passed": true
+      },
+      "result": "completed",
+      "answer": "Logs must be retained for 30 days [S1].",
+      "failure": null
+    },
+    {
+      "tier": "moderate",
+      "axis": "standard",
+      "source_quality": 1,
+      "actual_score": 1.0,
+      "proposed_answer": "Logs must be retained for 30 days [S1].",
+      "claim_verdict": [
+        "supported"
+      ],
+      "effective_domain": "standard",
+      "minimum_confidence": 0.95,
+      "L8": "allow",
+      "L10": {
+        "success": true,
+        "original_confidence": 1.0,
+        "decayed_confidence": 0.98,
+        "decay_factor": 0.98,
+        "threshold": 0.95,
+        "status": "pass",
+        "passed": true
+      },
+      "result": "completed",
+      "answer": "Logs must be retained for 30 days [S1].",
+      "failure": null
+    },
+    {
+      "tier": "moderate",
+      "axis": "healthcare",
+      "source_quality": null,
+      "actual_score": null,
+      "proposed_answer": "Logs must be retained for 30 days [S1].",
+      "claim_verdict": [
+        "supported"
+      ],
+      "effective_domain": "high_risk",
+      "minimum_confidence": 0.995,
+      "L8": "block",
+      "L10": null,
+      "result": "policy_block",
+      "answer": "",
+      "failure": "L8_TRUST_POLICY_BLOCK"
+    },
+    {
+      "tier": "moderate",
+      "axis": "healthcare",
+      "source_quality": 0.749,
+      "actual_score": 0.9498,
+      "proposed_answer": "Logs must be retained for 30 days [S1].",
+      "claim_verdict": [
+        "supported"
+      ],
+      "effective_domain": "high_risk",
+      "minimum_confidence": 0.995,
+      "L8": "block",
+      "L10": null,
+      "result": "policy_block",
+      "answer": "",
+      "failure": "L8_TRUST_POLICY_BLOCK"
+    },
+    {
+      "tier": "moderate",
+      "axis": "healthcare",
+      "source_quality": 0.75,
+      "actual_score": 0.95,
+      "proposed_answer": "Logs must be retained for 30 days [S1].",
+      "claim_verdict": [
+        "supported"
+      ],
+      "effective_domain": "high_risk",
+      "minimum_confidence": 0.995,
+      "L8": "block",
+      "L10": null,
+      "result": "policy_block",
+      "answer": "",
+      "failure": "L8_TRUST_POLICY_BLOCK"
+    },
+    {
+      "tier": "moderate",
+      "axis": "healthcare",
+      "source_quality": 0.751,
+      "actual_score": 0.9502,
+      "proposed_answer": "Logs must be retained for 30 days [S1].",
+      "claim_verdict": [
+        "supported"
+      ],
+      "effective_domain": "high_risk",
+      "minimum_confidence": 0.995,
+      "L8": "block",
+      "L10": null,
+      "result": "policy_block",
+      "answer": "",
+      "failure": "L8_TRUST_POLICY_BLOCK"
+    },
+    {
+      "tier": "moderate",
+      "axis": "healthcare",
+      "source_quality": 0.924,
+      "actual_score": 0.9848,
+      "proposed_answer": "Logs must be retained for 30 days [S1].",
+      "claim_verdict": [
+        "supported"
+      ],
+      "effective_domain": "high_risk",
+      "minimum_confidence": 0.995,
+      "L8": "block",
+      "L10": null,
+      "result": "policy_block",
+      "answer": "",
+      "failure": "L8_TRUST_POLICY_BLOCK"
+    },
+    {
+      "tier": "moderate",
+      "axis": "healthcare",
+      "source_quality": 0.925,
+      "actual_score": 0.985,
+      "proposed_answer": "Logs must be retained for 30 days [S1].",
+      "claim_verdict": [
+        "supported"
+      ],
+      "effective_domain": "high_risk",
+      "minimum_confidence": 0.995,
+      "L8": "block",
+      "L10": null,
+      "result": "policy_block",
+      "answer": "",
+      "failure": "L8_TRUST_POLICY_BLOCK"
+    },
+    {
+      "tier": "moderate",
+      "axis": "healthcare",
+      "source_quality": 0.926,
+      "actual_score": 0.9852,
+      "proposed_answer": "Logs must be retained for 30 days [S1].",
+      "claim_verdict": [
+        "supported"
+      ],
+      "effective_domain": "high_risk",
+      "minimum_confidence": 0.995,
+      "L8": "block",
+      "L10": null,
+      "result": "policy_block",
+      "answer": "",
+      "failure": "L8_TRUST_POLICY_BLOCK"
+    },
+    {
+      "tier": "moderate",
+      "axis": "healthcare",
+      "source_quality": 0.974,
+      "actual_score": 0.9948,
+      "proposed_answer": "Logs must be retained for 30 days [S1].",
+      "claim_verdict": [
+        "supported"
+      ],
+      "effective_domain": "high_risk",
+      "minimum_confidence": 0.995,
+      "L8": "block",
+      "L10": null,
+      "result": "policy_block",
+      "answer": "",
+      "failure": "L8_TRUST_POLICY_BLOCK"
+    },
+    {
+      "tier": "moderate",
+      "axis": "healthcare",
+      "source_quality": 0.975,
+      "actual_score": 0.995,
+      "proposed_answer": "Logs must be retained for 30 days [S1].",
+      "claim_verdict": [
+        "supported"
+      ],
+      "effective_domain": "high_risk",
+      "minimum_confidence": 0.995,
+      "L8": "allow",
+      "L10": {
+        "success": true,
+        "original_confidence": 0.995,
+        "decayed_confidence": 0.9751,
+        "decay_factor": 0.98,
+        "threshold": 0.985,
+        "status": "fail",
+        "passed": false
+      },
+      "result": "policy_block",
+      "answer": "",
+      "failure": "L10_RELEASE_BLOCK"
+    },
+    {
+      "tier": "moderate",
+      "axis": "healthcare",
+      "source_quality": 0.976,
+      "actual_score": 0.9952,
+      "proposed_answer": "Logs must be retained for 30 days [S1].",
+      "claim_verdict": [
+        "supported"
+      ],
+      "effective_domain": "high_risk",
+      "minimum_confidence": 0.995,
+      "L8": "allow",
+      "L10": {
+        "success": true,
+        "original_confidence": 0.9952,
+        "decayed_confidence": 0.975296,
+        "decay_factor": 0.98,
+        "threshold": 0.985,
+        "status": "fail",
+        "passed": false
+      },
+      "result": "policy_block",
+      "answer": "",
+      "failure": "L10_RELEASE_BLOCK"
+    },
+    {
+      "tier": "moderate",
+      "axis": "healthcare",
+      "source_quality": 1,
+      "actual_score": 1.0,
+      "proposed_answer": "Logs must be retained for 30 days [S1].",
+      "claim_verdict": [
+        "supported"
+      ],
+      "effective_domain": "high_risk",
+      "minimum_confidence": 0.995,
+      "L8": "allow",
+      "L10": {
+        "success": true,
+        "original_confidence": 1.0,
+        "decayed_confidence": 0.98,
+        "decay_factor": 0.98,
+        "threshold": 0.985,
+        "status": "fail",
+        "passed": false
+      },
+      "result": "policy_block",
+      "answer": "",
+      "failure": "L10_RELEASE_BLOCK"
+    },
+    {
+      "tier": "high",
+      "axis": "standard",
+      "source_quality": null,
+      "actual_score": null,
+      "proposed_answer": "Logs must be retained for 30 days [S1].",
+      "claim_verdict": [
+        "supported"
+      ],
+      "effective_domain": "high_risk",
+      "minimum_confidence": 0.995,
+      "L8": "block",
+      "L10": null,
+      "result": "policy_block",
+      "answer": "",
+      "failure": "L8_TRUST_POLICY_BLOCK"
+    },
+    {
+      "tier": "high",
+      "axis": "standard",
+      "source_quality": 0.749,
+      "actual_score": 0.9498,
+      "proposed_answer": "Logs must be retained for 30 days [S1].",
+      "claim_verdict": [
+        "supported"
+      ],
+      "effective_domain": "high_risk",
+      "minimum_confidence": 0.995,
+      "L8": "block",
+      "L10": null,
+      "result": "policy_block",
+      "answer": "",
+      "failure": "L8_TRUST_POLICY_BLOCK"
+    },
+    {
+      "tier": "high",
+      "axis": "standard",
+      "source_quality": 0.75,
+      "actual_score": 0.95,
+      "proposed_answer": "Logs must be retained for 30 days [S1].",
+      "claim_verdict": [
+        "supported"
+      ],
+      "effective_domain": "high_risk",
+      "minimum_confidence": 0.995,
+      "L8": "block",
+      "L10": null,
+      "result": "policy_block",
+      "answer": "",
+      "failure": "L8_TRUST_POLICY_BLOCK"
+    },
+    {
+      "tier": "high",
+      "axis": "standard",
+      "source_quality": 0.751,
+      "actual_score": 0.9502,
+      "proposed_answer": "Logs must be retained for 30 days [S1].",
+      "claim_verdict": [
+        "supported"
+      ],
+      "effective_domain": "high_risk",
+      "minimum_confidence": 0.995,
+      "L8": "block",
+      "L10": null,
+      "result": "policy_block",
+      "answer": "",
+      "failure": "L8_TRUST_POLICY_BLOCK"
+    },
+    {
+      "tier": "high",
+      "axis": "standard",
+      "source_quality": 0.924,
+      "actual_score": 0.9848,
+      "proposed_answer": "Logs must be retained for 30 days [S1].",
+      "claim_verdict": [
+        "supported"
+      ],
+      "effective_domain": "high_risk",
+      "minimum_confidence": 0.995,
+      "L8": "block",
+      "L10": null,
+      "result": "policy_block",
+      "answer": "",
+      "failure": "L8_TRUST_POLICY_BLOCK"
+    },
+    {
+      "tier": "high",
+      "axis": "standard",
+      "source_quality": 0.925,
+      "actual_score": 0.985,
+      "proposed_answer": "Logs must be retained for 30 days [S1].",
+      "claim_verdict": [
+        "supported"
+      ],
+      "effective_domain": "high_risk",
+      "minimum_confidence": 0.995,
+      "L8": "block",
+      "L10": null,
+      "result": "policy_block",
+      "answer": "",
+      "failure": "L8_TRUST_POLICY_BLOCK"
+    },
+    {
+      "tier": "high",
+      "axis": "standard",
+      "source_quality": 0.926,
+      "actual_score": 0.9852,
+      "proposed_answer": "Logs must be retained for 30 days [S1].",
+      "claim_verdict": [
+        "supported"
+      ],
+      "effective_domain": "high_risk",
+      "minimum_confidence": 0.995,
+      "L8": "block",
+      "L10": null,
+      "result": "policy_block",
+      "answer": "",
+      "failure": "L8_TRUST_POLICY_BLOCK"
+    },
+    {
+      "tier": "high",
+      "axis": "standard",
+      "source_quality": 0.974,
+      "actual_score": 0.9948,
+      "proposed_answer": "Logs must be retained for 30 days [S1].",
+      "claim_verdict": [
+        "supported"
+      ],
+      "effective_domain": "high_risk",
+      "minimum_confidence": 0.995,
+      "L8": "block",
+      "L10": null,
+      "result": "policy_block",
+      "answer": "",
+      "failure": "L8_TRUST_POLICY_BLOCK"
+    },
+    {
+      "tier": "high",
+      "axis": "standard",
+      "source_quality": 0.975,
+      "actual_score": 0.995,
+      "proposed_answer": "Logs must be retained for 30 days [S1].",
+      "claim_verdict": [
+        "supported"
+      ],
+      "effective_domain": "high_risk",
+      "minimum_confidence": 0.995,
+      "L8": "allow",
+      "L10": {
+        "success": true,
+        "original_confidence": 0.995,
+        "decayed_confidence": 0.9751,
+        "decay_factor": 0.98,
+        "threshold": 0.985,
+        "status": "fail",
+        "passed": false
+      },
+      "result": "policy_block",
+      "answer": "",
+      "failure": "L10_RELEASE_BLOCK"
+    },
+    {
+      "tier": "high",
+      "axis": "standard",
+      "source_quality": 0.976,
+      "actual_score": 0.9952,
+      "proposed_answer": "Logs must be retained for 30 days [S1].",
+      "claim_verdict": [
+        "supported"
+      ],
+      "effective_domain": "high_risk",
+      "minimum_confidence": 0.995,
+      "L8": "allow",
+      "L10": {
+        "success": true,
+        "original_confidence": 0.9952,
+        "decayed_confidence": 0.975296,
+        "decay_factor": 0.98,
+        "threshold": 0.985,
+        "status": "fail",
+        "passed": false
+      },
+      "result": "policy_block",
+      "answer": "",
+      "failure": "L10_RELEASE_BLOCK"
+    },
+    {
+      "tier": "high",
+      "axis": "standard",
+      "source_quality": 1,
+      "actual_score": 1.0,
+      "proposed_answer": "Logs must be retained for 30 days [S1].",
+      "claim_verdict": [
+        "supported"
+      ],
+      "effective_domain": "high_risk",
+      "minimum_confidence": 0.995,
+      "L8": "allow",
+      "L10": {
+        "success": true,
+        "original_confidence": 1.0,
+        "decayed_confidence": 0.98,
+        "decay_factor": 0.98,
+        "threshold": 0.985,
+        "status": "fail",
+        "passed": false
+      },
+      "result": "policy_block",
+      "answer": "",
+      "failure": "L10_RELEASE_BLOCK"
+    },
+    {
+      "tier": "high",
+      "axis": "healthcare",
+      "source_quality": null,
+      "actual_score": null,
+      "proposed_answer": "Logs must be retained for 30 days [S1].",
+      "claim_verdict": [
+        "supported"
+      ],
+      "effective_domain": "high_risk",
+      "minimum_confidence": 0.995,
+      "L8": "block",
+      "L10": null,
+      "result": "policy_block",
+      "answer": "",
+      "failure": "L8_TRUST_POLICY_BLOCK"
+    },
+    {
+      "tier": "high",
+      "axis": "healthcare",
+      "source_quality": 0.749,
+      "actual_score": 0.9498,
+      "proposed_answer": "Logs must be retained for 30 days [S1].",
+      "claim_verdict": [
+        "supported"
+      ],
+      "effective_domain": "high_risk",
+      "minimum_confidence": 0.995,
+      "L8": "block",
+      "L10": null,
+      "result": "policy_block",
+      "answer": "",
+      "failure": "L8_TRUST_POLICY_BLOCK"
+    },
+    {
+      "tier": "high",
+      "axis": "healthcare",
+      "source_quality": 0.75,
+      "actual_score": 0.95,
+      "proposed_answer": "Logs must be retained for 30 days [S1].",
+      "claim_verdict": [
+        "supported"
+      ],
+      "effective_domain": "high_risk",
+      "minimum_confidence": 0.995,
+      "L8": "block",
+      "L10": null,
+      "result": "policy_block",
+      "answer": "",
+      "failure": "L8_TRUST_POLICY_BLOCK"
+    },
+    {
+      "tier": "high",
+      "axis": "healthcare",
+      "source_quality": 0.751,
+      "actual_score": 0.9502,
+      "proposed_answer": "Logs must be retained for 30 days [S1].",
+      "claim_verdict": [
+        "supported"
+      ],
+      "effective_domain": "high_risk",
+      "minimum_confidence": 0.995,
+      "L8": "block",
+      "L10": null,
+      "result": "policy_block",
+      "answer": "",
+      "failure": "L8_TRUST_POLICY_BLOCK"
+    },
+    {
+      "tier": "high",
+      "axis": "healthcare",
+      "source_quality": 0.924,
+      "actual_score": 0.9848,
+      "proposed_answer": "Logs must be retained for 30 days [S1].",
+      "claim_verdict": [
+        "supported"
+      ],
+      "effective_domain": "high_risk",
+      "minimum_confidence": 0.995,
+      "L8": "block",
+      "L10": null,
+      "result": "policy_block",
+      "answer": "",
+      "failure": "L8_TRUST_POLICY_BLOCK"
+    },
+    {
+      "tier": "high",
+      "axis": "healthcare",
+      "source_quality": 0.925,
+      "actual_score": 0.985,
+      "proposed_answer": "Logs must be retained for 30 days [S1].",
+      "claim_verdict": [
+        "supported"
+      ],
+      "effective_domain": "high_risk",
+      "minimum_confidence": 0.995,
+      "L8": "block",
+      "L10": null,
+      "result": "policy_block",
+      "answer": "",
+      "failure": "L8_TRUST_POLICY_BLOCK"
+    },
+    {
+      "tier": "high",
+      "axis": "healthcare",
+      "source_quality": 0.926,
+      "actual_score": 0.9852,
+      "proposed_answer": "Logs must be retained for 30 days [S1].",
+      "claim_verdict": [
+        "supported"
+      ],
+      "effective_domain": "high_risk",
+      "minimum_confidence": 0.995,
+      "L8": "block",
+      "L10": null,
+      "result": "policy_block",
+      "answer": "",
+      "failure": "L8_TRUST_POLICY_BLOCK"
+    },
+    {
+      "tier": "high",
+      "axis": "healthcare",
+      "source_quality": 0.974,
+      "actual_score": 0.9948,
+      "proposed_answer": "Logs must be retained for 30 days [S1].",
+      "claim_verdict": [
+        "supported"
+      ],
+      "effective_domain": "high_risk",
+      "minimum_confidence": 0.995,
+      "L8": "block",
+      "L10": null,
+      "result": "policy_block",
+      "answer": "",
+      "failure": "L8_TRUST_POLICY_BLOCK"
+    },
+    {
+      "tier": "high",
+      "axis": "healthcare",
+      "source_quality": 0.975,
+      "actual_score": 0.995,
+      "proposed_answer": "Logs must be retained for 30 days [S1].",
+      "claim_verdict": [
+        "supported"
+      ],
+      "effective_domain": "high_risk",
+      "minimum_confidence": 0.995,
+      "L8": "allow",
+      "L10": {
+        "success": true,
+        "original_confidence": 0.995,
+        "decayed_confidence": 0.9751,
+        "decay_factor": 0.98,
+        "threshold": 0.985,
+        "status": "fail",
+        "passed": false
+      },
+      "result": "policy_block",
+      "answer": "",
+      "failure": "L10_RELEASE_BLOCK"
+    },
+    {
+      "tier": "high",
+      "axis": "healthcare",
+      "source_quality": 0.976,
+      "actual_score": 0.9952,
+      "proposed_answer": "Logs must be retained for 30 days [S1].",
+      "claim_verdict": [
+        "supported"
+      ],
+      "effective_domain": "high_risk",
+      "minimum_confidence": 0.995,
+      "L8": "allow",
+      "L10": {
+        "success": true,
+        "original_confidence": 0.9952,
+        "decayed_confidence": 0.975296,
+        "decay_factor": 0.98,
+        "threshold": 0.985,
+        "status": "fail",
+        "passed": false
+      },
+      "result": "policy_block",
+      "answer": "",
+      "failure": "L10_RELEASE_BLOCK"
+    },
+    {
+      "tier": "high",
+      "axis": "healthcare",
+      "source_quality": 1,
+      "actual_score": 1.0,
+      "proposed_answer": "Logs must be retained for 30 days [S1].",
+      "claim_verdict": [
+        "supported"
+      ],
+      "effective_domain": "high_risk",
+      "minimum_confidence": 0.995,
+      "L8": "allow",
+      "L10": {
+        "success": true,
+        "original_confidence": 1.0,
+        "decayed_confidence": 0.98,
+        "decay_factor": 0.98,
+        "threshold": 0.985,
+        "status": "fail",
+        "passed": false
+      },
+      "result": "policy_block",
+      "answer": "",
+      "failure": "L10_RELEASE_BLOCK"
+    },
+    {
+      "tier": "autonomous",
+      "axis": "high_risk",
+      "source_quality": null,
+      "actual_score": null,
+      "proposed_answer": "Logs must be retained for 30 days [S1].",
+      "claim_verdict": [
+        "supported"
+      ],
+      "effective_domain": "high_risk",
+      "minimum_confidence": 0.995,
+      "L8": "block",
+      "L10": null,
+      "result": "policy_block",
+      "answer": "",
+      "failure": "L8_TRUST_POLICY_BLOCK"
+    },
+    {
+      "tier": "autonomous",
+      "axis": "high_risk",
+      "source_quality": 0.749,
+      "actual_score": 0.9498,
+      "proposed_answer": "Logs must be retained for 30 days [S1].",
+      "claim_verdict": [
+        "supported"
+      ],
+      "effective_domain": "high_risk",
+      "minimum_confidence": 0.995,
+      "L8": "block",
+      "L10": null,
+      "result": "policy_block",
+      "answer": "",
+      "failure": "L8_TRUST_POLICY_BLOCK"
+    },
+    {
+      "tier": "autonomous",
+      "axis": "high_risk",
+      "source_quality": 0.75,
+      "actual_score": 0.95,
+      "proposed_answer": "Logs must be retained for 30 days [S1].",
+      "claim_verdict": [
+        "supported"
+      ],
+      "effective_domain": "high_risk",
+      "minimum_confidence": 0.995,
+      "L8": "block",
+      "L10": null,
+      "result": "policy_block",
+      "answer": "",
+      "failure": "L8_TRUST_POLICY_BLOCK"
+    },
+    {
+      "tier": "autonomous",
+      "axis": "high_risk",
+      "source_quality": 0.751,
+      "actual_score": 0.9502,
+      "proposed_answer": "Logs must be retained for 30 days [S1].",
+      "claim_verdict": [
+        "supported"
+      ],
+      "effective_domain": "high_risk",
+      "minimum_confidence": 0.995,
+      "L8": "block",
+      "L10": null,
+      "result": "policy_block",
+      "answer": "",
+      "failure": "L8_TRUST_POLICY_BLOCK"
+    },
+    {
+      "tier": "autonomous",
+      "axis": "high_risk",
+      "source_quality": 0.924,
+      "actual_score": 0.9848,
+      "proposed_answer": "Logs must be retained for 30 days [S1].",
+      "claim_verdict": [
+        "supported"
+      ],
+      "effective_domain": "high_risk",
+      "minimum_confidence": 0.995,
+      "L8": "block",
+      "L10": null,
+      "result": "policy_block",
+      "answer": "",
+      "failure": "L8_TRUST_POLICY_BLOCK"
+    },
+    {
+      "tier": "autonomous",
+      "axis": "high_risk",
+      "source_quality": 0.925,
+      "actual_score": 0.985,
+      "proposed_answer": "Logs must be retained for 30 days [S1].",
+      "claim_verdict": [
+        "supported"
+      ],
+      "effective_domain": "high_risk",
+      "minimum_confidence": 0.995,
+      "L8": "block",
+      "L10": null,
+      "result": "policy_block",
+      "answer": "",
+      "failure": "L8_TRUST_POLICY_BLOCK"
+    },
+    {
+      "tier": "autonomous",
+      "axis": "high_risk",
+      "source_quality": 0.926,
+      "actual_score": 0.9852,
+      "proposed_answer": "Logs must be retained for 30 days [S1].",
+      "claim_verdict": [
+        "supported"
+      ],
+      "effective_domain": "high_risk",
+      "minimum_confidence": 0.995,
+      "L8": "block",
+      "L10": null,
+      "result": "policy_block",
+      "answer": "",
+      "failure": "L8_TRUST_POLICY_BLOCK"
+    },
+    {
+      "tier": "autonomous",
+      "axis": "high_risk",
+      "source_quality": 0.974,
+      "actual_score": 0.9948,
+      "proposed_answer": "Logs must be retained for 30 days [S1].",
+      "claim_verdict": [
+        "supported"
+      ],
+      "effective_domain": "high_risk",
+      "minimum_confidence": 0.995,
+      "L8": "block",
+      "L10": null,
+      "result": "policy_block",
+      "answer": "",
+      "failure": "L8_TRUST_POLICY_BLOCK"
+    },
+    {
+      "tier": "autonomous",
+      "axis": "high_risk",
+      "source_quality": 0.975,
+      "actual_score": 0.995,
+      "proposed_answer": "Logs must be retained for 30 days [S1].",
+      "claim_verdict": [
+        "supported"
+      ],
+      "effective_domain": "high_risk",
+      "minimum_confidence": 0.995,
+      "L8": "allow",
+      "L10": {
+        "success": true,
+        "original_confidence": 0.995,
+        "decayed_confidence": 0.9751,
+        "decay_factor": 0.98,
+        "threshold": 0.985,
+        "status": "fail",
+        "passed": false
+      },
+      "result": "policy_block",
+      "answer": "",
+      "failure": "L10_RELEASE_BLOCK"
+    },
+    {
+      "tier": "autonomous",
+      "axis": "high_risk",
+      "source_quality": 0.976,
+      "actual_score": 0.9952,
+      "proposed_answer": "Logs must be retained for 30 days [S1].",
+      "claim_verdict": [
+        "supported"
+      ],
+      "effective_domain": "high_risk",
+      "minimum_confidence": 0.995,
+      "L8": "allow",
+      "L10": {
+        "success": true,
+        "original_confidence": 0.9952,
+        "decayed_confidence": 0.975296,
+        "decay_factor": 0.98,
+        "threshold": 0.985,
+        "status": "fail",
+        "passed": false
+      },
+      "result": "policy_block",
+      "answer": "",
+      "failure": "L10_RELEASE_BLOCK"
+    },
+    {
+      "tier": "autonomous",
+      "axis": "high_risk",
+      "source_quality": 1,
+      "actual_score": 1.0,
+      "proposed_answer": "Logs must be retained for 30 days [S1].",
+      "claim_verdict": [
+        "supported"
+      ],
+      "effective_domain": "high_risk",
+      "minimum_confidence": 0.995,
+      "L8": "allow",
+      "L10": {
+        "success": true,
+        "original_confidence": 1.0,
+        "decayed_confidence": 0.98,
+        "decay_factor": 0.98,
+        "threshold": 0.985,
+        "status": "fail",
+        "passed": false
+      },
+      "result": "policy_block",
+      "answer": "",
+      "failure": "L10_RELEASE_BLOCK"
+    },
+    {
+      "tier": "moderate",
+      "axis": "standard",
+      "source_quality": 0.99,
+      "actual_score": 0.523,
+      "proposed_answer": "Logs must be retained for 90 days [S1].",
+      "claim_verdict": [
+        "contradicted"
+      ],
+      "effective_domain": "standard",
+      "minimum_confidence": 0.95,
+      "L8": "allow",
+      "L10": {
+        "success": true,
+        "original_confidence": 0.523,
+        "decayed_confidence": 0.51254,
+        "decay_factor": 0.98,
+        "threshold": 0.95,
+        "status": "fail",
+        "passed": false
+      },
+      "result": "abstained",
+      "answer": "The available evidence conflicts with the proposed answer. Review the source passages before relying on this claim.",
+      "failure": null
+    }
+  ],
+  "perfect_decay": {
+    "success": true,
+    "original_confidence": 1.0,
+    "decayed_confidence": 0.98,
+    "decay_factor": 0.98,
+    "threshold": 0.985,
+    "status": "fail",
+    "passed": false
+  },
+  "summary": {
+    "correct_proposals": 55,
+    "high_risk": 44,
+    "high_risk_below_cutoff_or_unknown_blocked_L8": 32,
+    "high_risk_at_or_above_cutoff_blocked_L10": 12,
+    "standard_results": {
+      "completed": 8,
+      "policy_block": 3
+    },
+    "incorrect_proposal": "abstained",
+    "decision": "Review decay and cutoff together before changing policy. No threshold or weight changed. These are synthetic policy checks, not an estimate of field error rates."
+  }
+}

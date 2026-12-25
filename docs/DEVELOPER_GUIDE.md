@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ENG-006 |
 | Title | Developer build, test, packaging, and reproducibility guide |
-| Document version | v3.8.4 |
+| Document version | v3.9.0 |
 | Product version | 4.5.0 |
 | Status | active |
 | Audience | Contributors, maintainers, quality engineers, release engineers, and reviewers |
@@ -14,7 +14,7 @@
 | Approver | Kevin Herrera, Product Owner |
 | Source of authority | Build scripts, exact dependency locks, CI workflows, and release controls |
 | Confidentiality | Public |
-| Last reviewed | 2026-11-13 |
+| Last reviewed | 2026-12-19 |
 | Next-review trigger | Toolchain, build, test, packaging, reproducibility, or CI-policy change |
 | Requirements and evidence | Source tree, workflows, release locks, root plan, and phase evidence |
 
@@ -22,21 +22,18 @@
 
 Provide the developer onboarding path and daily engineering workflow for DataLogicEngine.
 
-The October 26 4.4.6 source passed a full Windows coverage run of
-3,373 Python tests with 19 skipped and zero test/setup/collection errors, plus 506 frontend
-tests. It selects OpenAI `gpt-6.3-astra`
-with High reasoning and Google `gemini-4-carbon`. The engineering installer
-was rebuilt from clean commit `0f0d51d1fea7aadfb1f739c98c1b1565063b880c`;
-the packaged payload check passes. The installer is unsigned, and this exact
-artifact has not passed portable readiness, installed provider chat, or full
-lifecycle acceptance. CP19-M remains the exact signed installed acceptance
-boundary; previous Program Files observations belong to a different artifact.
-
-This installer includes the October 26 repair. Local and GitHub Python/NPM
-scans pass without exceptions; the replacement Linux backend suite passes
-3,366 tests with 26 skipped, including the previously failing refinement
-module. The tests were not weakened. Exact evidence and remaining acceptance
-are tracked in `audits/CI_CHAT_REPAIR_2026-10-26.md`.
+Version 4.5.0 is the current engineering candidate. Its source offers
+owner-selected Google Gemini (default), OpenAI, and Anthropic Claude model
+lineups from `config/provider_manifest.v1.json`, provider-hosted web search with
+`[S#]` citations, and dynamic L4 personas. CI runs the full backend suite on
+Linux and Windows, the frontend suite, ruff check and format, the mypy ratchet
+gate (zero errors), and the documentation reference check on every pull
+request; run the other documentation verifiers locally (see [Documentation
+maintenance](#documentation-maintenance)). The
+4.5.0 Windows installer is unsigned and has no recorded portable, installed
+provider-chat, or lifecycle acceptance; CP19-M remains the exact signed
+installed acceptance boundary. Earlier 4.4.x results and evidence (for example
+`audits/CI_CHAT_REPAIR_2026-10-26.md`) belong to other artifacts.
 
 This version aligns onboarding with the current local-first architecture, DMRF control plane, Truth Engine v7.3, canonical `/api/v1/*` route policy, multi-store data architecture, testing/release gates, and versioned documentation standard.
 
@@ -83,7 +80,7 @@ cd DataLogicEngine
 
 python -m venv .venv
 .venv\Scripts\python.exe -m pip install --upgrade pip
-.venv\Scripts\python.exe -m pip install -r requirements.txt
+.venv\Scripts\python.exe -m pip install --require-hashes -r requirements.lock
 
 Copy-Item .env.template .env
 git config core.hooksPath .githooks
@@ -111,10 +108,13 @@ Set in `.env`:
    python scripts/generate_secrets.py
    ```
 2. Provider keys only when testing provider-backed flows:
-   - `OPENAI_API_KEY`
    - `GEMINI_API_KEY` / `GOOGLE_API_KEY`
-   - `LLM_DEFAULT_PROVIDER=google` when both OpenAI and Google keys are present and Google should be the env fallback default
-   - The app uses one user-selected cloud model (OpenAI `gpt-6.3-astra` or Google `gemini-4-carbon`); set `OPENAI_API_KEY` or `GOOGLE_API_KEY`, or save a key in Settings → AI/Model. Reasoning requires an API key + internet.
+   - `OPENAI_API_KEY`
+   - `ANTHROPIC_API_KEY` (optional `ANTHROPIC_BASE_URL`, still egress-guarded)
+   - `LLM_DEFAULT_PROVIDER=google|openai|anthropic` picks the env fallback when several keys are present; Google is used when it is unset
+   - The app uses one user-selected cloud model from the manifest lineups (defaults: `gemini-4-carbon`, `gpt-6.3-astra`, `claude-opus-5-5`). Set a key here or save one in Settings → AI Models. Reasoning requires an API key and internet.
+   - Use Gemini for routine live testing; OpenAI `gpt-6.3-astra` costs about four times as much.
+   - `PROVIDER_WEB_SEARCH_ENABLED=false` and `DSQP_DYNAMIC_PERSONAS=false` turn off provider web search and dynamic personas, for example in offline tests.
 3. Runtime mode/storage values only when overriding defaults. The current supported data modes are local, VM, and auto internal service modes.
 
 Do not carry `AUTO_CREATE_SCHEMA=true` into shared or production environments.
@@ -369,6 +369,17 @@ powershell -ExecutionPolicy Bypass -File .\scripts\windows\start_local_stack.ps1
 powershell -ExecutionPolicy Bypass -File .\scripts\windows\start_local_stack.ps1 -WithDataServices
 ```
 
+### Docker Compose data services
+
+```powershell
+docker compose up -d db redis neo4j minio
+```
+
+`docker-compose.yml` publishes every port on `127.0.0.1` only, and
+`tests/unit/test_cloud_dockerfile.py` fails if a service publishes on all
+interfaces. It is a developer convenience; the packaged desktop app starts its
+own app-owned services.
+
 ### Stop local stack
 
 ```powershell
@@ -561,31 +572,45 @@ DataLogicEngine/
 
 ## Documentation maintenance
 
-Active documents must include:
+Every controlled document starts with a **Document control** table (document
+ID, title, document version, product version, status, audience, owner,
+approver, source of authority, confidentiality, last reviewed, next-review
+trigger, and requirements/evidence). `scripts/verify_doc_authority.py` reads
+that table from the first 160 lines of each file, so keep it near the top.
 
-```markdown
-## Document metadata
+When a change affects behavior that a document describes:
 
-| Field | Value |
-|---|---|
-| Document version | vX.Y.Z |
-| Last updated | YYYY-MM-DD |
-| Status | Active |
-| Owner | Team Name |
-| Review cadence | Every N days |
-```
+1. Update the affected documents, bump each one's **Document version** (minor
+   for new content, patch for corrections) and **Last reviewed** date, and add a
+   `CHANGELOG.md` entry.
+2. Archive superseded documents instead of deleting them: move them to
+   an archive folder under `docs/archive/` with an "Archived" banner and list them in that
+   folder's `README.md`. `HANDOFF.md` keeps only the current restart point;
+   older restart points move to `docs/archive/session-history/`.
+3. Regenerate the derived indexes:
 
-After major repository changes, regenerate inventory/generated structure docs when appropriate:
+   ```powershell
+   .venv\Scripts\python.exe .\scripts\generate_documentation_authority.py
+   .venv\Scripts\python.exe .\scripts\generate_documentation_portal.py
+   ```
 
-```powershell
-.venv\Scripts\python.exe .\scripts\generate_docs.py
-```
+4. Run the verifiers. CI runs the first; run the rest locally before opening
+   the pull request:
 
-Then validate references:
+   ```powershell
+   .venv\Scripts\python.exe .\scripts\verify_docs_references.py
+   .venv\Scripts\python.exe .\scripts\verify_doc_authority.py
+   .venv\Scripts\python.exe .\scripts\verify_documentation_bom.py
+   .venv\Scripts\python.exe .\scripts\verify_product_user_docs.py
+   .venv\Scripts\python.exe .\scripts\verify_engineering_assurance_docs.py
+   .venv\Scripts\python.exe .\scripts\verify_document_replacement_closure.py
+   .venv\Scripts\python.exe .\scripts\verify_submission_dossier.py
+   .venv\Scripts\python.exe .\scripts\verify_documentation_truth.py
+   ```
 
-```powershell
-.venv\Scripts\python.exe .\scripts\verify_docs_references.py
-```
+   The verifiers rewrite evidence JSON under `reports/production-readiness/`;
+   commit those only when their content, not just a timestamp, changed.
+5. Keep `AGENTS.md` under 8 KiB.
 
 ## Local workflow notes
 
