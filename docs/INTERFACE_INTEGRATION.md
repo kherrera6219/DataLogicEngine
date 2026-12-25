@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ENG-003 |
 | Title | Interface and client-integration specification |
-| Document version | v1.9.0 |
+| Document version | v1.10.0 |
 | Product version | 4.5.0 |
 | Status | active |
 | Audience | API/client engineers, application integrators, security, quality, operators, and professional reviewers |
@@ -190,6 +190,21 @@ not guarantee that every item succeeded. A completed item links to a saved
 decision, which can include an abstention. If the application cannot verify
 a successful provider result against the saved run, it marks the item
 failed. Review usage and the original request before submitting it again.
+
+A queue retry first saves a durable claim. During the call the record
+shows `review_required`. It stays in that state if delivery is uncertain,
+the process stops or the final write fails. Other workers cannot send it
+again. Review saved traces and provider usage before deleting the record
+or creating a new request. Deletion does not cancel an in-flight call.
+A rejected or unverifiable result can appear as `failed`. Neither held nor
+failed records are eligible for another automatic dispatch.
+
+Listing, retry and deletion apply to the authenticated account. The queue
+binds each new encrypted request to its account and item identifier.
+Older records without a known account stay encrypted for local review and
+are excluded from every account's list. Never assign them to the first
+user who signs in. An operator should reconcile the original provider
+history and preserve the queue file before deciding on recovery.
 
 ## Rate, budget, retry, and cancellation
 

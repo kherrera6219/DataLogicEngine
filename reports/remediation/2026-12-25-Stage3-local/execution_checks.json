@@ -1,0 +1,381 @@
+{
+  "date": "2026-12-25",
+  "stage": "3",
+  "platform": "Windows, isolated source, controlled provider fixtures, SQLite and local files",
+  "release": "release_blocked",
+  "scope": "Overlapping selections. Do not sum. No installed qualification, live model call, billable replay or external provider receipt. The PostgreSQL cases require a separate Linux runner.",
+  "inputs": {
+    "initial": "600e9ef5f2c8164ea477b86640e4ad043540bdd5",
+    "combined_migration": "93102ccd4a24a151f7b4482cb0afe835e4063ea6",
+    "pre_D4": "40b2a778",
+    "final_source": "46e6b7745cbe588571eb77c381af476a4dc21626"
+  },
+  "runs": {
+    "meter": {
+      "counts": {
+        "tests": 89,
+        "skipped": 0,
+        "failures": 0,
+        "errors": 0,
+        "passed": 89
+      },
+      "files": [
+        "tests/governed_execution/test_stage3_interruption.py",
+        "tests/governed_execution/test_stage3_persona_limits.py",
+        "tests/governed_execution/test_stage3_reconciliation.py",
+        "tests/unit/test_gateway_idempotency.py",
+        "tests/unit/test_gateway_admission_limiter.py",
+        "tests/security/test_truth_memory_chain_verification.py"
+      ]
+    },
+    "d3full": {
+      "counts": {
+        "tests": 4565,
+        "skipped": 19,
+        "failures": 30,
+        "errors": 0,
+        "passed": 4516
+      },
+      "files": [
+        "tests/"
+      ]
+    },
+    "joint": {
+      "counts": {
+        "tests": 533,
+        "skipped": 0,
+        "failures": 0,
+        "errors": 0,
+        "passed": 533
+      },
+      "files": [
+        "tests/knowledge_algorithms/test_phase19_cp19b_contract_parity.py",
+        "tests/knowledge_algorithms/test_phase19_cp19g_refinement_workflow.py",
+        "tests/simulation/test_e2e_simulation_pipeline.py",
+        "tests/simulation/test_sekre_wiring.py",
+        "tests/simulation/test_simulation_layers.py",
+        "tests/test_simulation_stack.py",
+        "tests/unit/test_app_orchestrator_contracts.py",
+        "tests/unit/test_core_simulation_engine_contracts.py",
+        "tests/unit/test_gatekeeper_and_entry_contracts.py",
+        "tests/unit/test_knowledge_expert_schema_contracts.py",
+        "tests/unit/test_layer7_agi_helpers_contracts.py",
+        "tests/unit/test_layer8_quantum_contracts.py",
+        "tests/unit/test_legacy_memory_contracts.py",
+        "tests/unit/test_location_context_contracts.py",
+        "tests/unit/test_optional_imports_fail_loudly.py",
+        "tests/unit/test_phase10_simulation_authority.py",
+        "tests/unit/test_phase3_integrity_crash_controls.py",
+        "tests/unit/test_pov_engine_contracts.py",
+        "tests/unit/test_pov_policy_and_delta_contracts.py",
+        "tests/unit/test_recursive_self_awareness_contracts.py",
+        "tests/unit/test_refinement_loop_contracts.py",
+        "tests/unit/test_sample_data_generator_contracts.py",
+        "tests/unit/test_simulation_refinement_orchestrator_contracts.py",
+        "tests/unit/test_viewpoint_query_neural_contracts.py",
+        "tests/integration/test_offline_queue_claim.py",
+        "tests/integration/test_trace_replay_contract.py",
+        "tests/unit/test_phase_h_desktop_runtime.py",
+        "tests/unit/test_provider_execution_phase7.py",
+        "tests/integration/test_stage3_durable_effects.py",
+        "tests/knowledge_algorithms/test_phase19_integration_authority.py",
+        "tests/parity/test_stage3_client_parity.py",
+        "tests/governed_execution/test_stage3_interruption.py",
+        "tests/governed_execution/test_stage3_reconciliation.py",
+        "tests/governed_execution/test_stage3_persona_limits.py",
+        "tests/governed_execution/test_saved_chat_citations.py",
+        "tests/governed_execution/test_trusted_request_retry.py",
+        "tests/governed_execution/test_orchestrator.py",
+        "tests/mcp/test_mcp_tool_call_audit.py",
+        "tests/mcp/test_phase11_mcp_policy.py",
+        "tests/unit/test_gateway_admission_limiter.py",
+        "tests/unit/test_gateway_idempotency.py",
+        "tests/security/test_truth_memory_chain_verification.py",
+        "tests/unit/test_export_authenticity_controls.py",
+        "tests/unit/test_trace_export_lifecycle.py",
+        "tests/knowledge_algorithms/test_phase18_runtime_manifest.py",
+        "tests/unit/test_ka_manifest_integrity.py",
+        "tests/knowledge_algorithms/test_phase19_cp19c_selector_dag.py",
+        "tests/unit/test_master_workflow_contracts.py"
+      ]
+    },
+    "qfinal": {
+      "counts": {
+        "tests": 59,
+        "skipped": 0,
+        "failures": 0,
+        "errors": 0,
+        "passed": 59
+      },
+      "files": [
+        "tests/integration/test_offline_queue_claim.py",
+        "tests/integration/test_trace_replay_contract.py",
+        "tests/unit/test_phase_h_desktop_runtime.py",
+        "tests/unit/test_provider_execution_phase7.py"
+      ]
+    },
+    "typed": {
+      "counts": {
+        "tests": 47,
+        "skipped": 0,
+        "failures": 0,
+        "errors": 0,
+        "passed": 47
+      },
+      "files": [
+        "tests/test_unified_services.py",
+        "tests/unit/test_master_workflow_contracts.py",
+        "tests/unit/test_knowledge_expert_schema_contracts.py",
+        "tests/unit/test_gatekeeper_and_entry_contracts.py",
+        "tests/unit/test_simulation_refinement_orchestrator_contracts.py",
+        "tests/unit/test_location_context_contracts.py",
+        "tests/unit/test_phase10_simulation_authority.py",
+        "tests/knowledge_algorithms/test_phase19_cp19g_refinement_workflow.py"
+      ]
+    },
+    "d4proof": {
+      "counts": {
+        "tests": 33,
+        "skipped": 0,
+        "failures": 0,
+        "errors": 0,
+        "passed": 33
+      },
+      "files": [
+        "tests/unit/test_cr_d4_optional_imports.py",
+        "tests/unit/test_coordinate_system_contracts.py",
+        "tests/unit/test_knowledge_expert_schema_contracts.py",
+        "tests/unit/test_optional_imports_fail_loudly.py"
+      ]
+    },
+    "finalqa": {
+      "counts": {
+        "tests": 568,
+        "skipped": 0,
+        "failures": 0,
+        "errors": 0,
+        "passed": 568
+      },
+      "files": [
+        "tests/knowledge_algorithms/test_phase19_cp19b_contract_parity.py",
+        "tests/knowledge_algorithms/test_phase19_cp19g_refinement_workflow.py",
+        "tests/simulation/test_e2e_simulation_pipeline.py",
+        "tests/simulation/test_sekre_wiring.py",
+        "tests/simulation/test_simulation_layers.py",
+        "tests/test_simulation_stack.py",
+        "tests/unit/test_app_orchestrator_contracts.py",
+        "tests/unit/test_core_simulation_engine_contracts.py",
+        "tests/unit/test_gatekeeper_and_entry_contracts.py",
+        "tests/unit/test_knowledge_expert_schema_contracts.py",
+        "tests/unit/test_layer7_agi_helpers_contracts.py",
+        "tests/unit/test_layer8_quantum_contracts.py",
+        "tests/unit/test_legacy_memory_contracts.py",
+        "tests/unit/test_location_context_contracts.py",
+        "tests/unit/test_optional_imports_fail_loudly.py",
+        "tests/unit/test_phase10_simulation_authority.py",
+        "tests/unit/test_phase3_integrity_crash_controls.py",
+        "tests/unit/test_pov_engine_contracts.py",
+        "tests/unit/test_pov_policy_and_delta_contracts.py",
+        "tests/unit/test_recursive_self_awareness_contracts.py",
+        "tests/unit/test_refinement_loop_contracts.py",
+        "tests/unit/test_sample_data_generator_contracts.py",
+        "tests/unit/test_simulation_refinement_orchestrator_contracts.py",
+        "tests/unit/test_viewpoint_query_neural_contracts.py",
+        "tests/integration/test_offline_queue_claim.py",
+        "tests/integration/test_trace_replay_contract.py",
+        "tests/unit/test_phase_h_desktop_runtime.py",
+        "tests/unit/test_provider_execution_phase7.py",
+        "tests/integration/test_stage3_durable_effects.py",
+        "tests/knowledge_algorithms/test_phase19_integration_authority.py",
+        "tests/parity/test_stage3_client_parity.py",
+        "tests/governed_execution/test_stage3_interruption.py",
+        "tests/governed_execution/test_stage3_reconciliation.py",
+        "tests/governed_execution/test_stage3_persona_limits.py",
+        "tests/governed_execution/test_saved_chat_citations.py",
+        "tests/governed_execution/test_trusted_request_retry.py",
+        "tests/governed_execution/test_orchestrator.py",
+        "tests/mcp/test_mcp_tool_call_audit.py",
+        "tests/mcp/test_phase11_mcp_policy.py",
+        "tests/unit/test_gateway_admission_limiter.py",
+        "tests/unit/test_gateway_idempotency.py",
+        "tests/security/test_truth_memory_chain_verification.py",
+        "tests/unit/test_export_authenticity_controls.py",
+        "tests/unit/test_trace_export_lifecycle.py",
+        "tests/knowledge_algorithms/test_phase18_runtime_manifest.py",
+        "tests/unit/test_ka_manifest_integrity.py",
+        "tests/knowledge_algorithms/test_phase19_cp19c_selector_dag.py",
+        "tests/unit/test_master_workflow_contracts.py",
+        "tests/unit/test_cr_d4_optional_imports.py",
+        "tests/unit/test_coordinate_system_contracts.py",
+        "tests/test_unified_services.py",
+        "tests/unit/test_documentation_authority.py",
+        "tests/unit/test_phase17_documentation.py"
+      ]
+    },
+    "reordered": {
+      "counts": {
+        "tests": 87,
+        "skipped": 0,
+        "failures": 0,
+        "errors": 0,
+        "passed": 87
+      },
+      "files": [
+        "tests/integration/test_gateway_api_coverage.py",
+        "tests/integration/test_gateway_async_runs.py",
+        "tests/integration/test_gateway_extended.py",
+        "tests/integration/test_offline_queue_claim.py",
+        "tests/integration/test_stage3_durable_effects.py",
+        "tests/integration/test_trace_replay_contract.py",
+        "tests/parity/test_local_mode_parity.py",
+        "tests/parity/test_stage3_client_parity.py"
+      ]
+    }
+  },
+  "run_notes": {
+    "d3full": "Initial migration only, before final reference dispositions and typing. All collected cases ran or were reported skipped. Failures listed separately.",
+    "joint": "Combined migration, new queue, client tests and matrix at 93102ccd.",
+    "qfinal": "Two additional fault cases including persisted result and missing queue settlement.",
+    "typed": "After resolving imported module type errors.",
+    "finalqa": "Combined D4, retry and receipt checks before the parity fixture correction.",
+    "reordered": "Earlier module reload tests run before the corrected parity fixture. All original assertions retained."
+  },
+  "first_branch_ci": {
+    "url": "https://github.com/kherrera6219/DataLogicEngine/actions/runs/51761866883/job/160018740430",
+    "passed": 4569,
+    "skipped": 19,
+    "failed": 5,
+    "failed_cases": "All five outcomes of test_stage3_client_parity after the gateway module was reloaded. All connector, documentation and migration cases passed. No setup or collection errors."
+  },
+  "local_full_run_failures": {
+    "tests.mcp.test_phase11_malicious_stdio::test_real_stdio_fixture_discovery_call_and_shutdown": "Connector path inheritance rejected",
+    "tests.mcp.test_phase11_malicious_stdio::test_real_connector_network_and_file_boundaries": "Connector path inheritance rejected",
+    "tests.mcp.test_phase11_malicious_stdio::test_delayed_server_hits_request_timeout_and_can_be_stopped": "Connector path inheritance rejected",
+    "tests.mcp.test_phase11_malicious_stdio::test_malformed_json_rpc_fails_pending_request_and_disconnects": "Connector path inheritance rejected",
+    "tests.mcp.test_phase11_malicious_stdio::test_oversized_stdout_is_rejected_and_disconnects": "Connector path inheritance rejected",
+    "tests.mcp.test_phase11_malicious_stdio::test_job_object_stop_terminates_spawned_child_process_tree": "Connector path inheritance rejected",
+    "tests.mcp.test_phase11_malicious_stdio::test_manager_runtime_loop_keeps_stdio_readers_alive_across_requests": "Connector path inheritance rejected",
+    "tests.mcp.test_phase11_malicious_stdio::test_manager_cancels_named_in_flight_operation": "Connector path inheritance rejected",
+    "tests.security.test_connector_access_lease::test_connector_grant_is_removed_without_changing_other_access": "Connector path inheritance rejected",
+    "tests.security.test_connector_access_lease::test_stale_connector_grant_is_recovered": "Connector path inheritance rejected",
+    "tests.security.test_connector_access_lease::test_replaced_path_is_not_modified_during_cleanup": "Connector path inheritance rejected",
+    "tests.security.test_connector_access_lease::test_directory_grant_and_inheritance_are_removed": "Connector path inheritance rejected",
+    "tests.security.test_connector_access_lease::test_partial_grant_failure_rolls_back_prior_entries": "Connector path inheritance rejected",
+    "tests.security.test_connector_access_lease::test_recovery_rejects_a_journal_with_an_unrelated_identity": "Connector path inheritance rejected",
+    "tests.security.test_connector_access_lease::test_started_connector_profile_is_retained_after_permissions_are_revoked": "Connector path inheritance rejected",
+    "tests.security.test_connector_access_lease::test_read_only_root_does_not_grant_file_write_or_execute": "Connector path inheritance rejected",
+    "tests.security.test_connector_access_lease::test_cleanup_reports_a_child_that_keeps_connector_access": "Connector path inheritance rejected",
+    "tests.security.test_connector_acl_preservation::test_connector_cleanup_preserves_folder_and_existing_child_acl": "Connector path inheritance rejected",
+    "tests.security.test_connector_acl_preservation::test_connector_cleanup_preserves_unrelated_deny_rules": "Connector path inheritance rejected",
+    "tests.security.test_connector_acl_preservation::test_permission_change_before_grant_is_rejected": "Expected child ACL snapshot was absent",
+    "tests.security.test_connector_acl_preservation::test_reparse_point_inside_approved_root_is_rejected": "Test junction creation failed",
+    "tests.security.test_connector_acl_preservation::test_incompatible_cleanup_retains_journal_without_rewriting_acl": "Connector path inheritance rejected",
+    "tests.security.test_connector_acl_preservation::test_pinned_acl_tree_blocks_concurrent_rename_during_acl_update": "Connector path inheritance rejected",
+    "tests.security.test_connector_acl_preservation::test_oversized_connector_tree_is_rejected_without_changes": "Connector path inheritance rejected",
+    "tests.security.test_isolated_connector_process::test_isolated_process_can_use_stdio_and_terminate": "Connector path inheritance rejected",
+    "tests.security.test_isolated_connector_process::test_isolated_process_cannot_connect_to_local_listener": "Connector path inheritance rejected",
+    "tests.security.test_isolated_connector_process::test_failure_to_attach_job_revokes_grants_before_returning": "Connector path inheritance rejected",
+    "tests.security.test_isolated_connector_process::test_process_creation_failure_revokes_grants": "Connector path inheritance rejected",
+    "tests.unit.test_documentation_authority::test_document_git_checks_preserve_empty_configuration_values": "Unpacked archive has no Git history. Passed separately in Git checkout.",
+    "tests.unit.test_runtime_lifecycle::test_startup_recovers_stale_connector_access_before_readiness": "Connector path inheritance rejected"
+  },
+  "collection": {
+    "before": 4565,
+    "after": 4604,
+    "new": 39,
+    "renamed": {
+      "tests/unit/test_optional_imports_fail_loudly.py::test_no_module_level_none_placeholders[core.simulation.location_context_engine-attributes4]": "tests/unit/test_optional_imports_fail_loudly.py::test_no_module_level_none_placeholders[core.orchestration.location_context_engine-attributes4]"
+    },
+    "unaccounted_loss": 0,
+    "errors": 0
+  },
+  "receipts": {
+    "completed": {
+      "session_id": "ee3ea044-8529-4503-a613-0ba697d4b183",
+      "status": "completed",
+      "simulation_provider_calls": [
+        "3806f47e-9c42-46fc-ae35-062bf1fe9a68",
+        "5680f2b5-ae9a-425e-8bbf-df99de6f3b9a",
+        "8bb8459f-49cc-45dd-adfa-a4e0379f7f3e",
+        "b39481c3-ea52-4d0d-a290-7175d5675d3b"
+      ],
+      "simulation_steps": [
+        "42770a15-bfe4-4ec7-9e38-88d9348d7dcc",
+        "81d95afb-0f84-4ee3-a431-6b7e900f9678",
+        "bf9afc0c-02a9-4d38-9303-4100b1c0bd88",
+        "bfd538e1-80aa-4181-a7ed-2709a5f9d249"
+      ],
+      "simulation_checkpoints": [
+        "92af9337-fb70-4a9f-b4d3-2a2616fe6d42",
+        "acd03168-d272-44cb-be6a-b3f63ad0bb5b",
+        "bb80548e-9363-45c6-9d9d-5c045816aeb6",
+        "bb8f677f-19a7-48b8-bbec-f3cfd3cd65ac"
+      ],
+      "simulation_artifacts": [
+        "3d14d3f9-8085-4234-999c-d26c391d4128",
+        "fe5b5e6b-0089-49c8-ba39-8810ccc84385"
+      ]
+    },
+    "cancelled": {
+      "session_id": "5148894b-c483-4002-8a54-c9682ebfafed",
+      "status": "cancelled",
+      "simulation_provider_calls": [
+        "6fdb83e2-8088-4d34-af0e-691be80ae952"
+      ],
+      "simulation_steps": [
+        "24365765-b5b7-4e23-8eae-e505d5a084b0"
+      ],
+      "simulation_checkpoints": [
+        "e6e1c89f-0a1b-4a32-8c02-67836c5108ab"
+      ],
+      "simulation_artifacts": []
+    },
+    "connector_audit_id": "b0e65053-e0d1-4827-a0f4-a0c611a10a96"
+  },
+  "offline_cases": [
+    "tests.integration.test_offline_queue_claim::test_dispatched_item_is_not_eligible_after_interruption",
+    "tests.integration.test_offline_queue_claim::test_uncertain_delivery_stays_held[timeout]",
+    "tests.integration.test_offline_queue_claim::test_uncertain_delivery_stays_held[network]",
+    "tests.integration.test_offline_queue_claim::test_uncertain_delivery_stays_held[provider_outage]",
+    "tests.integration.test_offline_queue_claim::test_uncertain_delivery_stays_held[no_response]",
+    "tests.integration.test_offline_queue_claim::test_process_exit_and_stale_snapshot_cannot_repeat_effect",
+    "tests.integration.test_offline_queue_claim::test_simultaneous_workers_claim_once_and_preserve_other_updates",
+    "tests.integration.test_offline_queue_claim::test_failed_claim_write_prevents_dispatch",
+    "tests.integration.test_offline_queue_claim::test_corrupt_queue_cannot_be_silently_replaced[{]",
+    "tests.integration.test_offline_queue_claim::test_corrupt_queue_cannot_be_silently_replaced[{}]",
+    "tests.integration.test_offline_queue_claim::test_corrupt_queue_cannot_be_silently_replaced[{\"schema_version\":\"offline-queue.v2\",\"items\":[1]}]",
+    "tests.integration.test_offline_queue_claim::test_other_account_cannot_see_claim_replay_or_delete",
+    "tests.integration.test_offline_queue_claim::test_old_queue_has_no_implicit_first_owner",
+    "tests.integration.test_offline_queue_claim::test_edited_owner_tag_cannot_redirect_an_encrypted_request",
+    "tests.integration.test_offline_queue_claim::test_cancelled_dispatch_cannot_be_resubmitted",
+    "tests.integration.test_offline_queue_claim::test_persisted_answer_survives_queue_settlement_failure_without_resend"
+  ],
+  "reconstruction_cases": [
+    "tests.governed_execution.test_saved_chat_citations::test_saved_chat_preserves_each_repeated_citation",
+    "tests.governed_execution.test_saved_chat_citations::test_export_download_preserves_citations_and_positions",
+    "tests.governed_execution.test_saved_chat_citations::test_new_exports_do_not_rebuild_historical_payloads",
+    "tests.governed_execution.test_saved_chat_citations::test_download_reconstructs_claim_decisions_without_execution[signed]",
+    "tests.governed_execution.test_saved_chat_citations::test_download_reconstructs_claim_decisions_without_execution[encrypted]"
+  ],
+  "checks": [
+    "Phase 19 KA contract parity verification: PASS",
+    "Phase 19 KA integration authority verification: PASS",
+    "Phase 19 KA runtime authority verification: PASS",
+    "Phase 19 CP19-C selector/DAG verification: PASS",
+    "KA runtime manifests verified: backend/knowledge_algorithms/ka_manifest.v1.generated.json, sdk/UKG_Python_SDK/ukg_sdk/data/ka_manifest.v1.generated.json, sdk/DataLogicEngine_TypeScript_SDK/src/ka-manifest.generated.ts",
+    "TOTAL: 20 imports, 9 test references, 0 invalid annotations",
+    "[OK] mypy matches the baseline: 0 errors in 0 files."
+  ],
+  "schema_equivalence": [
+    "ConfidenceVector 2812857709f69da6d2a9bae8cabe2f52a56efa1ff966fd53ebb2d877f5fdf901",
+    "UnifiedArtifactEnvelope 3822ea21ec3c079991a41266beab52a00e260fb79353dabad524eaff23b80f92",
+    "{\"compliance\": null, \"factual\": null, \"logical\": null, \"meta\": {}, \"overall\": 0.0, \"regulatory\": null, \"semantic\": null}"
+  ],
+  "known_limits": {
+    "metering": "An unanswered request is not safe to resend. Verify the saved outcome and provider usage separately. No production payment claim.",
+    "trace_replay": "501 until linked execution is available. Evidence reconstruction does not initiate a provider call.",
+    "simulation": "Fixed-seed local provider. Runner restart retains identical artifact IDs and hashes. Cancellation requested after turn 1.",
+    "connector": "Real local MCP read with reopened file and SQL audit evidence. External isolated stdio is a separate Windows gate.",
+    "legacy_probe": "The retained Layer 5 LangGraph script exits 1. The memory synthesis engine returns no persona outputs. Its original target was already absent."
+  }
+}

@@ -1,0 +1,298 @@
+{
+  "date": "2026-12-25",
+  "last_live_tree": "91e379e2e78eb91ef8f6e61508d1a6f0a83ca62c",
+  "modules": {
+    "core/simulation/__init__.py": "archive/core_simulation/__init__.py",
+    "core/simulation/agentic/graph_state.py": "archive/core_simulation/agentic/graph_state.py",
+    "core/simulation/agentic/simulation_graph.py": "archive/core_simulation/agentic/simulation_graph.py",
+    "core/simulation/app_orchestrator.py": "archive/core_simulation/app_orchestrator.py",
+    "core/simulation/data_generator.py": "archive/core_simulation/data_generator.py",
+    "core/simulation/gatekeeper_agent.py": "archive/core_simulation/gatekeeper_agent.py",
+    "core/simulation/layer10_self_awareness.py": "archive/core_simulation/layer10_self_awareness.py",
+    "core/simulation/layer10_synthesis.py": "archive/core_simulation/layer10_synthesis.py",
+    "core/simulation/layer1_entry.py": "core/orchestration/layer1_entry.py",
+    "core/simulation/layer2_knowledge.py": "core/orchestration/layer2_knowledge.py",
+    "core/simulation/layer3_expert.py": "core/orchestration/layer3_expert.py",
+    "core/simulation/layer4_reasoning.py": "archive/core_simulation/layer4_reasoning.py",
+    "core/simulation/layer5_integration.py": "archive/core_simulation/layer5_integration.py",
+    "core/simulation/layer5_schemas.py": "archive/core_simulation/layer5_schemas.py",
+    "core/simulation/layer6_enhancement.py": "archive/core_simulation/layer6_enhancement.py",
+    "core/simulation/layer6_neural_analysis.py": "archive/core_simulation/layer6_neural_analysis.py",
+    "core/simulation/layer7_agi_system.py": "archive/core_simulation/layer7_agi_system.py",
+    "core/simulation/layer8_quantum.py": "archive/core_simulation/layer8_quantum.py",
+    "core/simulation/layer8_quantum_computer.py": "archive/core_simulation/layer8_quantum_computer.py",
+    "core/simulation/layer9_recursive.py": "archive/core_simulation/layer9_recursive.py",
+    "core/simulation/layer9_recursive_agi.py": "archive/core_simulation/layer9_recursive_agi.py",
+    "core/simulation/legacy_simulation_engine.py": "archive/core_simulation/legacy_simulation_engine.py",
+    "core/simulation/location_context_engine.py": "core/orchestration/location_context_engine.py",
+    "core/simulation/memory_manager.py": "core/orchestration/memory_manager.py",
+    "core/simulation/memory_simulation.py": "archive/core_simulation/memory_simulation.py",
+    "core/simulation/pov_delta.py": "archive/core_simulation/pov_delta.py",
+    "core/simulation/pov_engine.py": "archive/core_simulation/pov_engine.py",
+    "core/simulation/pov_policy.py": "archive/core_simulation/pov_policy.py",
+    "core/simulation/query_persona_engine.py": "archive/core_simulation/query_persona_engine.py",
+    "core/simulation/refinement_loop_handler.py": "archive/core_simulation/refinement_loop_handler.py",
+    "core/simulation/refinement_orchestrator.py": "core/orchestration/refinement_orchestrator.py",
+    "core/simulation/refinement_workflow.py": "archive/core_simulation/refinement_workflow.py",
+    "core/simulation/simulation_engine.py": "archive/core_simulation/simulation_engine.py",
+    "core/simulation/trace_system.py": "archive/core_simulation/trace_system.py",
+    "core/simulation/viewpoint_registry.py": "archive/core_simulation/viewpoint_registry.py"
+  },
+  "tests": {
+    "tests/knowledge_algorithms/test_phase19_cp19b_contract_parity.py": {
+      "test_functions_retained": 8,
+      "disposition": "retained behavioral coverage at relocated owner"
+    },
+    "tests/knowledge_algorithms/test_phase19_cp19g_refinement_workflow.py": {
+      "test_functions_retained": 4,
+      "disposition": "updated dynamic module lookup"
+    },
+    "tests/simulation/test_e2e_simulation_pipeline.py": {
+      "test_functions_retained": 22,
+      "disposition": "retained behavioral coverage at relocated owner"
+    },
+    "tests/simulation/test_sekre_wiring.py": {
+      "test_functions_retained": 9,
+      "disposition": "retained behavioral coverage at relocated owner"
+    },
+    "tests/simulation/test_simulation_layers.py": {
+      "test_functions_retained": 27,
+      "disposition": "retained behavioral coverage at relocated owner"
+    },
+    "tests/test_simulation_stack.py": {
+      "test_functions_retained": 2,
+      "disposition": "retained behavioral coverage at relocated owner"
+    },
+    "tests/unit/test_app_orchestrator_contracts.py": {
+      "test_functions_retained": 6,
+      "disposition": "retained behavioral coverage at relocated owner"
+    },
+    "tests/unit/test_core_simulation_engine_contracts.py": {
+      "test_functions_retained": 7,
+      "disposition": "retained behavioral coverage at relocated owner"
+    },
+    "tests/unit/test_gatekeeper_and_entry_contracts.py": {
+      "test_functions_retained": 5,
+      "disposition": "retained behavioral coverage at relocated owner"
+    },
+    "tests/unit/test_knowledge_expert_schema_contracts.py": {
+      "test_functions_retained": 5,
+      "disposition": "retained behavioral coverage at relocated owner"
+    },
+    "tests/unit/test_layer7_agi_helpers_contracts.py": {
+      "test_functions_retained": 6,
+      "disposition": "retained behavioral coverage at relocated owner"
+    },
+    "tests/unit/test_layer8_quantum_contracts.py": {
+      "test_functions_retained": 4,
+      "disposition": "retained behavioral coverage at relocated owner"
+    },
+    "tests/unit/test_legacy_memory_contracts.py": {
+      "test_functions_retained": 5,
+      "disposition": "retained behavioral coverage at relocated owner"
+    },
+    "tests/unit/test_location_context_contracts.py": {
+      "test_functions_retained": 5,
+      "disposition": "retained behavioral coverage at relocated owner"
+    },
+    "tests/unit/test_optional_imports_fail_loudly.py": {
+      "test_functions_retained": 4,
+      "disposition": "updated dynamic module lookup"
+    },
+    "tests/unit/test_phase10_simulation_authority.py": {
+      "test_functions_retained": 15,
+      "disposition": "updated negative and source assertions"
+    },
+    "tests/unit/test_phase3_integrity_crash_controls.py": {
+      "test_functions_retained": 5,
+      "disposition": "retained behavioral coverage at relocated owner"
+    },
+    "tests/unit/test_pov_engine_contracts.py": {
+      "test_functions_retained": 6,
+      "disposition": "retained behavioral coverage at relocated owner"
+    },
+    "tests/unit/test_pov_policy_and_delta_contracts.py": {
+      "test_functions_retained": 9,
+      "disposition": "retained behavioral coverage at relocated owner"
+    },
+    "tests/unit/test_recursive_self_awareness_contracts.py": {
+      "test_functions_retained": 6,
+      "disposition": "retained behavioral coverage at relocated owner"
+    },
+    "tests/unit/test_refinement_loop_contracts.py": {
+      "test_functions_retained": 5,
+      "disposition": "retained behavioral coverage at relocated owner"
+    },
+    "tests/unit/test_sample_data_generator_contracts.py": {
+      "test_functions_retained": 4,
+      "disposition": "retained behavioral coverage at relocated owner"
+    },
+    "tests/unit/test_simulation_refinement_orchestrator_contracts.py": {
+      "test_functions_retained": 3,
+      "disposition": "retained behavioral coverage at relocated owner"
+    },
+    "tests/unit/test_viewpoint_query_neural_contracts.py": {
+      "test_functions_retained": 5,
+      "disposition": "retained behavioral coverage at relocated owner"
+    }
+  },
+  "tools": {
+    "scripts/archive/verify_axis_mapper.py": {
+      "disposition": "Explicit unavailable entry point. Original script retained under archive/core_simulation/tools.",
+      "references": []
+    },
+    "scripts/archive/verify_batch_e.py": {
+      "disposition": "Explicit unavailable entry point. Original script retained under archive/core_simulation/tools.",
+      "references": []
+    },
+    "scripts/archive/verify_deep_logic.py": {
+      "disposition": "Historical check or demo. Excluded from release evidence.",
+      "references": [
+        "archive.core_simulation.layer6_neural_analysis",
+        "archive.core_simulation.refinement_workflow"
+      ]
+    },
+    "scripts/archive/verify_final_integration.py": {
+      "disposition": "Historical check or demo. Excluded from release evidence.",
+      "references": [
+        "archive.core_simulation.simulation_engine"
+      ]
+    },
+    "scripts/archive/verify_ka_infra.py": {
+      "disposition": "Explicit unavailable entry point. Original script retained under archive/core_simulation/tools.",
+      "references": []
+    },
+    "scripts/archive/verify_phase4_workflow.py": {
+      "disposition": "Historical check or demo. Excluded from release evidence.",
+      "references": [
+        "archive.core_simulation.simulation_engine"
+      ]
+    },
+    "scripts/archive/verify_phase5_coordinates.py": {
+      "disposition": "Explicit unavailable entry point. Original script retained under archive/core_simulation/tools.",
+      "references": []
+    },
+    "scripts/archive/verify_phase6_full_axes.py": {
+      "disposition": "Explicit unavailable entry point. Original script retained under archive/core_simulation/tools.",
+      "references": []
+    },
+    "scripts/archive/verify_stack_integration.py": {
+      "disposition": "Historical check or demo. Excluded from release evidence.",
+      "references": [
+        "archive.core_simulation.legacy_simulation_engine"
+      ]
+    },
+    "scripts/archive/verify_truth_engine.py": {
+      "disposition": "Explicit unavailable entry point. Original script retained under archive/core_simulation/tools.",
+      "references": []
+    },
+    "scripts/archive/verify_updates.py": {
+      "disposition": "Historical check or demo. Excluded from release evidence.",
+      "references": [
+        "archive.core_simulation.layer6_neural_analysis",
+        "archive.core_simulation.refinement_workflow"
+      ]
+    },
+    "scripts/build_ka_integration_authority.py": {
+      "disposition": "Active Phase 19 verification. Regenerated and checked integration authority.",
+      "references": []
+    },
+    "scripts/create_simulation_database.py": {
+      "disposition": "Explicit unavailable entry point. Original script retained under archive/core_simulation/tools.",
+      "references": []
+    },
+    "scripts/demos/compliance/run_refinement_workflow_demo.py": {
+      "disposition": "Explicit unavailable entry point. Original script retained under archive/core_simulation/tools.",
+      "references": []
+    },
+    "scripts/demos/layers/run_layer1_demo.py": {
+      "disposition": "Explicit unavailable entry point. Original script retained under archive/core_simulation/tools.",
+      "references": []
+    },
+    "scripts/demos/layers/run_layered_database_demo.py": {
+      "disposition": "Explicit unavailable entry point. Original script retained under archive/core_simulation/tools.",
+      "references": []
+    },
+    "scripts/demos/layers/run_ukg_layer7_demo.py": {
+      "disposition": "Historical check or demo. Excluded from release evidence.",
+      "references": [
+        "archive.core_simulation.gatekeeper_agent",
+        "archive.core_simulation.layer7_agi_system"
+      ]
+    },
+    "scripts/demos/layers/run_ukg_layer8_demo.py": {
+      "disposition": "Historical check or demo. Excluded from release evidence.",
+      "references": [
+        "archive.core_simulation.gatekeeper_agent",
+        "archive.core_simulation.layer7_agi_system",
+        "archive.core_simulation.layer8_quantum_computer"
+      ]
+    },
+    "scripts/demos/layers/run_ukg_layer9_10_demo.py": {
+      "disposition": "Historical check or demo. Excluded from release evidence.",
+      "references": [
+        "archive.core_simulation.gatekeeper_agent",
+        "archive.core_simulation.layer10_self_awareness",
+        "archive.core_simulation.layer7_agi_system",
+        "archive.core_simulation.layer8_quantum_computer",
+        "archive.core_simulation.layer9_recursive_agi"
+      ]
+    },
+    "scripts/demos/simulation/quad_demo.py": {
+      "disposition": "Historical check or demo. Excluded from release evidence.",
+      "references": [
+        "archive.core_simulation.legacy_simulation_engine"
+      ]
+    },
+    "scripts/demos/simulation/run_quad_demo.py": {
+      "disposition": "Historical check or demo. Excluded from release evidence.",
+      "references": [
+        "archive.core_simulation.legacy_simulation_engine"
+      ]
+    },
+    "scripts/demos/simulation/run_ukg_simulation_demo.py": {
+      "disposition": "Historical check or demo. Excluded from release evidence.",
+      "references": [
+        "archive.core_simulation.gatekeeper_agent",
+        "archive.core_simulation.pov_engine",
+        "archive.core_simulation.refinement_loop_handler",
+        "archive.core_simulation.simulation_engine",
+        "core.orchestration.location_context_engine"
+      ]
+    },
+    "scripts/demos/simulation/ukg_simulation_demo.py": {
+      "disposition": "Explicit unavailable entry point. Original script retained under archive/core_simulation/tools.",
+      "references": []
+    },
+    "scripts/demos/standalone/run_ukg_demo.py": {
+      "disposition": "Explicit unavailable entry point. Original script retained under archive/core_simulation/tools.",
+      "references": []
+    },
+    "scripts/profile_simulation.py": {
+      "disposition": "Historical check or demo. Excluded from release evidence.",
+      "references": [
+        "archive.core_simulation.legacy_simulation_engine"
+      ]
+    },
+    "scripts/verify_agentic_simulation.py": {
+      "disposition": "Historical check or demo. Excluded from release evidence.",
+      "references": [
+        "archive.core_simulation.legacy_simulation_engine"
+      ]
+    },
+    "scripts/verify_ka_contract_parity.py": {
+      "disposition": "Active Phase 19 verification. Regenerated and checked integration authority.",
+      "references": []
+    },
+    "scripts/verify_layer5_new.py": {
+      "disposition": "Retained historical LangGraph assertions fail on the surviving memory integration engine.",
+      "references": [
+        "archive.core_simulation.layer5_integration"
+      ]
+    }
+  },
+  "singular_backend_references": 0,
+  "direct_old_package_imports": 0,
+  "removed_tests": 0,
+  "CU-3": "Owner deferred to post-release maintenance. No decomposition."
+}

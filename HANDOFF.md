@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-006 |
 | Title | Current checkpoint and next action |
-| Document version | v1.34.0 |
+| Document version | v1.35.0 |
 | Product version | 4.5.0 |
 | Status | active |
 | Audience | Product owner, maintainers, release reviewers, and the next execution session |
@@ -22,11 +22,50 @@
 | Supporting update plan | `docs/audits/DataLogicEngine_Consolidated_Update_Plan_2026-08-18.md` (CU-2 4.4.3 exact-source portable engineering rebuild is complete while fresh-installed/provider/signing proof remains open; CU-3 decision-gated; CU-4 copy-only scope owner-approved and deferred until after CU-2; CU-5 source/publication partial) |
 | Supporting installed-chat repair plan | `docs/audits/INSTALLED_GOVERNED_CHAT_REPAIR_PLAN_2026-08-26.md` (source work through CHAT-QC-05 and the 4.4.6 clean-commit engineering rebuild are complete; installed CHAT-QC-06 acceptance remains open) |
 | Completed phase | Phase 18 closed incomplete with unresolved integration transferred without waiver |
-| Current phase | Phase 19 release program with compliance remediation Phases B and D in progress. PR #148 covers source integration only. Installed acceptance, signing, lifecycle, Phase A and CP19-M remain open. |
+| Current phase | Phase 19 release program with compliance remediation Phases B and D in progress. PR #149 verifies Stage 3 source only. Installed acceptance, signing, lifecycle, Phase A and CP19-M remain open. |
 | Release verdict | Production/public release: **NO-GO** |
 | Historical handoff | `docs/archive/session-history/HANDOFF_2026-12-11_through_2026-12-13.md`, `docs/archive/session-history/HANDOFF_2026-07-13_through_2026-12-10.md` and `docs/archive/session-history/HANDOFF_through_2026-07-12.md` |
 
 ## December 25 restart point
+
+### Stage 3 source checkpoint
+
+[Draft PR #149](https://github.com/kherrera6219/DataLogicEngine/pull/149)
+is for verification only. **Leave main at 7c96e26d.** Kevin approved branch
+CI and deferred CU-3 to post-release maintenance. No release, installed
+upgrade or paid execution is approved. Formal entry remains open pending
+the earlier enterprise gates. Keep the 2% high-risk reduction and hold all
+high-risk answers. Unpriced calls under dollar caps stay blocked.
+
+| Area | Source evidence | Remaining boundary |
+|---|---|---|
+| 3.1 | [Nine client paths and two disconnects](reports/remediation/2026-12-25-Stage3-local/parity_checks.json) cover 47 interactions. Closing a native stream now finalizes cancellation before event-loop teardown. | The provider was controlled. Check the separate PostgreSQL job for live database results. |
+| 3.2 | [Reopened receipts](reports/remediation/2026-12-25-Stage3-local/execution_checks.json) cover a completed simulation, cancellation after the first turn, a real local MCP file read and offline retries. Trace reconstruction needs no provider. | Trace replay remains HTTP 501. Review uncertain delivery with the provider before resubmitting. |
+| 3.3 | [Eight independently reviewed screenshots](reports/remediation/2026-12-25-Stage3-local/ui-independent-review.json) cover claim positions, conflicting revisions, nested steps and saved chat. The final targeted UI suite passed 155 tests. | These are synthetic source captures. Human baseline approval and installed acceptance remain open. |
+| 3.4 | [Algorithm review](reports/remediation/2026-12-25-Stage3-local/algorithm_review.md) links 213 entries and reconciles the review inventory. The standard sample executed 36 IDs, a further 175 ran only under qualification and two were disabled. | Proposal traces do not prove a production write. Three fallback scores remain flagged for separate review. |
+
+**Windows verification.** The first local migration archive had 4,516
+passes, 19 skips and 30 failures. Twenty-nine concerned isolated connector
+permissions or lifecycle. The Git-history test passed on rerun in the Git
+checkout, alongside twelve other documentation tests. The subsequent
+combined selection passed 568 cases. In the first GitHub Windows run the
+connector checks passed. Five client scenarios failed after earlier tests
+reloaded the API module. The revised fixture targets the registered routes
+and retains all response and accounting assertions. Collection rose from 4,565 to
+4,604 with one explained parameter rename and no unexplained loss.
+The initial cached type result missed 51 diagnostics. The corrected
+source passed a fresh locked mypy run. Both confidence schemas and all
+runtime defaults matched. Consult the latest PR checks before any sign-off.
+
+**Structural scope.** See the [CR-D3 disposition](reports/remediation/2026-12-25-Stage3-local/migration_checks.json)
+and [CR-D4 test references](reports/remediation/D4_SUPPRESSIONS.md).
+The active simulation runner remains under `backend/simulation`.
+Legacy master refinement lacks a compatible memory writer. Its placeholder
+result is excluded from governed evidence. The old Layer 5 graph probe
+still fails because the surviving engine does memory synthesis. No
+historical demonstration substitutes for an execution receipt.
+
+### Earlier main and dependency checkpoint
 
 **4.5.0 remains release_blocked.** The owner authorized a one-time source
 merge of [PR #148](https://github.com/kherrera6219/DataLogicEngine/pull/148)
@@ -96,11 +135,8 @@ this selection to certify audit delivery.
   queue item. Review the saved evidence and provider usage before deciding
   whether another call is safe. Never repeat a call to repair a receipt.
 
-Formal Stage 3 entry remains on hold. The queue checks cover sequential requests
-with a temporary encrypted queue. Concurrent drainers, interrupted workers,
-external payment receipts and a live PostgreSQL server still need proof.
-Keep the high-risk hold, paid evaluation hold and release block. No
-installed build was changed.
+These initial queue checks covered sequential requests. The Stage 3
+source checkpoint above adds concurrent and interrupted workers.
 
 ## December 24 restart point
 
