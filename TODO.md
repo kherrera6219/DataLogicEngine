@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-005 |
 | Title | Open production work and release blockers |
-| Document version | v1.22.0 |
+| Document version | v1.31.0 |
 | Product version | 4.5.0 |
 | Status | release_blocked |
 | Audience | Product owner, engineering, assurance, and release reviewers |
@@ -14,18 +14,122 @@
 | Approver | Kevin Herrera, Product Owner |
 | Source of authority | `PRODUCTION_COMPLETION_PLAN_2026.md` and validated phase evidence |
 | Confidentiality | Public |
-| Last reviewed | 2026-12-19 |
+| Last reviewed | 2026-12-25 |
 | Next-review trigger | Phase checkpoint, blocker disposition, or release-decision change |
 | Requirements and evidence | Active plan and `reports/production-readiness/2026/` |
 | Active plan | `PRODUCTION_COMPLETION_PLAN_2026.md` v1.85.0 |
 | Supporting compliance program | `docs/compliance/REMEDIATION_PLAN.md` (CR-A0 … CR-G12); agent entry point `AGENTS.md` |
 | Completed phase | Phase 18 closed incomplete with all unresolved integration transferred without waiver |
-| Current phase | Phase 19 release program with compliance remediation Phases B and D in progress. Main is at `ed2efa7` (PRs #118–#141 merged; #142 open). Installed acceptance, signing, Phase A and CP19-M remain open. |
+| Current phase | Phase 19 release program with compliance remediation Phases B and D in progress. PR #148 covers source integration only. Installed acceptance, signing, Phase A and CP19-M remain open. |
 | Release decision | Production/public release: **NO-GO** |
 | Historical backlog | `docs/archive/session-history/TODO_through_2026-07-12.md`, `docs/archive/session-history/TODO_history_2026-07-13_through_2026-12-13.md`, and `docs/archive/session-history/TODO_history_2026-12-13_checkpoint.md` |
 
 This file contains current open work only. Detailed requirements, stop
 conditions, and exit gates remain authoritative in the active root plan.
+
+## December 25 checkpoint
+
+- [x] Reconcile PR #143 with the enterprise README, contract index and release history.
+- [x] Record the owner's [one-time source merge decision](HANDOFF.md#december-25-restart-point)
+      for PR #148. The normal checks still apply to subsequent merges.
+- [ ] Verify the main commit and record the exact CI results. Resolve the
+      Pillow advisory and outstanding checks before release qualification.
+
+## December 24 checkpoint
+
+- [x] Recheck the [CP19-F repair](reports/remediation/2026-12-24-CP19-DEH-local/persona_attribution.json)
+      on [PR #148](https://github.com/kherrera6219/DataLogicEngine/pull/148).
+      Windows recorded 4,377 passes, 19 skips and zero failures or errors
+      on `3b5f496d` before the dependency changes.
+- [x] Prepare the five available dependency repairs on
+      `enterprise/pr148-dependency-repair`. The owner authorized the
+      required dependency updates. See the [Windows checks and limitations](HANDOFF.md#december-24-restart-point).
+- [ ] Resolve [CVE-2026-137940](https://github.com/python-pillow/Pillow/security/advisories/GHSA-rr9w-vmjp-9cg9)
+      with a published patched Pillow version. Verify the hashes, regenerate
+      the release lock and retest parsing, ingestion and packaging.
+      The first two Linux audits failed on this finding.
+- [ ] Run a clean Node 24 install and frontend tests with the new lock.
+      Verify both dependency audits on the updated source.
+      Confirm Windows and Linux tests, coverage, Docker and packaging on
+      the exact integration commit. See the December 25 source exception.
+      Keep the release block in place.
+
+- [x] Preserve the [December baseline](reports/remediation/2026-12-24-CR-A0-local/BASELINE.md)
+      and November evidence. Record both Windows runs and the test environment.
+- [x] Repair path containment and retain the existing tests. The 55 focused
+      cases passed and all original case IDs remain in collection.
+- [x] Align the CR-D3 caller inventory and CR-D5 generator command in the
+      [orders](docs/compliance/REMEDIATION_PLAN.md) and
+      [task data](docs/compliance/remediation_tasks.json). Implementation
+      gates remain open. Defer CU-3 during the first two repair gates.
+- [ ] Requalify all 29 connector failures and all 19 skipped cases on Windows
+      with the approved locks and isolated services. Run the full patched
+      suite with zero failures and zero setup or collection errors. Preserve
+      the 4,534 cases collected after the trace checks and justify changes.
+- [ ] Verify the effective Windows Backend Tests requirement on main at
+      integration time. Record CR-A3 disposition and Kevin's Phase A decision.
+- [x] Compare the 30-day control, 90-day substitution, duplicate sources,
+      local title review and failed trace with a separate process after
+      restart. See the [CP19-H results](reports/remediation/2026-12-24-CP19-H-local/memory_checks.json).
+- [x] Test interrupted writes, cancellation during trace persistence,
+      restore from backup, same-owner retries and identical text across
+      separate owners, principals and tenants.
+- [ ] Keep G01-G04 open. Verify server-side consent and approval records,
+      sensitivity, source supersession, prior-state comparisons and all
+      direct trusted-write callers. Verify full-request retries and reconcile
+      orphaned quarantine records without repeating a billable operation.
+- [x] Test simultaneous local writers, stale shutdown saves, record-specific
+      withdrawal, failed confirmation and a process exit between replacements.
+      See the [Windows results](reports/remediation/2026-12-24-CP19-DEH-local/integrity.json).
+- [x] Reproduce the 90-day substitution through local ingestion, retrieval,
+      release and storage. Verify refusal, correct owner recall and exclusion
+      of stale memory before and after indexing. See the
+      [ingestion replay](reports/remediation/2026-12-24-CP19-DEH-local/ingestion.json).
+- [x] Check short answers, the 51st statement, competing links, distinct
+      quotes at one URL, invalid measurements, evidence age, rejection
+      redaction and KA-026 propagation. The [Windows selection](reports/remediation/2026-12-24-CP19-DEH-local/checks.json)
+      passed with one Neo4j skip. Keep the scope and exceptions in the
+      [handoff](HANDOFF.md#december-24-restart-point).
+- [x] Record Kevin's December 24 decision to keep 2% confidence decay and
+      block high-risk delivery. All 20 high-risk controls remained blocked,
+      including four perfect scores. Standard risk retained its positive
+      control. Preserve the 0.995 minimum and report policy refusals separately.
+- [x] Exercise single, duplicate and multiple unverified web references.
+      Show distinct excerpts in the chat Sources panel with provenance,
+      explicit verification status and per-run isolation.
+- [x] Exclude provisional records and incident links from owner exports
+      and counts while keeping internal recovery snapshots complete.
+- [x] Verify [saved evidence and trace downloads](reports/remediation/2026-12-24-CP19-DEH-local/trace_recovery.json)
+      with repeated text and two excerpts from one page. Preserve the
+      unverified designation. Reject mismatched run IDs and stale exports.
+      Confirm that missing token counts leave the saved evidence readable.
+- [ ] Keep G01-G06 open pending wider wording and scope controls, direct
+      readers, installed storage and signed-build chat verification.
+      Check keyboard navigation, scaling, offline recovery and trace display.
+- [x] Apply Kevin's decision to block unpriced calls under dollar caps.
+      Preserve the uncapped call and token controls. Test search with and
+      without a cap and prior unpriced usage in the current month.
+- [x] Recheck the three [G09 diagnostic failures](reports/remediation/2026-12-24-CP19-DEH-local/metering.json)
+      with simulated dispatch and disposable SQLite. Verify atomic
+      reservations, cancellation, retries and failed persona accounting.
+- [x] Reconcile a matching synthetic receipt after the reserving process
+      exits. Verify that duplicate and conflicting receipts cannot reassign
+      or release a hold. Inspect the SQL generated for PostgreSQL offline.
+- [ ] Keep Stage 3 entry and paid testing on hold. Exercise a disposable
+      PostgreSQL server with competing independent clients, interrupted
+      workers, lock failure and rollback. Establish receipt provenance,
+      owner scope, provider-specific token bounds, tool costs and dated
+      prices. Reconcile the approved budget before any paid run.
+
+## December 21 checkpoint
+
+- [x] Test restore compensation, legacy archive contents, profile export scope,
+      missing token counts, governance fields and degraded audit receipts.
+- [x] Reconcile the #143 draft against the current README and generated contract index.
+- [ ] Complete the [review inventory](docs/audits/DataLogicEngine_Review_Inventory_2026-12-21.md)
+      dispositions under the existing compliance work orders.
+- [ ] Verify recovery, provider evaluations, connector permissions and private
+      network restrictions on the exact signed candidate. Retain Phase A and B gates.
 
 ## December 19 checkpoint
 

@@ -47,7 +47,7 @@ Status: `engineering_candidates_not_production_approved`. Runtime: `podman 6.0.1
 |---|---|
 | OpenAPI format | `3.0.3` |
 | OpenAPI title | `DataLogicEngine API` |
-| OpenAPI document version | `4.4.4` |
+| OpenAPI document version | `4.5.0` |
 | OpenAPI path count | `67` |
 | Live Flask route count | `351` |
 | Unclassified live routes | `0` |
@@ -56,7 +56,7 @@ Status: `engineering_candidates_not_production_approved`. Runtime: `podman 6.0.1
 
 ## Environment contract
 
-The tracked `.env.template` declares `48` unique keys. Presence in this generated list is configuration discoverability, not permission
+The tracked `.env.template` declares `49` unique keys. Presence in this generated list is configuration discoverability, not permission
 to use an unsupported deployment or bypass production validation.
 
 | Environment key |
@@ -73,6 +73,7 @@ to use an unsupported deployment or bypass production validation.
 | `DB_POOL_SIZE` |
 | `DB_POOL_TIMEOUT` |
 | `DLE_EXTERNAL_TELEMETRY_ENABLED` |
+| `DLE_GATEWAY_CORS_ORIGINS` |
 | `FLASK_DEBUG` |
 | `FLASK_ENV` |
 | `GLOBAL_RATE_LIMIT` |

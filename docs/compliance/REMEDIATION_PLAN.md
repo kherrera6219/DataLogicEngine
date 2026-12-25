@@ -757,37 +757,132 @@ python -m pytest tests/ --no-cov -q 2>&1 | tail -2
 
 ---
 
-### CR-D3 · Archive `core/simulation/`
+### CR-D3 - Archive `core/simulation/` - `HUMAN-GATE`
 
 **Depends on:** CR-A1
-**Allowed paths:** `core/simulation/`, `archive/`, the three importing test files
-**Sessions:** 1–2
 
-**The finding.** `core/simulation/simulation_engine.py` is 1,444 lines described in the June audit as "the live pipeline engine." Its constructor imports `backend.knowledge_algorithm` — **singular** — a package that does not exist (only `backend.knowledge_algorithms`, plural, 227 files). The imports always fail, the `except` always fires, and `axis_mapper`, `truth_engine`, and `workflow_loader` are always `None`. Consequently line 629 makes workflow step loading a permanent no-op and line 1341 means the 17-axis vector is never computed in this engine. `core/simulation/refinement_workflow.py` has the same defect at lines 31–35.
+**Sessions:** 2
 
-Three active test files still import it: `test_phase19_cp19b_contract_parity.py`, `test_sekre_wiring.py`, `test_phase10_simulation_authority.py`.
+2026-12-24 G16 scope review of the modified local working tree based on 45f9baf4. CR-D3 remains open. Two modules under `core/simulation/` and six archived scripts reference the missing `backend.knowledge_algorithm` package. The original three-test estimate overlooked runtime, tooling and test dependencies.
 
-**Verify first:**
+This scope supersedes the older work order for future edits. The August review identified failed imports in `core/simulation/simulation_engine.py` and `core/simulation/refinement_workflow.py`. The December 12 checkpoint counted 24 test files and seven archived scripts. The current count is 21 direct test imports, two dynamic test imports and one test reading source and checking forbidden imports. Six archived scripts contain seven singular import statements. Three runtime modules and 20 scripts import the legacy tree. Two more tools refer to its files by path.
+
+The three original test names resolve under `tests/knowledge_algorithms/` (CP19-B), `tests/simulation/` (SEKRE) and `tests/unit/` (Phase 10). Retain the Phase 10 source checks and both CP19-G checks on legacy module disposition and product entry points. Review historical scripts separately from active routes. The shell checks below require grep status 1 for each empty scan so read errors also block the gate.
+
+**Allowed paths**
+
+Only the listed paths are in scope. Read-only checks can inspect their consumers.
+
+**Source, archive and guide**
+
+- `core/simulation/`
+- `archive/core_simulation/`
+- `docs/DEVELOPER_GUIDE.md`
+
+**Runtime callers**
+
+- `backend/location_context_engine.py`
+- `core/orchestration/master_workflow.py`
+- `core/system/system_initializer.py`
+
+**Tools with source paths**
+
+- `scripts/build_ka_integration_authority.py`
+- `scripts/verify_ka_contract_parity.py`
+
+**Script callers**
+
+- `scripts/archive/verify_deep_logic.py`
+- `scripts/archive/verify_final_integration.py`
+- `scripts/archive/verify_phase4_workflow.py`
+- `scripts/archive/verify_stack_integration.py`
+- `scripts/archive/verify_updates.py`
+- `scripts/create_simulation_database.py`
+- `scripts/demos/compliance/run_refinement_workflow_demo.py`
+- `scripts/demos/layers/run_layer1_demo.py`
+- `scripts/demos/layers/run_layered_database_demo.py`
+- `scripts/demos/layers/run_ukg_layer7_demo.py`
+- `scripts/demos/layers/run_ukg_layer8_demo.py`
+- `scripts/demos/layers/run_ukg_layer9_10_demo.py`
+- `scripts/demos/simulation/quad_demo.py`
+- `scripts/demos/simulation/run_quad_demo.py`
+- `scripts/demos/simulation/run_ukg_simulation_demo.py`
+- `scripts/demos/simulation/ukg_simulation_demo.py`
+- `scripts/demos/standalone/run_ukg_demo.py`
+- `scripts/profile_simulation.py`
+- `scripts/verify_agentic_simulation.py`
+- `scripts/verify_layer5_new.py`
+
+**Archived singular imports**
+
+- `scripts/archive/verify_axis_mapper.py`
+- `scripts/archive/verify_batch_e.py`
+- `scripts/archive/verify_ka_infra.py`
+- `scripts/archive/verify_phase5_coordinates.py`
+- `scripts/archive/verify_phase6_full_axes.py`
+- `scripts/archive/verify_truth_engine.py`
+
+**Direct test imports**
+
+- `tests/knowledge_algorithms/test_phase19_cp19b_contract_parity.py`
+- `tests/simulation/test_e2e_simulation_pipeline.py`
+- `tests/simulation/test_sekre_wiring.py`
+- `tests/simulation/test_simulation_layers.py`
+- `tests/test_simulation_stack.py`
+- `tests/unit/test_app_orchestrator_contracts.py`
+- `tests/unit/test_core_simulation_engine_contracts.py`
+- `tests/unit/test_gatekeeper_and_entry_contracts.py`
+- `tests/unit/test_knowledge_expert_schema_contracts.py`
+- `tests/unit/test_layer7_agi_helpers_contracts.py`
+- `tests/unit/test_layer8_quantum_contracts.py`
+- `tests/unit/test_legacy_memory_contracts.py`
+- `tests/unit/test_location_context_contracts.py`
+- `tests/unit/test_phase3_integrity_crash_controls.py`
+- `tests/unit/test_pov_engine_contracts.py`
+- `tests/unit/test_pov_policy_and_delta_contracts.py`
+- `tests/unit/test_recursive_self_awareness_contracts.py`
+- `tests/unit/test_refinement_loop_contracts.py`
+- `tests/unit/test_sample_data_generator_contracts.py`
+- `tests/unit/test_simulation_refinement_orchestrator_contracts.py`
+- `tests/unit/test_viewpoint_query_neural_contracts.py`
+
+**Dynamic test imports**
+
+- `tests/knowledge_algorithms/test_phase19_cp19g_refinement_workflow.py`
+- `tests/unit/test_optional_imports_fail_loudly.py`
+
+**Source and negative assertions**
+
+- `tests/unit/test_phase10_simulation_authority.py`
+
+**Verify first**
 
 ```bash
-python -c "import backend.knowledge_algorithm" ; echo "exit=$?"   # expect ModuleNotFoundError
+python -c "import importlib.util as u, sys; sys.exit(u.find_spec('backend.knowledge_algorithm') is not None)"
 python -c "import backend.knowledge_algorithms; print('ok')"
+git grep -nE 'core[./]simulation\b|from core import .*simulation|backend\.knowledge_algorithm\b' -- '*.py'
 ```
 
 **Steps**
 
-1. Confirm Phase 19's position that `GovernedExecutionOrchestrator` is the only product path.
-2. Move `core/simulation/` to `archive/core_simulation/` with a `README.md` stating the date, the reason, and the commit it was live at.
-3. Delete the dead import blocks rather than carrying them into the archive.
-4. Repoint or retire the three test files. If a test genuinely covers current behavior, it must be repointed at the governed path; if it only covers the dead engine, retire it with a note. **Retiring a test is a `HUMAN-GATE`.**
-5. Note the near-collision between `knowledge_algorithm` and `knowledge_algorithms` — two package names one character apart, one of which no longer exists — in the developer guide.
+1. Obtain Kevin's CR-D3 disposition before edits. Recheck all paths, imports, dynamic loads and file reads on the chosen revision. Stop on scope drift. HD-8 remains open for any proposed retirement.
+2. Verify governed answers use `GovernedExecutionOrchestrator` in `backend/governed_execution/orchestrator.py`. Trace `backend/routes/simulation_routes.py` through `backend/simulation/jobs.py` to `backend/simulation/multi_agent_engine.py` and check `backend/truth_engine/api.py` stays independent of legacy engines. Preserve all active behavior.
+3. Resolve the location wrapper and initializer, then the memory, refinement and layer imports in `core/orchestration/master_workflow.py`. Map each tool and script to a working owner or explicit archival disposition. Preserve CP19-B parity and CP19-G exclusions. Stop if generated authority files or other paths need separate approval.
+4. Repoint current behavior tests to the governed path and retain equivalent coverage of historical contracts. Preserve the dynamic imports and source assertions against their correct targets. Do not delete, skip, weaken or silently retire tests. Record before and after collection and individual dispositions.
+5. Move `core/simulation/` to `archive/core_simulation/` with README.md recording the date, reason and last live commit. Remove dead singular import blocks and stale references from all Python files including archived scripts. Document the distinction between `backend.knowledge_algorithms` and `core.knowledge_algorithm` in `docs/DEVELOPER_GUIDE.md`.
+6. Run the exit gate in an isolated clean Windows checkout. Require zero failures, setup errors or collection errors and no unexplained collection loss. Keep Phase A, CU-3 and other release decisions separate.
 
 **Exit gate**
 
 ```bash
-test ! -d core/simulation && test -d archive/core_simulation && \
-! grep -rn "backend\.knowledge_algorithm\b" --include="*.py" . && \
-python -m pytest tests/ --no-cov -q 2>&1 | tail -2
+test ! -e core/simulation && \
+test -d archive/core_simulation && \
+test -s archive/core_simulation/README.md && \
+(grep -rnE 'backend\.knowledge_algorithm\b' --include='*.py' .; test "$?" -eq 1) && \
+(grep -rnE '^[[:space:]]*(from|import)[[:space:]]+core\.simulation\b|^[[:space:]]*from[[:space:]]+core[[:space:]]+import[[:space:]]+.*\bsimulation\b' --include='*.py' .; test "$?" -eq 1) && \
+python scripts/verify_ka_contract_parity.py --no-write && \
+python scripts/verify_ka_integration_authority.py --no-write && \
+python -m pytest tests/ --no-cov -q --tb=short -rE
 ```
 
 ---
@@ -815,20 +910,58 @@ test -f reports/remediation/D4_SUPPRESSIONS.md
 
 ---
 
-### CR-D5 · Reconcile the capability manifest
+### CR-D5 - Reconcile the capability manifest
 
 **Depends on:** CR-A1
-**Allowed paths:** KA registry/manifest files, `docs/`
+
 **Sessions:** 1
 
-The manifest marks roughly 211 of 213 canonical capabilities "production-enabled," while the live L1–L10 default path touches about 20 (KA-001–007, 010, 012, 013, 018, 022, 024, 027, 028, 030, 038, 061, 062, 1074, 1107). The rest are reachable through the selector, but "production-enabled" as a product claim means something stronger than "importable."
+2026-12-24 G16 scope review of the modified local working tree based on 45f9baf4. CR-D5 remains open. The existing generator checks three catalogs. Of 213 canonical entries, 211 have `admission.production_enabled`. The declared integration split is 16 `required_when_stage_applicable`, 141 `conditional`, 55 `conditional_effect_proposal` and one `reserved_disabled`. These settings do not establish observed default execution.
 
-Introduce honest state values — for example `live-default`, `selector-reachable`, `implemented-untested` — and reclassify every capability against evidence. Generate the classification from the code rather than editing it by hand, so it cannot drift again.
+This scope supersedes the older work order for future edits. The August estimate of about 20 default capabilities is historical. Reproduce usage from current owning workflows. The generator compares these three outputs without writing in `--check` mode.
+
+- `backend/knowledge_algorithms/ka_manifest.v1.generated.json`
+- `sdk/UKG_Python_SDK/ukg_sdk/data/ka_manifest.v1.generated.json`
+- `sdk/DataLogicEngine_TypeScript_SDK/src/ka-manifest.generated.ts`
+
+Use the existing selector and qualification tests as independent checks. The `cr_d5` selection below is required new coverage in the existing runtime manifest test file. The gate must fail if no classification tests run. Implementation and qualification remain open.
+
+**Allowed paths**
+
+Only the listed paths are in scope. Read-only checks can inspect their consumers.
+
+**Generator and verification**
+
+- `scripts/build_ka_runtime_manifest.py`
+- `scripts/verify_ka_runtime_authority.py`
+
+**Classification and parity tests**
+
+- `tests/knowledge_algorithms/test_phase18_runtime_manifest.py`
+- `tests/unit/test_ka_manifest_integrity.py`
+
+**Verify first**
+
+```bash
+python scripts/build_ka_runtime_manifest.py --check
+```
+
+**Steps**
+
+1. Recount canonical IDs and compare the server and both SDK catalogs. Preserve admission flags, public schemas and SDK behavior. Stop for Kevin's approval if a public field, metric, response or generated contract needs to change.
+2. Trace `backend/governed_execution/ten_layers.py`, `backend/governed_execution/refinement.py` and `backend/governed_execution/knowledge_lifecycle.py` through `ManifestKASelector.plan` and `KAPlanExecutor.execute` in `backend/knowledge_algorithms/selection.py` to `CanonicalKAController.execute` in `backend/knowledge_algorithms/controller.py`. Separate selection, execution and committed effects.
+3. Generate a reproducible internal usage classification from code and versioned evidence for every canonical ID. Record the revision, workflow, owning test or trace, stage and observed outcome. Require successful execution on an applicable default workflow for `live-default`. Require a valid selection plan for `selector-reachable`. Keep `implemented-untested`, disabled and unavailable entries explicit. Preserve evidence of `conditional` executions separately.
+4. Extend verification to reject missing or duplicate IDs, stale or absent supporting evidence, and execution claims based only on imports, admission, proposals or selection. Include positive and negative `cr_d5` tests in `tests/knowledge_algorithms/test_phase18_runtime_manifest.py`. Emit the classification with the internal verification result for downstream use, without editing historical evidence.
+5. Run the full exit gate. Catalog drift checks alone cannot close CR-D5. Require actual execution of the classification tests with no skips, failures, setup or collection errors.
 
 **Exit gate**
 
 ```bash
-python scripts/generate_ka_manifest.py --check   # exits nonzero if manifest disagrees with code
+python scripts/build_ka_runtime_manifest.py --check && \
+python scripts/verify_ka_runtime_authority.py --no-write && \
+python scripts/verify_ka_selector_dag.py --no-write && \
+python -m pytest tests/knowledge_algorithms/test_phase18_runtime_manifest.py -k cr_d5 --no-cov -q --tb=short -rE && \
+python -m pytest tests/knowledge_algorithms/test_phase18_runtime_manifest.py tests/unit/test_ka_manifest_integrity.py tests/knowledge_algorithms/test_phase19_cp19c_selector_dag.py tests/knowledge_algorithms/test_phase19_cp19k_qualification.py --no-cov -q --tb=short -rE
 ```
 
 ---

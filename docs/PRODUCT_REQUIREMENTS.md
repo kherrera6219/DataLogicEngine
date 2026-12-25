@@ -25,8 +25,8 @@ needed to claim that contract is satisfied. This document states requirements;
 it does not convert an engineering checkpoint into production approval.
 
 CP19-L passed on 2026-08-10 and an older clean unsigned candidate installed and
-reached readiness with retained app-owned data. The 4.5.0 engineering
-installer is a different, unsigned artifact with no recorded installed or
+reached readiness with retained app-owned data. The two 4.5.0 engineering
+builds are distinct unsigned artifacts. Neither has recorded installed or
 provider acceptance. CP19-M signed installed and all retained acceptance
 requirements remain binding for the exact final artifact; source integration
 does not authorize release.
@@ -66,11 +66,10 @@ acceptance passes.
 
 ## Explicit exclusions
 
-The 4.5.0 contract excludes public-internet gateway exposure, public
+The 4.5.0 production boundary excludes public-internet gateway exposure, public
 self-registration, multi-tenancy, vendor-hosted customer data or API spend,
 Kubernetes, managed cloud databases as production authorities, mobile clients,
-and macOS or Linux packaging. CORS/browser gateway use and network MCP
-connectors are also excluded unless a later approved requirement reopens them.
+and macOS or Linux packaging. Same-host browser access to /v1 with client keys and no cookies is an engineering checkpoint only. Production browser access, remote clients and network MCP connectors remain outside the approved boundary.
 
 ## Functional requirements
 

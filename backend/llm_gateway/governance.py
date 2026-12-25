@@ -5,6 +5,7 @@ AI governance controls for the LLM gateway execution path.
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import uuid
@@ -12,10 +13,15 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, Optional
 
-from sqlalchemy import func
+from sqlalchemy import case, func
+from sqlalchemy.exc import SQLAlchemyError
 
 from backend.security.ai_guardrail import AIGuardrailService
 from backend.security.prompt_injection_shield import validate_user_input
+
+
+class UsageUnavailable(RuntimeError):
+    """Daily consumption could not be established for a metered request."""
 
 
 @dataclass
@@ -110,21 +116,22 @@ class AIGovernanceEngine:
     def _daily_usage_tokens(
         self, user_id: Optional[int], api_key_id: Optional[str]
     ) -> int:
-        if not self.db:
-            return 0
-        if not user_id and not api_key_id:
-            return 0
-        try:
-            from models import LLMProviderUsage
-        except Exception:
-            return 0
+        if self.db is None:
+            raise UsageUnavailable("usage_store_unavailable")
+        from models import LLMProviderUsage
 
         start_of_day = datetime.now(UTC).replace(
             hour=0, minute=0, second=0, microsecond=0
         )
+        # SUM ignores NULL. A partial day must not appear to be a lower spend.
+        tokens = LLMProviderUsage.tokens_in + LLMProviderUsage.tokens_out
         query = self.db.query(
-            func.coalesce(
-                func.sum(LLMProviderUsage.tokens_in + LLMProviderUsage.tokens_out), 0
+            case(
+                (
+                    func.count(tokens) == func.count(),
+                    func.coalesce(func.sum(tokens), 0),
+                ),
+                else_=None,
             )
         ).filter(LLMProviderUsage.created_at >= start_of_day)
 
@@ -138,10 +145,11 @@ class AIGovernanceEngine:
             except (TypeError, ValueError, AttributeError):
                 pass
 
-        try:
-            return int(query.scalar() or 0)
-        except Exception:
-            return 0
+        total = query.scalar()
+        # SQL coalesce already returns zero for a successful empty sum.
+        if total is None:
+            raise UsageUnavailable("usage_total_missing")
+        return int(total)
 
     def prepare_request(self, request: Any, query: str) -> GovernanceDecision:
         normalized_query = str(query or "").strip()
@@ -252,9 +260,29 @@ class AIGovernanceEngine:
             ),
             minimum=1_000,
         )
-        used_tokens_today = self._daily_usage_tokens(
-            request.user_id, request.api_key_id
-        )
+        # Only a named principal has a daily ledger. Unscoped work still
+        # passes through the per-request budget above.
+        used_tokens_today = 0
+        if request.user_id or request.api_key_id:
+            try:
+                used_tokens_today = self._daily_usage_tokens(
+                    request.user_id, request.api_key_id
+                )
+            except (
+                ImportError,
+                SQLAlchemyError,
+                RuntimeError,
+                OSError,
+                TypeError,
+                ValueError,
+            ):
+                return GovernanceDecision(
+                    ok=False,
+                    query=normalized_query,
+                    error="Daily token accounting unavailable",
+                    estimated_request_tokens=estimated_request_tokens,
+                    governance_flags=["daily_usage_unavailable"],
+                )
         if used_tokens_today + estimated_request_tokens > daily_budget:
             return GovernanceDecision(
                 ok=False,
@@ -336,7 +364,7 @@ class AIGovernanceEngine:
             return None
         try:
             pricing = json.loads(raw_pricing)
-        except Exception:
+        except (TypeError, ValueError):
             return None
         if not isinstance(pricing, dict):
             return None
@@ -346,14 +374,22 @@ class AIGovernanceEngine:
         if not isinstance(selected_rate, dict):
             return None
         try:
+            if any(isinstance(selected_rate[k], bool) for k in ("input", "output")):
+                return None
             input_rate = float(selected_rate["input"])
             output_rate = float(selected_rate["output"])
-        except (KeyError, TypeError, ValueError):
+        except (KeyError, TypeError, ValueError, OverflowError):
+            return None
+        if not all(
+            math.isfinite(rate) and rate >= 0 for rate in (input_rate, output_rate)
+        ):
             return None
 
         in_cost = (max(0, int(tokens_in)) / 1000.0) * input_rate
         out_cost = (max(0, int(tokens_out)) / 1000.0) * output_rate
-        return round(in_cost + out_cost, 8)
+        return (
+            round(in_cost + out_cost, 8) if math.isfinite(in_cost + out_cost) else None
+        )
 
     def record_audit_event(self, **payload: Any) -> None:
         if not self.db:

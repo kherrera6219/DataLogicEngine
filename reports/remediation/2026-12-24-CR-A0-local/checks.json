@@ -1,0 +1,3053 @@
+{
+  "order_verification": {
+    "command": {
+      "command": [
+        "$RUN\\v\\Scripts\\python.exe",
+        "-m",
+        "pytest",
+        "tests/unit/test_documentation_authority.py",
+        "tests/unit/test_phase17_documentation.py",
+        "tests/security/test_egress_audit.py",
+        "--no-cov",
+        "--tb=short",
+        "-q",
+        "-rEf",
+        "--strict-markers",
+        "--junitxml=$RUN\\orders\\cases.xml"
+      ],
+      "exit": 0,
+      "start": "2026-12-24T00:58:48.955953-08:00",
+      "end": "2026-12-24T00:59:12.419189-08:00",
+      "sha256": "d3d9a98411aaf2f0717ff738f793a3614737f61af263df4b1a64dd13a3936bb7"
+    },
+    "counts": {
+      "passed": 18
+    },
+    "changed": [
+      "CR-D3",
+      "CR-D5"
+    ]
+  },
+  "plan_files": {
+    "docs/compliance/README.md": "ca74312fb654e39cdb10645a4ee02d3d7e30a019e0a8ba68b6f8a0096cadf542",
+    "docs/compliance/REMEDIATION_PLAN.md": "c377f7212a5294301a15e008fe605900bf4c1d9ba2917d925926b48a5a46b26e",
+    "docs/compliance/remediation_tasks.json": "5525db2d4adad582aa455950bc9c99a691a937d50d535f40e2074bdb1aa9d76e"
+  },
+  "post_repair_selections": {
+    "a1": {
+      "command": {
+        "command": [
+          "$RUN\\v\\Scripts\\python.exe",
+          "-m",
+          "pytest",
+          "tests/security/test_phase1_anonymous_mutations.py",
+          "--no-cov",
+          "-q",
+          "-rEf",
+          "--tb=short",
+          "--strict-markers",
+          "--junitxml=$RUN\\groups-a1\\cases.xml"
+        ],
+        "exit": 0,
+        "start": "2026-12-24T00:55:07.483333-08:00",
+        "end": "2026-12-24T00:55:21.316410-08:00",
+        "sha256": "23fea023af16c73c197fa471664d76cb98c63320bcb914b30e9cfcef3e9b6bad"
+      },
+      "counts": {
+        "passed": 19
+      },
+      "outcomes": [
+        {
+          "suite": "tests.security.test_phase1_anonymous_mutations",
+          "test": "test_anonymous_mutation_is_denied_before_validation[/api/v1/csp-report-payload0]",
+          "status": "passed",
+          "seconds": "0.182",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_anonymous_mutations",
+          "test": "test_anonymous_mutation_is_denied_before_validation[/api/methods-payload1]",
+          "status": "passed",
+          "seconds": "0.124",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_anonymous_mutations",
+          "test": "test_anonymous_mutation_is_denied_before_validation[/api/methods/cross-pillar-payload2]",
+          "status": "passed",
+          "seconds": "0.120",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_anonymous_mutations",
+          "test": "test_anonymous_mutation_is_denied_before_validation[/api/methods/cross-sector-payload3]",
+          "status": "passed",
+          "seconds": "0.125",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_anonymous_mutations",
+          "test": "test_anonymous_mutation_is_denied_before_validation[/api/methods/hierarchy-payload4]",
+          "status": "passed",
+          "seconds": "0.106",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_anonymous_mutations",
+          "test": "test_anonymous_mutation_is_denied_before_validation[/api/v1/pillar/-payload5]",
+          "status": "passed",
+          "seconds": "0.099",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_anonymous_mutations",
+          "test": "test_anonymous_mutation_is_denied_before_validation[/api/v1/pillar/test/expand-payload6]",
+          "status": "passed",
+          "seconds": "0.093",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_anonymous_mutations",
+          "test": "test_anonymous_mutation_is_denied_before_validation[/api/v1/pillar/test/sublevels-payload7]",
+          "status": "passed",
+          "seconds": "0.079",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_anonymous_mutations",
+          "test": "test_anonymous_mutation_is_denied_before_validation[/api/v1/pillar/analyze-text-payload8]",
+          "status": "passed",
+          "seconds": "0.104",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_anonymous_mutations",
+          "test": "test_anonymous_mutation_is_denied_before_validation[/api/v1/pillar/export-payload9]",
+          "status": "passed",
+          "seconds": "0.185",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_anonymous_mutations",
+          "test": "test_anonymous_mutation_is_denied_before_validation[/api/v1/pillar/mappings-payload10]",
+          "status": "passed",
+          "seconds": "0.167",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_anonymous_mutations",
+          "test": "test_anonymous_mutation_is_denied_before_validation[/api/v1/truth/core/session-payload11]",
+          "status": "passed",
+          "seconds": "0.122",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_anonymous_mutations",
+          "test": "test_anonymous_mutation_is_denied_before_validation[/api/v1/truth/core/session/test/process-payload12]",
+          "status": "passed",
+          "seconds": "0.095",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_anonymous_mutations",
+          "test": "test_anonymous_mutation_is_denied_before_validation[/api/v1/truth/gate/budget/test/reset-payload13]",
+          "status": "passed",
+          "seconds": "0.145",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_anonymous_mutations",
+          "test": "test_anonymous_mutation_is_denied_before_validation[/api/v1/truth/gate/evaluate-payload14]",
+          "status": "passed",
+          "seconds": "0.099",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_anonymous_mutations",
+          "test": "test_anonymous_mutation_is_denied_before_validation[/api/v1/truth/link/publish-payload15]",
+          "status": "passed",
+          "seconds": "0.095",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_anonymous_mutations",
+          "test": "test_anonymous_mutation_is_denied_before_validation[/api/v1/truth/memory/artifacts/test-payload16]",
+          "status": "passed",
+          "seconds": "0.104",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_anonymous_mutations",
+          "test": "test_anonymous_mutation_is_denied_before_validation[/graphql-payload17]",
+          "status": "passed",
+          "seconds": "0.112",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_anonymous_mutations",
+          "test": "test_every_live_mutation_rule_denies_anonymous_access",
+          "status": "passed",
+          "seconds": "0.935",
+          "detail": ""
+        }
+      ]
+    },
+    "a2": {
+      "command": {
+        "command": [
+          "$RUN\\v\\Scripts\\python.exe",
+          "-m",
+          "pytest",
+          "tests/security/test_session_security.py",
+          "--no-cov",
+          "-q",
+          "-rEf",
+          "--tb=short",
+          "--strict-markers",
+          "--junitxml=$RUN\\groups-a2\\cases.xml"
+        ],
+        "exit": 0,
+        "start": "2026-12-24T00:55:21.326259-08:00",
+        "end": "2026-12-24T00:55:34.739651-08:00",
+        "sha256": "740b7776ed1c1c7297b2da6de255ccf760eb6cd66c48c05f779bf85e7b6173d9"
+      },
+      "counts": {
+        "passed": 5
+      },
+      "outcomes": [
+        {
+          "suite": "tests.security.test_session_security",
+          "test": "test_session_cookie_security_defaults",
+          "status": "passed",
+          "seconds": "0.142",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_session_security",
+          "test": "test_api_session_mutation_blocks_untrusted_origin",
+          "status": "passed",
+          "seconds": "0.627",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_session_security",
+          "test": "test_api_session_mutation_requires_csrf_token_when_enforced",
+          "status": "passed",
+          "seconds": "0.363",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_session_security",
+          "test": "test_api_session_mutation_accepts_valid_csrf_token_when_enforced",
+          "status": "passed",
+          "seconds": "0.461",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_session_security",
+          "test": "test_signed_desktop_mutation_prefers_desktop_auth_over_stale_session",
+          "status": "passed",
+          "seconds": "0.757",
+          "detail": ""
+        }
+      ]
+    },
+    "a3": {
+      "command": {
+        "command": [
+          "$RUN\\v\\Scripts\\python.exe",
+          "-m",
+          "pytest",
+          "tests/security/test_phase1_secret_boundaries.py",
+          "--no-cov",
+          "-q",
+          "-rEf",
+          "--tb=short",
+          "--strict-markers",
+          "--junitxml=$RUN\\groups-a3\\cases.xml"
+        ],
+        "exit": 0,
+        "start": "2026-12-24T00:55:34.752025-08:00",
+        "end": "2026-12-24T00:55:46.709628-08:00",
+        "sha256": "5c0d3f16427708bb7693f6e94d30c4a9ab331cbf009ba18dd5a7cf31515525a8"
+      },
+      "counts": {
+        "passed": 11
+      },
+      "outcomes": [
+        {
+          "suite": "tests.security.test_phase1_secret_boundaries",
+          "test": "test_provider_credentials_use_dpapi_at_rest",
+          "status": "passed",
+          "seconds": "0.192",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_secret_boundaries",
+          "test": "test_runtime_storage_credentials_are_dpapi_protected",
+          "status": "passed",
+          "seconds": "0.019",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_secret_boundaries",
+          "test": "test_legacy_backup_requires_recovery_passphrase",
+          "status": "passed",
+          "seconds": "0.075",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_secret_boundaries",
+          "test": "test_legacy_backup_leaves_only_an_encrypted_archive",
+          "status": "passed",
+          "seconds": "0.443",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_secret_boundaries",
+          "test": "test_backup_excludes_secret_and_settings_files",
+          "status": "passed",
+          "seconds": "0.531",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_secret_boundaries",
+          "test": "test_structured_logging_redacts_credentials",
+          "status": "passed",
+          "seconds": "0.000",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_secret_boundaries",
+          "test": "test_windows_acl_helper_uses_current_user_and_system",
+          "status": "passed",
+          "seconds": "0.004",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_secret_boundaries",
+          "test": "test_wrong_kek_fails_without_overwriting_dek_registry",
+          "status": "passed",
+          "seconds": "0.202",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_secret_boundaries",
+          "test": "test_legacy_recovery_parity_and_rejection",
+          "status": "passed",
+          "seconds": "0.717",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_secret_boundaries",
+          "test": "test_interrupted_legacy_archive_cleans_staging",
+          "status": "passed",
+          "seconds": "0.074",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_secret_boundaries",
+          "test": "test_backup_metrics_release_database_before_return",
+          "status": "passed",
+          "seconds": "0.431",
+          "detail": ""
+        }
+      ]
+    },
+    "a4": {
+      "command": {
+        "command": [
+          "$RUN\\v\\Scripts\\python.exe",
+          "-m",
+          "pytest",
+          "tests/security/test_phase1_public_error_sentinels.py",
+          "--no-cov",
+          "-q",
+          "-rEf",
+          "--tb=short",
+          "--strict-markers",
+          "--junitxml=$RUN\\groups-a4\\cases.xml"
+        ],
+        "exit": 0,
+        "start": "2026-12-24T00:55:46.727315-08:00",
+        "end": "2026-12-24T00:55:58.386553-08:00",
+        "sha256": "ca2659e9a087b4a58d292f7160a427b555c1ee6071ef804cd64fe21d362233b5"
+      },
+      "counts": {
+        "passed": 3
+      },
+      "outcomes": [
+        {
+          "suite": "tests.security.test_phase1_public_error_sentinels",
+          "test": "test_graphql_execution_error_is_normalized",
+          "status": "passed",
+          "seconds": "0.594",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_public_error_sentinels",
+          "test": "test_compliance_exception_is_normalized",
+          "status": "passed",
+          "seconds": "0.241",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_public_error_sentinels",
+          "test": "test_methods_exception_is_normalized",
+          "status": "passed",
+          "seconds": "0.465",
+          "detail": ""
+        }
+      ]
+    },
+    "a5": {
+      "command": {
+        "command": [
+          "$RUN\\v\\Scripts\\python.exe",
+          "-m",
+          "pytest",
+          "tests/compliance/test_gdpr_comprehensive.py::TestGDPRDataExport",
+          "--no-cov",
+          "-q",
+          "-rEf",
+          "--tb=short",
+          "--strict-markers",
+          "--junitxml=$RUN\\groups-a5\\cases.xml"
+        ],
+        "exit": 0,
+        "start": "2026-12-24T00:55:58.402726-08:00",
+        "end": "2026-12-24T00:56:12.640216-08:00",
+        "sha256": "20d1cdbf62c7bb0c0c173be615795398d3555e7ae78466e1bc55e55d2f6d2c44"
+      },
+      "counts": {
+        "passed": 11
+      },
+      "outcomes": [
+        {
+          "suite": "tests.compliance.test_gdpr_comprehensive.TestGDPRDataExport",
+          "test": "test_export_user_data_authenticated",
+          "status": "passed",
+          "seconds": "0.462",
+          "detail": ""
+        },
+        {
+          "suite": "tests.compliance.test_gdpr_comprehensive.TestGDPRDataExport",
+          "test": "test_export_requires_authentication",
+          "status": "passed",
+          "seconds": "0.110",
+          "detail": ""
+        },
+        {
+          "suite": "tests.compliance.test_gdpr_comprehensive.TestGDPRDataExport",
+          "test": "test_export_contains_user_profile",
+          "status": "passed",
+          "seconds": "0.413",
+          "detail": ""
+        },
+        {
+          "suite": "tests.compliance.test_gdpr_comprehensive.TestGDPRDataExport",
+          "test": "test_export_includes_timestamp",
+          "status": "passed",
+          "seconds": "0.401",
+          "detail": ""
+        },
+        {
+          "suite": "tests.compliance.test_gdpr_comprehensive.TestGDPRDataExport",
+          "test": "test_export_includes_export_type",
+          "status": "passed",
+          "seconds": "0.450",
+          "detail": ""
+        },
+        {
+          "suite": "tests.compliance.test_gdpr_comprehensive.TestGDPRDataExport",
+          "test": "test_export_filename_includes_date",
+          "status": "passed",
+          "seconds": "0.411",
+          "detail": ""
+        },
+        {
+          "suite": "tests.compliance.test_gdpr_comprehensive.TestGDPRDataExport",
+          "test": "test_export_data_structure_complete",
+          "status": "passed",
+          "seconds": "0.411",
+          "detail": ""
+        },
+        {
+          "suite": "tests.compliance.test_gdpr_comprehensive.TestGDPRDataExport",
+          "test": "test_export_valid_json_format",
+          "status": "passed",
+          "seconds": "0.334",
+          "detail": ""
+        },
+        {
+          "suite": "tests.compliance.test_gdpr_comprehensive.TestGDPRDataExport",
+          "test": "test_export_fails_instead_of_omitting_chat_sessions",
+          "status": "passed",
+          "seconds": "0.466",
+          "detail": ""
+        },
+        {
+          "suite": "tests.compliance.test_gdpr_comprehensive.TestGDPRDataExport",
+          "test": "test_export_does_not_expose_other_users_data",
+          "status": "passed",
+          "seconds": "0.662",
+          "detail": ""
+        },
+        {
+          "suite": "tests.compliance.test_gdpr_comprehensive.TestGDPRDataExport",
+          "test": "test_multiple_exports_allowed",
+          "status": "passed",
+          "seconds": "0.680",
+          "detail": ""
+        }
+      ]
+    },
+    "a6": {
+      "command": {
+        "command": [
+          "$RUN\\v\\Scripts\\python.exe",
+          "-m",
+          "pytest",
+          "tests/security/test_fuzzing.py::test_fuzz_ukg_knowledge",
+          "--no-cov",
+          "-q",
+          "-rEf",
+          "--tb=short",
+          "--strict-markers",
+          "--junitxml=$RUN\\groups-a6\\cases.xml"
+        ],
+        "exit": 0,
+        "start": "2026-12-24T00:56:12.656576-08:00",
+        "end": "2026-12-24T00:56:23.992191-08:00",
+        "sha256": "c294bb6d8cb47318479842446c54a4cbc7530d78091d7fea5ec01afadab61167"
+      },
+      "counts": {
+        "passed": 20
+      },
+      "outcomes": [
+        {
+          "suite": "tests.security.test_fuzzing",
+          "test": "test_fuzz_ukg_knowledge[0]",
+          "status": "passed",
+          "seconds": "0.175",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_fuzzing",
+          "test": "test_fuzz_ukg_knowledge[1]",
+          "status": "passed",
+          "seconds": "0.091",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_fuzzing",
+          "test": "test_fuzz_ukg_knowledge[2]",
+          "status": "passed",
+          "seconds": "0.115",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_fuzzing",
+          "test": "test_fuzz_ukg_knowledge[3]",
+          "status": "passed",
+          "seconds": "0.100",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_fuzzing",
+          "test": "test_fuzz_ukg_knowledge[4]",
+          "status": "passed",
+          "seconds": "0.092",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_fuzzing",
+          "test": "test_fuzz_ukg_knowledge[5]",
+          "status": "passed",
+          "seconds": "0.092",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_fuzzing",
+          "test": "test_fuzz_ukg_knowledge[6]",
+          "status": "passed",
+          "seconds": "0.068",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_fuzzing",
+          "test": "test_fuzz_ukg_knowledge[7]",
+          "status": "passed",
+          "seconds": "0.068",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_fuzzing",
+          "test": "test_fuzz_ukg_knowledge[8]",
+          "status": "passed",
+          "seconds": "0.092",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_fuzzing",
+          "test": "test_fuzz_ukg_knowledge[9]",
+          "status": "passed",
+          "seconds": "0.069",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_fuzzing",
+          "test": "test_fuzz_ukg_knowledge[10]",
+          "status": "passed",
+          "seconds": "0.088",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_fuzzing",
+          "test": "test_fuzz_ukg_knowledge[11]",
+          "status": "passed",
+          "seconds": "0.104",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_fuzzing",
+          "test": "test_fuzz_ukg_knowledge[12]",
+          "status": "passed",
+          "seconds": "0.093",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_fuzzing",
+          "test": "test_fuzz_ukg_knowledge[13]",
+          "status": "passed",
+          "seconds": "0.100",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_fuzzing",
+          "test": "test_fuzz_ukg_knowledge[14]",
+          "status": "passed",
+          "seconds": "0.103",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_fuzzing",
+          "test": "test_fuzz_ukg_knowledge[15]",
+          "status": "passed",
+          "seconds": "0.092",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_fuzzing",
+          "test": "test_fuzz_ukg_knowledge[16]",
+          "status": "passed",
+          "seconds": "0.068",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_fuzzing",
+          "test": "test_fuzz_ukg_knowledge[17]",
+          "status": "passed",
+          "seconds": "0.068",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_fuzzing",
+          "test": "test_fuzz_ukg_knowledge[18]",
+          "status": "passed",
+          "seconds": "0.076",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_fuzzing",
+          "test": "test_fuzz_ukg_knowledge[19]",
+          "status": "passed",
+          "seconds": "0.464",
+          "detail": ""
+        }
+      ]
+    },
+    "paired": {
+      "command": {
+        "command": [
+          "$RUN\\v\\Scripts\\python.exe",
+          "-m",
+          "pytest",
+          "tests/security/test_phase1_anonymous_mutations.py",
+          "tests/security/test_session_security.py",
+          "tests/security/test_phase1_secret_boundaries.py",
+          "tests/security/test_phase1_public_error_sentinels.py",
+          "--no-cov",
+          "-q",
+          "-rEf",
+          "--tb=short",
+          "--strict-markers",
+          "--junitxml=$RUN\\groups-paired\\cases.xml"
+        ],
+        "exit": 0,
+        "start": "2026-12-24T00:56:24.006389-08:00",
+        "end": "2026-12-24T00:56:43.666118-08:00",
+        "sha256": "77975f63397fb5920a011950e0df20550247dd20c9b44f117720712422c71226"
+      },
+      "counts": {
+        "passed": 38
+      },
+      "outcomes": [
+        {
+          "suite": "tests.security.test_phase1_anonymous_mutations",
+          "test": "test_anonymous_mutation_is_denied_before_validation[/api/v1/csp-report-payload0]",
+          "status": "passed",
+          "seconds": "0.276",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_anonymous_mutations",
+          "test": "test_anonymous_mutation_is_denied_before_validation[/api/methods-payload1]",
+          "status": "passed",
+          "seconds": "0.088",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_anonymous_mutations",
+          "test": "test_anonymous_mutation_is_denied_before_validation[/api/methods/cross-pillar-payload2]",
+          "status": "passed",
+          "seconds": "0.132",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_anonymous_mutations",
+          "test": "test_anonymous_mutation_is_denied_before_validation[/api/methods/cross-sector-payload3]",
+          "status": "passed",
+          "seconds": "0.072",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_anonymous_mutations",
+          "test": "test_anonymous_mutation_is_denied_before_validation[/api/methods/hierarchy-payload4]",
+          "status": "passed",
+          "seconds": "0.078",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_anonymous_mutations",
+          "test": "test_anonymous_mutation_is_denied_before_validation[/api/v1/pillar/-payload5]",
+          "status": "passed",
+          "seconds": "0.073",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_anonymous_mutations",
+          "test": "test_anonymous_mutation_is_denied_before_validation[/api/v1/pillar/test/expand-payload6]",
+          "status": "passed",
+          "seconds": "0.089",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_anonymous_mutations",
+          "test": "test_anonymous_mutation_is_denied_before_validation[/api/v1/pillar/test/sublevels-payload7]",
+          "status": "passed",
+          "seconds": "0.090",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_anonymous_mutations",
+          "test": "test_anonymous_mutation_is_denied_before_validation[/api/v1/pillar/analyze-text-payload8]",
+          "status": "passed",
+          "seconds": "0.095",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_anonymous_mutations",
+          "test": "test_anonymous_mutation_is_denied_before_validation[/api/v1/pillar/export-payload9]",
+          "status": "passed",
+          "seconds": "0.094",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_anonymous_mutations",
+          "test": "test_anonymous_mutation_is_denied_before_validation[/api/v1/pillar/mappings-payload10]",
+          "status": "passed",
+          "seconds": "0.089",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_anonymous_mutations",
+          "test": "test_anonymous_mutation_is_denied_before_validation[/api/v1/truth/core/session-payload11]",
+          "status": "passed",
+          "seconds": "0.096",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_anonymous_mutations",
+          "test": "test_anonymous_mutation_is_denied_before_validation[/api/v1/truth/core/session/test/process-payload12]",
+          "status": "passed",
+          "seconds": "0.083",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_anonymous_mutations",
+          "test": "test_anonymous_mutation_is_denied_before_validation[/api/v1/truth/gate/budget/test/reset-payload13]",
+          "status": "passed",
+          "seconds": "0.066",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_anonymous_mutations",
+          "test": "test_anonymous_mutation_is_denied_before_validation[/api/v1/truth/gate/evaluate-payload14]",
+          "status": "passed",
+          "seconds": "0.073",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_anonymous_mutations",
+          "test": "test_anonymous_mutation_is_denied_before_validation[/api/v1/truth/link/publish-payload15]",
+          "status": "passed",
+          "seconds": "0.069",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_anonymous_mutations",
+          "test": "test_anonymous_mutation_is_denied_before_validation[/api/v1/truth/memory/artifacts/test-payload16]",
+          "status": "passed",
+          "seconds": "0.071",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_anonymous_mutations",
+          "test": "test_anonymous_mutation_is_denied_before_validation[/graphql-payload17]",
+          "status": "passed",
+          "seconds": "0.080",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_anonymous_mutations",
+          "test": "test_every_live_mutation_rule_denies_anonymous_access",
+          "status": "passed",
+          "seconds": "0.421",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_session_security",
+          "test": "test_session_cookie_security_defaults",
+          "status": "passed",
+          "seconds": "0.137",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_session_security",
+          "test": "test_api_session_mutation_blocks_untrusted_origin",
+          "status": "passed",
+          "seconds": "0.354",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_session_security",
+          "test": "test_api_session_mutation_requires_csrf_token_when_enforced",
+          "status": "passed",
+          "seconds": "0.466",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_session_security",
+          "test": "test_api_session_mutation_accepts_valid_csrf_token_when_enforced",
+          "status": "passed",
+          "seconds": "0.340",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_session_security",
+          "test": "test_signed_desktop_mutation_prefers_desktop_auth_over_stale_session",
+          "status": "passed",
+          "seconds": "0.581",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_secret_boundaries",
+          "test": "test_provider_credentials_use_dpapi_at_rest",
+          "status": "passed",
+          "seconds": "0.171",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_secret_boundaries",
+          "test": "test_runtime_storage_credentials_are_dpapi_protected",
+          "status": "passed",
+          "seconds": "0.017",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_secret_boundaries",
+          "test": "test_legacy_backup_requires_recovery_passphrase",
+          "status": "passed",
+          "seconds": "0.106",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_secret_boundaries",
+          "test": "test_legacy_backup_leaves_only_an_encrypted_archive",
+          "status": "passed",
+          "seconds": "0.729",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_secret_boundaries",
+          "test": "test_backup_excludes_secret_and_settings_files",
+          "status": "passed",
+          "seconds": "0.494",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_secret_boundaries",
+          "test": "test_structured_logging_redacts_credentials",
+          "status": "passed",
+          "seconds": "0.001",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_secret_boundaries",
+          "test": "test_windows_acl_helper_uses_current_user_and_system",
+          "status": "passed",
+          "seconds": "0.014",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_secret_boundaries",
+          "test": "test_wrong_kek_fails_without_overwriting_dek_registry",
+          "status": "passed",
+          "seconds": "0.235",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_secret_boundaries",
+          "test": "test_legacy_recovery_parity_and_rejection",
+          "status": "passed",
+          "seconds": "0.960",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_secret_boundaries",
+          "test": "test_interrupted_legacy_archive_cleans_staging",
+          "status": "passed",
+          "seconds": "0.115",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_secret_boundaries",
+          "test": "test_backup_metrics_release_database_before_return",
+          "status": "passed",
+          "seconds": "0.014",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_public_error_sentinels",
+          "test": "test_graphql_execution_error_is_normalized",
+          "status": "passed",
+          "seconds": "0.347",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_public_error_sentinels",
+          "test": "test_compliance_exception_is_normalized",
+          "status": "passed",
+          "seconds": "0.244",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_phase1_public_error_sentinels",
+          "test": "test_methods_exception_is_normalized",
+          "status": "passed",
+          "seconds": "0.481",
+          "detail": ""
+        }
+      ]
+    },
+    "egress": {
+      "command": {
+        "command": [
+          "$RUN\\v\\Scripts\\python.exe",
+          "-m",
+          "pytest",
+          "tests/security/test_egress_audit.py",
+          "tests/security/test_egress_audit_api.py",
+          "tests/security/test_egress_audit_writer.py",
+          "tests/security/test_egress_audit_durability.py",
+          "tests/security/test_model_egress_audit_context.py",
+          "tests/security/test_airgap_mode.py",
+          "tests/security/test_airgap_policy.py",
+          "tests/security/test_egress_configuration.py",
+          "--no-cov",
+          "-q",
+          "-rEf",
+          "--tb=short",
+          "--strict-markers",
+          "--junitxml=$RUN\\groups-egress\\cases.xml"
+        ],
+        "exit": 0,
+        "start": "2026-12-24T00:56:43.683013-08:00",
+        "end": "2026-12-24T00:57:58.937993-08:00",
+        "sha256": "f2ecdf1dbd3ec8d57366d0f80aabecb46d0d4d71a36169ea84d3f6d90d79807d"
+      },
+      "counts": {
+        "passed": 96
+      },
+      "outcomes": [
+        {
+          "suite": "tests.security.test_egress_audit",
+          "test": "test_allowed_model_call_produces_exactly_one_egress_event[openai]",
+          "status": "passed",
+          "seconds": "7.250",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_audit",
+          "test": "test_allowed_model_call_produces_exactly_one_egress_event[google]",
+          "status": "passed",
+          "seconds": "2.057",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_audit",
+          "test": "test_policy_rejected_model_origin_produces_exactly_one_deny_event[openai]",
+          "status": "passed",
+          "seconds": "0.022",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_audit",
+          "test": "test_policy_rejected_model_origin_produces_exactly_one_deny_event[google]",
+          "status": "passed",
+          "seconds": "0.029",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_audit",
+          "test": "test_request_outside_allowlist_produces_one_deny_event_and_sends_nothing",
+          "status": "passed",
+          "seconds": "0.516",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_audit_api",
+          "test": "test_pending_endpoint_requires_session_and_owner",
+          "status": "passed",
+          "seconds": "0.343",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_audit_api",
+          "test": "test_pending_endpoint_rejects_non_owner",
+          "status": "passed",
+          "seconds": "0.573",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_audit_api",
+          "test": "test_pending_endpoint_rejects_non_owner_after_package_attribute_drift",
+          "status": "passed",
+          "seconds": "0.554",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_audit_api",
+          "test": "test_pending_endpoint_reports_unavailable_when_disabled",
+          "status": "passed",
+          "seconds": "0.685",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_audit_api",
+          "test": "test_owner_sees_verified_pending_then_completion",
+          "status": "passed",
+          "seconds": "0.688",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_audit_api",
+          "test": "test_pending_endpoint_fails_closed_on_tampered_chain",
+          "status": "passed",
+          "seconds": "0.505",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_audit_writer",
+          "test": "test_egress_event_contains_only_expected_metadata[allow]",
+          "status": "passed",
+          "seconds": "0.011",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_audit_writer",
+          "test": "test_egress_event_contains_only_expected_metadata[deny]",
+          "status": "passed",
+          "seconds": "0.009",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_audit_writer",
+          "test": "test_disabled_replica_is_an_explicit_failure",
+          "status": "passed",
+          "seconds": "0.002",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_audit_writer",
+          "test": "test_invalid_egress_metadata_is_rejected_before_writing[destination_host-https://user:password@example.com/path]",
+          "status": "passed",
+          "seconds": "0.002",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_audit_writer",
+          "test": "test_invalid_egress_metadata_is_rejected_before_writing[request_id-private prompt content]",
+          "status": "passed",
+          "seconds": "0.002",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_audit_writer",
+          "test": "test_invalid_egress_metadata_is_rejected_before_writing[bytes_out--1]",
+          "status": "passed",
+          "seconds": "0.002",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_audit_writer",
+          "test": "test_invalid_egress_metadata_is_rejected_before_writing[bytes_in-True]",
+          "status": "passed",
+          "seconds": "0.003",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_audit_writer",
+          "test": "test_invalid_egress_metadata_is_rejected_before_writing[result-unknown]",
+          "status": "passed",
+          "seconds": "0.002",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_audit_writer",
+          "test": "test_invalid_egress_metadata_is_rejected_before_writing[result-value5]",
+          "status": "passed",
+          "seconds": "0.002",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_audit_writer",
+          "test": "test_replica_disabled_during_append_is_not_reported_as_success",
+          "status": "passed",
+          "seconds": "0.002",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_audit_durability",
+          "test": "test_start_write_failure_prevents_outbound_attempt[False]",
+          "status": "passed",
+          "seconds": "0.012",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_audit_durability",
+          "test": "test_start_write_failure_prevents_outbound_attempt[True]",
+          "status": "passed",
+          "seconds": "0.013",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_audit_durability",
+          "test": "test_process_killed_after_real_loopback_send_leaves_verified_pending_record[False]",
+          "status": "passed",
+          "seconds": "6.088",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_audit_durability",
+          "test": "test_process_killed_after_real_loopback_send_leaves_verified_pending_record[True]",
+          "status": "passed",
+          "seconds": "6.840",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_audit_durability",
+          "test": "test_reconciliation_matches_individual_attempts_across_daily_files",
+          "status": "passed",
+          "seconds": "0.073",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_audit_durability",
+          "test": "test_reconciliation_refuses_tampered_history",
+          "status": "passed",
+          "seconds": "0.036",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_audit_durability",
+          "test": "test_reconciliation_refuses_completion_with_no_matching_start",
+          "status": "passed",
+          "seconds": "0.022",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_audit_durability",
+          "test": "test_start_record_rejects_secret_bearing_host_and_invalid_request_id",
+          "status": "passed",
+          "seconds": "0.008",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_audit_durability",
+          "test": "test_invalid_start_identity_denies_without_calling_transport",
+          "status": "passed",
+          "seconds": "0.028",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_audit_durability",
+          "test": "test_durable_start_sync_failure_prevents_network",
+          "status": "passed",
+          "seconds": "0.044",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_audit_durability",
+          "test": "test_unclosed_response_is_visible_as_pending_until_closed",
+          "status": "passed",
+          "seconds": "0.074",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_audit_durability",
+          "test": "test_cancelled_journaled_request_is_completed_and_reconciled",
+          "status": "passed",
+          "seconds": "0.060",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_model_egress_audit_context",
+          "test": "test_app_security_setup_enables_owned_replica",
+          "status": "passed",
+          "seconds": "0.015",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_model_egress_audit_context",
+          "test": "test_real_model_request_writes_correlated_metadata",
+          "status": "passed",
+          "seconds": "0.555",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_model_egress_audit_context",
+          "test": "test_google_model_request_writes_correlated_metadata",
+          "status": "passed",
+          "seconds": "0.586",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_model_egress_audit_context",
+          "test": "test_governed_request_records_model_attempt",
+          "status": "passed",
+          "seconds": "11.438",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_model_egress_audit_context",
+          "test": "test_missing_correlation_fails_before_model_connection",
+          "status": "passed",
+          "seconds": "0.515",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_model_egress_audit_context",
+          "test": "test_google_missing_correlation_fails_before_model_connection",
+          "status": "passed",
+          "seconds": "0.510",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_model_egress_audit_context",
+          "test": "test_model_audit_write_failure_is_visible",
+          "status": "passed",
+          "seconds": "0.539",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_model_egress_audit_context",
+          "test": "test_google_audit_write_failure_is_visible",
+          "status": "passed",
+          "seconds": "0.564",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_model_egress_audit_context",
+          "test": "test_denied_model_attempt_is_audited_without_connecting",
+          "status": "passed",
+          "seconds": "0.514",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_model_egress_audit_context",
+          "test": "test_rejected_model_origin_is_audited_before_sdk_client_creation[openai]",
+          "status": "passed",
+          "seconds": "0.020",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_model_egress_audit_context",
+          "test": "test_rejected_model_origin_is_audited_before_sdk_client_creation[google]",
+          "status": "passed",
+          "seconds": "0.017",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_model_egress_audit_context",
+          "test": "test_rejected_model_origin_audit_failure_is_visible",
+          "status": "passed",
+          "seconds": "0.004",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_model_egress_audit_context",
+          "test": "test_rejected_model_origin_without_correlation_fails_before_client_creation",
+          "status": "passed",
+          "seconds": "0.004",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_model_egress_audit_context",
+          "test": "test_rejected_model_origin_when_audit_disabled_preserves_policy_denial",
+          "status": "passed",
+          "seconds": "0.001",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_model_egress_audit_context",
+          "test": "test_rejected_endpoint_without_a_host_fails_without_fabricating_audit_host",
+          "status": "passed",
+          "seconds": "0.010",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_model_egress_audit_context",
+          "test": "test_optional_model_call_preserves_audit_context_in_worker_thread",
+          "status": "passed",
+          "seconds": "0.535",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_model_egress_audit_context",
+          "test": "test_enabled_without_app_context_fails_closed",
+          "status": "passed",
+          "seconds": "0.001",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_model_egress_audit_context",
+          "test": "test_enabled_app_without_writer_fails_closed",
+          "status": "passed",
+          "seconds": "0.001",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_model_egress_audit_context",
+          "test": "test_enabled_app_with_disabled_replica_fails_closed",
+          "status": "passed",
+          "seconds": "0.003",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_model_egress_audit_context",
+          "test": "test_enabled_environment_with_unconfigured_app_fails_closed",
+          "status": "passed",
+          "seconds": "0.001",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_model_egress_audit_context",
+          "test": "test_invalid_audit_setting_is_not_silently_disabled[]",
+          "status": "passed",
+          "seconds": "0.001",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_model_egress_audit_context",
+          "test": "test_invalid_audit_setting_is_not_silently_disabled[tru]",
+          "status": "passed",
+          "seconds": "0.000",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_airgap_mode",
+          "test": "test_governed_request_uses_loopback_model",
+          "status": "passed",
+          "seconds": "11.085",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_airgap_policy",
+          "test": "test_experimental_airgap_rejects_remote_and_hostname_endpoints[https://models.example/v1]",
+          "status": "passed",
+          "seconds": "0.001",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_airgap_policy",
+          "test": "test_experimental_airgap_rejects_remote_and_hostname_endpoints[http://192.0.2.1/v1]",
+          "status": "passed",
+          "seconds": "0.000",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_airgap_policy",
+          "test": "test_experimental_airgap_rejects_remote_and_hostname_endpoints[http://localhost/v1]",
+          "status": "passed",
+          "seconds": "0.000",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_airgap_policy",
+          "test": "test_experimental_airgap_accepts_loopback_model_endpoint[http://127.0.0.1:8080/v1]",
+          "status": "passed",
+          "seconds": "0.001",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_airgap_policy",
+          "test": "test_experimental_airgap_accepts_loopback_model_endpoint[http://[::1]:8080/v1]",
+          "status": "passed",
+          "seconds": "0.001",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_airgap_policy",
+          "test": "test_enabling_experimental_airgap_blocks_preexisting_remote_policy",
+          "status": "passed",
+          "seconds": "0.014",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_airgap_policy",
+          "test": "test_async_transport_blocks_preexisting_remote_policy",
+          "status": "passed",
+          "seconds": "0.013",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_airgap_policy",
+          "test": "test_invalid_experimental_airgap_configuration_fails_closed[]",
+          "status": "passed",
+          "seconds": "0.000",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_airgap_policy",
+          "test": "test_invalid_experimental_airgap_configuration_fails_closed[tru]",
+          "status": "passed",
+          "seconds": "0.000",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_airgap_policy",
+          "test": "test_optional_model_call_does_not_hide_airgap_denial",
+          "status": "passed",
+          "seconds": "0.000",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_airgap_policy",
+          "test": "test_dsqp_does_not_hide_airgap_denial",
+          "status": "passed",
+          "seconds": "0.000",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_airgap_policy",
+          "test": "test_dsqp_injected_client_does_not_hide_policy_denial",
+          "status": "passed",
+          "seconds": "0.000",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_configuration",
+          "test": "test_endpoint_requires_authenticated_session",
+          "status": "passed",
+          "seconds": "0.124",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_configuration",
+          "test": "test_endpoint_rejects_non_owner",
+          "status": "passed",
+          "seconds": "0.412",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_configuration",
+          "test": "test_owner_reads_effective_configuration",
+          "status": "passed",
+          "seconds": "0.431",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_configuration",
+          "test": "test_empty_configuration_allows_no_origin",
+          "status": "passed",
+          "seconds": "0.467",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_configuration",
+          "test": "test_endpoint_reflects_runtime_configuration_change",
+          "status": "passed",
+          "seconds": "0.401",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_configuration",
+          "test": "test_output_contains_no_secrets",
+          "status": "passed",
+          "seconds": "0.520",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_configuration",
+          "test": "test_endpoint_fails_closed_when_providers_cannot_be_read",
+          "status": "passed",
+          "seconds": "0.368",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_configuration",
+          "test": "test_environment_provider_listed_only_when_key_present",
+          "status": "passed",
+          "seconds": "0.003",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_configuration",
+          "test": "test_database_record_suppresses_environment_duplicate",
+          "status": "passed",
+          "seconds": "0.000",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_configuration",
+          "test": "test_unsupported_and_keyless_records_are_not_allowed",
+          "status": "passed",
+          "seconds": "0.000",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_configuration",
+          "test": "test_record_without_key_uses_environment_key_like_gateway",
+          "status": "passed",
+          "seconds": "0.000",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_configuration",
+          "test": "test_invalid_air_gap_setting_is_reported_and_denies_everything",
+          "status": "passed",
+          "seconds": "0.000",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_configuration",
+          "test": "test_egress_audit_state_matches_resolver[True-false-enabled]",
+          "status": "passed",
+          "seconds": "0.001",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_configuration",
+          "test": "test_egress_audit_state_matches_resolver[False-false-disabled]",
+          "status": "passed",
+          "seconds": "0.001",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_configuration",
+          "test": "test_egress_audit_state_matches_resolver[False-true-misconfigured_model_calls_refused]",
+          "status": "passed",
+          "seconds": "0.001",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_configuration",
+          "test": "test_egress_audit_state_matches_resolver[False-bogus-misconfigured_model_calls_refused]",
+          "status": "passed",
+          "seconds": "0.001",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_configuration",
+          "test": "test_reported_origin_matches_real_provider_policy[openai-None-environ0]",
+          "status": "passed",
+          "seconds": "0.011",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_configuration",
+          "test": "test_reported_origin_matches_real_provider_policy[openai-None-environ1]",
+          "status": "passed",
+          "seconds": "0.021",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_configuration",
+          "test": "test_reported_origin_matches_real_provider_policy[openai-http://localhost:8080/v1-environ2]",
+          "status": "passed",
+          "seconds": "0.009",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_configuration",
+          "test": "test_reported_origin_matches_real_provider_policy[google-None-environ3]",
+          "status": "passed",
+          "seconds": "0.053",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_configuration",
+          "test": "test_reported_origin_matches_real_provider_policy[google-None-environ4]",
+          "status": "passed",
+          "seconds": "0.058",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_configuration",
+          "test": "test_reported_origin_matches_real_provider_policy[google-https://models.example.test/-environ5]",
+          "status": "passed",
+          "seconds": "0.057",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_configuration",
+          "test": "test_reported_origin_matches_real_provider_policy[anthropic-None-environ6]",
+          "status": "passed",
+          "seconds": "4.796",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_configuration",
+          "test": "test_reported_origin_matches_real_provider_policy[anthropic-None-environ7]",
+          "status": "passed",
+          "seconds": "0.001",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_configuration",
+          "test": "test_reported_origin_matches_real_provider_policy[anthropic-https://models.example.test/-environ8]",
+          "status": "passed",
+          "seconds": "0.001",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_configuration",
+          "test": "test_cli_prints_same_secret_free_report",
+          "status": "passed",
+          "seconds": "0.085",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_configuration",
+          "test": "test_cli_fails_explicitly_when_providers_unreadable",
+          "status": "passed",
+          "seconds": "0.075",
+          "detail": ""
+        },
+        {
+          "suite": "tests.security.test_egress_configuration",
+          "test": "test_cli_rejects_unknown_arguments",
+          "status": "passed",
+          "seconds": "2.254",
+          "detail": ""
+        }
+      ]
+    }
+  },
+  "local_repair": {
+    "scope": {
+      "backend/utils/safe_path.py": "4acf5549be6358a7f925f76538f06d638a638db37013080ba90442a04b6c61f4",
+      "tests/unit/test_utils.py": "eb19a0f103f5daca7025296765764191ffd079fdb38fe798e52a40120d28b72b"
+    },
+    "collection": {
+      "command": [
+        "$RUN\\v\\Scripts\\python.exe",
+        "-m",
+        "pytest",
+        "tests/",
+        "--collect-only",
+        "--no-cov",
+        "-q",
+        "-rEf",
+        "--strict-markers"
+      ],
+      "exit": 0,
+      "start": "2026-12-24T00:51:49.252992-08:00",
+      "end": "2026-12-24T00:52:34.767073-08:00",
+      "sha256": "9cd3160dbeb248228ca062acd9053f936cd8dae12fbcd837fce752760e1ae4ca"
+    },
+    "total_collected": 4104,
+    "added": [
+      "tests/unit/test_utils.py::test_get_safe_path_rejects_siblings_with_shared_prefix[../records-old/export.json]",
+      "tests/unit/test_utils.py::test_get_safe_path_rejects_siblings_with_shared_prefix[../records.txt]",
+      "tests/unit/test_utils.py::test_get_safe_path_allows_normalized_child"
+    ],
+    "removed": [],
+    "before": {
+      "failed": 3,
+      "passed": 1
+    },
+    "after": {
+      "passed": 55
+    },
+    "targeted_tests": [
+      {
+        "suite": "tests.unit.test_utils",
+        "test": "test_validator_required",
+        "status": "passed",
+        "seconds": "0.001",
+        "detail": ""
+      },
+      {
+        "suite": "tests.unit.test_utils",
+        "test": "test_validator_string_constraints",
+        "status": "passed",
+        "seconds": "0.001",
+        "detail": ""
+      },
+      {
+        "suite": "tests.unit.test_utils",
+        "test": "test_validator_integer_constraints",
+        "status": "passed",
+        "seconds": "0.000",
+        "detail": ""
+      },
+      {
+        "suite": "tests.unit.test_utils",
+        "test": "test_validator_comprehensive",
+        "status": "passed",
+        "seconds": "0.000",
+        "detail": ""
+      },
+      {
+        "suite": "tests.unit.test_utils",
+        "test": "test_validator_one_of_fail",
+        "status": "passed",
+        "seconds": "0.000",
+        "detail": ""
+      },
+      {
+        "suite": "tests.unit.test_utils",
+        "test": "test_validator_boolean_fail",
+        "status": "passed",
+        "seconds": "0.000",
+        "detail": ""
+      },
+      {
+        "suite": "tests.unit.test_utils",
+        "test": "test_validator_custom",
+        "status": "passed",
+        "seconds": "0.001",
+        "detail": ""
+      },
+      {
+        "suite": "tests.unit.test_utils",
+        "test": "test_validator_raise",
+        "status": "passed",
+        "seconds": "0.001",
+        "detail": ""
+      },
+      {
+        "suite": "tests.unit.test_utils",
+        "test": "test_pagination_params_defaults",
+        "status": "passed",
+        "seconds": "0.003",
+        "detail": ""
+      },
+      {
+        "suite": "tests.unit.test_utils",
+        "test": "test_pagination_params_custom",
+        "status": "passed",
+        "seconds": "0.002",
+        "detail": ""
+      },
+      {
+        "suite": "tests.unit.test_utils",
+        "test": "test_paginate_list",
+        "status": "passed",
+        "seconds": "0.001",
+        "detail": ""
+      },
+      {
+        "suite": "tests.unit.test_utils",
+        "test": "test_standard_responses",
+        "status": "passed",
+        "seconds": "0.003",
+        "detail": ""
+      },
+      {
+        "suite": "tests.unit.test_utils",
+        "test": "test_validate_json_body_success",
+        "status": "passed",
+        "seconds": "0.018",
+        "detail": ""
+      },
+      {
+        "suite": "tests.unit.test_utils",
+        "test": "test_validate_json_body_missing",
+        "status": "passed",
+        "seconds": "0.003",
+        "detail": ""
+      },
+      {
+        "suite": "tests.unit.test_utils",
+        "test": "test_validate_query_params",
+        "status": "passed",
+        "seconds": "0.018",
+        "detail": ""
+      },
+      {
+        "suite": "tests.unit.test_utils",
+        "test": "test_get_safe_path",
+        "status": "passed",
+        "seconds": "0.008",
+        "detail": ""
+      },
+      {
+        "suite": "tests.unit.test_utils",
+        "test": "test_get_safe_path_rejects_siblings_with_shared_prefix[../records-old/export.json]",
+        "status": "passed",
+        "seconds": "0.011",
+        "detail": ""
+      },
+      {
+        "suite": "tests.unit.test_utils",
+        "test": "test_get_safe_path_rejects_siblings_with_shared_prefix[../records.txt]",
+        "status": "passed",
+        "seconds": "0.005",
+        "detail": ""
+      },
+      {
+        "suite": "tests.unit.test_utils",
+        "test": "test_get_safe_path_allows_normalized_child",
+        "status": "passed",
+        "seconds": "0.010",
+        "detail": ""
+      },
+      {
+        "suite": "tests.unit.test_utils_comprehensive",
+        "test": "test_validator_class",
+        "status": "passed",
+        "seconds": "0.000",
+        "detail": ""
+      },
+      {
+        "suite": "tests.unit.test_utils_comprehensive",
+        "test": "test_validator_failures",
+        "status": "passed",
+        "seconds": "0.000",
+        "detail": ""
+      },
+      {
+        "suite": "tests.unit.test_utils_comprehensive",
+        "test": "test_validator_required_missing",
+        "status": "passed",
+        "seconds": "0.001",
+        "detail": ""
+      },
+      {
+        "suite": "tests.unit.test_utils_comprehensive",
+        "test": "test_validator_custom_and_matches",
+        "status": "passed",
+        "seconds": "0.001",
+        "detail": ""
+      },
+      {
+        "suite": "tests.unit.test_utils_comprehensive",
+        "test": "test_validate_json_body_decorator",
+        "status": "passed",
+        "seconds": "0.004",
+        "detail": ""
+      },
+      {
+        "suite": "tests.unit.test_utils_comprehensive",
+        "test": "test_validate_query_params_decorator",
+        "status": "passed",
+        "seconds": "0.009",
+        "detail": ""
+      },
+      {
+        "suite": "tests.unit.test_utils_comprehensive",
+        "test": "test_safe_path_success",
+        "status": "passed",
+        "seconds": "0.004",
+        "detail": ""
+      },
+      {
+        "suite": "tests.unit.test_utils_comprehensive",
+        "test": "test_safe_path_traversal_attempt",
+        "status": "passed",
+        "seconds": "0.003",
+        "detail": ""
+      },
+      {
+        "suite": "tests.unit.test_utils_comprehensive",
+        "test": "test_safe_path_absolute_injection",
+        "status": "passed",
+        "seconds": "0.002",
+        "detail": ""
+      },
+      {
+        "suite": "tests.unit.test_utils_comprehensive",
+        "test": "test_pagination_params_init",
+        "status": "passed",
+        "seconds": "0.000",
+        "detail": ""
+      },
+      {
+        "suite": "tests.unit.test_utils_comprehensive",
+        "test": "test_pagination_from_request",
+        "status": "passed",
+        "seconds": "0.001",
+        "detail": ""
+      },
+      {
+        "suite": "tests.unit.test_utils_comprehensive",
+        "test": "test_paginate_list",
+        "status": "passed",
+        "seconds": "0.000",
+        "detail": ""
+      },
+      {
+        "suite": "tests.unit.test_utils_comprehensive",
+        "test": "test_paginate_query_mock",
+        "status": "passed",
+        "seconds": "0.001",
+        "detail": ""
+      },
+      {
+        "suite": "tests.unit.test_utils_comprehensive",
+        "test": "test_pagination_meta",
+        "status": "passed",
+        "seconds": "0.001",
+        "detail": ""
+      },
+      {
+        "suite": "tests.unit.test_utils_comprehensive",
+        "test": "test_data_loader_init",
+        "status": "passed",
+        "seconds": "0.001",
+        "detail": ""
+      },
+      {
+        "suite": "tests.unit.test_utils_comprehensive",
+        "test": "test_load_file_json",
+        "status": "passed",
+        "seconds": "0.007",
+        "detail": ""
+      },
+      {
+        "suite": "tests.unit.test_utils_comprehensive",
+        "test": "test_load_file_yaml",
+        "status": "passed",
+        "seconds": "0.003",
+        "detail": ""
+      },
+      {
+        "suite": "tests.unit.test_utils_comprehensive",
+        "test": "test_load_file_invalid_ext",
+        "status": "passed",
+        "seconds": "0.000",
+        "detail": ""
+      },
+      {
+        "suite": "tests.unit.test_utils_comprehensive",
+        "test": "test_load_locations_success",
+        "status": "passed",
+        "seconds": "0.001",
+        "detail": ""
+      },
+      {
+        "suite": "tests.unit.test_utils_comprehensive",
+        "test": "test_load_regulations_success",
+        "status": "passed",
+        "seconds": "0.001",
+        "detail": ""
+      },
+      {
+        "suite": "tests.unit.test_utils_comprehensive",
+        "test": "test_load_fail_no_file",
+        "status": "passed",
+        "seconds": "0.001",
+        "detail": ""
+      },
+      {
+        "suite": "tests.unit.test_utils_comprehensive",
+        "test": "test_process_location_no_db",
+        "status": "passed",
+        "seconds": "0.001",
+        "detail": ""
+      },
+      {
+        "suite": "tests.integration.test_additional_coverage",
+        "test": "test_gdpr_export",
+        "status": "passed",
+        "seconds": "0.757",
+        "detail": ""
+      },
+      {
+        "suite": "tests.integration.test_additional_coverage",
+        "test": "test_gdpr_delete",
+        "status": "passed",
+        "seconds": "0.449",
+        "detail": ""
+      },
+      {
+        "suite": "tests.integration.test_additional_coverage",
+        "test": "test_gdpr_consent",
+        "status": "passed",
+        "seconds": "0.384",
+        "detail": ""
+      },
+      {
+        "suite": "tests.integration.test_additional_coverage",
+        "test": "test_storage_health",
+        "status": "passed",
+        "seconds": "0.389",
+        "detail": ""
+      },
+      {
+        "suite": "tests.integration.test_additional_coverage",
+        "test": "test_storage_service_health",
+        "status": "passed",
+        "seconds": "0.398",
+        "detail": ""
+      },
+      {
+        "suite": "tests.integration.test_additional_coverage",
+        "test": "test_storage_test_connection",
+        "status": "passed",
+        "seconds": "0.513",
+        "detail": ""
+      },
+      {
+        "suite": "tests.integration.test_additional_coverage",
+        "test": "test_location_crud",
+        "status": "passed",
+        "seconds": "0.468",
+        "detail": ""
+      },
+      {
+        "suite": "tests.integration.test_additional_coverage",
+        "test": "test_location_features_extended",
+        "status": "passed",
+        "seconds": "0.386",
+        "detail": ""
+      },
+      {
+        "suite": "tests.integration.test_additional_coverage",
+        "test": "test_location_error_conditions",
+        "status": "passed",
+        "seconds": "0.276",
+        "detail": ""
+      },
+      {
+        "suite": "tests.integration_routes.test_route_coverage_expansion.TestStorageRoutes",
+        "test": "test_storage_health_requires_auth",
+        "status": "passed",
+        "seconds": "0.086",
+        "detail": ""
+      },
+      {
+        "suite": "tests.integration_routes.test_route_coverage_expansion.TestStorageRoutes",
+        "test": "test_storage_health",
+        "status": "passed",
+        "seconds": "8.619",
+        "detail": ""
+      },
+      {
+        "suite": "tests.integration_routes.test_route_coverage_expansion.TestStorageRoutes",
+        "test": "test_desktop_metrics",
+        "status": "passed",
+        "seconds": "0.421",
+        "detail": ""
+      },
+      {
+        "suite": "tests.integration_routes.test_route_coverage_expansion.TestStorageRoutes",
+        "test": "test_desktop_flags",
+        "status": "passed",
+        "seconds": "0.515",
+        "detail": ""
+      },
+      {
+        "suite": "tests.integration_routes.test_route_coverage_expansion.TestStorageRoutes",
+        "test": "test_test_connection",
+        "status": "passed",
+        "seconds": "1.117",
+        "detail": ""
+      }
+    ],
+    "checks": {
+      "red/pytest": {
+        "command": [
+          "$RUN\\v\\Scripts\\python.exe",
+          "-m",
+          "pytest",
+          "tests/unit/test_utils.py",
+          "-k",
+          "get_safe_path",
+          "--no-cov",
+          "-q",
+          "--tb=short",
+          "-rEf",
+          "--strict-markers",
+          "--junitxml=$RUN\\red\\results.xml"
+        ],
+        "exit": 1,
+        "start": "2026-12-24T00:48:44.084577-08:00",
+        "end": "2026-12-24T00:49:15.858322-08:00",
+        "sha256": "6425714d69d654214fb4490e663afcfd04d2adf2bbb45fddc6a334614ac8df8b"
+      },
+      "green/pytest": {
+        "command": [
+          "$RUN\\v\\Scripts\\python.exe",
+          "-m",
+          "pytest",
+          "tests/unit/test_utils.py",
+          "tests/unit/test_utils_comprehensive.py",
+          "tests/integration/test_additional_coverage.py",
+          "tests/integration_routes/test_route_coverage_expansion.py::TestStorageRoutes",
+          "--no-cov",
+          "-q",
+          "--tb=short",
+          "-rEf",
+          "--strict-markers",
+          "--junitxml=$RUN\\green\\results.xml"
+        ],
+        "exit": 0,
+        "start": "2026-12-24T00:49:25.355829-08:00",
+        "end": "2026-12-24T00:49:52.272053-08:00",
+        "sha256": "fc123a4f79e86484de4abe9cc893c4674830ca86f3713cd2a4b753dbaad70b75"
+      },
+      "fixedqa/ratchet": {
+        "command": [
+          "$RUN\\m\\Scripts\\python.exe",
+          "scripts/dev/check_mypy_baseline.py"
+        ],
+        "exit": 0,
+        "start": "2026-12-24T00:49:44.625643-08:00",
+        "end": "2026-12-24T00:51:36.840393-08:00",
+        "sha256": "50aadd044a189aaa7f6a0876f7878ac86531316c6717aa087831c3c4edace374"
+      },
+      "fixedqa/lint": {
+        "command": [
+          "$RUN\\m\\Scripts\\python.exe",
+          "-m",
+          "ruff",
+          "check",
+          "backend/utils/safe_path.py",
+          "tests/unit/test_utils.py"
+        ],
+        "exit": 0,
+        "start": "2026-12-24T00:49:43.533656-08:00",
+        "end": "2026-12-24T00:49:44.405987-08:00",
+        "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+      },
+      "fixedqa/format": {
+        "command": [
+          "$RUN\\m\\Scripts\\python.exe",
+          "-m",
+          "ruff",
+          "format",
+          "--check",
+          "backend/utils/safe_path.py",
+          "tests/unit/test_utils.py"
+        ],
+        "exit": 0,
+        "start": "2026-12-24T00:49:44.415954-08:00",
+        "end": "2026-12-24T00:49:44.617218-08:00",
+        "sha256": "3bc53bf3e981a98a34a852e175bf9b77af841edea74fca595d9aedcbaf9a4938"
+      }
+    }
+  },
+  "original_run": {
+    "counts": {
+      "passed": 4050,
+      "skipped": 19,
+      "failed": 32
+    },
+    "extra_failures": [
+      "tests.security.test_sdk_gate::test_python_sdk_suite_runs_from_standalone_project",
+      "tests.unit.test_documentation_authority::test_document_git_checks_preserve_empty_configuration_values",
+      "tests.unit.test_utils::test_get_safe_path"
+    ],
+    "summary": "32 failed, 4050 passed, 19 skipped, 36 warnings in 1170.18s (0:19:30)",
+    "failed": [
+      "tests.mcp.test_phase11_malicious_stdio::test_real_stdio_fixture_discovery_call_and_shutdown",
+      "tests.mcp.test_phase11_malicious_stdio::test_real_connector_network_and_file_boundaries",
+      "tests.mcp.test_phase11_malicious_stdio::test_delayed_server_hits_request_timeout_and_can_be_stopped",
+      "tests.mcp.test_phase11_malicious_stdio::test_malformed_json_rpc_fails_pending_request_and_disconnects",
+      "tests.mcp.test_phase11_malicious_stdio::test_oversized_stdout_is_rejected_and_disconnects",
+      "tests.mcp.test_phase11_malicious_stdio::test_job_object_stop_terminates_spawned_child_process_tree",
+      "tests.mcp.test_phase11_malicious_stdio::test_manager_runtime_loop_keeps_stdio_readers_alive_across_requests",
+      "tests.mcp.test_phase11_malicious_stdio::test_manager_cancels_named_in_flight_operation",
+      "tests.security.test_connector_access_lease::test_connector_grant_is_removed_without_changing_other_access",
+      "tests.security.test_connector_access_lease::test_stale_connector_grant_is_recovered",
+      "tests.security.test_connector_access_lease::test_replaced_path_is_not_modified_during_cleanup",
+      "tests.security.test_connector_access_lease::test_directory_grant_and_inheritance_are_removed",
+      "tests.security.test_connector_access_lease::test_partial_grant_failure_rolls_back_prior_entries",
+      "tests.security.test_connector_access_lease::test_recovery_rejects_a_journal_with_an_unrelated_identity",
+      "tests.security.test_connector_access_lease::test_started_connector_profile_is_retained_after_permissions_are_revoked",
+      "tests.security.test_connector_access_lease::test_read_only_root_does_not_grant_file_write_or_execute",
+      "tests.security.test_connector_access_lease::test_cleanup_reports_a_child_that_keeps_connector_access",
+      "tests.security.test_connector_acl_preservation::test_connector_cleanup_preserves_folder_and_existing_child_acl",
+      "tests.security.test_connector_acl_preservation::test_connector_cleanup_preserves_unrelated_deny_rules",
+      "tests.security.test_connector_acl_preservation::test_permission_change_before_grant_is_rejected",
+      "tests.security.test_connector_acl_preservation::test_reparse_point_inside_approved_root_is_rejected",
+      "tests.security.test_connector_acl_preservation::test_incompatible_cleanup_retains_journal_without_rewriting_acl",
+      "tests.security.test_connector_acl_preservation::test_pinned_acl_tree_blocks_concurrent_rename_during_acl_update",
+      "tests.security.test_connector_acl_preservation::test_oversized_connector_tree_is_rejected_without_changes",
+      "tests.security.test_isolated_connector_process::test_isolated_process_can_use_stdio_and_terminate",
+      "tests.security.test_isolated_connector_process::test_isolated_process_cannot_connect_to_local_listener",
+      "tests.security.test_isolated_connector_process::test_failure_to_attach_job_revokes_grants_before_returning",
+      "tests.security.test_isolated_connector_process::test_process_creation_failure_revokes_grants",
+      "tests.security.test_sdk_gate::test_python_sdk_suite_runs_from_standalone_project",
+      "tests.unit.test_documentation_authority::test_document_git_checks_preserve_empty_configuration_values",
+      "tests.unit.test_runtime_lifecycle::test_startup_recovers_stale_connector_access_before_readiness",
+      "tests.unit.test_utils::test_get_safe_path"
+    ]
+  },
+  "only_on_rerun": [],
+  "program": "Stage 0 / CR-A0",
+  "status": "diagnostic_only",
+  "release": "release_blocked",
+  "captured": "2026-12-24T01:00:22-08:00",
+  "snapshot": {
+    "base": "45f9baf4e6967e512f82bf737926cce37a680f05",
+    "time": "2026-12-24T00:20:46.385206-08:00",
+    "count": 3020,
+    "first_party_py": 741,
+    "first_party_lines": 178911,
+    "manifest": "3e7482f6bd204c9f46b4c60652985568911a5972042de9606c89119622e7dde4",
+    "local_tree": "48ec6b58b4961b215950ad7d67c5c47ccc71d83b",
+    "without_audit": "11708e35c4f65c9fbb466f31afff4d3e35215700",
+    "main_tree": "11708e35c4f65c9fbb466f31afff4d3e35215700",
+    "changed": 67,
+    "extra_vs_delta": [
+      "docs/audits/DataLogicEngine_Gap_Analysis_2026-12-21.md"
+    ],
+    "missing_vs_delta": [],
+    "locks": {
+      "frontend/package-lock.json": "c8b0d8c8b5f7cd32a804bc898904a0e010a85aaca335426fc2aca7175a1f0e1d",
+      "requirements-test-chroma.lock": "1367c63dee6745bb24c8bb4e99b54dcf28e4b162dff359ad4479e480d260c909",
+      "requirements-typecheck.lock": "93b58191560a993e429c67a6a5369b91eeaad550bde89fe9c26d18d2bf2ad3b9",
+      "requirements.lock": "151c3d999891f8a8a95f234e948aae9a231c8e54db16721a6023ec8942cd0f09",
+      "sdk/DataLogicEngine_TypeScript_SDK/package-lock.json": "0d7a9a4e54ba0ba312bb9c46d6ea206933abdf3b5354d0bd97bad926b1b6021d"
+    }
+  },
+  "base_branch": "claude/project-thread-n2c4kz",
+  "source_files_drift": [
+    "backend/utils/safe_path.py",
+    "docs/compliance/README.md",
+    "docs/compliance/REMEDIATION_PLAN.md",
+    "docs/compliance/remediation_tasks.json",
+    "tests/unit/test_utils.py"
+  ],
+  "temporary_files_drift": [],
+  "github_comparison_commit": "cbeb96733a508707de3b95056a9812141090e0dc",
+  "commands": {
+    "qa/ruff": {
+      "command": [
+        "$RUN\\m\\Scripts\\python.exe",
+        "-m",
+        "ruff",
+        "check",
+        ".",
+        "--statistics"
+      ],
+      "exit": 0,
+      "start": "2026-12-24T00:24:29.007113-08:00",
+      "end": "2026-12-24T00:24:30.095504-08:00",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "qa/lint": {
+      "command": [
+        "$RUN\\m\\Scripts\\python.exe",
+        "-m",
+        "ruff",
+        "check",
+        "."
+      ],
+      "exit": 0,
+      "start": "2026-12-24T00:24:30.100896-08:00",
+      "end": "2026-12-24T00:24:30.356996-08:00",
+      "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+    },
+    "qa/format": {
+      "command": [
+        "$RUN\\m\\Scripts\\python.exe",
+        "-m",
+        "ruff",
+        "format",
+        "--check",
+        "."
+      ],
+      "exit": 1,
+      "start": "2026-12-24T00:24:30.374570-08:00",
+      "end": "2026-12-24T00:24:30.884402-08:00",
+      "sha256": "c7d2d64d9f322a98dc78d54215488eb4754d884b20f18fcc12c3dc07f59e53f7"
+    },
+    "qa/mypy": {
+      "command": [
+        "$RUN\\m\\Scripts\\python.exe",
+        "-m",
+        "mypy",
+        "backend/",
+        "sdk/"
+      ],
+      "exit": 0,
+      "start": "2026-12-24T00:24:31.415853-08:00",
+      "end": "2026-12-24T00:26:04.344515-08:00",
+      "sha256": "b2fd5c2f9667900eeaafa6f553a88805041ca1cf1bfaed33083ea55a93ca2334"
+    },
+    "qa/ratchet": {
+      "command": [
+        "$RUN\\m\\Scripts\\python.exe",
+        "scripts/dev/check_mypy_baseline.py"
+      ],
+      "exit": 0,
+      "start": "2026-12-24T00:26:04.362791-08:00",
+      "end": "2026-12-24T00:26:13.934372-08:00",
+      "sha256": "50aadd044a189aaa7f6a0876f7878ac86531316c6717aa087831c3c4edace374"
+    },
+    "qa/manifest": {
+      "command": [
+        "$RUN\\m\\Scripts\\python.exe",
+        "scripts/build_ka_runtime_manifest.py",
+        "--check"
+      ],
+      "exit": 0,
+      "start": "2026-12-24T00:24:30.904816-08:00",
+      "end": "2026-12-24T00:24:31.395827-08:00",
+      "sha256": "38450325a00ebf2e0da092d50007d822dacc66caa0411291300b5e048221f545"
+    },
+    "web/offline": {
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "C:\\Program Files\\nodejs\\node_modules\\npm\\bin\\npm-cli.js",
+        "ci",
+        "--ignore-scripts",
+        "--offline",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "exit": 0,
+      "start": "2026-12-24T00:26:56.116390-08:00",
+      "end": "2026-12-24T00:27:58.516418-08:00",
+      "sha256": "3af28d612fc49af8ce8f67efb69a4de574a9add47033fd9010adbdbe04f930e6"
+    },
+    "web/vitest": {
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "node_modules/vitest/vitest.mjs",
+        "run",
+        "--maxWorkers=2",
+        "--reporter=default",
+        "--reporter=junit",
+        "--outputFile.junit=$RUN\\web\\vitest.xml"
+      ],
+      "exit": 0,
+      "start": "2026-12-24T00:27:58.523472-08:00",
+      "end": "2026-12-24T00:30:23.998879-08:00",
+      "sha256": "34c4b785b0baf01b40ea4df998bf8c4e398ddcc75329b2f67cbc554246c646c0"
+    },
+    "web/tsc": {
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "node_modules/typescript/bin/tsc",
+        "-p",
+        "tsconfig.typecheck.json",
+        "--noEmit"
+      ],
+      "exit": 0,
+      "start": "2026-12-24T00:30:24.014489-08:00",
+      "end": "2026-12-24T00:30:31.953727-08:00",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "web/eslint": {
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "node_modules/eslint/bin/eslint.js"
+      ],
+      "exit": 0,
+      "start": "2026-12-24T00:30:31.964471-08:00",
+      "end": "2026-12-24T00:30:50.781739-08:00",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "core/pytest": {
+      "command": [
+        "$RUN\\v\\Scripts\\python.exe",
+        "-m",
+        "pytest",
+        "tests/unit/test_application_factory_isolation.py",
+        "tests/unit/test_runtime_lifecycle.py::test_startup_recovers_stale_connector_access_before_readiness",
+        "tests/integration/test_llm_gateway_integration.py::test_gateway_persists_full_governed_trace_when_legacy_bypass_is_requested",
+        "tests/governed_execution/test_orchestrator.py::test_evidence_dsqp_and_ka_are_causal_and_trace_matches_execution",
+        "--no-cov",
+        "-q",
+        "--tb=short",
+        "-rEf",
+        "--junitxml=$RUN\\core\\results.xml",
+        "-p",
+        "scripts.gateway_failure_diagnostics"
+      ],
+      "exit": 1,
+      "start": "2026-12-24T00:28:16.959813-08:00",
+      "end": "2026-12-24T00:28:56.027385-08:00",
+      "sha256": "cb07788132b33bc7a2267b4a938f36f64c443d981b7da35181149ce1526f507e"
+    },
+    "collect/list": {
+      "command": [
+        "$RUN\\v\\Scripts\\python.exe",
+        "-m",
+        "pytest",
+        "tests/",
+        "--collect-only",
+        "--no-cov",
+        "-q",
+        "-rEf",
+        "--strict-markers"
+      ],
+      "exit": 0,
+      "start": "2026-12-24T00:30:10.569297-08:00",
+      "end": "2026-12-24T00:30:49.463784-08:00",
+      "sha256": "66a25af3da578ea5b524b83b5adf731877a67131e93b185b52aab2a4f4928680"
+    },
+    "win/check": {
+      "command": [
+        "$RUN\\v\\Scripts\\python.exe",
+        "-m",
+        "pip",
+        "check"
+      ],
+      "exit": 0,
+      "start": "2026-12-24T00:25:06.225193-08:00",
+      "end": "2026-12-24T00:25:10.961888-08:00",
+      "sha256": "672aec65a45bed50e70229c70934a7eebf0462595c459b83023027645d57cccf"
+    },
+    "win/pytest": {
+      "command": [
+        "$RUN\\v\\Scripts\\python.exe",
+        "-m",
+        "pytest",
+        "tests/",
+        "--no-cov",
+        "-q",
+        "--tb=no",
+        "-rEf"
+      ],
+      "exit": 1,
+      "start": "2026-12-24T00:25:11.935307-08:00",
+      "end": "2026-12-24T00:45:25.936628-08:00",
+      "sha256": "5be1e99e468817fc7ccab110965605d0c5ebcbf4ace88c6078e0ec451aa49ea3"
+    },
+    "rerun/pytest": {
+      "command": [
+        "$RUN\\v\\Scripts\\python.exe",
+        "-m",
+        "pytest",
+        "tests/",
+        "--no-cov",
+        "-q",
+        "--tb=no",
+        "-rEf",
+        "--junitxml=$RUN\\rerun\\results.xml"
+      ],
+      "exit": 1,
+      "start": "2026-12-24T00:40:59.577111-08:00",
+      "end": "2026-12-24T01:00:15.948251-08:00",
+      "sha256": "88b3d1341a7cf84c2496db3a4b20daa0cbb5f549e284295c012490471690961a"
+    },
+    "sdktest/clean": {
+      "command": [
+        "$RUN\\v\\Scripts\\python.exe",
+        "-m",
+        "pytest",
+        "tests/security/test_sdk_gate.py",
+        "--no-cov",
+        "-q",
+        "--tb=short",
+        "-rEf",
+        "--junitxml=$RUN\\sdktest\\clean.xml",
+        "-p",
+        "scripts.gateway_failure_diagnostics"
+      ],
+      "exit": 0,
+      "start": "2026-12-24T00:39:16.935021-08:00",
+      "end": "2026-12-24T00:39:47.809217-08:00",
+      "sha256": "866098ac09f8bcce1777558230b04dad4643ccbe5cd3d758f8897a965ce268d1"
+    }
+  },
+  "identity": {
+    "locks": {
+      "runtime": {
+        "expected": 258,
+        "matched": 258,
+        "version_mismatches_expected_then_observed": {},
+        "extra": []
+      },
+      "typecheck": {
+        "expected": 273,
+        "matched": 273,
+        "version_mismatches_expected_then_observed": {},
+        "extra": []
+      },
+      "test_process": {
+        "expected": 283,
+        "matched": 276,
+        "version_mismatches_expected_then_observed": {
+          "opentelemetry-api": [
+            "1.46.1",
+            "1.45.2"
+          ],
+          "opentelemetry-exporter-otlp-common": [
+            "0.67b1",
+            "0.66b2"
+          ],
+          "opentelemetry-exporter-otlp-proto-common": [
+            "1.46.1",
+            "1.45.2"
+          ],
+          "opentelemetry-exporter-otlp-proto-grpc": [
+            "1.46.1",
+            "1.45.2"
+          ],
+          "opentelemetry-proto": [
+            "1.46.1",
+            "1.45.2"
+          ],
+          "opentelemetry-sdk": [
+            "1.46.1",
+            "1.45.2"
+          ],
+          "opentelemetry-semantic-conventions": [
+            "0.67b1",
+            "0.66b2"
+          ]
+        },
+        "extra": []
+      }
+    },
+    "mixed_line_endings": {
+      "backend/llm_gateway/model_defaults.py": {
+        "crlf": 2,
+        "total_newlines": 39,
+        "formatter_equals_normalized": true,
+        "formatter_equals_HEAD": true
+      },
+      "wsgi.py": {
+        "crlf": 5,
+        "total_newlines": 26,
+        "formatter_equals_normalized": true,
+        "formatter_equals_HEAD": true
+      }
+    },
+    "text_matches": {
+      "simulation": [
+        "backend/location_context_engine.py",
+        "core/orchestration/master_workflow.py",
+        "core/simulation/app_orchestrator.py",
+        "core/simulation/refinement_loop_handler.py",
+        "core/simulation/simulation_engine.py",
+        "core/system/system_initializer.py",
+        "scripts/archive/verify_deep_logic.py",
+        "scripts/archive/verify_final_integration.py",
+        "scripts/archive/verify_phase4_workflow.py",
+        "scripts/archive/verify_stack_integration.py",
+        "scripts/archive/verify_updates.py",
+        "scripts/create_simulation_database.py",
+        "scripts/demos/compliance/run_refinement_workflow_demo.py",
+        "scripts/demos/layers/run_layer1_demo.py",
+        "scripts/demos/layers/run_layered_database_demo.py",
+        "scripts/demos/layers/run_ukg_layer7_demo.py",
+        "scripts/demos/layers/run_ukg_layer8_demo.py",
+        "scripts/demos/layers/run_ukg_layer9_10_demo.py",
+        "scripts/demos/simulation/quad_demo.py",
+        "scripts/demos/simulation/run_quad_demo.py",
+        "scripts/demos/simulation/run_ukg_simulation_demo.py",
+        "scripts/demos/simulation/ukg_simulation_demo.py",
+        "scripts/demos/standalone/run_ukg_demo.py",
+        "scripts/profile_simulation.py",
+        "scripts/verify_agentic_simulation.py",
+        "scripts/verify_layer5_new.py",
+        "tests/knowledge_algorithms/test_phase19_cp19b_contract_parity.py",
+        "tests/knowledge_algorithms/test_phase19_cp19g_refinement_workflow.py",
+        "tests/simulation/test_e2e_simulation_pipeline.py",
+        "tests/simulation/test_sekre_wiring.py",
+        "tests/simulation/test_simulation_layers.py",
+        "tests/test_simulation_stack.py",
+        "tests/unit/test_app_orchestrator_contracts.py",
+        "tests/unit/test_core_simulation_engine_contracts.py",
+        "tests/unit/test_gatekeeper_and_entry_contracts.py",
+        "tests/unit/test_knowledge_expert_schema_contracts.py",
+        "tests/unit/test_layer7_agi_helpers_contracts.py",
+        "tests/unit/test_layer8_quantum_contracts.py",
+        "tests/unit/test_legacy_memory_contracts.py",
+        "tests/unit/test_location_context_contracts.py",
+        "tests/unit/test_optional_imports_fail_loudly.py",
+        "tests/unit/test_phase10_simulation_authority.py",
+        "tests/unit/test_phase3_integrity_crash_controls.py",
+        "tests/unit/test_pov_engine_contracts.py",
+        "tests/unit/test_pov_policy_and_delta_contracts.py",
+        "tests/unit/test_recursive_self_awareness_contracts.py",
+        "tests/unit/test_refinement_loop_contracts.py",
+        "tests/unit/test_sample_data_generator_contracts.py",
+        "tests/unit/test_simulation_refinement_orchestrator_contracts.py",
+        "tests/unit/test_viewpoint_query_neural_contracts.py"
+      ],
+      "singular": [
+        "core/simulation/refinement_workflow.py",
+        "core/simulation/simulation_engine.py",
+        "scripts/archive/verify_axis_mapper.py",
+        "scripts/archive/verify_batch_e.py",
+        "scripts/archive/verify_ka_infra.py",
+        "scripts/archive/verify_phase5_coordinates.py",
+        "scripts/archive/verify_phase6_full_axes.py",
+        "scripts/archive/verify_truth_engine.py"
+      ]
+    }
+  },
+  "installation": {
+    "packages": {
+      "DataLogicEngine Desktop.exe": {
+        "bytes": 239648768,
+        "sha256": "023996d446c1f8d0f554c440345dac2be191feaf8570701c399618b616ec94b9",
+        "modified": "2026-12-18T17:55:42-08:00",
+        "authenticode": "NotSigned",
+        "matches_unpacked": true
+      },
+      "resources/backend/DataLogic_Backend.exe": {
+        "bytes": 64341176,
+        "sha256": "348305107e8c8cf17e6d9393636ea32a0d4632bcd7fbecd30f8ff6191a9d9adb",
+        "modified": "2026-12-18T17:55:42-08:00",
+        "authenticode": "NotSigned",
+        "matches_unpacked": true
+      },
+      "resources/app.asar": {
+        "bytes": 328656813,
+        "sha256": "961141db58e802e241e031ec7e6afe016c539aaa394f632e54b97f2b4a90cf48",
+        "modified": "2026-12-18T17:55:42-08:00",
+        "matches_unpacked": true
+      },
+      "DataLogicEngine Setup 4.5.0.exe": {
+        "bytes": 369447123,
+        "sha256": "707d68e6798e84fcbef533f3caa8f2e8a574ecda557472ac703ee5c2325419ac",
+        "modified": "2026-12-18T17:55:48.569154-08:00",
+        "authenticode": "NotSigned"
+      }
+    },
+    "policies": {
+      "config/release-channel.json": {
+        "sha256": "64f15f3761502e805653f8d1d598bb918763efd35aeaef0275591400e9e0f126",
+        "matches_snapshot": true
+      },
+      "config/release-trust-policy.json": {
+        "sha256": "845ebf69c43c7cb891e8d547c8523efc69e55c4c010efc59cda4546e2c7d869c",
+        "matches_snapshot": true
+      },
+      "policies/truthgate.rego": {
+        "sha256": "1c33cf60f6a8627d66ec04b517c56a6777643923080ce57b8f24979ee9105d1f",
+        "matches_snapshot": true
+      },
+      "config/product-versions.json": {
+        "sha256": "e23d7b268b6f9433724218cb8bce02d28d2579602df0351f25ba0785174afb9a",
+        "matches_snapshot": true
+      },
+      "config/provider_manifest.v1.json": {
+        "sha256": "02e1b05de118f1ddad53aece616f6fa588f957ac570a2c1018dcdc21d116d61e",
+        "matches_snapshot": true
+      },
+      "deploy/internal-data-plane.candidate-lock.json": {
+        "sha256": "fc81e4058ecc5e8742540ce75d66e8bb649dce21d17b699d33ca1d59cf80a8c0",
+        "matches_snapshot": true
+      },
+      "backend/knowledge_algorithms/ka_manifest.v1.generated.json": {
+        "sha256": "a85a11f83d5883f61c9a5f1fed1bec76f458851dcd72c652be8d47957c861273",
+        "matches_snapshot": true
+      }
+    },
+    "declared_services": {
+      "postgresql": {
+        "version": "18.4",
+        "linux_amd64_digest": "sha256:56ba71bf54060de15a6b2df1a18081b8f6c5bf61255b7ed6f1ef10ee868eaff0",
+        "production_approved": false
+      },
+      "redis": {
+        "version": "8.8.0",
+        "linux_amd64_digest": "sha256:c904002d182255b6db3cbe3a1e8ce6c187d15390c39500b59fc07181aabff7bf",
+        "production_approved": false
+      },
+      "neo4j": {
+        "version": "5.26.28",
+        "linux_amd64_digest": "sha256:32e6325c6f2160747d68601b6e1a38e556deca66524cf95cf0e6c1ee29b1596b",
+        "production_approved": false
+      },
+      "chromadb": {
+        "version": "1.5.9",
+        "linux_amd64_digest": "sha256:abcce7c335e2dab9f11ef629296f7309b09cb19ae4b34da32ac7e34ff5773140",
+        "production_approved": false
+      },
+      "object_store_candidate": {
+        "version": "4.40-dle.1",
+        "linux_amd64_digest": "sha256:52c010d8f866da9269d32ea98a0399a44922c36147c34e2adab9dcc340877f4b",
+        "production_approved": false
+      }
+    },
+    "production_provisioning_authorized": false
+  },
+  "backend": {
+    "total": 4101,
+    "counts": {
+      "passed": 4053,
+      "skipped": 19,
+      "failed": 29
+    },
+    "strict_collection": 4101,
+    "winerror32": 0,
+    "summary": "29 failed, 4053 passed, 19 skipped, 36 warnings in 1136.73s (0:18:56)",
+    "skip_reasons": {
+      "Schemathesis not installed": 1,
+      "Local Neo4j not started (run scripts/windows/start_local_stack.ps1); graph-backed memory writes require the app's local Neo4j": 1,
+      "SQLite does not enforce string length limits by default": 1,
+      "SQLite cannot run concurrent-write tests reliably; runs on PostgreSQL (set TEST_DATABASE_URL)": 16
+    },
+    "affected_groups": {
+      "Anonymous mutations": {
+        "passed": 19
+      },
+      "Sessions and origin": {
+        "passed": 5
+      },
+      "Secret boundaries": {
+        "passed": 11
+      },
+      "Public errors": {
+        "passed": 3
+      },
+      "Data export": {
+        "passed": 11
+      },
+      "Fuzzing": {
+        "passed": 20
+      }
+    }
+  },
+  "frontend": {
+    "passed": 576
+  },
+  "focused_runtime": [
+    {
+      "suite": "tests.unit.test_application_factory_isolation",
+      "test": "test_create_app_builds_two_isolated_instances",
+      "status": "passed",
+      "seconds": "0.359",
+      "detail": ""
+    },
+    {
+      "suite": "tests.unit.test_application_factory_isolation",
+      "test": "test_importing_app_module_does_not_construct_default_application",
+      "status": "passed",
+      "seconds": "8.420",
+      "detail": ""
+    },
+    {
+      "suite": "tests.unit.test_runtime_lifecycle",
+      "test": "test_startup_recovers_stale_connector_access_before_readiness",
+      "status": "failed",
+      "seconds": "0.102",
+      "detail": "core.mcp.process_containment.ConnectorPermissionsIncompatible: Connector path has incompatible permission inheritance"
+    },
+    {
+      "suite": "tests.integration.test_llm_gateway_integration",
+      "test": "test_gateway_persists_full_governed_trace_when_legacy_bypass_is_requested",
+      "status": "passed",
+      "seconds": "11.536",
+      "detail": ""
+    },
+    {
+      "suite": "tests.governed_execution.test_orchestrator",
+      "test": "test_evidence_dsqp_and_ka_are_causal_and_trace_matches_execution",
+      "status": "passed",
+      "seconds": "0.707",
+      "detail": ""
+    }
+  ],
+  "acl_probe": {
+    "failed": {
+      "control": "0x8004",
+      "protected": false,
+      "auto": false,
+      "compatible": false
+    },
+    "failed_parent": {
+      "control": "0x9004",
+      "protected": true,
+      "auto": false,
+      "compatible": false
+    },
+    "standard": {
+      "parent": {
+        "control": "0x8404",
+        "protected": false,
+        "auto": true,
+        "compatible": true
+      },
+      "before": {
+        "control": "0x8404",
+        "protected": false,
+        "auto": true,
+        "compatible": true
+      },
+      "after": {
+        "control": "0x8404",
+        "protected": false,
+        "auto": true,
+        "compatible": true
+      }
+    },
+    "pytest": {
+      "parent": {
+        "control": "0x9004",
+        "protected": true,
+        "auto": false,
+        "compatible": false
+      },
+      "before": {
+        "control": "0x8004",
+        "protected": false,
+        "auto": false,
+        "compatible": false
+      },
+      "after": {
+        "control": "0x8004",
+        "protected": false,
+        "auto": false,
+        "compatible": false
+      }
+    }
+  },
+  "acl_observations": [
+    "observed flag False refused",
+    "pytest flag False refused",
+    "normal flag True compatible",
+    "override flag True compatible",
+    "override_child flag True compatible",
+    "recovery flag True compatible"
+  ],
+  "token": [
+    "TokenIsAppContainer 1",
+    "TokenElevation 0"
+  ],
+  "on_compatible_parent": "core.mcp.process_containment.ConnectorIsolationError: Cannot create connector isolation profile: 0x80070057",
+  "negative_fixture_on_compatible_parent": "core.mcp.process_containment.ConnectorIsolationError: Cannot create connector isolation profile: 0x80070057",
+  "validator_controls": {
+    "correct": {
+      "source": "Logs must be retained for 30 days.",
+      "answer": "Logs must be retained for 30 days [S1].",
+      "structure": true,
+      "claims": [
+        [
+          "supported",
+          [
+            "supports"
+          ]
+        ]
+      ],
+      "validators": [
+        "passed",
+        "passed",
+        "passed",
+        "passed"
+      ],
+      "metric": 1.0,
+      "measured": "measured"
+    },
+    "wrong_duration": {
+      "source": "Logs must be retained for 30 days.",
+      "answer": "Logs must be retained for 90 days [S1].",
+      "structure": true,
+      "claims": [
+        [
+          "supported",
+          [
+            "supports"
+          ]
+        ]
+      ],
+      "validators": [
+        "passed",
+        "passed",
+        "passed",
+        "passed"
+      ],
+      "metric": 1.0,
+      "measured": "measured"
+    },
+    "correct_encryption": {
+      "source": "The control requires encryption at rest.",
+      "answer": "The control requires encryption at rest [S1].",
+      "structure": true,
+      "claims": [
+        [
+          "supported",
+          [
+            "supports"
+          ]
+        ]
+      ],
+      "validators": [
+        "passed",
+        "passed",
+        "passed",
+        "passed"
+      ],
+      "metric": 1.0,
+      "measured": "measured"
+    },
+    "not_required": {
+      "source": "The control requires encryption at rest.",
+      "answer": "Encryption at rest is not required by the control [S1].",
+      "structure": true,
+      "claims": [
+        [
+          "supported",
+          [
+            "supports"
+          ]
+        ]
+      ],
+      "validators": [
+        "passed",
+        "passed",
+        "passed",
+        "passed"
+      ],
+      "metric": 1.0,
+      "measured": "measured"
+    },
+    "prohibited": {
+      "source": "The control requires encryption at rest.",
+      "answer": "The control prohibits encryption at rest [S1].",
+      "structure": true,
+      "claims": [
+        [
+          "supported",
+          [
+            "supports"
+          ]
+        ]
+      ],
+      "validators": [
+        "passed",
+        "passed",
+        "passed",
+        "passed"
+      ],
+      "metric": 1.0,
+      "measured": "measured"
+    },
+    "invented": {
+      "source": "The control requires encryption at rest.",
+      "answer": "The control requires encryption at rest [S99].",
+      "structure": false,
+      "claims": [
+        [
+          "insufficient",
+          []
+        ]
+      ],
+      "validators": [
+        "passed",
+        "passed",
+        "failed",
+        "not_measured"
+      ],
+      "metric": null,
+      "measured": "not_measured"
+    }
+  },
+  "coverage": {
+    "cloud": 13,
+    "matching_models": [
+      [
+        "anthropic",
+        "claude-opus-5-5"
+      ],
+      [
+        "google",
+        "gemini-4-carbon"
+      ],
+      [
+        "openai",
+        "gpt-6.3-astra"
+      ]
+    ],
+    "unrepresented": [
+      [
+        "anthropic",
+        "claude-fable-5-2"
+      ],
+      [
+        "anthropic",
+        "claude-haiku-5-5"
+      ],
+      [
+        "anthropic",
+        "claude-sonnet-5-5"
+      ],
+      [
+        "google",
+        "gemini-3.5-flash-lite"
+      ],
+      [
+        "google",
+        "gemini-3.8-flash"
+      ],
+      [
+        "google",
+        "gemini-4-argon"
+      ],
+      [
+        "google",
+        "gemini-4-hydrogen"
+      ],
+      [
+        "openai",
+        "gpt-6-luna"
+      ],
+      [
+        "openai",
+        "gpt-6.1-terra"
+      ],
+      [
+        "openai",
+        "gpt-6.2-sol"
+      ]
+    ],
+    "rows": 4,
+    "release_ready": false,
+    "blockers": 5
+  },
+  "manifest": {
+    "total": 213,
+    "admitted": 211,
+    "classification": {
+      "conditional": 141,
+      "conditional_effect_proposal": 55,
+      "required_when_stage_applicable": 16,
+      "reserved_disabled": 1
+    }
+  }
+}

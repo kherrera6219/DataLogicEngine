@@ -125,8 +125,47 @@ class GatewayAsyncRunCreate(GatewayChatRequest):
     idempotency_key: str = Field(..., min_length=8, max_length=128)
 
 
+class OpenAIMessage(Message):
+    """OpenAI-shaped message: adds the ``developer`` role and ``name``.
+
+    ``developer`` is OpenAI's newer name for ``system``; the facade maps it to
+    ``system`` before the governed contract. ``name`` is accepted and dropped.
+    """
+
+    role: Literal["user", "system", "assistant", "developer"]  # type: ignore[assignment]
+    name: Optional[str] = Field(None, min_length=1, max_length=64)
+
+
+class OpenAIStreamOptions(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    include_usage: bool = False
+
+
+class OpenAIResponseFormat(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    type: Literal["text"]
+
+
+# Sampling fields that clients commonly send. The governed pipeline owns
+# sampling, so these are accepted, not applied, and reported back in
+# ``dle.ignored_parameters`` so a client can see they had no effect.
+OPENAI_ACCEPTED_NOT_APPLIED_FIELDS = (
+    "top_p",
+    "presence_penalty",
+    "frequency_penalty",
+    "seed",
+    "stop",
+)
+
+
 class OpenAIChatCompletionRequest(BaseModel):
-    """Deliberately small, fail-closed OpenAI compatibility request."""
+    """Bounded OpenAI compatibility request.
+
+    Unknown fields (tools, functions, logit_bias, audio, ...) are still
+    rejected; common sampling fields are accepted but not applied.
+    """
 
     model_config = ConfigDict(extra="forbid")
 
@@ -135,19 +174,43 @@ class OpenAIChatCompletionRequest(BaseModel):
         "dle-enhanced",
         "dle-local-review",
     ]
-    messages: List[Message] = Field(..., min_length=1, max_length=64)
+    messages: List[OpenAIMessage] = Field(..., min_length=1, max_length=64)
     stream: bool = False
+    stream_options: Optional[OpenAIStreamOptions] = None
     temperature: float = Field(0.7, ge=0.0, le=2.0)
     max_tokens: Optional[int] = Field(None, ge=1)
     max_completion_tokens: Optional[int] = Field(None, ge=1)
     n: Literal[1] = 1
     user: Optional[str] = Field(None, min_length=1, max_length=128)
+    top_p: Optional[float] = Field(None, ge=0.0, le=1.0)
+    presence_penalty: Optional[float] = Field(None, ge=-2.0, le=2.0)
+    frequency_penalty: Optional[float] = Field(None, ge=-2.0, le=2.0)
+    seed: Optional[int] = None
+    stop: Optional[Union[str, List[str]]] = None
+    logprobs: Optional[Literal[False]] = None
+    response_format: Optional[OpenAIResponseFormat] = None
+
+    @field_validator("stop")
+    @classmethod
+    def validate_stop(cls, value):
+        if isinstance(value, list) and len(value) > 4:
+            raise ValueError("stop accepts at most 4 sequences")
+        return value
 
     @model_validator(mode="after")
     def validate_output_budget(self):
         if self.max_tokens is not None and self.max_completion_tokens is not None:
             raise ValueError("Use only one output-token limit field")
+        if self.stream_options is not None and not self.stream:
+            raise ValueError("stream_options requires stream=true")
         return self
+
+    def ignored_parameters(self) -> list[str]:
+        return [
+            field
+            for field in OPENAI_ACCEPTED_NOT_APPLIED_FIELDS
+            if getattr(self, field) is not None
+        ]
 
 
 APIKeyScope = Literal[

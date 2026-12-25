@@ -223,3 +223,21 @@ def test_get_safe_path():
     # Sanitized path (leading slash stripped)
     path = get_safe_path(base, "/etc/passwd")
     assert path == os.path.join(base, "etc", "passwd")
+
+
+@pytest.mark.parametrize("relative", ["../records-old/export.json", "../records.txt"])
+def test_get_safe_path_rejects_siblings_with_shared_prefix(tmp_path, relative):
+    base = tmp_path / "records"
+    base.mkdir()
+
+    with pytest.raises(ValueError, match="Security Violation"):
+        get_safe_path(str(base), relative)
+
+
+def test_get_safe_path_allows_normalized_child(tmp_path):
+    base = tmp_path / "records"
+    base.mkdir()
+
+    path = get_safe_path(str(base), "drafts/../export.json")
+
+    assert path == str(base.resolve() / "export.json")

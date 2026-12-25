@@ -295,6 +295,10 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
               try {
                 const trace = await api.trace.get(runId);
                 if (cancelled) return;
+                // Older records can omit the ID. Never attribute another run's metadata.
+                if (trace.run_id != null && trace.run_id !== runId) {
+                  throw new Error('Saved answer trace identity mismatch');
+                }
                 const model = trace.model_name?.trim();
                 const available = model && !['unknown', 'none', 'offline-queue'].includes(model.toLowerCase());
                 setMessages((current) => current.map((message) => (
@@ -688,6 +692,10 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
     if (!selectedTraceId || activeRequestId) return () => { cancelled = true; };
     void api.trace.getStages(selectedTraceId).then(({ stages }) => {
       if (cancelled) return;
+      if (stages?.some((stage) => stage.run_id != null && stage.run_id !== selectedTraceId)) {
+        setRecordedTrace({ runId: selectedTraceId, trace: null, unavailable: true });
+        return;
+      }
       const steps: TracePipeline['steps'] = (stages || []).map((stage) => {
         const status: TracePipeline['steps'][number]['status'] =
           ['completed', 'success', 'ok', 'pass'].includes(stage.status) ? 'completed' :
@@ -1003,7 +1011,7 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
             </div>
             
             <p className="max-w-4xl mx-auto mt-2 text-[11px] leading-relaxed text-slate-500 dark:text-gray-400">
-              External data preflight: this request sends your prompt and may include attachments, selected retrieved text, persona context, and tool results. {mode === 'quad' ? 'Enhanced mode permits one conditional refinement cycle and at most 2 counted provider attempts.' : 'Standard chat permits 1 counted provider attempt; refinement is not enabled.'} The model also builds the four expert personas for your question (4 short sub-calls) and may search the web; cited pages are listed under Sources.
+              External data preflight: this request sends your prompt and may include attachments, selected retrieved text, persona context, and tool results. {mode === 'quad' ? 'Enhanced mode permits one conditional refinement cycle and at most 2 counted provider attempts.' : 'Standard chat permits 1 counted provider attempt; refinement is not enabled.'} When enabled, dynamic personas can add four short provider calls. Provider-hosted search may derive queries from your request. Review cited pages under Sources.
             </p>
             <p className="max-w-4xl mx-auto mt-1 text-[11px] leading-relaxed text-slate-500 dark:text-gray-400">
               Graph relationships are used when an eligible local source is retrieved. Saved chats are not automatically verified graph facts.

@@ -30,6 +30,10 @@ def app_client():
         def exempt(func):
             return func
 
+        @staticmethod
+        def request_filter(func):
+            return func
+
     # Models
     MockProvider = MagicMock()
     MockAPIKey = MagicMock()

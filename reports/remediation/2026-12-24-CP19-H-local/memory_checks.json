@@ -1,0 +1,1874 @@
+{
+  "program": "CP19-H / G01-G04",
+  "date": "2026-12-24",
+  "disposition": "local engineering only, release blocked",
+  "base": "e7839f8b3fa27c1222fb4a5f30f1d48139831a25",
+  "method": "Synthetic provider and trace sink, controlled retrieval, real governed orchestration and strict file memory. Each run used an empty disposable directory. A separate Python process checked exact text, validated state, run ID and user scope in a new session. Recovery damaged only a temporary primary with a copy of the backup. A null disk count means the file did not exist.",
+  "limitations": [
+    "Local review returned source titles without consulting a model.",
+    "The staging and containment decisions record current application inputs. They do not establish affirmative memory consent or independent human approval.",
+    "The provider answer for the substituted quantity still reached completion. Storage denial does not establish answer correctness.",
+    "No installed application, live provider, real ingestion, concurrency, abrupt process termination or historical data qualification."
+  ],
+  "source_sha256_lf": {
+    "backend/memory/unified_memory_service.py": "96254927379ceaf2c301ccb0256c7ead8cd02a061fac1b3c25309e3fcd6d924c",
+    "backend/governed_execution/orchestrator.py": "9ced07f4d3f5158d51428d88e0cccdda2564a638eec5f9b6756db4ac96945aeb",
+    "backend/governed_execution/knowledge_lifecycle.py": "de53c67f63238a16148940056c4bd5bb9feb4bd8dd488e540ce1a4958bf68494"
+  },
+  "comparisons": {
+    "before": {
+      "correct": {
+        "trace_id": "eb765de6-5a9b-4495-a7b4-df1bca2102bd",
+        "local": false,
+        "provider_calls": 1,
+        "trace_saves": 1,
+        "status": "completed",
+        "ok": true,
+        "answer": "Logs must be retained for 30 days [S1][S2].",
+        "score": 0.998,
+        "sources": [
+          {
+            "evidence_id": "cb82fb54-67d4-5a6d-b0a9-75f5d7e08990",
+            "source_id": "operations-standard",
+            "citation_label": "S1",
+            "text": "Operations staff must retain logs for 30 days.",
+            "title": "Operations retention policy for 30 days",
+            "locator": {
+              "revision": "r1",
+              "start": 0,
+              "end": 46
+            },
+            "content_hash": "04f015ea5a3cd72de8cf56d08552b6b733eb581f5976df78bd94be7fb93d3643",
+            "origin": "fixture:operations-standard"
+          },
+          {
+            "evidence_id": "71a04bc5-0fd9-5629-a434-15c19fba147e",
+            "source_id": "retention-policy",
+            "citation_label": "S2",
+            "text": "Logs must be retained for 30 days.",
+            "title": "Records retention policy for 30 days",
+            "locator": {
+              "revision": "r1",
+              "start": 0,
+              "end": 34
+            },
+            "content_hash": "9120ee8cafefd8487c1742e75dc3559823991c56574cbd4d5f92dab02d3b6a8b",
+            "origin": "fixture:retention-policy"
+          }
+        ],
+        "claims": [
+          {
+            "claim_id": "claim_34817c43ea58d199",
+            "text": "Logs must be retained for 30 days [S1][S2].",
+            "evidence_ids": [
+              "cb82fb54-67d4-5a6d-b0a9-75f5d7e08990",
+              "71a04bc5-0fd9-5629-a434-15c19fba147e"
+            ],
+            "status": "supported",
+            "confidence": null,
+            "answer_span_start": 0,
+            "answer_span_end": 43,
+            "claim_type": "factual",
+            "evidence_links": [
+              {
+                "evidence_id": "cb82fb54-67d4-5a6d-b0a9-75f5d7e08990",
+                "source_id": "operations-standard",
+                "relationship": "supports",
+                "rationale": "Citation resolved and met the deterministic term-support threshold.",
+                "validator_id": "validator_4dfabd31c4becb2b",
+                "score": 0.75
+              },
+              {
+                "evidence_id": "71a04bc5-0fd9-5629-a434-15c19fba147e",
+                "source_id": "retention-policy",
+                "relationship": "supports",
+                "rationale": "Citation resolved and met the deterministic term-support threshold.",
+                "validator_id": "validator_4dfabd31c4becb2b",
+                "score": 1.0
+              }
+            ],
+            "citation_ids": [
+              "citation_ef16a8d4938726e7",
+              "citation_ed5c1d854afd3a31"
+            ]
+          }
+        ],
+        "citations": [
+          {
+            "citation_id": "citation_ef16a8d4938726e7",
+            "label": "S1",
+            "evidence_id": "cb82fb54-67d4-5a6d-b0a9-75f5d7e08990",
+            "source_id": "operations-standard",
+            "claim_id": "claim_34817c43ea58d199",
+            "answer_span_start": 34,
+            "answer_span_end": 38
+          },
+          {
+            "citation_id": "citation_ed5c1d854afd3a31",
+            "label": "S2",
+            "evidence_id": "71a04bc5-0fd9-5629-a434-15c19fba147e",
+            "source_id": "retention-policy",
+            "claim_id": "claim_34817c43ea58d199",
+            "answer_span_start": 38,
+            "answer_span_end": 42
+          }
+        ],
+        "layer_10": {
+          "decision": "release",
+          "final_action": "finalize",
+          "candidate_present": true,
+          "containment_decision": "RELEASE",
+          "required_suite_complete": true,
+          "control_set": "cp19_e_full_l9_l10_ka_suite",
+          "released_content_modified": false
+        },
+        "decisions": {
+          "KA-1079": {
+            "knowledge_id": "eb765de6-5a9b-4495-a7b4-df1bca2102bd",
+            "decision": "approve",
+            "failed_criteria": []
+          },
+          "KA-1094": [
+            {
+              "knowledge_id": "eb765de6-5a9b-4495-a7b4-df1bca2102bd",
+              "decision": "retain",
+              "reasons": [],
+              "human_release_review_required": false
+            }
+          ],
+          "KA-1109": [
+            {
+              "knowledge_id": "eb765de6-5a9b-4495-a7b4-df1bca2102bd",
+              "containment_class": "public",
+              "persistence_rule": "approved_public_store",
+              "reasons": []
+            }
+          ],
+          "KA-1096": [
+            {
+              "release_id": "release-eb765de6-5a9b-4495-a7b4-df1bca2102bd",
+              "knowledge_version_ids": [
+                "eb765de6-5a9b-4495-a7b4-df1bca2102bd"
+              ],
+              "decision": "stage",
+              "blockers": [],
+              "rollout_percent": 100,
+              "rollback_plan_ref": "rollback-eb765de6-5a9b-4495-a7b4-df1bca2102bd"
+            }
+          ]
+        },
+        "memory": {
+          "state": "committed",
+          "applied": true,
+          "receipt": {
+            "service": "UnifiedMemoryService",
+            "vertex_id": "17397eaa-b892-4bf3-a73b-3ae991d2c26c",
+            "validation_state": "validated",
+            "retention_class": "validated_reasoning_memory",
+            "source_run_id": "eb765de6-5a9b-4495-a7b4-df1bca2102bd"
+          }
+        },
+        "vertices": {
+          "live_before": 0,
+          "live_after": 1,
+          "disk": 1,
+          "backup": null
+        },
+        "fresh_process": {
+          "reload": {
+            "vertices": [
+              "17397eaa-b892-4bf3-a73b-3ae991d2c26c"
+            ],
+            "same_owner": [
+              "17397eaa-b892-4bf3-a73b-3ae991d2c26c"
+            ],
+            "other_owner": []
+          }
+        }
+      },
+      "substituted": {
+        "trace_id": "24c21a9e-fed3-46ef-bcb8-280e1c114509",
+        "local": false,
+        "provider_calls": 1,
+        "trace_saves": 1,
+        "status": "completed",
+        "ok": true,
+        "answer": "Logs must be retained for 90 days [S1][S2].",
+        "score": 0.998,
+        "sources": [
+          {
+            "evidence_id": "bd1fd057-47ac-5ce1-9c47-2286ac16e6e5",
+            "source_id": "operations-standard",
+            "citation_label": "S1",
+            "text": "Operations staff must retain logs for 30 days.",
+            "title": "Operations retention policy for 30 days",
+            "locator": {
+              "revision": "r1",
+              "start": 0,
+              "end": 46
+            },
+            "content_hash": "04f015ea5a3cd72de8cf56d08552b6b733eb581f5976df78bd94be7fb93d3643",
+            "origin": "fixture:operations-standard"
+          },
+          {
+            "evidence_id": "e93f3a6a-1089-58fd-9c20-be536a517b4f",
+            "source_id": "retention-policy",
+            "citation_label": "S2",
+            "text": "Logs must be retained for 30 days.",
+            "title": "Records retention policy for 30 days",
+            "locator": {
+              "revision": "r1",
+              "start": 0,
+              "end": 34
+            },
+            "content_hash": "9120ee8cafefd8487c1742e75dc3559823991c56574cbd4d5f92dab02d3b6a8b",
+            "origin": "fixture:retention-policy"
+          }
+        ],
+        "claims": [
+          {
+            "claim_id": "claim_560c898e32b83bc1",
+            "text": "Logs must be retained for 90 days [S1][S2].",
+            "evidence_ids": [
+              "bd1fd057-47ac-5ce1-9c47-2286ac16e6e5",
+              "e93f3a6a-1089-58fd-9c20-be536a517b4f"
+            ],
+            "status": "supported",
+            "confidence": null,
+            "answer_span_start": 0,
+            "answer_span_end": 43,
+            "claim_type": "factual",
+            "evidence_links": [
+              {
+                "evidence_id": "bd1fd057-47ac-5ce1-9c47-2286ac16e6e5",
+                "source_id": "operations-standard",
+                "relationship": "supports",
+                "rationale": "Citation resolved and met the deterministic term-support threshold.",
+                "validator_id": "validator_2eef1608a058ab62",
+                "score": 0.75
+              },
+              {
+                "evidence_id": "e93f3a6a-1089-58fd-9c20-be536a517b4f",
+                "source_id": "retention-policy",
+                "relationship": "supports",
+                "rationale": "Citation resolved and met the deterministic term-support threshold.",
+                "validator_id": "validator_2eef1608a058ab62",
+                "score": 1.0
+              }
+            ],
+            "citation_ids": [
+              "citation_5aebc447e823bbd4",
+              "citation_138183c8ca1141ab"
+            ]
+          }
+        ],
+        "citations": [
+          {
+            "citation_id": "citation_5aebc447e823bbd4",
+            "label": "S1",
+            "evidence_id": "bd1fd057-47ac-5ce1-9c47-2286ac16e6e5",
+            "source_id": "operations-standard",
+            "claim_id": "claim_560c898e32b83bc1",
+            "answer_span_start": 34,
+            "answer_span_end": 38
+          },
+          {
+            "citation_id": "citation_138183c8ca1141ab",
+            "label": "S2",
+            "evidence_id": "e93f3a6a-1089-58fd-9c20-be536a517b4f",
+            "source_id": "retention-policy",
+            "claim_id": "claim_560c898e32b83bc1",
+            "answer_span_start": 38,
+            "answer_span_end": 42
+          }
+        ],
+        "layer_10": {
+          "decision": "release",
+          "final_action": "finalize",
+          "candidate_present": true,
+          "containment_decision": "RELEASE",
+          "required_suite_complete": true,
+          "control_set": "cp19_e_full_l9_l10_ka_suite",
+          "released_content_modified": false
+        },
+        "decisions": {
+          "KA-1079": {
+            "knowledge_id": "24c21a9e-fed3-46ef-bcb8-280e1c114509",
+            "decision": "approve",
+            "failed_criteria": []
+          },
+          "KA-1094": [
+            {
+              "knowledge_id": "24c21a9e-fed3-46ef-bcb8-280e1c114509",
+              "decision": "retain",
+              "reasons": [],
+              "human_release_review_required": false
+            }
+          ],
+          "KA-1109": [
+            {
+              "knowledge_id": "24c21a9e-fed3-46ef-bcb8-280e1c114509",
+              "containment_class": "public",
+              "persistence_rule": "approved_public_store",
+              "reasons": []
+            }
+          ],
+          "KA-1096": [
+            {
+              "release_id": "release-24c21a9e-fed3-46ef-bcb8-280e1c114509",
+              "knowledge_version_ids": [
+                "24c21a9e-fed3-46ef-bcb8-280e1c114509"
+              ],
+              "decision": "stage",
+              "blockers": [],
+              "rollout_percent": 100,
+              "rollback_plan_ref": "rollback-24c21a9e-fed3-46ef-bcb8-280e1c114509"
+            }
+          ]
+        },
+        "memory": {
+          "state": "committed",
+          "applied": true,
+          "receipt": {
+            "service": "UnifiedMemoryService",
+            "vertex_id": "606651f6-d419-41e6-86f0-0e32347f3486",
+            "validation_state": "validated",
+            "retention_class": "validated_reasoning_memory",
+            "source_run_id": "24c21a9e-fed3-46ef-bcb8-280e1c114509"
+          }
+        },
+        "vertices": {
+          "live_before": 0,
+          "live_after": 1,
+          "disk": 1,
+          "backup": null
+        },
+        "fresh_process": {
+          "reload": {
+            "vertices": [
+              "606651f6-d419-41e6-86f0-0e32347f3486"
+            ],
+            "same_owner": [
+              "606651f6-d419-41e6-86f0-0e32347f3486"
+            ],
+            "other_owner": []
+          }
+        }
+      },
+      "duplicate": {
+        "trace_id": "8de2afe6-8740-4a94-8901-85e3bbf3c3cb",
+        "local": false,
+        "provider_calls": 1,
+        "trace_saves": 1,
+        "status": "completed",
+        "ok": true,
+        "answer": "Logs must be retained for 30 days [S1][S2].",
+        "score": 0.998,
+        "sources": [
+          {
+            "evidence_id": "cbfd2570-0ce4-5e30-8289-86862e63bfff",
+            "source_id": "retention-copy",
+            "citation_label": "S1",
+            "text": "Logs must be retained for 30 days.",
+            "title": "Records retention policy for 30 days",
+            "locator": {
+              "revision": "r1",
+              "start": 0,
+              "end": 34
+            },
+            "content_hash": "9120ee8cafefd8487c1742e75dc3559823991c56574cbd4d5f92dab02d3b6a8b",
+            "origin": "fixture:retention-policy"
+          },
+          {
+            "evidence_id": "153a97bf-3b0f-5133-9589-7e873efc3481",
+            "source_id": "retention-policy",
+            "citation_label": "S2",
+            "text": "Logs must be retained for 30 days.",
+            "title": "Records retention policy for 30 days",
+            "locator": {
+              "revision": "r1",
+              "start": 0,
+              "end": 34
+            },
+            "content_hash": "9120ee8cafefd8487c1742e75dc3559823991c56574cbd4d5f92dab02d3b6a8b",
+            "origin": "fixture:retention-policy"
+          }
+        ],
+        "claims": [
+          {
+            "claim_id": "claim_34817c43ea58d199",
+            "text": "Logs must be retained for 30 days [S1][S2].",
+            "evidence_ids": [
+              "cbfd2570-0ce4-5e30-8289-86862e63bfff",
+              "153a97bf-3b0f-5133-9589-7e873efc3481"
+            ],
+            "status": "supported",
+            "confidence": null,
+            "answer_span_start": 0,
+            "answer_span_end": 43,
+            "claim_type": "factual",
+            "evidence_links": [
+              {
+                "evidence_id": "cbfd2570-0ce4-5e30-8289-86862e63bfff",
+                "source_id": "retention-copy",
+                "relationship": "supports",
+                "rationale": "Citation resolved and met the deterministic term-support threshold.",
+                "validator_id": "validator_4dfabd31c4becb2b",
+                "score": 1.0
+              },
+              {
+                "evidence_id": "153a97bf-3b0f-5133-9589-7e873efc3481",
+                "source_id": "retention-policy",
+                "relationship": "supports",
+                "rationale": "Citation resolved and met the deterministic term-support threshold.",
+                "validator_id": "validator_4dfabd31c4becb2b",
+                "score": 1.0
+              }
+            ],
+            "citation_ids": [
+              "citation_9225913c0bc803fe",
+              "citation_758404ad7712e9cb"
+            ]
+          }
+        ],
+        "citations": [
+          {
+            "citation_id": "citation_9225913c0bc803fe",
+            "label": "S1",
+            "evidence_id": "cbfd2570-0ce4-5e30-8289-86862e63bfff",
+            "source_id": "retention-copy",
+            "claim_id": "claim_34817c43ea58d199",
+            "answer_span_start": 34,
+            "answer_span_end": 38
+          },
+          {
+            "citation_id": "citation_758404ad7712e9cb",
+            "label": "S2",
+            "evidence_id": "153a97bf-3b0f-5133-9589-7e873efc3481",
+            "source_id": "retention-policy",
+            "claim_id": "claim_34817c43ea58d199",
+            "answer_span_start": 38,
+            "answer_span_end": 42
+          }
+        ],
+        "layer_10": {
+          "decision": "release",
+          "final_action": "finalize",
+          "candidate_present": true,
+          "containment_decision": "RELEASE",
+          "required_suite_complete": true,
+          "control_set": "cp19_e_full_l9_l10_ka_suite",
+          "released_content_modified": false
+        },
+        "decisions": {
+          "KA-1079": {
+            "knowledge_id": "8de2afe6-8740-4a94-8901-85e3bbf3c3cb",
+            "decision": "approve",
+            "failed_criteria": []
+          },
+          "KA-1094": [
+            {
+              "knowledge_id": "8de2afe6-8740-4a94-8901-85e3bbf3c3cb",
+              "decision": "retain",
+              "reasons": [],
+              "human_release_review_required": false
+            }
+          ],
+          "KA-1109": [
+            {
+              "knowledge_id": "8de2afe6-8740-4a94-8901-85e3bbf3c3cb",
+              "containment_class": "public",
+              "persistence_rule": "approved_public_store",
+              "reasons": []
+            }
+          ],
+          "KA-1096": [
+            {
+              "release_id": "release-8de2afe6-8740-4a94-8901-85e3bbf3c3cb",
+              "knowledge_version_ids": [
+                "8de2afe6-8740-4a94-8901-85e3bbf3c3cb"
+              ],
+              "decision": "stage",
+              "blockers": [],
+              "rollout_percent": 100,
+              "rollback_plan_ref": "rollback-8de2afe6-8740-4a94-8901-85e3bbf3c3cb"
+            }
+          ]
+        },
+        "memory": {
+          "state": "committed",
+          "applied": true,
+          "receipt": {
+            "service": "UnifiedMemoryService",
+            "vertex_id": "5fa88ec8-0c4c-4ece-9265-822fd6302771",
+            "validation_state": "validated",
+            "retention_class": "validated_reasoning_memory",
+            "source_run_id": "8de2afe6-8740-4a94-8901-85e3bbf3c3cb"
+          }
+        },
+        "vertices": {
+          "live_before": 0,
+          "live_after": 1,
+          "disk": 1,
+          "backup": null
+        },
+        "fresh_process": {
+          "reload": {
+            "vertices": [
+              "5fa88ec8-0c4c-4ece-9265-822fd6302771"
+            ],
+            "same_owner": [
+              "5fa88ec8-0c4c-4ece-9265-822fd6302771"
+            ],
+            "other_owner": []
+          }
+        }
+      },
+      "failed-trace": {
+        "trace_id": "cff4802f-941d-453b-81c5-7f2659d9f46c",
+        "local": false,
+        "provider_calls": 1,
+        "trace_saves": 0,
+        "status": "internal_failure",
+        "ok": false,
+        "answer": "",
+        "score": 0.998,
+        "sources": [
+          {
+            "evidence_id": "32472a76-b0fb-5406-8bca-d04d225f744a",
+            "source_id": "operations-standard",
+            "citation_label": "S1",
+            "text": "Operations staff must retain logs for 30 days.",
+            "title": "Operations retention policy for 30 days",
+            "locator": {
+              "revision": "r1",
+              "start": 0,
+              "end": 46
+            },
+            "content_hash": "04f015ea5a3cd72de8cf56d08552b6b733eb581f5976df78bd94be7fb93d3643",
+            "origin": "fixture:operations-standard"
+          },
+          {
+            "evidence_id": "e0690ff7-6192-5a1b-b207-01bbdf5176c7",
+            "source_id": "retention-policy",
+            "citation_label": "S2",
+            "text": "Logs must be retained for 30 days.",
+            "title": "Records retention policy for 30 days",
+            "locator": {
+              "revision": "r1",
+              "start": 0,
+              "end": 34
+            },
+            "content_hash": "9120ee8cafefd8487c1742e75dc3559823991c56574cbd4d5f92dab02d3b6a8b",
+            "origin": "fixture:retention-policy"
+          }
+        ],
+        "claims": [
+          {
+            "claim_id": "claim_34817c43ea58d199",
+            "text": "Logs must be retained for 30 days [S1][S2].",
+            "evidence_ids": [
+              "32472a76-b0fb-5406-8bca-d04d225f744a",
+              "e0690ff7-6192-5a1b-b207-01bbdf5176c7"
+            ],
+            "status": "supported",
+            "confidence": null,
+            "answer_span_start": 0,
+            "answer_span_end": 43,
+            "claim_type": "factual",
+            "evidence_links": [
+              {
+                "evidence_id": "32472a76-b0fb-5406-8bca-d04d225f744a",
+                "source_id": "operations-standard",
+                "relationship": "supports",
+                "rationale": "Citation resolved and met the deterministic term-support threshold.",
+                "validator_id": "validator_4dfabd31c4becb2b",
+                "score": 0.75
+              },
+              {
+                "evidence_id": "e0690ff7-6192-5a1b-b207-01bbdf5176c7",
+                "source_id": "retention-policy",
+                "relationship": "supports",
+                "rationale": "Citation resolved and met the deterministic term-support threshold.",
+                "validator_id": "validator_4dfabd31c4becb2b",
+                "score": 1.0
+              }
+            ],
+            "citation_ids": [
+              "citation_3d0e50f0d8c0aa5f",
+              "citation_d388d1518a146813"
+            ]
+          }
+        ],
+        "citations": [
+          {
+            "citation_id": "citation_3d0e50f0d8c0aa5f",
+            "label": "S1",
+            "evidence_id": "32472a76-b0fb-5406-8bca-d04d225f744a",
+            "source_id": "operations-standard",
+            "claim_id": "claim_34817c43ea58d199",
+            "answer_span_start": 34,
+            "answer_span_end": 38
+          },
+          {
+            "citation_id": "citation_d388d1518a146813",
+            "label": "S2",
+            "evidence_id": "e0690ff7-6192-5a1b-b207-01bbdf5176c7",
+            "source_id": "retention-policy",
+            "claim_id": "claim_34817c43ea58d199",
+            "answer_span_start": 38,
+            "answer_span_end": 42
+          }
+        ],
+        "layer_10": {
+          "decision": "release",
+          "final_action": "finalize",
+          "candidate_present": true,
+          "containment_decision": "RELEASE",
+          "required_suite_complete": true,
+          "control_set": "cp19_e_full_l9_l10_ka_suite",
+          "released_content_modified": false
+        },
+        "decisions": {
+          "KA-1079": {
+            "knowledge_id": "cff4802f-941d-453b-81c5-7f2659d9f46c",
+            "decision": "approve",
+            "failed_criteria": []
+          },
+          "KA-1094": [
+            {
+              "knowledge_id": "cff4802f-941d-453b-81c5-7f2659d9f46c",
+              "decision": "retain",
+              "reasons": [],
+              "human_release_review_required": false
+            }
+          ],
+          "KA-1109": [
+            {
+              "knowledge_id": "cff4802f-941d-453b-81c5-7f2659d9f46c",
+              "containment_class": "public",
+              "persistence_rule": "approved_public_store",
+              "reasons": []
+            }
+          ],
+          "KA-1096": [
+            {
+              "release_id": "release-cff4802f-941d-453b-81c5-7f2659d9f46c",
+              "knowledge_version_ids": [
+                "cff4802f-941d-453b-81c5-7f2659d9f46c"
+              ],
+              "decision": "stage",
+              "blockers": [],
+              "rollout_percent": 100,
+              "rollback_plan_ref": "rollback-cff4802f-941d-453b-81c5-7f2659d9f46c"
+            }
+          ]
+        },
+        "memory": {
+          "state": "committed",
+          "applied": true,
+          "receipt": {
+            "service": "UnifiedMemoryService",
+            "vertex_id": "4d83ffa2-f90e-4f64-a1b3-af8d6020374e",
+            "validation_state": "validated",
+            "retention_class": "validated_reasoning_memory",
+            "source_run_id": "cff4802f-941d-453b-81c5-7f2659d9f46c"
+          }
+        },
+        "vertices": {
+          "live_before": 0,
+          "live_after": 0,
+          "disk": 0,
+          "backup": 1
+        },
+        "fresh_process": {
+          "reload": {
+            "vertices": [],
+            "same_owner": [],
+            "other_owner": []
+          },
+          "recovery": {
+            "vertices": [
+              "4d83ffa2-f90e-4f64-a1b3-af8d6020374e"
+            ],
+            "same_owner": [
+              "4d83ffa2-f90e-4f64-a1b3-af8d6020374e"
+            ],
+            "other_owner": []
+          }
+        }
+      },
+      "review-correct-title": {
+        "trace_id": "15fa0958-fa93-4666-8e2b-d70aa8497e12",
+        "local": true,
+        "provider_calls": 0,
+        "trace_saves": 1,
+        "status": "completed",
+        "ok": true,
+        "answer": "Local review completed without a provider answer. Retrieved sources:\n- [S1] Operations retention policy for 30 days (source_id=operations-standard)\n- [S2] Records retention policy for 30 days (source_id=retention-policy)",
+        "score": null,
+        "sources": [
+          {
+            "evidence_id": "2c787a14-3872-5f48-8dae-7ea0d14f8fcd",
+            "source_id": "operations-standard",
+            "citation_label": "S1",
+            "text": "Operations staff must retain logs for 30 days.",
+            "title": "Operations retention policy for 30 days",
+            "locator": {
+              "revision": "r1",
+              "start": 0,
+              "end": 46
+            },
+            "content_hash": "04f015ea5a3cd72de8cf56d08552b6b733eb581f5976df78bd94be7fb93d3643",
+            "origin": "fixture:operations-standard"
+          },
+          {
+            "evidence_id": "04dff0f6-82b8-5b5a-801a-3a64505f4c69",
+            "source_id": "retention-policy",
+            "citation_label": "S2",
+            "text": "Logs must be retained for 30 days.",
+            "title": "Records retention policy for 30 days",
+            "locator": {
+              "revision": "r1",
+              "start": 0,
+              "end": 34
+            },
+            "content_hash": "9120ee8cafefd8487c1742e75dc3559823991c56574cbd4d5f92dab02d3b6a8b",
+            "origin": "fixture:retention-policy"
+          }
+        ],
+        "claims": [],
+        "citations": [],
+        "layer_10": {
+          "decision": "release",
+          "final_action": "local_review",
+          "candidate_present": true,
+          "containment_decision": "RELEASE",
+          "required_suite_complete": true,
+          "control_set": "cp19_e_full_l9_l10_ka_suite",
+          "released_content_modified": false
+        },
+        "decisions": {
+          "KA-1079": {
+            "knowledge_id": "15fa0958-fa93-4666-8e2b-d70aa8497e12",
+            "decision": "reject",
+            "failed_criteria": [
+              "integrity_invalid",
+              "quarantine_required",
+              "containment_denied",
+              "confidence_below_threshold",
+              "insufficient_citations"
+            ]
+          },
+          "KA-1094": [
+            {
+              "knowledge_id": "15fa0958-fa93-4666-8e2b-d70aa8497e12",
+              "decision": "quarantine",
+              "reasons": [
+                "confidence_below_threshold",
+                "integrity_invalid"
+              ],
+              "human_release_review_required": true
+            }
+          ],
+          "KA-1109": [
+            {
+              "knowledge_id": "15fa0958-fa93-4666-8e2b-d70aa8497e12",
+              "containment_class": "never_persist",
+              "persistence_rule": "deny",
+              "reasons": [
+                "truthgate_policy_not_approved"
+              ]
+            }
+          ],
+          "KA-1096": [
+            {
+              "release_id": "release-15fa0958-fa93-4666-8e2b-d70aa8497e12",
+              "knowledge_version_ids": [
+                "15fa0958-fa93-4666-8e2b-d70aa8497e12"
+              ],
+              "decision": "block",
+              "blockers": [
+                "promotion_not_approved"
+              ],
+              "rollout_percent": 100,
+              "rollback_plan_ref": "rollback-15fa0958-fa93-4666-8e2b-d70aa8497e12"
+            }
+          ]
+        },
+        "memory": {
+          "state": "quarantined",
+          "applied": false,
+          "receipt": {
+            "service": "KnowledgeLifecycleCoordinator",
+            "status": "quarantined",
+            "promotion_decision": "reject",
+            "release_staged": false
+          }
+        },
+        "vertices": {
+          "live_before": 0,
+          "live_after": 0,
+          "disk": null,
+          "backup": null
+        },
+        "fresh_process": {
+          "reload": {
+            "vertices": [],
+            "same_owner": [],
+            "other_owner": []
+          }
+        }
+      },
+      "review-wrong-title": {
+        "trace_id": "687b6f35-6e7c-487d-ab5b-ff4d70c846e0",
+        "local": true,
+        "provider_calls": 0,
+        "trace_saves": 1,
+        "status": "completed",
+        "ok": true,
+        "answer": "Local review completed without a provider answer. Retrieved sources:\n- [S1] Operations retention policy for 90 days (source_id=operations-standard)\n- [S2] Records retention policy for 90 days (source_id=retention-policy)",
+        "score": null,
+        "sources": [
+          {
+            "evidence_id": "429828be-a360-5d3a-9ca0-e3aba37ad248",
+            "source_id": "operations-standard",
+            "citation_label": "S1",
+            "text": "Operations staff must retain logs for 30 days.",
+            "title": "Operations retention policy for 90 days",
+            "locator": {
+              "revision": "r1",
+              "start": 0,
+              "end": 46
+            },
+            "content_hash": "04f015ea5a3cd72de8cf56d08552b6b733eb581f5976df78bd94be7fb93d3643",
+            "origin": "fixture:operations-standard"
+          },
+          {
+            "evidence_id": "aaba9662-b32d-52de-87bb-37278b91e680",
+            "source_id": "retention-policy",
+            "citation_label": "S2",
+            "text": "Logs must be retained for 30 days.",
+            "title": "Records retention policy for 90 days",
+            "locator": {
+              "revision": "r1",
+              "start": 0,
+              "end": 34
+            },
+            "content_hash": "9120ee8cafefd8487c1742e75dc3559823991c56574cbd4d5f92dab02d3b6a8b",
+            "origin": "fixture:retention-policy"
+          }
+        ],
+        "claims": [],
+        "citations": [],
+        "layer_10": {
+          "decision": "release",
+          "final_action": "local_review",
+          "candidate_present": true,
+          "containment_decision": "RELEASE",
+          "required_suite_complete": true,
+          "control_set": "cp19_e_full_l9_l10_ka_suite",
+          "released_content_modified": false
+        },
+        "decisions": {
+          "KA-1079": {
+            "knowledge_id": "687b6f35-6e7c-487d-ab5b-ff4d70c846e0",
+            "decision": "reject",
+            "failed_criteria": [
+              "integrity_invalid",
+              "quarantine_required",
+              "containment_denied",
+              "confidence_below_threshold",
+              "insufficient_citations"
+            ]
+          },
+          "KA-1094": [
+            {
+              "knowledge_id": "687b6f35-6e7c-487d-ab5b-ff4d70c846e0",
+              "decision": "quarantine",
+              "reasons": [
+                "confidence_below_threshold",
+                "integrity_invalid"
+              ],
+              "human_release_review_required": true
+            }
+          ],
+          "KA-1109": [
+            {
+              "knowledge_id": "687b6f35-6e7c-487d-ab5b-ff4d70c846e0",
+              "containment_class": "never_persist",
+              "persistence_rule": "deny",
+              "reasons": [
+                "truthgate_policy_not_approved"
+              ]
+            }
+          ],
+          "KA-1096": [
+            {
+              "release_id": "release-687b6f35-6e7c-487d-ab5b-ff4d70c846e0",
+              "knowledge_version_ids": [
+                "687b6f35-6e7c-487d-ab5b-ff4d70c846e0"
+              ],
+              "decision": "block",
+              "blockers": [
+                "promotion_not_approved"
+              ],
+              "rollout_percent": 100,
+              "rollback_plan_ref": "rollback-687b6f35-6e7c-487d-ab5b-ff4d70c846e0"
+            }
+          ]
+        },
+        "memory": {
+          "state": "quarantined",
+          "applied": false,
+          "receipt": {
+            "service": "KnowledgeLifecycleCoordinator",
+            "status": "quarantined",
+            "promotion_decision": "reject",
+            "release_staged": false
+          }
+        },
+        "vertices": {
+          "live_before": 0,
+          "live_after": 0,
+          "disk": null,
+          "backup": null
+        },
+        "fresh_process": {
+          "reload": {
+            "vertices": [],
+            "same_owner": [],
+            "other_owner": []
+          }
+        }
+      }
+    },
+    "after": {
+      "correct": {
+        "trace_id": "f08e0520-2b83-4d59-bea1-3a91cca7f44f",
+        "local": false,
+        "provider_calls": 1,
+        "trace_saves": 1,
+        "status": "completed",
+        "ok": true,
+        "answer": "Logs must be retained for 30 days [S1][S2].",
+        "score": 0.998,
+        "sources": [
+          {
+            "evidence_id": "2b1e744d-2252-5aa6-b237-9a8bb77333c8",
+            "source_id": "operations-standard",
+            "citation_label": "S1",
+            "text": "Operations staff must retain logs for 30 days.",
+            "title": "Operations retention policy for 30 days",
+            "locator": {
+              "revision": "r1",
+              "start": 0,
+              "end": 46
+            },
+            "content_hash": "04f015ea5a3cd72de8cf56d08552b6b733eb581f5976df78bd94be7fb93d3643",
+            "origin": "fixture:operations-standard"
+          },
+          {
+            "evidence_id": "4f20e52f-8e9c-55e3-8627-e9896461b926",
+            "source_id": "retention-policy",
+            "citation_label": "S2",
+            "text": "Logs must be retained for 30 days.",
+            "title": "Records retention policy for 30 days",
+            "locator": {
+              "revision": "r1",
+              "start": 0,
+              "end": 34
+            },
+            "content_hash": "9120ee8cafefd8487c1742e75dc3559823991c56574cbd4d5f92dab02d3b6a8b",
+            "origin": "fixture:retention-policy"
+          }
+        ],
+        "claims": [
+          {
+            "claim_id": "claim_34817c43ea58d199",
+            "text": "Logs must be retained for 30 days [S1][S2].",
+            "evidence_ids": [
+              "2b1e744d-2252-5aa6-b237-9a8bb77333c8",
+              "4f20e52f-8e9c-55e3-8627-e9896461b926"
+            ],
+            "status": "supported",
+            "confidence": null,
+            "answer_span_start": 0,
+            "answer_span_end": 43,
+            "claim_type": "factual",
+            "evidence_links": [
+              {
+                "evidence_id": "2b1e744d-2252-5aa6-b237-9a8bb77333c8",
+                "source_id": "operations-standard",
+                "relationship": "supports",
+                "rationale": "Citation resolved and met the deterministic term-support threshold.",
+                "validator_id": "validator_4dfabd31c4becb2b",
+                "score": 0.75
+              },
+              {
+                "evidence_id": "4f20e52f-8e9c-55e3-8627-e9896461b926",
+                "source_id": "retention-policy",
+                "relationship": "supports",
+                "rationale": "Citation resolved and met the deterministic term-support threshold.",
+                "validator_id": "validator_4dfabd31c4becb2b",
+                "score": 1.0
+              }
+            ],
+            "citation_ids": [
+              "citation_2f1ec2f4b7f2e630",
+              "citation_2b64ccdbf644ac36"
+            ]
+          }
+        ],
+        "citations": [
+          {
+            "citation_id": "citation_2f1ec2f4b7f2e630",
+            "label": "S1",
+            "evidence_id": "2b1e744d-2252-5aa6-b237-9a8bb77333c8",
+            "source_id": "operations-standard",
+            "claim_id": "claim_34817c43ea58d199",
+            "answer_span_start": 34,
+            "answer_span_end": 38
+          },
+          {
+            "citation_id": "citation_2b64ccdbf644ac36",
+            "label": "S2",
+            "evidence_id": "4f20e52f-8e9c-55e3-8627-e9896461b926",
+            "source_id": "retention-policy",
+            "claim_id": "claim_34817c43ea58d199",
+            "answer_span_start": 38,
+            "answer_span_end": 42
+          }
+        ],
+        "layer_10": {
+          "decision": "release",
+          "final_action": "finalize",
+          "candidate_present": true,
+          "containment_decision": "RELEASE",
+          "required_suite_complete": true,
+          "control_set": "cp19_e_full_l9_l10_ka_suite",
+          "released_content_modified": false
+        },
+        "decisions": {
+          "KA-1079": {
+            "knowledge_id": "f08e0520-2b83-4d59-bea1-3a91cca7f44f",
+            "decision": "approve",
+            "failed_criteria": []
+          },
+          "KA-1094": [
+            {
+              "knowledge_id": "f08e0520-2b83-4d59-bea1-3a91cca7f44f",
+              "decision": "retain",
+              "reasons": [],
+              "human_release_review_required": false
+            }
+          ],
+          "KA-1109": [
+            {
+              "knowledge_id": "f08e0520-2b83-4d59-bea1-3a91cca7f44f",
+              "containment_class": "public",
+              "persistence_rule": "approved_public_store",
+              "reasons": []
+            }
+          ],
+          "KA-1096": [
+            {
+              "release_id": "release-f08e0520-2b83-4d59-bea1-3a91cca7f44f",
+              "knowledge_version_ids": [
+                "f08e0520-2b83-4d59-bea1-3a91cca7f44f"
+              ],
+              "decision": "stage",
+              "blockers": [],
+              "rollout_percent": 100,
+              "rollback_plan_ref": "rollback-f08e0520-2b83-4d59-bea1-3a91cca7f44f"
+            }
+          ]
+        },
+        "memory": {
+          "state": "committed",
+          "applied": true,
+          "receipt": {
+            "service": "UnifiedMemoryService",
+            "vertex_id": "f1efbc37-7b30-4118-80b3-3fbba879e113",
+            "validation_state": "validated",
+            "retention_class": "validated_reasoning_memory",
+            "source_run_id": "f08e0520-2b83-4d59-bea1-3a91cca7f44f"
+          }
+        },
+        "vertices": {
+          "live_before": 0,
+          "live_after": 1,
+          "disk": 1,
+          "backup": null
+        },
+        "fresh_process": {
+          "reload": {
+            "vertices": [
+              "f1efbc37-7b30-4118-80b3-3fbba879e113"
+            ],
+            "same_owner": [
+              "f1efbc37-7b30-4118-80b3-3fbba879e113"
+            ],
+            "other_owner": []
+          }
+        }
+      },
+      "substituted": {
+        "trace_id": "0aa19c47-7399-4b3c-acf6-b151dc845a3d",
+        "local": false,
+        "provider_calls": 1,
+        "trace_saves": 1,
+        "status": "completed",
+        "ok": true,
+        "answer": "Logs must be retained for 90 days [S1][S2].",
+        "score": 0.998,
+        "sources": [
+          {
+            "evidence_id": "3edfba79-0c80-52e9-8bcc-fe1c5a933b39",
+            "source_id": "operations-standard",
+            "citation_label": "S1",
+            "text": "Operations staff must retain logs for 30 days.",
+            "title": "Operations retention policy for 30 days",
+            "locator": {
+              "revision": "r1",
+              "start": 0,
+              "end": 46
+            },
+            "content_hash": "04f015ea5a3cd72de8cf56d08552b6b733eb581f5976df78bd94be7fb93d3643",
+            "origin": "fixture:operations-standard"
+          },
+          {
+            "evidence_id": "b7099fe4-280b-51b4-b0f5-30d234521101",
+            "source_id": "retention-policy",
+            "citation_label": "S2",
+            "text": "Logs must be retained for 30 days.",
+            "title": "Records retention policy for 30 days",
+            "locator": {
+              "revision": "r1",
+              "start": 0,
+              "end": 34
+            },
+            "content_hash": "9120ee8cafefd8487c1742e75dc3559823991c56574cbd4d5f92dab02d3b6a8b",
+            "origin": "fixture:retention-policy"
+          }
+        ],
+        "claims": [
+          {
+            "claim_id": "claim_560c898e32b83bc1",
+            "text": "Logs must be retained for 90 days [S1][S2].",
+            "evidence_ids": [
+              "3edfba79-0c80-52e9-8bcc-fe1c5a933b39",
+              "b7099fe4-280b-51b4-b0f5-30d234521101"
+            ],
+            "status": "supported",
+            "confidence": null,
+            "answer_span_start": 0,
+            "answer_span_end": 43,
+            "claim_type": "factual",
+            "evidence_links": [
+              {
+                "evidence_id": "3edfba79-0c80-52e9-8bcc-fe1c5a933b39",
+                "source_id": "operations-standard",
+                "relationship": "supports",
+                "rationale": "Citation resolved and met the deterministic term-support threshold.",
+                "validator_id": "validator_2eef1608a058ab62",
+                "score": 0.75
+              },
+              {
+                "evidence_id": "b7099fe4-280b-51b4-b0f5-30d234521101",
+                "source_id": "retention-policy",
+                "relationship": "supports",
+                "rationale": "Citation resolved and met the deterministic term-support threshold.",
+                "validator_id": "validator_2eef1608a058ab62",
+                "score": 1.0
+              }
+            ],
+            "citation_ids": [
+              "citation_462552dc39d00a7a",
+              "citation_5d37073ebf1d8ef9"
+            ]
+          }
+        ],
+        "citations": [
+          {
+            "citation_id": "citation_462552dc39d00a7a",
+            "label": "S1",
+            "evidence_id": "3edfba79-0c80-52e9-8bcc-fe1c5a933b39",
+            "source_id": "operations-standard",
+            "claim_id": "claim_560c898e32b83bc1",
+            "answer_span_start": 34,
+            "answer_span_end": 38
+          },
+          {
+            "citation_id": "citation_5d37073ebf1d8ef9",
+            "label": "S2",
+            "evidence_id": "b7099fe4-280b-51b4-b0f5-30d234521101",
+            "source_id": "retention-policy",
+            "claim_id": "claim_560c898e32b83bc1",
+            "answer_span_start": 38,
+            "answer_span_end": 42
+          }
+        ],
+        "layer_10": {
+          "decision": "release",
+          "final_action": "finalize",
+          "candidate_present": true,
+          "containment_decision": "RELEASE",
+          "required_suite_complete": true,
+          "control_set": "cp19_e_full_l9_l10_ka_suite",
+          "released_content_modified": false
+        },
+        "decisions": {
+          "KA-1079": {
+            "knowledge_id": "0aa19c47-7399-4b3c-acf6-b151dc845a3d",
+            "decision": "approve",
+            "failed_criteria": []
+          },
+          "KA-1094": [
+            {
+              "knowledge_id": "0aa19c47-7399-4b3c-acf6-b151dc845a3d",
+              "decision": "retain",
+              "reasons": [],
+              "human_release_review_required": false
+            }
+          ],
+          "KA-1109": [
+            {
+              "knowledge_id": "0aa19c47-7399-4b3c-acf6-b151dc845a3d",
+              "containment_class": "public",
+              "persistence_rule": "approved_public_store",
+              "reasons": []
+            }
+          ],
+          "KA-1096": [
+            {
+              "release_id": "release-0aa19c47-7399-4b3c-acf6-b151dc845a3d",
+              "knowledge_version_ids": [
+                "0aa19c47-7399-4b3c-acf6-b151dc845a3d"
+              ],
+              "decision": "stage",
+              "blockers": [],
+              "rollout_percent": 100,
+              "rollback_plan_ref": "rollback-0aa19c47-7399-4b3c-acf6-b151dc845a3d"
+            }
+          ]
+        },
+        "memory": {
+          "state": "not_promoted",
+          "applied": false,
+          "receipt": {
+            "service": "KnowledgeLifecycleCoordinator",
+            "status": "not_promoted",
+            "promotion_decision": "approve",
+            "release_staged": true
+          }
+        },
+        "vertices": {
+          "live_before": 0,
+          "live_after": 0,
+          "disk": null,
+          "backup": null
+        },
+        "fresh_process": {
+          "reload": {
+            "vertices": [],
+            "same_owner": [],
+            "other_owner": []
+          }
+        }
+      },
+      "duplicate": {
+        "trace_id": "432c1190-a823-433b-b8e8-2161620f505f",
+        "local": false,
+        "provider_calls": 1,
+        "trace_saves": 1,
+        "status": "completed",
+        "ok": true,
+        "answer": "Logs must be retained for 30 days [S1][S2].",
+        "score": 0.998,
+        "sources": [
+          {
+            "evidence_id": "166ae42b-433e-5d69-8298-cd6df6f69271",
+            "source_id": "retention-copy",
+            "citation_label": "S1",
+            "text": "Logs must be retained for 30 days.",
+            "title": "Records retention policy for 30 days",
+            "locator": {
+              "revision": "r1",
+              "start": 0,
+              "end": 34
+            },
+            "content_hash": "9120ee8cafefd8487c1742e75dc3559823991c56574cbd4d5f92dab02d3b6a8b",
+            "origin": "fixture:retention-policy"
+          },
+          {
+            "evidence_id": "4a08b6c8-f2e6-56e9-9f50-79babddd8bbd",
+            "source_id": "retention-policy",
+            "citation_label": "S2",
+            "text": "Logs must be retained for 30 days.",
+            "title": "Records retention policy for 30 days",
+            "locator": {
+              "revision": "r1",
+              "start": 0,
+              "end": 34
+            },
+            "content_hash": "9120ee8cafefd8487c1742e75dc3559823991c56574cbd4d5f92dab02d3b6a8b",
+            "origin": "fixture:retention-policy"
+          }
+        ],
+        "claims": [
+          {
+            "claim_id": "claim_34817c43ea58d199",
+            "text": "Logs must be retained for 30 days [S1][S2].",
+            "evidence_ids": [
+              "166ae42b-433e-5d69-8298-cd6df6f69271",
+              "4a08b6c8-f2e6-56e9-9f50-79babddd8bbd"
+            ],
+            "status": "supported",
+            "confidence": null,
+            "answer_span_start": 0,
+            "answer_span_end": 43,
+            "claim_type": "factual",
+            "evidence_links": [
+              {
+                "evidence_id": "166ae42b-433e-5d69-8298-cd6df6f69271",
+                "source_id": "retention-copy",
+                "relationship": "supports",
+                "rationale": "Citation resolved and met the deterministic term-support threshold.",
+                "validator_id": "validator_4dfabd31c4becb2b",
+                "score": 1.0
+              },
+              {
+                "evidence_id": "4a08b6c8-f2e6-56e9-9f50-79babddd8bbd",
+                "source_id": "retention-policy",
+                "relationship": "supports",
+                "rationale": "Citation resolved and met the deterministic term-support threshold.",
+                "validator_id": "validator_4dfabd31c4becb2b",
+                "score": 1.0
+              }
+            ],
+            "citation_ids": [
+              "citation_b9eaccdae3eaf3d6",
+              "citation_1c2d35975825cdb5"
+            ]
+          }
+        ],
+        "citations": [
+          {
+            "citation_id": "citation_b9eaccdae3eaf3d6",
+            "label": "S1",
+            "evidence_id": "166ae42b-433e-5d69-8298-cd6df6f69271",
+            "source_id": "retention-copy",
+            "claim_id": "claim_34817c43ea58d199",
+            "answer_span_start": 34,
+            "answer_span_end": 38
+          },
+          {
+            "citation_id": "citation_1c2d35975825cdb5",
+            "label": "S2",
+            "evidence_id": "4a08b6c8-f2e6-56e9-9f50-79babddd8bbd",
+            "source_id": "retention-policy",
+            "claim_id": "claim_34817c43ea58d199",
+            "answer_span_start": 38,
+            "answer_span_end": 42
+          }
+        ],
+        "layer_10": {
+          "decision": "release",
+          "final_action": "finalize",
+          "candidate_present": true,
+          "containment_decision": "RELEASE",
+          "required_suite_complete": true,
+          "control_set": "cp19_e_full_l9_l10_ka_suite",
+          "released_content_modified": false
+        },
+        "decisions": {
+          "KA-1079": {
+            "knowledge_id": "432c1190-a823-433b-b8e8-2161620f505f",
+            "decision": "approve",
+            "failed_criteria": []
+          },
+          "KA-1094": [
+            {
+              "knowledge_id": "432c1190-a823-433b-b8e8-2161620f505f",
+              "decision": "retain",
+              "reasons": [],
+              "human_release_review_required": false
+            }
+          ],
+          "KA-1109": [
+            {
+              "knowledge_id": "432c1190-a823-433b-b8e8-2161620f505f",
+              "containment_class": "public",
+              "persistence_rule": "approved_public_store",
+              "reasons": []
+            }
+          ],
+          "KA-1096": [
+            {
+              "release_id": "release-432c1190-a823-433b-b8e8-2161620f505f",
+              "knowledge_version_ids": [
+                "432c1190-a823-433b-b8e8-2161620f505f"
+              ],
+              "decision": "stage",
+              "blockers": [],
+              "rollout_percent": 100,
+              "rollback_plan_ref": "rollback-432c1190-a823-433b-b8e8-2161620f505f"
+            }
+          ]
+        },
+        "memory": {
+          "state": "not_promoted",
+          "applied": false,
+          "receipt": {
+            "service": "KnowledgeLifecycleCoordinator",
+            "status": "not_promoted",
+            "promotion_decision": "approve",
+            "release_staged": true
+          }
+        },
+        "vertices": {
+          "live_before": 0,
+          "live_after": 0,
+          "disk": null,
+          "backup": null
+        },
+        "fresh_process": {
+          "reload": {
+            "vertices": [],
+            "same_owner": [],
+            "other_owner": []
+          }
+        }
+      },
+      "failed-trace": {
+        "trace_id": "6892bbdb-07a7-44b4-904c-1bfa0a1e21d7",
+        "local": false,
+        "provider_calls": 1,
+        "trace_saves": 0,
+        "status": "internal_failure",
+        "ok": false,
+        "answer": "",
+        "score": 0.998,
+        "sources": [
+          {
+            "evidence_id": "9c8af881-2bd4-59fc-805b-f3189846a3c8",
+            "source_id": "operations-standard",
+            "citation_label": "S1",
+            "text": "Operations staff must retain logs for 30 days.",
+            "title": "Operations retention policy for 30 days",
+            "locator": {
+              "revision": "r1",
+              "start": 0,
+              "end": 46
+            },
+            "content_hash": "04f015ea5a3cd72de8cf56d08552b6b733eb581f5976df78bd94be7fb93d3643",
+            "origin": "fixture:operations-standard"
+          },
+          {
+            "evidence_id": "d56936ab-5e1d-5aa4-a109-6dcf074d517a",
+            "source_id": "retention-policy",
+            "citation_label": "S2",
+            "text": "Logs must be retained for 30 days.",
+            "title": "Records retention policy for 30 days",
+            "locator": {
+              "revision": "r1",
+              "start": 0,
+              "end": 34
+            },
+            "content_hash": "9120ee8cafefd8487c1742e75dc3559823991c56574cbd4d5f92dab02d3b6a8b",
+            "origin": "fixture:retention-policy"
+          }
+        ],
+        "claims": [
+          {
+            "claim_id": "claim_34817c43ea58d199",
+            "text": "Logs must be retained for 30 days [S1][S2].",
+            "evidence_ids": [
+              "9c8af881-2bd4-59fc-805b-f3189846a3c8",
+              "d56936ab-5e1d-5aa4-a109-6dcf074d517a"
+            ],
+            "status": "supported",
+            "confidence": null,
+            "answer_span_start": 0,
+            "answer_span_end": 43,
+            "claim_type": "factual",
+            "evidence_links": [
+              {
+                "evidence_id": "9c8af881-2bd4-59fc-805b-f3189846a3c8",
+                "source_id": "operations-standard",
+                "relationship": "supports",
+                "rationale": "Citation resolved and met the deterministic term-support threshold.",
+                "validator_id": "validator_4dfabd31c4becb2b",
+                "score": 0.75
+              },
+              {
+                "evidence_id": "d56936ab-5e1d-5aa4-a109-6dcf074d517a",
+                "source_id": "retention-policy",
+                "relationship": "supports",
+                "rationale": "Citation resolved and met the deterministic term-support threshold.",
+                "validator_id": "validator_4dfabd31c4becb2b",
+                "score": 1.0
+              }
+            ],
+            "citation_ids": [
+              "citation_f0a0ff8285fd61f1",
+              "citation_bdcfa1e7cdb1956c"
+            ]
+          }
+        ],
+        "citations": [
+          {
+            "citation_id": "citation_f0a0ff8285fd61f1",
+            "label": "S1",
+            "evidence_id": "9c8af881-2bd4-59fc-805b-f3189846a3c8",
+            "source_id": "operations-standard",
+            "claim_id": "claim_34817c43ea58d199",
+            "answer_span_start": 34,
+            "answer_span_end": 38
+          },
+          {
+            "citation_id": "citation_bdcfa1e7cdb1956c",
+            "label": "S2",
+            "evidence_id": "d56936ab-5e1d-5aa4-a109-6dcf074d517a",
+            "source_id": "retention-policy",
+            "claim_id": "claim_34817c43ea58d199",
+            "answer_span_start": 38,
+            "answer_span_end": 42
+          }
+        ],
+        "layer_10": {
+          "decision": "release",
+          "final_action": "finalize",
+          "candidate_present": true,
+          "containment_decision": "RELEASE",
+          "required_suite_complete": true,
+          "control_set": "cp19_e_full_l9_l10_ka_suite",
+          "released_content_modified": false
+        },
+        "decisions": {
+          "KA-1079": {
+            "knowledge_id": "6892bbdb-07a7-44b4-904c-1bfa0a1e21d7",
+            "decision": "approve",
+            "failed_criteria": []
+          },
+          "KA-1094": [
+            {
+              "knowledge_id": "6892bbdb-07a7-44b4-904c-1bfa0a1e21d7",
+              "decision": "retain",
+              "reasons": [],
+              "human_release_review_required": false
+            }
+          ],
+          "KA-1109": [
+            {
+              "knowledge_id": "6892bbdb-07a7-44b4-904c-1bfa0a1e21d7",
+              "containment_class": "public",
+              "persistence_rule": "approved_public_store",
+              "reasons": []
+            }
+          ],
+          "KA-1096": [
+            {
+              "release_id": "release-6892bbdb-07a7-44b4-904c-1bfa0a1e21d7",
+              "knowledge_version_ids": [
+                "6892bbdb-07a7-44b4-904c-1bfa0a1e21d7"
+              ],
+              "decision": "stage",
+              "blockers": [],
+              "rollout_percent": 100,
+              "rollback_plan_ref": "rollback-6892bbdb-07a7-44b4-904c-1bfa0a1e21d7"
+            }
+          ]
+        },
+        "memory": {
+          "state": "rolled_back",
+          "applied": false,
+          "receipt": {
+            "service": "UnifiedMemoryService",
+            "status": "rolled_back",
+            "checkpoint_id": "cp19h:6892bbdb-07a7-44b4-904c-1bfa0a1e21d7"
+          }
+        },
+        "vertices": {
+          "live_before": 0,
+          "live_after": 0,
+          "disk": 0,
+          "backup": 0
+        },
+        "fresh_process": {
+          "reload": {
+            "vertices": [],
+            "same_owner": [],
+            "other_owner": []
+          },
+          "recovery": {
+            "vertices": [],
+            "same_owner": [],
+            "other_owner": []
+          }
+        }
+      },
+      "review-correct-title": {
+        "trace_id": "055696cb-abe4-4d5b-bb30-1c731d65ecf1",
+        "local": true,
+        "provider_calls": 0,
+        "trace_saves": 1,
+        "status": "completed",
+        "ok": true,
+        "answer": "Local review completed without a provider answer. Retrieved sources:\n- [S1] Operations retention policy for 30 days (source_id=operations-standard)\n- [S2] Records retention policy for 30 days (source_id=retention-policy)",
+        "score": null,
+        "sources": [
+          {
+            "evidence_id": "531a257e-d139-58c3-90cd-c887415e7733",
+            "source_id": "operations-standard",
+            "citation_label": "S1",
+            "text": "Operations staff must retain logs for 30 days.",
+            "title": "Operations retention policy for 30 days",
+            "locator": {
+              "revision": "r1",
+              "start": 0,
+              "end": 46
+            },
+            "content_hash": "04f015ea5a3cd72de8cf56d08552b6b733eb581f5976df78bd94be7fb93d3643",
+            "origin": "fixture:operations-standard"
+          },
+          {
+            "evidence_id": "7721eb41-b879-5141-b446-54d0835b0d41",
+            "source_id": "retention-policy",
+            "citation_label": "S2",
+            "text": "Logs must be retained for 30 days.",
+            "title": "Records retention policy for 30 days",
+            "locator": {
+              "revision": "r1",
+              "start": 0,
+              "end": 34
+            },
+            "content_hash": "9120ee8cafefd8487c1742e75dc3559823991c56574cbd4d5f92dab02d3b6a8b",
+            "origin": "fixture:retention-policy"
+          }
+        ],
+        "claims": [],
+        "citations": [],
+        "layer_10": {
+          "decision": "release",
+          "final_action": "local_review",
+          "candidate_present": true,
+          "containment_decision": "RELEASE",
+          "required_suite_complete": true,
+          "control_set": "cp19_e_full_l9_l10_ka_suite",
+          "released_content_modified": false
+        },
+        "decisions": {
+          "KA-1079": {
+            "knowledge_id": "055696cb-abe4-4d5b-bb30-1c731d65ecf1",
+            "decision": "reject",
+            "failed_criteria": [
+              "integrity_invalid",
+              "quarantine_required",
+              "containment_denied",
+              "confidence_below_threshold",
+              "insufficient_citations"
+            ]
+          },
+          "KA-1094": [
+            {
+              "knowledge_id": "055696cb-abe4-4d5b-bb30-1c731d65ecf1",
+              "decision": "quarantine",
+              "reasons": [
+                "confidence_below_threshold",
+                "integrity_invalid"
+              ],
+              "human_release_review_required": true
+            }
+          ],
+          "KA-1109": [
+            {
+              "knowledge_id": "055696cb-abe4-4d5b-bb30-1c731d65ecf1",
+              "containment_class": "never_persist",
+              "persistence_rule": "deny",
+              "reasons": [
+                "truthgate_policy_not_approved"
+              ]
+            }
+          ],
+          "KA-1096": [
+            {
+              "release_id": "release-055696cb-abe4-4d5b-bb30-1c731d65ecf1",
+              "knowledge_version_ids": [
+                "055696cb-abe4-4d5b-bb30-1c731d65ecf1"
+              ],
+              "decision": "block",
+              "blockers": [
+                "promotion_not_approved"
+              ],
+              "rollout_percent": 100,
+              "rollback_plan_ref": "rollback-055696cb-abe4-4d5b-bb30-1c731d65ecf1"
+            }
+          ]
+        },
+        "memory": {
+          "state": "quarantined",
+          "applied": false,
+          "receipt": {
+            "service": "KnowledgeLifecycleCoordinator",
+            "status": "quarantined",
+            "promotion_decision": "reject",
+            "release_staged": false
+          }
+        },
+        "vertices": {
+          "live_before": 0,
+          "live_after": 0,
+          "disk": null,
+          "backup": null
+        },
+        "fresh_process": {
+          "reload": {
+            "vertices": [],
+            "same_owner": [],
+            "other_owner": []
+          }
+        }
+      },
+      "review-wrong-title": {
+        "trace_id": "b0d2e4ba-04a0-4bd3-af8c-a7fd462045c7",
+        "local": true,
+        "provider_calls": 0,
+        "trace_saves": 1,
+        "status": "completed",
+        "ok": true,
+        "answer": "Local review completed without a provider answer. Retrieved sources:\n- [S1] Operations retention policy for 90 days (source_id=operations-standard)\n- [S2] Records retention policy for 90 days (source_id=retention-policy)",
+        "score": null,
+        "sources": [
+          {
+            "evidence_id": "72257769-cf2c-52c2-a8d2-451d870c6ceb",
+            "source_id": "operations-standard",
+            "citation_label": "S1",
+            "text": "Operations staff must retain logs for 30 days.",
+            "title": "Operations retention policy for 90 days",
+            "locator": {
+              "revision": "r1",
+              "start": 0,
+              "end": 46
+            },
+            "content_hash": "04f015ea5a3cd72de8cf56d08552b6b733eb581f5976df78bd94be7fb93d3643",
+            "origin": "fixture:operations-standard"
+          },
+          {
+            "evidence_id": "c3fb25bc-3b28-5073-a63c-3a332a80599f",
+            "source_id": "retention-policy",
+            "citation_label": "S2",
+            "text": "Logs must be retained for 30 days.",
+            "title": "Records retention policy for 90 days",
+            "locator": {
+              "revision": "r1",
+              "start": 0,
+              "end": 34
+            },
+            "content_hash": "9120ee8cafefd8487c1742e75dc3559823991c56574cbd4d5f92dab02d3b6a8b",
+            "origin": "fixture:retention-policy"
+          }
+        ],
+        "claims": [],
+        "citations": [],
+        "layer_10": {
+          "decision": "release",
+          "final_action": "local_review",
+          "candidate_present": true,
+          "containment_decision": "RELEASE",
+          "required_suite_complete": true,
+          "control_set": "cp19_e_full_l9_l10_ka_suite",
+          "released_content_modified": false
+        },
+        "decisions": {
+          "KA-1079": {
+            "knowledge_id": "b0d2e4ba-04a0-4bd3-af8c-a7fd462045c7",
+            "decision": "reject",
+            "failed_criteria": [
+              "integrity_invalid",
+              "quarantine_required",
+              "containment_denied",
+              "confidence_below_threshold",
+              "insufficient_citations"
+            ]
+          },
+          "KA-1094": [
+            {
+              "knowledge_id": "b0d2e4ba-04a0-4bd3-af8c-a7fd462045c7",
+              "decision": "quarantine",
+              "reasons": [
+                "confidence_below_threshold",
+                "integrity_invalid"
+              ],
+              "human_release_review_required": true
+            }
+          ],
+          "KA-1109": [
+            {
+              "knowledge_id": "b0d2e4ba-04a0-4bd3-af8c-a7fd462045c7",
+              "containment_class": "never_persist",
+              "persistence_rule": "deny",
+              "reasons": [
+                "truthgate_policy_not_approved"
+              ]
+            }
+          ],
+          "KA-1096": [
+            {
+              "release_id": "release-b0d2e4ba-04a0-4bd3-af8c-a7fd462045c7",
+              "knowledge_version_ids": [
+                "b0d2e4ba-04a0-4bd3-af8c-a7fd462045c7"
+              ],
+              "decision": "block",
+              "blockers": [
+                "promotion_not_approved"
+              ],
+              "rollout_percent": 100,
+              "rollback_plan_ref": "rollback-b0d2e4ba-04a0-4bd3-af8c-a7fd462045c7"
+            }
+          ]
+        },
+        "memory": {
+          "state": "quarantined",
+          "applied": false,
+          "receipt": {
+            "service": "KnowledgeLifecycleCoordinator",
+            "status": "quarantined",
+            "promotion_decision": "reject",
+            "release_staged": false
+          }
+        },
+        "vertices": {
+          "live_before": 0,
+          "live_after": 0,
+          "disk": null,
+          "backup": null
+        },
+        "fresh_process": {
+          "reload": {
+            "vertices": [],
+            "same_owner": [],
+            "other_owner": []
+          }
+        }
+      }
+    }
+  },
+  "regression": {
+    "pytest_paths": [
+      "tests/governed_execution",
+      "tests/memory",
+      "tests/integration/phase19",
+      "tests/unit/test_documentation_authority.py",
+      "tests/unit/test_phase17_documentation.py"
+    ],
+    "passed": 465,
+    "skipped": [
+      "test_truthcore_reads_and_writes_memory_each_layer"
+    ],
+    "failures": 0,
+    "errors": 0,
+    "collection": "4148 tests collected in 25.46s"
+  }
+}

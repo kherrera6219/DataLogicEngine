@@ -450,6 +450,26 @@ def _rollback_trace_session() -> None:
         pass
 
 
+def _trace_token_total(stages: Sequence[TraceStage], key: str) -> int | None:
+    """An incomplete provider count makes only that direction unavailable."""
+    total = 0
+    for stage in stages:
+        metrics = stage.metrics or {}
+        if not isinstance(metrics, dict):
+            return None
+        if not (
+            metrics.get("provider_call_count")
+            or "tokens_in" in metrics
+            or "tokens_out" in metrics
+        ):
+            continue
+        value = metrics.get(key)
+        if type(value) is not int or value < 0:
+            return None
+        total += value
+    return total
+
+
 def _build_trace_bundle(run: TraceRun) -> dict:
     stages = (
         TraceStage.query.filter_by(run_id=run.run_id)
@@ -469,10 +489,8 @@ def _build_trace_bundle(run: TraceRun) -> dict:
 
     stage_duration = sum(stage.duration_ms or 0 for stage in stages)
     total_duration = max(stage_duration, int(run.latency_ms or 0))
-    total_tokens_in = sum((stage.metrics or {}).get("tokens_in", 0) for stage in stages)
-    total_tokens_out = sum(
-        (stage.metrics or {}).get("tokens_out", 0) for stage in stages
-    )
+    total_tokens_in = _trace_token_total(stages, "tokens_in")
+    total_tokens_out = _trace_token_total(stages, "tokens_out")
     total_retrievals = sum(
         (stage.metrics or {}).get("retrieval_count", 0) for stage in stages
     )
@@ -867,8 +885,8 @@ def get_run_metrics(run_id):
     stages = TraceStage.query.filter_by(run_id=run.run_id).all()
 
     total_duration = sum(s.duration_ms or 0 for s in stages)
-    total_tokens_in = sum((s.metrics or {}).get("tokens_in", 0) for s in stages)
-    total_tokens_out = sum((s.metrics or {}).get("tokens_out", 0) for s in stages)
+    total_tokens_in = _trace_token_total(stages, "tokens_in")
+    total_tokens_out = _trace_token_total(stages, "tokens_out")
     total_retrievals = sum((s.metrics or {}).get("retrieval_count", 0) for s in stages)
 
     return jsonify(
@@ -912,6 +930,12 @@ def export_run(run_id):
         "stages": [s.to_dict() for s in run.stages.all()],
         "evidence": [e.to_dict() for e in run.evidence_items.all()],
         "claims": [c.to_dict() for c in run.claims.all()],
+        "citations": [
+            citation.to_dict()
+            for citation in run.citations.order_by(
+                TraceCitation.answer_span_start, TraceCitation.citation_id
+            ).all()
+        ],
         "personas": [p.to_dict() for p in run.personas.all()],
         "kas": [k.to_dict() for k in run.ka_invocations.all()],
         "policy": [d.to_dict() for d in run.policy_decisions.all()],

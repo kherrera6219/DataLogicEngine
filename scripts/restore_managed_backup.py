@@ -31,6 +31,16 @@ def main() -> int:
         "--profile", choices=("qualification", "production"), default="qualification"
     )
     parser.add_argument("--runtime", default="podman")
+    if sys.argv[1:2] == ["--recover-pending"]:
+        from backend.storage.managed_restore import recover_managed_restore_offline
+
+        recovery = argparse.ArgumentParser(
+            description="Recover an interrupted offline restore"
+        )
+        recovery.add_argument("--recover-pending", type=Path, required=True)
+        root = recovery.parse_args().recover_pending
+        print(json.dumps({"recovered": recover_managed_restore_offline(root)}))
+        return 0
     args = parser.parse_args()
     secret = getpass.getpass("Portable recovery secret: ")
     result = restore_managed_backup_offline(

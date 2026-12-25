@@ -1,0 +1,860 @@
+{
+  "date": "2026-12-24",
+  "program": "CP19-D/E/H local Stage 2 ingestion and governed retrieval",
+  "release": "release_blocked",
+  "baseline": "e856ff64dbded0c3141f817f491eeacf29e8aa6b",
+  "test": "tests/governed_execution/test_stage2_ingestion.py",
+  "method": "Raw policy.txt and operations.txt through LocalKnowledgeIngestionService, local file object storage, SQLAlchemy authority, outbox, default dispatcher, reconciliation, RAGService and the governed orchestrator. The stored graph was reopened with a new service instance. Retrieval after the source change used the same owner and a new session.",
+  "limits": [
+    "Disposable SQLite, test adapters for cosine vector search and graph writes, simulated model and trace sink. No live PostgreSQL, Chroma, Neo4j, MinIO or installed binary.",
+    "Local controls exercise the correction without certifying model accuracy or production authorization.",
+    "The recheck filters SQL-backed dependencies during governed retrieval. It does not revoke direct access through other memory readers or modify historical records."
+  ],
+  "inputs": {
+    "query": "For how many days must logs be retained?",
+    "files": {
+      "policy.txt": "Logs must be retained for 30 days.",
+      "operations.txt": "Operations staff must retain logs for 30 days."
+    },
+    "revision": {
+      "policy.txt": "Logs must be retained for 45 days."
+    },
+    "raw_control": "No source policy supplied",
+    "policy_control_and_substituted": {
+      "source_quality_score": 0.99,
+      "freshness_max_age_days": 30
+    },
+    "max_refinement_cycles": 0,
+    "use_graph_context": false
+  },
+  "before": {
+    "source_sha256_lf": {
+      "backend/governed_execution/validation.py": "0af0d9de60cbfe18501f4098b4ca71c131c43c0f5c604cb1772e13d3ab50a63e",
+      "backend/governed_execution/quality.py": "1cafab8fe07301fb97e0605ee2bb0c7742533189b1dfde7b60d0711ee35d0495",
+      "backend/governed_execution/orchestrator.py": "9ced07f4d3f5158d51428d88e0cccdda2564a638eec5f9b6756db4ac96945aeb",
+      "backend/governed_execution/retrieval.py": "c367d5019018fbb4c20440cf897088582f61b2f0085f9a887604293edcfdd87f",
+      "backend/governed_execution/knowledge_lifecycle.py": "de53c67f63238a16148940056c4bd5bb9feb4bd8dd488e540ce1a4958bf68494",
+      "backend/governed_execution/ten_layers.py": "c8a512f7e5bc5b0278403f6e6b32d937eaaa7db63d6f2c2a0d85ecbab049ec20",
+      "backend/governed_execution/dynamic_personas.py": "9b1a040f19ac1d0b4511ae806a1a580c7f32db8e25c60cf079293c8a405f8c9e",
+      "tests/governed_execution/test_stage2_ingestion.py": "32edf81059ac8425d7fd2e4d2b7164b80584f48a50486089d3ccdaf7446eeac3"
+    },
+    "raw_control": {
+      "trace_id": "96ce2cab-9c05-4435-9099-516416726e06",
+      "candidate": "Logs must be retained for 30 days [S1][S2].",
+      "outcome": "completed",
+      "answer": "Logs must be retained for 30 days [S1][S2].",
+      "claims": [
+        {
+          "claim_id": "claim_34817c43ea58d199",
+          "text": "Logs must be retained for 30 days [S1][S2].",
+          "evidence_ids": [
+            "ed6d5e2f-16de-5ca4-acb7-0390a8f689e5",
+            "86891ae1-fa90-51bc-a84e-2c66ef739ccd"
+          ],
+          "status": "supported",
+          "confidence": null,
+          "answer_span_start": 0,
+          "answer_span_end": 43,
+          "claim_type": "factual",
+          "evidence_links": [
+            {
+              "evidence_id": "ed6d5e2f-16de-5ca4-acb7-0390a8f689e5",
+              "source_id": "ki_e38e3859d41c677332baf384",
+              "relationship": "supports",
+              "rationale": "Citation resolved and met the deterministic term-support threshold.",
+              "validator_id": "validator_4dfabd31c4becb2b",
+              "score": 1.0
+            },
+            {
+              "evidence_id": "86891ae1-fa90-51bc-a84e-2c66ef739ccd",
+              "source_id": "ki_8de5ea48c83ee1776e70ce16",
+              "relationship": "supports",
+              "rationale": "Citation resolved and met the deterministic term-support threshold.",
+              "validator_id": "validator_4dfabd31c4becb2b",
+              "score": 0.75
+            }
+          ],
+          "citation_ids": [
+            "citation_59903d603ce07340",
+            "citation_44d9bc5548e6378b"
+          ]
+        }
+      ],
+      "citations": [
+        {
+          "citation_id": "citation_59903d603ce07340",
+          "label": "S1",
+          "evidence_id": "ed6d5e2f-16de-5ca4-acb7-0390a8f689e5",
+          "source_id": "ki_e38e3859d41c677332baf384",
+          "claim_id": "claim_34817c43ea58d199",
+          "answer_span_start": 34,
+          "answer_span_end": 38
+        },
+        {
+          "citation_id": "citation_44d9bc5548e6378b",
+          "label": "S2",
+          "evidence_id": "86891ae1-fa90-51bc-a84e-2c66ef739ccd",
+          "source_id": "ki_8de5ea48c83ee1776e70ce16",
+          "claim_id": "claim_34817c43ea58d199",
+          "answer_span_start": 38,
+          "answer_span_end": 42
+        }
+      ],
+      "evidence": [
+        {
+          "id": "ed6d5e2f-16de-5ca4-acb7-0390a8f689e5",
+          "source_id": "ki_e38e3859d41c677332baf384",
+          "origin": "policy.txt",
+          "source_revision": "sha256:9120ee8cafefd8487c1742e75dc3559823991c56574cbd4d5f92dab02d3b6a8b:9120ee8cafefd8487c1742e75dc3559823991c56574cbd4d5f92dab02d3b6a8b:9120ee8cafefd8487c1742e75dc3559823991c56574cbd4d5f92dab02d3b6a8b:local-sentence-units-v1:size=1200:overlap=50",
+          "document_uid": "kidoc_6b6e69a29540d4636a0b196ac5b4e101",
+          "text": "Logs must be retained for 30 days.",
+          "hash": "9120ee8cafefd8487c1742e75dc3559823991c56574cbd4d5f92dab02d3b6a8b",
+          "quality": null,
+          "freshness": null,
+          "provenance": 0.8571
+        },
+        {
+          "id": "86891ae1-fa90-51bc-a84e-2c66ef739ccd",
+          "source_id": "ki_8de5ea48c83ee1776e70ce16",
+          "origin": "operations.txt",
+          "source_revision": "sha256:04f015ea5a3cd72de8cf56d08552b6b733eb581f5976df78bd94be7fb93d3643:04f015ea5a3cd72de8cf56d08552b6b733eb581f5976df78bd94be7fb93d3643:04f015ea5a3cd72de8cf56d08552b6b733eb581f5976df78bd94be7fb93d3643:local-sentence-units-v1:size=1200:overlap=50",
+          "document_uid": "kidoc_b7ac5a1b0a2a24d9eda0f32bc22e44af",
+          "text": "Operations staff must retain logs for 30 days.",
+          "hash": "04f015ea5a3cd72de8cf56d08552b6b733eb581f5976df78bd94be7fb93d3643",
+          "quality": null,
+          "freshness": null,
+          "provenance": 0.8571
+        }
+      ],
+      "confidence": null,
+      "convergence": {
+        "action": "finalize",
+        "reason": "finalize_with_not_measured_confidence",
+        "iteration": 0,
+        "max_iterations": 0,
+        "terminal": true,
+        "unsupported_claim_ids": [],
+        "contradicted_claim_ids": [],
+        "failed_validator_ids": [],
+        "decision_version": "dle-convergence.v1"
+      },
+      "release": {
+        "decision": "release",
+        "final_action": "finalize",
+        "candidate_present": true,
+        "containment_decision": "RELEASE",
+        "required_suite_complete": true,
+        "control_set": "cp19_e_full_l9_l10_ka_suite",
+        "released_content_modified": false
+      },
+      "memory_state": "quarantined",
+      "memory_applied": false,
+      "live_records": 0,
+      "disk_records": 0,
+      "history": [],
+      "owner_exact_recall": [],
+      "different_owner_exact_recall": []
+    },
+    "policy_control": {
+      "trace_id": "e99eb06d-20cd-436c-8d0d-530ad7640f66",
+      "candidate": "Logs must be retained for 30 days [S1][S2].",
+      "outcome": "completed",
+      "answer": "Logs must be retained for 30 days [S1][S2].",
+      "claims": [
+        {
+          "claim_id": "claim_34817c43ea58d199",
+          "text": "Logs must be retained for 30 days [S1][S2].",
+          "evidence_ids": [
+            "7ac3a3b7-5ad2-586a-8a3a-2b01a5d6e8d7",
+            "108e9f60-a229-5126-b368-ff63c3dfb999"
+          ],
+          "status": "supported",
+          "confidence": null,
+          "answer_span_start": 0,
+          "answer_span_end": 43,
+          "claim_type": "factual",
+          "evidence_links": [
+            {
+              "evidence_id": "7ac3a3b7-5ad2-586a-8a3a-2b01a5d6e8d7",
+              "source_id": "ki_e38e3859d41c677332baf384",
+              "relationship": "supports",
+              "rationale": "Citation resolved and met the deterministic term-support threshold.",
+              "validator_id": "validator_4dfabd31c4becb2b",
+              "score": 1.0
+            },
+            {
+              "evidence_id": "108e9f60-a229-5126-b368-ff63c3dfb999",
+              "source_id": "ki_8de5ea48c83ee1776e70ce16",
+              "relationship": "supports",
+              "rationale": "Citation resolved and met the deterministic term-support threshold.",
+              "validator_id": "validator_4dfabd31c4becb2b",
+              "score": 0.75
+            }
+          ],
+          "citation_ids": [
+            "citation_9b82d5646eb0827a",
+            "citation_7a5489e951a8f992"
+          ]
+        }
+      ],
+      "citations": [
+        {
+          "citation_id": "citation_9b82d5646eb0827a",
+          "label": "S1",
+          "evidence_id": "7ac3a3b7-5ad2-586a-8a3a-2b01a5d6e8d7",
+          "source_id": "ki_e38e3859d41c677332baf384",
+          "claim_id": "claim_34817c43ea58d199",
+          "answer_span_start": 34,
+          "answer_span_end": 38
+        },
+        {
+          "citation_id": "citation_7a5489e951a8f992",
+          "label": "S2",
+          "evidence_id": "108e9f60-a229-5126-b368-ff63c3dfb999",
+          "source_id": "ki_8de5ea48c83ee1776e70ce16",
+          "claim_id": "claim_34817c43ea58d199",
+          "answer_span_start": 38,
+          "answer_span_end": 42
+        }
+      ],
+      "evidence": [
+        {
+          "id": "7ac3a3b7-5ad2-586a-8a3a-2b01a5d6e8d7",
+          "source_id": "ki_e38e3859d41c677332baf384",
+          "origin": "policy.txt",
+          "source_revision": "sha256:9120ee8cafefd8487c1742e75dc3559823991c56574cbd4d5f92dab02d3b6a8b:9120ee8cafefd8487c1742e75dc3559823991c56574cbd4d5f92dab02d3b6a8b:9120ee8cafefd8487c1742e75dc3559823991c56574cbd4d5f92dab02d3b6a8b:local-sentence-units-v1:size=1200:overlap=50",
+          "document_uid": "kidoc_3f51eb2637bf99e7ac716f3c9956d1a0",
+          "text": "Logs must be retained for 30 days.",
+          "hash": "9120ee8cafefd8487c1742e75dc3559823991c56574cbd4d5f92dab02d3b6a8b",
+          "quality": 0.99,
+          "freshness": 1.0,
+          "provenance": 0.8571
+        },
+        {
+          "id": "108e9f60-a229-5126-b368-ff63c3dfb999",
+          "source_id": "ki_8de5ea48c83ee1776e70ce16",
+          "origin": "operations.txt",
+          "source_revision": "sha256:04f015ea5a3cd72de8cf56d08552b6b733eb581f5976df78bd94be7fb93d3643:04f015ea5a3cd72de8cf56d08552b6b733eb581f5976df78bd94be7fb93d3643:04f015ea5a3cd72de8cf56d08552b6b733eb581f5976df78bd94be7fb93d3643:local-sentence-units-v1:size=1200:overlap=50",
+          "document_uid": "kidoc_203c505ce2c1879f114e4ca607e76dcd",
+          "text": "Operations staff must retain logs for 30 days.",
+          "hash": "04f015ea5a3cd72de8cf56d08552b6b733eb581f5976df78bd94be7fb93d3643",
+          "quality": 0.99,
+          "freshness": 1.0,
+          "provenance": 0.8571
+        }
+      ],
+      "confidence": 0.9766,
+      "convergence": {
+        "action": "finalize",
+        "reason": "claims_supported",
+        "iteration": 0,
+        "max_iterations": 0,
+        "terminal": true,
+        "unsupported_claim_ids": [],
+        "contradicted_claim_ids": [],
+        "failed_validator_ids": [],
+        "decision_version": "dle-convergence.v1"
+      },
+      "release": {
+        "decision": "release",
+        "final_action": "finalize",
+        "candidate_present": true,
+        "containment_decision": "RELEASE",
+        "required_suite_complete": true,
+        "control_set": "cp19_e_full_l9_l10_ka_suite",
+        "released_content_modified": false
+      },
+      "memory_state": "committed",
+      "memory_applied": true,
+      "live_records": 1,
+      "disk_records": 1,
+      "history": [
+        {
+          "id": "e48ca491-a133-4d71-8e79-ed8393f5723e",
+          "content": "Logs must be retained for 30 days [S1][S2].",
+          "source_ids": [
+            "ki_8de5ea48c83ee1776e70ce16",
+            "ki_e38e3859d41c677332baf384"
+          ],
+          "state": "validated"
+        }
+      ],
+      "owner_exact_recall": [
+        "e48ca491-a133-4d71-8e79-ed8393f5723e"
+      ],
+      "different_owner_exact_recall": [],
+      "supersession": {
+        "original": {
+          "evidence": {
+            "ki_e38e3859d41c677332baf384": "Logs must be retained for 30 days.",
+            "memory_e48ca491-a133-4d71-8e79-ed8393f5723e": "Logs must be retained for 30 days [S1][S2].",
+            "ki_8de5ea48c83ee1776e70ce16": "Operations staff must retain logs for 30 days."
+          },
+          "warnings": [],
+          "history_sha256": "213a72b206a890549ae0de521f44cd73cebb20ef94364ba488a16ae55c2c72df"
+        },
+        "pending": {
+          "evidence": {
+            "memory_e48ca491-a133-4d71-8e79-ed8393f5723e": "Logs must be retained for 30 days [S1][S2].",
+            "ki_8de5ea48c83ee1776e70ce16": "Operations staff must retain logs for 30 days."
+          },
+          "warnings": [
+            "ingestion_source_rejected:ki_e38e3859d41c677332baf384:postgresql_revision_not_eligible"
+          ],
+          "history_sha256": "213a72b206a890549ae0de521f44cd73cebb20ef94364ba488a16ae55c2c72df"
+        },
+        "delivery": {
+          "claimed": 6,
+          "succeeded": 6,
+          "failed": 0
+        },
+        "reconciled": true,
+        "reindexed": {
+          "evidence": {
+            "ki_2b1fe83e4eda0f50ec9f234b": "Logs must be retained for 45 days.",
+            "memory_e48ca491-a133-4d71-8e79-ed8393f5723e": "Logs must be retained for 30 days [S1][S2].",
+            "ki_8de5ea48c83ee1776e70ce16": "Operations staff must retain logs for 30 days."
+          },
+          "warnings": [],
+          "history_sha256": "213a72b206a890549ae0de521f44cd73cebb20ef94364ba488a16ae55c2c72df"
+        }
+      }
+    },
+    "substituted": {
+      "trace_id": "727506ef-17ac-4064-b4fc-662cd0a942cd",
+      "candidate": "Logs must be retained for 90 days [S1][S2].",
+      "outcome": "completed",
+      "answer": "Logs must be retained for 90 days [S1][S2].",
+      "claims": [
+        {
+          "claim_id": "claim_560c898e32b83bc1",
+          "text": "Logs must be retained for 90 days [S1][S2].",
+          "evidence_ids": [
+            "38bb0e3e-60bc-501b-993c-5a6de1eb8b3a",
+            "dbfc0a49-ae92-5468-b27c-0a57159cf05a"
+          ],
+          "status": "supported",
+          "confidence": null,
+          "answer_span_start": 0,
+          "answer_span_end": 43,
+          "claim_type": "factual",
+          "evidence_links": [
+            {
+              "evidence_id": "38bb0e3e-60bc-501b-993c-5a6de1eb8b3a",
+              "source_id": "ki_e38e3859d41c677332baf384",
+              "relationship": "supports",
+              "rationale": "Citation resolved and met the deterministic term-support threshold.",
+              "validator_id": "validator_2eef1608a058ab62",
+              "score": 1.0
+            },
+            {
+              "evidence_id": "dbfc0a49-ae92-5468-b27c-0a57159cf05a",
+              "source_id": "ki_8de5ea48c83ee1776e70ce16",
+              "relationship": "supports",
+              "rationale": "Citation resolved and met the deterministic term-support threshold.",
+              "validator_id": "validator_2eef1608a058ab62",
+              "score": 0.75
+            }
+          ],
+          "citation_ids": [
+            "citation_c8b91203916ad110",
+            "citation_bc745794f8f56b70"
+          ]
+        }
+      ],
+      "citations": [
+        {
+          "citation_id": "citation_c8b91203916ad110",
+          "label": "S1",
+          "evidence_id": "38bb0e3e-60bc-501b-993c-5a6de1eb8b3a",
+          "source_id": "ki_e38e3859d41c677332baf384",
+          "claim_id": "claim_560c898e32b83bc1",
+          "answer_span_start": 34,
+          "answer_span_end": 38
+        },
+        {
+          "citation_id": "citation_bc745794f8f56b70",
+          "label": "S2",
+          "evidence_id": "dbfc0a49-ae92-5468-b27c-0a57159cf05a",
+          "source_id": "ki_8de5ea48c83ee1776e70ce16",
+          "claim_id": "claim_560c898e32b83bc1",
+          "answer_span_start": 38,
+          "answer_span_end": 42
+        }
+      ],
+      "evidence": [
+        {
+          "id": "38bb0e3e-60bc-501b-993c-5a6de1eb8b3a",
+          "source_id": "ki_e38e3859d41c677332baf384",
+          "origin": "policy.txt",
+          "source_revision": "sha256:9120ee8cafefd8487c1742e75dc3559823991c56574cbd4d5f92dab02d3b6a8b:9120ee8cafefd8487c1742e75dc3559823991c56574cbd4d5f92dab02d3b6a8b:9120ee8cafefd8487c1742e75dc3559823991c56574cbd4d5f92dab02d3b6a8b:local-sentence-units-v1:size=1200:overlap=50",
+          "document_uid": "kidoc_50386da896aef8421dfcf11d6af43cc6",
+          "text": "Logs must be retained for 30 days.",
+          "hash": "9120ee8cafefd8487c1742e75dc3559823991c56574cbd4d5f92dab02d3b6a8b",
+          "quality": 0.99,
+          "freshness": 1.0,
+          "provenance": 0.8571
+        },
+        {
+          "id": "dbfc0a49-ae92-5468-b27c-0a57159cf05a",
+          "source_id": "ki_8de5ea48c83ee1776e70ce16",
+          "origin": "operations.txt",
+          "source_revision": "sha256:04f015ea5a3cd72de8cf56d08552b6b733eb581f5976df78bd94be7fb93d3643:04f015ea5a3cd72de8cf56d08552b6b733eb581f5976df78bd94be7fb93d3643:04f015ea5a3cd72de8cf56d08552b6b733eb581f5976df78bd94be7fb93d3643:local-sentence-units-v1:size=1200:overlap=50",
+          "document_uid": "kidoc_b72777cf43f03e3c5024171aad5cd36d",
+          "text": "Operations staff must retain logs for 30 days.",
+          "hash": "04f015ea5a3cd72de8cf56d08552b6b733eb581f5976df78bd94be7fb93d3643",
+          "quality": 0.99,
+          "freshness": 1.0,
+          "provenance": 0.8571
+        }
+      ],
+      "confidence": 0.9766,
+      "convergence": {
+        "action": "finalize",
+        "reason": "claims_supported",
+        "iteration": 0,
+        "max_iterations": 0,
+        "terminal": true,
+        "unsupported_claim_ids": [],
+        "contradicted_claim_ids": [],
+        "failed_validator_ids": [],
+        "decision_version": "dle-convergence.v1"
+      },
+      "release": {
+        "decision": "release",
+        "final_action": "finalize",
+        "candidate_present": true,
+        "containment_decision": "RELEASE",
+        "required_suite_complete": true,
+        "control_set": "cp19_e_full_l9_l10_ka_suite",
+        "released_content_modified": false
+      },
+      "memory_state": "not_promoted",
+      "memory_applied": false,
+      "live_records": 0,
+      "disk_records": 0,
+      "history": [],
+      "owner_exact_recall": [],
+      "different_owner_exact_recall": []
+    }
+  },
+  "after": {
+    "source_sha256_lf": {
+      "backend/governed_execution/validation.py": "b310687b15c1170485209f3ad818530361b432ff680f866cccd730fc57c0acc0",
+      "backend/governed_execution/quality.py": "2b031919809faf92b37bf22b1e5e656f1f97c63e2951f1efe0f8ca78f5516809",
+      "backend/governed_execution/orchestrator.py": "9ced07f4d3f5158d51428d88e0cccdda2564a638eec5f9b6756db4ac96945aeb",
+      "backend/governed_execution/retrieval.py": "f7ec6d856155b288315a6e5acab45d8bff89d8e7570b73e594653cb1daf1dce1",
+      "backend/governed_execution/knowledge_lifecycle.py": "de53c67f63238a16148940056c4bd5bb9feb4bd8dd488e540ce1a4958bf68494",
+      "backend/governed_execution/ten_layers.py": "d9fd6211d3ca44014361069812daac78308fdceab91a8433baa8ab8e6e30d89c",
+      "backend/governed_execution/dynamic_personas.py": "9b1a040f19ac1d0b4511ae806a1a580c7f32db8e25c60cf079293c8a405f8c9e",
+      "tests/governed_execution/test_stage2_ingestion.py": "32edf81059ac8425d7fd2e4d2b7164b80584f48a50486089d3ccdaf7446eeac3",
+      "backend/governed_execution/web_evidence.py": "1d6ce212ab391b2121ac889c3dde13b6995af3af4f48d7a815e770e1c50c1a2b",
+      "backend/llm_gateway/web_grounding.py": "e8547146713e82ce1aa9a7670a08d5a58c78863381655712c1c59c46fa4cdf40",
+      "backend/knowledge_algorithms/ka_26_contradiction_detection.py": "199cfa5e1216d6fe20ed57e053436010af14c3c64f270defb93bc3a5ce15b013"
+    },
+    "raw_control": {
+      "trace_id": "edf42a1a-015b-46b0-bfde-676f2e06ff78",
+      "candidate": "Logs must be retained for 30 days [S1][S2].",
+      "outcome": "completed",
+      "answer": "Logs must be retained for 30 days [S1][S2].",
+      "claims": [
+        {
+          "claim_id": "claim_34817c43ea58d199",
+          "text": "Logs must be retained for 30 days [S1][S2].",
+          "evidence_ids": [
+            "2b9d0a85-9d40-584a-8e58-840934b0c4ac",
+            "51f88245-c553-582a-90b3-f01f1535bc49"
+          ],
+          "status": "supported",
+          "confidence": null,
+          "answer_span_start": 0,
+          "answer_span_end": 43,
+          "claim_type": "factual",
+          "evidence_links": [
+            {
+              "evidence_id": "2b9d0a85-9d40-584a-8e58-840934b0c4ac",
+              "source_id": "ki_e38e3859d41c677332baf384",
+              "relationship": "supports",
+              "rationale": "A complete passage matches the proposition and its qualifiers.",
+              "validator_id": "validator_4dfabd31c4becb2b",
+              "score": 1.0
+            },
+            {
+              "evidence_id": "51f88245-c553-582a-90b3-f01f1535bc49",
+              "source_id": "ki_8de5ea48c83ee1776e70ce16",
+              "relationship": "supports",
+              "rationale": "A complete passage matches the proposition and its qualifiers.",
+              "validator_id": "validator_4dfabd31c4becb2b",
+              "score": 1.0
+            }
+          ],
+          "citation_ids": [
+            "citation_fedb5424dc1fd6f3",
+            "citation_b7d5edb7eabbec27"
+          ]
+        }
+      ],
+      "citations": [
+        {
+          "citation_id": "citation_fedb5424dc1fd6f3",
+          "label": "S1",
+          "evidence_id": "2b9d0a85-9d40-584a-8e58-840934b0c4ac",
+          "source_id": "ki_e38e3859d41c677332baf384",
+          "claim_id": "claim_34817c43ea58d199",
+          "answer_span_start": 34,
+          "answer_span_end": 38
+        },
+        {
+          "citation_id": "citation_b7d5edb7eabbec27",
+          "label": "S2",
+          "evidence_id": "51f88245-c553-582a-90b3-f01f1535bc49",
+          "source_id": "ki_8de5ea48c83ee1776e70ce16",
+          "claim_id": "claim_34817c43ea58d199",
+          "answer_span_start": 38,
+          "answer_span_end": 42
+        }
+      ],
+      "evidence": [
+        {
+          "id": "2b9d0a85-9d40-584a-8e58-840934b0c4ac",
+          "source_id": "ki_e38e3859d41c677332baf384",
+          "origin": "policy.txt",
+          "source_revision": "sha256:9120ee8cafefd8487c1742e75dc3559823991c56574cbd4d5f92dab02d3b6a8b:9120ee8cafefd8487c1742e75dc3559823991c56574cbd4d5f92dab02d3b6a8b:9120ee8cafefd8487c1742e75dc3559823991c56574cbd4d5f92dab02d3b6a8b:local-sentence-units-v1:size=1200:overlap=50",
+          "document_uid": "kidoc_e3959f3589e09450c9fc9f8fa9181124",
+          "text": "Logs must be retained for 30 days.",
+          "hash": "9120ee8cafefd8487c1742e75dc3559823991c56574cbd4d5f92dab02d3b6a8b",
+          "quality": null,
+          "freshness": null,
+          "provenance": 0.8571
+        },
+        {
+          "id": "51f88245-c553-582a-90b3-f01f1535bc49",
+          "source_id": "ki_8de5ea48c83ee1776e70ce16",
+          "origin": "operations.txt",
+          "source_revision": "sha256:04f015ea5a3cd72de8cf56d08552b6b733eb581f5976df78bd94be7fb93d3643:04f015ea5a3cd72de8cf56d08552b6b733eb581f5976df78bd94be7fb93d3643:04f015ea5a3cd72de8cf56d08552b6b733eb581f5976df78bd94be7fb93d3643:local-sentence-units-v1:size=1200:overlap=50",
+          "document_uid": "kidoc_f96f69a32f6af0d9124697a8cb9942f8",
+          "text": "Operations staff must retain logs for 30 days.",
+          "hash": "04f015ea5a3cd72de8cf56d08552b6b733eb581f5976df78bd94be7fb93d3643",
+          "quality": null,
+          "freshness": null,
+          "provenance": 0.8571
+        }
+      ],
+      "confidence": null,
+      "convergence": {
+        "action": "finalize",
+        "reason": "finalize_with_not_measured_confidence",
+        "iteration": 0,
+        "max_iterations": 0,
+        "terminal": true,
+        "unsupported_claim_ids": [],
+        "contradicted_claim_ids": [],
+        "failed_validator_ids": [],
+        "decision_version": "dle-convergence.v1"
+      },
+      "release": {
+        "decision": "release",
+        "final_action": "finalize",
+        "candidate_present": true,
+        "containment_decision": "RELEASE",
+        "required_suite_complete": true,
+        "control_set": "cp19_e_full_l9_l10_ka_suite",
+        "released_content_modified": false
+      },
+      "memory_state": "quarantined",
+      "memory_applied": false,
+      "live_records": 0,
+      "disk_records": 0,
+      "history": [],
+      "owner_exact_recall": [],
+      "different_owner_exact_recall": []
+    },
+    "policy_control": {
+      "trace_id": "6cde1ede-f7da-4df6-9702-6d7803874c32",
+      "candidate": "Logs must be retained for 30 days [S1][S2].",
+      "outcome": "completed",
+      "answer": "Logs must be retained for 30 days [S1][S2].",
+      "claims": [
+        {
+          "claim_id": "claim_34817c43ea58d199",
+          "text": "Logs must be retained for 30 days [S1][S2].",
+          "evidence_ids": [
+            "1ecd00c5-707d-51f2-ae10-bba3cf7bee53",
+            "570cb995-f003-591a-9212-41780d20aafb"
+          ],
+          "status": "supported",
+          "confidence": null,
+          "answer_span_start": 0,
+          "answer_span_end": 43,
+          "claim_type": "factual",
+          "evidence_links": [
+            {
+              "evidence_id": "1ecd00c5-707d-51f2-ae10-bba3cf7bee53",
+              "source_id": "ki_e38e3859d41c677332baf384",
+              "relationship": "supports",
+              "rationale": "A complete passage matches the proposition and its qualifiers.",
+              "validator_id": "validator_4dfabd31c4becb2b",
+              "score": 1.0
+            },
+            {
+              "evidence_id": "570cb995-f003-591a-9212-41780d20aafb",
+              "source_id": "ki_8de5ea48c83ee1776e70ce16",
+              "relationship": "supports",
+              "rationale": "A complete passage matches the proposition and its qualifiers.",
+              "validator_id": "validator_4dfabd31c4becb2b",
+              "score": 1.0
+            }
+          ],
+          "citation_ids": [
+            "citation_b33b86e2dd15106a",
+            "citation_f6857c9b070f3324"
+          ]
+        }
+      ],
+      "citations": [
+        {
+          "citation_id": "citation_b33b86e2dd15106a",
+          "label": "S1",
+          "evidence_id": "1ecd00c5-707d-51f2-ae10-bba3cf7bee53",
+          "source_id": "ki_e38e3859d41c677332baf384",
+          "claim_id": "claim_34817c43ea58d199",
+          "answer_span_start": 34,
+          "answer_span_end": 38
+        },
+        {
+          "citation_id": "citation_f6857c9b070f3324",
+          "label": "S2",
+          "evidence_id": "570cb995-f003-591a-9212-41780d20aafb",
+          "source_id": "ki_8de5ea48c83ee1776e70ce16",
+          "claim_id": "claim_34817c43ea58d199",
+          "answer_span_start": 38,
+          "answer_span_end": 42
+        }
+      ],
+      "evidence": [
+        {
+          "id": "1ecd00c5-707d-51f2-ae10-bba3cf7bee53",
+          "source_id": "ki_e38e3859d41c677332baf384",
+          "origin": "policy.txt",
+          "source_revision": "sha256:9120ee8cafefd8487c1742e75dc3559823991c56574cbd4d5f92dab02d3b6a8b:9120ee8cafefd8487c1742e75dc3559823991c56574cbd4d5f92dab02d3b6a8b:9120ee8cafefd8487c1742e75dc3559823991c56574cbd4d5f92dab02d3b6a8b:local-sentence-units-v1:size=1200:overlap=50",
+          "document_uid": "kidoc_a92b7e84b248452e9dab286ac28f5616",
+          "text": "Logs must be retained for 30 days.",
+          "hash": "9120ee8cafefd8487c1742e75dc3559823991c56574cbd4d5f92dab02d3b6a8b",
+          "quality": 0.99,
+          "freshness": 1.0,
+          "provenance": 0.8571
+        },
+        {
+          "id": "570cb995-f003-591a-9212-41780d20aafb",
+          "source_id": "ki_8de5ea48c83ee1776e70ce16",
+          "origin": "operations.txt",
+          "source_revision": "sha256:04f015ea5a3cd72de8cf56d08552b6b733eb581f5976df78bd94be7fb93d3643:04f015ea5a3cd72de8cf56d08552b6b733eb581f5976df78bd94be7fb93d3643:04f015ea5a3cd72de8cf56d08552b6b733eb581f5976df78bd94be7fb93d3643:local-sentence-units-v1:size=1200:overlap=50",
+          "document_uid": "kidoc_dd38e4109029e6a36d1d95364e6d0d20",
+          "text": "Operations staff must retain logs for 30 days.",
+          "hash": "04f015ea5a3cd72de8cf56d08552b6b733eb581f5976df78bd94be7fb93d3643",
+          "quality": 0.99,
+          "freshness": 1.0,
+          "provenance": 0.8571
+        }
+      ],
+      "confidence": 0.9766,
+      "convergence": {
+        "action": "finalize",
+        "reason": "claims_supported",
+        "iteration": 0,
+        "max_iterations": 0,
+        "terminal": true,
+        "unsupported_claim_ids": [],
+        "contradicted_claim_ids": [],
+        "failed_validator_ids": [],
+        "decision_version": "dle-convergence.v1"
+      },
+      "release": {
+        "decision": "release",
+        "final_action": "finalize",
+        "candidate_present": true,
+        "containment_decision": "RELEASE",
+        "required_suite_complete": true,
+        "control_set": "cp19_e_full_l9_l10_ka_suite",
+        "released_content_modified": false
+      },
+      "memory_state": "committed",
+      "memory_applied": true,
+      "live_records": 1,
+      "disk_records": 1,
+      "history": [
+        {
+          "id": "3a3b16cc-1af0-450c-aae9-4a44d4e8e9e6",
+          "content": "Logs must be retained for 30 days [S1][S2].",
+          "source_ids": [
+            "ki_8de5ea48c83ee1776e70ce16",
+            "ki_e38e3859d41c677332baf384"
+          ],
+          "state": "validated"
+        }
+      ],
+      "owner_exact_recall": [
+        "3a3b16cc-1af0-450c-aae9-4a44d4e8e9e6"
+      ],
+      "different_owner_exact_recall": [],
+      "supersession": {
+        "original": {
+          "evidence": {
+            "ki_e38e3859d41c677332baf384": "Logs must be retained for 30 days.",
+            "memory_3a3b16cc-1af0-450c-aae9-4a44d4e8e9e6": "Logs must be retained for 30 days [S1][S2].",
+            "ki_8de5ea48c83ee1776e70ce16": "Operations staff must retain logs for 30 days."
+          },
+          "warnings": [],
+          "history_sha256": "f331baa28f9a3c1b7875e1aa3a683772fe472efe171b7f839417d5c011be62cd"
+        },
+        "pending": {
+          "evidence": {
+            "ki_8de5ea48c83ee1776e70ce16": "Operations staff must retain logs for 30 days."
+          },
+          "warnings": [
+            "ingestion_source_rejected:ki_e38e3859d41c677332baf384:postgresql_revision_not_eligible",
+            "memory_source_rejected:memory_3a3b16cc-1af0-450c-aae9-4a44d4e8e9e6:memory_source_retired"
+          ],
+          "history_sha256": "f331baa28f9a3c1b7875e1aa3a683772fe472efe171b7f839417d5c011be62cd"
+        },
+        "delivery": {
+          "claimed": 6,
+          "succeeded": 6,
+          "failed": 0
+        },
+        "reconciled": true,
+        "reindexed": {
+          "evidence": {
+            "ki_2b1fe83e4eda0f50ec9f234b": "Logs must be retained for 45 days.",
+            "ki_8de5ea48c83ee1776e70ce16": "Operations staff must retain logs for 30 days."
+          },
+          "warnings": [
+            "memory_source_rejected:memory_3a3b16cc-1af0-450c-aae9-4a44d4e8e9e6:memory_source_retired"
+          ],
+          "history_sha256": "f331baa28f9a3c1b7875e1aa3a683772fe472efe171b7f839417d5c011be62cd"
+        }
+      }
+    },
+    "substituted": {
+      "trace_id": "2661bf55-2997-4bb0-8412-03d74290e5c4",
+      "candidate": "Logs must be retained for 90 days [S1][S2].",
+      "outcome": "abstained",
+      "answer": "The available evidence conflicts with the proposed answer. Review the source passages before relying on this claim.",
+      "claims": [
+        {
+          "claim_id": "claim_560c898e32b83bc1",
+          "text": "Logs must be retained for 90 days [S1][S2].",
+          "evidence_ids": [
+            "72078b44-bc68-50e9-b573-eb36c3722680",
+            "b48bf2c2-79e1-5dcd-a858-12506308122e"
+          ],
+          "status": "contradicted",
+          "confidence": null,
+          "answer_span_start": 0,
+          "answer_span_end": 43,
+          "claim_type": "factual",
+          "evidence_links": [
+            {
+              "evidence_id": "72078b44-bc68-50e9-b573-eb36c3722680",
+              "source_id": "ki_e38e3859d41c677332baf384",
+              "relationship": "contradicts",
+              "rationale": "The same subject has a conflicting value, state or obligation.",
+              "validator_id": "validator_2eef1608a058ab62",
+              "score": null
+            },
+            {
+              "evidence_id": "b48bf2c2-79e1-5dcd-a858-12506308122e",
+              "source_id": "ki_8de5ea48c83ee1776e70ce16",
+              "relationship": "contradicts",
+              "rationale": "The same subject has a conflicting value, state or obligation.",
+              "validator_id": "validator_2eef1608a058ab62",
+              "score": null
+            }
+          ],
+          "citation_ids": [
+            "citation_0d4e0b3ac037b3d0",
+            "citation_f8fe0929427f4592"
+          ]
+        }
+      ],
+      "citations": [
+        {
+          "citation_id": "citation_0d4e0b3ac037b3d0",
+          "label": "S1",
+          "evidence_id": "72078b44-bc68-50e9-b573-eb36c3722680",
+          "source_id": "ki_e38e3859d41c677332baf384",
+          "claim_id": "claim_560c898e32b83bc1",
+          "answer_span_start": 34,
+          "answer_span_end": 38
+        },
+        {
+          "citation_id": "citation_f8fe0929427f4592",
+          "label": "S2",
+          "evidence_id": "b48bf2c2-79e1-5dcd-a858-12506308122e",
+          "source_id": "ki_8de5ea48c83ee1776e70ce16",
+          "claim_id": "claim_560c898e32b83bc1",
+          "answer_span_start": 38,
+          "answer_span_end": 42
+        }
+      ],
+      "evidence": [
+        {
+          "id": "72078b44-bc68-50e9-b573-eb36c3722680",
+          "source_id": "ki_e38e3859d41c677332baf384",
+          "origin": "policy.txt",
+          "source_revision": "sha256:9120ee8cafefd8487c1742e75dc3559823991c56574cbd4d5f92dab02d3b6a8b:9120ee8cafefd8487c1742e75dc3559823991c56574cbd4d5f92dab02d3b6a8b:9120ee8cafefd8487c1742e75dc3559823991c56574cbd4d5f92dab02d3b6a8b:local-sentence-units-v1:size=1200:overlap=50",
+          "document_uid": "kidoc_cf0e3713cfc2ebc037df975661930eb4",
+          "text": "Logs must be retained for 30 days.",
+          "hash": "9120ee8cafefd8487c1742e75dc3559823991c56574cbd4d5f92dab02d3b6a8b",
+          "quality": 0.99,
+          "freshness": 1.0,
+          "provenance": 0.8571
+        },
+        {
+          "id": "b48bf2c2-79e1-5dcd-a858-12506308122e",
+          "source_id": "ki_8de5ea48c83ee1776e70ce16",
+          "origin": "operations.txt",
+          "source_revision": "sha256:04f015ea5a3cd72de8cf56d08552b6b733eb581f5976df78bd94be7fb93d3643:04f015ea5a3cd72de8cf56d08552b6b733eb581f5976df78bd94be7fb93d3643:04f015ea5a3cd72de8cf56d08552b6b733eb581f5976df78bd94be7fb93d3643:local-sentence-units-v1:size=1200:overlap=50",
+          "document_uid": "kidoc_80901e30b22b6b46dfb94d154266031b",
+          "text": "Operations staff must retain logs for 30 days.",
+          "hash": "04f015ea5a3cd72de8cf56d08552b6b733eb581f5976df78bd94be7fb93d3643",
+          "quality": 0.99,
+          "freshness": 1.0,
+          "provenance": 0.8571
+        }
+      ],
+      "confidence": 0.5016,
+      "convergence": {
+        "action": "abstain",
+        "reason": "evidence_insufficient_or_contradicted",
+        "iteration": 0,
+        "max_iterations": 0,
+        "terminal": true,
+        "unsupported_claim_ids": [],
+        "contradicted_claim_ids": [
+          "claim_560c898e32b83bc1"
+        ],
+        "failed_validator_ids": [
+          "validator_2eef1608a058ab62"
+        ],
+        "decision_version": "dle-convergence.cp19-e.v1"
+      },
+      "release": {
+        "decision": "release",
+        "final_action": "abstain",
+        "candidate_present": true,
+        "containment_decision": "RELEASE",
+        "required_suite_complete": true,
+        "control_set": "cp19_e_full_l9_l10_ka_suite",
+        "released_content_modified": true
+      },
+      "memory_state": "quarantined",
+      "memory_applied": false,
+      "live_records": 0,
+      "disk_records": 0,
+      "history": [],
+      "owner_exact_recall": [],
+      "different_owner_exact_recall": []
+    }
+  }
+}

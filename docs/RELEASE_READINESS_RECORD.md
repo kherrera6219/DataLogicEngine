@@ -14,7 +14,7 @@
 | Approver | Kevin Herrera, Product Owner |
 | Source of authority | Production completion plan, TODO, traceability/V&V records, release manifests, phase evidence, and owner decisions |
 | Confidentiality | Public |
-| Last reviewed | 2026-12-19 |
+| Last reviewed | 2026-12-21 |
 | Next-review trigger | Candidate artifact, gate result, finding, authority, risk acceptance, reviewer disposition, or go-no-go change |
 | Requirements and evidence | Product requirements, Phase 0-19 gates, exact artifact records, independent/manual acceptance, and signed owner decision |
 
@@ -22,16 +22,26 @@
 
 **Production/public release: NO-GO.**
 
-The December 19 checkpoint: main is at `ed2efa7` with PRs #131 through #141 merged, and CI/CD,
-Security Scan and Deploy pass. Version 4.5.0 adds the OpenAI, Gemini and
-Anthropic Claude model selector, provider web search with `[S#]` citations,
-dynamic personas and the merged navigation; the unsigned 4.5.0 engineering
-installer has no recorded installed acceptance. PR #142 (code-review fixes) is
-open. Phase A disposition, the rest of Phase B, installed acceptance, signing
-and CP19-M remain open. See the
-[December 19 restart point](../HANDOFF.md#december-19-restart-point).
+The owner authorized a one-time source merge for PR #148 despite the failed
+dependency audits and outstanding Pillow fix. This leaves the release block
+in place. A signed 4.5.0 installer and installed qualification remain open.
+Same-host browsers remain engineering-only under the
+[client profile matrix](INTERFACE_INTEGRATION.md#client-gateway-profiles).
+The release decision still requires independent evidence, Phase A disposition,
+remaining Phase B proof, provider qualification and explicit owner approval.
 
-The December 13 checkpoint is main `780f35d`. CI/CD and Security pass there;
+### Historical checkpoints
+
+The December 21 source review used main `eeab648` (4.5.0) with the review
+fixes from #142 integrated locally.
+
+The December 19 record cites main `ed2efa7` with PRs #131 through #141
+merged and CI/CD, Security Scan and Deploy passing. Version 4.5.0 added the
+OpenAI, Gemini and Anthropic Claude model selector, provider web search with
+`[S#]` citations, dynamic personas and merged navigation. PR #142 was open
+at that checkpoint.
+
+The December 13 checkpoint was main `780f35d`. CI/CD and Security passed there.
 Deploy fails one intermittent Linux test in
 `tests/unit/test_application_factory_isolation.py`. Phase C and CR-D1/CR-D2
 are merged, and high-stakes requests now fail closed at the 0.995 gate.

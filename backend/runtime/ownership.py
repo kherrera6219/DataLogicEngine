@@ -201,6 +201,9 @@ class RuntimeOwnership:
 
     def prepare(self, *, initial_version: str | None = None) -> InstallationIdentity:
         """Resolve identity without mutating disk; persistence occurs under the lock."""
+        root = self.runtime_root.resolve()
+        if (root.parent / f".{root.name}.restore-pending").exists():
+            raise RuntimeOwnershipError("restore_recovery_required")
         if self.identity is not None:
             return self.identity
         if self.identity_path.exists():

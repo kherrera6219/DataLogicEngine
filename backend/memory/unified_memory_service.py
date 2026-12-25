@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import atexit
+from contextlib import contextmanager
 import copy
 from dataclasses import asdict
+from functools import wraps
 from datetime import UTC, datetime
 import hashlib
 import json
@@ -12,7 +14,10 @@ import logging
 import os
 from pathlib import Path
 import shutil
-from typing import Any
+import sys
+import threading
+import time
+from typing import Any, Callable, Concatenate, Iterable, Iterator, ParamSpec, TypeVar
 
 import numpy as np
 
@@ -24,6 +29,23 @@ from core.persona.quad.mathematical_framework import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+_P = ParamSpec("_P")
+_R = TypeVar("_R")
+
+
+def _serialized(
+    fn: Callable[Concatenate[UnifiedMemoryService, _P], _R],
+) -> Callable[Concatenate[UnifiedMemoryService, _P], _R]:
+    @wraps(fn)
+    def synchronized(
+        self: UnifiedMemoryService, /, *args: _P.args, **kwargs: _P.kwargs
+    ) -> _R:
+        with self._transaction():
+            return fn(self, *args, **kwargs)
+
+    return synchronized
 
 
 class UnifiedMemoryService:
@@ -46,6 +68,9 @@ class UnifiedMemoryService:
         )
         self.last_recall_timestamp: str | None = None
         self._checkpoints: dict[str, dict[str, Any]] = {}
+        self._mutex = threading.RLock()
+        self._locked = False
+        self._revision: str | None = None
         self.strict = bool(strict)
         if auto_load:
             self.load()
@@ -108,19 +133,49 @@ class UnifiedMemoryService:
             else {},
         )
 
-    def export_graph(self) -> dict[str, Any]:
+    @staticmethod
+    def _quarantined(vertex: MemoryVertex) -> bool:
+        metadata = vertex.metadata or {}
+        return (
+            bool(metadata.get("quarantined"))
+            or str(metadata.get("lifecycle_state") or "").lower() == "quarantined"
+        )
+
+    def _graph_view(
+        self, *, visible_only: bool
+    ) -> tuple[dict[str, MemoryVertex], Iterable[MemoryEdge]]:
         edges = (
             self.graph.edges.values()
             if isinstance(self.graph.edges, dict)
             else self.graph.edges
         )
+        if not visible_only:
+            return self.graph.vertices, edges
+        visible = {
+            key: vertex
+            for key, vertex in self.graph.vertices.items()
+            if not self._quarantined(vertex)
+        }
+        return visible, (
+            edge
+            for edge in edges
+            if edge.source_id in visible and edge.target_id in visible
+        )
+
+    @_serialized
+    def export_graph(self) -> dict[str, Any]:
+        """Export owner-visible memories and only links between visible records."""
+        return self._snapshot(visible_only=True)
+
+    def _snapshot(self, *, visible_only: bool = False) -> dict[str, Any]:
+        # Persistence, checkpoint and rollback need the complete graph, including
+        # records awaiting trace confirmation, even while owner reads hide them.
+        vertices, edges = self._graph_view(visible_only=visible_only)
         payload = {
             "version": self.SCHEMA_VERSION,
             "saved_at": datetime.now(UTC).isoformat(),
             "last_recall_timestamp": self.last_recall_timestamp,
-            "vertices": [
-                self._vertex_to_dict(vertex) for vertex in self.graph.vertices.values()
-            ],
+            "vertices": [self._vertex_to_dict(vertex) for vertex in vertices.values()],
             "edges": [self._edge_to_dict(edge) for edge in edges],
         }
         payload["integrity_sha256"] = self._payload_sha256(payload)
@@ -152,52 +207,130 @@ class UnifiedMemoryService:
                 self.graph.add_edge(edge)
         self.last_recall_timestamp = payload.get("last_recall_timestamp")
 
-    def load(self) -> None:
+    @contextmanager
+    def _transaction(self, *, refresh: bool = True) -> Iterator[None]:
+        """Serialize graph read/modify/replace across threads and local processes."""
+        with self._mutex:
+            if self._locked:
+                yield
+                return
+            path = self.storage_path
+            path.parent.mkdir(parents=True, exist_ok=True)
+            # Lock a stable sibling. Replacing the JSON changes its file identity.
+            with path.with_suffix(path.suffix + ".lock").open("a+b") as handle:
+                deadline = time.monotonic() + 5.0
+                while True:
+                    try:
+                        handle.seek(0)
+                        if sys.platform == "win32":
+                            import msvcrt
+
+                            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+                        else:
+                            import fcntl
+
+                            fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                        break
+                    except OSError as exc:
+                        if time.monotonic() >= deadline:
+                            raise TimeoutError(
+                                "unified_memory_lock_unavailable"
+                            ) from exc
+                        time.sleep(0.025)
+                # Closing the handle releases the OS lock even on exceptions.
+                self._locked = True
+                try:
+                    if self._pending.exists():
+                        self._finish_restore()
+                    if refresh:
+                        self._refresh()
+                    yield
+                finally:
+                    self._locked = False
+
+    @property
+    def _pending(self) -> Path:
+        return self.storage_path.with_suffix(self.storage_path.suffix + ".rollback")
+
+    def _refresh(self, *, force: bool = False) -> None:
         if not self.storage_path.exists():
+            if self._revision is not None:
+                raise ValueError("unified_memory_primary_missing")
             return
         try:
-            self.load_graph(json.loads(self.storage_path.read_text(encoding="utf-8")))
-        except Exception as exc:  # pylint: disable=broad-except
+            payload = json.loads(self.storage_path.read_text(encoding="utf-8"))
+            if (
+                not force
+                and self._revision is not None
+                and isinstance(payload, dict)
+                and payload.get("integrity_sha256") == self._revision
+                and self._payload_sha256(payload) == self._revision
+            ):
+                return
+            self.load_graph(payload)
+            self._revision = payload["integrity_sha256"]
+        except (ValueError, TypeError, OSError) as exc:
             backup = self.storage_path.with_suffix(self.storage_path.suffix + ".bak")
+            if not backup.exists():
+                raise
             try:
                 self.load_graph(json.loads(backup.read_text(encoding="utf-8")))
-                self._atomic_write(self.export_graph(), preserve_backup=True)
-                logger.warning("Structured memory graph recovered from verified backup")
-            except Exception:
-                if self.strict:
-                    raise exc
-                logger.warning("Structured memory graph load skipped: %s", exc)
+            except (ValueError, TypeError, OSError) as recovery_error:
+                raise exc from recovery_error
+            self._atomic_write(self._snapshot(), preserve_backup=True)
+            logger.warning("Structured memory graph recovered from verified backup")
+
+    def load(self) -> None:
+        if not self.storage_path.exists() and not self._pending.exists():
+            return
+        try:
+            with self._transaction(refresh=False):
+                self._refresh(force=True)
+        except (ValueError, TypeError, OSError) as exc:
+            if self.strict:
+                raise
+            logger.warning("Structured memory graph load skipped: %s", exc)
 
     def save(self) -> None:
         try:
-            self._atomic_write(self.export_graph(), preserve_backup=False)
-        except Exception as exc:  # pylint: disable=broad-except
+            with self._mutex:
+                revision = self._revision
+                with self._transaction():
+                    # A stale shutdown flush must never rotate a newer writer's
+                    # state into backup or overwrite it with the old graph.
+                    if revision == self._revision:
+                        self._atomic_write(self._snapshot(), preserve_backup=False)
+        except (ValueError, TypeError, OSError) as exc:
             if self.strict:
                 raise
             logger.warning("Structured memory graph save skipped: %s", exc)
 
     def _atomic_write(self, payload: dict[str, Any], *, preserve_backup: bool) -> None:
-        temporary = self.storage_path.with_suffix(self.storage_path.suffix + ".tmp")
         backup = self.storage_path.with_suffix(self.storage_path.suffix + ".bak")
+        self.storage_path.parent.mkdir(parents=True, exist_ok=True)
+        if self.storage_path.is_file() and not preserve_backup:
+            try:
+                current = json.loads(self.storage_path.read_text(encoding="utf-8"))
+                if (
+                    isinstance(current, dict)
+                    and current.get("version") == self.SCHEMA_VERSION
+                    and current.get("integrity_sha256") == self._payload_sha256(current)
+                ):
+                    shutil.copy2(self.storage_path, backup)
+            except (OSError, ValueError):
+                pass
+        self._replace_graph_file(self.storage_path, payload)
+        self._revision = payload["integrity_sha256"]
+
+    @staticmethod
+    def _replace_graph_file(destination: Path, payload: dict[str, Any]) -> None:
+        temporary = destination.with_suffix(destination.suffix + ".tmp")
         try:
-            self.storage_path.parent.mkdir(parents=True, exist_ok=True)
-            if self.storage_path.is_file() and not preserve_backup:
-                try:
-                    current = json.loads(self.storage_path.read_text(encoding="utf-8"))
-                    if (
-                        isinstance(current, dict)
-                        and current.get("version") == self.SCHEMA_VERSION
-                        and current.get("integrity_sha256")
-                        == self._payload_sha256(current)
-                    ):
-                        shutil.copy2(self.storage_path, backup)
-                except (OSError, ValueError):
-                    pass
             with temporary.open("w", encoding="utf-8", newline="\n") as handle:
                 handle.write(json.dumps(payload, sort_keys=True, indent=2) + "\n")
                 handle.flush()
                 os.fsync(handle.fileno())
-            os.replace(temporary, self.storage_path)
+            os.replace(temporary, destination)
         finally:
             temporary.unlink(missing_ok=True)
 
@@ -211,6 +344,7 @@ class UnifiedMemoryService:
             ).encode("utf-8")
         ).hexdigest()
 
+    @_serialized
     def recall(
         self,
         query: str,
@@ -234,9 +368,9 @@ class UnifiedMemoryService:
             )
             if validation_state != "validated" and not same_working_session:
                 continue
-            if bool(metadata.get("quarantined")) or str(
+            if self._quarantined(vertex) or str(
                 metadata.get("lifecycle_state") or ""
-            ).lower() in {"quarantined", "contained", "deleted", "expired"}:
+            ).lower() in {"contained", "deleted", "expired"}:
                 continue
             expires_at = metadata.get("expires_at")
             if expires_at:
@@ -279,6 +413,7 @@ class UnifiedMemoryService:
             vertex.importance = min(2.0, float(vertex.importance) + 0.01)
         return memories
 
+    @_serialized
     def consolidate(
         self,
         content: str,
@@ -289,6 +424,7 @@ class UnifiedMemoryService:
         importance: float = 1.0,
         trusted: bool = False,
         source_run_id: str | None = None,
+        _undo: dict[str, Any] | None = None,
         policy_result: str | None = None,
         retention_class: str | None = None,
     ) -> MemoryVertex:
@@ -311,22 +447,57 @@ class UnifiedMemoryService:
             layer=layer,
             persona=persona,
             validation_state=metadata["validation_state"],
+            scope=metadata,
         )
-        vertex = self.graph.memory_consolidation(
-            {
-                "content": content,
-                "embedding": self._embedding(content),
-                "importance": importance,
-                "metadata": metadata,
-            },
-            existing_memory=existing,
-        )
-        if vertex.timestamp.tzinfo is None:
-            vertex.timestamp = vertex.timestamp.replace(tzinfo=UTC)
-        if vertex.last_accessed.tzinfo is None:
-            vertex.last_accessed = vertex.last_accessed.replace(tzinfo=UTC)
-        vertex.metadata.update(metadata)
-        self.save()
+        if trusted and existing is not None and existing.metadata.get("quarantined"):
+            raise ValueError("unified_memory_awaiting_trace")
+        if (
+            trusted
+            and existing is not None
+            and existing.metadata.get("source_run_id") == source_run_id
+            and all(existing.metadata.get(k) == value for k, value in metadata.items())
+        ):
+            # A retry has no new effect to undo if its trace fails.
+            if _undo is not None:
+                _undo["replay"] = True
+            return existing
+        if trusted and _undo is not None:
+            _undo["previous"] = (
+                copy.deepcopy(self._vertex_to_dict(existing)) if existing else None
+            )
+        # Trusted writes must be durable even when ordinary working memory is
+        # configured for best-effort saves. Consolidation can mutate an existing
+        # vertex, so retain the complete pre-write graph until replacement.
+        previous = self._snapshot() if trusted else None
+        try:
+            vertex = self.graph.memory_consolidation(
+                {
+                    "content": content,
+                    "embedding": self._embedding(content),
+                    "importance": importance,
+                    "metadata": metadata,
+                },
+                existing_memory=existing,
+            )
+            if vertex.timestamp.tzinfo is None:
+                vertex.timestamp = vertex.timestamp.replace(tzinfo=UTC)
+            if vertex.last_accessed.tzinfo is None:
+                vertex.last_accessed = vertex.last_accessed.replace(tzinfo=UTC)
+            vertex.metadata.update(metadata)
+            if trusted and _undo is not None and _undo.get("awaiting_trace"):
+                # Evidence has passed validation, but cross-request use is unsafe
+                # until the trace sink acknowledges this specific promotion.
+                vertex.metadata.update(quarantined=True, lifecycle_state="quarantined")
+            if trusted:
+                self._atomic_write(self._snapshot(), preserve_backup=False)
+            else:
+                self.save()
+        except Exception:
+            if previous is not None:
+                self.load_graph(previous)
+            raise
+        if trusted and _undo is not None:
+            _undo.update(vertex_id=vertex.vertex_id, source_run_id=source_run_id)
         return vertex
 
     def record_layer_result(
@@ -385,32 +556,95 @@ class UnifiedMemoryService:
             retention_class="validated_reasoning_memory",
         )
 
+    @_serialized
     def checkpoint(self, checkpoint_id: str) -> str:
-        self._checkpoints[checkpoint_id] = copy.deepcopy(self.export_graph())
+        self._checkpoints[checkpoint_id] = copy.deepcopy(self._snapshot())
         return checkpoint_id
 
-    def restore(self, checkpoint_id: str) -> bool:
-        payload = self._checkpoints.get(checkpoint_id)
-        if not payload:
-            return False
-        self.load_graph(copy.deepcopy(payload))
-        self.save()
-        return True
+    def _finish_restore(self) -> None:
+        """Finish a verified rollback after interruption between replacements."""
+        payload = json.loads(self._pending.read_text(encoding="utf-8"))
+        self.load_graph(payload)
+        backup = self.storage_path.with_suffix(self.storage_path.suffix + ".bak")
+        self._replace_graph_file(backup, payload)
+        os.replace(self._pending, self.storage_path)
+        self._revision = payload["integrity_sha256"]
 
+    def _restore_copies(self, payload: dict[str, Any]) -> None:
+        # The durable intent is consumed by the primary replacement. On a
+        # crash the next transaction must finish it before using either copy.
+        self._replace_graph_file(self._pending, payload)
+        self._finish_restore()
+
+    def restore(self, checkpoint_id: str) -> bool:
+        with self._transaction(refresh=False):
+            payload = self._checkpoints.get(checkpoint_id)
+            if not payload:
+                return False
+            self._restore_copies(payload)
+            return True
+
+    @_serialized
+    def confirm_release(self, undo: dict[str, Any]) -> None:
+        """Make a validated promotion readable only after its required trace."""
+        if undo.get("replay"):
+            return
+        current = self.graph.vertices.get(undo["vertex_id"])
+        if (
+            current is None
+            or current.metadata.get("source_run_id") != undo["source_run_id"]
+            or current.metadata.get("quarantined") is not True
+        ):
+            raise ValueError("unified_memory_confirmation_conflict")
+        current.metadata.update(quarantined=False, lifecycle_state="validated")
+        try:
+            # Only withdrawal may leave a recoverable intent. A failed
+            # confirmation must never make a later load publish the answer.
+            self._atomic_write(self._snapshot(), preserve_backup=True)
+        except (OSError, ValueError, TypeError):
+            current.metadata.update(quarantined=True, lifecycle_state="quarantined")
+            raise
+
+    def withdraw_release(self, undo: dict[str, Any]) -> bool:
+        """Reverse only the effect owned by this attempt, never a graph snapshot."""
+        if undo.get("replay"):
+            return True
+        with self._transaction():
+            key = undo["vertex_id"]
+            current = self.graph.vertices.get(key)
+            prior = undo["previous"]
+            if (
+                current is not None
+                and current.metadata.get("source_run_id") != undo["source_run_id"]
+            ):
+                # Do not undo a newer promotion of the same record.
+                if prior is None or self._vertex_to_dict(current) != prior:
+                    raise ValueError("unified_memory_rollback_conflict")
+            snapshot = self._snapshot()
+            try:
+                if current is not None:
+                    if prior is None:
+                        self._delete_without_save(key)
+                    else:
+                        self.graph.vertices[key] = self._vertex_from_dict(prior)
+                self._restore_copies(self._snapshot())
+            except (OSError, ValueError, TypeError):
+                self.load_graph(snapshot)
+                raise
+            return True
+
+    @_serialized
     def stats(self) -> dict[str, Any]:
-        edge_count = (
-            len(self.graph.edges)
-            if isinstance(self.graph.edges, dict)
-            else len(list(self.graph.edges))
-        )
+        vertices, edges = self._graph_view(visible_only=True)
         return {
             "status": "ok",
-            "memory_vertices": len(self.graph.vertices),
-            "memory_edges": edge_count,
+            "memory_vertices": len(vertices),
+            "memory_edges": sum(1 for _ in edges),
             "last_recall_timestamp": self.last_recall_timestamp,
             "storage_path": str(self.storage_path),
         }
 
+    @_serialized
     def review(self, *, include_working: bool = False) -> list[dict[str, Any]]:
         """Return bounded memory records for owner review without embeddings."""
         records: list[dict[str, Any]] = []
@@ -418,6 +652,8 @@ class UnifiedMemoryService:
             self.graph.vertices.values(), key=lambda item: item.timestamp, reverse=True
         ):
             state = str(vertex.metadata.get("validation_state") or "working")
+            if self._quarantined(vertex):
+                continue
             if state != "validated" and not include_working:
                 continue
             records.append(
@@ -435,6 +671,7 @@ class UnifiedMemoryService:
             )
         return records
 
+    @_serialized
     def delete(self, vertex_id: str) -> bool:
         """Delete one reviewed memory vertex and every connected edge."""
         if not self._delete_without_save(vertex_id):
@@ -442,6 +679,7 @@ class UnifiedMemoryService:
         self.save()
         return True
 
+    @_serialized
     def delete_by_sources(
         self,
         *,
@@ -500,6 +738,7 @@ class UnifiedMemoryService:
             ]
         return True
 
+    @_serialized
     def compact(self, *, max_working_vertices: int = 500) -> dict[str, int]:
         """Bound session-working state without deleting validated memories."""
         limit = max(0, min(10_000, int(max_working_vertices)))
@@ -523,11 +762,12 @@ class UnifiedMemoryService:
 
     def recover_from_backup(self) -> dict[str, Any]:
         """Restore only from a schema-compatible, integrity-verified backup."""
-        backup = self.storage_path.with_suffix(self.storage_path.suffix + ".bak")
-        payload = json.loads(backup.read_text(encoding="utf-8"))
-        self.load_graph(payload)
-        self._atomic_write(self.export_graph(), preserve_backup=True)
-        return self.stats()
+        with self._transaction(refresh=False):
+            backup = self.storage_path.with_suffix(self.storage_path.suffix + ".bak")
+            payload = json.loads(backup.read_text(encoding="utf-8"))
+            self.load_graph(payload)
+            self._atomic_write(self._snapshot(), preserve_backup=True)
+            return self.stats()
 
     def _find_existing(
         self,
@@ -536,6 +776,7 @@ class UnifiedMemoryService:
         layer: str,
         persona: str,
         validation_state: str,
+        scope: dict[str, Any],
     ) -> MemoryVertex | None:
         for vertex in self.graph.vertices.values():
             if (
@@ -544,6 +785,13 @@ class UnifiedMemoryService:
                 and vertex.metadata.get("persona") == persona
                 and vertex.metadata.get("validation_state") == validation_state
             ):
+                # Consolidation updates metadata in place. Only strengthen a
+                # validated record within its original authorization scope.
+                if validation_state == "validated" and any(
+                    vertex.metadata.get(key) != scope.get(key)
+                    for key in ("owner_user_id", "principal_id", "tenant_id")
+                ):
+                    continue
                 return vertex
         return None
 

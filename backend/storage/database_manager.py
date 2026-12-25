@@ -93,7 +93,8 @@ class DatabaseLifecycleManager:
         """
         pw_file = os.path.join(self.base_dir, "postgresql", ".pg_local_pw")
         if os.path.exists(pw_file):
-            pw = open(pw_file).read().strip()  # noqa: WPS515
+            with open(pw_file, encoding="utf-8") as password_file:
+                pw = password_file.read().strip()
             if pw:
                 return pw
         pw = secrets.token_urlsafe(24)

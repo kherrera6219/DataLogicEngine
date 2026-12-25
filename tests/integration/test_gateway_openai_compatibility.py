@@ -85,6 +85,7 @@ def test_openai_chat_adapts_to_the_governed_contract_and_is_idempotent(
     assert body["choices"][0]["message"]["content"] == "Governed compatibility answer"
     assert body["choices"][0]["finish_reason"] == "stop"
     assert body["dle"]["run_id"] == governed.run_id
+    assert body["dle"]["governance_score"] == 0.9
     assert body["dle"]["provider_used"] == "openai"
     assert replay.headers["Idempotent-Replay"] == "true"
     assert process.await_count == 1
@@ -100,9 +101,11 @@ def test_openai_chat_rejects_unsupported_fields_instead_of_ignoring_them(
         json={
             "model": "dle-standard",
             "messages": [{"role": "user", "content": "hello"}],
-            "stop": ["END"],
+            "tools": [{"type": "function", "function": {"name": "x"}}],
         },
     )
     assert response.status_code == 422
-    errors = response.get_json()["error"]["details"]["validation_errors"]
-    assert "stop" in errors
+    error = response.get_json()["error"]
+    assert error["type"] == "invalid_request_error"
+    assert error["param"] == "tools"
+    assert "tools" in error["details"]["validation_errors"]

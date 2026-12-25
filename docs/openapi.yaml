@@ -8,7 +8,7 @@ info:
     sessions, CSRF protection, and copy-once client keys for the explicitly
     versioned gateway surface. Removed web login/register/MFA/SSO routes are intentionally
     not part of this contract.
-  version: 4.4.4
+  version: 4.5.0
   contact:
     name: DataLogicEngine Support
     url: https://github.com/kherrera6219/DataLogicEngine/issues
@@ -21,7 +21,7 @@ tags:
   - name: Authentication
     description: Desktop single-owner auth and CSRF helpers.
   - name: LLM Gateway
-    description: User-selected OpenAI or Google/Gemini cloud model execution.
+    description: Configured cloud model execution. Provider availability depends on the route and policy.
   - name: Truth Engine
     description: Truth Engine sessions, gate checks, memory, and event surfaces.
   - name: Knowledge Algorithms
@@ -886,15 +886,58 @@ components:
           type: string
           enum: [dle-standard, dle-enhanced, dle-local-review]
         messages:
-          $ref: "#/components/schemas/ChatRequest/properties/messages"
+          type: array
+          minItems: 1
+          maxItems: 64
+          items:
+            type: object
+            required: [role, content]
+            properties:
+              role:
+                type: string
+                enum: [user, system, assistant, developer]
+              content:
+                oneOf:
+                  - type: string
+                  - type: array
+                    items: {type: object}
+              name:
+                type: string
+                maxLength: 64
+            additionalProperties: false
         stream:
           type: boolean
           default: false
+        stream_options:
+          type: object
+          properties:
+            include_usage: {type: boolean, default: false}
+          additionalProperties: false
         temperature:
           type: number
           minimum: 0
           maximum: 2
           default: 0.7
+        top_p: {type: number, minimum: 0, maximum: 1, description: Accepted, not applied.}
+        presence_penalty: {type: number, minimum: -2, maximum: 2, description: Accepted, not applied.}
+        frequency_penalty: {type: number, minimum: -2, maximum: 2, description: Accepted, not applied.}
+        seed: {type: integer, description: Accepted, not applied.}
+        stop:
+          description: Accepted, not applied.
+          oneOf:
+            - type: string
+            - type: array
+              maxItems: 4
+              items: {type: string}
+        logprobs:
+          type: boolean
+          enum: [false]
+        response_format:
+          type: object
+          required: [type]
+          properties:
+            type: {type: string, enum: [text]}
+          additionalProperties: false
         max_tokens:
           type: integer
           minimum: 1
@@ -1567,10 +1610,16 @@ paths:
     post:
       summary: Execute the bounded OpenAI-compatible chat facade
       description: >
-        Supports one completion, the three governed virtual models, sync or SSE,
-        temperature, one output-token limit, and an optional user/session ID.
+        Supports one completion, the three governed virtual models, sync or SSE
+        (with optional stream_options.include_usage), temperature, one
+        output-token limit, an optional user/session ID, and the developer role
+        (treated as system). top_p, presence_penalty, frequency_penalty, seed
+        and stop are accepted but not applied; they are listed in
+        dle.ignored_parameters and the X-DLE-Ignored-Parameters header.
         Unknown OpenAI fields are rejected and this facade always enters the
-        native DataLogicEngine governed contract.
+        native DataLogicEngine governed contract. Every error uses OpenAI's
+        error envelope. Browser origins are set by DLE_GATEWAY_CORS_ORIGINS
+        (default: any localhost origin); credentials are never allowed.
       tags: [LLM Gateway]
       servers:
         - url: http://localhost:5000
@@ -1592,10 +1641,25 @@ paths:
             schema: {$ref: "#/components/schemas/OpenAIChatCompletionRequest"}
       responses:
         "200":
-          description: OpenAI-shaped completion JSON or SSE chunks with a `dle` governance extension.
+          description: OpenAI-shaped completion JSON or SSE chunks. The finish chunk carries governance fields in dle. The optional stream usage chunk can report null for missing counts.
           content:
             application/json:
-              schema: {type: object}
+              schema:
+                type: object
+                properties:
+                  dle:
+                    type: object
+                    properties:
+                      governance_score: {$ref: "#/components/schemas/ChatResponse/properties/governance_score"}
+                      governance_score_measurement: {$ref: "#/components/schemas/ChatResponse/properties/governance_score_measurement"}
+                  usage:
+                    type: object
+                    nullable: true
+                    description: Null if either count is unavailable. Zero requires a measurement.
+                    properties:
+                      prompt_tokens: {type: integer, minimum: 0}
+                      completion_tokens: {type: integer, minimum: 0}
+                      total_tokens: {type: integer, minimum: 0}
             text/event-stream:
               schema: {type: string}
         "401": {description: Invalid client key.}

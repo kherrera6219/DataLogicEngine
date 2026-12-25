@@ -7,13 +7,17 @@ the legacy ``GatewayRequest``/``GatewayResponse`` transport adapter.
 """
 
 import asyncio
+from backend.llm_gateway.score_fields import measured_score
 import logging
+import math
 import os
 import uuid
 from datetime import datetime, UTC, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, AsyncIterator, Optional
 from dataclasses import dataclass, field
+from sqlalchemy import update
+from backend.llm_gateway.provider_budget import ProviderBudgetPolicy
 from sqlalchemy.exc import SQLAlchemyError
 
 from models import LLMProvider, LLMProviderUsage, ChatSession, ChatMessage
@@ -614,8 +618,12 @@ class LLMGateway:
         governed, request: "GatewayRequest | GovernedRequest"
     ) -> GatewayResponse:
         usage = dict(governed.usage or {})
-        usage.setdefault("tokens_in", usage.get("prompt_tokens", 0))
-        usage.setdefault("tokens_out", usage.get("completion_tokens", 0))
+        for alias, key in (
+            ("tokens_in", "prompt_tokens"),
+            ("tokens_out", "completion_tokens"),
+        ):
+            if key in usage:
+                usage.setdefault(alias, usage[key])
         return GatewayResponse(
             content=governed.answer,
             run_id=governed.trace_id,
@@ -762,6 +770,10 @@ class LLMGateway:
                 "type": "error",
                 "event": "stream.error",
                 "delivery_mode": "live_governed_stage",
+                "governance_score": measured_score(
+                    response.confidence_measurement, response.confidence
+                ),
+                "governance_score_measurement": response.confidence_measurement,
                 "error": response.error or "Gateway failed",
                 "run_id": response.run_id,
                 "provider_used": response.provider_used,
@@ -789,6 +801,9 @@ class LLMGateway:
             "event_id": sequence,
             "delivery_mode": "validated_output",
             "run_id": response.run_id,
+            "governance_score": measured_score(
+                response.confidence_measurement, response.confidence
+            ),
             "governance_score_measurement": response.confidence_measurement,
             "confidence_measurement": response.confidence_measurement,
             "convergence": response.convergence,
@@ -1193,6 +1208,15 @@ class LLMGateway:
         except Exception as e:
             return {"ok": False, "error": str(e), "exception": e}
 
+    @property
+    def usage_ledger(self) -> Any:
+        """Real dispatch requires a durable ledger, even on the default gateway."""
+        if self.db is not None:
+            return self.db
+        from extensions import db
+
+        return db.session
+
     async def _record_usage(
         self,
         provider_id: Optional[uuid.UUID],
@@ -1202,8 +1226,8 @@ class LLMGateway:
         run_id: str,
         session_id: Optional[str],
         model: Optional[str],
-        tokens_in: int,
-        tokens_out: int,
+        tokens_in: int | None,
+        tokens_out: int | None,
         latency_ms: int,
         success: bool,
         estimated_cost_usd: Optional[float] = None,
@@ -1219,47 +1243,53 @@ class LLMGateway:
         idempotency_key: Optional[str] = None,
         started_at: Optional[datetime] = None,
         ended_at: Optional[datetime] = None,
+        reservation_id: uuid.UUID | None = None,
     ) -> bool:
-        """Persist one secret-free provider attempt in the durable ledger."""
-        try:
-            try:
-                from extensions import db
-            except ImportError:
-                import os
-                import sys
+        """Reconcile one reserved dispatch against a matching terminal receipt.
 
-                sys.path.append(
-                    os.path.dirname(os.path.dirname(os.path.dirname(__file__)))
+        A process may end after admission. A subsequent receipt can close that
+        same hold once. Missing or conflicting attribution must leave it intact.
+        """
+        if (
+            reservation_id is None
+            or not idempotency_key
+            or type(success) is not bool
+            or status != ("completed" if success else "failed")
+            or type(attempt_number) is not int
+            or attempt_number < 1
+            or type(retry_index) is not int
+            or retry_index < 0
+            or any(
+                count is not None and (type(count) is not int or count < 0)
+                for count in (tokens_in, tokens_out)
+            )
+            or (
+                estimated_cost_usd is not None
+                and (
+                    not isinstance(estimated_cost_usd, (float, int))
+                    or isinstance(estimated_cost_usd, bool)
+                    or estimated_cost_usd < 0
+                    or not math.isfinite(estimated_cost_usd)
                 )
-                from extensions import db
+            )
+        ):
+            logger.error("Invalid provider usage receipt")
+            return False
 
-            def _parse_uuid(value: Any) -> Optional[uuid.UUID]:
-                if value is None:
-                    return None
-                if isinstance(value, uuid.UUID):
-                    return value
-                try:
-                    return uuid.UUID(str(value))
-                except (TypeError, ValueError, AttributeError):
-                    return None
-
-            provider_uuid = _parse_uuid(provider_id)
-
+        try:
+            # Environment-backed providers have no configuration row.
+            try:
+                provider_uuid = uuid.UUID(str(provider_id)) if provider_id else None
+            except ValueError:
+                provider_uuid = None
+            trace_uuid = uuid.UUID(str(run_id))
+            api_uuid = uuid.UUID(str(api_key_id)) if api_key_id is not None else None
+            ledger = ProviderBudgetPolicy.for_gateway(self).db
             usage_payload: dict[str, Any] = {
-                "provider_id": provider_uuid,
-                "provider_type": provider_type,
-                "user_id": user_id,
-                "api_key_id": _parse_uuid(api_key_id),
-                "run_id": _parse_uuid(run_id),
-                "session_id": str(session_id) if session_id else None,
-                "model": model,
-                "purpose": purpose,
-                "request_stage": request_stage,
-                "attempt_number": max(1, int(attempt_number)),
-                "retry_index": max(0, int(retry_index)),
                 "tokens_in": tokens_in,
                 "tokens_out": tokens_out,
                 "latency_ms": latency_ms,
+                "estimated_cost_usd": estimated_cost_usd,
                 "pricing_status": "available"
                 if estimated_cost_usd is not None
                 else "unknown",
@@ -1267,41 +1297,67 @@ class LLMGateway:
                 "success": success,
                 "error_class": error_class,
                 "disclosed_categories": sorted(set(disclosed_categories or [])),
-                "idempotency_key": idempotency_key,
-                "started_at": started_at,
-                "ended_at": ended_at,
+                "ended_at": ended_at or datetime.now(UTC),
             }
-
-            if (
-                hasattr(LLMProviderUsage, "estimated_cost_usd")
-                and estimated_cost_usd is not None
-            ):
-                usage_payload["estimated_cost_usd"] = float(estimated_cost_usd)
-
-            if hasattr(LLMProviderUsage, "error_code") and error_code:
+            if started_at is not None:
+                usage_payload["started_at"] = started_at
+            if error_code:
                 usage_payload["error_code"] = error_code
-            if hasattr(LLMProviderUsage, "error_message") and error_message:
+            if error_message:
                 usage_payload["error_message"] = normalize_public_error_message(
                     raw_error=error_message,
                     fallback="Provider request failed",
                 )[:500]
 
-            db.session.add(LLMProviderUsage(**usage_payload))
-            try:
-                db.session.commit()
-            except Exception:
-                db.session.rollback()
-                raise
+            if not success and (tokens_in is None or tokens_out is None):
+                # Failure does not prove zero usage. Keep the unresolved part
+                # of the original hold until the provider can be reconciled.
+                if tokens_in is None:
+                    del usage_payload["tokens_in"]
+                if tokens_out is None:
+                    del usage_payload["tokens_out"]
+                del usage_payload["estimated_cost_usd"]
+                del usage_payload["pricing_status"]
 
-            if provider_uuid:
-                provider = LLMProvider.query.get(provider_uuid)
-                if provider:
-                    provider.last_used_at = datetime.now(UTC)
-                    db.session.commit()
+            # The immutable attributes belong in the predicate, never the
+            # replacement values. A concurrent receipt or cancellation wins
+            # only if the same row is still reserved at update time.
+            with ledger.get_bind().begin() as conn:
+                result = conn.execute(
+                    update(LLMProviderUsage)
+                    .where(
+                        LLMProviderUsage.id == reservation_id,
+                        LLMProviderUsage.status == "reserved",
+                        LLMProviderUsage.idempotency_key == idempotency_key,
+                        LLMProviderUsage.user_id == user_id,
+                        LLMProviderUsage.api_key_id == api_uuid,
+                        LLMProviderUsage.run_id == trace_uuid,
+                        LLMProviderUsage.session_id
+                        == (str(session_id) if session_id else None),
+                        LLMProviderUsage.provider_id == provider_uuid,
+                        LLMProviderUsage.provider_type == provider_type,
+                        LLMProviderUsage.model == model,
+                        LLMProviderUsage.purpose == purpose,
+                        LLMProviderUsage.request_stage == request_stage,
+                        LLMProviderUsage.attempt_number == attempt_number,
+                        LLMProviderUsage.retry_index == retry_index,
+                    )
+                    .values(**usage_payload)
+                )
+                if result.rowcount != 1:
+                    logger.error(
+                        "No matching live provider reservation: %s", reservation_id
+                    )
+                    return False
+                if provider_uuid:
+                    conn.execute(
+                        update(LLMProvider)
+                        .where(LLMProvider.id == provider_uuid)
+                        .values(last_used_at=datetime.now(UTC))
+                    )
             return True
-
-        except Exception as e:
-            logger.error("Failed to record provider usage ledger event: %s", e)
+        except Exception as exc:
+            logger.error("Provider receipt write failed (%s)", type(exc).__name__)
             return False
 
     async def close(self) -> None:

@@ -461,3 +461,83 @@ class TestGDPRIntegration:
         # Both should have data
         assert len(data1) > 0
         assert len(data2) > 0
+
+
+def test_export_persisted_chat_uuid_and_messages(authenticated_client, app):
+    from extensions import db
+    from models import User, ChatSession, ChatMessage
+
+    with app.app_context():
+        owner = db.session.query(User).filter_by(username="testuser").one()
+        chat = ChatSession(user_id=owner.id, title="Synthetic export")
+        db.session.add(chat)
+        db.session.flush()
+        identifier = str(chat.id)
+        db.session.add(
+            ChatMessage(session_id=chat.id, role="user", content="Synthetic content")
+        )
+        db.session.commit()
+    response = authenticated_client.post("/api/v1/gdpr/export")
+    assert response.status_code == 200
+    assert response.mimetype == "application/json"
+    sessions = response.get_json()["chat_sessions"]
+    exported = next(row for row in sessions if row["id"] == identifier)
+    assert [(m["role"], m["content"]) for m in exported["messages"]] == [
+        ("user", "Synthetic content")
+    ]
+
+
+def test_desktop_export_scope_and_degraded_receipt(
+    authenticated_client, app, monkeypatch
+):
+    import extensions
+    from extensions import db
+    from models import (
+        User,
+        ChatSession,
+        KnowledgeGraphNode,
+        SimulationSession,
+        UserAIPreferences,
+    )
+
+    with app.app_context():
+        owner = db.session.query(User).filter_by(username="testuser").one()
+        db.session.add_all(
+            [
+                ChatSession(user_id=owner.id, title="excluded-chat"),
+                KnowledgeGraphNode(uid="excluded-node", content="excluded-document"),
+                UserAIPreferences(
+                    user_id=owner.id, preferred_model="excluded-preference"
+                ),
+                SimulationSession(
+                    user_id=owner.id,
+                    session_id="fixture",
+                    status="completed",
+                    results={"result": 42},
+                ),
+            ]
+        )
+        db.session.commit()
+
+    def unavailable(**kwargs):
+        raise OSError("unavailable")
+
+    monkeypatch.setattr(extensions.audit_logger, "log_audit_event", unavailable)
+    response = authenticated_client.get("/api/v1/user/data/export")
+    assert response.status_code == 200
+    assert response.headers["X-DLE-Audit-Reference"]
+    data = response.get_json()
+    assert set(data) == {
+        "profile",
+        "simulations",
+        "simulation_count",
+        "version",
+        "export_date",
+        "notice",
+    }
+    assert data["profile"]["username"] == "testuser"
+    assert any(
+        row["session_id"] == "fixture" and row["results"] == {"result": 42}
+        for row in data["simulations"]
+    )
+    assert b"excluded-" not in response.data

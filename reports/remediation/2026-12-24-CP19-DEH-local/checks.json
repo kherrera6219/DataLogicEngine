@@ -1,0 +1,148 @@
+{
+  "program": "CP19-D/E/H | G01-G06 | 2026-12-24 | provisional Windows source checks",
+  "base": "e856ff64dbded0c3141f817f491eeacf29e8aa6b",
+  "release": "release_blocked",
+  "collection": {
+    "previous": 4148,
+    "current": 4382,
+    "removed": 0,
+    "added_by_module": {
+      "tests/governed_execution/test_orchestrator.py": 17,
+      "tests/governed_execution/test_stage2_claims.py": 55,
+      "tests/governed_execution/test_stage2_ingestion.py": 5,
+      "tests/governed_execution/test_stage2_measurements.py": 47,
+      "tests/governed_execution/test_stage2_retrieval.py": 40,
+      "tests/governed_execution/test_stage2_web_evidence.py": 9,
+      "tests/integration/phase19/test_stage2_contradiction.py": 32,
+      "tests/unit/test_stage2_web_grounding.py": 29
+    },
+    "normalization": "Normalize checkout roots in parametrized case IDs. Collection only, no full-suite pass claimed."
+  },
+  "selected_pytest": {
+    "tests": 798,
+    "failures": 0,
+    "skipped": 1,
+    "errors": 0,
+    "passed": 797,
+    "skips": [
+      {
+        "name": "test_truthcore_reads_and_writes_memory_each_layer",
+        "reason": "Local Neo4j not started (run scripts/windows/start_local_stack.ps1); graph-backed memory writes require the app's local Neo4j"
+      }
+    ],
+    "args": [
+      "-m",
+      "pytest",
+      "tests/governed_execution",
+      "tests/e2e/test_governed_evidence_causality.py",
+      "tests/truth_engine",
+      "tests/unit/test_web_grounding.py",
+      "tests/unit/test_stage2_web_grounding.py",
+      "tests/integration/phase19",
+      "tests/memory",
+      "tests/evaluation",
+      "tests/knowledge_algorithms/test_ka_logic.py",
+      "--no-cov",
+      "-q",
+      "--tb=short",
+      "-rEf",
+      "--strict-markers"
+    ]
+  },
+  "quality": {
+    "repository_ruff_lint": "pass",
+    "changed_ruff_format": "pass",
+    "mypy_baseline": "[OK] mypy matches the baseline: 0 errors in 0 files.",
+    "KA_runtime_manifest": "pass",
+    "frontend_lint": "pass",
+    "frontend_typecheck": "pass"
+  },
+  "staged_diagnostics": {
+    "s2red": {
+      "tests": 38,
+      "failures": 37,
+      "skipped": 0,
+      "errors": 0,
+      "passed": 1,
+      "skips": []
+    },
+    "s2extra": {
+      "tests": 10,
+      "failures": 8,
+      "skipped": 0,
+      "errors": 0,
+      "passed": 2,
+      "skips": []
+    },
+    "s2releasebefore": {
+      "tests": 14,
+      "failures": 14,
+      "skipped": 0,
+      "errors": 0,
+      "passed": 0,
+      "skips": []
+    },
+    "s2metared": {
+      "tests": 9,
+      "failures": 9,
+      "skipped": 0,
+      "errors": 0,
+      "passed": 0,
+      "skips": []
+    },
+    "s2webred": {
+      "tests": 9,
+      "failures": 8,
+      "skipped": 0,
+      "errors": 0,
+      "passed": 1,
+      "skips": []
+    },
+    "s2kared": {
+      "tests": 32,
+      "failures": 13,
+      "skipped": 0,
+      "errors": 0,
+      "passed": 19,
+      "skips": []
+    },
+    "s2extendedred": {
+      "tests": 55,
+      "failures": 9,
+      "skipped": 0,
+      "errors": 0,
+      "passed": 46,
+      "skips": []
+    },
+    "s2privred": {
+      "tests": 1,
+      "failures": 1,
+      "skipped": 0,
+      "errors": 0,
+      "passed": 0,
+      "skips": []
+    }
+  },
+  "interpretation": [
+    "The staged diagnostics contain expected failures before the corresponding product repairs. They overlap, use intermediate revisions and must not be added together. Test changes and implementation are separate commits.",
+    "Standard-risk refusal checks preserve the original L6 support signal. The L8 binary policy check on the fixed refusal is not a confidence measurement of the rejected candidate.",
+    "The bounded comparisons do not establish general entailment. Live providers, installed clients and packaged releases were not tested. The full Windows gate, consent authority and policy decisions remain open."
+  ],
+  "source_sha256_lf": {
+    "backend/governed_execution/quality.py": "2b031919809faf92b37bf22b1e5e656f1f97c63e2951f1efe0f8ca78f5516809",
+    "backend/governed_execution/retrieval.py": "f7ec6d856155b288315a6e5acab45d8bff89d8e7570b73e594653cb1daf1dce1",
+    "backend/governed_execution/ten_layers.py": "d9fd6211d3ca44014361069812daac78308fdceab91a8433baa8ab8e6e30d89c",
+    "backend/governed_execution/validation.py": "b310687b15c1170485209f3ad818530361b432ff680f866cccd730fc57c0acc0",
+    "backend/governed_execution/web_evidence.py": "1d6ce212ab391b2121ac889c3dde13b6995af3af4f48d7a815e770e1c50c1a2b",
+    "backend/knowledge_algorithms/ka_26_contradiction_detection.py": "199cfa5e1216d6fe20ed57e053436010af14c3c64f270defb93bc3a5ce15b013",
+    "backend/llm_gateway/web_grounding.py": "e8547146713e82ce1aa9a7670a08d5a58c78863381655712c1c59c46fa4cdf40",
+    "tests/governed_execution/test_orchestrator.py": "5e35d0d1ba0e4dbdbd4ac951adfb72e538dde515659e8236ecee3314a4cf31c7",
+    "tests/governed_execution/test_stage2_claims.py": "abf7d7bb2e4524caf1fee8c57269410121a657b3356ab054135a15095118d924",
+    "tests/governed_execution/test_stage2_ingestion.py": "32edf81059ac8425d7fd2e4d2b7164b80584f48a50486089d3ccdaf7446eeac3",
+    "tests/governed_execution/test_stage2_measurements.py": "817ce44ab5fa073eac9862cc254d56002cc25107416a59d0a3128d7767b89574",
+    "tests/governed_execution/test_stage2_retrieval.py": "1741d5a8edf06d2473520c93bcd0413ccd4bf3374e2e1f1cbe519a00eab36f56",
+    "tests/governed_execution/test_stage2_web_evidence.py": "c6c7cdf53b9a1abdca20c2e384be0b33ca72a7c009242f43e3509ff722860339",
+    "tests/integration/phase19/test_stage2_contradiction.py": "9277fa62cd33e7fb45336e14debdf1442fd3e8b10dfda776c2f389d2bd5b4898",
+    "tests/unit/test_stage2_web_grounding.py": "0ce71cbc8b5627c08e0ff39b4e04ad746e8d63afc7c9d3ee74488e849b7a3987"
+  }
+}

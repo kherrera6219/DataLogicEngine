@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ChatTracePanel } from './ChatTracePanel';
 import * as apiModule from '@/lib/api';
@@ -82,6 +82,16 @@ const mockTraceBundle: TraceBundle = {
   metrics: { total_duration_ms: 1000, confidence: null },
   export_url: '/api/v1/trace/runs/test-run-123/export',
 };
+
+function bundleFor(runId: string): TraceBundle {
+  return {
+    ...mockTraceBundle,
+    run_id: runId,
+    run: { ...mockTraceBundle.run, run_id: runId },
+    personas: mockTraceBundle.personas.map((item) => ({ ...item, run_id: runId })),
+    export_url: `/api/v1/trace/runs/${runId}/export`,
+  };
+}
 
 describe('ChatTracePanel', () => {
   beforeEach(() => {
@@ -189,7 +199,7 @@ describe('ChatTracePanel', () => {
       ],
     } as ReturnType<typeof useTraceStream>);
     vi.mocked(apiModule.api.trace.getBundle).mockReset().mockResolvedValue({
-      ...mockTraceBundle,
+      ...bundleFor('running-run'),
       status: 'running',
       metrics: { confidence: 0.75, stage_count: 4, total_duration_ms: 10 },
       personas: [{ id: 'persona-1' }],
@@ -198,7 +208,7 @@ describe('ChatTracePanel', () => {
         { stage_id: 'stage-1', layer_index: 2, name: 'Evidence', status: 'completed' },
         { stage_id: 'stage-2', layer_index: 0, name: 'Synthesis', status: 'running' },
       ],
-      run: { ...mockTraceBundle.run, data_snapshot: { confidence_measurement: {} } },
+      run: { ...mockTraceBundle.run, run_id: 'running-run', data_snapshot: { confidence_measurement: {} } },
     } as TraceBundle);
 
     render(<ChatTracePanel runId="running-run" auditTrail={{ decision_path: '/api/v1/trace/runs/running-run' } as any} />);
@@ -223,10 +233,10 @@ describe('ChatTracePanel', () => {
 
     view.unmount();
     vi.mocked(apiModule.api.trace.getBundle).mockReset().mockResolvedValue({
-      ...mockTraceBundle,
+      ...bundleFor('object-run'),
       metrics: { confidence: 82, total_duration_ms: 5 },
     });
-    vi.mocked(apiModule.api.trace.export).mockResolvedValueOnce({ run_id: 'object-export' } as any).mockResolvedValueOnce('');
+    vi.mocked(apiModule.api.trace.export).mockResolvedValueOnce({ run_id: 'object-run' }).mockResolvedValueOnce('');
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:object-export');
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
@@ -239,5 +249,92 @@ describe('ChatTracePanel', () => {
     await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalled());
     fireEvent.click(exportButton);
     await waitFor(() => expect(apiModule.api.trace.export).toHaveBeenCalledTimes(2));
+  });
+
+  it.each([
+    ['outer run', { run_id: 'another' }],
+    ['run metadata', { run: { ...mockTraceBundle.run, run_id: 'another' } }],
+    ['persona', { personas: [{ ...mockTraceBundle.personas[0], run_id: 'another' }] }],
+    ['stage', { frost_layers: [{ run_id: 'another', stage_id: 's', name: 'Wrong stage', status: 'completed' }] }],
+    ['citation', { citations: [{ run_id: 'another' }] }],
+  ] as const)('withholds a bundle with a conflicting %s', async (_, changes) => {
+    vi.mocked(apiModule.api.trace.getBundle).mockResolvedValueOnce({ ...mockTraceBundle, ...changes } as TraceBundle);
+    render(<ChatTracePanel runId="test-run-123" />);
+    fireEvent.click(screen.getByRole('button', { name: /Reasoning Trace/i }));
+    await screen.findByText('Trace bundle unavailable for this run.');
+    expect(screen.queryByText('Analyst contributions')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Export/i })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['different run', { run_id: 'other' }],
+    ['different run in serialized JSON', JSON.stringify({ run_id: 'other' })],
+    ['missing identity', { manifest: { version: '1.1' }, bundle: { run: {} } }],
+    ['different nested run', { run_id: 'test-run-123', bundle: { run: { run_id: 'other' } } }],
+    ['different evidence', { bundle: { run: { run_id: 'test-run-123' }, evidence: [{ run_id: 'other' }] } }],
+    ['invalid JSON', '{broken'],
+    ['unavailable document', null],
+  ])('does not save a trace export with %s', async (_, document) => {
+    vi.mocked(apiModule.api.trace.getBundle).mockResolvedValueOnce(mockTraceBundle);
+    vi.mocked(apiModule.api.trace.export).mockResolvedValueOnce(document);
+    const create = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:bad-export');
+    render(<ChatTracePanel runId="test-run-123" />);
+    fireEvent.click(screen.getByRole('button', { name: /Reasoning Trace/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /Export/i }));
+    await screen.findByText('Trace export unavailable for this run.');
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it.each(['object', 'serialized'])('keeps the complete matching export envelope in %s form', async (format) => {
+    const envelope = {
+      manifest: { version: '1.1', encrypted: false, bundle_hash: 'recorded-digest' },
+      bundle: { run: mockTraceBundle.run, stages: [], citations: [{ run_id: 'test-run-123', label: 'S1' }] },
+    };
+    vi.mocked(apiModule.api.trace.getBundle).mockResolvedValueOnce(mockTraceBundle);
+    vi.mocked(apiModule.api.trace.export).mockResolvedValueOnce(format === 'object' ? envelope : JSON.stringify(envelope));
+    const create = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:good-export');
+    const revoke = vi.spyOn(URL, 'revokeObjectURL');
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    render(<ChatTracePanel runId="test-run-123" />);
+    fireEvent.click(screen.getByRole('button', { name: /Reasoning Trace/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /Export/i }));
+    await waitFor(() => expect(click).toHaveBeenCalledTimes(1));
+    expect(click.mock.contexts[0].download).toBe('trace_test-run-123.json');
+    expect(revoke).toHaveBeenCalledWith('blob:good-export');
+    const blob = create.mock.calls[0][0] as Blob;
+    const reader = new FileReader();
+    const contents = new Promise<string>((resolve, reject) => {
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(reader.error);
+    });
+    reader.readAsText(blob);
+    expect(JSON.parse(await contents)).toEqual(envelope);
+  });
+
+  it('resets a previously expanded trace and cancels its pending download on navigation', async () => {
+    let resolve!: (value: unknown) => void;
+    vi.mocked(apiModule.api.trace.getBundle).mockResolvedValueOnce(mockTraceBundle);
+    vi.mocked(apiModule.api.trace.export).mockImplementationOnce(() => new Promise((done) => { resolve = done; }));
+    const create = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:old');
+    const view = render(<ChatTracePanel runId="test-run-123" />);
+    fireEvent.click(screen.getByRole('button', { name: /Reasoning Trace/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /Export/i }));
+    view.rerender(<ChatTracePanel runId="next-run" />);
+    await act(async () => resolve(mockTraceBundle));
+    expect(create).not.toHaveBeenCalled();
+    expect(screen.queryByText('Analyst contributions')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Reasoning Trace/i })).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('opens details for the selected run even if the saved audit URL names another run', async () => {
+    vi.mocked(apiModule.api.trace.getBundle).mockResolvedValueOnce(mockTraceBundle);
+    const auditTrail = {
+      decision_path: '/api/v1/trace/runs/other/decision',
+      complete_trace_url: '/api/v1/trace/runs/other',
+      download_url: '/api/v1/trace/runs/other/download',
+    };
+    render(<ChatTracePanel runId="test-run-123" auditTrail={auditTrail} />);
+    fireEvent.click(screen.getByRole('button', { name: /Reasoning Trace/i }));
+    expect(await screen.findByRole('link', { name: 'Open details' })).toHaveAttribute('href', '/runs/view?trace=test-run-123');
   });
 });

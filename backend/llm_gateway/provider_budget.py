@@ -4,10 +4,41 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import UTC, datetime
+import logging
+import math
 import os
+from uuid import UUID, uuid4
 from typing import Any
 
-from sqlalchemy import case, func
+from sqlalchemy import case, func, insert, select, update
+
+logger = logging.getLogger(__name__)
+
+
+def _uuid(value: Any) -> UUID | None:
+    if value is None or isinstance(value, UUID):
+        return value
+    try:
+        return UUID(str(value))
+    except ValueError:
+        return None
+
+
+@dataclass(frozen=True, slots=True)
+class AttemptEstimate:
+    """One proposed dispatch, before the provider has reported actual usage."""
+
+    provider_id: Any
+    provider_type: str
+    model: str
+    purpose: str
+    request_stage: str
+    attempt_number: int
+    idempotency_key: str
+    tokens_in: int
+    tokens_out: int
+    cost_usd: float | None
+    retry_index: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,6 +74,146 @@ class ProviderBudgetPolicy:
 
     def __init__(self, db_session: Any = None) -> None:
         self.db = db_session
+
+    @classmethod
+    def for_gateway(cls, gateway: Any) -> ProviderBudgetPolicy:
+        return cls(getattr(gateway, "usage_ledger", getattr(gateway, "db", None)))
+
+    def reserve(
+        self,
+        *,
+        context: Any,
+        attempts: list[AttemptEstimate],
+        answer_headroom: bool = False,
+        desktop_fallback: bool = False,
+    ) -> tuple[BudgetDecision, list[UUID | None]]:
+        """Admit a whole batch and commit its holds before opening an SDK client.
+
+        The optional personas need room for one subsequent answer call. That
+        answer must still seek its own admission once its prompt is known.
+        No lock or caller-owned transaction spans provider I/O.
+        """
+        if not attempts:
+            raise ValueError("At least one attempt is required")
+        costs = [a.cost_usd for a in attempts]
+        known = [c for c in costs if c is not None and math.isfinite(c) and c >= 0]
+
+        def check(ledger: Any) -> BudgetDecision:
+            return ProviderBudgetPolicy(ledger).evaluate(
+                context=context,
+                projected_durable_calls=len(attempts) + int(answer_headroom),
+                projected_input_tokens=sum(a.tokens_in for a in attempts),
+                projected_output_tokens=sum(a.tokens_out for a in attempts),
+                projected_cost_usd=sum(known) if len(known) == len(costs) else None,
+                desktop_fallback=desktop_fallback,
+            )
+
+        if self.db is None:
+            # Stateless simulations only. LLMGateway always supplies usage_ledger.
+            decision = check(None)
+            return decision, [None for _ in attempts] if decision.allowed else []
+        from models import LLMProvider, LLMProviderUsage
+
+        request = context.request
+        ids = [uuid4() for _ in attempts]
+        try:
+            with self.db.get_bind().begin() as conn:
+                if conn.dialect.name == "sqlite":
+                    conn.exec_driver_sql("BEGIN IMMEDIATE")
+                else:
+                    # PostgreSQL. An unsupported backend must reject admission.
+                    conn.exec_driver_sql(
+                        "LOCK TABLE llm_provider_usage IN SHARE ROW EXCLUSIVE MODE"
+                    )
+                decision = check(conn)
+                if not decision.allowed:
+                    return decision, []
+                # Dynamic providers need not have a configuration row. Retain
+                # an existing relationship and always record the type and model.
+                proposed_ids = {uid for a in attempts if (uid := _uuid(a.provider_id))}
+                configured_ids = (
+                    set(
+                        conn.execute(
+                            select(LLMProvider.id).where(
+                                LLMProvider.id.in_(proposed_ids)
+                            )
+                        ).scalars()
+                    )
+                    if proposed_ids
+                    else set()
+                )
+                now = datetime.now(UTC)
+                conn.execute(
+                    insert(LLMProviderUsage),
+                    [
+                        dict(
+                            id=key,
+                            provider_id=uid
+                            if (uid := _uuid(a.provider_id)) in configured_ids
+                            else None,
+                            provider_type=a.provider_type,
+                            user_id=request.user_id,
+                            api_key_id=_uuid(request.api_key_id),
+                            run_id=_uuid(context.trace_id),
+                            session_id=str(request.session_id)
+                            if request.session_id
+                            else None,
+                            model=a.model,
+                            purpose=a.purpose,
+                            request_stage=a.request_stage,
+                            attempt_number=a.attempt_number,
+                            retry_index=a.retry_index,
+                            tokens_in=a.tokens_in,
+                            tokens_out=a.tokens_out,
+                            estimated_cost_usd=a.cost_usd,
+                            pricing_status="reserved"
+                            if a.cost_usd is not None
+                            else "unknown",
+                            status="reserved",
+                            success=False,
+                            idempotency_key=a.idempotency_key,
+                            created_at=now,
+                            started_at=now,
+                        )
+                        for key, a in zip(ids, attempts, strict=True)
+                    ],
+                )
+            return decision, [*ids]
+        except Exception as exc:
+            logger.error("Provider budget reservation failed (%s)", type(exc).__name__)
+            return BudgetDecision(
+                False,
+                "BUDGET_LEDGER_UNAVAILABLE",
+                "Provider usage ledger unavailable",
+                {},
+                self.configured_limits(
+                    request.mode, request.constraints, desktop_fallback=desktop_fallback
+                ),
+            ), []
+
+    def cancel(self, reservation_id: UUID | None) -> None:
+        """Cancellation cannot prove lack of spend. Retain the original hold."""
+        if reservation_id is None:
+            return
+        from models import LLMProviderUsage
+
+        try:
+            with self.db.get_bind().begin() as conn:
+                conn.execute(
+                    update(LLMProviderUsage)
+                    .where(
+                        LLMProviderUsage.id == reservation_id,
+                        LLMProviderUsage.status == "reserved",
+                    )
+                    .values(
+                        status="cancelled", success=False, ended_at=datetime.now(UTC)
+                    )
+                )
+        except Exception:
+            # Preserve caller cancellation. The committed hold remains charged.
+            logger.error(
+                "Cancelled provider attempt still reserved: %s", reservation_id
+            )
 
     @staticmethod
     def request_call_limit(
@@ -88,8 +259,13 @@ class ProviderBudgetPolicy:
         projected_input_tokens: int,
         projected_output_tokens: int,
         projected_cost_usd: float | None = None,
+        projected_durable_calls: int = 1,
         desktop_fallback: bool = False,
     ) -> BudgetDecision:
+        # Request calls cover answers and retries. Durable limits include
+        # every planned attempt, including optional persona generation.
+        if type(projected_durable_calls) is not int or projected_durable_calls < 1:
+            raise ValueError("projected_durable_calls must be a positive integer")
         request = context.request
         limits = self.configured_limits(
             request.mode, request.constraints, desktop_fallback=desktop_fallback
@@ -117,11 +293,12 @@ class ProviderBudgetPolicy:
                     start: datetime | None,
                     session_id: str | None = None,
                 ) -> tuple[int, int, float, int]:
-                    query = self.db.query(
+                    query = select(
                         func.count(LLMProviderUsage.id),
                         func.coalesce(
                             func.sum(
-                                LLMProviderUsage.tokens_in + LLMProviderUsage.tokens_out
+                                func.coalesce(LLMProviderUsage.tokens_in, 0)
+                                + func.coalesce(LLMProviderUsage.tokens_out, 0)
                             ),
                             0,
                         ),
@@ -131,7 +308,11 @@ class ProviderBudgetPolicy:
                         func.coalesce(
                             func.sum(
                                 case(
-                                    (LLMProviderUsage.estimated_cost_usd.is_(None), 1),
+                                    (
+                                        LLMProviderUsage.estimated_cost_usd.is_(None)
+                                        | (LLMProviderUsage.estimated_cost_usd < 0),
+                                        1,
+                                    ),
                                     else_=0,
                                 )
                             ),
@@ -148,7 +329,7 @@ class ProviderBudgetPolicy:
                         query = query.filter(
                             LLMProviderUsage.session_id == str(session_id)
                         )
-                    row = query.one()
+                    row = self.db.execute(query).one()
                     return (
                         int(row[0] or 0),
                         int(row[1] or 0),
@@ -186,9 +367,9 @@ class ProviderBudgetPolicy:
         )
         checks = (
             ("request_calls", 1),
-            ("session_calls", 1),
-            ("daily_calls", 1),
-            ("monthly_calls", 1),
+            ("session_calls", projected_durable_calls),
+            ("daily_calls", projected_durable_calls),
+            ("monthly_calls", projected_durable_calls),
             ("daily_tokens", projected_tokens),
             ("monthly_tokens", projected_tokens),
         )
@@ -203,6 +384,20 @@ class ProviderBudgetPolicy:
                 )
 
         spend_limit = limits.get("monthly_spend_usd")
+        if spend_limit is not None and (
+            projected_cost_usd is None
+            or not math.isfinite(projected_cost_usd)
+            or projected_cost_usd < 0
+            or usage["monthly_unknown_price_calls"]
+            or not math.isfinite(float(usage["monthly_spend_usd"] or 0))
+        ):
+            return BudgetDecision(
+                False,
+                "MONTHLY_SPEND_USD_PRICE_UNKNOWN",
+                "A monthly spend cap requires known provider prices and usage",
+                usage,
+                limits,
+            )
         if spend_limit is not None and projected_cost_usd is not None:
             monthly_spend = float(usage.get("monthly_spend_usd") or 0.0)
             if monthly_spend + max(0.0, projected_cost_usd) > float(spend_limit):

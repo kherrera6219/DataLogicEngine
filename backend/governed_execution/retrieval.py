@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-import os
-from hashlib import sha256
 import json
-from typing import Any
+import math
+import os
 from datetime import UTC, datetime
+from hashlib import sha256
+from typing import Any
 
 from backend.governed_execution.contracts import (
     EvidenceRecord,
@@ -39,6 +40,17 @@ def retrieve_evidence(
             request.metadata["_graph_context_status"] = "retrieval_disabled"
         return [], ["retrieval_disabled_by_request"]
 
+    decisions: list[dict[str, Any]] = []
+    request.metadata["_retrieval_decisions"] = decisions
+    threshold = request.constraints.get("min_relevance_score")
+    min_score = _score(
+        os.environ.get("RAG_MIN_SCORE", "0.15") if threshold is None else threshold
+    )
+    if min_score is None:
+        if graph_requested:
+            request.metadata["_graph_context_status"] = "retrieval_unavailable"
+        return [], ["invalid_min_relevance_score"]
+
     warnings: list[str] = []
     if rag_service is None:
         try:
@@ -61,7 +73,7 @@ def retrieve_evidence(
         max_items,
     )
     per_source = max(1, min(6, max_items // 2 or 1))
-    raw: list[tuple[str, dict[str, Any]]] = []
+    raw: list[tuple[str, Any]] = []
 
     try:
         raw.extend(
@@ -131,21 +143,31 @@ def retrieve_evidence(
                 limit=per_source,
             )
             for vertex in memories:
-                metadata = dict(vertex.metadata or {})
+                vertex_id = getattr(vertex, "vertex_id", None)
+                content = getattr(vertex, "content", None)
+                metadata = getattr(vertex, "metadata", None)
+                if (
+                    not vertex_id
+                    or not isinstance(content, str)
+                    or not isinstance(metadata, dict)
+                ):
+                    raw.append(("truth_memory", None))
+                    continue
+                importance = _score(getattr(vertex, "importance", None), maximum=2.0)
                 raw.append(
                     (
                         "truth_memory",
                         {
-                            "id": f"memory_{vertex.vertex_id}",
-                            "text": vertex.content,
-                            "score": min(1.0, max(0.0, float(vertex.importance) / 2)),
+                            "id": f"memory_{vertex_id}",
+                            "text": content,
+                            "score": importance / 2 if importance is not None else None,
                             "metadata": {
                                 **metadata,
                                 "origin": "UnifiedMemoryService",
                                 "source_type": "validated_memory",
                                 "title": "Validated session knowledge",
                                 "content_hash": sha256(
-                                    vertex.content.encode("utf-8")
+                                    content.encode("utf-8")
                                 ).hexdigest(),
                             },
                         },
@@ -154,10 +176,6 @@ def retrieve_evidence(
         except Exception as exc:
             warnings.append(f"truth_memory_retrieval_failed:{type(exc).__name__}")
 
-    min_score = _score(
-        request.constraints.get("min_relevance_score"),
-        os.environ.get("RAG_MIN_SCORE", "0.15"),
-    )
     suspicious_markers = tuple(
         str(marker).lower()
         for marker in getattr(rag_service, "SUSPICIOUS_RETRIEVAL_MARKERS", ())
@@ -168,25 +186,8 @@ def retrieve_evidence(
     selected_characters = 0
     graph_attempts = 0
     graph_failures = 0
-    decisions: list[dict[str, Any]] = []
-    request.metadata["_retrieval_decisions"] = decisions
-
-    for source_kind, item in sorted(
-        raw,
-        key=lambda pair: float(pair[1].get("score", 0.0) or 0.0),
-        reverse=True,
-    ):
-        if not isinstance(item, dict):
-            decisions.append(
-                {
-                    "source_kind": source_kind,
-                    "disposition": "rejected",
-                    "reason": "invalid_result",
-                }
-            )
-            continue
-        text = str(item.get("text") or "").strip()
-        score = float(item.get("score", 0.0) or 0.0)
+    for score, source_kind, item in _ranked_results(raw, decisions):
+        text = (item.get("text") or "").strip()
         raw_metadata = item.get("metadata")
         metadata = raw_metadata if isinstance(raw_metadata, dict) else {}
         raw_citation = item.get("citation")
@@ -212,6 +213,19 @@ def retrieve_evidence(
             "source_kind": source_kind,
             "score": score,
         }
+        rejected = next(
+            (
+                key
+                for key in ("quarantined", "superseded", "disputed", "expired")
+                if metadata.get(key)
+            ),
+            None,
+        )
+        if rejected:
+            decisions.append(
+                {**decision, "disposition": "rejected", "reason": rejected}
+            )
+            continue
         if not text:
             decisions.append(
                 {**decision, "disposition": "rejected", "reason": "empty_text"}
@@ -243,6 +257,14 @@ def retrieve_evidence(
                 {**decision, "disposition": "rejected", "reason": "content_defense"}
             )
             continue
+        if source_kind == "truth_memory":
+            memory_error = _memory_source_error(request, metadata)
+            if memory_error:
+                warnings.append(f"memory_source_rejected:{source_id}:{memory_error}")
+                decisions.append(
+                    {**decision, "disposition": "rejected", "reason": memory_error}
+                )
+                continue
         authority_metadata, authority_reason = _validate_ingestion_authority(
             request,
             source_id,
@@ -318,6 +340,7 @@ def retrieve_evidence(
         )
         raw_locator = citation.get("locator")
         locator: dict[str, Any] = raw_locator if isinstance(raw_locator, dict) else {}
+        window = _score(metadata.get("freshness_max_age_days"), maximum=math.inf)
         evidence.append(
             EvidenceRecord(
                 source_id=source_id,
@@ -332,13 +355,20 @@ def retrieve_evidence(
                     "source_path": origin,
                     "ingestion_id": citation.get("ingestion_id"),
                     "collection": source_kind,
-                    "source_quality_score": metadata.get("source_quality_score"),
-                    "freshness_max_age_days": metadata.get("freshness_max_age_days"),
+                    "source_quality_score": _score(
+                        metadata.get("source_quality_score")
+                    ),
+                    "freshness_max_age_days": window if window and window > 0 else None,
                     "claim_relationship": metadata.get("claim_relationship"),
                     "source_revision": metadata.get("source_revision"),
                     "document_uid": metadata.get("document_uid"),
                     "retention_class": metadata.get("retention_class"),
                     "retrieval_disposition": "selected",
+                    **(
+                        {"source_text_available": False}
+                        if metadata.get("source_text_available") is False
+                        else {}
+                    ),
                     "graph_context": metadata.get("graph_context"),
                     **(
                         {
@@ -418,11 +448,60 @@ def _json_object(value: Any) -> dict[str, Any]:
     return {}
 
 
+def _memory_source_error(
+    request: GovernedRequest, metadata: dict[str, Any]
+) -> str | None:
+    """Recheck ingestion dependencies without altering the saved memory."""
+    if metadata.get("validation_state") != "validated":
+        return None
+    parents = metadata.get("source_ids")
+    if not isinstance(parents, list):
+        return "memory_source_unverifiable" if str(parents).startswith("ki_") else None
+    source_ids = {
+        item for item in parents if isinstance(item, str) and item.startswith("ki_")
+    }
+    if not source_ids:
+        return None
+
+    from flask import has_app_context
+    from sqlalchemy.exc import SQLAlchemyError
+
+    if not has_app_context():
+        return "memory_source_unverifiable"
+    from extensions import db
+    from models import KnowledgeGraphNode
+
+    try:
+        with db.session.no_autoflush:
+            for source_id in sorted(source_ids):
+                # An ID names the immutable ingestion chunk. Do not truncate
+                # child IDs to a parent when the span proof is unavailable.
+                node = KnowledgeGraphNode.query.filter_by(uid=source_id).one_or_none()
+                if node is None or not isinstance(node.content, str):
+                    return "memory_source_unverifiable"
+                _, reason = _validate_ingestion_authority(
+                    request,
+                    source_id,
+                    node.content,
+                    _json_object(node.node_metadata),
+                    record_access=False,
+                )
+                if reason == "memory_source_retired":
+                    return reason
+                if reason:
+                    return "memory_source_unverifiable"
+    except SQLAlchemyError:
+        return "memory_source_unverifiable"
+    return None
+
+
 def _validate_ingestion_authority(
     request: GovernedRequest,
     source_id: str,
     text: str,
     metadata: dict[str, Any],
+    *,
+    record_access: bool = True,
 ) -> tuple[dict[str, Any], str | None]:
     """Fail closed for ingestion vectors unless PostgreSQL confirms eligibility."""
     if not source_id.startswith("ki_"):
@@ -476,12 +555,19 @@ def _validate_ingestion_authority(
                 return {}, "source_span_invalid"
             span_start, span_end = int(start), int(end)
         candidates = IngestionChunk.query.filter_by(node_uid=parent_id).all()
+        retired = False
         for chunk in candidates:
             if chunk.source_revision != vector_revision:
                 continue
             source_file = db.session.get(IngestionFile, chunk.file_id)
             job = db.session.get(IngestionJob, chunk.job_id)
             if source_file is None or job is None:
+                continue
+            if not record_access and (
+                source_file.status in {"deletion_pending", "deleted"}
+                or job.status == "superseded"
+            ):
+                retired = True
                 continue
             if job.status != "completed":
                 continue
@@ -523,11 +609,12 @@ def _validate_ingestion_authority(
             request_tenant = request.metadata.get("tenant_id")
             if job.tenant_id and str(request_tenant or "") != str(job.tenant_id):
                 return {}, "tenant_permission_denied"
-            source_file.last_retrieved_at = datetime.now(UTC)
-            source_file.last_retrieval_trace_id = (
-                str(request.metadata.get("_trace_id") or "") or None
-            )
-            db.session.flush()
+            if record_access:
+                source_file.last_retrieved_at = datetime.now(UTC)
+                source_file.last_retrieval_trace_id = (
+                    str(request.metadata.get("_trace_id") or "") or None
+                )
+                db.session.flush()
             authority = {
                 "source_revision": chunk.source_revision,
                 "document_uid": source_file.document_uid,
@@ -555,6 +642,8 @@ def _validate_ingestion_authority(
                     "source_span_end": span_end,
                 }
             return authority, None
+        if retired:
+            return {}, "memory_source_retired"
         return {}, "postgresql_revision_not_eligible"
     except Exception:
         return {}, "postgresql_authority_unavailable"
@@ -568,9 +657,45 @@ def _bounded_int(value: Any, default: int, minimum: int, maximum: int) -> int:
     return max(minimum, min(maximum, parsed))
 
 
-def _score(value: Any, fallback: Any) -> float:
+def _score(value: Any, *, maximum: float = 1.0) -> float | None:
+    """Distinguish invalid or missing measurements from a real zero."""
+    if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+        return None
     try:
-        parsed = float(value if value is not None else fallback)
-    except (TypeError, ValueError):
-        parsed = 0.15
-    return max(0.0, min(1.0, parsed))
+        parsed = float(value)
+    except (ValueError, OverflowError):
+        return None
+    return parsed if math.isfinite(parsed) and 0.0 <= parsed <= maximum else None
+
+
+def _ranked_results(
+    raw: list[tuple[str, Any]], decisions: list[dict[str, Any]]
+) -> list[tuple[float, str, dict[str, Any]]]:
+    """Reject malformed rows before sorting or applying the evidence budget."""
+    eligible: list[tuple[float, str, dict[str, Any]]] = []
+    for source_kind, item in raw:
+        if not isinstance(item, dict) or (
+            item.get("text") is not None and not isinstance(item["text"], str)
+        ):
+            decisions.append(
+                {
+                    "source_kind": source_kind,
+                    "disposition": "rejected",
+                    "reason": "invalid_result",
+                }
+            )
+            continue
+        score = _score(item.get("score"))
+        if score is None:
+            decisions.append(
+                {
+                    "source_kind": source_kind,
+                    "source_id": str(item.get("id") or ""),
+                    "disposition": "rejected",
+                    "reason": "invalid_relevance_score",
+                }
+            )
+            continue
+        eligible.append((score, source_kind, item))
+    eligible.sort(key=lambda row: row[0], reverse=True)
+    return eligible

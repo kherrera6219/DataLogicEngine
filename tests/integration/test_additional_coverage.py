@@ -41,6 +41,11 @@ def authenticated_client(client, monkeypatch):
     mock_user.username = "testuser"
     mock_user.email = "test@example.com"
     mock_user.is_authenticated = True
+    # The single-mode User model has no tenant_id. Without this, MagicMock
+    # invents one and the export binds a mock into its SQL query. The export
+    # used to swallow that failure and return a file missing its knowledge
+    # nodes; it now fails loudly, so the mock must match the real model.
+    mock_user.tenant_id = None
 
     # Patch Flask-Login user resolution for request handling.
     monkeypatch.setattr("flask_login.utils._get_user", lambda: mock_user)
@@ -60,26 +65,29 @@ def test_gdpr_export(authenticated_client):
 
 
 def test_gdpr_delete(authenticated_client):
+    # Deletion requests are not implemented: the route says so instead of
+    # inventing a request id and grace period.
     response = authenticated_client.post("/api/v1/gdpr/delete")
-    assert response.status_code == 200
+    assert response.status_code == 501
     data = response.get_json()
-    assert data["success"] is True
-    assert "grace_period_days" in data["data"]
+    assert data["success"] is False
+    assert data["code"] == "DATA_RIGHTS_REQUEST_NOT_IMPLEMENTED"
+    assert "data" not in data
 
 
 def test_gdpr_consent(authenticated_client):
-    # GET
+    # Consent preferences are not stored, so none are reported or saved.
     response = authenticated_client.get("/api/v1/gdpr/consent")
-    assert response.status_code == 200
+    assert response.status_code == 501
     data = response.get_json()
-    assert "analytics" in data["data"]
+    assert data["code"] == "DATA_RIGHTS_REQUEST_NOT_IMPLEMENTED"
+    assert "analytics" not in data
 
-    # POST
     response = authenticated_client.post(
         "/api/v1/gdpr/consent", json={"analytics": False, "marketing_emails": True}
     )
-    assert response.status_code == 200
-    assert response.get_json()["success"] is True
+    assert response.status_code == 501
+    assert response.get_json()["success"] is False
 
 
 # -----------------------------------------------------------------------------

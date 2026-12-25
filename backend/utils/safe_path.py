@@ -2,10 +2,7 @@ from pathlib import Path
 
 
 def get_safe_path(base_dir: str, user_path: str) -> str:
-    """
-    Sanitizes and joins a user-provided path with a base directory.
-    Prevents path traversal and ensuring the result is within the base directory.
-    """
+    """Resolve a path within the base directory or raise ValueError."""
     base = Path(base_dir).resolve()
 
     # Remove leading separators to prevent absolute path injection
@@ -14,8 +11,7 @@ def get_safe_path(base_dir: str, user_path: str) -> str:
     # Join and resolve
     requested_path = (base / cleaned_user_path).resolve()
 
-    # Security check: must be a child of base
-    if not str(requested_path).startswith(str(base)):
+    if not requested_path.is_relative_to(base):
         raise ValueError(
             f"Security Violation: Path {user_path} is outside of {base_dir}"
         )

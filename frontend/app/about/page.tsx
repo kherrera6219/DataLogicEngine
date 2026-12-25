@@ -1,5 +1,6 @@
 'use client';
 
+import { providerNames } from '@/lib/provider-disclosure';
 import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -51,7 +52,7 @@ export default function AboutPage() {
                       <CardTitle>LLM Gateway</CardTitle>
                    </CardHeader>
                    <CardContent className="text-gray-600 dark:text-gray-300">
-                      A governed interface for the supported OpenAI and Google providers, with bounded calls, cancellation, trace metadata, privacy disclosures, and local usage inspection.
+                      A governed interface for the configured provider ({providerNames}), with bounded calls, cancellation, trace metadata, privacy disclosures, and local usage inspection.
                    </CardContent>
                 </Card>
             </div>

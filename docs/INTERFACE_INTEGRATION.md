@@ -27,13 +27,16 @@ call model providers or internal data services directly.
 
 The default listener is loopback-only. Same-host clients are supported at the
 engineering checkpoint. `private_windows_gateway` remains disabled until the
-signed two-machine TLS/firewall qualification passes. Browser/CORS and public-
-internet exposure are outside the 4.5.0 contract.
+signed two-machine TLS/firewall qualification passes. Browser apps on the same
+machine may call the `/v1` client API for engineering use only (see "OpenAI
+compatibility" below). Public-internet exposure is outside the contract.
 
-The unsigned 4.5.0 engineering installer has no recorded installed
-gateway/provider, authenticated-client, load, lifecycle, or two-machine
-acceptance; earlier Program Files observations belong to other artifacts.
-Production/public release is **NO-GO**.
+The December 21 review targeted 4.5.0 source at main `eeab648` with the
+data-rights and backup changes from #142 under evaluation. The October 26
+[installer evidence](audits/CI_CHAT_REPAIR_2026-10-26.md) applies only to the earlier
+build. The unsigned 4.5.0 engineering builds still require installed gateway,
+provider, authenticated-client, load, lifecycle and two-machine qualification.
+Production and public release remain **NO-GO**.
 
 ## Version and route policy
 
@@ -92,11 +95,19 @@ unavailable, and offline/queued where explicitly allowed.
 
 Responses must report only executed stages and measured values. Null confidence
 or quality remains `not measured`.
-Gateway chat responses, failure payloads, the OpenAI-compatible `dle` block
-and the stream `validation` event carry `governance_score` and
-`governance_score_measurement`. The older `confidence_score` and
-`confidence_measurement` fields carry the same values and are deprecated;
-new clients should read the `governance_score` fields. Safe error envelopes contain a stable code/
+Read `governance_score` together with `governance_score_measurement`.
+A missing measurement or a `not_measured` result can produce a null score.
+Preserve measured zero. Native confidence aliases remain deprecated.
+
+| Response | Where to read scores | Usage |
+|---|---|---|
+| Native chat | Governed response or failure payload | Use available counters only |
+| Native stream | Validation event | Completion event |
+| Compatible JSON | Completion `dle` extension | Top-level `usage` is null for incomplete counters |
+| Compatible stream | Finish chunk in `dle` | Request `stream_options.include_usage` for a separate usage chunk. Its value can be null. |
+| Compatible failure | Read `dle` when governed evidence exists | Admission failures can precede measurement |
+
+Safe error envelopes contain a stable code/
 class, correlation/trace identity when available, retry guidance, and no secret
 or private content. Validation, policy, provider, rate/quota, timeout,
 cancellation, internal, readiness, and capability errors remain distinguishable.
@@ -104,19 +115,20 @@ cancellation, internal, readiness, and capability errors remain distinguishable.
 Since 4.5.0 the native gateway response, the OpenAI-compatible response
 (`dle.sources`) and the stream's `evidence.ready` event also carry an additive
 `sources` array: the cited sources in `[S#]` label order, each with `label`,
-`title`, `url`, `source_type`, `provider_reported` and
+`source_id`, `title`, `url`, `source_type`, `provider_reported` and
 `independently_verified`. Web pages found by the provider's hosted web search
 are `provider_reported: true` and `independently_verified: false`; they never
 raise the governance score.
 
 ## Client Gateway profiles
 
-| Profile | Status | Use |
+| 4.5.0 profile | Client and evidence | Approval |
 |---|---|---|
-| `desktop_loopback` | Implemented | Built-in desktop/reference client |
-| `same_host_gateway` | Engineering checkpoint | Named local applications using native API/SDKs |
-| `private_windows_gateway` | Disabled/unqualified | Later approved Windows clients over qualified TLS/firewall policy |
-| Public/browser gateway | Unsupported | Not part of the product contract |
+| `desktop_loopback` | Built-in client, source and factory tests | Installed qualification open |
+| `same_host_gateway` | Local applications, native and compatible API fixtures | Engineering only |
+| Same-host browser | Client key on this PC, cookie-free `/v1/*`, CORS and CSRF tests | Engineering only |
+| `private_windows_gateway` | Separate two-machine TLS and firewall test required | Disabled and unqualified |
+| Public gateway | Outside the deployment boundary | Unsupported |
 
 The owner issues each client one copy-once key and minimum scopes. Durable state
 records protected verification material, never the original key. Rotation may
@@ -133,7 +145,23 @@ audited lifecycle. Client A cannot read or cancel Client B's job or trace.
 - Trace read: safe stage metadata within the client boundary; evidence snippets
   require a separate scope.
 - OpenAI compatibility: intentionally bounded translation, not full OpenAI API
-  parity; unsupported fields/features fail explicitly.
+  parity; unsupported fields/features fail explicitly. Base URL
+  `http://127.0.0.1:5000/v1`, models `dle-standard`, `dle-enhanced`,
+  `dle-local-review`, client key as `Authorization: Bearer ukg_...`.
+  - Accepted and applied: `messages` (roles `system`, `developer` (treated as
+    `system`), `user`, `assistant`; `name` is dropped), `stream`,
+    `stream_options.include_usage`, `temperature`, one output-token limit,
+    `user`, `n=1`, `logprobs=false`, `response_format={"type":"text"}`.
+  - Accepted, not applied (the governed pipeline owns sampling): `top_p`,
+    `presence_penalty`, `frequency_penalty`, `seed`, `stop`. They are listed in
+    `dle.ignored_parameters` and the `X-DLE-Ignored-Parameters` header.
+  - Rejected with 422: anything else, including `tools`, `functions`,
+    `logit_bias`, `logprobs=true`, and JSON response formats.
+  - Every `/v1` error, including auth, CSRF, scope and rate-limit errors, uses
+    OpenAI's `{"error": {"message", "type", "param", "code"}}` envelope.
+  - Browser origins: `DLE_GATEWAY_CORS_ORIGINS` (comma list; default
+    `loopback` = any localhost origin on any port). `/v1` CORS never allows
+    credentials.
 
 Python and TypeScript SDKs must preserve the native error, streaming,
 cancellation, idempotency, and trace contracts. The current SDK versions are
@@ -149,6 +177,12 @@ rate/concurrency, coordination, event, and cancellation functions. A provider
 call has a bounded deadline, call/token/spend policy, and one attempt identity.
 Retries apply only to approved transient classes, remain within the original
 budget/deadline, and do not silently switch providers or duplicate spend.
+
+Client-key requests on `/v1/*` and `/api/v1/gateway/*` are admitted by each
+key's own minute, daily and concurrency limits, not by the global per-IP limit
+(`GLOBAL_RATE_LIMIT`), because every local client shares 127.0.0.1. Requests
+signed by the desktop shell or carrying the owner's session are also outside the
+global limit; anonymous requests and unknown keys remain under it.
 
 Cancellation propagates through gateway, governed execution, provider/tool call,
 durable job, and trace state where applicable. A cancelled operation must not be
