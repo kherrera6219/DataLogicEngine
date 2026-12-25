@@ -1,6 +1,10 @@
 from __future__ import annotations
 
+import json
+
 from datetime import UTC, datetime, timedelta
+
+import pytest
 
 from backend.knowledge_algorithms.contracts import (
     KAExecutionMode,
@@ -201,3 +205,68 @@ def test_phase18_controller_honors_cancellation_and_deadline():
     assert expired.state == KAExecutionState.TIMED_OUT
     assert expired.error is not None
     assert expired.error.code == KAFailureCode.DEADLINE_EXCEEDED
+
+
+def test_cr_d5_classifies_all_ids_without_treating_qualification_as_default():
+    from scripts.verify_ka_runtime_authority import verify
+
+    report = verify()
+    assert report["status"] == "pass", report["errors"]
+    usage = report["usage"]
+    rows = {row["canonical_id"]: row for row in usage["rows"]}
+    assert len(rows) == len(usage["rows"]) == 213
+    assert rows["KA-033"]["usage"] == rows["KA-Master"]["usage"] == "disabled"
+    assert rows["L10-KA-001"]["usage"] == "live-default"
+    assert rows["KA-032"]["usage"] == "conditional"
+    assert rows["KA-032"]["default"] is None
+    assert rows["KA-032"]["conditional"]["controller_state"] == "succeeded"
+    assert rows["KA-032"]["semantic"]["duration_ms"] >= 0
+    assert rows["KA-032"]["installed"] == "unverified"
+    assert rows["KA-032"]["committed_effect"] == "unverified"
+
+
+def test_cr_d5_rejects_incomplete_duplicate_and_stale_observations():
+    from scripts.verify_ka_runtime_authority import OBSERVATIONS, classify_usage
+
+    data = json.loads(OBSERVATIONS.read_text(encoding="utf-8"))
+    for change in (
+        {"rows": data["rows"][1:]},
+        {"rows": data["rows"] + [data["rows"][0]]},
+        {"revision": ""},
+        {"digests": {}},
+        {"passed": []},
+    ):
+        with pytest.raises(ValueError):
+            classify_usage(load_manifest(), data | change)
+
+
+def test_cr_d5_execution_requires_matching_default_workflow_and_success():
+    from scripts.verify_ka_runtime_authority import OBSERVATIONS, classify_usage
+
+    data = json.loads(OBSERVATIONS.read_text(encoding="utf-8"))
+    row = next(item for item in data["rows"] if item["default"])
+    original = row["default"]
+    for change in (
+        {"states": ["selected"]},
+        {"states": ["selected", "effect_proposed"]},
+        {"plan_valid": False},
+        {"controller_state": "failed"},
+        {"controller_trace": "unrelated"},
+        {"test": row["semantic"]["test"]},
+        {"workflow": ""},
+    ):
+        row["default"] = original | change
+        with pytest.raises(ValueError):
+            classify_usage(load_manifest(), data)
+
+
+def test_cr_d5_no_execution_credit_from_selection_or_admission():
+    from scripts.verify_ka_runtime_authority import OBSERVATIONS, classify_usage
+
+    data = json.loads(OBSERVATIONS.read_text(encoding="utf-8"))
+    item = next(row for row in data["rows"] if row["canonical_id"] == "KA-032")
+    item.update(default=None, conditional=None)
+    rows = classify_usage(load_manifest(), data)["rows"]
+    result = next(row for row in rows if row["canonical_id"] == "KA-032")
+    assert result["usage"] == "selector-reachable"
+    assert result["selector_reachable"] is True
