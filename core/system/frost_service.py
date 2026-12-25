@@ -289,7 +289,7 @@ class FROSTService:
             else:
                 from backend.memory import (
                     get_unified_memory_service,
-                )  # inversion:ok — injected or lazy optional memory service
+                )  # inversion:ok (see tests/unit/test_cr_d4_optional_imports.py::test_frost_checkpoint_and_rollback_do_not_claim_missing_restore) CR-D4 — injected or lazy optional memory service
 
             return get_unified_memory_service().restore(f"frost_branch:{branch_name}")
         except Exception as exc:  # pylint: disable=broad-except
@@ -303,7 +303,7 @@ class FROSTService:
             else:
                 from backend.memory import (
                     get_unified_memory_service,
-                )  # inversion:ok — injected or lazy optional memory service
+                )  # inversion:ok (see tests/unit/test_cr_d4_optional_imports.py::test_frost_checkpoint_and_rollback_do_not_claim_missing_restore) CR-D4 — injected or lazy optional memory service
 
             get_unified_memory_service().checkpoint(f"frost_branch:{branch_name}")
         except Exception as exc:  # pylint: disable=broad-except

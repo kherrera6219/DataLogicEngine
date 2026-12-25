@@ -14,7 +14,7 @@ def initialize_node(state: UKGState) -> Dict[str, Any]:
     try:
         from backend.storage.graph_store import (
             get_graph_store,
-        )  # inversion:ok — optional Neo4j opt-in
+        )  # inversion:ok (see tests/unit/test_cr_d4_optional_imports.py::test_archived_initializer_never_depends_on_graph_result) CR-D4 — optional Neo4j opt-in
 
         get_graph_store()
     except Exception:

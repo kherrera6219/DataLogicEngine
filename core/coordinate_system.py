@@ -885,7 +885,7 @@ class CrosswalkTraversal:
         try:
             from backend.storage import (
                 get_graph_store,
-            )  # inversion:ok — optional Neo4j octopus traversal with static fallback
+            )  # inversion:ok (see tests/unit/test_cr_d4_optional_imports.py::test_octopus_uses_live_rows_or_static_links) CR-D4 — optional Neo4j octopus traversal with static fallback
 
             rows = get_graph_store().cached_run_query(
                 """

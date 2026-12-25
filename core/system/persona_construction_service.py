@@ -153,7 +153,7 @@ class PersonaConstructionService:
             else:
                 from backend.services.rag_service import (
                     get_rag_service,
-                )  # inversion:ok — injected or lazy optional RAG cache
+                )  # inversion:ok (see tests/unit/test_cr_d4_optional_imports.py::test_persona_cache_round_trip_and_unavailable_cache) CR-D4 — injected or lazy optional RAG cache
 
             results = get_rag_service().search_collection(
                 self._COLLECTION_PERSONA_PROFILES,
@@ -182,7 +182,7 @@ class PersonaConstructionService:
             else:
                 from backend.services.rag_service import (
                     get_rag_service,
-                )  # inversion:ok — injected or lazy optional RAG cache
+                )  # inversion:ok (see tests/unit/test_cr_d4_optional_imports.py::test_persona_cache_round_trip_and_unavailable_cache) CR-D4 — injected or lazy optional RAG cache
 
             get_rag_service().ingest_text(
                 self._COLLECTION_PERSONA_PROFILES,
@@ -222,7 +222,7 @@ class PersonaConstructionService:
             from backend.dsqp import (
                 DSQPChain,
                 DSQPValidator,
-            )  # inversion:ok — lazy optional DSQP chain
+            )  # inversion:ok (see tests/unit/test_cr_d4_optional_imports.py::test_persona_seed_rejects_invalid_or_missing_dsqp) CR-D4 — lazy optional DSQP chain
 
             query = str(
                 request_context.get("query")

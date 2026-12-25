@@ -1,48 +1,121 @@
-"""Find all core -> backend import inversions.
+"""Report core-to-backend imports and audit inline CR-D4 test references.
 
-Lines annotated with ``# inversion:ok`` are approved lazy-import patterns: they
-appear inside method bodies under try/except and gracefully degrade when the
-backend service is unavailable.  They are intentionally excluded from this
-report — structural inversions are module-level hard imports that fire at
-``import`` time and are NOT annotated.
+A resolvable reference is only a pointer. Run its test before accepting it.
+The archived simulation package remains in scope for comment accounting.
 """
 
-import os
-from collections import defaultdict
+from __future__ import annotations
 
-results = []
-for root, dirs, files in os.walk("core"):
-    dirs[:] = [d for d in dirs if d != "__pycache__"]
-    for f in files:
-        if not f.endswith(".py"):
+import ast
+import io
+import re
+import tokenize
+from dataclasses import dataclass
+from pathlib import Path
+
+
+@dataclass(frozen=True)
+class Finding:
+    path: str
+    line: int
+    statement: str
+    status: str
+    comment_line: int | None = None
+    reference: str | None = None
+
+
+_MARKER = re.compile(r"\binversion[:]ok\b")
+_REFERENCE = re.compile(
+    r"^# inversion[:]ok \(see (tests/[\w/]+\.py)::(test_\w+)\)(?:\s|$)"
+)
+
+
+def _reference(comment: str, root: Path) -> str | None:
+    match = _REFERENCE.match(comment)
+    if match is None:
+        return None
+    path, name = match.groups()
+    source = (root / path).resolve()
+    if not source.is_relative_to((root / "tests").resolve()) or not source.is_file():
+        return None
+    definitions = ast.parse(source.read_text(encoding="utf-8-sig"), filename=path).body
+    if not any(
+        isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == name
+        for node in definitions
+    ):
+        return None
+    return f"{path}::{name}"
+
+
+def _backend_import(node: ast.AST) -> bool:
+    if isinstance(node, ast.Import):
+        return any(alias.name.split(".")[0] == "backend" for alias in node.names)
+    return (
+        isinstance(node, ast.ImportFrom)
+        and node.level == 0
+        and (node.module or "").split(".")[0] == "backend"
+    )
+
+
+def inspect_file(path: Path, root: Path) -> list[Finding]:
+    relative = path.relative_to(root).as_posix()
+    text = path.read_text(encoding="utf-8-sig")
+    lines = text.splitlines()
+    comments = {
+        token.start[0]: token.string
+        for token in tokenize.generate_tokens(io.StringIO(text).readline)
+        if token.type == tokenize.COMMENT and _MARKER.search(token.string)
+    }
+    findings = []
+    for node in ast.walk(ast.parse(text, filename=relative)):
+        if not isinstance(node, (ast.ImportFrom, ast.Import)) or not _backend_import(
+            node
+        ):
             continue
-        path = os.path.join(root, f).replace("\\", "/")
-        for line_no, line in enumerate(open(os.path.join(root, f), errors="ignore"), 1):
-            s = line.strip()
-            # Match real import statements only — a line that *starts with*
-            # ``from backend`` / ``import backend`` (after indentation is
-            # stripped). Substring matching also flagged prose/docstrings that
-            # merely mention a backend module (e.g. "Consolidated here from
-            # backend.truth_engine…" in sufficiency.py), which are not imports.
-            if s.startswith("from backend") or s.startswith("import backend"):
-                if "# inversion:ok" in s:
-                    continue  # approved lazy-import pattern — documented exception
-                results.append((path, line_no, s))
+        inline = [
+            number
+            for number in range(node.lineno, (node.end_lineno or node.lineno) + 1)
+            if number in comments and not lines[number - 1].lstrip().startswith("#")
+        ]
+        statement = ast.unparse(node)
+        if not inline:
+            findings.append(Finding(relative, node.lineno, statement, "unmarked"))
+        for number in inline:
+            reference = _reference(comments.pop(number), root)
+            status = "referenced" if reference and len(inline) == 1 else "invalid"
+            findings.append(
+                Finding(relative, node.lineno, statement, status, number, reference)
+            )
+    findings.extend(Finding(relative, n, "", "orphan", n) for n in comments)
+    return sorted(findings, key=lambda item: item.line)
 
-by_file = defaultdict(list)
-for p, line_no, s in results:
-    by_file[p].append((line_no, s))
 
-out = []
-for p, items in sorted(by_file.items()):
-    out.append(f"{p}  ({len(items)} inversion{'s' if len(items) > 1 else ''})")
-    for line_no, s in items:
-        out.append(f"  L{line_no}: {s[:110]}")
+def scan(root: Path) -> list[Finding]:
+    return [
+        item
+        for directory in (root / "core", root / "archive/core_simulation")
+        for path in sorted(directory.rglob("*.py"))
+        for item in inspect_file(path, root)
+    ]
 
-out.append("")
-out.append(f"TOTAL: {len(results)} import lines across {len(by_file)} files")
 
-with open("core_backend_inversions.txt", "w") as fh:
-    fh.write("\n".join(out))
+def main() -> int:
+    findings = scan(Path.cwd())
+    lines = [
+        f"{item.path}:{item.line} [{item.status}] {item.statement} {item.reference or ''}".rstrip()
+        for item in findings
+    ]
+    imports = sum(item.status != "orphan" for item in findings)
+    referenced = sum(item.status == "referenced" for item in findings)
+    invalid = sum(item.status in {"invalid", "orphan"} for item in findings)
+    lines.append(
+        f"TOTAL: {imports} imports, {referenced} test references, {invalid} invalid annotations"
+    )
+    report = "\n".join(lines)
+    Path("core_backend_inversions.txt").write_text(report + "\n", encoding="utf-8")
+    print(report)
+    return int(bool(invalid))
 
-print("\n".join(out))
+
+if __name__ == "__main__":
+    raise SystemExit(main())
