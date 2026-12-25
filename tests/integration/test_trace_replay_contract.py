@@ -153,6 +153,8 @@ def test_offline_queue_retry_remains_separate_from_saved_trace_replay(
     path = tmp_path / "offline_queue.json"
     monkeypatch.setenv("DATALOGIC_OFFLINE_QUEUE_PATH", str(path))
     monkeypatch.setenv("ENCRYPTION_KEK_SECRET", uuid4().hex)
+    with authenticated_client.session_transaction() as session:
+        owner_id = int(session["_user_id"])
     offline = "/api/v1/gateway/offline-queue/replay"
     calls = []
 
@@ -194,6 +196,7 @@ def test_offline_queue_retry_remains_separate_from_saved_trace_replay(
             "messages": [{"role": "user", "content": "Retry me"}],
         },
         reason="network",
+        owner_id=owner_id,
     )
     first = authenticated_client.post(offline, json={})
     assert first.status_code == 200
@@ -213,7 +216,7 @@ def test_offline_queue_retry_remains_separate_from_saved_trace_replay(
     second = authenticated_client.post(offline, json={})
     assert second.status_code == 200
     assert second.get_json()["data"]["replayed"] == 0
-    (row,) = list_queue()["items"]
+    (row,) = list_queue(owner_id=owner_id)["items"]
     assert row["status"] == "completed"
     assert row["response"]["run_id"] == run["run_id"]
     assert calls == [("offline_replay", "pending-one")]
@@ -241,6 +244,8 @@ def test_offline_retry_cannot_complete_without_saved_run(
 
     monkeypatch.setenv("DATALOGIC_OFFLINE_QUEUE_PATH", str(tmp_path / "queue.json"))
     monkeypatch.setenv("ENCRYPTION_KEK_SECRET", uuid4().hex)
+    with authenticated_client.session_transaction() as session:
+        owner_id = int(session["_user_id"])
     offline = "/api/v1/gateway/offline-queue/replay"
     calls = []
 
@@ -285,6 +290,7 @@ def test_offline_retry_cannot_complete_without_saved_run(
             "messages": [{"role": "user", "content": "Retry once"}],
         },
         reason="network",
+        owner_id=owner_id,
     )
     first = authenticated_client.post(offline, json={})
     assert first.status_code == 200
@@ -293,7 +299,7 @@ def test_offline_retry_cannot_complete_without_saved_run(
     assert result["status"] == "failed"
     assert result["error"]
     assert not result.get("audit_trail")
-    (stored,) = list_queue()["items"]
+    (stored,) = list_queue(owner_id=owner_id)["items"]
     assert stored["status"] == "failed"
     assert stored["last_error"] == result["error"]
     second = authenticated_client.post(offline, json={})

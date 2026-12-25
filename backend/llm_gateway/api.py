@@ -106,6 +106,7 @@ from backend.auth.api_decorators import (
 )
 from backend.desktop.offline_queue import (
     REPLAYABLE_FAILURE_CLASSES,
+    claim_item,
     delete_item,
     enqueue_chat_request,
     list_queue,
@@ -1704,6 +1705,7 @@ async def gateway_chat():
         if get_offline_queue_enabled() and failure_class in REPLAYABLE_FAILURE_CLASSES:
             queued = enqueue_chat_request(
                 data,
+                owner_id=int(g.user_id),
                 reason=failure_class,
                 failure_class=failure_class,
             )
@@ -2178,7 +2180,7 @@ def get_gateway_trace(run_id: str):
 @api_session_login_required
 def get_offline_queue():
     """Return locally persisted desktop chat requests waiting for replay."""
-    return api_response(list_queue())
+    return api_response(list_queue(owner_id=int(g.auth_user.id)))
 
 
 @gateway_bp.route("/requests/<request_id>/cancel", methods=["POST"])
@@ -2243,6 +2245,7 @@ def add_offline_queue_item():
     try:
         queued = enqueue_chat_request(
             payload,
+            owner_id=int(g.auth_user.id),
             reason=failure_class,
             failure_class=failure_class,
         )
@@ -2260,7 +2263,7 @@ def add_offline_queue_item():
 @gateway_bp.route("/offline-queue/<item_id>", methods=["DELETE"])
 @api_session_login_required
 def delete_offline_queue_item(item_id: str):
-    if not delete_item(item_id):
+    if not delete_item(item_id, owner_id=int(g.auth_user.id)):
         return jsonify({"error": "Queue item not found"}), 404
     return api_response({"deleted": True, "id": item_id})
 
@@ -2301,17 +2304,18 @@ def replay_offline_queue():
 
 async def _replay_pending_requests():
     """Replay pending desktop chat requests through the normal gateway path."""
-    queue = list_queue(include_payload=True)
+    owner_id = int(g.auth_user.id)
+    queue = list_queue(owner_id=owner_id)
     pending = [item for item in queue["items"] if item.get("status") == "pending"]
     results: list[dict[str, Any]] = []
     # DB-bound so replayed requests are governance-audited (A3-5).
     gateway = LLMGateway(db_session=db.session)
 
-    for item in pending:
-        payload = (
-            _raw_value if isinstance(_raw_value := item.get("payload"), dict) else {}
-        )
-        mark_item(str(item.get("id")), "pending")
+    for snapshot in pending:
+        item = claim_item(snapshot["id"], snapshot["attempts"], owner_id=owner_id)
+        if item is None:
+            continue
+        payload = item["payload"]
         gateway_request = GovernedRequest(
             messages=payload.get("messages", []),
             request_id=str(payload.get("request_id") or uuid.uuid4()),
@@ -2334,7 +2338,13 @@ async def _replay_pending_requests():
             if not _offline_receipt_matches(response, gateway_request):
                 # Dispatch already happened. Do not repeat a possibly billed effect.
                 error = "Offline retry could not be verified. Review the saved trace before trying again."
-                mark_item(str(item["id"]), "failed", error=error)
+                mark_item(
+                    item["id"],
+                    "failed",
+                    error=error,
+                    expected_attempt=item["attempts"],
+                    owner_id=owner_id,
+                )
                 results.append({"id": item["id"], "status": "failed", "error": error})
                 continue
             replay_response = {
@@ -2343,7 +2353,13 @@ async def _replay_pending_requests():
                 "provider_used": response.provider_used,
                 "model_used": response.model_used,
             }
-            mark_item(str(item.get("id")), "completed", response=replay_response)
+            mark_item(
+                item["id"],
+                "completed",
+                response=replay_response,
+                expected_attempt=item["attempts"],
+                owner_id=owner_id,
+            )
             results.append(
                 {"id": item.get("id"), "status": "completed", **replay_response}
             )
@@ -2364,13 +2380,17 @@ async def _replay_pending_requests():
             public_error = _public_gateway_error(error, fallback="Replay failed")
             failure_class = _provider_failure_class(response) if response else None
             next_status = (
-                "pending" if failure_class in REPLAYABLE_FAILURE_CLASSES else "failed"
+                "review_required"
+                if not response or failure_class in REPLAYABLE_FAILURE_CLASSES
+                else "failed"
             )
             mark_item(
                 str(item.get("id")),
                 next_status,
                 error=public_error,
                 response=replay_response or None,
+                expected_attempt=item["attempts"],
+                owner_id=owner_id,
             )
             results.append(
                 {
@@ -2382,7 +2402,11 @@ async def _replay_pending_requests():
             )
 
     return api_response(
-        {"replayed": len(results), "results": results, "queue": list_queue()}
+        {
+            "replayed": len(results),
+            "results": results,
+            "queue": list_queue(owner_id=owner_id),
+        }
     )
 
 
