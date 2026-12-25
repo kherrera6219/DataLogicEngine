@@ -284,3 +284,77 @@ def test_edited_owner_tag_cannot_redirect_an_encrypted_request(store):
     store.write_text(json.dumps(document))
     with pytest.raises(ValueError, match="owner"):
         queue.claim_item(item["id"], 0, owner_id=20)
+
+
+def test_cancelled_dispatch_cannot_be_resubmitted(
+    store, account, authenticated_client, monkeypatch
+):
+    import asyncio
+
+    calls = []
+    queue.enqueue_chat_request(REQUEST, owner_id=account)
+
+    async def cancel(self, request):
+        calls.append(request.request_id)
+        raise asyncio.CancelledError
+
+    monkeypatch.setattr(LLMGateway, "process", cancel)
+    with pytest.raises(asyncio.CancelledError):
+        authenticated_client.post(REPLAY, json={})
+    result = authenticated_client.post(REPLAY, json={}).get_json()["data"]
+    assert result["replayed"] == 0
+    assert result["queue"]["counts"] == {"review_required": 1}
+    assert calls == [REQUEST["request_id"]]
+
+
+def test_persisted_answer_survives_queue_settlement_failure_without_resend(
+    store, account, authenticated_client, monkeypatch
+):
+    from datetime import UTC, datetime
+
+    from extensions import db
+    from models import TraceRun
+
+    calls = []
+    run_id = uuid4()
+    queued = queue.enqueue_chat_request(REQUEST, owner_id=account)
+    persist = queue._write_items
+
+    def fail_only_on_completion(items):
+        if items[0]["status"] == "completed":
+            raise OSError("storage unavailable after provider completion")
+        persist(items)
+
+    async def answer(self, request):
+        calls.append(request.request_id)
+        db.session.add(
+            TraceRun(
+                run_id=run_id,
+                user_id=account,
+                completed_at=datetime.now(UTC),
+                input_message=request.messages[0]["content"],
+                final_answer="Stored result",
+                status="completed",
+            )
+        )
+        db.session.commit()
+        return SimpleNamespace(
+            ok=True,
+            content="Stored result",
+            run_id=str(run_id),
+            provider_used="fixture",
+            model_used="fixture",
+        )
+
+    monkeypatch.setattr(queue, "_write_items", fail_only_on_completion)
+    monkeypatch.setattr(LLMGateway, "process", answer)
+    assert authenticated_client.post(REPLAY, json={}).status_code == 500
+    monkeypatch.setattr(queue, "_write_items", persist)
+    assert queue.enqueue_chat_request(REQUEST, owner_id=account)["id"] == queued["id"]
+    result = authenticated_client.post(REPLAY, json={}).get_json()["data"]
+    assert result["replayed"] == 0
+    assert result["queue"]["counts"] == {"review_required": 1}
+    trace = authenticated_client.get(f"/api/v1/trace/runs/{run_id}/bundle")
+    assert trace.status_code == 200
+    assert trace.get_json()["run"]["final_answer"] == "Stored result"
+    assert calls == [REQUEST["request_id"]]
