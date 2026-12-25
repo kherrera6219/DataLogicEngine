@@ -303,7 +303,7 @@ class Layer2KnowledgeEngine:
         for mapping_key, concepts in self.honeycomb_mappings.items():
             pillars_in_mapping = mapping_key.split("_")
 
-            relevance = 0
+            relevance: float = 0
             for pillar in pillars_in_mapping:
                 if pillar == primary_pillar:
                     relevance += 0.6

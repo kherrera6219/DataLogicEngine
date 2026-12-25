@@ -12,9 +12,28 @@ Algorithms:
 
 import logging
 from datetime import datetime, UTC
-from typing import Dict, List, Any, Optional
+from typing import Dict, List, Any, Optional, TypedDict
 
 logger = logging.getLogger(__name__)
+
+
+class _AxisKeywords(TypedDict):
+    name: str
+    keywords: list[str]
+    weight: float
+
+
+class _PillarMapping(TypedDict):
+    keywords: list[str]
+    primary_axes: list[int]
+    expert_roles: list[str]
+
+
+class _PillarMatch(TypedDict):
+    pillar: str
+    score: float
+    keyword_score: float
+    axis_score: float
 
 
 class Layer1EntryEngine:
@@ -38,7 +57,7 @@ class Layer1EntryEngine:
         """
         self.config = config or {}
 
-        self.axis_keywords = {
+        self.axis_keywords: dict[int, _AxisKeywords] = {
             1: {
                 "name": "Temporal",
                 "keywords": [
@@ -262,7 +281,7 @@ class Layer1EntryEngine:
             },
         }
 
-        self.pillar_mappings = {
+        self.pillar_mappings: dict[str, _PillarMapping] = {
             "acquisition": {
                 "keywords": [
                     "acquisition",
@@ -475,7 +494,7 @@ class Layer1EntryEngine:
         """
         query_lower = query.lower()
 
-        matched_pillars = []
+        matched_pillars: list[_PillarMatch] = []
         pillar_scores = {}
 
         for pillar_name, pillar_info in self.pillar_mappings.items():

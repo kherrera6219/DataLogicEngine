@@ -14,8 +14,15 @@ The master workflow:
 import logging
 import uuid
 from datetime import datetime, UTC
-from typing import Dict, List, Any, Optional
+from typing import TYPE_CHECKING, Dict, List, Any, Optional
 from enum import Enum
+
+if TYPE_CHECKING:
+    from core.coordinate_system import CoordinateParser
+    from core.knowledge_algorithm.ka_loader import KALoader
+    from core.orchestration.refinement_orchestrator import (
+        SimulationRefinementOrchestrator,
+    )
 
 logger = logging.getLogger(__name__)
 
@@ -306,13 +313,13 @@ class MasterWorkflowOrchestrator:
             "knowledge_agent_registry": None,
         }
 
-        self.coordinate_parser = None
+        self.coordinate_parser: Optional[CoordinateParser] = None
         self.simulation_engine = None
-        self.refinement_orchestrator = None
+        self.refinement_orchestrator: Optional[SimulationRefinementOrchestrator] = None
         self.quad_persona_engine = None
-        self.ka_loader = None
+        self.ka_loader: Optional[KALoader] = None
 
-        self.execution_log = []
+        self.execution_log: List[Dict[str, Any]] = []
 
         logger.info(f"MasterWorkflowOrchestrator initialized with UID: {self.uid}")
 
@@ -401,7 +408,9 @@ class MasterWorkflowOrchestrator:
         try:
             from core.orchestration.layer1_entry import Layer1EntryEngine
 
-            self.layer1_engine = Layer1EntryEngine(config=self.config.get("layer1", {}))
+            self.layer1_engine: Optional[Layer1EntryEngine] = Layer1EntryEngine(
+                config=self.config.get("layer1", {})
+            )
             logger.info("Layer1EntryEngine initialized")
         except ImportError as e:
             logger.warning(f"Could not import Layer1EntryEngine: {e}")
@@ -410,7 +419,7 @@ class MasterWorkflowOrchestrator:
         try:
             from core.orchestration.layer2_knowledge import Layer2KnowledgeEngine
 
-            self.layer2_engine = Layer2KnowledgeEngine(
+            self.layer2_engine: Optional[Layer2KnowledgeEngine] = Layer2KnowledgeEngine(
                 config=self.config.get("layer2", {})
             )
             logger.info("Layer2KnowledgeEngine initialized")
@@ -421,7 +430,7 @@ class MasterWorkflowOrchestrator:
         try:
             from core.orchestration.layer3_expert import Layer3ExpertEngine
 
-            self.layer3_engine = Layer3ExpertEngine(
+            self.layer3_engine: Optional[Layer3ExpertEngine] = Layer3ExpertEngine(
                 config=self.config.get("layer3", {}),
                 persona_engine=self.quad_persona_engine,
             )
@@ -575,7 +584,7 @@ class MasterWorkflowOrchestrator:
         """
         logger.info("Step 1: Parsing input coordinate")
 
-        result = {
+        result: Dict[str, Any] = {
             "step": "parse_input_coordinate",
             "status": "success",
             "coordinates": {},
@@ -644,7 +653,7 @@ class MasterWorkflowOrchestrator:
         """
         logger.info("Step 2: Activating personas")
 
-        result = {
+        result: Dict[str, Any] = {
             "step": "activate_personas",
             "status": "success",
             "personas_output": {},
@@ -711,7 +720,7 @@ class MasterWorkflowOrchestrator:
         """
         logger.info("Step 3: Running simulation stack")
 
-        result = {
+        result: Dict[str, Any] = {
             "step": "run_simulation_stack",
             "status": "success",
             "layers_executed": [],
@@ -897,7 +906,7 @@ class MasterWorkflowOrchestrator:
         """
         logger.info("Step 4: Running refinement engine")
 
-        result = {
+        result: Dict[str, Any] = {
             "step": "run_refinement_engine",
             "status": "success",
             "refinement_steps": [],
@@ -905,14 +914,14 @@ class MasterWorkflowOrchestrator:
         }
 
         try:
-            ro_available = (
+            ro_available = False
+            if (
                 hasattr(self, "refinement_orchestrator")
                 and self.refinement_orchestrator is not None
                 and hasattr(self.refinement_orchestrator, "smm")
                 and self.refinement_orchestrator.smm is not None
-            )
-
-            if ro_available:
+            ):
+                ro_available = True
                 qpe_output = {
                     "status": "success",
                     "persona_responses": simulation_result.get("layer_context", {}).get(

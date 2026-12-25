@@ -490,7 +490,7 @@ class SimulationRefinementOrchestrator:
                     axis_coverage_gaps.append(axis_id)
 
             # Identify need for deeper research
-            research_needs = []
+            research_needs: List[Dict[str, str]] = []
 
             if short_sections:
                 research_needs.append(
