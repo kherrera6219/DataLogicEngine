@@ -10,8 +10,8 @@ every component and fills any component the model did not produce from the
 deterministic scaffold; the trace records which path each persona took.
 
 A persona call that fails, times out or returns unusable JSON is recorded with
-its failure class. It never fails the request: the persona for that axis is
-then built deterministically and the trace says so.
+its failure class. The deterministic scaffold can replace a failed provider
+response. A missing usage receipt instead stops the request before the answer.
 """
 
 from __future__ import annotations
@@ -22,7 +22,6 @@ import logging
 import os
 import time
 from datetime import UTC, datetime
-from backend.llm_gateway.usage_counts import measured_tokens
 from typing import Any
 
 from backend.dsqp.dsqp_answer_generator import _SYSTEM_PROMPT
@@ -30,6 +29,9 @@ from backend.dsqp.dsqp_chain import AXIS_PERSONA_TYPES
 from backend.dsqp.dsqp_registry import DSQPRegistry
 from backend.governed_execution.contracts import GovernedContext, GovernedMode
 from backend.governed_execution.web_evidence import CLOUD_PROVIDER_TYPES
+from backend.llm_gateway.provider_budget import AttemptEstimate, ProviderBudgetPolicy
+from backend.llm_gateway.usage_counts import measured_tokens
+from backend.llm_gateway.web_grounding import web_search_enabled
 
 logger = logging.getLogger(__name__)
 
@@ -137,20 +139,19 @@ async def generate_persona_answers(
         summary["reason"] = "request_deadline_too_short"
         return {}, summary
 
-    from backend.llm_gateway.provider_budget import ProviderBudgetPolicy
-
-    budget = ProviderBudgetPolicy(getattr(gateway, "db", None)).evaluate(
-        context=context,
-        projected_input_tokens=len(AXIS_PERSONA_TYPES) * 1000,
-        projected_output_tokens=len(AXIS_PERSONA_TYPES) * _PERSONA_MAX_TOKENS,
-    )
-    if not budget.allowed:
-        summary["reason"] = f"provider_budget:{budget.code}"
+    policy = ProviderBudgetPolicy.for_gateway(gateway)
+    if (
+        web_search_enabled()
+        and policy.configured_limits()["monthly_spend_usd"] is not None
+    ):
+        # An unpriced mandatory answer would be refused after four optional calls.
+        summary["reason"] = "provider_budget:MONTHLY_SPEND_USD_PRICE_UNKNOWN"
         return {}, summary
-
     registry = DSQPRegistry()
-
-    async def one(axis: int) -> tuple[str, str | None, dict[str, Any]]:
+    axes = sorted(AXIS_PERSONA_TYPES)
+    prompts = {}
+    attempts = []
+    for axis in axes:
         persona_type = AXIS_PERSONA_TYPES[axis]
         questions = registry.template_for(persona_type)["questions"]
         messages = [
@@ -160,6 +161,41 @@ async def generate_persona_answers(
                 "content": _prompt(context.query, persona_type, risk_domain, questions),
             },
         ]
+        prompts[axis] = messages
+        # Use UTF-8 bytes as a conservative projection, retaining the existing
+        # allowance for short prompts. Never book this as measured token usage.
+        tokens = max(
+            1000, len(json.dumps(messages, ensure_ascii=False).encode("utf-8"))
+        )
+        attempts.append(
+            AttemptEstimate(
+                provider_id=getattr(record, "id", None),
+                provider_type=provider_type,
+                model=model,
+                purpose="persona",
+                request_stage="layer_4_persona_context",
+                attempt_number=axis - 7,
+                idempotency_key=f"{request.request_id}:persona:{axis}",
+                tokens_in=tokens,
+                tokens_out=_PERSONA_MAX_TOKENS,
+                cost_usd=gateway._governance.estimate_cost_usd(
+                    model, tokens, _PERSONA_MAX_TOKENS
+                ),
+            )
+        )
+
+    budget, reservations = policy.reserve(
+        context=context, attempts=attempts, answer_headroom=True
+    )
+    if not budget.allowed:
+        summary["reason"] = f"provider_budget:{budget.code}"
+        return {}, summary
+
+    async def one(index: int) -> tuple[str, str | None, dict[str, Any]]:
+        axis = axes[index]
+        persona_type = AXIS_PERSONA_TYPES[axis]
+        messages = prompts[axis]
+        attempt = attempts[index]
         started_at = datetime.now(UTC)
         clock = time.monotonic()
         provider = None
@@ -193,30 +229,51 @@ async def generate_persona_answers(
                 or (output.get("failure") or {}).get("code")
                 or ("empty_answer" if output.get("ok") else "provider_error")
             )
-        ledger_ok = await gateway._record_usage(
-            getattr(record, "id", None),
-            provider_type,
-            request.user_id,
-            request.api_key_id,
-            context.trace_id,
-            request.session_id,
-            model,
-            tokens_in,
-            tokens_out,
-            duration_ms,
-            ok,
-            estimated_cost_usd=None
-            if tokens_in is None or tokens_out is None
-            else gateway._governance.estimate_cost_usd(model, tokens_in, tokens_out),
-            purpose="persona",
-            request_stage="layer_4_persona_context",
-            attempt_number=axis - 7,
-            status="completed" if ok else "failed",
-            error_class=error_class,
-            idempotency_key=f"{request.request_id}:persona:{axis}",
-            started_at=started_at,
-            ended_at=datetime.now(UTC),
-        )
+        try:
+            ledger_ok = await gateway._record_usage(
+                attempt.provider_id,
+                provider_type,
+                request.user_id,
+                request.api_key_id,
+                context.trace_id,
+                request.session_id,
+                model,
+                tokens_in,
+                tokens_out,
+                duration_ms,
+                ok,
+                estimated_cost_usd=None
+                if tokens_in is None or tokens_out is None
+                else gateway._governance.estimate_cost_usd(
+                    model, tokens_in, tokens_out
+                ),
+                purpose=attempt.purpose,
+                request_stage=attempt.request_stage,
+                attempt_number=attempt.attempt_number,
+                status="completed" if ok else "failed",
+                error_class=error_class,
+                idempotency_key=attempt.idempotency_key,
+                reservation_id=reservations[index],
+                started_at=started_at,
+                ended_at=datetime.now(UTC),
+            )
+        except Exception as exc:
+            # A writer may raise instead of returning its negative receipt.
+            # Report the failure without leaking provider text or losing
+            # the receipts of the other concurrent axes.
+            return (
+                persona_type,
+                None,
+                {
+                    "persona_type": persona_type,
+                    "ok": False,
+                    "duration_ms": duration_ms,
+                    "tokens_in": tokens_in,
+                    "tokens_out": tokens_out,
+                    "error_class": type(exc).__name__,
+                    "ledger_persisted": False,
+                },
+            )
         detail = {
             "persona_type": persona_type,
             "ok": ok,
@@ -224,15 +281,25 @@ async def generate_persona_answers(
             "tokens_in": tokens_in,
             "tokens_out": tokens_out,
             "error_class": error_class,
-            "ledger_persisted": ledger_ok is not False,
+            "ledger_persisted": ledger_ok is True,
         }
         return persona_type, (str(output["answer"]) if ok else None), detail
 
-    results = await asyncio.gather(*(one(axis) for axis in sorted(AXIS_PERSONA_TYPES)))
+    tasks = [asyncio.create_task(one(index)) for index in range(len(axes))]
+    try:
+        results = await asyncio.gather(*tasks)
+    except asyncio.CancelledError:
+        # Include tasks cancelled before coroutine entry. Finalized receipts
+        # are never overwritten with cancellation.
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        for reservation_id in reservations:
+            policy.cancel(reservation_id)
+        raise
+
     answers: dict[str, str] = {}
-    for (persona_type, answer, detail), axis in zip(
-        results, sorted(AXIS_PERSONA_TYPES)
-    ):
+    for (persona_type, answer, detail), axis in zip(results, axes, strict=True):
         summary["axes"][str(axis)] = detail
         if answer:
             answers[persona_type] = answer
@@ -247,4 +314,6 @@ async def generate_persona_answers(
     )
     if any(not detail["ledger_persisted"] for detail in summary["axes"].values()):
         context.warnings.append("persona_usage_ledger_persistence_failed")
+        summary.update(status="failed", reason="PROVIDER_LEDGER_PERSISTENCE_FAILED")
+        return {}, summary
     return answers, summary

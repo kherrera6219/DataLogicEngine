@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import inspect
+import json
 import logging
 import os
 import time
@@ -67,7 +68,7 @@ from backend.llm_gateway.completion import (
     ProviderCompletion,
 )
 from backend.llm_gateway.latency_metrics import record_ai_request
-from backend.llm_gateway.provider_budget import ProviderBudgetPolicy
+from backend.llm_gateway.provider_budget import AttemptEstimate, ProviderBudgetPolicy
 from backend.llm_gateway.web_grounding import web_search_enabled
 from backend.llm_gateway.provider_manifest import (
     provider_model_definition,
@@ -555,6 +556,25 @@ class GovernedExecutionOrchestrator:
         if persona_generation["status"] in {"partial", "failed"}:
             context.warnings.append(
                 f"dynamic_persona_generation_{persona_generation['status']}"
+            )
+        if persona_generation.get("reason") == "PROVIDER_LEDGER_PERSISTENCE_FAILED":
+            code = "PROVIDER_LEDGER_PERSISTENCE_FAILED"
+            self._finish_layer(
+                context,
+                dsqp_stage,
+                "L4",
+                LayerExecution(
+                    ok=False,
+                    outputs={"dsqp": {"dynamic_generation": persona_generation}},
+                    error_code=code,
+                ),
+            )
+            return await self._failure(
+                context,
+                kind=GovernedFailureKind.INTERNAL_FAILURE,
+                code=code,
+                message="Provider usage ledger persistence failed",
+                stage=dsqp_stage.name,
             )
         if self.dsqp_factory is None:
             from backend.dsqp import DSQPAnswerGenerator, DSQPChain, DSQPOrchestrator
@@ -1903,7 +1923,12 @@ class GovernedExecutionOrchestrator:
         )
 
     def _price_provider_usage(
-        self, provider_output: dict[str, Any], model: str, started: datetime
+        self,
+        provider_output: dict[str, Any],
+        model: str,
+        started: datetime,
+        *,
+        web_search: bool,
     ) -> tuple[dict[str, Any], int | None, int | None, float | None]:
         """Annotate the provider's usage with price availability and elapsed time."""
         usage = (
@@ -1914,7 +1939,7 @@ class GovernedExecutionOrchestrator:
         tokens_in, tokens_out = measured_tokens(usage)
         cost = (
             None
-            if tokens_in is None or tokens_out is None
+            if web_search or tokens_in is None or tokens_out is None
             else self.gateway._governance.estimate_cost_usd(
                 model, tokens_in, tokens_out
             )
@@ -2103,7 +2128,7 @@ class GovernedExecutionOrchestrator:
             if getattr(persistence_result, "rag_status", None) == "failed":
                 context.warnings.append("user_chat_index_unavailable")
 
-        budget_policy = ProviderBudgetPolicy(getattr(self.gateway, "db", None))
+        budget_policy = ProviderBudgetPolicy.for_gateway(self.gateway)
         max_calls = budget_policy.request_call_limit(
             request.mode, request.constraints, desktop_fallback=desktop_fallback
         )
@@ -2212,23 +2237,37 @@ class GovernedExecutionOrchestrator:
                         "attempts": attempts,
                         "failure": {"class": ProviderFailureClass.TIMEOUT.value},
                     }
-                estimated_input_tokens = max(
-                    1,
-                    sum(
-                        len(str(message.get("content") or ""))
-                        for message in context.provider_messages
+                # Reserve a conservative input projection including prompt framing.
+                # Hosted search has no tool price in the installed token price table.
+                estimated_input_tokens = len(
+                    json.dumps(context.provider_messages, ensure_ascii=False).encode(
+                        "utf-8"
                     )
-                    // 4,
                 )
-                budget = budget_policy.evaluate(
-                    context=context,
-                    projected_input_tokens=estimated_input_tokens,
-                    projected_output_tokens=request.max_tokens,
-                    projected_cost_usd=self.gateway._governance.estimate_cost_usd(
+                attempt = AttemptEstimate(
+                    provider_id=provider_record.id,
+                    provider_type=provider_type,
+                    model=model,
+                    purpose=purpose,
+                    request_stage="refinement_1"
+                    if purpose == "refinement"
+                    else "provider_execution",
+                    attempt_number=context.provider_call_count + 1,
+                    retry_index=retry_index,
+                    idempotency_key=f"{request.request_id}:{purpose}:{context.provider_call_count + 1}",
+                    tokens_in=estimated_input_tokens,
+                    tokens_out=request.max_tokens,
+                    cost_usd=None
+                    if web_search
+                    else self.gateway._governance.estimate_cost_usd(
                         model,
                         estimated_input_tokens,
                         request.max_tokens,
                     ),
+                )
+                budget, reservations = budget_policy.reserve(
+                    context=context,
+                    attempts=[attempt],
                     desktop_fallback=desktop_fallback,
                 )
                 request.metadata["provider_budget"] = {
@@ -2252,40 +2291,51 @@ class GovernedExecutionOrchestrator:
 
                 context.provider_call_count += 1
                 attempt_started = datetime.now(UTC)
-                provider = None
+                reservation_id = reservations[0]
                 try:
-                    provider = self.gateway._create_sdk_provider(provider_record)
-                    remaining = self._remaining_seconds(context)
-                    if remaining <= 0:
-                        raise TimeoutError(
-                            "Request deadline exceeded before provider call"
+                    provider = None
+                    try:
+                        provider = self.gateway._create_sdk_provider(provider_record)
+                        remaining = self._remaining_seconds(context)
+                        if remaining <= 0:
+                            raise TimeoutError(
+                                "Request deadline exceeded before provider call"
+                            )
+                        provider_output = await asyncio.wait_for(
+                            self.gateway._direct_llm_call(
+                                provider,
+                                model,
+                                context.provider_messages,
+                                request.temperature,
+                                request.max_tokens,
+                                web_search=web_search,
+                            ),
+                            timeout=min(float(timeout_seconds), remaining),
                         )
-                    provider_output = await asyncio.wait_for(
-                        self.gateway._direct_llm_call(
-                            provider,
-                            model,
-                            context.provider_messages,
-                            request.temperature,
-                            request.max_tokens,
-                            web_search=web_search,
-                        ),
-                        timeout=min(float(timeout_seconds), remaining),
-                    )
-                except TimeoutError as exc:
-                    provider_output = {
-                        "ok": False,
-                        "error": f"Provider request timed out after {timeout_seconds}s",
-                        "exception": exc,
-                    }
-                except Exception as exc:  # noqa: BLE001 - provider boundary
-                    provider_output = {"ok": False, "error": str(exc), "exception": exc}
-                finally:
-                    close_provider = getattr(provider, "close", None)
-                    if callable(close_provider):
-                        try:
-                            await close_provider()
-                        except Exception:
-                            logger.debug("Provider client close failed", exc_info=True)
+                    except TimeoutError as exc:
+                        provider_output = {
+                            "ok": False,
+                            "error": f"Provider request timed out after {timeout_seconds}s",
+                            "exception": exc,
+                        }
+                    except Exception as exc:  # provider boundary
+                        provider_output = {
+                            "ok": False,
+                            "error": str(exc),
+                            "exception": exc,
+                        }
+                    finally:
+                        close_provider = getattr(provider, "close", None)
+                        if callable(close_provider):
+                            try:
+                                await close_provider()
+                            except Exception:
+                                logger.debug(
+                                    "Provider client close failed", exc_info=True
+                                )
+                except asyncio.CancelledError:
+                    budget_policy.cancel(reservation_id)
+                    raise
 
                 duration_ms = max(
                     0, int((datetime.now(UTC) - attempt_started).total_seconds() * 1000)
@@ -2294,7 +2344,7 @@ class GovernedExecutionOrchestrator:
                 if provider_output.get("ok"):
                     circuit.record_success()
                     usage, tokens_in, tokens_out, cost = self._price_provider_usage(
-                        provider_output, model, started
+                        provider_output, model, started, web_search=web_search
                     )
                     attempts.append(
                         {
@@ -2325,19 +2375,20 @@ class GovernedExecutionOrchestrator:
                         duration_ms,
                         True,
                         estimated_cost_usd=cost,
-                        purpose=purpose,
-                        request_stage="refinement_1"
-                        if purpose == "refinement"
-                        else "provider_execution",
-                        attempt_number=context.provider_call_count,
-                        retry_index=retry_index,
+                        purpose=attempt.purpose,
+                        request_stage=attempt.request_stage,
+                        attempt_number=attempt.attempt_number,
+                        retry_index=attempt.retry_index,
+                        reservation_id=reservation_id,
                         status="completed",
                         disclosed_categories=disclosed_categories,
-                        idempotency_key=f"{request.request_id}:{purpose}:{context.provider_call_count}",
+                        idempotency_key=attempt.idempotency_key,
                         started_at=attempt_started,
                         ended_at=datetime.now(UTC),
                     )
-                    if persisted is False:
+                    if persisted is False or (
+                        reservation_id is not None and not persisted
+                    ):
                         return {
                             "ok": False,
                             "error": "Provider usage ledger persistence failed",
@@ -2493,6 +2544,9 @@ class GovernedExecutionOrchestrator:
                     duration_ms=duration_ms,
                     success=False,
                 )
+                _, failed_in, failed_out, failed_cost = self._price_provider_usage(
+                    provider_output, model, started, web_search=web_search
+                )
                 persisted = await self.gateway._record_usage(
                     provider_record.id,
                     provider_type,
@@ -2501,26 +2555,26 @@ class GovernedExecutionOrchestrator:
                     context.trace_id,
                     request.session_id,
                     model,
-                    0,
-                    0,
+                    failed_in,
+                    failed_out,
                     duration_ms,
                     False,
-                    purpose=purpose,
-                    request_stage="refinement_1"
-                    if purpose == "refinement"
-                    else "provider_execution",
-                    attempt_number=context.provider_call_count,
-                    retry_index=retry_index,
+                    estimated_cost_usd=failed_cost,
+                    purpose=attempt.purpose,
+                    request_stage=attempt.request_stage,
+                    attempt_number=attempt.attempt_number,
+                    retry_index=attempt.retry_index,
+                    reservation_id=reservation_id,
                     status="failed",
                     error_class=last_failure.failure_class.value,
                     error_code="PROVIDER_FAILURE",
                     error_message=last_error,
                     disclosed_categories=disclosed_categories,
-                    idempotency_key=f"{request.request_id}:{purpose}:{context.provider_call_count}",
+                    idempotency_key=attempt.idempotency_key,
                     started_at=attempt_started,
                     ended_at=datetime.now(UTC),
                 )
-                if persisted is False:
+                if persisted is False or (reservation_id is not None and not persisted):
                     return {
                         "ok": False,
                         "error": "Provider usage ledger persistence failed",

@@ -15,7 +15,8 @@ from datetime import datetime, UTC, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, AsyncIterator, Optional
 from dataclasses import dataclass, field
-from sqlalchemy import null
+from sqlalchemy import null, update
+from backend.llm_gateway.provider_budget import ProviderBudgetPolicy
 from sqlalchemy.exc import SQLAlchemyError
 
 from models import LLMProvider, LLMProviderUsage, ChatSession, ChatMessage
@@ -1206,6 +1207,15 @@ class LLMGateway:
         except Exception as e:
             return {"ok": False, "error": str(e), "exception": e}
 
+    @property
+    def usage_ledger(self) -> Any:
+        """Real dispatch requires a durable ledger, even on the default gateway."""
+        if self.db is not None:
+            return self.db
+        from extensions import db
+
+        return db.session
+
     async def _record_usage(
         self,
         provider_id: Optional[uuid.UUID],
@@ -1232,6 +1242,7 @@ class LLMGateway:
         idempotency_key: Optional[str] = None,
         started_at: Optional[datetime] = None,
         ended_at: Optional[datetime] = None,
+        reservation_id: uuid.UUID | None = None,
     ) -> bool:
         """Persist one secret-free provider attempt in the durable ledger."""
         try:
@@ -1298,6 +1309,44 @@ class LLMGateway:
                     raw_error=error_message,
                     fallback="Provider request failed",
                 )[:500]
+
+            if reservation_id is not None:
+                # Consume the exact hold once, on the same bind that admitted it.
+                # A missing receipt must never become a second usage event.
+                ledger = ProviderBudgetPolicy.for_gateway(self).db
+                usage_payload["estimated_cost_usd"] = estimated_cost_usd
+                if not success and (tokens_in is None or tokens_out is None):
+                    # Failure does not prove zero usage. Keep the unresolved part
+                    # of the original hold until the provider can be reconciled.
+                    if tokens_in is None:
+                        del usage_payload["tokens_in"]
+                    if tokens_out is None:
+                        del usage_payload["tokens_out"]
+                    del usage_payload["estimated_cost_usd"]
+                    del usage_payload["pricing_status"]
+                with ledger.get_bind().begin() as conn:
+                    result = conn.execute(
+                        update(LLMProviderUsage)
+                        .where(
+                            LLMProviderUsage.id == reservation_id,
+                            LLMProviderUsage.status == "reserved",
+                            LLMProviderUsage.idempotency_key == idempotency_key,
+                        )
+                        .values(**usage_payload)
+                    )
+                    if result.rowcount != 1:
+                        logger.error(
+                            "Provider reservation missing or settled: %s",
+                            reservation_id,
+                        )
+                        return False
+                    if provider_uuid:
+                        conn.execute(
+                            update(LLMProvider)
+                            .where(LLMProvider.id == provider_uuid)
+                            .values(last_used_at=datetime.now(UTC))
+                        )
+                return True
 
             db.session.add(LLMProviderUsage(**usage_payload))
             try:
