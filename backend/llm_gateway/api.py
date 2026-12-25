@@ -2261,6 +2261,33 @@ def delete_offline_queue_item(item_id: str):
     return api_response({"deleted": True, "id": item_id})
 
 
+def _offline_receipt_matches(response: Any, retry: GovernedRequest) -> bool:
+    """A successful retry needs its own readable, finalized trace."""
+    from sqlalchemy.exc import SQLAlchemyError
+
+    run_id = LLMGateway._parse_uuid_or_none(response.run_id)
+    if run_id is None or retry.user_id is None:
+        return False
+    try:
+        run = db.session.get(TraceRun, run_id, populate_existing=True)
+    except SQLAlchemyError:
+        db.session.rollback()
+        logger.exception("Could not verify the offline retry trace")
+        return False
+    if run is None or run.user_id != retry.user_id or run.created_at is None:
+        return False
+    # TraceRun stores UTC without an offset on SQLite and PostgreSQL.
+    created = run.created_at
+    if created.tzinfo is None:
+        created = created.replace(tzinfo=UTC)
+    return (
+        created >= retry.created_at
+        and run.completed_at is not None
+        and run.status in {"completed", "abstained"}
+        and run.final_answer == response.content
+    )
+
+
 @gateway_bp.route("/offline-queue/replay", methods=["POST"])
 @api_session_login_required
 def replay_offline_queue():
@@ -2299,7 +2326,13 @@ async def _replay_pending_requests():
             principal_id=str(getattr(g.auth_user, "id", "desktop")),
         )
         response = await gateway.process(gateway_request)
-        if response and getattr(response, "ok", True):
+        if response and response.ok:
+            if not _offline_receipt_matches(response, gateway_request):
+                # Dispatch already happened. Do not repeat a possibly billed effect.
+                error = "Offline retry could not be verified. Review the saved trace before trying again."
+                mark_item(str(item["id"]), "failed", error=error)
+                results.append({"id": item["id"], "status": "failed", "error": error})
+                continue
             replay_response = {
                 "run_id": response.run_id,
                 "audit_trail": _audit_trail_for_run(response.run_id),
