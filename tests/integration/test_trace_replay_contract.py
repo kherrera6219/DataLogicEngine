@@ -142,8 +142,9 @@ def test_replay_message_does_not_expose_exception_details():
     assert normalize_public_error_message("trace replay error", "Hidden") == "Hidden"
 
 
+@pytest.mark.parametrize("decision", ["completed", "abstained"])
 def test_offline_queue_retry_remains_separate_from_saved_trace_replay(
-    authenticated_client, tmp_path, monkeypatch
+    authenticated_client, tmp_path, monkeypatch, decision
 ):
     from types import SimpleNamespace
 
@@ -166,7 +167,7 @@ def test_offline_queue_retry_remains_separate_from_saved_trace_replay(
                 {
                     "contract_version": "governed.v1",
                     "ok": True,
-                    "status": "completed",
+                    "status": decision,
                     "answer": "Recovered answer",
                     "trace": [],
                     "usage": {},
@@ -179,7 +180,11 @@ def test_offline_queue_retry_remains_separate_from_saved_trace_replay(
                 "fixture",
             )
         return SimpleNamespace(
-            ok=True, run_id=run_id, model_used="fixture", provider_used="test"
+            ok=True,
+            content="Recovered answer",
+            run_id=run_id,
+            model_used="fixture",
+            provider_used="test",
         )
 
     monkeypatch.setattr(LLMGateway, "process", simulated_gateway)
@@ -200,6 +205,7 @@ def test_offline_queue_retry_remains_separate_from_saved_trace_replay(
     run = saved.get_json()["run"]
     assert run["run_id"] == result["run_id"]
     assert run["final_answer"] == "Recovered answer"
+    assert run["status"] == decision
 
     before = path.read_bytes()
     assert authenticated_client.post(_url(run["run_id"]), json={}).status_code == 501
@@ -211,3 +217,86 @@ def test_offline_queue_retry_remains_separate_from_saved_trace_replay(
     assert row["status"] == "completed"
     assert row["response"]["run_id"] == run["run_id"]
     assert calls == [("offline_replay", "pending-one")]
+
+
+@pytest.mark.parametrize(
+    "receipt",
+    [
+        "missing",
+        "unknown",
+        "malformed",
+        "unowned",
+        "unfinished",
+        "mismatched",
+        "stale",
+        "failed",
+    ],
+)
+def test_offline_retry_cannot_complete_without_saved_run(
+    authenticated_client, tmp_path, monkeypatch, receipt
+):
+    from types import SimpleNamespace
+
+    from backend.desktop.offline_queue import enqueue_chat_request, list_queue
+
+    monkeypatch.setenv("DATALOGIC_OFFLINE_QUEUE_PATH", str(tmp_path / "queue.json"))
+    monkeypatch.setenv("ENCRYPTION_KEK_SECRET", uuid4().hex)
+    offline = "/api/v1/gateway/offline-queue/replay"
+    calls = []
+
+    async def missing_trace(self, request):
+        calls.append(request.request_id)
+        from datetime import UTC, datetime, timedelta
+
+        run_id = {"missing": None, "malformed": "not-a-run"}.get(receipt, str(uuid4()))
+        if receipt in {"unowned", "unfinished", "mismatched", "stale", "failed"}:
+            from uuid import UUID
+
+            db.session.add(
+                TraceRun(
+                    run_id=UUID(run_id),
+                    user_id=None if receipt == "unowned" else request.user_id,
+                    completed_at=None if receipt == "unfinished" else datetime.now(UTC),
+                    created_at=datetime.now(UTC) - timedelta(days=1)
+                    if receipt == "stale"
+                    else datetime.now(UTC),
+                    input_message="Retry once",
+                    final_answer="Other"
+                    if receipt == "mismatched"
+                    else "Recovered answer",
+                    status={"unfinished": "running", "failed": "internal_failure"}.get(
+                        receipt, "completed"
+                    ),
+                )
+            )
+            db.session.commit()
+        return SimpleNamespace(
+            ok=True,
+            content="Recovered answer",
+            run_id=run_id,
+            model_used="fixture",
+            provider_used="test",
+        )
+
+    monkeypatch.setattr(LLMGateway, "process", missing_trace)
+    item = enqueue_chat_request(
+        {
+            "request_id": "unknown-result",
+            "messages": [{"role": "user", "content": "Retry once"}],
+        },
+        reason="network",
+    )
+    first = authenticated_client.post(offline, json={})
+    assert first.status_code == 200
+    (result,) = first.get_json()["data"]["results"]
+    assert result["id"] == item["id"]
+    assert result["status"] == "failed"
+    assert result["error"]
+    assert not result.get("audit_trail")
+    (stored,) = list_queue()["items"]
+    assert stored["status"] == "failed"
+    assert stored["last_error"] == result["error"]
+    second = authenticated_client.post(offline, json={})
+    assert second.status_code == 200
+    assert second.get_json()["data"]["replayed"] == 0
+    assert calls == ["unknown-result"]
