@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Activity, ChevronDown, FileDown, Layers, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -17,13 +17,52 @@ interface ChatTracePanelProps {
   auditTrail?: AuditTrail;
 }
 
-export function ChatTracePanel({ runId, auditTrail }: ChatTracePanelProps) {
-  const resolvedRunId = useMemo(() => {
-    if (runId) return runId;
-    const match = auditTrail?.complete_trace_url?.match(/\/runs\/([^/]+)/);
-    return match?.[1];
-  }, [auditTrail?.complete_trace_url, runId]);
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value);
+}
 
+// The saved view and the export use different names for some of the same sections.
+const traceSections = [
+  'frost_layers', 'stages', 'evidence_sources', 'evidence', 'claims', 'citations',
+  'validators', 'quality_decisions', 'persona_positions', 'personas', 'ka_invocations',
+  'kas', 'policy_decisions', 'policy', 'memory_events', 'memory',
+];
+
+function belongsToRun(value: unknown, runId: string): boolean {
+  if (!isRecord(value) || !('run_id' in value || 'run' in value)) return false;
+  if ('run_id' in value && value.run_id !== runId) return false;
+  if ('run' in value && (!isRecord(value.run) || value.run.run_id !== runId)) return false;
+  const consistent = (row: unknown) =>
+    isRecord(row) && (!('run_id' in row) || row.run_id === runId);
+  if (value.axes != null && !consistent(value.axes)) return false;
+  if (value.coordinate != null && !consistent(value.coordinate)) return false;
+  return traceSections.every((key) => {
+    const rows = value[key];
+    return rows === undefined || (Array.isArray(rows) && rows.every(consistent));
+  });
+}
+
+function matchesExport(document: unknown, runId: string): boolean {
+  if (!isRecord(document)) return false;
+  // The default export envelope stores the ID in bundle.run.run_id.
+  // Older callers also return the unwrapped bundle or a serialized object.
+  if (!('bundle' in document)) return !('manifest' in document) && belongsToRun(document, runId);
+  if (('run_id' in document || 'run' in document) && !belongsToRun(document, runId)) return false;
+  return belongsToRun(document.bundle, runId);
+}
+
+export function ChatTracePanel({ runId, auditTrail }: ChatTracePanelProps) {
+  const resolvedRunId = runId || auditTrail?.complete_trace_url?.match(/\/runs\/([^/?#]+)/)?.[1];
+  if (!resolvedRunId && !auditTrail) return null;
+  return <RunTrace key={resolvedRunId} runId={resolvedRunId} auditTrail={auditTrail} />;
+}
+
+function RunTrace({ runId: resolvedRunId, auditTrail }: ChatTracePanelProps) {
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
   const [expanded, setExpanded] = useState(false);
   const [bundle, setBundle] = useState<TraceBundle | null>(null);
   const [loading, setLoading] = useState(false);
@@ -76,14 +115,17 @@ export function ChatTracePanel({ runId, auditTrail }: ChatTracePanelProps) {
     };
   }, [bundle]);
 
-  if (!resolvedRunId && !auditTrail) return null;
-
   const loadBundle = async () => {
     if (!resolvedRunId || bundle || loading) return;
     setLoading(true);
     setError(null);
     try {
-      setBundle(await api.trace.getBundle(resolvedRunId));
+      const saved = await api.trace.getBundle(resolvedRunId);
+      if (saved.run_id !== resolvedRunId || !belongsToRun(saved, resolvedRunId)) {
+        setError('Trace bundle unavailable for this run.');
+        return;
+      }
+      setBundle(saved);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Trace bundle unavailable');
     } finally {
@@ -101,17 +143,31 @@ export function ChatTracePanel({ runId, auditTrail }: ChatTracePanelProps) {
 
   const exportBundle = async () => {
     if (!resolvedRunId) return;
-    const exported = await api.trace.export(resolvedRunId);
-    if (!exported) return;
-    const blob = new Blob([typeof exported === 'string' ? exported : JSON.stringify(exported, null, 2)], {
-      type: 'application/json',
-    });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = `trace_${resolvedRunId}.json`;
-    anchor.click();
-    URL.revokeObjectURL(url);
+    setError(null);
+    const unavailable = 'Trace export unavailable for this run.';
+    try {
+      const exported = await api.trace.export(resolvedRunId);
+      if (!mounted.current) return;
+      const documentData: unknown = typeof exported === 'string' ? JSON.parse(exported) : exported;
+      if (!matchesExport(documentData, resolvedRunId)) {
+        setError(unavailable);
+        return;
+      }
+
+      // Keep the original envelope and its manifest intact.
+      const text = typeof exported === 'string' ? exported : JSON.stringify(exported, null, 2);
+      const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+      try {
+        const anchor = document.createElement('a');
+        anchor.href = url;
+        anchor.download = `trace_${resolvedRunId}.json`;
+        anchor.click();
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    } catch {
+      if (mounted.current) setError(unavailable);
+    }
   };
 
   return (
@@ -137,7 +193,7 @@ export function ChatTracePanel({ runId, auditTrail }: ChatTracePanelProps) {
       {expanded && (
         <div className="space-y-3 border-t border-slate-200 px-3 py-3 text-xs dark:border-white/10">
           {loading && <div className="text-slate-500 dark:text-slate-400">Loading trace bundle...</div>}
-          {error && <div className="text-red-600 dark:text-red-400">{error}</div>}
+          {error && <div role="alert" className="text-red-600 dark:text-red-400">{error}</div>}
           {bundle && (
             <>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -194,9 +250,9 @@ export function ChatTracePanel({ runId, auditTrail }: ChatTracePanelProps) {
               </div>
 
               <div className="flex flex-wrap gap-2">
-                {auditTrail?.decision_path && (
+                {resolvedRunId && auditTrail?.decision_path && (
                   <Button size="sm" variant="outline" asChild>
-                    <a href={auditTrail.decision_path.replace('/api/v1/trace/runs/', '/runs/view?trace=')}>
+                    <a href={`/runs/view?trace=${encodeURIComponent(resolvedRunId)}`}>
                       Open details
                     </a>
                   </Button>

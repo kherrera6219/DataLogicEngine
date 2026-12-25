@@ -44,8 +44,11 @@ function RunSources({ runId }: { runId: string }) {
     setUnavailable(false);
     try {
       const trace = await api.trace.getBundle(runId);
-      if (trace.run_id === runId) setBundle(trace);
-      else setUnavailable(true);
+      if (trace.run_id !== runId || (trace.run?.run_id != null && trace.run.run_id !== runId)) {
+        setUnavailable(true);
+      } else {
+        setBundle(trace);
+      }
     } catch {
       setUnavailable(true);
     } finally {
