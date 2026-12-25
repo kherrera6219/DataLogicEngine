@@ -1920,3 +1920,104 @@ async def test_abstention_redacts_rejected_claim_and_saved_trace(monkeypatch):
     assert gateway.persisted[-1]["answer"] == result.answer
     for payload in (result.to_dict(), gateway.persisted[-1]):
         assert "admin@example.com" not in json.dumps(payload, default=str)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("trace_succeeds", [True, False])
+async def test_promoted_vertex_waits_for_trace_before_recall_or_strengthening(
+    tmp_path, monkeypatch, trace_succeeds
+):
+    from backend.memory.unified_memory_service import UnifiedMemoryService
+
+    observed = {}
+    scope = {"owner_user_id": 1, "principal_id": "desktop-1", "tenant_id": "tenant-1"}
+
+    async def hold_trace(self, payload, *args):
+        if not payload["ok"]:
+            return True
+        other = UnifiedMemoryService(storage_path=tmp_path / "memory.json", strict=True)
+        observed["before"] = other.review()
+        observed["hits"] = other.recall(payload["answer"], context=scope)
+        try:
+            other.record_release_commit(
+                content=payload["answer"],
+                simulation_id="second-attempt",
+                metadata=scope,
+            )
+        except ValueError as exc:
+            observed["blocked"] = str(exc)
+        other.record_release_commit(
+            content="Unrelated release", simulation_id="independent", metadata=scope
+        )
+        return trace_succeeds
+
+    monkeypatch.setattr(_Gateway, "_create_trace_run", hold_trace)
+    result, _, path, answer = await _run_retention_case(
+        tmp_path, monkeypatch, "control"
+    )
+    assert observed["before"] == []
+    assert observed["hits"] == []
+    assert observed["blocked"] == "unified_memory_awaiting_trace"
+    assert result.ok is trace_succeeds
+    assert result.answer == (answer if trace_succeeds else "")
+    reopened = UnifiedMemoryService(storage_path=path, strict=True)
+    expected = {"independent"}
+    if trace_succeeds:
+        expected.add(result.trace_id)
+    assert {item["source_run_id"] for item in reopened.review()} == expected
+    hits = reopened.recall(answer, context=scope, layer="L10")
+    assert any(hit.content == answer for hit in hits) is trace_succeeds
+
+
+@pytest.mark.asyncio
+async def test_successfully_logged_failure_cannot_confirm_pending_memory(
+    tmp_path, monkeypatch
+):
+    from backend.memory.unified_memory_service import UnifiedMemoryService
+
+    def interrupt_after_staging(*args, **kwargs):
+        raise RuntimeError("release interrupted before trace submission")
+
+    monkeypatch.setattr(
+        GovernedExecutionOrchestrator, "_index_web_sources", interrupt_after_staging
+    )
+    result, memory, path, _ = await _run_retention_case(
+        tmp_path, monkeypatch, "control"
+    )
+    assert not result.ok and not result.answer
+    assert result.failure.code == "GOVERNED_INTERNAL_FAILURE"
+    assert result.metadata["memory_lifecycle"]["state"] == "rolled_back"
+    assert not memory.graph.vertices
+    assert not UnifiedMemoryService(storage_path=path, strict=True).graph.vertices
+
+
+@pytest.mark.asyncio
+async def test_failed_confirmation_cannot_publish_a_pending_vertex_after_reboot(
+    tmp_path, monkeypatch
+):
+    import os
+
+    from backend.memory.unified_memory_service import UnifiedMemoryService
+
+    path = tmp_path / "memory.json"
+    replace = os.replace
+    faults = []
+
+    def fail_primary(source, destination):
+        if destination == path:
+            faults.append(destination)
+            raise OSError("primary unavailable")
+        return replace(source, destination)
+
+    async def acknowledge_then_lose_storage(self, payload, *args):
+        if payload["ok"]:
+            monkeypatch.setattr(os, "replace", fail_primary)
+        return True
+
+    monkeypatch.setattr(_Gateway, "_create_trace_run", acknowledge_then_lose_storage)
+    result, _, _, _ = await _run_retention_case(tmp_path, monkeypatch, "control")
+    assert faults and not result.ok and not result.answer
+    monkeypatch.setattr(os, "replace", replace)
+    assert not UnifiedMemoryService(storage_path=path, strict=True).graph.vertices
+    path.write_text("{corrupt", encoding="utf-8")
+    assert not UnifiedMemoryService(storage_path=path, strict=True).graph.vertices

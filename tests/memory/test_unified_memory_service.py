@@ -1,5 +1,11 @@
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack
 import json
 import os
+from pathlib import Path
+import subprocess
+import sys
+from textwrap import dedent
 
 import pytest
 from flask import Flask
@@ -238,6 +244,177 @@ def test_validated_memory_retry_for_same_owner_and_run_keeps_one_record(tmp_path
     hits = final.recall(content, context=scope)
     assert [item.vertex_id for item in hits] == [original.vertex_id]
     assert hits[0].metadata["source_run_id"] == "retry-run"
+
+
+def test_trusted_commit_from_preopened_writer_preserves_other_owner(tmp_path):
+    path = tmp_path / "memory_graph.json"
+    first = UnifiedMemoryService(storage_path=path, strict=True)
+    second = UnifiedMemoryService(storage_path=path, strict=True)
+    content = "Retain the approved record for 30 days."
+    approved = {}
+    for owner, service in (("alice", first), ("bob", second)):
+        approved[owner] = service.record_release_commit(
+            content=content,
+            simulation_id=f"approved-{owner}",
+            metadata={"owner_user_id": owner},
+        ).vertex_id
+
+    reloaded = UnifiedMemoryService(storage_path=path, strict=True)
+    assert len(set(approved.values())) == 2
+    assert {row["vertex_id"] for row in reloaded.review()} == set(approved.values())
+    for owner, expected in approved.items():
+        hits = reloaded.recall(content, context={"owner_user_id": owner})
+        assert [vertex.vertex_id for vertex in hits] == [expected]
+
+
+def test_trusted_exact_retry_after_restart_does_not_strengthen_the_record(tmp_path):
+    path = tmp_path / "memory_graph.json"
+
+    def open_memory():
+        return UnifiedMemoryService(storage_path=path, strict=True)
+
+    payload = {
+        "content": "Retain records for 30 days.",
+        "simulation_id": "approved",
+        "metadata": {"owner_user_id": "alice", "source_ids": ["policy"]},
+    }
+    original = open_memory().record_release_commit(**payload)
+    before = open_memory().export_graph()["vertices"]
+    retried = open_memory().record_release_commit(**payload)
+    assert retried.vertex_id == original.vertex_id
+    assert open_memory().export_graph()["vertices"] == before
+
+
+def _memory_worker(path, code, *args):
+    # Import only the service, without starting the application or any connector.
+    bootstrap = """
+        import os
+        from pathlib import Path
+        import sys
+
+        sys.path.insert(0, sys.argv[1])
+        from backend.memory.unified_memory_service import UnifiedMemoryService
+
+        path = Path(sys.argv[2])
+        service = UnifiedMemoryService(storage_path=path, strict=True)
+    """
+    return [
+        sys.executable,
+        "-I",
+        "-B",
+        "-c",
+        dedent(bootstrap) + dedent(code),
+        str(Path(__file__).resolve().parents[2]),
+        str(path),
+        *args,
+    ]
+
+
+def test_simultaneous_trusted_writers_keep_both_receipts_after_stale_save(tmp_path):
+    path = tmp_path / "memory_graph.json"
+    stale = UnifiedMemoryService(storage_path=path)
+    stale.record_release_commit(content="Prior fact", simulation_id="prior")
+    writer = """
+        owner = sys.argv[3]
+        print("opened", flush=True)
+        if sys.stdin.readline().strip() != "commit":
+            raise RuntimeError("missing commit signal")
+        vertex = service.record_release_commit(
+            content="Correspondence policy",
+            simulation_id=owner,
+            metadata={"owner_user_id": owner},
+        )
+        print(vertex.vertex_id, flush=True)
+    """
+    receipts = {}
+    with ThreadPoolExecutor(max_workers=2) as readers, ExitStack() as resources:
+        workers = {}
+        for owner in ("alice", "bob"):
+            process = resources.enter_context(
+                subprocess.Popen(
+                    _memory_worker(path, writer, owner),
+                    cwd=tmp_path,
+                    stdin=subprocess.PIPE,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    text=True,
+                )
+            )
+            resources.callback(process.kill)
+            workers[owner] = process
+        # Both readers must observe the same revision before either writes.
+        ready = [readers.submit(worker.stdout.readline) for worker in workers.values()]
+        for future in ready:
+            assert future.result(timeout=60).strip() == "opened"
+        for worker in workers.values():
+            worker.stdin.write("commit\n")
+            worker.stdin.flush()
+        for owner, worker in workers.items():
+            output, error = worker.communicate(timeout=60)
+            assert worker.returncode == 0, error
+            receipts[owner] = output.strip()
+
+    def check_receipts():
+        current = UnifiedMemoryService(storage_path=path, strict=True)
+        assert {row["source_run_id"] for row in current.review()} == {
+            "prior",
+            "alice",
+            "bob",
+        }
+        for owner, vertex_id in receipts.items():
+            vertex = current.graph.vertices[vertex_id]
+            assert vertex.metadata["owner_user_id"] == owner
+            assert vertex.metadata["source_run_id"] == owner
+
+    check_receipts()
+    stale.save()  # A long-lived process can flush its stale graph at exit.
+    check_receipts()
+
+
+def test_restore_survives_process_exit_between_backup_and_primary(tmp_path):
+    path = tmp_path / "memory_graph.json"
+    writer = """
+        service.record_release_commit(content="Approved fact", simulation_id="prior")
+        service.checkpoint("before-trace")
+        for run_id in ("withdrawn-1", "withdrawn-2"):
+            service.record_release_commit(content=run_id, simulation_id=run_id)
+        replace = os.replace
+        backup = path.with_suffix(".json.bak")
+        def interrupt(source, destination):
+            replace(source, destination)
+            if Path(destination) == backup:
+                os._exit(77)
+        os.replace = interrupt
+        service.restore("before-trace")
+    """
+    child = subprocess.run(
+        _memory_worker(path, writer),
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert child.returncode == 77, child.stderr
+
+    def durable_ids(location):
+        payload = json.loads(location.read_text(encoding="utf-8"))
+        return {item["metadata"]["source_run_id"] for item in payload["vertices"]}
+
+    # Prove the interruption happened inside the intended two-file window.
+    backup = path.with_suffix(".json.bak")
+    assert durable_ids(backup) == {"prior"}
+    assert durable_ids(path) == {"prior", "withdrawn-1", "withdrawn-2"}
+
+    def reopen():
+        service = UnifiedMemoryService(storage_path=path, strict=True)
+        assert [row["source_run_id"] for row in service.review()] == ["prior"]
+        assert durable_ids(path) == durable_ids(backup) == {"prior"}
+        return service.review()
+
+    approved = reopen()
+    path.write_text("{corrupt", encoding="utf-8")
+    assert reopen() == approved
 
 
 @pytest.mark.parametrize("has_prior, writes", [(False, 1), (True, 1), (True, 2)])
