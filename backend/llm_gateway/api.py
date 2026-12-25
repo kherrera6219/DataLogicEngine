@@ -1487,7 +1487,11 @@ async def openai_compatible_chat_completions():
                     yield f"data: {json.dumps(item)}\n\n"
                 yield "data: [DONE]\n\n"
             finally:
-                loop.close()
+                try:
+                    loop.run_until_complete(loop.shutdown_asyncgens())
+                finally:
+                    loop.close()
+                    asyncio.set_event_loop(None)
 
         return Response(
             stream_with_context(generate()),
@@ -2509,7 +2513,11 @@ async def gateway_chat_stream():
             logger.error("Streaming gateway execution failed", exc_info=True)
             yield f"data: {json.dumps({'type': 'error', 'error': 'Gateway stream failed', 'code': 'GATEWAY_STREAM_FAILED'})}\n\n"
         finally:
-            loop.close()
+            try:
+                loop.run_until_complete(loop.shutdown_asyncgens())
+            finally:
+                loop.close()
+                asyncio.set_event_loop(None)
 
     return Response(
         stream_with_context(generate()),
