@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ENG-003 |
 | Title | Interface and client-integration specification |
-| Document version | v1.8.0 |
+| Document version | v1.9.0 |
 | Product version | 4.5.0 |
 | Status | active |
 | Audience | API/client engineers, application integrators, security, quality, operators, and professional reviewers |
@@ -14,7 +14,7 @@
 | Approver | Kevin Herrera, Product Owner |
 | Source of authority | Registered routes, OpenAPI/schema contracts, gateway/MCP implementation, ADRs, and contract tests |
 | Confidentiality | Public |
-| Last reviewed | 2026-12-19 |
+| Last reviewed | 2026-12-25 |
 | Next-review trigger | Route, schema, auth, version, streaming, SDK, gateway profile, MCP, or compatibility change |
 | Requirements and evidence | Product requirements, generated contracts, route inventory, SDK tests, and Phase 5/8/11 evidence |
 
@@ -169,6 +169,27 @@ Python `0.9.0` and TypeScript `0.3.0` (see `config/product-versions.json`); both
 expose `governance_score` and `sources`, and keep `confidence_score` as a
 deprecated alias. SDK convenience must not create
 authority or hide unsupported behavior.
+
+### Saved traces and offline requests
+
+An authenticated desktop session can review an existing decision through
+`GET /api/v1/trace/runs/{run_id}/bundle` or request a saved export through
+`POST /api/v1/trace/runs/{run_id}/export`. Reading these records does not
+start a new execution.
+
+For an accessible run, `POST /api/v1/trace/runs/{run_id}/replay` returns
+HTTP 501 with `status=unavailable`, the original `run_id`, error code
+`TRACE_REPLAY_UNAVAILABLE` and `error.retryable=false`. No new run starts.
+The synchronous and asynchronous Python SDKs raise `ServerError` once.
+Inspect the original evidence instead of retrying this endpoint.
+
+The separate `POST /api/v1/gateway/offline-queue/replay` operation submits
+pending desktop requests through the gateway and may incur provider costs.
+Check each result in `data.results`. HTTP 200 describes the batch and does
+not guarantee that every item succeeded. A completed item links to a saved
+decision, which can include an abstention. If the application cannot verify
+a successful provider result against the saved run, it marks the item
+failed. Review usage and the original request before submitting it again.
 
 ## Rate, budget, retry, and cancellation
 

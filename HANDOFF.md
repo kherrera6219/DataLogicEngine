@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-006 |
 | Title | Current checkpoint and next action |
-| Document version | v1.33.0 |
+| Document version | v1.34.0 |
 | Product version | 4.5.0 |
 | Status | active |
 | Audience | Product owner, maintainers, release reviewers, and the next execution session |
@@ -35,12 +35,72 @@ The exception supersedes the December 24 merge hold only for this PR.
 Keep the audits, branch protections and release gates in place. No installer,
 deployment or stage sign-off is authorized by this decision.
 
-This integration combines the enterprise work through `21d613a7` with
-[PR #143](https://github.com/kherrera6219/DataLogicEngine/pull/143)
-at `e6928df1`. Check the exact main commit and its workflow results before
-resuming work. The Pillow fix, full qualification and installed acceptance
-remain open. Earlier branch names and test counts describe their dated
-checkpoints.
+**Source checkpoint.** GitHub [main at 7c96e26d](https://github.com/kherrera6219/DataLogicEngine/commit/7c96e26d2260de3888d0c8e7760f03941fa7d851)
+includes both PRs. The local integration commit `1ab927cc` has the same
+Git tree. The [Windows job](https://github.com/kherrera6219/DataLogicEngine/actions/runs/51754506604/job/159994868696)
+on main passed 4,515 tests with 19 skips and 36 warnings. The frontend,
+packaging smoke test, lint, type check and governance jobs passed.
+The [backend audit](https://github.com/kherrera6219/DataLogicEngine/actions/runs/51754506604/job/159994868741)
+and [dependency scan](https://github.com/kherrera6219/DataLogicEngine/actions/runs/51754506659/job/159994868904)
+failed. The CI coverage gate and Docker job were skipped. Check the
+[separate build workflow](https://github.com/kherrera6219/DataLogicEngine/actions/runs/51754506648)
+for its own results.
+
+### Pillow exposure assessment
+
+**Open, release blocked.** The backend audit on main identifies
+[CVE-2026-137940](https://github.com/python-pillow/Pillow/security/advisories/GHSA-rr9w-vmjp-9cg9)
+in Pillow 13.0.0. Certain integer operations in ImageMath can terminate
+the process. The maintainer lists 13.1.0 as the fix. Its
+[release notes](https://pillow.readthedocs.io/en/latest/releasenotes/13.1.0.html)
+still marked it unreleased on December 25. Both pytesseract and ReportLab
+also require Pillow in the lockfile.
+
+Ten new Windows tests used benign sample images. The authenticated document
+route returned 415 for TIFF bytes with TIFF, PNG and JPEG names. A PNG
+control reached OCR preparation. Direct use of the processor accepted an
+integer TIFF labeled as PNG. Neither monitored ImageMath evaluator ran
+during those checks. The tests replaced the native OCR handoff. They do
+not establish safety for other consumers, installations or input formats.
+Keep both audits active. Verify the published fixed package and hashes,
+refresh the lock and rerun document, ingestion and packaging checks.
+
+### Local retry and trace checks
+
+The [local Windows evidence](reports/remediation/2026-12-25-CP19-local/recovery_checks.json) covers the
+`enterprise/stage-2-recovery-checks` branch through `fbf9e7c1`. The local
+selection passed 1,340 cases with one Neo4j skip and zero failures or
+errors. Collection retained all 4,534 previous IDs and added 31. Ruff,
+changed-file formatting, mypy and the KA manifest checks passed. These
+results apply to source on Windows. Some initial failing Flask probes also
+logged degraded database audit writes during test teardown. Do not use
+this selection to certify audit delivery.
+
+- **CP19-H.** Two synthetic scenarios exercised the gateway with a
+  fresh client and SQL session on retry. A successful request retained one
+  owner-scoped record. A required trace failure left none. Each exact retry
+  kept the original result without dispatching again. A changed request
+  with the same key returned 409. The provider and trace sink were fixtures.
+- **G02.** Reviewers could recover four citation positions and the original
+  insufficient-support decisions from both signed and encrypted downloads.
+  No new run or gateway call occurred. The keys were disposable.
+- **G18.** The previous trace replay route returned 200 with no new run.
+  Kevin approved HTTP 501 until actual linked execution exists. Both Python
+  clients surfaced the error once. A fixed public sentence survives the
+  server error filter. The regression checks cover redaction, access and
+  missing runs.
+- **Offline queue.** A separate authenticated POST returned an unawaited
+  coroutine. The handler now runs through the Flask async adapter. On a
+  simulated success it checks the stored trace against the retry time,
+  owner, final decision and answer. An unverifiable result becomes a failed
+  queue item. Review the saved evidence and provider usage before deciding
+  whether another call is safe. Never repeat a call to repair a receipt.
+
+Formal Stage 3 entry remains on hold. The queue checks cover sequential requests
+with a temporary encrypted queue. Concurrent drainers, interrupted workers,
+external payment receipts and a live PostgreSQL server still need proof.
+Keep the high-risk hold, paid evaluation hold and release block. No
+installed build was changed.
 
 ## December 24 restart point
 

@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-005 |
 | Title | Open production work and release blockers |
-| Document version | v1.31.0 |
+| Document version | v1.32.0 |
 | Product version | 4.5.0 |
 | Status | release_blocked |
 | Audience | Product owner, engineering, assurance, and release reviewers |
@@ -32,8 +32,21 @@ conditions, and exit gates remain authoritative in the active root plan.
 - [x] Reconcile PR #143 with the enterprise README, contract index and release history.
 - [x] Record the owner's [one-time source merge decision](HANDOFF.md#december-25-restart-point)
       for PR #148. The normal checks still apply to subsequent merges.
-- [ ] Verify the main commit and record the exact CI results. Resolve the
-      Pillow advisory and outstanding checks before release qualification.
+- [x] Verify main `7c96e26d`, including the Windows job and both failed
+      audits. See the [December 25 results](HANDOFF.md#december-25-restart-point).
+- [x] Exercise the Pillow upload and OCR paths without invoking native OCR.
+      Keep the [exposure assessment](HANDOFF.md#pillow-exposure-assessment)
+      open until a patched dependency passes both audits.
+- [x] Verify successful and failed full-request retries with disposable
+      memory. Reconstruct signed and encrypted citation evidence offline.
+- [x] Return 501 for unavailable trace replay. Check both Python clients,
+      the separate offline retry route and missing or stale receipts.
+      See the [local evidence](reports/remediation/2026-12-25-CP19-local/recovery_checks.json).
+- [ ] Verify overlapping queue requests, cancellation and interruption
+      between provider completion and durable queue update. Preserve
+      uncertain outcomes for reconciliation without duplicate dispatch.
+- [ ] Verify linked execution before offering true trace replay. Keep
+      Stage 3 entry and release approval on hold.
 
 ## December 24 checkpoint
 
