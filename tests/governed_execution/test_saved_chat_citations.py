@@ -1,6 +1,7 @@
 """G02/G03. Match persisted citations to the saved answer across desktop reads."""
 
 import asyncio
+import json
 from types import SimpleNamespace
 from unittest.mock import patch
 from uuid import UUID, uuid4
@@ -218,3 +219,86 @@ def test_new_exports_do_not_rebuild_historical_payloads(
     download = authenticated_client.get(f"/api/v1/trace/exports/{previous_id}/download")
     assert download.status_code == 200
     assert download.get_json() == historical
+
+
+@pytest.mark.parametrize("encrypted", [False, True], ids=["signed", "encrypted"])
+def test_download_reconstructs_claim_decisions_without_execution(
+    app, saved, authenticated_client, monkeypatch, encrypted
+):
+    """A reviewer can verify and read the saved decision without a new run."""
+    from cryptography.fernet import Fernet
+
+    from backend.security.integrity import sha256_hex, verify_hmac_sha256
+
+    key = Fernet.generate_key()
+    secret = uuid4().hex
+    monkeypatch.setenv("TRACE_EXPORT_HMAC_SECRET", secret)
+    monkeypatch.setenv("TRACE_EXPORT_FERNET_KEY", key.decode("ascii"))
+    run_id = UUID(saved["run_id"])
+
+    def persisted_runs():
+        with app.app_context():
+            db.session.remove()
+            return set(db.session.query(TraceRun.run_id).all())
+
+    before = persisted_runs()
+    assert (run_id,) in before
+    with (
+        patch.object(
+            LLMGateway, "execute", side_effect=AssertionError("new run")
+        ) as execute,
+        patch.object(
+            LLMGateway, "process", side_effect=AssertionError("dispatch")
+        ) as process,
+    ):
+        response = authenticated_client.post(
+            f"/api/v1/trace/runs/{run_id}/export",
+            json={"sign_bundle": True, "encrypt_bundle": encrypted},
+        )
+        assert response.status_code == 200
+        with app.app_context():
+            db.session.remove()
+            url = TraceExport.query.filter_by(run_id=run_id).one().bundle_ref
+            db.session.remove()
+        download = authenticated_client.get(url)
+        assert download.status_code == 200
+        execute.assert_not_called()
+        process.assert_not_called()
+    assert persisted_runs() == before
+
+    document = download.get_json()
+    manifest = document["manifest"]
+    assert manifest["encrypted"] is encrypted
+    assert manifest["signature_algorithm"] == "hmac-sha256"
+    if encrypted:
+        assert "bundle" not in document
+        bundle = json.loads(
+            Fernet(key).decrypt(document["payload_encrypted"].encode("ascii"))
+        )
+    else:
+        bundle = document["bundle"]
+    assert verify_hmac_sha256(bundle, secret, manifest["bundle_signature"])
+    assert sha256_hex(bundle) == manifest["bundle_hash"]
+    for name in ("run", "claims", "citations", "evidence"):
+        assert sha256_hex(bundle[name]) == manifest["section_hashes"][name]
+
+    citations = _assert_matches(bundle, saved)
+    claims = {row["claim_id"]: row for row in bundle["claims"]}
+    assert len(claims) == len(citations) == 4
+    assert {link["claim_id"] for link in citations} == set(claims)
+    answer = bundle["run"]["final_answer"]
+    for link in citations:
+        claim = claims[link["claim_id"]]
+        assert claim["run_id"] == str(run_id)
+        span = claim["answer_span"]
+        assert answer[span["start"] : span["end"]] == claim["text"]
+        assert (
+            span["start"]
+            <= link["answer_span_start"]
+            < link["answer_span_end"]
+            <= span["end"]
+        )
+        support = claim["support"]
+        assert support["citation_ids"] == [link["citation_id"]]
+        assert support["status"] == "insufficient"
+        assert support["evidence_ids"] == []
