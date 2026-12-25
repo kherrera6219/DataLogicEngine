@@ -25,6 +25,7 @@ from backend.governed_execution.public_trace import (
     trace_unavailable_payload,
 )
 from backend.security.export_integrity import build_trace_export_document
+from backend.utils.error_normalization import TRACE_REPLAY_UNAVAILABLE_MESSAGE
 from extensions import db, limiter
 from models import (
     ChatSession,
@@ -999,7 +1000,7 @@ def export_run(run_id):
 @trace_bp.route("/runs/<run_id>/replay", methods=["POST"])
 @api_session_login_required
 def replay_run(run_id):
-    """Replay a run (placeholder for implementation)."""
+    """Report unavailable until replay can create a linked execution."""
     if not user_has_permission("TRACE_REPLAY"):
         return jsonify({"error": "Permission denied"}), 403
 
@@ -1008,22 +1009,14 @@ def replay_run(run_id):
     if run.user_id != current_user.id and not _user_is_owner():
         return jsonify({"error": "Access denied"}), 403
 
-    data = request.get_json() or {}
-    same_seed = data.get("same_seed", True)
-    from_stage = data.get("from_stage")
-
-    # Feature: Automated replay is currently scheduled for future release.
-    # Current implementation provides metadata for external replay orchestration.
-
     return jsonify(
-        {
-            "message": "Replay initiated",
-            "original_run_id": run_id,
-            "same_seed": same_seed,
-            "from_stage": from_stage,
-            "new_run_id": None,  # Would be set after actual replay
-        }
-    )
+        trace_unavailable_payload(
+            str(run.run_id),
+            code="TRACE_REPLAY_UNAVAILABLE",
+            message=TRACE_REPLAY_UNAVAILABLE_MESSAGE,
+            retryable=False,
+        )
+    ), 501
 
 
 # ============== Artifacts Endpoint ==============
