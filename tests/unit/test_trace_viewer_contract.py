@@ -1,5 +1,7 @@
 import uuid
 
+import pytest
+
 from extensions import db
 from models import (
     TraceAxisVector,
@@ -148,3 +150,60 @@ def test_trace_runs_list_clamps_pagination_bounds(app, authenticated_client):
     assert payload["per_page"] == 100
     assert payload["total"] >= 3
     assert len(payload["runs"]) >= 3
+
+
+@pytest.mark.parametrize("resource", ["bundle", "metrics"])
+@pytest.mark.parametrize(
+    ("measured", "expected"),
+    [
+        ({"tokens_in": 0, "tokens_out": 2}, (5, 2)),
+        ({"tokens_in": None, "tokens_out": 2}, (None, 2)),
+        ({"tokens_in": 8, "tokens_out": None}, (13, None)),
+        ({"tokens_in": False, "tokens_out": -1}, (None, None)),
+        ({"tokens_in": "5", "tokens_out": 0}, (None, 0)),
+        ({}, (None, None)),
+    ],
+)
+def test_partial_provider_usage_keeps_trace_readable(
+    app, authenticated_client, resource, measured, expected
+):
+    with app.app_context():
+        owner = User.query.filter_by(username="testuser").one()
+        run_id = uuid.uuid4()
+        db.session.add(
+            TraceRun(
+                run_id=run_id,
+                user_id=owner.id,
+                status="pass",
+                input_message="Show stored measurements",
+                final_answer="Saved answer",
+            )
+        )
+        db.session.flush()
+        for index, metrics in enumerate(
+            [
+                {"retrieval_count": 3},
+                {"provider_call_count": 1, "tokens_in": 5, "tokens_out": 0},
+                {"provider_call_count": 1, **measured},
+            ]
+        ):
+            db.session.add(
+                TraceStage(
+                    run_id=run_id,
+                    name=f"step {index}",
+                    step_index=index,
+                    status="completed",
+                    metrics=metrics,
+                )
+            )
+        db.session.commit()
+        db.session.remove()
+    response = authenticated_client.get(f"/api/v1/trace/runs/{run_id}/{resource}")
+    assert response.status_code == 200
+    bundle = response.get_json()
+    metrics = bundle["metrics"]
+    assert (metrics["total_tokens_in"], metrics["total_tokens_out"]) == expected
+    assert metrics["total_retrievals"] == 3
+    assert metrics["stage_count"] == 3
+    if resource == "bundle":
+        assert bundle["run"]["final_answer"] == "Saved answer"
