@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Activity, ChevronDown, FileDown, Layers, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { belongsToRun, matchesExport } from '@/lib/traceEvidence';
 import { api } from '@/lib/api';
 import type { AuditTrail, TraceBundle } from '@/lib/api/types';
 import type { ConfidenceDisplay } from '@/lib/api/types';
@@ -15,40 +16,6 @@ import { AnalystContributions } from './AnalystContributions';
 interface ChatTracePanelProps {
   runId?: string;
   auditTrail?: AuditTrail;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === 'object' && !Array.isArray(value);
-}
-
-// The saved view and the export use different names for some of the same sections.
-const traceSections = [
-  'frost_layers', 'stages', 'evidence_sources', 'evidence', 'claims', 'citations',
-  'validators', 'quality_decisions', 'persona_positions', 'personas', 'ka_invocations',
-  'kas', 'policy_decisions', 'policy', 'memory_events', 'memory',
-];
-
-function belongsToRun(value: unknown, runId: string): boolean {
-  if (!isRecord(value) || !('run_id' in value || 'run' in value)) return false;
-  if ('run_id' in value && value.run_id !== runId) return false;
-  if ('run' in value && (!isRecord(value.run) || value.run.run_id !== runId)) return false;
-  const consistent = (row: unknown) =>
-    isRecord(row) && (!('run_id' in row) || row.run_id === runId);
-  if (value.axes != null && !consistent(value.axes)) return false;
-  if (value.coordinate != null && !consistent(value.coordinate)) return false;
-  return traceSections.every((key) => {
-    const rows = value[key];
-    return rows === undefined || (Array.isArray(rows) && rows.every(consistent));
-  });
-}
-
-function matchesExport(document: unknown, runId: string): boolean {
-  if (!isRecord(document)) return false;
-  // The default export envelope stores the ID in bundle.run.run_id.
-  // Older callers also return the unwrapped bundle or a serialized object.
-  if (!('bundle' in document)) return !('manifest' in document) && belongsToRun(document, runId);
-  if (('run_id' in document || 'run' in document) && !belongsToRun(document, runId)) return false;
-  return belongsToRun(document.bundle, runId);
 }
 
 export function ChatTracePanel({ runId, auditTrail }: ChatTracePanelProps) {

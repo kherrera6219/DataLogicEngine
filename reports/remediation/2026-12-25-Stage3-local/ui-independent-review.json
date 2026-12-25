@@ -1,0 +1,104 @@
+{
+  "date": "2026-12-25",
+  "scope": "Stage 3.3 independent agent review of isolated offline component screenshots using synthetic records. Kevin retains baseline and release approval. Installed UI, OS scaling, assistive technology and full accessibility acceptance remain open.",
+  "reviewer": "Separate agent assigned to Stage 3.1, independent of UI implementation and capture.",
+  "decision": "No remaining visual blocker in the reviewed candidate images.",
+  "manifest_sha256": {
+    "ui-candidates.json": "982e454f49123b99e229e58ae630575d5c122b12f7a94bbb07ec593c25e9e5b7",
+    "ui-saved-passages.json": "0b23635f94a21980f2b04fded7f16ba8b2ad7da462d89b98e1def9a1174080dc"
+  },
+  "method": "Inspected every PNG for readable labels, quote fidelity against the synthetic fixture description, hierarchy, layout, color and clipping. Verified all file and source digests against the supplied manifest. Overflow measurements come from the candidate runner.",
+  "contrast_followup": {
+    "method": "Screenshot RGB samples and relative luminance ratios for small text. Spot checks only.",
+    "previous_stages_sha256": "fdd8c2f7bb14ffd55446b96053c16a04c88f7dccabd1cdc0cc2b9ce6c95b8a54",
+    "failure_before": {
+      "text": "#FFFFFF",
+      "background": "#FB2C36",
+      "ratio": 3.81
+    },
+    "failure_after": {
+      "text": "#FFFFFF",
+      "background": "#C10007",
+      "ratio": 6.42
+    },
+    "completed_header": {
+      "text": "#FFFFFF",
+      "background": "#016630",
+      "ratio": 7.13
+    }
+  },
+  "images": [
+    {
+      "name": "ui-stages-1280-light-100.png",
+      "sha256": "29906e7f1a2188c9d80b8d0a5422d36bd600cd2be43f3ae79ad312c8dd8b7450",
+      "pixels": [
+        1280,
+        2306
+      ],
+      "observation": "The reason for abstention appears before the failed refinement. Four executed steps lead to step 5, Resolve conflicts. All seven later steps explicitly say skipped and explain the block. Neither the step labels nor the status chips overlap."
+    },
+    {
+      "name": "ui-evidence-1280-light-100.png",
+      "sha256": "16ef4738fd33644223e890e5cc39961fc19235df96d088bc30703ccb787412ae",
+      "pixels": [
+        1280,
+        1146
+      ],
+      "observation": "The left pane separates the claim from the full retrieved source list. Cited S1 supports the claim under 2026.1. The uncited 2026.2 passage contradicts it. The focus border and metadata sidebar remain distinct."
+    },
+    {
+      "name": "ui-evidence-640-dark-100.png",
+      "sha256": "da42445b232f866ffbe470663019907a3685f72bf15e7ea7ba848ea7871b4301",
+      "pixels": [
+        640,
+        1300
+      ],
+      "observation": "The selected tab, focus border, abstention notice and claim status are visually distinct. Both passages retain readable revision labels and quotes against the dark panels. Metadata moves under the sources."
+    },
+    {
+      "name": "ui-evidence-320-light-100.png",
+      "sha256": "6bd94ec2bdc88b03e5fe32d4d38cf98b650053034ccead55193f7868c14d97b7",
+      "pixels": [
+        320,
+        1645
+      ],
+      "observation": "The run ID and tab list wrap within the narrow viewport. Both passage boxes, multiline quote, source labels, download action and metadata fit without overlap or horizontal loss."
+    },
+    {
+      "name": "ui-evidence-640-light-200.png",
+      "sha256": "4cacddc5bcd8171b1a1c59427836451a260776b502aca0cb1e39c5d5de9dbb7f",
+      "pixels": [
+        640,
+        3402
+      ],
+      "observation": "Enlarged text reflows the tabs and passage fields into multiple rows. The claim, status, quote endings and timestamp remain legible. No text overlaps at this simulated root font size."
+    },
+    {
+      "name": "ui-saved-chat.png",
+      "sha256": "8276d348487a764a4c186272649e7f13b61c714e90e6f6e168c051744e729794",
+      "pixels": [
+        760,
+        440
+      ],
+      "observation": "Source links S1 and S2 have the same title and separate passages. The first quote preserves the accented character, line break and indentation. The second renders HTML tags literally. Both disclaimers remain readable."
+    },
+    {
+      "name": "ui-saved-reopened-chat.png",
+      "sha256": "8276d348487a764a4c186272649e7f13b61c714e90e6f6e168c051744e729794",
+      "pixels": [
+        760,
+        440
+      ],
+      "observation": "The fresh-context image is byte-identical to the first chat rendering. This checks repeat rendering of a recorded fixture. It does not exercise installed storage."
+    },
+    {
+      "name": "ui-saved-trace.png",
+      "sha256": "6488c88d4fa1fd8e78086d60f217fd19696ec215f511283c0efc768d4ea84e95",
+      "pixels": [
+        760,
+        1674
+      ],
+      "observation": "The two repeated clock and caf\u00e9 claims each link to S1. The middle claim links to S2 despite the reversed source list for the same URL. The revision-unavailable and unverified labels remain readable. Completion status is distinct from insufficient claim support."
+    }
+  ]
+}
