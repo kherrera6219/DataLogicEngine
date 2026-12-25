@@ -2,10 +2,10 @@
   "date": "2026-12-25",
   "scope": "Stage 3.1 / CP19-B,C,I / G09. Windows source exercises only. Release and formal stage acceptance remain separate decisions.",
   "source": {
-    "base_commit": "600e9ef5f2c8164ea477b86640e4ad043540bdd5",
-    "overlay": "Archived base plus the parity test and both gateway SSE finally blocks draining asynchronous generators before loop close and clearing the thread loop.",
+    "base_commit": "40b2a778906348555b8f44b34b6f176bd9546102",
+    "overlay": "Archived base plus the parity fixture fix for reloaded gateway modules. No production changes in this overlay.",
     "test_sha256_lf": {
-      "tests/parity/test_stage3_client_parity.py": "d1fd5559906d20f596e4dc3b65975b0b36a1e83ff4d474e66509d6aec3135e8a"
+      "tests/parity/test_stage3_client_parity.py": "415c761d3544439a50a9ef341b88d78b6463487ab55f3c1f1e581bb1e4167b43"
     },
     "gateway_function_sha256_lf_excluding_decorators": {
       "openai_compatible_chat_completions": "f175ad8b1f03a964ed55f914ac1befa3db04dc6273bb9b9cf4c86fe3eeee5efb",
@@ -15,11 +15,11 @@
   "run": {
     "platform": "Windows",
     "python": "3.11.14",
-    "start": "2026-12-25T01:02:12.129206-08:00",
-    "end": "2026-12-25T01:03:24.218771-08:00",
-    "command": "python -m pytest tests/parity/test_stage3_client_parity.py tests/parity/test_local_mode_parity.py tests/governed_execution/test_stage3_persona_limits.py tests/governed_execution/test_stage3_interruption.py tests/governed_execution/test_stage3_reconciliation.py tests/governed_execution/test_orchestrator.py tests/governed_execution/test_trusted_request_retry.py tests/integration/test_gateway_async_runs.py tests/integration/test_gateway_openai_compatibility.py tests/integration/test_gateway_openai_client_fields.py tests/unit/test_gateway_idempotency.py tests/unit/test_gateway_job_coordination.py -s --no-cov -q --tb=short -rEf --strict-markers --junitxml=cases.xml",
+    "start": "2026-12-25T01:36:34.724314-08:00",
+    "end": "2026-12-25T01:37:49.635617-08:00",
+    "command": "python -m pytest tests/integration/test_gateway_async_runs.py tests/integration/test_gateway_api_coverage.py tests/integration/test_gateway_extended.py tests/parity/test_stage3_client_parity.py tests/parity/test_local_mode_parity.py tests/governed_execution/test_stage3_persona_limits.py tests/governed_execution/test_stage3_interruption.py tests/governed_execution/test_stage3_reconciliation.py tests/governed_execution/test_orchestrator.py tests/governed_execution/test_trusted_request_retry.py tests/integration/test_gateway_openai_compatibility.py tests/integration/test_gateway_openai_client_fields.py tests/unit/test_gateway_idempotency.py tests/unit/test_gateway_job_coordination.py -s --no-cov -q --tb=short -rEf --strict-markers --junitxml=cases.xml",
     "exit": 0,
-    "tests": 200,
+    "tests": 235,
     "errors": 0,
     "failures": 0,
     "skipped": 0,
@@ -29,13 +29,45 @@
       "tests.governed_execution.test_stage3_persona_limits": 23,
       "tests.governed_execution.test_stage3_reconciliation": 25,
       "tests.governed_execution.test_trusted_request_retry": 2,
+      "tests.integration.test_gateway_api_coverage": 30,
       "tests.integration.test_gateway_async_runs": 4,
+      "tests.integration.test_gateway_extended": 5,
       "tests.integration.test_gateway_openai_client_fields": 9,
       "tests.integration.test_gateway_openai_compatibility": 4,
       "tests.parity.test_local_mode_parity": 5,
       "tests.parity.test_stage3_client_parity": 7,
       "tests.unit.test_gateway_idempotency": 2,
       "tests.unit.test_gateway_job_coordination": 2
+    }
+  },
+  "test_order_regression": {
+    "cause": "The gateway coverage and extended tests temporarily reload the API module. After teardown the package attribute can point to a different module from the registered Flask handlers. The parity fixture now patches the dependencies on those handlers directly.",
+    "diagnostic_source": "93102ccd plus annotations in the three orchestration layers. The before and after runs differ only in the parity fixture.",
+    "original_test_sha256_lf": "d1fd5559906d20f596e4dc3b65975b0b36a1e83ff4d474e66509d6aec3135e8a",
+    "unchanged_assertions": 70,
+    "before": {
+      "command": "python -m pytest tests/integration/test_gateway_async_runs.py tests/integration/test_gateway_api_coverage.py tests/integration/test_gateway_extended.py tests/parity/test_stage3_client_parity.py --no-cov -q --tb=short -rEf --strict-markers",
+      "exit": 1,
+      "tests": 46,
+      "errors": 0,
+      "failures": 5,
+      "skipped": 0,
+      "failing_cases": [
+        "test_stage3_client_parity[ok]",
+        "test_stage3_client_parity[policy]",
+        "test_stage3_client_parity[cancel]",
+        "test_stage3_client_parity[timeout]",
+        "test_stage3_client_parity[retry]"
+      ]
+    },
+    "after": {
+      "command": "python -m pytest tests/integration/test_gateway_async_runs.py tests/integration/test_gateway_api_coverage.py tests/integration/test_gateway_extended.py tests/parity/test_stage3_client_parity.py -s --no-cov -q --tb=short -rEf --strict-markers",
+      "exit": 0,
+      "tests": 46,
+      "errors": 0,
+      "failures": 0,
+      "skipped": 0,
+      "failing_cases": []
     }
   },
   "method": [

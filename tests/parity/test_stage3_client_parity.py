@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
+from inspect import unwrap
 import json
 from pathlib import Path
 from uuid import UUID
@@ -119,9 +120,10 @@ def parity(app, authenticated_client, monkeypatch, tmp_path):
     for window in ("SESSION", "DAY", "MONTH"):
         monkeypatch.setenv(f"AI_PROVIDER_CALLS_PER_{window}", "100")
         monkeypatch.setenv(f"AI_PROVIDER_TOKENS_PER_{window}", "1000000")
-    monkeypatch.setattr(
-        "backend.llm_gateway.api.get_offline_queue_enabled", lambda: False
-    )
+    # Other gateway tests reload the API with mock dependencies. The module
+    # on the package can differ from the one Flask registered for this app.
+    chat = unwrap(app.view_functions["gateway.gateway_chat"])
+    monkeypatch.setitem(chat.__globals__, "get_offline_queue_enabled", lambda: False)
     monkeypatch.setattr(
         "backend.dataset_exporter.runtime_capture.maybe_stage_training_capture",
         lambda *args, **kwargs: None,
@@ -228,8 +230,9 @@ def _sdk(probe, monkeypatch, payload, transport):
 def _job(probe, monkeypatch, payload):
     client = probe.app.test_client()
     runner = GatewayJobRunner(probe.app, max_workers=1)
-    monkeypatch.setattr(
-        "backend.llm_gateway.api.get_gateway_job_runner", lambda _: runner
+    create_run = unwrap(probe.app.view_functions["gateway.create_gateway_run"])
+    monkeypatch.setitem(
+        create_run.__globals__, "get_gateway_job_runner", lambda _: runner
     )
     # Hold scheduling until a duplicate has been submitted. Then run the
     # normal worker, including durable payload decryption and result storage.
