@@ -586,3 +586,160 @@ def test_trusted_write_failure_preserves_last_approved_state(
     assert [
         row["content"] for row in rows if row["source_run_id"] == "interrupted"
     ] == [candidate]
+
+
+def _write_awaiting_trace(
+    service, *, content="Unconfirmed candidate", run_id="draft-run"
+):
+    from backend.governed_execution.knowledge_lifecycle import (
+        KnowledgeLifecycleCoordinator,
+    )
+
+    coordinator = KnowledgeLifecycleCoordinator(memory_service=service)
+    proposal = coordinator.stage_validated_memory(
+        content=content,
+        session_id="draft-session",
+        source_run_id=run_id,
+        source_ids=["draft-source"],
+        owner_user_id=7,
+        principal_id="desktop",
+        tenant_id="local",
+    )
+    coordinator.commit_validated_memory(proposal, awaiting_trace=True)
+    return coordinator, proposal
+
+
+def test_owner_export_and_health_hide_provisional_records_and_links(
+    app, authenticated_client, monkeypatch, tmp_path
+):
+    from core.persona.quad.mathematical_framework import MemoryEdge
+
+    path = tmp_path / "memory.json"
+    writer = UnifiedMemoryService(storage_path=path, strict=True)
+    approved = writer.record_release_commit(content="Approved", simulation_id="prior")
+    working = writer.consolidate("Working", metadata={"session_id": "working"})
+    coordinator, proposal = _write_awaiting_trace(writer)
+    pending_id = proposal.receipt["vertex_id"]
+    for start, end in (
+        (approved.vertex_id, working.vertex_id),
+        (pending_id, approved.vertex_id),
+        (working.vertex_id, pending_id),
+    ):
+        writer.graph.add_edge(MemoryEdge(start, end, "related"))
+    writer.save()
+
+    reader = UnifiedMemoryService(storage_path=path, strict=True)
+    monkeypatch.setitem(app.extensions, "dle_unified_memory_service", reader)
+
+    def owner_data(endpoint):
+        response = authenticated_client.get(f"/api/v1/memory/{endpoint}")
+        assert response.status_code == 200
+        return response.get_json()["data"]
+
+    exported = owner_data("export")
+    assert {row["content"] for row in exported["vertices"]} == {"Approved", "Working"}
+    assert len(exported["edges"]) == 1
+    assert exported["edges"][0]["source_id"] == approved.vertex_id
+    assert exported["edges"][0]["target_id"] == working.vertex_id
+    assert pending_id not in json.dumps(exported)
+    assert "draft-" not in json.dumps(exported)
+    # The filtered graph still passes the normal import integrity check.
+    imported = UnifiedMemoryService(storage_path=tmp_path / "import.json", strict=True)
+    imported.load_graph(exported)
+    assert len(imported.review(include_working=True)) == 2
+
+    reviewed = owner_data("review?include_working=true")
+    with app.app_context():
+        health = app_module._structured_memory_stats()
+    for stats in (reviewed["stats"], health):
+        assert stats["memory_vertices"] == len(reviewed["items"]) == 2
+        assert stats["memory_edges"] == 1
+
+    coordinator.confirm_validated_memory(proposal)
+    assert reader.stats()["memory_vertices"] == 3
+    released = owner_data("export")
+    assert pending_id in {row["vertex_id"] for row in released["vertices"]}
+    assert len(released["edges"]) == reader.stats()["memory_edges"] == 3
+
+
+@pytest.mark.parametrize("reader_method", ["stats", "export_graph"])
+def test_preopened_readers_follow_other_writer_trace_decision(tmp_path, reader_method):
+    path = tmp_path / "memory.json"
+    writer = UnifiedMemoryService(storage_path=path, strict=True)
+    reader = UnifiedMemoryService(storage_path=path, strict=True)
+
+    def visible_count():
+        if reader_method == "stats":
+            return reader.stats()["memory_vertices"]
+        return len(reader.export_graph()["vertices"])
+
+    coordinator, proposal = _write_awaiting_trace(writer)
+    assert visible_count() == 0
+    coordinator.confirm_validated_memory(proposal)
+    assert visible_count() == 1
+    assert writer.delete(proposal.receipt["vertex_id"])
+    assert visible_count() == 0
+
+
+@pytest.mark.parametrize("restore", ["checkpoint", "backup", "damaged_primary"])
+def test_recovery_keeps_pending_record_hidden_but_confirmable(tmp_path, restore):
+    path = tmp_path / "memory.json"
+    writer = UnifiedMemoryService(storage_path=path, strict=True)
+    coordinator, proposal = _write_awaiting_trace(writer)
+    writer.checkpoint("pending")
+    writer.save()
+
+    if restore == "checkpoint":
+        assert writer.restore("pending")
+    elif restore == "backup":
+        assert writer.recover_from_backup()["memory_vertices"] == 0
+    else:
+        path.write_text("{corrupt", encoding="utf-8")
+    reader = UnifiedMemoryService(storage_path=path, strict=True)
+    assert reader.stats()["memory_vertices"] == 0
+    assert reader.export_graph()["vertices"] == []
+    assert reader.review(include_working=True) == []
+
+    coordinator.confirm_validated_memory(proposal)
+    reloaded = UnifiedMemoryService(storage_path=path, strict=True)
+    assert [row["source_run_id"] for row in reloaded.review()] == ["draft-run"]
+
+
+def test_lifecycle_quarantine_without_flag_hides_working_record(tmp_path):
+    service = UnifiedMemoryService(storage_path=tmp_path / "memory.json", strict=True)
+    service.consolidate(
+        "Isolated working memory",
+        metadata={"session_id": "s", "lifecycle_state": "quarantined"},
+    )
+    assert service.recall("Isolated working memory", context={"session_id": "s"}) == []
+    assert service.review(include_working=True) == []
+    assert service.stats()["memory_vertices"] == 0
+    assert service.export_graph()["vertices"] == []
+
+
+@pytest.mark.parametrize("outcome", ["confirm", "withdraw"])
+def test_resolving_one_proposal_keeps_its_neighbor_pending(tmp_path, outcome):
+    path = tmp_path / "memory.json"
+    first = UnifiedMemoryService(storage_path=path, strict=True)
+    second = UnifiedMemoryService(storage_path=path, strict=True)
+    coordinator, proposal = _write_awaiting_trace(first)
+    other, neighbor = _write_awaiting_trace(
+        second, content="Separate fact", run_id="other-run"
+    )
+
+    expected = set()
+    if outcome == "confirm":
+        coordinator.confirm_validated_memory(proposal)
+        expected.add("draft-run")
+    else:
+        assert coordinator.rollback_validated_memory(proposal)
+    reopened = UnifiedMemoryService(storage_path=path, strict=True)
+    assert reopened.stats()["memory_vertices"] == len(expected)
+    assert {
+        item["metadata"]["source_run_id"]
+        for item in reopened.export_graph()["vertices"]
+    } == expected
+    other.confirm_validated_memory(neighbor)
+    assert {row["source_run_id"] for row in reopened.review()} == expected | {
+        "other-run"
+    }
