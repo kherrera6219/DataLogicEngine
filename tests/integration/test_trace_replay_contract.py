@@ -3,6 +3,7 @@
 import asyncio
 import json
 from pathlib import Path
+from unittest.mock import patch
 from uuid import uuid4
 
 import httpx
@@ -139,3 +140,74 @@ def test_replay_message_does_not_expose_exception_details():
         normalize_public_error_message(message, "Hidden", safe_fragments=()) == "Hidden"
     )
     assert normalize_public_error_message("trace replay error", "Hidden") == "Hidden"
+
+
+def test_offline_queue_retry_remains_separate_from_saved_trace_replay(
+    authenticated_client, tmp_path, monkeypatch
+):
+    from types import SimpleNamespace
+
+    from backend.desktop.offline_queue import enqueue_chat_request, list_queue
+
+    path = tmp_path / "offline_queue.json"
+    monkeypatch.setenv("DATALOGIC_OFFLINE_QUEUE_PATH", str(path))
+    monkeypatch.setenv("ENCRYPTION_KEK_SECRET", uuid4().hex)
+    offline = "/api/v1/gateway/offline-queue/replay"
+    calls = []
+
+    async def simulated_gateway(self, request):
+        calls.append((request.source, request.request_id))
+        run_id = str(uuid4())
+        # Simulate an answer but persist the trace before returning its ID.
+        with patch(
+            "backend.dataset_exporter.runtime_capture.maybe_stage_training_capture"
+        ):
+            assert await self._create_trace_run(
+                {
+                    "contract_version": "governed.v1",
+                    "ok": True,
+                    "status": "completed",
+                    "answer": "Recovered answer",
+                    "trace": [],
+                    "usage": {},
+                    "metadata": {},
+                },
+                request.messages[0]["content"],
+                run_id,
+                str(request.user_id),
+                None,
+                "fixture",
+            )
+        return SimpleNamespace(
+            ok=True, run_id=run_id, model_used="fixture", provider_used="test"
+        )
+
+    monkeypatch.setattr(LLMGateway, "process", simulated_gateway)
+    item = enqueue_chat_request(
+        {
+            "request_id": "pending-one",
+            "messages": [{"role": "user", "content": "Retry me"}],
+        },
+        reason="network",
+    )
+    first = authenticated_client.post(offline, json={})
+    assert first.status_code == 200
+    (result,) = first.get_json()["data"]["results"]
+    assert result["id"] == item["id"]
+    assert result["status"] == "completed"
+    saved = authenticated_client.get(result["audit_trail"]["complete_trace_url"])
+    assert saved.status_code == 200
+    run = saved.get_json()["run"]
+    assert run["run_id"] == result["run_id"]
+    assert run["final_answer"] == "Recovered answer"
+
+    before = path.read_bytes()
+    assert authenticated_client.post(_url(run["run_id"]), json={}).status_code == 501
+    assert path.read_bytes() == before
+    second = authenticated_client.post(offline, json={})
+    assert second.status_code == 200
+    assert second.get_json()["data"]["replayed"] == 0
+    (row,) = list_queue()["items"]
+    assert row["status"] == "completed"
+    assert row["response"]["run_id"] == run["run_id"]
+    assert calls == [("offline_replay", "pending-one")]
