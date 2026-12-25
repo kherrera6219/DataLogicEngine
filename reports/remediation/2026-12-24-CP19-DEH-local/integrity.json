@@ -1,0 +1,210 @@
+{
+  "checkpoint": "2026-12-24",
+  "release": "blocked",
+  "stage_3": "preflight only",
+  "parent": {
+    "local": "3f30369ddcaa3e258f00bd2c6161b15c7bff085b",
+    "github": "5ad58d840608a42a9928371a8c20c5128c345588",
+    "tree": "e68e6d290b1b98872ebdd6188de46f9dd1d167dd"
+  },
+  "source_sha256_lf": {
+    "backend/memory/unified_memory_service.py": "c5ad86f29b88fe0de5deebf9e2d00a7da9b5f91cd17e41b39f2222ac2aa57e09",
+    "backend/governed_execution/knowledge_lifecycle.py": "1b6ea686c4c90f0b9d892e7be35b2acc8f282d8dff3f00c339f72274359ffeb6",
+    "tests/memory/test_unified_memory_service.py": "672d9731354dbb7183812f666577eb372e2fe637366c5121fbc433119c6e6c8c",
+    "tests/integration/phase19/test_truthmemory_truthlink_frost.py": "e99a93507d2105141b43b9789a7b68d5b3332821d2cf451ae29b3e108097e29f",
+    "backend/governed_execution/orchestrator.py": "8f8f6c83b187e5a77a1e60fc1922960453b523bbb5ddb0e68fedc826a790fcb0",
+    "tests/governed_execution/test_orchestrator.py": "eb56b8fd6afe22bf4387ba64a23c1fb7470af724006d75e5ee31d18d8e96354e",
+    "tests/governed_execution/test_stage2_risk_policy.py": "266e0c0ad9fb9479fa918cc9b1bc07803c9f2978dbbb392bd2f378de828e88f0",
+    "tests/governed_execution/test_stage2_reported_sources.py": "4fdd2b32d69a102944d0fb0e47e03e4f4c0f73a504624f688d8aedee68eae9ed",
+    "frontend/components/Chat/AnswerSources.tsx": "df7a034092808483511bb31ea0a1e7f600a67fa898aee4e0df1692f13553c307",
+    "frontend/components/Chat/AnswerSources.test.tsx": "845a47fd6ec37ceeb0aec2247a13b756d9b4e2100919c22aa487aa30427ee0e5"
+  },
+  "platform": "Windows, Python 3.11.14, isolated test locks, synthetic provider responses, disposable memory and SQLite",
+  "selection": [
+    "tests/governed_execution",
+    "tests/memory",
+    "tests/integration/phase19",
+    "tests/knowledge_algorithms/test_phase19_per_ka_semantics.py",
+    "tests/knowledge_algorithms/test_phase19_cp19e_l9_l10_safety.py",
+    "tests/knowledge_algorithms/test_production_invariants.py",
+    "tests/unit/test_phase9_memory_authority.py",
+    "tests/unit/test_legacy_memory_contracts.py",
+    "tests/security/test_truth_memory_chain_verification.py",
+    "tests/unit/test_stage2_web_grounding.py",
+    "tests/unit/test_trace_export_lifecycle.py",
+    "tests/integration/test_gateway_api_coverage.py",
+    "tests/integration/test_gateway_async_runs.py",
+    "tests/parity/test_local_mode_parity.py",
+    "--no-cov",
+    "-q",
+    "--tb=short",
+    "-rEf",
+    "--strict-markers"
+  ],
+  "junit": {
+    "tests": 1016,
+    "errors": 0,
+    "failures": 0,
+    "skipped": 1,
+    "passed": 1015,
+    "sha256": "8dc5a68b5b6858edf25eb300947e7e8621b7a9feccd660153507082898804f13",
+    "skips": [
+      "test_truthcore_reads_and_writes_memory_each_layer"
+    ],
+    "failures_by_case": []
+  },
+  "diagnostic_failures_before_repair": {
+    "concurrent writes and retry": {
+      "tests": 9,
+      "errors": 0,
+      "failures": 7,
+      "skipped": 0,
+      "passed": 2,
+      "sha256": "4e76734ea36c9559063a97f3327f345bdb0b9f6fb3c35ea567b80e26ece3dd62",
+      "skips": [],
+      "failures_by_case": [
+        "test_cp19h_withdrawal_preserves_interleaved_commit_and_prior_state[False-False]",
+        "test_cp19h_withdrawal_preserves_interleaved_commit_and_prior_state[False-True]",
+        "test_cp19h_withdrawal_preserves_interleaved_commit_and_prior_state[True-False]",
+        "test_cp19h_withdrawal_preserves_interleaved_commit_and_prior_state[True-True]",
+        "test_cp19h_repeated_withdrawal_cannot_undo_a_later_commit",
+        "test_trusted_commit_from_preopened_writer_preserves_other_owner",
+        "test_trusted_exact_retry_after_restart_does_not_strengthen_the_record"
+      ]
+    },
+    "waiting for trace": {
+      "tests": 2,
+      "errors": 0,
+      "failures": 2,
+      "skipped": 0,
+      "passed": 0,
+      "sha256": "6396ecc1fe6dc234bc01e3bdf12483b0c99a1167086c03ee642cc440a2cf5eec",
+      "skips": [],
+      "failures_by_case": [
+        "test_promoted_vertex_waits_for_trace_before_recall_or_strengthening[True]",
+        "test_promoted_vertex_waits_for_trace_before_recall_or_strengthening[False]"
+      ]
+    },
+    "failure trace": {
+      "tests": 1,
+      "errors": 0,
+      "failures": 1,
+      "skipped": 0,
+      "passed": 0,
+      "sha256": "aa41d02f33c6376e1d482b5664c895a9a7300d101a2ce1b8cd83a3abe8b018af",
+      "skips": [],
+      "failures_by_case": [
+        "test_successfully_logged_failure_cannot_confirm_pending_memory"
+      ]
+    },
+    "confirmation write interrupted": {
+      "tests": 1,
+      "errors": 0,
+      "failures": 1,
+      "skipped": 0,
+      "passed": 0,
+      "sha256": "adb1e44cfd32b9cab27bd934b94e79c006078f29207ba87a2debf6d7c7acacc4",
+      "skips": [],
+      "failures_by_case": [
+        "test_failed_confirmation_cannot_publish_a_pending_vertex_after_reboot"
+      ]
+    }
+  },
+  "collection": {
+    "previous": 4396,
+    "current": 4436,
+    "lost": 0,
+    "added": {
+      "tests/governed_execution/test_orchestrator.py": 4,
+      "tests/governed_execution/test_stage2_reported_sources.py": 6,
+      "tests/governed_execution/test_stage2_risk_policy.py": 21,
+      "tests/integration/phase19/test_truthmemory_truthlink_frost.py": 5,
+      "tests/memory/test_unified_memory_service.py": 4
+    },
+    "normalization": "Only the checkout root inside generated Windows test IDs was replaced."
+  },
+  "precommit": {
+    "ruff": "pass",
+    "typescript": "pass",
+    "eslint": "pass",
+    "mypy": "zero errors"
+  },
+  "frontend": {
+    "environment": "Node 24.14.0, pre-existing modules, no clean install",
+    "pre_change_failures": 6,
+    "selected": 64,
+    "passed": 64,
+    "vitest_log_sha256": "a0d77ce1a2eb0ff6d3914a4a2748a8fba9059a4a421497b7aaf979ac7589bc03"
+  },
+  "G06": {
+    "owner_decision": "Keep 2% decay and block high-risk delivery.",
+    "high_risk": 20,
+    "layer_8_blocks": 8,
+    "layer_10_blocks": 12,
+    "perfect_score_blocks": 4,
+    "standard_controls_with_one_trusted_record": 1
+  },
+  "G09_preflight_on_parent": {
+    "status": "unresolved, outside integration totals",
+    "tests": {
+      "tests": 21,
+      "errors": 0,
+      "failures": 3,
+      "skipped": 0
+    },
+    "passed": 18,
+    "failed": {
+      "test_one_slot_covers_concurrent_and_cancelled_attempts[two_requests]": "AssertionError: (2, ['completed', 'completed'])",
+      "test_one_slot_covers_concurrent_and_cancelled_attempts[cancel]": "AssertionError: (2, ['completed'])",
+      "test_failed_persona_ledger_write_stops_answer": "assert 1 == 0"
+    },
+    "ledger": {
+      "test_failed_persona_ledger_wri0": [
+        {
+          "purpose": "answer",
+          "status": "completed",
+          "success": 1,
+          "pricing_status": "available",
+          "tokens_in": 10,
+          "tokens_out": 5
+        }
+      ],
+      "test_one_slot_covers_concurren0": [
+        {
+          "purpose": "answer",
+          "status": "completed",
+          "success": 1,
+          "pricing_status": "available",
+          "tokens_in": 10,
+          "tokens_out": 5
+        },
+        {
+          "purpose": "answer",
+          "status": "completed",
+          "success": 1,
+          "pricing_status": "available",
+          "tokens_in": 10,
+          "tokens_out": 5
+        }
+      ],
+      "test_one_slot_covers_concurren1": [
+        {
+          "purpose": "answer",
+          "status": "completed",
+          "success": 1,
+          "pricing_status": "available",
+          "tokens_in": 10,
+          "tokens_out": 5
+        }
+      ]
+    },
+    "source_report_sha256": "77a8dede0b1cbc0c436125b4c977ce33fcc6e69507efddf99020894d07593adf"
+  },
+  "open_checks": [
+    "Full Windows and Linux suites and clean frontend build",
+    "Installed storage, service and backup qualification",
+    "Consent and approval records, direct readers and raw exports",
+    "Recovery of quarantined records abandoned before trace confirmation",
+    "Independent sign-off and release gates"
+  ]
+}

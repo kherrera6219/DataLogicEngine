@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-005 |
 | Title | Open production work and release blockers |
-| Document version | v1.27.0 |
+| Document version | v1.28.0 |
 | Product version | 4.5.0 |
 | Status | release_blocked |
 | Audience | Product owner, engineering, assurance, and release reviewers |
@@ -57,7 +57,7 @@ conditions, and exit gates remain authoritative in the active root plan.
 - [ ] Requalify all 29 connector failures and all 19 skipped cases on Windows
       with the approved locks and isolated services. Run the full patched
       suite with zero failures and zero setup or collection errors. Preserve
-      the 4,396 cases collected after CP19-F and justify count changes.
+      the 4,436 cases collected after the integrity checks and justify changes.
 - [ ] Verify the effective Windows Backend Tests requirement on main at
       integration time. Record CR-A3 disposition and Kevin's Phase A decision.
 - [x] Compare the 30-day control, 90-day substitution, duplicate sources,
@@ -68,8 +68,11 @@ conditions, and exit gates remain authoritative in the active root plan.
       separate owners, principals and tenants.
 - [ ] Keep G01-G04 open. Verify server-side consent and approval records,
       sensitivity, source supersession, prior-state comparisons and all
-      direct trusted-write callers. Exercise concurrent writes, abrupt
-      termination between replacements and full-request retries.
+      direct trusted-write callers. Verify full-request retries and reconcile
+      orphaned quarantine records without repeating a billable operation.
+- [x] Test simultaneous local writers, stale shutdown saves, record-specific
+      withdrawal, failed confirmation and a process exit between replacements.
+      See the [Windows results](reports/remediation/2026-12-24-CP19-DEH-local/integrity.json).
 - [x] Reproduce the 90-day substitution through local ingestion, retrieval,
       release and storage. Verify refusal, correct owner recall and exclusion
       of stale memory before and after indexing. See the
@@ -79,15 +82,20 @@ conditions, and exit gates remain authoritative in the active root plan.
       redaction and KA-026 propagation. The [Windows selection](reports/remediation/2026-12-24-CP19-DEH-local/checks.json)
       passed with one Neo4j skip. Keep the scope and exceptions in the
       [handoff](HANDOFF.md#december-24-restart-point).
-- [ ] Obtain the owner's decision on confidence decay and policy cutoffs.
-      In the [routing matrix](reports/remediation/2026-12-24-CP19-DEH-local/risk.json)
-      Layer 10 refused all 12 correct high-risk cases that passed Layer 8.
-      Preserve the unmeasured and sub-0.995 high-risk blocks. Count false
-      refusals separately from correct abstentions.
-- [ ] Keep G01-G06 open pending wider wording and scope controls, every
-      direct memory reader, installed storage and trace checks, saved chat,
-      display and export parity. Verify the standard-mode treatment of one
-      versus multiple unverified links. Stage 3 entry remains open.
+- [x] Record Kevin's December 24 decision to keep 2% confidence decay and
+      block high-risk delivery. All 20 high-risk controls remained blocked,
+      including four perfect scores. Standard risk retained its positive
+      control. Preserve the 0.995 minimum and report policy refusals separately.
+- [x] Exercise single, duplicate and multiple unverified web references.
+      Show distinct excerpts in the chat Sources panel with provenance,
+      explicit verification status and per-run isolation.
+- [ ] Keep G01-G06 open pending wider wording and scope controls, direct
+      memory readers, raw exports and counts, installed storage, saved chat
+      and trace parity. Verify accessibility and review the installed UI.
+- [ ] Keep Stage 3 entry and paid testing on hold. Resolve the G09 preflight
+      failures in concurrent admission, cancellation accounting and failed
+      persona ledger writes. Reconcile the unknown-price test with the budget
+      owner's decision before changing price policy. Preserve existing tests.
 
 ## December 21 checkpoint
 

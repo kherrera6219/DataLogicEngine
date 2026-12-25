@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-006 |
 | Title | Current checkpoint and next action |
-| Document version | v1.29.0 |
+| Document version | v1.30.0 |
 | Product version | 4.5.0 |
 | Status | active |
 | Audience | Product owner, maintainers, release reviewers, and the next execution session |
@@ -77,6 +77,48 @@ refresh the locks, and validate the candidate before updating PR #148.
 Require green Windows, Linux, coverage, security and build checks before
 merging. Keep Stage 3 implementation separate until the merge.
 
+### Memory, citation display and policy checks
+
+The `enterprise/stage-2-integrity` branch builds on the dependency repair
+candidate. The [Windows results](reports/remediation/2026-12-24-CP19-DEH-local/integrity.json)
+cover 1,015 passes, one Neo4j skip and zero errors or failures. Collection
+retained all 4,396 previous cases and added 40. That count describes
+collection only. The chat selection passed 64 tests using existing modules.
+
+**CP19-H.** Two pre-opened writers could lose a committed record. Withdrawing
+a failed promotion also removed an unrelated writer's change. The service
+now locks the graph before reading and updating it, checks for a newer
+revision and withdraws only the affected record. An exact retry keeps
+the same ID and importance. Full FROST checkpoint restoration stays separate.
+A forced process exit after backup replacement tested recovery from the
+pending rollback file before the next graph read.
+
+A governed write stays quarantined during trace submission. Tests opened
+a second service during that interval. Recall and review hid the record,
+a competing update to it was rejected and an unrelated write survived.
+A failure trace did not approve the record. A storage outage during
+confirmation and withdrawal left no released record after restart.
+A process exit before a trace decision may leave a quarantined record
+requiring reconciliation. Raw graph exports and statistics can include
+provisional state. Keep direct-reader, consent, full-request retry and
+installed recovery checks open. Never replay a provider call to repair
+an audit receipt.
+
+**G01–G03.** The chat Sources panel displays separately recorded web quotes
+even when they share a URL. It checks run and evidence identity, preserves
+line breaks and displays markup as plain text. The references remain
+provider-reported. The standard-mode controls delivered one unverified
+reference or its identical duplicate. Two different references or two
+different quotes on a single claim caused abstention. Requiring evidence
+blocked the unverified answer. The release rules did not change.
+
+**Stage 3 preflight only.** On the dependency repair parent, 18 existing
+controls passed and three additional mock-provider diagnostics failed.
+Two parallel requests consumed one remaining slot twice. A cancelled
+attempt was missing from the ledger. An answer call still went through
+after persona accounting failed. Resolve G09 before any paid evaluation.
+The diagnostics are separate from the integration results above.
+
 The installed December 18 application has no verified link to this source.
 Production and publication remain blocked.
 
@@ -134,15 +176,18 @@ Standard mode can still display a single provider-reported reference as
 unverified. Multiple unsupported links can trigger abstention. Saved chat,
 export, display parity and installed-client behavior remain unverified.
 
-**Policy decision required before changing release behavior.** The
+**G06 owner decision on December 24.** The
 [routing replay](reports/remediation/2026-12-24-CP19-DEH-local/risk.json)
 used 55 correct proposals and one incorrect control. Layer 8 blocked all
 32 high-risk proposals with unmeasured or sub-0.995 scores. The remaining
 12 high-risk proposals met that cutoff and all were refused at Layer 10.
 Even a score of 1.0 falls to 0.98 after decay, below 0.985. Three of
-eleven standard proposals were also refused after decay. Thresholds and
-weights remain unchanged. Decide how decay and the release cutoff should
-interact, then rerun the matrix and retain the refusal counts.
+eleven standard proposals were also refused after decay. Kevin kept the 2% reduction and the high-risk hold. No thresholds or
+weights changed. In a separate 20-case regression matrix, Layer 8 refused
+eight cases and Layer 10 refused the other twelve, including four perfect
+scores. The same evidence under standard risk produced an answer and one
+trusted record. Record correct high-risk answers withheld by policy
+separately from abstentions on conflicting evidence.
 
 **Windows verification.** The [local checks](reports/remediation/2026-12-24-CP19-DEH-local/checks.json)
 record 797 passes, one Neo4j skip and zero errors or failures. Collection
@@ -179,8 +224,9 @@ No affirmative memory-consent authority was verified.
 The storage tests reproduced five recovery failures, three ownership
 collisions and two silent trusted-write failures. The repairs isolate
 validated records by owner, principal and tenant, surface failed writes
-and restore both disk copies. Each file replacement is atomic. A crash
-between replacements and overlapping writers remain unqualified.
+and restore both disk copies. Each file replacement is atomic. The subsequent
+process-interruption and concurrent-writer checks are recorded above.
+Installed qualification remains open.
 
 **Verification.** On Windows, 465 selected cases passed, one local Neo4j
 case skipped and no tests failed or errored. The selection covered governed
