@@ -1888,7 +1888,7 @@ class GovernedExecutionOrchestrator:
                 context.warnings.append("validated_memory_proof_incomplete")
             return
         proposal.source_ids = verified_sources
-        self.knowledge_lifecycle.commit_validated_memory(proposal)
+        self.knowledge_lifecycle.commit_validated_memory(proposal, awaiting_trace=True)
 
     @staticmethod
     def _remaining_deadline_ms(context: GovernedContext) -> int:
@@ -2690,6 +2690,13 @@ class GovernedExecutionOrchestrator:
         retryable: bool = False,
         details: dict[str, Any] | None = None,
     ) -> GovernedResult:
+        # A logged failure is not the successful release receipt. Withdraw
+        # any pending write before constructing the failure's audit payload.
+        if (
+            context.memory_proposal is not None
+            and context.memory_proposal.awaiting_trace
+        ):
+            self._withdraw_memory(context)
         if context.stages and context.stages[-1].status is GovernedStageStatus.RUNNING:
             terminal_status = (
                 GovernedStageStatus.CANCELLED
@@ -2777,6 +2784,14 @@ class GovernedExecutionOrchestrator:
             self._emit(context, persistence)
             if context.lifecycle_failures:
                 raise RuntimeError("lifecycle transition publication did not commit")
+            if (
+                result.ok
+                and context.memory_proposal is not None
+                and context.memory_proposal.awaiting_trace
+            ):
+                self.knowledge_lifecycle.confirm_validated_memory(
+                    context.memory_proposal
+                )
             result.stages = context.stages
             return True
         except Exception as exc:  # noqa: BLE001 - persistence boundary

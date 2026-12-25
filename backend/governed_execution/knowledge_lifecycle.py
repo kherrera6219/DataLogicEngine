@@ -90,6 +90,16 @@ class StagedMemoryWrite:
     applied: bool = False
     receipt: dict[str, Any] | None = None
     checkpoint_id: str | None = None
+    # Never include rollback contents in the public receipt or trace.
+    _undo: dict[str, Any] = field(default_factory=dict, repr=False, compare=False)
+
+    @property
+    def awaiting_trace(self) -> bool:
+        return (
+            self.applied
+            and self.state == "committed"
+            and bool(self._undo.get("awaiting_trace"))
+        )
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -536,36 +546,35 @@ class KnowledgeLifecycleCoordinator:
     def commit_validated_memory(
         self,
         proposal: StagedMemoryWrite,
+        *,
+        awaiting_trace: bool = False,
     ) -> StagedMemoryWrite:
         if proposal.state != "staged" or proposal.applied:
             raise KnowledgeLifecycleError("memory proposal is not staged")
         service = self._memory()
         checkpoint_id = f"cp19h:{proposal.source_run_id}"
-        service.checkpoint(checkpoint_id)
         proposal.checkpoint_id = checkpoint_id
-        try:
-            vertex = service.consolidate(
-                proposal.content,
-                layer="L10",
-                persona="global",
-                metadata={
-                    "session_id": proposal.session_id,
-                    "source_ids": list(proposal.source_ids),
-                    "owner_user_id": proposal.owner_user_id,
-                    "principal_id": proposal.principal_id,
-                    "tenant_id": proposal.tenant_id,
-                    "quarantined": False,
-                    "lifecycle_state": "validated",
-                },
-                importance=1.2,
-                trusted=True,
-                source_run_id=proposal.source_run_id,
-                policy_result="release_authorized",
-                retention_class="validated_reasoning_memory",
-            )
-        except Exception:
-            service.restore(checkpoint_id)
-            raise
+        proposal._undo = {"awaiting_trace": awaiting_trace}
+        vertex = service.consolidate(
+            proposal.content,
+            layer="L10",
+            persona="global",
+            metadata={
+                "session_id": proposal.session_id,
+                "source_ids": list(proposal.source_ids),
+                "owner_user_id": proposal.owner_user_id,
+                "principal_id": proposal.principal_id,
+                "tenant_id": proposal.tenant_id,
+                "quarantined": False,
+                "lifecycle_state": "validated",
+            },
+            importance=1.2,
+            trusted=True,
+            _undo=proposal._undo,
+            source_run_id=proposal.source_run_id,
+            policy_result="release_authorized",
+            retention_class="validated_reasoning_memory",
+        )
         proposal.state = "committed"
         proposal.applied = True
         proposal.receipt = {
@@ -577,14 +586,24 @@ class KnowledgeLifecycleCoordinator:
         }
         return proposal
 
+    def confirm_validated_memory(self, proposal: StagedMemoryWrite) -> None:
+        if proposal.awaiting_trace:
+            self._memory().confirm_release(proposal._undo)
+            proposal._undo.clear()
+
     def rollback_validated_memory(
         self,
         proposal: StagedMemoryWrite | None,
     ) -> bool:
         if proposal is None or not proposal.checkpoint_id:
             return False
-        restored = bool(self._memory().restore(proposal.checkpoint_id))
+        if proposal.state == "rolled_back":
+            return True
+        if not proposal.applied or not proposal._undo:
+            return False
+        restored = bool(self._memory().withdraw_release(proposal._undo))
         if restored:
+            proposal._undo.clear()
             proposal.state = "rolled_back"
             proposal.applied = False
             proposal.receipt = {
