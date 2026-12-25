@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-006 |
 | Title | Current checkpoint and next action |
-| Document version | v1.31.0 |
+| Document version | v1.32.0 |
 | Product version | 4.5.0 |
 | Status | active |
 | Audience | Product owner, maintainers, release reviewers, and the next execution session |
@@ -110,6 +110,53 @@ provider-reported. The standard-mode controls delivered one unverified
 reference or its identical duplicate. Two different references or two
 different quotes on a single claim caused abstention. Requiring evidence
 blocked the unverified answer. The release rules did not change.
+
+### Saved evidence and receipt recovery
+
+The latest candidate is `enterprise/stage-2-trace-recovery`, based on the
+metering preflight below. [Windows evidence](reports/remediation/2026-12-24-CP19-DEH-local/trace_recovery.json)
+covers 1,272 selected passes, one existing Neo4j skip and zero failures or
+errors. Separate collection retained all 4,494 cases and added 40.
+The nine chat test files passed 121 cases with existing local modules.
+Ruff, mypy, frontend lint and type checking passed. The 20 high-risk
+controls remained blocked under the owner's unchanged 2% reduction.
+
+**G02 and G03.** The authenticated saved chat and trace restored all four
+citation markers in a repeated Unicode sentence. The original JSON export
+omitted every link. Kevin approved including the existing `citations`
+list on new exports. Each marker retains its position, claim, run, source
+and evidence ID. Historical downloads keep their stored payload. Both
+trace readers now keep incomplete provider counts unavailable independently,
+so an unknown input count can no longer hide the whole trace.
+
+Kevin also approved aligning the two conflicting fixture IDs in the
+Reasoning Trace tests. All previous assertions remain. The chat readers
+reject explicit run mismatches in saved metadata, stages, source bundles
+and downloads. Switching runs prevents an old export from downloading
+under the newly selected answer.
+
+A separate check used a synthetic transcript and the actual Flask session,
+trace and export routes. In a simulated browser the response showed two
+different excerpts from one page, one repeated citation and a title-only
+reference. All three sources remained unverified. The downloaded JSON
+matched the server document including all four citations and the manifest.
+Installed UI, keyboard navigation, scaling and signed-artifact checks remain open.
+
+**G09 preflight.** The previous internal writer could append usage without a
+reservation or overwrite the identity on an existing hold. Settlement now
+requires a matching live reservation, a terminal result and valid reported
+measurements. In disposable SQLite a child process reserved capacity and
+exited. A matching synthetic receipt settled the same row once without a
+new dispatch. Two competing receipts also produced one settlement. A
+missing or conflicting receipt leaves the hold for reconciliation.
+Do not infer an actual charge or automatically release the hold.
+
+The PostgreSQL dialect compiled 12 statements offline. This did not run
+the server, exercise the table lock or prove concurrency on PostgreSQL.
+Server binaries were unavailable and local container access was blocked.
+Verify real PostgreSQL transactions, external receipt provenance, pricing
+and interrupted-worker recovery separately. Keep the merge, Stage 3 entry,
+paid evaluation and release on hold.
 
 ### Memory visibility and provider budget preflight
 
