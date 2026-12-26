@@ -144,3 +144,30 @@ def test_malformed_snapshot_fails_without_echoing_private_content(tmp_path, caps
     target.write_text('{"private":42,"private":43}', encoding="utf-8")
     assert main([str(source), "--verify", str(target)]) == 1
     assert "private" not in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize("role", ["passage", "question"])
+def test_changing_a_passage_to_a_question_cannot_cross_splits(tmp_path, role, reverse):
+    first, second = _pair()
+    if role == "passage":
+        source = second["sources"][0]
+        source["text"] = "  " + first["input"].upper() + "  "
+        source["sha256"] = sha256(source["text"].encode()).hexdigest()
+    else:
+        second["input"] = first["sources"][0]["text"].upper() + "  "
+    rows = (second, first) if reverse else (first, second)
+    with pytest.raises(DatasetError, match="line 2"):
+        load_dataset(_write(tmp_path, *rows))
+
+
+def test_an_alias_of_the_same_passage_does_not_add_a_case(tmp_path):
+    first, second = _pair()
+    source = first["sources"][0]
+    second.update(
+        split=first["split"],
+        input=first["input"],
+        sources=[source, {**source, "id": "duplicate"}],
+    )
+    with pytest.raises(DatasetError, match="duplicates a question"):
+        load_dataset(_write(tmp_path, first, second))
