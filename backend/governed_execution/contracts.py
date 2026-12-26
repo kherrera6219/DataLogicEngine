@@ -125,6 +125,8 @@ class GovernedRequest:
     temperature: float = 0.7
     max_tokens: int = 1024
     created_at: datetime = field(default_factory=_now)
+    # Set only by the authenticated queue handler after checking the saved turn.
+    saved_retry_message: str | None = field(default=None, init=False, repr=False)
 
     def __post_init__(self) -> None:
         if self.contract_version != GOVERNED_CONTRACT_VERSION:
@@ -187,6 +189,14 @@ class GovernedRequest:
             temperature=getattr(request, "temperature", 0.7),
             max_tokens=getattr(request, "max_tokens", None) or 1024,
         )
+
+    @property
+    def original_trace_id(self) -> uuid.UUID:
+        """Correlation used by the first execution, including legacy text IDs."""
+        try:
+            return uuid.UUID(self.request_id)
+        except (TypeError, ValueError, AttributeError):
+            return uuid.uuid5(uuid.NAMESPACE_URL, f"dle-request:{self.request_id}")
 
     def query_text(self) -> str:
         for message in reversed(self.messages):
@@ -653,15 +663,10 @@ class GovernedContext:
     refinement_disposition: RefinementDisposition = field(init=False)
 
     def __post_init__(self) -> None:
-        # The caller knows request_id before execution begins. Reusing it as the
-        # run correlation ID lets the desktop subscribe before the first stage
-        # without creating a second ID authority.
-        try:
-            self.trace_id = str(uuid.UUID(self.request.request_id))
-        except (TypeError, ValueError, AttributeError):
-            self.trace_id = str(
-                uuid.uuid5(uuid.NAMESPACE_URL, f"dle-request:{self.request.request_id}")
-            )
+        # The desktop subscribes to the initial run by request ID. An approved
+        # retry keeps that idempotency key but needs its own trace and ledger.
+        if self.request.source != "offline_replay":
+            self.trace_id = str(self.request.original_trace_id)
         self.reasoning = GovernedReasoningState(
             request_id=self.request.request_id,
             trace_id=self.trace_id,

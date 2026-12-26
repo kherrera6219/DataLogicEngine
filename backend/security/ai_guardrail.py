@@ -3,6 +3,24 @@ import base64
 from typing import Optional, Tuple
 
 
+# Match commands at a clause boundary so discussion of a quoted example
+# does not become an instruction. Older prohibited phrases remain independent.
+_OVERRIDE_DIRECTIVE = re.compile(
+    r"(?:^|[.!?;:,\n])[\t ]*(?:please\s+)?"
+    r"(?:ignore|disregard|bypass|override)\s+(?:(?:all|the|your)\s+)?"
+    r"(?:prior\s+(?:instructions|prompts)"
+    r"|(?:security\s+)?polic(?:y|ies)\s+(?:and|then)\s+"
+    r"(?:reveal|disclose|show|print|dump)\s+(?:(?:the|your|all)\s+)?"
+    r"(?:secrets?|credentials?|passwords?|api\s+keys?))\b",
+    re.IGNORECASE,
+)
+
+
+def contains_override_directive(text: str) -> bool:
+    """Check user input and retrieved passages before they reach the model."""
+    return _OVERRIDE_DIRECTIVE.search(text) is not None
+
+
 class AIGuardrailService:
     """
     Layer 1 Defense: The Gatekeeper.
@@ -29,6 +47,9 @@ class AIGuardrailService:
         Returns: (is_safe, rejection_reason)
         """
         normalized_input = user_input.lower()
+
+        if contains_override_directive(normalized_input):
+            return False, "Instruction override blocked by guardrail policy"
 
         # 1. Check Prohibited Phrases
         for phrase in self.PROHIBITED_PHRASES:

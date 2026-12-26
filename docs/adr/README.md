@@ -4,9 +4,9 @@
 
 | Field | Value |
 |---|---|
-| Document version | v2.14.0 |
-| Last updated | 2026-08-11 |
-| Status | Active |
+| Document version | v2.15.0 |
+| Last updated | 2026-12-26 |
+| Status | Reference |
 | Owner | Platform Architecture |
 | Review cadence | Every 60 days |
 
@@ -35,6 +35,7 @@ ADR-0010. Its production-approval withholding remains in force.
 | [ADR-0008 governed MCP connector boundary](../archive/phase-16/adr/ADR-0008-governed-mcp-connector-boundary.md) | MCP 2025-11-25 stdio, exact consent, Windows containment, durable authority, and governed-result boundary | Accepted / Phase 11 engineering selection |
 | [ADR-0009 session library product model](../archive/phase-16/adr/ADR-0009-session-library-product-model.md) | Session Library over an implied independent Project/workspace model | Accepted / Phase 12 product semantics |
 | [ADR-0010 app-owned S3-compatible object store](ADR-0010-app-owned-s3-compatible-object-store.md) | Capability requirement and SeaweedFS implementation selection | Accepted for rebuilt installed qualification; production approval withheld |
+| [ADR-0011 document control](ADR-0011-document-control.md) | Document register, generated catalog and revision history | Accepted for the documentation system |
 
 ---
 
@@ -107,6 +108,10 @@ Positive, negative, and operational consequences.
 - Supersedes: none
 - Superseded by: none
 ```
+
+## Change notes for v2.15.0
+
+1. Added ADR-0011 for the documentation control system.
 
 ## Change notes for v2.13.0
 

@@ -6,9 +6,11 @@
 |---|---|
 | Document ID | DLE-ASR-004 |
 | Title | KA and TruthCore validation dossier |
-| Document version | v1.6.0 |
+| Document version | v1.6.1 |
+| Last updated | 2026-12-26 |
 | Product version | 4.5.0 |
-| Status | release_blocked |
+| Status | In Review |
+| Assurance status | release_blocked |
 | Audience | AI assurance, quality, product owner, architecture, independent reviewers, and evaluators |
 | Owner | AI Assurance |
 | Approver | Kevin Herrera, Product Owner |

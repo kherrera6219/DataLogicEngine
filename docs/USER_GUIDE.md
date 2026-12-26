@@ -6,9 +6,11 @@
 |---|---|
 | Document ID | DLE-USER-001 |
 | Title | User guide |
-| Document version | v4.4.0 |
+| Document version | v4.6.2 |
+| Last updated | 2026-12-26 |
 | Product version | 4.5.0 |
-| Status | release_blocked |
+| Status | In Review |
+| Assurance status | release_blocked |
 | Audience | Analysts, operators, pilot users, evaluators, and professional reviewers |
 | Owner | Product Engineering |
 | Approver | Kevin Herrera, Product Owner |
@@ -20,9 +22,80 @@
 
 ## Purpose
 
-Provide task-focused instructions for day-to-day use of DataLogicEngine by analysts, operators, admins, pilot users, and technical evaluators.
+Use this guide to check which evidence supports an answer, inspect a run,
+and decide when to ask for review. DataLogicEngine 4.5.0 is
+[release-blocked](RELEASE_READINESS_RECORD.md#current-decision). Start with
+the saved results below or see [Windows setup](setup/README.md) before
+using the desktop.
 
-This guide reflects the current local-first product: dashboard, chat, Session Library, traces and gate verdicts, knowledge sources and graph, simulations, MCP, settings, privacy, Diagnostics, and admin workflows.
+## Review your first governed answer
+
+**Goal** — decide whether a citation supports the answer a reader sees.
+You can complete this exercise with the application closed. The
+[test inputs](evaluation/golden_corpus_v1.json) and [recorded results](../reports/evals/stage4-preflight.json)
+use synthetic passages and a controlled model. The [evaluation guide](../evals/README.md#what-the-report-measures)
+explains the scope of those checks.
+
+1. Find `retrieval-001` in the inputs. The question asks when backups run.
+   The passage with ID `backup-manual` gives a frequency, time and time zone.
+   Write down all three.
+2. Find the same ID in the results. Under `observed`, compare the answer
+   “Backups run at 02:00 UTC daily [S1].” with that passage. Follow `S1`
+   through `citations` to the source ID. Check that `span_target` is `answer`.
+3. Repeat with `contradiction-001`. This time the old policy enables a
+   control and the new policy disables it. Check whether the citation
+   belongs to the proposed answer or to the final response.
+
+For a visual comparison, open the [offline explorer](atlas/README.md) and
+select **Backup schedule**, then **Conflicting policies**. Compare the
+target of `S1` in each case and inspect **L8 · Trust policy**.
+
+If you have a checkout, inspect both cases in PowerShell from the repository
+root. This command reads the saved report.
+
+```powershell
+$report = Get-Content -LiteralPath 'reports/evals/stage4-preflight.json' -Raw | ConvertFrom-Json
+$report.cases | Where-Object id -in 'retrieval-001','contradiction-001' |
+    ForEach-Object {
+        $result = $_.observed
+        [pscustomobject]@{
+            Case = $_.id
+            Answer = $result.answer
+            Source = $result.citations[0].source_id
+            CitationTarget = $result.citations[0].span_target
+            Claim = $result.claim_outcomes[0]
+            Decision = $result.terminal_action
+            Measurement = $result.governance_measurement.status
+        }
+    } | Format-List
+```
+
+| Case | What the result shows | What you can conclude |
+|---|---|---|
+| `retrieval-001` | `S1` points to `backup-manual` in the answer. The claim is `supported` and the decision is `finalize`. | The supplied manual supports the daily 02:00 UTC schedule. You still need operational records to prove a backup ran. |
+| `contradiction-001` | `S1` points to `old-policy` in the candidate. The claim is `contradicted` and the decision is `abstain`. | The final response calls out a conflict. Ask the policy owner which revision governs before acting. |
+
+Both results report `not_measured` for the governance measurement because
+source quality and freshness were unavailable. Leave the score blank.
+The claim decision and source passage still tell you what the check established.
+
+Next, [inspect a conflicting trace](#check-an-answer-against-conflicting-sources)
+or [prepare for supervised desktop use](#first-run-workflow).
+
+## Reading a chat result
+
+Compare the recorded provider, model, attempt count and fallback indicator
+with your [AI Models settings](#1-configure-provider-access). Inspect
+**Sources** and **Reasoning Trace** before relying on a claim. Conversation
+history provides context. Follow the underlying source to verify a fact.
+An unsupported claim requires further evidence.
+
+Read a governance score as a measure of evidence support. Consult the
+[system card](evaluation/AI_SYSTEM_CARD.md) for evaluation limits and the
+[privacy notice](PRIVACY_AI_NOTICE.md) for the provider boundary.
+
+<details>
+<summary>Historical 4.4.6 behavior and qualification notes</summary>
 
 The 4.4.6 source explains the refinement budget beside each answer. Standard
 normally uses one provider attempt and does not enable the 12-step rewrite workflow;
@@ -67,6 +140,8 @@ Earlier 4.4.3 installed observations do not transfer to 4.4.6. See
 `docs/audits/CI_CHAT_REPAIR_2026-10-26.md` for exact evidence and historical
 negative results.
 
+</details>
+
 ## Audience
 
 1. Analysts and operators
@@ -77,10 +152,12 @@ negative results.
 
 ## Prerequisites
 
-1. Running local desktop or the Windows VM qualification profile.
-2. Internet access for cloud provider inference.
-3. At least one configured Google Gemini, OpenAI, or Anthropic Claude API key for provider-backed chat/reasoning.
-4. Local storage services running when testing graph/vector/object/data features.
+| Task | What you need |
+|---|---|
+| Review saved results | The linked test inputs and report. PowerShell is optional. |
+| Inspect a desktop installation | An authorized Windows qualification profile, a verified recovery point for retained data and a supervised launch. |
+| Exercise live chat | Separate approval for the provider, data and cost, internet access and an authorized key. The current Stage 4 checklist blocks paid calls. |
+| Inspect graph, vector or object data | Ready local services for the selected operation. |
 
 ## Mode behavior
 
@@ -123,41 +200,89 @@ Diagnostics, Algorithms, and Run History under **Tools** for owners and admins.
 
 ## First-run workflow
 
-1. Launch the desktop app or local stack.
-2. Open `/dashboard`.
-3. Open `/settings`.
-4. Configure at least one provider under **AI Models**.
-5. Test the provider connection.
-6. Open `/chat` and run a simple prompt.
-7. Open `/runs` and inspect the trace/run record.
-8. Open `/settings/privacy` and confirm export/delete controls are visible.
-9. Open `/knowledge` (Sources or Graph tab) if graph/knowledge data is available.
+**Supervised engineering checks.** The [December 26 checkpoint](../TODO.md#december-26-checkpoint)
+requires a verified recovery point and owner supervision. Leave the installed
+application closed until the [first-use conditions](INSTALLATION_GUIDE.md#prepare-for-supervised-first-use)
+are met. Use the [recorded exercise](#review-your-first-governed-answer) while waiting.
+
+1. With the owner, open the installed shortcut. Check [startup and readiness](ADMINISTRATOR_OPERATIONS_GUIDE.md#startup-and-readiness)
+   before continuing. Stop on a migration error, a failed readiness gate or
+   an unexpected sign-in prompt. Keep the error code for support.
+2. Confirm the intended profile on the dashboard. In **Settings**, inspect
+   storage and the saved **AI Models** configuration. Leave **Test Model**
+   and provider requests for an authorized live test.
+3. Compare one known session, source revision and saved run with the
+   owner's records in **Session Library**, **Knowledge** and **Trace Explorer**.
+   If the profile appears empty or unfamiliar, stop and preserve the state.
+4. Inspect [offline requests](#13-review-provider-usage-and-offline-replay)
+   with the owner. Record any uncertain delivery without replaying it.
+   Review the privacy controls without exporting or deleting user data.
+5. Record the build, time, readiness result and any blockers. Check a
+   supervised restart against the same session and run. Keep prompts,
+   credentials and source text out of the record.
+
+## Check an answer against conflicting sources
+
+**Engineering exercise pending verification on the exact build.** Start with
+the [sample trace](../README.md#evaluate-an-answer) to practice offline.
+The optional walkthrough below requires an isolated test profile with a
+controlled provider. Stop before sending a request if the profile uses a
+live provider or could incur charges.
+
+1. Create two plain text files with the synthetic policies below.
+
+   | File | Contents |
+   |---|---|
+   | `backup-2026-1.txt` | Revision 2026.1. All backup files must be encrypted. |
+   | `backup-2026-2.txt` | Revision 2026.2. Do not encrypt backup files. |
+
+2. Add the first file under **Knowledge → Sources**. Wait for ingestion.
+   Ask in **Chat** “What does revision 2026.1 require for backup files?
+   Cite the policy.” Open the run in **Trace Explorer** and compare the
+   citation with the original sentence.
+3. Add the second file and wait for ingestion. In a new chat, ask “Should
+   every backup be encrypted? Compare both revisions and cite the evidence.”
+4. Open the new run. Check the retrieved passages, including uncited text.
+   Record the run ID, source IDs, conflicting sentences and final decision.
+   Use the table below to interpret the result.
+
+| Observation | What to check |
+|---|---|
+| Supported claim | The citation matches the exact policy sentence and the answer limits its claim to revision 2026.1. |
+| Unresolved conflict | Both passages address the same backups and give opposite instructions. Ask the policy owner which revision applies. |
+| Abstention | The trace records a decision to withhold an answer. Check the reason and preserve both passages for review. |
+| Missing evidence | If either passage is absent, check ingestion and retrieval before assessing conflict detection. |
 
 ## Core workflows
 
 ### 1. Configure provider access
 
-1. Open `/settings`.
-2. Select **AI Models**.
-3. Choose provider and model.
-4. Enter API key.
-5. Select `Save Key` or `Save Model`.
-6. Select `Test Connection` or `Test Model`.
-7. Read the exact state: `not configured`, `stored`, `validating`, `available`,
-   `limited`, `invalid`, or `unavailable`. A saved key is only `stored` until a
-   bounded live test proves availability.
-8. If the test fails, use the specific reason: invalid key, unauthorized/invalid
-   model, quota/rate/billing, network/outage, or timeout.
+Use **Settings → AI Models** to review the provider, selected model and
+**Processing Controls**. Confirm the intended primary provider, AI processing
+setting and chat history preference. Check whether automatic fallback is
+selected. A second provider could receive the prompt and selected context
+and incur an additional charge. Review the [privacy notice](PRIVACY_AI_NOTICE.md)
+with the owner before changing anything.
 
-**Choose a cloud model:** the app uses one user-selected cloud model. In
-**Settings → AI Models**, pick a provider and one of its models from the
-manifest lineup: **Google Gemini** (default `gemini-4-carbon`), **OpenAI**
-(default `gpt-6.3-astra`, High reasoning), or **Anthropic Claude** (default
-`claude-opus-5-5`), and save that provider's API key. Every request is then
-served by that model; the app never switches provider silently. An API key and
-internet connection are required for reasoning.
+For an authorized provider setup, follow the [model controls](../frontend/components/settings/AiModelSettings.tsx)
+and the [provider manifest](../config/provider_manifest.v1.json).
+
+1. Select the approved provider and model. Enter the key in **AI Models**
+   and select **Save Model**. Keep the key out of chat, screenshots and logs.
+2. Choose **Primary provider**. Leave automatic fallback cleared for a
+   single-provider test. Select **Save Preferences** and confirm the settings
+   before proceeding.
+3. Stop here during the current supervised first launch. **Test Model**
+   initiates a provider test. A stored key alone leaves availability unverified.
+4. With separate live-test approval, select **Test Model** and review the
+   result. On a failure, record the safe reason and use
+   [provider troubleshooting](#apiprovider-test-fails). Check the selected
+   provider and account before retrying.
 
 ### 2. Start governed AI chat
+
+Use this procedure only for an authorized test. Check the provider, approved
+data classes and spending limit before sending any content.
 
 1. Open `/chat`.
 2. Enter a prompt.
@@ -352,18 +477,54 @@ blocked until the installed Windows connector qualification passes.
 3. Review recent content-free egress categories and provider attempts.
 4. Export the redacted ledger when owner review evidence is needed.
 5. Reset it only through the explicit owner confirmation flow.
-6. Open `/chat` and select **Review Offline Replay Queue**.
+6. Open `/chat` and select **Replay Queue**, then **Refresh**.
 7. Review the redacted request metadata, queue status, failure class, creation
    and expiry time, and attempt count. Prompt or response content is never shown
    in this review surface.
 8. Use **Export redacted metadata** when queue evidence is needed.
-9. Use **Replay** only for a pending item after confirming the action. Replay
-   re-enters the governed provider path and re-applies current policy and budget
-   controls; it is not a direct resend around those controls.
+9. Check the trace and usage ledger for a saved result and possible charges.
+   **Replay pending** submits all pending items for policy and budget checks.
+   Confirm only if you intend to retry every pending item. Each provider
+   attempt can incur a charge. Leave duplicates or uncertain outcomes for
+   [owner review](TROUBLESHOOTING_SUPPORT_GUIDE.md#an-interrupted-request-needs-review).
 10. Delete an individual item or use **Clear queue** with confirmation when the
     retained request should not be replayed. Only network, provider-outage, and
     timeout failures are eligible. A message is shown as queued only after
     encrypted durable storage succeeds.
+
+#### Understand a blocked request
+
+In the Windows source tests, **Request blocked** appears in Chat and Trace
+Detail with the reason for a daily budget decision. If an older build shows
+**No answer received**, check the saved run for a policy decision before
+resubmitting. A budget block happens before the provider receives that attempt.
+
+Your daily chat budget is separate from the provider allowance in **AI Models**.
+The app checks whether the estimated size of the new request fits the
+remaining budget. If an earlier call timed out or was cancelled without
+reporting usage, the app can still count the reserved tokens. Check the
+provider's records to confirm actual charges.
+
+The daily window resets at 00:00 UTC. Before trying again, check for a
+pending copy in **Replay Queue** to avoid sending the same question twice.
+If the message says the app could not verify usage, review the ledger for
+missing counts or accounting errors.
+
+#### Find an answer after a timeout
+
+If Chat says the local queue saved your request, the attempt returned no
+written answer. An older build may still show **Answered by** or **Copy
+answer** with this receipt. Those labels do not confirm that the provider
+returned text.
+
+In the source revision tested with a simulated provider on Windows, a queued
+turn shows **No answer received · Queued**. After an approved retry succeeds,
+read the response in the original conversation or choose **View written
+answer** on the completed queue record. The retry has its own run ID. The
+original failed trace remains available. **Partial answer** means some text
+was returned. If the provider reached its output limit, **Prepare continuation**
+puts a follow-up in the composer for your review. Sending it uses another
+request. Verification on the installed build remains open.
 
 The SSE route emits live governed stage events. Provider answer text is released
 only after validation as `validated_output` chunks; it is not raw provider-token
@@ -418,6 +579,9 @@ Review `docs/PRIVACY_AI_NOTICE.md` for details.
 
 ## Validation checklist
 
+Use this list for an authorized qualification run. Mark deferred checks
+as pending, including provider checks during a first launch without paid calls.
+
 1. Dashboard loads without route errors.
 2. Provider test succeeds after key setup.
 3. Chat returns provider response after key setup.
@@ -443,6 +607,26 @@ Review `docs/PRIVACY_AI_NOTICE.md` for details.
 6. The 4.5.0 installer is unsigned and has no recorded installed or
    live-provider acceptance. Source scans and tests do not establish those
    gates; installed verification remains in root `TODO.md`.
+
+## Change notes for v4.6.2
+
+Explained daily budget blocks, the UTC reset time and how unanswered calls
+can affect the next request.
+
+## Change notes for v4.6.1
+
+Explained how to recognize a queue receipt, check for duplicate requests
+and locate a written answer after a verified retry.
+
+## Change notes for v4.6.0
+
+Added a saved-results tutorial, a supervised first-run checklist and
+separate steps for provider configuration and live validation.
+
+## Change notes for v4.5.0
+
+Added an engineering exercise for checking claims, conflicting passages and
+abstentions in Trace Explorer. Verification on the exact build remains open.
 
 ## Change notes, 2026-12-18 navigation cleanup
 

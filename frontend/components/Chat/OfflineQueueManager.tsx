@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { Archive, Download, Play, RefreshCw, Trash2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -17,6 +18,7 @@ import { request } from '@/lib/api';
 
 type OfflineQueueItem = {
   id: string;
+  idempotency_key?: string;
   status: string;
   failure_class?: string | null;
   created_at?: string | null;
@@ -71,11 +73,18 @@ function downloadJson(filename: string, payload: unknown): void {
   URL.revokeObjectURL(url);
 }
 
-export function OfflineQueueManager() {
+interface OfflineQueueProps {
+  refreshKey?: number;
+  onReplayed?: (queueId: string, runId: string, originalRequestId?: string) => void;
+}
+
+export function OfflineQueueManager({ refreshKey, onReplayed }: OfflineQueueProps) {
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
   const [snapshot, setSnapshot] = useState<OfflineQueueSnapshot | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [refreshing, setLoading] = useState(true);
+  const [loadedKey, setLoadedKey] = useState(refreshKey);
+  const loading = refreshing || loadedKey !== refreshKey;
   const [action, setAction] = useState<'replay' | 'clear' | string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState('');
@@ -113,12 +122,15 @@ export function OfflineQueueManager() {
         setError(refreshError instanceof Error ? refreshError.message : 'Offline replay queue is unavailable.');
       })
       .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          setLoadedKey(refreshKey);
+          setLoading(false);
+        }
       });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [refreshKey]);
 
   const pendingCount = snapshot?.counts.pending ?? 0;
   const reviewCount = snapshot?.counts.review_required ?? snapshot?.items.filter((item) => item.status === 'review_required').length ?? 0;
@@ -133,13 +145,19 @@ export function OfflineQueueManager() {
 
   const handleReplay = async () => {
     if (!pendingCount) return;
-    if (!window.confirm(`Replay ${pendingCount} pending request${pendingCount === 1 ? '' : 's'} through current policy and budget checks?`)) return;
+    if (!window.confirm(`Replay ${pendingCount} pending request${pendingCount === 1 ? '' : 's'} through current policy and budget checks? Each attempt can incur a charge. Check usage and remove any duplicates first.`)) return;
     setAction('replay');
     setError(null);
     try {
       const result = await request<ReplayResponse>('/gateway/offline-queue/replay', { method: 'POST' });
       if (!result || !isQueueSnapshot(result.queue)) throw new Error('Replay response was invalid.');
       setSnapshot(result.queue);
+      for (const item of result.queue.items) {
+        if (item.status === 'completed' && item.response?.run_id &&
+            result.results.some((receipt) => receipt.id === item.id && receipt.status === 'completed')) {
+          onReplayed?.(item.id, item.response.run_id, item.idempotency_key);
+        }
+      }
       const review = result.results.filter((item) => item.status === 'review_required').length;
       const failed = result.results.filter((item) => item.status !== 'completed' && item.status !== 'review_required').length;
       const completed = result.results.filter((item) => item.status === 'completed').length;
@@ -265,7 +283,11 @@ export function OfflineQueueManager() {
                           <p>Created: {formatDate(item.created_at)} · Expires: {formatDate(item.expires_at)}</p>
                           <p>{item.encrypted ? 'Encrypted payload' : 'Encryption state unavailable'} · {item.payload_bytes ?? 'Unknown'} bytes · {item.attempts ?? 0} replay attempts</p>
                           {item.last_error && <p className="text-red-700 dark:text-red-300">Last error: {item.last_error}</p>}
-                          {item.response?.run_id && <p>Run: {item.response.run_id}</p>}
+                          {item.response?.run_id && (
+                            <Link className="underline" href={`/runs/view?trace=${encodeURIComponent(item.response.run_id)}`}>
+                              {item.status === 'completed' ? 'View written answer' : `Run: ${item.response.run_id}`}
+                            </Link>
+                          )}
                         </div>
                         <Button
                           variant="ghost"

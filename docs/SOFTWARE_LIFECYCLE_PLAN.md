@@ -6,9 +6,11 @@
 |---|---|
 | Document ID | DLE-ENG-005 |
 | Title | Software lifecycle and configuration-management plan |
-| Document version | v1.4.2 |
+| Document version | v1.5.0 |
+| Last updated | 2026-12-26 |
 | Product version | 4.5.0 |
-| Status | active |
+| Status | In Review |
+| Assurance status | active |
 | Audience | Product owner, engineering, quality, security, release, operations, and professional reviewers |
 | Owner | Release Engineering |
 | Approver | Kevin Herrera, Product Owner |
@@ -25,7 +27,7 @@ product from approved requirements through design, implementation, verification,
 signed release, operation, incident response, update, and retirement. Schedule or
 demonstration pressure does not waive an exit gate.
 
-CP19-L passed, but the lifecycle remains at CP19-M. The available unsigned
+The following 4.4.6 results are historical. CP19-L passed, but the lifecycle remains at CP19-M. The available unsigned
 4.4.6 installer was built from clean source commit `0f0d51d1` and passes
 payload checks. Local portable and installed acceptance have not been run for
 that artifact. The 4.4.6 repair removed the NLTK dependency path; replacement
@@ -48,7 +50,7 @@ full-history rerun; future candidate scans remain required.
 | `frontend/package-lock.json` | Exact Node/Electron dependency authority |
 | `config/release-channel.json` | Candidate versus production promotion boundary |
 | `config/release-trust-policy.json` | Signing/update/distribution trust decisions |
-| `config/documentation-authority.json` | Canonical documents and source dispositions |
+| `docs/document-register.json` | Controlled documents, revisions and source dispositions |
 | Git commit/tag and release manifest | Immutable source and artifact identity |
 
 Generated inventories, schemas, OpenAPI, SBOMs, attestations, and evidence are
@@ -158,7 +160,9 @@ replay/interruption/rollback, staged activation, and offline gates pass.
 
 ## Documentation lifecycle
 
-Canonical documents use controlled IDs, version, product binding, status,
+The [documentation standards](DOCUMENTATION_STANDARDS.md) govern authorship,
+review and retirement. [ADR-0011](adr/ADR-0011-document-control.md) sets the
+32-document cap. Canonical documents use controlled IDs, version, product binding, status,
 audience, owner, approver, authority, classification, review date/trigger, and
 requirements/evidence. Status uses the controlled vocabulary and never converts
 planned or qualification-only work into current production behavior.
@@ -185,10 +189,6 @@ eligible for production support.
 
 ## Current status
 
-Product 4.4.6 is `release_blocked`. CP16-F documentation replacement and
-CP17-A through CP17-D consolidation are complete; CP17-E and CP19-M exact
-signed clean-installed acceptance remain open. The unsigned 4.4.6 engineering
-installer exists, but its installed acceptance remains open. Differing
-independent build hashes, installed/manual/independent gates, legal/signing
-decisions, and installed/independent acceptance of the selected object store
-keep production/public release at **NO-GO**. Alert 389 remains fixed.
+Product 4.5.0 is `release_blocked`. Check the [release record](RELEASE_READINESS_RECORD.md)
+and [handoff](../HANDOFF.md) for current evidence. Signed clean-installed
+acceptance remains open. Production/public release remains **NO-GO**.

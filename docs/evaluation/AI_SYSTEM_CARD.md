@@ -6,9 +6,11 @@
 |---|---|
 | Document ID | DLE-ASR-003 |
 | Title | AI system card and evaluation report |
-| Document version | v1.5.0 |
+| Document version | v1.5.1 |
+| Last updated | 2026-12-26 |
 | Product version | 4.5.0 |
-| Status | release_blocked |
+| Status | In Review |
+| Assurance status | release_blocked |
 | Audience | Users, evaluators, AI assurance reviewers, risk reviewers, and release authority |
 | Owner | AI Assurance |
 | Approver | Kevin Herrera, Product Owner |

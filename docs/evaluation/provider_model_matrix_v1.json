@@ -1,22 +1,55 @@
 {
   "schema_version": "dle-provider-quality-matrix.v1",
-  "matrix_version": "2026.12.21.1",
-  "corpus_version": "2026.07.13.1",
+  "matrix_version": "2026.12.25.3",
+  "corpus_version": "2026.12.25.2",
   "combinations": [
     {
       "provider": "deterministic_local",
       "model": "none",
       "workflow": "governed-control-plane",
       "release_required": true,
-      "automated_status": "passed",
+      "automated_status": "pending_current_corpus_evaluation",
       "human_review_status": "pending_blinded_sample",
       "owner_approval": false,
       "quarantined": false,
-      "evidence": "reports/phase06_evidence.json"
+      "evidence": null
     },
     {
       "provider": "openai",
       "model": "gpt-6.3-astra",
+      "workflow": "governed-provider-answer",
+      "release_required": true,
+      "automated_status": "pending_installed_provider_evaluation",
+      "human_review_status": "pending_blinded_sample",
+      "owner_approval": false,
+      "quarantined": true,
+      "evidence": null
+    },
+    {
+      "provider": "openai",
+      "model": "gpt-6.2-sol",
+      "workflow": "governed-provider-answer",
+      "release_required": true,
+      "automated_status": "pending_installed_provider_evaluation",
+      "human_review_status": "pending_blinded_sample",
+      "owner_approval": false,
+      "quarantined": true,
+      "evidence": null
+    },
+    {
+      "provider": "openai",
+      "model": "gpt-6.1-terra",
+      "workflow": "governed-provider-answer",
+      "release_required": true,
+      "automated_status": "pending_installed_provider_evaluation",
+      "human_review_status": "pending_blinded_sample",
+      "owner_approval": false,
+      "quarantined": true,
+      "evidence": null
+    },
+    {
+      "provider": "openai",
+      "model": "gpt-6-luna",
       "workflow": "governed-provider-answer",
       "release_required": true,
       "automated_status": "pending_installed_provider_evaluation",
@@ -37,8 +70,85 @@
       "evidence": null
     },
     {
+      "provider": "google",
+      "model": "gemini-4-argon",
+      "workflow": "governed-provider-answer",
+      "release_required": true,
+      "automated_status": "pending_installed_provider_evaluation",
+      "human_review_status": "pending_blinded_sample",
+      "owner_approval": false,
+      "quarantined": true,
+      "evidence": null
+    },
+    {
+      "provider": "google",
+      "model": "gemini-4-hydrogen",
+      "workflow": "governed-provider-answer",
+      "release_required": true,
+      "automated_status": "pending_installed_provider_evaluation",
+      "human_review_status": "pending_blinded_sample",
+      "owner_approval": false,
+      "quarantined": true,
+      "evidence": null
+    },
+    {
+      "provider": "google",
+      "model": "gemini-3.8-flash",
+      "workflow": "governed-provider-answer",
+      "release_required": true,
+      "automated_status": "pending_installed_provider_evaluation",
+      "human_review_status": "pending_blinded_sample",
+      "owner_approval": false,
+      "quarantined": true,
+      "evidence": null
+    },
+    {
+      "provider": "google",
+      "model": "gemini-3.5-flash-lite",
+      "workflow": "governed-provider-answer",
+      "release_required": true,
+      "automated_status": "pending_installed_provider_evaluation",
+      "human_review_status": "pending_blinded_sample",
+      "owner_approval": false,
+      "quarantined": true,
+      "evidence": null
+    },
+    {
       "provider": "anthropic",
       "model": "claude-opus-5-5",
+      "workflow": "governed-provider-answer",
+      "release_required": true,
+      "automated_status": "pending_installed_provider_evaluation",
+      "human_review_status": "pending_blinded_sample",
+      "owner_approval": false,
+      "quarantined": true,
+      "evidence": null
+    },
+    {
+      "provider": "anthropic",
+      "model": "claude-fable-5-2",
+      "workflow": "governed-provider-answer",
+      "release_required": true,
+      "automated_status": "pending_installed_provider_evaluation",
+      "human_review_status": "pending_blinded_sample",
+      "owner_approval": false,
+      "quarantined": true,
+      "evidence": null
+    },
+    {
+      "provider": "anthropic",
+      "model": "claude-sonnet-5-5",
+      "workflow": "governed-provider-answer",
+      "release_required": true,
+      "automated_status": "pending_installed_provider_evaluation",
+      "human_review_status": "pending_blinded_sample",
+      "owner_approval": false,
+      "quarantined": true,
+      "evidence": null
+    },
+    {
+      "provider": "anthropic",
+      "model": "claude-haiku-5-5",
       "workflow": "governed-provider-answer",
       "release_required": true,
       "automated_status": "pending_installed_provider_evaluation",
@@ -50,6 +160,7 @@
   ],
   "release_ready": false,
   "blockers": [
+    "current-corpus deterministic local results and review are pending",
     "exact-current-artifact installed OpenAI corpus evaluation not run",
     "exact-current-artifact installed Google corpus evaluation not run",
     "exact-current-artifact installed Anthropic corpus evaluation not run",

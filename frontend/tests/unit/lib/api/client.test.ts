@@ -190,6 +190,47 @@ describe('lib/api/client', () => {
       expect(mutationHeaders.get('X-CSRF-Token')).toBe('desktop-csrf-token');
     });
 
+    it('preserves a governed 403 without retrying the desktop chat POST or refreshing its session', async () => {
+      vi.mocked(shouldUseDesktopSessionFlow).mockReturnValue(true);
+      vi.mocked(isDesktopRendererRuntime).mockReturnValue(true);
+      const denial = {
+        error: 'Daily token accounting unavailable',
+        code: 'GOVERNANCE_BLOCK',
+        run_id: 'blocked-at-admission',
+        status: 'policy_block',
+        failure: {
+          kind: 'policy_block', code: 'GOVERNANCE_BLOCK', stage: 'admission',
+          message: 'Daily token accounting unavailable', retryable: false, details: {},
+        },
+      };
+      const fetchMock = vi.fn()
+        .mockResolvedValueOnce(createMockResponse({ status: 403, ok: false, json: denial }));
+      vi.stubGlobal('fetch', fetchMock);
+      const { request, ApiError } = await loadClientModule();
+      const result = request('/gateway/chat', {
+        method: 'POST', headers: { 'X-CSRF-Token': 'current-token' }, body: '{}',
+      });
+      await expect(result).rejects.toBeInstanceOf(ApiError);
+      await expect(result).rejects.toMatchObject({ status: 403, message: denial.error, payload: denial });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(fetchMock.mock.calls[0][0]).toContain('/gateway/chat');
+    });
+
+    it('retries chat on a CSRF denial and preserves the actual result of that retry', async () => {
+      const fetchMock = vi.fn()
+        .mockResolvedValueOnce(createMockResponse({ status: 403, ok: false, json: { error: 'Invalid CSRF token' } }))
+        .mockResolvedValueOnce(createMockResponse({ json: { data: { csrf_token: 'refreshed-token' } } }))
+        .mockResolvedValueOnce(createMockResponse({ json: { data: { response: 'Written answer' } } }));
+      vi.stubGlobal('fetch', fetchMock);
+      const { request } = await loadClientModule();
+      await expect(request('/gateway/chat', {
+        method: 'POST', headers: { 'X-CSRF-Token': 'expired-token' }, body: '{}',
+      })).resolves.toEqual({ response: 'Written answer' });
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+      expect(fetchMock.mock.calls[1][0]).toContain('/auth/csrf-token');
+      expect(fetchMock.mock.calls[2][1].headers.get('X-CSRF-Token')).toBe('refreshed-token');
+    });
+
     it('retries a mutation after a CSRF refresh on 403', async () => {
       const fetchMock = vi
         .fn()

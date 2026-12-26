@@ -8,14 +8,15 @@ The 72-route controlled archive is authorized only by the passing CP16-F closure
 
 | Existing path | Class | Disposition | Target | Basis |
 |---|---|---|---|---|
-| `AGENTS.md` | `engineering_maintenance` | authoritative input | `AGENTS.md` | normative legal or temporary program authority outside the final canonical cap |
+| `AGENTS.md` | `engineering_maintenance` | authoritative input | `AGENTS.md` | policy, decision or program record outside the canonical cap |
 | `CHANGELOG.md` | `product_public` | authoritative input | `CHANGELOG.md` | selected canonical document |
-| `CODE_OF_CONDUCT.md` | `product_public` | authoritative input | `CODE_OF_CONDUCT.md` | normative legal or temporary program authority outside the final canonical cap |
-| `COMMERCIAL_LICENSE.md` | `product_public` | authoritative input | `COMMERCIAL_LICENSE.md` | normative legal or temporary program authority outside the final canonical cap |
+| `CODE_OF_CONDUCT.md` | `product_public` | authoritative input | `CODE_OF_CONDUCT.md` | policy, decision or program record outside the canonical cap |
+| `COMMERCIAL_LICENSE.md` | `product_public` | authoritative input | `COMMERCIAL_LICENSE.md` | policy, decision or program record outside the canonical cap |
 | `CONTRIBUTING.md` | `engineering_maintenance` | authoritative input | `CONTRIBUTING.md` | selected canonical document |
 | `docs/ACCESSIBILITY_CONFORMANCE_REPORT.md` | `assurance_release_external` | authoritative input | `docs/ACCESSIBILITY_CONFORMANCE_REPORT.md` | selected canonical document |
 | `docs/ADMINISTRATOR_OPERATIONS_GUIDE.md` | `user_admin_support` | authoritative input | `docs/ADMINISTRATOR_OPERATIONS_GUIDE.md` | selected canonical document |
-| `docs/adr/ADR-0010-app-owned-s3-compatible-object-store.md` | `engineering_maintenance` | authoritative input | `docs/adr/ADR-0010-app-owned-s3-compatible-object-store.md` | normative legal or temporary program authority outside the final canonical cap |
+| `docs/adr/ADR-0010-app-owned-s3-compatible-object-store.md` | `engineering_maintenance` | authoritative input | `docs/adr/ADR-0010-app-owned-s3-compatible-object-store.md` | policy, decision or program record outside the canonical cap |
+| `docs/adr/ADR-0011-document-control.md` | `engineering_maintenance` | authoritative input | `docs/adr/ADR-0011-document-control.md` | policy, decision or program record outside the canonical cap |
 | `docs/adr/README.md` | `engineering_maintenance` | generated replacement | `docs/adr/README.md` | generated companion artifact |
 | `docs/ARCHITECTURE.md` | `engineering_maintenance` | authoritative input | `docs/ARCHITECTURE.md` | selected canonical document |
 | `docs/archive/ARCHIVE_MARKDOWN_REVIEW_2026-07-06.md` | `historical_research` | historical archive | `docs/archive/ARCHIVE_MARKDOWN_REVIEW_2026-07-06.md` | historical audit, research, wireframe, whitepaper, or session material |
@@ -167,11 +168,15 @@ The 72-route controlled archive is authorized only by the passing CP16-F closure
 | `docs/archive/wireframes/login-auth-2025.md` | `historical_research` | historical archive | `docs/archive/wireframes/login-auth-2025.md` | historical audit, research, wireframe, whitepaper, or session material |
 | `docs/archive/wireframes/README.md` | `historical_research` | historical archive | `docs/archive/wireframes/README.md` | historical audit, research, wireframe, whitepaper, or session material |
 | `docs/archive/wireframes/README__active-through-2026-07-15.md` | `historical_research` | historical archive | `docs/archive/wireframes/README__active-through-2026-07-15.md` | historical audit, research, wireframe, whitepaper, or session material |
+| `docs/atlas/README.md` | `engineering_maintenance` | authoritative input | `docs/atlas/README.md` | navigation and reference companion outside the canonical cap |
 | `docs/audits/CHAT_PROVIDER_EXPERIENCE_2026-11-02.md` | `supporting_review` | supporting review input | `PRODUCTION_COMPLETION_PLAN_2026.md` | current findings or work queue; does not supersede canonical phase authority |
 | `docs/audits/CI_CHAT_REPAIR_2026-10-26.md` | `supporting_review` | supporting review input | `PRODUCTION_COMPLETION_PLAN_2026.md` | current findings or work queue; does not supersede canonical phase authority |
 | `docs/audits/CURRENT_BUILD_DOCUMENTATION_RECONCILIATION_2026-08-11.md` | `supporting_review` | supporting review input | `PRODUCTION_COMPLETION_PLAN_2026.md` | current findings or work queue; does not supersede canonical phase authority |
 | `docs/audits/DataLogicEngine_Consolidated_Update_Plan_2026-08-18.md` | `supporting_review` | supporting review input | `PRODUCTION_COMPLETION_PLAN_2026.md` | current findings or work queue; does not supersede canonical phase authority |
-| `docs/audits/DataLogicEngine_Design_vs_Implementation_Audit_2026-07-12.md` | `engineering_maintenance` | authoritative input | `docs/audits/DataLogicEngine_Design_vs_Implementation_Audit_2026-07-12.md` | normative legal or temporary program authority outside the final canonical cap |
+| `docs/audits/DataLogicEngine_Design_vs_Implementation_Audit_2026-07-12.md` | `engineering_maintenance` | authoritative input | `docs/audits/DataLogicEngine_Design_vs_Implementation_Audit_2026-07-12.md` | policy, decision or program record outside the canonical cap |
+| `docs/audits/DataLogicEngine_Gap_Analysis_2026-12-21.md` | `supporting_review` | supporting review input | `PRODUCTION_COMPLETION_PLAN_2026.md` | current findings or work queue; does not supersede canonical phase authority |
+| `docs/audits/DataLogicEngine_Remediation_2026-12-21.md` | `supporting_review` | supporting review input | `PRODUCTION_COMPLETION_PLAN_2026.md` | current findings or work queue; does not supersede canonical phase authority |
+| `docs/audits/DataLogicEngine_Review_Inventory_2026-12-21.md` | `supporting_review` | supporting review input | `PRODUCTION_COMPLETION_PLAN_2026.md` | current findings or work queue; does not supersede canonical phase authority |
 | `docs/audits/FRONTEND_BACKEND_RETRIEVAL_REPAIR_PLAN_2026-10-26.md` | `supporting_review` | supporting review input | `PRODUCTION_COMPLETION_PLAN_2026.md` | current findings or work queue; does not supersede canonical phase authority |
 | `docs/audits/INSTALLED_GOVERNED_CHAT_REPAIR_PLAN_2026-08-26.md` | `supporting_review` | supporting review input | `PRODUCTION_COMPLETION_PLAN_2026.md` | current findings or work queue; does not supersede canonical phase authority |
 | `docs/audits/UKG_Spec_vs_App_Findings_2026-08-10.md` | `supporting_review` | supporting review input | `PRODUCTION_COMPLETION_PLAN_2026.md` | current findings or work queue; does not supersede canonical phase authority |
@@ -188,17 +193,22 @@ The 72-route controlled archive is authorized only by the passing CP16-F closure
 | `docs/DEVELOPER_GUIDE.md` | `engineering_maintenance` | authoritative input | `docs/DEVELOPER_GUIDE.md` | selected canonical document |
 | `docs/DMRF_TRUTH_BOUNDARY.md` | `supporting_review` | supporting review input | `PRODUCTION_COMPLETION_PLAN_2026.md` | current findings or work queue; does not supersede canonical phase authority |
 | `docs/DOCUMENTATION_BOM.md` | `engineering_maintenance` | generated replacement | `docs/DOCUMENTATION_BOM.md` | generated companion artifact |
+| `docs/DOCUMENTATION_CHANGELOG.md` | `engineering_maintenance` | generated replacement | `docs/DOCUMENTATION_CHANGELOG.md` | generated companion artifact |
 | `docs/DOCUMENTATION_CROSSWALK.md` | `engineering_maintenance` | generated replacement | `docs/DOCUMENTATION_CROSSWALK.md` | generated companion artifact |
+| `docs/DOCUMENTATION_STANDARDS.md` | `engineering_maintenance` | authoritative input | `docs/DOCUMENTATION_STANDARDS.md` | selected canonical document |
 | `docs/evaluation/AI_SYSTEM_CARD.md` | `assurance_release_external` | authoritative input | `docs/evaluation/AI_SYSTEM_CARD.md` | selected canonical document |
 | `docs/evaluation/R3_SOURCE_AUTHORITY_QUALIFICATION_2026-10-28.md` | `supporting_review` | supporting review input | `PRODUCTION_COMPLETION_PLAN_2026.md` | current findings or work queue; does not supersede canonical phase authority |
 | `docs/evaluation/RETRIEVAL_QUALIFICATION_CANDIDATE_2026-10-28.md` | `supporting_review` | supporting review input | `PRODUCTION_COMPLETION_PLAN_2026.md` | current findings or work queue; does not supersede canonical phase authority |
+| `docs/evidence/README.md` | `engineering_maintenance` | authoritative input | `docs/evidence/README.md` | navigation and reference companion outside the canonical cap |
 | `docs/generated/PRODUCTION_CONTRACT_INDEX.md` | `engineering_maintenance` | generated replacement | `docs/generated/PRODUCTION_CONTRACT_INDEX.md` | generated companion artifact |
 | `docs/GENERATED_STRUCTURE.md` | `engineering_maintenance` | generated replacement | `docs/GENERATED_STRUCTURE.md` | generated companion artifact |
+| `docs/HANDBOOK.md` | `engineering_maintenance` | authoritative input | `docs/HANDBOOK.md` | selected canonical document |
 | `docs/INDEPENDENT_REVIEW_RECORD.md` | `assurance_release_external` | authoritative input | `docs/INDEPENDENT_REVIEW_RECORD.md` | selected canonical document |
 | `docs/INSTALLATION_GUIDE.md` | `user_admin_support` | authoritative input | `docs/INSTALLATION_GUIDE.md` | selected canonical document |
 | `docs/INTERFACE_INTEGRATION.md` | `engineering_maintenance` | authoritative input | `docs/INTERFACE_INTEGRATION.md` | selected canonical document |
 | `docs/KA_TRUTHCORE_VALIDATION_DOSSIER.md` | `assurance_release_external` | authoritative input | `docs/KA_TRUTHCORE_VALIDATION_DOSSIER.md` | selected canonical document |
 | `docs/MAINTENANCE_DISASTER_RECOVERY.md` | `engineering_maintenance` | authoritative input | `docs/MAINTENANCE_DISASTER_RECOVERY.md` | selected canonical document |
+| `docs/MASTER_INDEX.md` | `engineering_maintenance` | generated replacement | `docs/MASTER_INDEX.md` | generated companion artifact |
 | `docs/MEMORY_AUTHORITY.md` | `supporting_review` | supporting review input | `PRODUCTION_COMPLETION_PLAN_2026.md` | current findings or work queue; does not supersede canonical phase authority |
 | `docs/MICROSOFT_SUBMISSION_DOSSIER.md` | `assurance_release_external` | authoritative input | `docs/MICROSOFT_SUBMISSION_DOSSIER.md` | selected canonical document |
 | `docs/PRIVACY_AI_NOTICE.md` | `product_public` | authoritative input | `docs/PRIVACY_AI_NOTICE.md` | selected canonical document |
@@ -209,14 +219,16 @@ The 72-route controlled archive is authorized only by the passing CP16-F closure
 | `docs/RELEASE_READINESS_RECORD.md` | `assurance_release_external` | authoritative input | `docs/RELEASE_READINESS_RECORD.md` | selected canonical document |
 | `docs/REQUIREMENTS_TRACEABILITY.md` | `assurance_release_external` | authoritative input | `docs/REQUIREMENTS_TRACEABILITY.md` | selected canonical document |
 | `docs/SECURITY_ARCHITECTURE.md` | `engineering_maintenance` | authoritative input | `docs/SECURITY_ARCHITECTURE.md` | selected canonical document |
+| `docs/setup/README.md` | `engineering_maintenance` | authoritative input | `docs/setup/README.md` | navigation and reference companion outside the canonical cap |
 | `docs/SOFTWARE_LIFECYCLE_PLAN.md` | `engineering_maintenance` | authoritative input | `docs/SOFTWARE_LIFECYCLE_PLAN.md` | selected canonical document |
 | `docs/spec-exports/api_delta.md` | `supporting_review` | supporting review input | `PRODUCTION_COMPLETION_PLAN_2026.md` | current findings or work queue; does not supersede canonical phase authority |
 | `docs/THIRD_PARTY_SOFTWARE_INDEX.md` | `assurance_release_external` | authoritative input | `docs/THIRD_PARTY_SOFTWARE_INDEX.md` | selected canonical document |
 | `docs/TROUBLESHOOTING_SUPPORT_GUIDE.md` | `user_admin_support` | authoritative input | `docs/TROUBLESHOOTING_SUPPORT_GUIDE.md` | selected canonical document |
+| `docs/user/README.md` | `engineering_maintenance` | authoritative input | `docs/user/README.md` | navigation and reference companion outside the canonical cap |
 | `docs/USER_GUIDE.md` | `user_admin_support` | authoritative input | `docs/USER_GUIDE.md` | selected canonical document |
 | `docs/VERIFICATION_VALIDATION_REPORT.md` | `assurance_release_external` | authoritative input | `docs/VERIFICATION_VALIDATION_REPORT.md` | selected canonical document |
 | `HANDOFF.md` | `engineering_maintenance` | authoritative input | `HANDOFF.md` | selected canonical document |
-| `PRODUCTION_COMPLETION_PLAN_2026.md` | `engineering_maintenance` | authoritative input | `PRODUCTION_COMPLETION_PLAN_2026.md` | normative legal or temporary program authority outside the final canonical cap |
+| `PRODUCTION_COMPLETION_PLAN_2026.md` | `engineering_maintenance` | authoritative input | `PRODUCTION_COMPLETION_PLAN_2026.md` | policy, decision or program record outside the canonical cap |
 | `README.md` | `product_public` | authoritative input | `README.md` | selected canonical document |
 | `SECURITY.md` | `product_public` | authoritative input | `SECURITY.md` | selected canonical document |
 | `TODO.md` | `engineering_maintenance` | authoritative input | `TODO.md` | selected canonical document |

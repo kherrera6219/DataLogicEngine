@@ -160,7 +160,11 @@ class DMRFRouter:
         if context.get("risk_domain"):
             return str(context["risk_domain"]), ["context.risk_domain"]
         groups = (
-            ("healthcare", ("safety", "patient", "clinical", "medical")),
+            (
+                "healthcare",
+                ("patient", "clinical", "medical", "healthcare", "hospital", "hipaa"),
+            ),
+            ("safety", ("safety",)),
             ("finance", ("financial", "payment", "sox", "bank")),
             ("legal", ("legal", "regulatory", "compliance", "audit")),
         )

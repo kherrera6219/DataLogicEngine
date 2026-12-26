@@ -136,7 +136,7 @@ def verify(authority: dict[str, Any], *, root: Path = ROOT) -> dict[str, Any]:
         actual_sources = _source_routes(authority, target)
         if actual_sources != expected_sources:
             document_errors.append("source_route_mismatch")
-        if header.get("Status") not in ALLOWED_STATUSES:
+        if header.get("Assurance status") not in ALLOWED_STATUSES:
             document_errors.append("unapproved_product_user_status")
         if target not in portal:
             document_errors.append("documentation_portal_link_missing")
@@ -150,7 +150,8 @@ def verify(authority: dict[str, Any], *, root: Path = ROOT) -> dict[str, Any]:
         documents.append(
             {
                 "path": target,
-                "status": header.get("Status"),
+                "status": header.get("Assurance status"),
+                "review_status": header.get("Status"),
                 "sources": sorted(actual_sources),
                 "missing_markers": missing_markers,
                 "errors": document_errors,

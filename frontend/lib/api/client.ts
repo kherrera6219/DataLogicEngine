@@ -429,16 +429,27 @@ export async function request<T>(endpoint: string, options: RequestInit = {}): P
       headers,
     });
 
+    let chatDenial: ParsedErrorResponse | undefined;
     if (
       response.status === 403 &&
       shouldAttachCsrfToken(endpoint, requestMethod)
     ) {
+      // A governed admission decision is final. Refreshing CSRF and resending
+      // the same turn would hide the original denial and could duplicate work.
+      if (requestMethod === 'POST' && /(?:^|\/)gateway\/chat\/?(?:[?#]|$)/.test(endpoint)) {
+        chatDenial = await parseErrorResponse(response);
+        const payload = chatDenial.payload as { failure?: { kind?: unknown } } | undefined;
+        if (payload?.failure?.kind === 'policy_block') {
+          throw new ApiError(chatDenial.message, response.status, chatDenial.payload);
+        }
+      }
       csrfTokenCache = null;
       if (desktopRuntime) {
         await ensureDesktopSessionReady(true).catch(() => false);
       }
       const refreshedToken = await fetchCsrfToken(desktopRuntime).catch(() => null);
       if (refreshedToken) {
+        chatDenial = undefined;
         headers.set('X-CSRF-Token', refreshedToken);
         response = await fetch(url, {
           ...options,
@@ -490,7 +501,7 @@ export async function request<T>(endpoint: string, options: RequestInit = {}): P
     }
 
     if (!response.ok) {
-      const parsedError = await parseErrorResponse(response);
+      const parsedError = chatDenial ?? await parseErrorResponse(response);
       throw new ApiError(parsedError.message, response.status, parsedError.payload);
     }
 

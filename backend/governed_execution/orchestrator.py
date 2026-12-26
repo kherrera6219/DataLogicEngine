@@ -2098,7 +2098,12 @@ class GovernedExecutionOrchestrator:
 
         request.metadata["_store_chat_history"] = store_history
 
-        if request.session_id and store_history and save_user_message:
+        if (
+            request.session_id
+            and store_history
+            and save_user_message
+            and request.saved_retry_message != context.query
+        ):
             persistence_result = await self.gateway._save_chat_message(
                 request.session_id,
                 request.user_id,

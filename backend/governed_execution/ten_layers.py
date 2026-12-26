@@ -813,6 +813,21 @@ class GovernedTenLayerStages:
                 "The available evidence conflicts with the proposed answer. "
                 "Review the source passages before relying on this claim."
             )
+        stale_ids = {
+            item.evidence_id
+            for item in context.evidence
+            if item.evidence_id and item.freshness_score == 0
+        }
+        if stale_ids and any(
+            link.evidence_id in stale_ids and link.relationship == "insufficient"
+            for claim in context.claims
+            if claim.status == "insufficient"
+            for link in claim.evidence_links
+        ):
+            return (
+                "A cited source is stale. I could not verify the answer against "
+                "current evidence. Please provide an up-to-date source."
+            )
         return (
             "DataLogicEngine could not produce an evidence-supported answer from the "
             "available sources. Review the cited evidence or provide additional sources."
@@ -1227,6 +1242,19 @@ class GovernedTenLayerStages:
                 issue.get("type") == "uncommitted_ka_invocation"
                 for issue in trace_result.get("issues") or []
             )
+            # A first-pass standard refusal has no rewrite to exhaust. Keep
+            # the evidence decision from decide_convergence for L10 review.
+            empty_evidence_abstention = (
+                convergence.action == "abstain"
+                and bool(convergence.unsupported_claim_ids)
+                and iteration == 0
+                and context.request.mode is GovernedMode.STANDARD
+                and context.request.constraints.get("requires_evidence") is True
+                and self._risk_domain(context) == "standard"
+                and not context.request.metadata.get("consequential_decision")
+                and not context.evidence
+                and not context.citations
+            )
             if forged:
                 convergence = self._override_convergence(
                     convergence,
@@ -1239,8 +1267,10 @@ class GovernedTenLayerStages:
                     action="abstain",
                     reason="evidence_insufficient_or_contradicted",
                 )
-            elif recursion_result.get("trigger_refinement") and loop_result.get(
-                "exhausted"
+            elif (
+                recursion_result.get("trigger_refinement")
+                and loop_result.get("exhausted")
+                and not empty_evidence_abstention
             ):
                 convergence = self._override_convergence(
                     convergence,

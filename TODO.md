@@ -6,26 +6,67 @@
 |---|---|
 | Document ID | DLE-ROOT-005 |
 | Title | Open production work and release blockers |
-| Document version | v1.35.0 |
+| Document version | v1.38.2 |
+| Last updated | 2026-12-26 |
 | Product version | 4.5.0 |
-| Status | release_blocked |
+| Status | In Review |
+| Assurance status | release_blocked |
 | Audience | Product owner, engineering, assurance, and release reviewers |
 | Owner | Production Program Owner |
 | Approver | Kevin Herrera, Product Owner |
 | Source of authority | `PRODUCTION_COMPLETION_PLAN_2026.md` and validated phase evidence |
 | Confidentiality | Public |
-| Last reviewed | 2026-12-25 |
+| Last reviewed | 2026-12-26 |
 | Next-review trigger | Phase checkpoint, blocker disposition, or release-decision change |
 | Requirements and evidence | Active plan and `reports/production-readiness/2026/` |
 | Active plan | `PRODUCTION_COMPLETION_PLAN_2026.md` v1.85.0 |
 | Supporting compliance program | `docs/compliance/REMEDIATION_PLAN.md` (CR-A0 … CR-G12); agent entry point `AGENTS.md` |
 | Completed phase | Phase 18 closed incomplete with all unresolved integration transferred without waiver |
-| Current phase | Phase 19 release program with compliance remediation Phases B and D in progress. PR #149 verifies Stage 3 source only. Installed acceptance, signing, Phase A and CP19-M remain open. |
+| Current phase | Phase 19 release program with compliance remediation Phases B and D in progress. Stage 4 integration is tracked in PR #150. Installed acceptance, signing, Phase A and CP19-M remain open. |
 | Release decision | Production/public release: **NO-GO** |
 | Historical backlog | `docs/archive/session-history/TODO_through_2026-07-12.md`, `docs/archive/session-history/TODO_history_2026-07-13_through_2026-12-13.md`, and `docs/archive/session-history/TODO_history_2026-12-13_checkpoint.md` |
 
 This file contains current open work only. Detailed requirements, stop
 conditions, and exit gates remain authoritative in the active root plan.
+
+## December 26 checkpoint
+
+Use the [current handoff](HANDOFF.md#december-26-restart-point) for the
+checkout, exact installer, evidence paths and decisions. Resume in this order.
+
+- [x] Rebuild 4.5.0 from the Stage 4 source. Verify the unsigned
+      [candidate installer](https://github.com/kherrera6219/DataLogicEngine/actions/runs/51918823943)
+      at `16d1fc60` and install it on this workstation. All 5,165 expected files,
+      the five Electron flags and Windows registration passed verification.
+- [ ] Verify the new chat recovery candidate against its own release manifest
+      before using it. Check retained queue ownership and inspect saved answers
+      without dispatching pending requests. Verify new installed files against
+      the matching inventory. Keep the earlier installer evidence separate.
+- [ ] Confirm the retained profile has a verified encrypted recovery point
+      with Kevin before first use. Follow the [backup procedure](docs/MAINTENANCE_DISASTER_RECOVERY.md#backup-procedure).
+      Keep the recovery passphrase out of chat, logs and the repository.
+- [ ] With Kevin, check [installed startup](docs/INSTALLATION_GUIDE.md),
+      service readiness, migrations, sign-in, retained settings, sessions,
+      knowledge, traces and offline queue ownership. Verify citation exports,
+      review holds and a clean restart without paid calls. Record any failures
+      and obtain human visual approval. Do not reinstall solely to resume.
+- [ ] Recheck [PR #150](https://github.com/kherrera6219/DataLogicEngine/pull/150).
+      Resolve the [Pillow finding](HANDOFF.md#pillow-exposure-assessment)
+      when a patched dependency is available. Rerun both audits, coverage,
+      Docker and all required Windows and Linux checks on the integration
+      revision before merge. Local error 623 remains a separate build issue.
+- [ ] **Stage 4.2** — Kevin confirms source rights and approves the labels,
+      rubric and split between development and held-out data for the
+      proposed 200 cases.
+      Validate the private records, create and verify a new snapshot with
+      the [dataset tools](evals/datasets/README.md), then record his acceptance.
+- [ ] **Stages 4.3–4.4** — After entry gates, dataset acceptance and explicit
+      budget approval, compare the same model alone, with retrieval and
+      with full DLE. Measure accuracy, false refusals, calibration, component
+      contributions, latency and cost on matched cases.
+- [ ] **Stages 5–7** — Qualify a reproducible signed build, security and
+      offline boundaries, upgrade and recovery, sustained installed operation
+      and supported providers. Obtain Kevin's release decision before publishing.
 
 ## December 25 checkpoint
 
@@ -51,11 +92,17 @@ conditions, and exit gates remain authoritative in the active root plan.
 - [x] Reconcile the [866e10fd results](README.md#verification-snapshot)
       for [PR #149](https://github.com/kherrera6219/DataLogicEngine/pull/149).
       Windows and PostgreSQL passed. Both dependency audits failed.
-- [x] Verify the unpacked 4.5.0 engineering build and the 5,164 copied files.
-- [ ] Resolve Windows error 623 during installer compilation. Verify a
-      separate reinstall, retained data and startup before claiming acceptance.
-- [ ] Run Stage 4.1 source checks for the ten cases and challenge the
-      model matrix with positive and incomplete evidence. No live spending.
+- [x] Verify the Stage 4 unpacked build, archive, fuses and 5,164 copied files.
+- [ ] Resolve Windows error 623 in the local build shell. The [December 26 checkpoint](#december-26-checkpoint)
+      tracks the separate Windows candidate installation and open acceptance checks.
+- [x] Verify the Stage 3 merge at `eb6c5f14` and reproduce all ten
+      [Stage 4.1 source decisions](reports/evals/stage4-preflight.json)
+      and the 54 positive and negative release challenges.
+- [x] Validate Stage 4.2 [dataset import and snapshot tooling](evals/datasets/README.md).
+- [ ] Obtain owner-supplied ground truth, source rights, reviewed splits
+      and label acceptance. Keep synthetic cases separate from held-out data.
+- [ ] Resolve formal entry gates and obtain independent budget approval
+      before any paid comparison. Validate confidence measurement before calibration.
 - [ ] Verify linked execution before offering true trace replay. Keep
       Stage 3 entry and release approval on hold.
 

@@ -22,6 +22,14 @@ from core.security.egress_guard import (
 )
 
 
+class GoogleMissingOutputError(ValueError):
+    """Keep measured usage when Gemini returns no written answer."""
+
+    def __init__(self, usage: dict[str, int]) -> None:
+        super().__init__("Malformed provider response: missing output text")
+        self.usage = usage
+
+
 class GoogleProvider(LLMProvider):
     provider_type = "google"
 
@@ -121,14 +129,10 @@ class GoogleProvider(LLMProvider):
         response = await self.client.aio.models.generate_content(**request)
         completion = self._completion_metadata(response)
         try:
-            text = str(getattr(response, "text", "") or "")
+            value = getattr(response, "text", None)
+            text = value if isinstance(value, str) else ""
         except (AttributeError, ValueError):
             text = ""
-        if not text and completion.disposition not in {
-            CompletionDisposition.SAFETY_BLOCKED,
-            CompletionDisposition.FAILED,
-        }:
-            raise ValueError("Malformed provider response: missing output text")
         usage_object = getattr(response, "usage_metadata", None)
         usage = provider_usage(
             usage_object,
@@ -136,6 +140,11 @@ class GoogleProvider(LLMProvider):
             "candidates_token_count",
             "total_token_count",
         )
+        if not text.strip() and completion.disposition not in {
+            CompletionDisposition.SAFETY_BLOCKED,
+            CompletionDisposition.FAILED,
+        }:
+            raise GoogleMissingOutputError(usage)
         raw: dict[str, Any] = {"response_id": completion.response_id}
         if web_search:
             raw["web_grounding"] = google_grounding(response, text)

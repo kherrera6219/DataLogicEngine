@@ -105,10 +105,12 @@ export interface AuditTrail {
 
 export interface TraceRun {
   run_id: string;
+  session_id?: string | null;
   status: string;
   created_at: string | null;
   completed_at?: string | null;
   input_message?: string | null;
+  final_answer?: string | null;
   ka_id?: string | null;
   scores?: {
       confidence?: number | null;
@@ -125,6 +127,7 @@ export interface TraceRun {
     [key: string]: unknown;
   } | null;
   data_snapshot?: {
+    completion?: ProviderCompletion | null;
     confidence_measurement?: ConfidenceMeasurement | null;
     confidence_display?: ConfidenceDisplay | null;
     governed_mode?: GovernedMode | null;

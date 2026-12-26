@@ -2,6 +2,7 @@ import type { TracePersona } from '@/lib/api/types';
 
 interface AnalystContributionsProps {
   personas?: TracePersona[] | null;
+  runStatus?: string;
   compact?: boolean;
 }
 
@@ -22,16 +23,20 @@ function percent(value?: number | null): string {
 
 export function AnalystContributions({
   personas,
+  runStatus,
   compact = false,
 }: AnalystContributionsProps) {
   if (!personas?.length) return null;
+  const completed = ['completed', 'pass', 'success'].includes(runStatus?.toLowerCase() ?? '');
 
   return (
     <section className="space-y-3" aria-label="Governed analyst contributions">
       <div>
         <h3 className="text-sm font-semibold">{compact ? 'Analyst contributions' : 'Governed analyst contributions'}</h3>
         <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-          These are deterministic governed review findings, not separate provider-generated answers. The released combined answer remains outside this section.
+          {completed
+            ? 'These are deterministic governed review findings, not separate provider-generated answers. The released combined answer remains outside this section.'
+            : 'These findings describe the review plan. This run has no completed synthesis.'}
         </p>
       </div>
       <div className={`grid grid-cols-1 gap-3 ${compact ? '' : 'md:grid-cols-2'}`}>
@@ -52,7 +57,7 @@ export function AnalystContributions({
                   </div>
                 </div>
                 <span className="rounded-full border px-2 py-0.5 text-[10px] font-medium">
-                  {influenceLabel(influence?.disposition)}
+                  {completed ? influenceLabel(influence?.disposition) : 'Review plan only'}
                 </span>
               </div>
               <p className="mt-3 text-sm leading-relaxed text-slate-700 dark:text-slate-200">{finding}</p>
@@ -67,10 +72,10 @@ export function AnalystContributions({
                 </div>
                 <div>
                   <div className="font-medium text-slate-600 dark:text-slate-300">Evidence links</div>
-                  <div>{persona.evidence_ids?.length || 0}</div>
+                  <div>{persona.evidence_ids?.length ?? 'Not recorded'}</div>
                 </div>
                 <div>
-                  <div className="font-medium text-slate-600 dark:text-slate-300">Synthesis weight</div>
+                  <div className="font-medium text-slate-600 dark:text-slate-300">{completed ? 'Synthesis weight' : 'Planned weight'}</div>
                   <div>{percent(influence?.authority_weight)}</div>
                 </div>
               </div>

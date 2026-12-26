@@ -6,9 +6,11 @@
 |---|---|
 | Document ID | DLE-USER-002 |
 | Title | Installation and lifecycle guide |
-| Document version | v1.5.0 |
+| Document version | v1.6.0 |
+| Last updated | 2026-12-26 |
 | Product version | 4.5.0 |
-| Status | qualification_only |
+| Status | In Review |
+| Assurance status | qualification_only |
 | Audience | Supported users, evaluators, desktop administrators, and release reviewers |
 | Owner | Platform Operations |
 | Approver | Kevin Herrera, Product Owner |
@@ -20,8 +22,58 @@
 
 ## Current distribution status
 
-DataLogicEngine 4.5.0 is not approved for production or public installation.
-The recorded engineering candidate is `DataLogicEngine Setup 4.5.0.exe`
+**Engineering evaluation only.** DataLogicEngine 4.5.0 remains
+[release-blocked](RELEASE_READINESS_RECORD.md#current-decision). The
+[December 26 handoff](../HANDOFF.md#windows-installation-evidence) records an
+unsigned Stage 4 installation on the engineering workstation. All 5,165
+expected files matched its workflow inventory. First launch, migration,
+retained data and provider behavior still require acceptance.
+
+| Your situation | Next step |
+|---|---|
+| You want to see how an answer is reviewed | [Inspect a recorded answer](USER_GUIDE.md#review-your-first-governed-answer) with the application closed. |
+| You have a Stage 4 setup file | [Identify the Windows build](#identify-the-windows-build) before considering any action. |
+| The candidate is already installed | [Prepare for supervised first use](#prepare-for-supervised-first-use). Resume from the existing installation. |
+| You need a production installer | Wait for a signed artifact and an approved [release record](RELEASE_READINESS_RECORD.md#current-decision). |
+
+### Identify the Windows build
+
+Several builds share the same filename and displayed version. The Stage 4
+candidate came from the [Windows workflow](https://github.com/kherrera6219/DataLogicEngine/actions/runs/51918823943)
+at source revision `16d1fc60`. On the engineering workstation, run this
+read-only check in PowerShell from the repository root.
+
+```powershell
+$installer = 'dist\Stage4-c80ad831\installer\DataLogicEngine Setup 4.5.0.exe'
+$expected = '3dea4f85788f727594ca0e141cf0ee63c97327992389180ee89a4a130682b394'
+$actual = Get-FileHash -LiteralPath $installer -Algorithm SHA256 -ErrorAction Stop
+if ($actual.Hash -ne $expected) { throw 'Installer hash mismatch. Stop here.' }
+$actual.Hash
+```
+
+The output must match the expected SHA-256, ignoring case. Stop if the file
+is missing or differs. The same-named setup in the repository root predates
+Stage 4. A matching digest establishes the file's identity. Leave the
+installer closed.
+
+### Prepare for supervised first use
+
+1. Review the [current checkpoint](../TODO.md#december-26-checkpoint).
+   Keep the candidate closed until the owner confirms a verified encrypted
+   recovery point for the retained profile and is present for launch.
+   Follow the [backup procedure](MAINTENANCE_DISASTER_RECOVERY.md#backup-procedure).
+2. Record the Windows build, setup digest and source revision in the
+   qualification record. Keep passphrases, credentials and user content
+   out of the record.
+3. Once authorized, use the [first-run workflow](USER_GUIDE.md#first-run-workflow)
+   to check startup and retained data. Stop on an unexpected profile,
+   migration error or failed readiness check. Record the safe error code and
+   consult [troubleshooting](TROUBLESHOOTING_SUPPORT_GUIDE.md#common-problems).
+
+<details>
+<summary>Earlier engineering builds and their setup digests</summary>
+
+The December 17 engineering candidate is `DataLogicEngine Setup 4.5.0.exe`
 (369,437,123 bytes; SHA-256
 `4bc12229e20635117f87a2f8928bbdc152d62da7b1fe1a416f4a93be8a69ee6e`), built on
 2026-12-17 from source commit `91b63db70d525ba1211a52eceecabc7c4b4e273e`. It is
@@ -42,6 +94,8 @@ not transfer to the 4.5.0 installer.
 The earlier frozen candidate stopped safely at
 `at_rest_protection_not_ready`; that result remains historical negative evidence
 and is not the outcome of the current installed candidate.
+
+</details>
 
 The production procedure below becomes authoritative only when the release
 record names the exact signed installer, SHA-256, publisher, timestamp, source
@@ -100,7 +154,9 @@ may be described as production-validated.
 
 ## First-use acceptance
 
-After a clean installation, verify:
+For the installed Stage 4 workstation, follow the [supervised checks](#prepare-for-supervised-first-use).
+The following checks apply to an authorized clean-install qualification.
+Provider calls require separate approval.
 
 1. Dashboard opens without bypassing a readiness failure.
 2. Settings shows truthful provider and storage states.

@@ -57,7 +57,11 @@ def build_provider_messages(context: GovernedContext) -> list[dict[str, Any]]:
             (
                 "Response-depth requirements:\n"
                 + _json(response_depth)
-                + "\nComplete every requested section. Do not end mid-sentence. "
+                + "\nWrite the answer itself. Lead with the result and its justification "
+                "unless the user specifies a different format. For a proof or derivation, "
+                "work from the stated assumptions, show the argument, and identify any "
+                "missing premise or counterexample. Keep background brief. "
+                "Complete every requested section. Do not end mid-sentence. "
                 "If the output budget is insufficient, finish the current sentence "
                 "and clearly state which requested sections remain."
             ),

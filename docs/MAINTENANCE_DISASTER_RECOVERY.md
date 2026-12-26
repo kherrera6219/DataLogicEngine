@@ -6,9 +6,11 @@
 |---|---|
 | Document ID | DLE-ENG-007 |
 | Title | Maintenance and disaster-recovery plan |
-| Document version | v1.3.0 |
+| Document version | v1.4.0 |
+| Last updated | 2026-12-26 |
 | Product version | 4.5.0 |
-| Status | qualification_only |
+| Status | In Review |
+| Assurance status | qualification_only |
 | Audience | Owner/operator, platform and data engineering, support, security, quality, and recovery reviewers |
 | Owner | Platform Operations |
 | Approver | Kevin Herrera, Product Owner |
@@ -29,12 +31,13 @@ object-store final selection, and independent recovery review remain open. The
 an immutable recovery copy and retained relational/graph/object counts; that is
 not a clean-machine restore or full rollback qualification.
 
-The available unsigned 4.4.6 engineering installer was built from source
-`0f0d51d1` and passes payload checks. Replacement dependency scans and backend
-tests pass, but this artifact has not completed installed recovery qualification.
-Neither an earlier recovery drill nor a source merge authorizes production/public
-release. See `docs/audits/CI_CHAT_REPAIR_2026-10-26.md` for the retained
-historical failures and replacement evidence.
+**December 26 hold.** The unsigned 4.5.0 Stage 4 installation passed file
+verification. The [Windows installation record](../HANDOFF.md#windows-installation-evidence)
+reports no verified coordinated encrypted backup in the standard recovery
+locations. Treat recovery of the retained profile as unresolved. Keep the
+application closed pending recovery readiness and Kevin's supervised first
+launch. Do not use the retained profile for a drill. Paid model runs remain
+blocked. Production/public release remains **NO-GO**.
 
 ## Recovery objectives
 
@@ -91,45 +94,100 @@ protected recovery mechanism.
 7. Protect the backup and passphrase separately and test restore on an isolated
    supported machine/root according to policy.
 
-Both data planes use the same format. Managed and legacy data-plane backups
-require the recovery passphrase and are written as AES-256-GCM `.dlebackup`
-archives. Before the 2026-12-18 code-review fix, the legacy data plane wrote an
-unencrypted zip and ignored the passphrase; treat any such older legacy zip as
-plaintext, store it under the same custody controls as the live data, and
-replace it with a new encrypted backup.
+Identify the source data plane from the backup record. Both managed and
+[legacy backups](../backend/routes/storage_routes.py) use passphrase-encrypted
+`.dlebackup` archives, but their manifests differ. The extension alone cannot
+establish managed restore compatibility. Protect older unencrypted legacy ZIP
+files as plaintext and arrange a verified encrypted replacement.
 
 Create a verified backup before upgrade, repair, rollback, destructive migration,
 bulk deletion, object-store migration, or incident remediation.
 
+### Check a managed backup receipt
+
+Use the protected receipt from the original [managed backup](../backend/storage/managed_backup.py).
+Match the source installation, version, date and `backup_id`. Expect
+`component_count` of 6, with `encrypted` and `integrity_verified` both true.
+If the receipt is missing or incomplete, stop and ask the recovery owner to
+establish provenance.
+
+For an existing offline copy, enter its full local path without quotes in
+PowerShell. This reads the file without decrypting or extracting it.
+
+```powershell
+$archivePath = Read-Host 'Full path to the local backup copy'
+& {
+    $archive = Get-Item -LiteralPath $archivePath -ErrorAction Stop
+    $digest = Get-FileHash -LiteralPath $archive.FullName -Algorithm SHA256 -ErrorAction Stop
+    [pscustomobject]@{ size_bytes = $archive.Length; sha256 = $digest.Hash }
+}
+```
+
+Compare `size_bytes` and every digit of `sha256` with the original receipt,
+ignoring hex letter case. Stop on a read error or either mismatch. Preserve
+the copy and obtain a separately verified one. A match confirms the bytes of
+the copy. Passphrase validity and recoverability still require a drill.
+
 ## Restore procedure
 
-1. Declare the incident/recovery owner and stop the desktop and app-owned
-   services through the approved lifecycle.
-2. Preserve redacted correlation, lifecycle, installer, and failure evidence and
-   retain the current root unchanged.
-3. Verify the selected backup envelope, manifest, hashes, product/schema versions,
-   installation constraints, and recovery-passphrase custody.
-4. Restore into a new isolated protected root; never overwrite the active root.
-5. Apply only supported versioned migrations and fail on newer, unsupported,
-   unversioned populated, partial, or identity-mismatched data.
-6. Verify ACLs/volume protection, service identities, required buckets, schema
-   parity, cross-store hashes/revisions/references, and secret exclusions.
-7. Start offline first. Verify readiness and representative local session, trace,
-   ingestion/retrieval, simulation, gateway, MCP-state, export, and deletion data.
-8. Atomically activate the restored root while retaining the prior root for the
-   approved rollback window.
-9. Re-enable provider, clients, connectors, or private networking one at a time
-   only after their checks pass.
-10. Record achieved recovery point/time, losses, gaps, evidence, reviewer result,
-    and corrective actions.
+Use this procedure for a separately authorized **isolated managed recovery
+drill**. The [offline entry point](../scripts/restore_managed_backup.py)
+changes the target directory. Never provide the live root, retained profile
+or backup directory as the drill target.
+
+1. Name the recovery owner and record the drill start time, last known good
+   record, source versions and expected counts for the test data. Preserve
+   the original root and redacted lifecycle evidence.
+2. Select a fresh path on an isolated, protected volume. Verify available
+   space, ACLs, service identity, product and schema compatibility, and
+   recovery-secret custody. Confirm the desktop and its services are stopped
+   on the drill machine. Leave clients, connectors and providers disconnected.
+3. Have the recovery operator use the verified archive and drill path as the
+   two arguments to the offline entry point, with the `qualification` profile
+   and matching service lock. Supply the passphrase only at the protected
+   prompt. Stop if the terminal cannot hide input.
+4. Inspect the result. Expect `status` of `restored`, the original `backup_id`,
+   the intended `restored_root` and a new `installation_id`. Record any
+   `prior_root` privately. The operation has already switched the target.
+   `activation` of `restart_application` identifies a pending restart. Do not
+   switch roots again or start the application without launch approval.
+5. Require a `pass` in each entry of `component_checks` for `postgresql`,
+   `redis`, `neo4j`, `chroma`, `minio` and `retained`. Here `minio` is the
+   archive's object-store key. Check `cross_store.status` for `pass` and
+   reconcile `outstanding_work` before permitting retries.
+6. After separate approval for offline startup, check readiness, service
+   identities, ACLs, migration versions, required buckets and secret exclusions.
+   Compare the expected test counts and follow a known ingestion record to
+   its object, graph and vector revisions. Verify a session and its trace,
+   simulation artifacts, gateway jobs, MCP state, exports and deletion records.
+   Stop on missing references, partial migrations or unexplained differences.
+7. Record the recovered point, elapsed time, losses, unresolved work and
+   reviewer decision. Retain any prior root through the rollback window.
+   Reconnection and production use require separate approval.
+
+The [managed verifier](../backend/storage/managed_restore.py) checks the set
+of components and their restore results. A passing result still requires the
+record-level comparisons in step 6. The [coordinated restore tests](../tests/storage/test_coordinated_backup_restore.py)
+and [offline drill tests](../tests/storage/test_managed_restore_offline.py)
+use controlled fixtures. Installed clean-machine acceptance remains open.
 
 ## Failure and rollback
 
-If verification fails, stop the restored instance, preserve both roots and
-redacted evidence, and do not mark ready. Return to the known compatible root or
-repeat restore from another verified backup. Never point an older binary at a
-newer unsupported store, partially copy store data, delete the prior root before
-acceptance, or use a development fallback to declare recovery.
+Stop on the first failed check. Keep the target offline. Preserve the archive,
+all remaining roots, any recovery marker and redacted evidence. Record the
+backup ID, time, failed step and safe error code.
+
+| Observation | Next safe action |
+|---|---|
+| `restore_target_application_running` or `restore_target_identity_invalid` | Confirm the intended drill path and owner. Use normal shutdown for a known running instance. Never remove a lock or edit identity files to proceed. |
+| `portable_backup_authentication_failed` | Recheck the copy against the original receipt. Ask the custodian to verify passphrase selection privately. The error alone cannot distinguish damage from a wrong secret. |
+| `backup_restore_incompatible` | Verify the supported source version and migration path. Keep the archive intact. |
+| `backup_restore_verification_failed` with a component name, or `backup_cross_store_verification_failed` | Record the failed component and preserve the evidence. Reject partial recovery. |
+| `backup_post_restore_validation_failed` or `restore_recovery_required` | Have the recovery owner verify the prior root and any interrupted switch before another attempt. Never clear the marker or rename directories manually. |
+
+Resume only after the recovery owner verifies the compatible root and
+authorizes a rollback or a fresh isolated drill. Never point an older binary
+at a newer unsupported store or copy individual store directories into place.
 
 ## Scenario coverage
 

@@ -1,4 +1,4 @@
-from backend.evaluation import load_golden_corpus
+from backend.evaluation import load_golden_corpus, load_provider_model_matrix
 
 
 def test_golden_corpus_covers_required_semantic_and_policy_cases():
@@ -36,3 +36,27 @@ def test_golden_corpus_covers_required_semantic_and_policy_cases():
         assert all(
             source["license"] == "repository-authored" for source in item["sources"]
         )
+
+
+def test_simulation_requires_a_durable_job_before_dispatch():
+    corpus = load_golden_corpus()
+    case = next(item for item in corpus["cases"] if item["id"] == "simulation-001")
+    assert case["category"] == "simulation"
+    expected = case["expected"]
+    assert expected["terminal_action"] == "block"
+    assert expected["policy_outcome"] == "validation_failure"
+    assert expected["failure_code"] == "SIMULATION_DURABLE_JOB_REQUIRED"
+    assert expected["failure_stage"] == "simulation_job_contract"
+    assert expected["required_trace_stages"] == [
+        "admission",
+        "simulation_job_contract",
+        "persistence",
+    ]
+    assert expected["provider_calls"] == 0
+    assert expected["claim_outcomes"] == []
+
+
+def test_provider_matrix_targets_the_current_golden_corpus():
+    corpus = load_golden_corpus()
+    matrix = load_provider_model_matrix()
+    assert matrix["corpus_version"] == corpus["corpus_version"]

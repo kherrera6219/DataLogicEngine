@@ -115,4 +115,7 @@ The paths in §2 were verified against this tree on 2026-12-13. If one goes miss
 
 ## 8. Scope note
 
+Code is truth. Follow [documentation standards](docs/DOCUMENTATION_STANDARDS.md)
+and run `python scripts/document_control.py check` after updating the register.
+
 Nested `AGENTS.override.md` files exist in some subdirectories and take precedence over this file when you are working there — see `tests/AGENTS.override.md`. Keep this file under 8 KiB; Codex caps combined AGENTS.md content at 32 KiB and silently stops loading once the limit is reached. **Add detail to the linked documents, not to this file.**

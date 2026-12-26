@@ -1,0 +1,415 @@
+# Documentation collection changelog
+
+## Document control
+
+| Field | Value |
+|---|---|
+| Document ID | DLE-00-005 |
+| Title | Documentation collection changelog |
+| Document version | v1.0.5 |
+| Last updated | 2026-12-26 |
+| Status | Reference |
+| Owner | Platform Engineering |
+| Audience | Readers, maintainers and reviewers |
+| Product version | 4.5.0 |
+| Collection release | 2026.12.26.6 |
+
+Generated from the [document register](document-register.json).
+
+See the [application changelog](../CHANGELOG.md) for product changes.
+
+## 2026.12.26.6 · Application 4.5.0
+
+Explain daily chat budget blocks, retained usage estimates and the UTC reset in the user guide.
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.5 | Document register |
+| DLE-00-004 | 1.0.5 | Master documentation index |
+| DLE-00-005 | 1.0.5 | Documentation collection changelog |
+| DLE-00-006 | 1.0.5 | Documentation portal |
+| DLE-00-007 | 2.20.6 | Collection version |
+| DLE-00-008 | 1.0.5 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.4 | Governed trace explorer |
+| DLE-90-002 | 1.0.5 | Documentation bill of materials |
+| DLE-90-003 | 1.0.5 | Documentation disposition crosswalk |
+| DLE-USER-001 | 4.6.2 | User guide |
+
+## 2026.12.26.5 · Application 4.5.0
+
+Record the chat recovery revision and distinguish it from the previous Windows candidate.
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.4 | Document register |
+| DLE-00-004 | 1.0.4 | Master documentation index |
+| DLE-00-005 | 1.0.4 | Documentation collection changelog |
+| DLE-00-006 | 1.0.4 | Documentation portal |
+| DLE-00-007 | 2.20.5 | Collection version |
+| DLE-00-008 | 1.0.4 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.3 | Governed trace explorer |
+| DLE-90-002 | 1.0.4 | Documentation bill of materials |
+| DLE-90-003 | 1.0.4 | Documentation disposition crosswalk |
+| DLE-ROOT-002 | 1.17.2 | Product change log |
+| DLE-ROOT-005 | 1.38.2 | Open production work and release blockers |
+| DLE-ROOT-006 | 1.40.2 | Current checkpoint and next action |
+
+## 2026.12.26.4 · Application 4.5.0
+
+Explain how to recognize a queue receipt, check for duplicate requests and find a verified retry response.
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.3 | Document register |
+| DLE-00-004 | 1.0.3 | Master documentation index |
+| DLE-00-005 | 1.0.3 | Documentation collection changelog |
+| DLE-00-006 | 1.0.3 | Documentation portal |
+| DLE-00-007 | 2.20.4 | Collection version |
+| DLE-00-008 | 1.0.3 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.2 | Governed trace explorer |
+| DLE-90-002 | 1.0.3 | Documentation bill of materials |
+| DLE-90-003 | 1.0.3 | Documentation disposition crosswalk |
+| DLE-USER-001 | 4.6.1 | User guide |
+
+## 2026.12.26.3 · Application 4.5.0
+
+Check internal section links and navigation headers, clarify the inventory labels and calculate the next collection number in PowerShell.
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-001 | 1.1.1 | Documentation standards |
+| DLE-00-003 | 1.0.2 | Document register |
+| DLE-00-004 | 1.0.2 | Master documentation index |
+| DLE-00-005 | 1.0.2 | Documentation collection changelog |
+| DLE-00-006 | 1.0.2 | Documentation portal |
+| DLE-00-007 | 2.20.3 | Collection version |
+| DLE-00-008 | 1.0.2 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.1 | Governed trace explorer |
+| DLE-90-002 | 1.0.2 | Documentation bill of materials |
+| DLE-90-003 | 1.0.2 | Documentation disposition crosswalk |
+
+## 2026.12.26.2 · Application 4.5.0
+
+Add a first-answer tutorial, three architecture maps and a trace explorer for ten synthetic cases. Expand Windows setup, monitoring, interrupted-request review, recovery and client integration guides. Align the build reference with the verified Stage 4 installer. First launch and production approval remain open.
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-001 | 1.1.0 | Documentation standards |
+| DLE-00-002 | 1.1.0 | Engineering handbook |
+| DLE-00-003 | 1.0.1 | Document register |
+| DLE-00-004 | 1.0.1 | Master documentation index |
+| DLE-00-005 | 1.0.1 | Documentation collection changelog |
+| DLE-00-006 | 1.0.1 | Documentation portal |
+| DLE-00-007 | 2.20.2 | Collection version |
+| DLE-00-008 | 1.0.1 | Documentation authority compatibility view |
+| DLE-02-001 | 1.1.0 | Installation and setup |
+| DLE-03-001 | 1.1.0 | User workflows |
+| DLE-04-001 | 1.0.0 | Architecture atlas |
+| DLE-04-002 | 1.0.0 | Governed trace explorer |
+| DLE-90-001 | 1.1.0 | Evidence index |
+| DLE-90-002 | 1.0.1 | Documentation bill of materials |
+| DLE-90-003 | 1.0.1 | Documentation disposition crosswalk |
+| DLE-90-006 | 1.1.0 | Production contract index |
+| DLE-ASR-008 | 1.9.2 | Release readiness and go-no-go record |
+| DLE-ENG-001 | 5.4.0 | System architecture description |
+| DLE-ENG-003 | 1.11.0 | Interface and client-integration specification |
+| DLE-ENG-006 | 3.10.0 | Developer build, test, packaging, and reproducibility guide |
+| DLE-ENG-007 | 1.4.0 | Maintenance and disaster-recovery plan |
+| DLE-ROOT-001 | 3.2.0 | Product entry point |
+| DLE-USER-001 | 4.6.0 | User guide |
+| DLE-USER-002 | 1.6.0 | Installation and lifecycle guide |
+| DLE-USER-003 | 1.5.0 | Administrator and operations guide |
+| DLE-USER-004 | 1.5.0 | Troubleshooting and support guide |
+| DLE-USER-005 | 1.3.2 | Privacy, provider, retention, and AI limitations notice |
+
+## 2026.12.26.1 · Application 4.5.0
+
+Introduce controlled task navigation and the numbered catalog under ADR-0011. Import the working tree after collection 2026.12.19.1.
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-001 | 1.0.0 | Documentation standards |
+| DLE-00-002 | 1.0.0 | Engineering handbook |
+| DLE-00-003 | 1.0.0 | Document register |
+| DLE-00-004 | 1.0.0 | Master documentation index |
+| DLE-00-005 | 1.0.0 | Documentation collection changelog |
+| DLE-00-006 | 1.0.0 | Documentation portal |
+| DLE-00-007 | 2.20.1 | Collection version |
+| DLE-00-008 | 1.0.0 | Documentation authority compatibility view |
+| DLE-00-009 | 1.0.0 | DataLogicEngine agent instructions |
+| DLE-02-001 | 1.0.0 | Installation and setup |
+| DLE-03-001 | 1.0.0 | User workflows |
+| DLE-04-011 | 1.0.0 | DMRF TRUTH BOUNDARY |
+| DLE-04-012 | 1.0.0 | MEMORY AUTHORITY |
+| DLE-05-001 | 1.0.0 | OpenAPI contract |
+| DLE-05-002 | 1.0.0 | Gateway compatibility contract |
+| DLE-05-011 | 1.0.0 | 17 axis coordinate schema axes14-17 |
+| DLE-05-012 | 1.0.0 | api delta |
+| DLE-05-013 | 1.0.0 | ka registry 213 |
+| DLE-06-011 | 1.0.0 | AUTH SURFACE MATRIX |
+| DLE-06-012 | 1.0.0 | DEPLOYMENT HARDENING |
+| DLE-06-013 | 1.0.0 | DESKTOP CSP |
+| DLE-07-011 | 1.0.0 | CODE OF CONDUCT |
+| DLE-07-012 | 1.0.0 | COMMERCIAL LICENSE |
+| DLE-07-013 | 1.0.0 | CI QUALITY POLICY |
+| DLE-07-014 | 1.0.0 | DATASET EXPORT HANDOFF |
+| DLE-08-011 | 1.0.0 | R3 SOURCE AUTHORITY QUALIFICATION 2026-10-28 |
+| DLE-08-012 | 1.0.0 | RETRIEVAL QUALIFICATION CANDIDATE 2026-10-28 |
+| DLE-08-013 | 1.0.0 | golden corpus v1 |
+| DLE-08-014 | 1.0.0 | provider model matrix v1 |
+| DLE-08-015 | 1.0.0 | retrieval qualification v1 |
+| DLE-09-011 | 1.0.0 | PRODUCTION COMPLETION PLAN 2026 |
+| DLE-09-012 | 1.0.0 | CHAT PROVIDER EXPERIENCE 2026-11-02 |
+| DLE-09-013 | 1.0.0 | CI CHAT REPAIR 2026-10-26 |
+| DLE-09-014 | 1.0.0 | CURRENT BUILD DOCUMENTATION RECONCILIATION 2026-08-11 |
+| DLE-09-015 | 1.0.0 | DataLogicEngine Consolidated Update Plan 2026-08-18 |
+| DLE-09-016 | 1.0.0 | DataLogicEngine Design vs Implementation Audit 2026-07-12 |
+| DLE-09-017 | 1.0.0 | DataLogicEngine Gap Analysis 2026-12-21 |
+| DLE-09-018 | 1.0.0 | DataLogicEngine Remediation 2026-12-21 |
+| DLE-09-019 | 1.0.0 | DataLogicEngine Review Inventory 2026-12-21 |
+| DLE-09-020 | 1.0.0 | FRONTEND BACKEND RETRIEVAL REPAIR PLAN 2026-10-26 |
+| DLE-09-021 | 1.0.0 | INSTALLED GOVERNED CHAT REPAIR PLAN 2026-08-26 |
+| DLE-09-022 | 1.0.0 | UKG Spec vs App Findings 2026-08-10 |
+| DLE-09-023 | 1.0.0 | EXTERNAL REVIEW 2026-08-16 |
+| DLE-09-024 | 1.0.0 | compliance index |
+| DLE-09-025 | 1.0.0 | REMEDIATION PLAN |
+| DLE-09-026 | 1.0.0 | STANDARDS BLUEPRINT |
+| DLE-09-027 | 1.0.0 | remediation tasks |
+| DLE-24-001 | 1.0.0 | ADR-0011 · Document control and task navigation |
+| DLE-24-002 | 2.15.0 | Architecture Decision Records (ADR) |
+| DLE-24-011 | 1.0.0 | ADR-0010-app-owned-s3-compatible-object-store |
+| DLE-90-001 | 1.0.0 | Evidence index |
+| DLE-90-002 | 1.0.0 | Documentation bill of materials |
+| DLE-90-003 | 1.0.0 | Documentation disposition crosswalk |
+| DLE-90-004 | 1.0.0 | File inventory |
+| DLE-90-005 | 1.0.0 | Repository structure |
+| DLE-90-006 | 1.0.0 | Production contract index |
+| DLE-99-001 | 2.7.0 | DataLogicEngine Documentation Standards |
+| DLE-99-011 | 1.0.0 | ARCHIVE MARKDOWN REVIEW 2026-07-06 |
+| DLE-99-012 | 1.0.0 | archive index |
+| DLE-99-013 | 1.0.0 | openapi-trace-legacy-2026-01 |
+| DLE-99-014 | 1.0.0 | postman-legacy-2026-05-22 |
+| DLE-99-015 | 1.0.0 | ukg api v3 2-roadmap-2026-01 |
+| DLE-99-016 | 1.0.0 | ACTIVE DOCUMENTATION AUDIT 2026-09-27 |
+| DLE-99-017 | 1.0.0 | AUDITS MARKDOWN REVIEW 2026-07-06 |
+| DLE-99-018 | 1.0.0 | DataLogicEngine 80 Percent Coverage Execution Plan 2026-08-16 |
+| DLE-99-019 | 1.0.0 | DataLogicEngine Audit Slice Findings Report 2026-07-06 |
+| DLE-99-020 | 1.0.0 | DataLogicEngine Audit Sprint Plan v2 |
+| DLE-99-021 | 1.0.0 | DataLogicEngine Auth Deprecation Plan |
+| DLE-99-022 | 1.0.0 | DataLogicEngine Chat Data Path QC 2026-07-10 |
+| DLE-99-023 | 1.0.0 | DataLogicEngine Complete Audit Plan v2 |
+| DLE-99-024 | 1.0.0 | DataLogicEngine Cross System Data Path QC 2026-07-10 |
+| DLE-99-025 | 1.0.0 | DataLogicEngine Grok QC Remediation Plan 2026-08-15 |
+| DLE-99-026 | 1.0.0 | DataLogicEngine Phased Implementation Plan 2026-08-12 |
+| DLE-99-027 | 1.0.0 | DataLogicEngine Routes Audit |
+| DLE-99-028 | 1.0.0 | DataLogicEngine Slow Audit Recommendations 10of10 2026-08-12 |
+| DLE-99-029 | 1.0.0 | DataLogicEngine Slow Section Audit Findings 2026-08-11 |
+| DLE-99-030 | 1.0.0 | LEGACY REFINEMENT WORKFLOW 12STEP REMOVAL 2026-08-21 |
+| DLE-99-031 | 1.0.0 | ORPHAN MODULE DISPOSITION WORKSHEET 2026-08-11 |
+| DLE-99-032 | 1.0.0 | PHASE5 GODFILE SPLIT NOTES |
+| DLE-99-033 | 1.0.0 | audits index |
+| DLE-99-034 | 1.0.0 | REPO AUDIT LOG through 2026-07-15 |
+| DLE-99-035 | 1.0.0 | ROOT CLEANUP REVIEW 2026-07-06 |
+| DLE-99-036 | 1.0.0 | SUBFOLDER MARKDOWN REVIEW 2026-07-06 |
+| DLE-99-037 | 1.0.0 | TERMINOLOGY MODERNIZATION PLAN 2026-08-18 |
+| DLE-99-038 | 1.0.0 | TOP LEVEL MARKDOWN REVIEW 2026-07-06 |
+| DLE-99-039 | 1.0.0 | TRUTH GATE L8 AUTHORITY CONSOLIDATION 2026-08-21 |
+| DLE-99-040 | 1.0.0 | Advanced 4D Acquisition Knowledge Framework A Comprehensive Model for Federal State City and Local Acquisition Regulations |
+| DLE-99-041 | 1.0.0 | UKG DataLogicEngine Master Completion Plan v1 |
+| DLE-99-042 | 1.0.0 | # Local-First Error Handling Standa |
+| DLE-99-043 | 1.0.0 | # Local-First Security Architecture |
+| DLE-99-044 | 1.0.0 | UKG 17 Axis Mathematical Framework v3 |
+| DLE-99-045 | 1.0.0 | UKG 17 Axis Mathematical Manual v1.0 |
+| DLE-99-046 | 1.0.0 | ka specific knowledge bases |
+| DLE-99-047 | 1.0.0 | layer 10 knowledge base |
+| DLE-99-048 | 1.0.0 | layer 5 knowledge base |
+| DLE-99-049 | 1.0.0 | layer 6 knowledge base |
+| DLE-99-050 | 1.0.0 | layer 7 knowledge base |
+| DLE-99-051 | 1.0.0 | layer 8 knowledge base |
+| DLE-99-052 | 1.0.0 | layer 9 knowledge base |
+| DLE-99-053 | 1.0.0 | layered analysis report |
+| DLE-99-054 | 1.0.0 | master workflows layers 5 10 (1) |
+| DLE-99-055 | 1.0.0 | master workflows layers 5 10 |
+| DLE-99-056 | 1.0.0 | ukg layers 5 10 implementation guide |
+| DLE-99-057 | 1.0.0 | ukg layers 5 10 update |
+| DLE-99-058 | 1.0.0 | ukg simulation context instructions |
+| DLE-99-059 | 1.0.0 | AI MANAGEMENT SYSTEM 42001 |
+| DLE-99-060 | 1.0.0 | AI PRODUCTION DOCUMENTATION BASELINE |
+| DLE-99-061 | 1.0.0 | API |
+| DLE-99-062 | 1.0.0 | API VERSIONING |
+| DLE-99-063 | 1.0.0 | ARCHITECTURE MAP |
+| DLE-99-064 | 1.0.0 | AUTH DECORATORS |
+| DLE-99-065 | 1.0.0 | BRANCH PROTECTION POLICY |
+| DLE-99-066 | 1.0.0 | CIS BENCHMARKS |
+| DLE-99-067 | 1.0.0 | COMPONENT MAP |
+| DLE-99-068 | 1.0.0 | CONTRIBUTING |
+| DLE-99-069 | 1.0.0 | DATABASE SCHEMA |
+| DLE-99-070 | 1.0.0 | DATA AT REST AND KEY MANAGEMENT |
+| DLE-99-071 | 1.0.0 | DATA CLASSIFICATION REGISTER |
+| DLE-99-072 | 1.0.0 | DATA FLOW DIAGRAMS |
+| DLE-99-073 | 1.0.0 | DECISION LOGIC |
+| DLE-99-074 | 1.0.0 | DEPLOYMENT |
+| DLE-99-075 | 1.0.0 | DOCUMENTATION COVERAGE MATRIX |
+| DLE-99-076 | 1.0.0 | DOCUMENTATION VERSIONING |
+| DLE-99-077 | 1.0.0 | ENGINEER ONBOARDING |
+| DLE-99-078 | 1.0.0 | FILE STRUCTURE |
+| DLE-99-079 | 1.0.0 | GATEWAY COMPATIBILITY |
+| DLE-99-080 | 1.0.0 | KNOWLEDGE ALGORITHM CATALOG |
+| DLE-99-081 | 1.0.0 | LOCAL USAGE LEDGER CONTRACT |
+| DLE-99-082 | 1.0.0 | MCP INTEGRATION |
+| DLE-99-083 | 1.0.0 | MIGRATION SUPPORT MATRIX |
+| DLE-99-084 | 1.0.0 | OPERATIONAL RUNBOOKS |
+| DLE-99-085 | 1.0.0 | PRIVACY POLICY |
+| DLE-99-086 | 1.0.0 | PRIVATE GATEWAY RUNBOOK |
+| DLE-99-087 | 1.0.0 | PROCESS MAP |
+| DLE-99-088 | 1.0.0 | PRODUCTION READINESS |
+| DLE-99-089 | 1.0.0 | PRODUCT DESIGN |
+| DLE-99-090 | 1.0.0 | PRODUCT OVERVIEW |
+| DLE-99-091 | 1.0.0 | PROVIDER COST QUOTA POLICY |
+| DLE-99-092 | 1.0.0 | PROVIDER MODEL SUPPORT |
+| DLE-99-093 | 1.0.0 | RELEASE CHECKLIST |
+| DLE-99-094 | 1.0.0 | SDLC SSDF MAPPING |
+| DLE-99-095 | 1.0.0 | SECURITY |
+| DLE-99-096 | 1.0.0 | SEQUENCE DIAGRAMS |
+| DLE-99-097 | 1.0.0 | SLSA LEVEL 3 ATTESTATION |
+| DLE-99-098 | 1.0.0 | SSL CONFIGURATION |
+| DLE-99-099 | 1.0.0 | TESTING |
+| DLE-99-100 | 1.0.0 | THREAT MODEL |
+| DLE-99-101 | 1.0.0 | WINDOWS 11 LOCAL RUNBOOK |
+| DLE-99-102 | 1.0.0 | WORKFLOW |
+| DLE-99-103 | 1.0.0 | ADR-0001-engineering-governance-baseline |
+| DLE-99-104 | 1.0.0 | ADR-0002-pq-grpc-transport |
+| DLE-99-105 | 1.0.0 | ADR-0003-internal-service-delivery |
+| DLE-99-106 | 1.0.0 | ADR-0004-seaweedfs-replacement-qualification |
+| DLE-99-107 | 1.0.0 | ADR-0005-external-gateway-boundary |
+| DLE-99-108 | 1.0.0 | ADR-0006-memory-authority-and-trust-boundary |
+| DLE-99-109 | 1.0.0 | ADR-0007-authoritative-simulation-engine |
+| DLE-99-110 | 1.0.0 | ADR-0008-governed-mcp-connector-boundary |
+| DLE-99-111 | 1.0.0 | ADR-0009-session-library-product-model |
+| DLE-99-112 | 1.0.0 | 02 research to code traceability |
+| DLE-99-113 | 1.0.0 | 03 ai reasoning sequence |
+| DLE-99-114 | 1.0.0 | 04 17 axis coordinate model |
+| DLE-99-115 | 1.0.0 | 05 truth engine architecture |
+| DLE-99-116 | 1.0.0 | 06 local first security model |
+| DLE-99-117 | 1.0.0 | 07 data storage and memory architecture |
+| DLE-99-118 | 1.0.0 | 08 testing validation and release governance |
+| DLE-99-119 | 1.0.0 | 09 dmrf control plane deep dive |
+| DLE-99-120 | 1.0.0 | 10 dsqp persona construction architecture |
+| DLE-99-121 | 1.0.0 | 11 frontend product surface and trace review map |
+| DLE-99-122 | 1.0.0 | 12 end to end request lifecycle |
+| DLE-99-123 | 1.0.0 | documents index |
+| DLE-99-124 | 1.0.0 | HUMAN REVIEW RUBRIC |
+| DLE-99-125 | 1.0.0 | QUALITY EVALUATION |
+| DLE-99-126 | 1.0.0 | dsqp technical disclosure |
+| DLE-99-127 | 1.0.0 | DEVELOPMENT |
+| DLE-99-128 | 1.0.0 | SUPPORT |
+| DLE-99-129 | 1.0.0 | TESTING |
+| DLE-99-130 | 1.0.0 | CROSS USER TESTING |
+| DLE-99-131 | 1.0.0 | K8S OPERATOR DESIGN |
+| DLE-99-132 | 1.0.0 | REACT NATIVE RESEARCH |
+| DLE-99-133 | 1.0.0 | RELEASE NOTES v2.5.0 |
+| DLE-99-134 | 1.0.0 | retired-2026-12-13 index |
+| DLE-99-135 | 1.0.0 | DEPLOYMENT CHECKLIST |
+| DLE-99-136 | 1.0.0 | PHASE1 DEPLOYMENT CHECKLIST |
+| DLE-99-137 | 1.0.0 | SENTRY ALERTS |
+| DLE-99-138 | 1.0.0 | MICROSOFT ENTERPRISE PRODUCTION CODE REVIEW 2026-02-08 |
+| DLE-99-139 | 1.0.0 | ui-placeholder-audit |
+| DLE-99-140 | 1.0.0 | ci repair 2026-07-11 |
+| DLE-99-141 | 1.0.0 | code scanning alerts 2026-07-08 |
+| DLE-99-142 | 1.0.0 | code scanning alerts 2026-07-15 |
+| DLE-99-143 | 1.0.0 | dependabot alerts 2026-07-07 |
+| DLE-99-144 | 1.0.0 | dependency-alert-remediation-2026-08-01 |
+| DLE-99-145 | 1.0.0 | first run qc 2026-07-07 |
+| DLE-99-146 | 1.0.0 | production-code-review-2026-05-23 |
+| DLE-99-147 | 1.0.0 | local-first-phase1-completion-2026-05-25 |
+| DLE-99-148 | 1.0.0 | local-release-evidence-2026-05-23 |
+| DLE-99-149 | 1.0.0 | COMPLETE TEST COVERAGE SUMMARY |
+| DLE-99-150 | 1.0.0 | PHASE 2 SUMMARY |
+| DLE-99-151 | 1.0.0 | TEST IMPROVEMENTS SUMMARY |
+| DLE-99-152 | 1.0.0 | ALGORITHMS PAGE REMEDIATION PLAN 2026-08-10 |
+| DLE-99-153 | 1.0.0 | CODEX WORK QUEUE 2026-08-10 |
+| DLE-99-154 | 1.0.0 | HANDOFF 2026-07-13 through 2026-12-10 |
+| DLE-99-155 | 1.0.0 | HANDOFF 2026-12-11 through 2026-12-13 |
+| DLE-99-156 | 1.0.0 | HANDOFF through 2026-07-12 |
+| DLE-99-157 | 1.0.0 | session-history index |
+| DLE-99-158 | 1.0.0 | README v1.14.0 2026-12-13 |
+| DLE-99-159 | 1.0.0 | TODO history 2026-07-13 through 2026-12-13 |
+| DLE-99-160 | 1.0.0 | TODO history 2026-12-13 checkpoint |
+| DLE-99-161 | 1.0.0 | TODO through 2026-07-12 |
+| DLE-99-162 | 1.0.0 | 4D Database Solution Metadata acquation knowleagde graph |
+| DLE-99-163 | 1.0.0 | ARCHITECTURE BLUEPRINT |
+| DLE-99-164 | 1.0.0 | Algorithm of Thoughts- Enhancing Exploration of Ideas in Large Language Models |
+| DLE-99-165 | 1.0.0 | Comprehensive Enterprise Workflow & Process Guide for the Knowledge System |
+| DLE-99-166 | 1.0.0 | Full-Stack Chatbot with UKG Overlay – Developer Blueprint |
+| DLE-99-167 | 1.0.0 | Gap Analysis  UKG USKD White Paper vs. Full Technical Design Documentation |
+| DLE-99-168 | 1.0.0 | I. thesis mathematical foundations for universal knowledge database systems |
+| DLE-99-169 | 1.0.0 | Integrating the Model Context Protocol (MCP) into the Universal Knowledge Graph (UKG) |
+| DLE-99-170 | 1.0.0 | Integration of Knowledge Algorithms (KAs) into the UKG USKD Architecture |
+| DLE-99-171 | 1.0.0 | MVP Plan  Universal Knowledge Graph (UKG) System |
+| DLE-99-172 | 1.0.0 | Mathematical Formulation of the Quad Persona System in the 17‑Axis Architecture |
+| DLE-99-173 | 1.0.0 | Mathematical Formulas for Quad Persona System with Dynamic Knowledge Mapping |
+| DLE-99-174 | 1.0.0 | Mathematical Formulas for Universal Knowledge Framework 2.0 |
+| DLE-99-175 | 1.0.0 | Modular Design for UKG’s 12-Step Workflow and 17-Axis System |
+| DLE-99-176 | 1.0.0 | Multi Dimensional AI Driven Knowledge Framework A Technical Deep Dive |
+| DLE-99-177 | 1.0.0 | Nested Simulated Memory Architecture ofUSKD 10-Layer Technical Documentation |
+| DLE-99-178 | 1.0.0 | whitepapers index |
+| DLE-99-179 | 1.0.0 | The Universal Knowledge Graph A Theoretical Framework for Next-Generation AI Architecture |
+| DLE-99-180 | 1.0.0 | The 17 Axis System  Comprehensive Technical Architecture |
+| DLE-99-181 | 1.0.0 | UKG 17 Axis Mathematical Framework v3.md |
+| DLE-99-182 | 1.0.0 | UKG Grok Whitepaper |
+| DLE-99-183 | 1.0.0 | UKG Grok Whitepaper  active-through-2026-07-15 |
+| DLE-99-184 | 1.0.0 | UKG USKD Deep Architecture and Compliance System – Supplementary White Paper Part 2 |
+| DLE-99-185 | 1.0.0 | UKG Workflow Architecture |
+| DLE-99-186 | 1.0.0 | UKG Workflow Architecture |
+| DLE-99-187 | 1.0.0 | UKG Workflow Architecture  active-through-2026-07-15 |
+| DLE-99-188 | 1.0.0 | Unified Coordinate System for UKG USKD – Technical Documentation |
+| DLE-99-189 | 1.0.0 | Unified Knowledge System  13 Axes and Multi-Perspective Workflow |
+| DLE-99-190 | 1.0.0 | Universal Knowledge Algorithm (KA) System – Technical Report |
+| DLE-99-191 | 1.0.0 | Universal Knowledge Graph (UKG) Application Design & Development Guide |
+| DLE-99-192 | 1.0.0 | Universal Knowledge Graph (UKG) MVP – System Documentation |
+| DLE-99-193 | 1.0.0 | Universal Knowledge Graph (UKG) and Universal Simulated Knowledge Database (USKD) – Technical White  (1) |
+| DLE-99-194 | 1.0.0 | Universal Knowledge Graph Simulation Stack – 10-Layer Architecture Report |
+| DLE-99-195 | 1.0.0 | Universal Simulated Knowledge Database (USKD) & Universal Knowledge Graph (UKG) – System Documentati |
+| DLE-99-196 | 1.0.0 | Universal Simulated Knowledge Graph (UKG) – A Comprehensive White Paper |
+| DLE-99-197 | 1.0.0 | Universal Knowledge Database Mathematical Framework White Paper |
+| DLE-99-198 | 1.0.0 | Universal Knowledge Framework - Enhanced Design System |
+| DLE-99-199 | 1.0.0 | Universal Knowledge Graph (UKG) Mathematical Framework Conversion |
+| DLE-99-200 | 1.0.0 | analysis of layered nested simulated database - Monica AI Chat |
+| DLE-99-201 | 1.0.0 | ukg yaml v2 all documents |
+| DLE-99-202 | 1.0.0 | 2025-design-system |
+| DLE-99-203 | 1.0.0 | wireframes index |
+| DLE-99-204 | 1.0.0 | README  active-through-2026-07-15 |
+| DLE-99-205 | 1.0.0 | chat-interface-2025 |
+| DLE-99-206 | 1.0.0 | knowledge-graph-dashboard-2025 |
+| DLE-99-207 | 1.0.0 | landing-page-2025 |
+| DLE-99-208 | 1.0.0 | login-auth-2025 |
+| DLE-ASR-001 | 1.4.3 | Requirements traceability matrix |
+| DLE-ASR-002 | 1.8.10 | Verification and validation plan and report |
+| DLE-ASR-003 | 1.5.1 | AI system card and evaluation report |
+| DLE-ASR-004 | 1.6.1 | KA and TruthCore validation dossier |
+| DLE-ASR-005 | 1.3.1 | Privacy impact assessment and data inventory |
+| DLE-ASR-006 | 1.2.1 | Accessibility conformance report |
+| DLE-ASR-007 | 1.2.1 | SBOM, licensing, redistribution, and notices index |
+| DLE-ASR-008 | 1.9.1 | Release readiness and go-no-go record |
+| DLE-ENG-001 | 5.3.1 | System architecture description |
+| DLE-ENG-002 | 1.2.5 | Data architecture and schema specification |
+| DLE-ENG-003 | 1.10.1 | Interface and client-integration specification |
+| DLE-ENG-004 | 1.6.1 | Security architecture and threat model |
+| DLE-ENG-005 | 1.5.0 | Software lifecycle and configuration-management plan |
+| DLE-ENG-006 | 3.9.2 | Developer build, test, packaging, and reproducibility guide |
+| DLE-ENG-007 | 1.3.1 | Maintenance and disaster-recovery plan |
+| DLE-EXT-001 | 1.2.1 | Professional review index |
+| DLE-EXT-002 | 1.2.1 | Microsoft distribution and submission dossier |
+| DLE-EXT-003 | 1.2.1 | Independent review record |
+| DLE-PROD-001 | 1.6.1 | Product requirements and acceptance specification |
+| DLE-ROOT-001 | 3.1.0 | Product entry point |
+| DLE-ROOT-002 | 1.17.1 | Product change log |
+| DLE-ROOT-003 | 2.9.1 | Vulnerability reporting and disclosure policy |
+| DLE-ROOT-004 | 1.3.1 | Contribution controls |
+| DLE-ROOT-005 | 1.38.1 | Open production work and release blockers |
+| DLE-ROOT-006 | 1.40.1 | Current checkpoint and next action |
+| DLE-USER-001 | 4.5.0 | User guide |
+| DLE-USER-002 | 1.5.1 | Installation and lifecycle guide |
+| DLE-USER-003 | 1.4.1 | Administrator and operations guide |
+| DLE-USER-004 | 1.4.1 | Troubleshooting and support guide |
+| DLE-USER-005 | 1.3.1 | Privacy, provider, retention, and AI limitations notice |

@@ -4,12 +4,12 @@
   "status": "approved_phase16_replacement_closed",
   "current_engineering_candidate": {
     "product_version": "4.5.0",
-    "source_commit": "91b63db70d525ba1211a52eceecabc7c4b4e273e",
+    "source_commit": "16d1fc6096a32c1e4a86029a2cd5703144e375d5",
     "installer": "DataLogicEngine Setup 4.5.0.exe",
-    "size_bytes": 369437123,
-    "sha256": "4bc12229e20635117f87a2f8928bbdc152d62da7b1fe1a416f4a93be8a69ee6e",
+    "size_bytes": 360839555,
+    "sha256": "3dea4f85788f727594ca0e141cf0ee63c97327992389180ee89a4a130682b394",
     "signature": "unsigned",
-    "packaged_payload_check": "not_run",
+    "packaged_payload_check": "pass",
     "portable_smoke": "not_run",
     "installed_acceptance": "not_run",
     "live_provider_acceptance": "not_run"
@@ -24,7 +24,7 @@
     "archive_delete_evidence": "reports/production-readiness/2026/phase-16/document-replacement-closure.json",
     "archive_delete_condition": "Satisfied only for the 72 hash-frozen routes whose target content, inbound links, retained evidence, and technical review pass CP16-F."
   },
-  "max_hand_maintained_canonical_documents": 30,
+  "max_hand_maintained_canonical_documents": 32,
   "document_classes": {
     "product_public": "Product and public documentation",
     "user_admin_support": "User, administrator, and support documentation",
@@ -33,225 +33,16 @@
     "historical_research": "Historical and research archive material",
     "supporting_review": "Current findings and work queues that inform, but do not replace, canonical program authority"
   },
-  "canonical_documents": [
-    {
-      "id": "DLE-ROOT-001",
-      "path": "README.md",
-      "title": "Product entry point",
-      "class": "product_public",
-      "owner": "Product Engineering"
-    },
-    {
-      "id": "DLE-ROOT-002",
-      "path": "CHANGELOG.md",
-      "title": "Product change log",
-      "class": "product_public",
-      "owner": "Release Engineering"
-    },
-    {
-      "id": "DLE-ROOT-003",
-      "path": "SECURITY.md",
-      "title": "Vulnerability reporting and disclosure policy",
-      "class": "product_public",
-      "owner": "Security Engineering"
-    },
-    {
-      "id": "DLE-ROOT-004",
-      "path": "CONTRIBUTING.md",
-      "title": "Contribution controls",
-      "class": "engineering_maintenance",
-      "owner": "Platform Engineering"
-    },
-    {
-      "id": "DLE-ROOT-005",
-      "path": "TODO.md",
-      "title": "Open production work and release blockers",
-      "class": "engineering_maintenance",
-      "owner": "Production Program Owner"
-    },
-    {
-      "id": "DLE-ROOT-006",
-      "path": "HANDOFF.md",
-      "title": "Current checkpoint and next action",
-      "class": "engineering_maintenance",
-      "owner": "Production Program Owner"
-    },
-    {
-      "id": "DLE-PROD-001",
-      "path": "docs/PRODUCT_REQUIREMENTS.md",
-      "title": "Product requirements and acceptance specification",
-      "class": "product_public",
-      "owner": "Product Engineering"
-    },
-    {
-      "id": "DLE-USER-001",
-      "path": "docs/USER_GUIDE.md",
-      "title": "User guide",
-      "class": "user_admin_support",
-      "owner": "Product Engineering"
-    },
-    {
-      "id": "DLE-USER-002",
-      "path": "docs/INSTALLATION_GUIDE.md",
-      "title": "Installation and lifecycle guide",
-      "class": "user_admin_support",
-      "owner": "Platform Operations"
-    },
-    {
-      "id": "DLE-USER-003",
-      "path": "docs/ADMINISTRATOR_OPERATIONS_GUIDE.md",
-      "title": "Administrator and operations guide",
-      "class": "user_admin_support",
-      "owner": "Platform Operations"
-    },
-    {
-      "id": "DLE-USER-004",
-      "path": "docs/TROUBLESHOOTING_SUPPORT_GUIDE.md",
-      "title": "Troubleshooting and support guide",
-      "class": "user_admin_support",
-      "owner": "Support Engineering"
-    },
-    {
-      "id": "DLE-USER-005",
-      "path": "docs/PRIVACY_AI_NOTICE.md",
-      "title": "Privacy, provider, retention, and AI limitations notice",
-      "class": "product_public",
-      "owner": "Privacy Engineering"
-    },
-    {
-      "id": "DLE-ENG-001",
-      "path": "docs/ARCHITECTURE.md",
-      "title": "System architecture description",
-      "class": "engineering_maintenance",
-      "owner": "Architecture"
-    },
-    {
-      "id": "DLE-ENG-002",
-      "path": "docs/DATA_ARCHITECTURE.md",
-      "title": "Data architecture and schema specification",
-      "class": "engineering_maintenance",
-      "owner": "Data Engineering"
-    },
-    {
-      "id": "DLE-ENG-003",
-      "path": "docs/INTERFACE_INTEGRATION.md",
-      "title": "Interface and client-integration specification",
-      "class": "engineering_maintenance",
-      "owner": "API Engineering"
-    },
-    {
-      "id": "DLE-ENG-004",
-      "path": "docs/SECURITY_ARCHITECTURE.md",
-      "title": "Security architecture and threat model",
-      "class": "engineering_maintenance",
-      "owner": "Security Engineering"
-    },
-    {
-      "id": "DLE-ENG-005",
-      "path": "docs/SOFTWARE_LIFECYCLE_PLAN.md",
-      "title": "Software lifecycle and configuration-management plan",
-      "class": "engineering_maintenance",
-      "owner": "Release Engineering"
-    },
-    {
-      "id": "DLE-ENG-006",
-      "path": "docs/DEVELOPER_GUIDE.md",
-      "title": "Developer build, test, packaging, and reproducibility guide",
-      "class": "engineering_maintenance",
-      "owner": "Platform Engineering"
-    },
-    {
-      "id": "DLE-ENG-007",
-      "path": "docs/MAINTENANCE_DISASTER_RECOVERY.md",
-      "title": "Maintenance and disaster-recovery plan",
-      "class": "engineering_maintenance",
-      "owner": "Platform Operations"
-    },
-    {
-      "id": "DLE-ASR-001",
-      "path": "docs/REQUIREMENTS_TRACEABILITY.md",
-      "title": "Requirements traceability matrix",
-      "class": "assurance_release_external",
-      "owner": "Quality Engineering"
-    },
-    {
-      "id": "DLE-ASR-002",
-      "path": "docs/VERIFICATION_VALIDATION_REPORT.md",
-      "title": "Verification and validation plan and report",
-      "class": "assurance_release_external",
-      "owner": "Quality Engineering"
-    },
-    {
-      "id": "DLE-ASR-003",
-      "path": "docs/evaluation/AI_SYSTEM_CARD.md",
-      "title": "AI system card and evaluation report",
-      "class": "assurance_release_external",
-      "owner": "AI Assurance"
-    },
-    {
-      "id": "DLE-ASR-004",
-      "path": "docs/KA_TRUTHCORE_VALIDATION_DOSSIER.md",
-      "title": "KA and TruthCore validation dossier",
-      "class": "assurance_release_external",
-      "owner": "AI Assurance"
-    },
-    {
-      "id": "DLE-ASR-005",
-      "path": "docs/PRIVACY_IMPACT_ASSESSMENT.md",
-      "title": "Privacy impact assessment and data inventory",
-      "class": "assurance_release_external",
-      "owner": "Privacy Engineering"
-    },
-    {
-      "id": "DLE-ASR-006",
-      "path": "docs/ACCESSIBILITY_CONFORMANCE_REPORT.md",
-      "title": "Accessibility conformance report",
-      "class": "assurance_release_external",
-      "owner": "Accessibility Review"
-    },
-    {
-      "id": "DLE-ASR-007",
-      "path": "docs/THIRD_PARTY_SOFTWARE_INDEX.md",
-      "title": "SBOM, licensing, redistribution, and notices index",
-      "class": "assurance_release_external",
-      "owner": "Release Engineering"
-    },
-    {
-      "id": "DLE-ASR-008",
-      "path": "docs/RELEASE_READINESS_RECORD.md",
-      "title": "Release readiness and go-no-go record",
-      "class": "assurance_release_external",
-      "owner": "Release Authority"
-    },
-    {
-      "id": "DLE-EXT-001",
-      "path": "docs/PROFESSIONAL_REVIEW_INDEX.md",
-      "title": "Professional review index",
-      "class": "assurance_release_external",
-      "owner": "External Review Coordinator"
-    },
-    {
-      "id": "DLE-EXT-002",
-      "path": "docs/MICROSOFT_SUBMISSION_DOSSIER.md",
-      "title": "Microsoft distribution and submission dossier",
-      "class": "assurance_release_external",
-      "owner": "Distribution Owner"
-    },
-    {
-      "id": "DLE-EXT-003",
-      "path": "docs/INDEPENDENT_REVIEW_RECORD.md",
-      "title": "Independent review record",
-      "class": "assurance_release_external",
-      "owner": "External Review Coordinator"
-    }
-  ],
   "generated_companions": [
+    "docs/atlas/index.html",
     "docs/README.md",
     "docs/GENERATED_STRUCTURE.md",
     "docs/DOCUMENTATION_BOM.md",
     "docs/DOCUMENTATION_CROSSWALK.md",
     "docs/adr/README.md",
-    "docs/generated/PRODUCTION_CONTRACT_INDEX.md"
+    "docs/generated/PRODUCTION_CONTRACT_INDEX.md",
+    "docs/MASTER_INDEX.md",
+    "docs/DOCUMENTATION_CHANGELOG.md"
   ],
   "cap_exempt_authoritative_inputs": [
     "AGENTS.md",
@@ -259,7 +50,12 @@
     "COMMERCIAL_LICENSE.md",
     "PRODUCTION_COMPLETION_PLAN_2026.md",
     "docs/adr/ADR-0010-app-owned-s3-compatible-object-store.md",
-    "docs/audits/DataLogicEngine_Design_vs_Implementation_Audit_2026-07-12.md"
+    "docs/audits/DataLogicEngine_Design_vs_Implementation_Audit_2026-07-12.md",
+    "docs/adr/ADR-0011-document-control.md",
+    "docs/atlas/README.md",
+    "docs/user/README.md",
+    "docs/setup/README.md",
+    "docs/evidence/README.md"
   ],
   "supporting_review_inputs": [
     "docs/evaluation/R3_SOURCE_AUTHORITY_QUALIFICATION_2026-10-28.md",
@@ -625,6 +421,236 @@
         "Required final evidence bundle",
         "GO authorization template"
       ]
+    },
+    "reissued_paths": [
+      "docs/DOCUMENTATION_STANDARDS.md"
+    ]
+  },
+  "canonical_documents": [
+    {
+      "id": "DLE-ROOT-001",
+      "path": "README.md",
+      "title": "Product entry point",
+      "class": "product_public",
+      "owner": "Product Engineering"
+    },
+    {
+      "id": "DLE-ROOT-002",
+      "path": "CHANGELOG.md",
+      "title": "Product change log",
+      "class": "product_public",
+      "owner": "Release Engineering"
+    },
+    {
+      "id": "DLE-ROOT-003",
+      "path": "SECURITY.md",
+      "title": "Vulnerability reporting and disclosure policy",
+      "class": "product_public",
+      "owner": "Security Engineering"
+    },
+    {
+      "id": "DLE-ROOT-004",
+      "path": "CONTRIBUTING.md",
+      "title": "Contribution controls",
+      "class": "engineering_maintenance",
+      "owner": "Platform Engineering"
+    },
+    {
+      "id": "DLE-ROOT-005",
+      "path": "TODO.md",
+      "title": "Open production work and release blockers",
+      "class": "engineering_maintenance",
+      "owner": "Production Program Owner"
+    },
+    {
+      "id": "DLE-ROOT-006",
+      "path": "HANDOFF.md",
+      "title": "Current checkpoint and next action",
+      "class": "engineering_maintenance",
+      "owner": "Production Program Owner"
+    },
+    {
+      "id": "DLE-PROD-001",
+      "path": "docs/PRODUCT_REQUIREMENTS.md",
+      "title": "Product requirements and acceptance specification",
+      "class": "product_public",
+      "owner": "Product Engineering"
+    },
+    {
+      "id": "DLE-USER-001",
+      "path": "docs/USER_GUIDE.md",
+      "title": "User guide",
+      "class": "user_admin_support",
+      "owner": "Product Engineering"
+    },
+    {
+      "id": "DLE-USER-002",
+      "path": "docs/INSTALLATION_GUIDE.md",
+      "title": "Installation and lifecycle guide",
+      "class": "user_admin_support",
+      "owner": "Platform Operations"
+    },
+    {
+      "id": "DLE-USER-003",
+      "path": "docs/ADMINISTRATOR_OPERATIONS_GUIDE.md",
+      "title": "Administrator and operations guide",
+      "class": "user_admin_support",
+      "owner": "Platform Operations"
+    },
+    {
+      "id": "DLE-USER-004",
+      "path": "docs/TROUBLESHOOTING_SUPPORT_GUIDE.md",
+      "title": "Troubleshooting and support guide",
+      "class": "user_admin_support",
+      "owner": "Support Engineering"
+    },
+    {
+      "id": "DLE-USER-005",
+      "path": "docs/PRIVACY_AI_NOTICE.md",
+      "title": "Privacy, provider, retention, and AI limitations notice",
+      "class": "product_public",
+      "owner": "Privacy Engineering"
+    },
+    {
+      "id": "DLE-ENG-001",
+      "path": "docs/ARCHITECTURE.md",
+      "title": "System architecture description",
+      "class": "engineering_maintenance",
+      "owner": "Architecture"
+    },
+    {
+      "id": "DLE-ENG-002",
+      "path": "docs/DATA_ARCHITECTURE.md",
+      "title": "Data architecture and schema specification",
+      "class": "engineering_maintenance",
+      "owner": "Data Engineering"
+    },
+    {
+      "id": "DLE-ENG-003",
+      "path": "docs/INTERFACE_INTEGRATION.md",
+      "title": "Interface and client-integration specification",
+      "class": "engineering_maintenance",
+      "owner": "API Engineering"
+    },
+    {
+      "id": "DLE-ENG-004",
+      "path": "docs/SECURITY_ARCHITECTURE.md",
+      "title": "Security architecture and threat model",
+      "class": "engineering_maintenance",
+      "owner": "Security Engineering"
+    },
+    {
+      "id": "DLE-ENG-005",
+      "path": "docs/SOFTWARE_LIFECYCLE_PLAN.md",
+      "title": "Software lifecycle and configuration-management plan",
+      "class": "engineering_maintenance",
+      "owner": "Release Engineering"
+    },
+    {
+      "id": "DLE-ENG-006",
+      "path": "docs/DEVELOPER_GUIDE.md",
+      "title": "Developer build, test, packaging, and reproducibility guide",
+      "class": "engineering_maintenance",
+      "owner": "Platform Engineering"
+    },
+    {
+      "id": "DLE-ENG-007",
+      "path": "docs/MAINTENANCE_DISASTER_RECOVERY.md",
+      "title": "Maintenance and disaster-recovery plan",
+      "class": "engineering_maintenance",
+      "owner": "Platform Operations"
+    },
+    {
+      "id": "DLE-ASR-001",
+      "path": "docs/REQUIREMENTS_TRACEABILITY.md",
+      "title": "Requirements traceability matrix",
+      "class": "assurance_release_external",
+      "owner": "Quality Engineering"
+    },
+    {
+      "id": "DLE-ASR-002",
+      "path": "docs/VERIFICATION_VALIDATION_REPORT.md",
+      "title": "Verification and validation plan and report",
+      "class": "assurance_release_external",
+      "owner": "Quality Engineering"
+    },
+    {
+      "id": "DLE-ASR-003",
+      "path": "docs/evaluation/AI_SYSTEM_CARD.md",
+      "title": "AI system card and evaluation report",
+      "class": "assurance_release_external",
+      "owner": "AI Assurance"
+    },
+    {
+      "id": "DLE-ASR-004",
+      "path": "docs/KA_TRUTHCORE_VALIDATION_DOSSIER.md",
+      "title": "KA and TruthCore validation dossier",
+      "class": "assurance_release_external",
+      "owner": "AI Assurance"
+    },
+    {
+      "id": "DLE-ASR-005",
+      "path": "docs/PRIVACY_IMPACT_ASSESSMENT.md",
+      "title": "Privacy impact assessment and data inventory",
+      "class": "assurance_release_external",
+      "owner": "Privacy Engineering"
+    },
+    {
+      "id": "DLE-ASR-006",
+      "path": "docs/ACCESSIBILITY_CONFORMANCE_REPORT.md",
+      "title": "Accessibility conformance report",
+      "class": "assurance_release_external",
+      "owner": "Accessibility Review"
+    },
+    {
+      "id": "DLE-ASR-007",
+      "path": "docs/THIRD_PARTY_SOFTWARE_INDEX.md",
+      "title": "SBOM, licensing, redistribution, and notices index",
+      "class": "assurance_release_external",
+      "owner": "Release Engineering"
+    },
+    {
+      "id": "DLE-ASR-008",
+      "path": "docs/RELEASE_READINESS_RECORD.md",
+      "title": "Release readiness and go-no-go record",
+      "class": "assurance_release_external",
+      "owner": "Release Authority"
+    },
+    {
+      "id": "DLE-EXT-001",
+      "path": "docs/PROFESSIONAL_REVIEW_INDEX.md",
+      "title": "Professional review index",
+      "class": "assurance_release_external",
+      "owner": "External Review Coordinator"
+    },
+    {
+      "id": "DLE-EXT-002",
+      "path": "docs/MICROSOFT_SUBMISSION_DOSSIER.md",
+      "title": "Microsoft distribution and submission dossier",
+      "class": "assurance_release_external",
+      "owner": "Distribution Owner"
+    },
+    {
+      "id": "DLE-EXT-003",
+      "path": "docs/INDEPENDENT_REVIEW_RECORD.md",
+      "title": "Independent review record",
+      "class": "assurance_release_external",
+      "owner": "External Review Coordinator"
+    },
+    {
+      "id": "DLE-00-001",
+      "path": "docs/DOCUMENTATION_STANDARDS.md",
+      "title": "Documentation standards",
+      "class": "engineering_maintenance",
+      "owner": "Platform Engineering"
+    },
+    {
+      "id": "DLE-00-002",
+      "path": "docs/HANDBOOK.md",
+      "title": "Engineering handbook",
+      "class": "engineering_maintenance",
+      "owner": "Product Engineering"
     }
-  }
+  ],
+  "generated_from": "docs/document-register.json"
 }

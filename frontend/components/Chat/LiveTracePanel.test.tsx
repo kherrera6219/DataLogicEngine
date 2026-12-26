@@ -114,6 +114,39 @@ describe('LiveTracePanel', () => {
     await waitFor(() => expect(progress).toHaveAttribute('data-value', '50'));
   });
 
+  it.each(['provider_failure', 'timeout', 'cancelled'])('does not turn a saved %s into a completed answer', async (status) => {
+    getMock.mockResolvedValue({
+      run_id: 'failed-run',
+      status,
+      scores: { confidence: 0, entropy: 0, bias_risk: 0 },
+    });
+    getStagesMock.mockResolvedValue({
+      stages: [
+        { stage_id: 's1', name: 'Planning', status: 'completed' },
+        { stage_id: 's2', name: 'Provider execution', status: 'failed' },
+        { stage_id: 's3', name: 'Persistence', status: 'completed' },
+      ],
+    });
+    render(<LiveTracePanel activeRunId="failed-run" scopeToRun isRequestActive={false} />);
+    expect(await screen.findByText('Run stopped at Provider execution. No answer was released.')).toBeInTheDocument();
+    expect(screen.getByText('Persistence')).toBeInTheDocument();
+    expect(screen.queryByTestId('progress')).not.toBeInTheDocument();
+    expect(screen.queryByText('0.0%')).not.toBeInTheDocument();
+    expect(screen.queryByText('Active Run')).not.toBeInTheDocument();
+  });
+
+  it('waits for a terminal success before showing 100 percent even if every visible stage finished', async () => {
+    getStagesMock.mockResolvedValue({ stages: [{ stage_id: 's1', name: 'Planning', status: 'completed' }] });
+    listMock.mockResolvedValueOnce([{ run_id: 'run-1', status: 'running' }])
+      .mockResolvedValueOnce([{ run_id: 'run-1', status: 'completed', scores: { entropy: 0 } }]);
+    render(<LiveTracePanel />);
+    await screen.findByText('Active Run');
+    expect(screen.queryByTestId('progress')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh trace telemetry' }));
+    expect(await screen.findByTestId('progress')).toHaveAttribute('data-value', '100');
+    expect(screen.getByText('0.0%')).toBeInTheDocument();
+  });
+
   it('renders KA execution feed when no trace run exists', async () => {
     listMock.mockResolvedValueOnce([]);
     requestMock.mockImplementation((path: string) => {

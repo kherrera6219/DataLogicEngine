@@ -6,9 +6,11 @@
 |---|---|
 | Document ID | DLE-ENG-006 |
 | Title | Developer build, test, packaging, and reproducibility guide |
-| Document version | v3.9.1 |
+| Document version | v3.10.0 |
+| Last updated | 2026-12-26 |
 | Product version | 4.5.0 |
-| Status | active |
+| Status | In Review |
+| Assurance status | active |
 | Audience | Contributors, maintainers, quality engineers, release engineers, and reviewers |
 | Owner | Platform Engineering |
 | Approver | Kevin Herrera, Product Owner |
@@ -28,11 +30,12 @@ lineups from `config/provider_manifest.v1.json`, provider-hosted web search with
 `[S#]` citations, and dynamic L4 personas. CI runs the full backend suite on
 Linux and Windows, the frontend suite, ruff check and format, the mypy ratchet
 gate (zero errors), and the documentation reference check on every pull
-request; run the other documentation verifiers locally (see [Documentation
-maintenance](#documentation-maintenance)). The
-4.5.0 Windows installer is unsigned and has no recorded portable, installed
-provider-chat, or lifecycle acceptance; CP19-M remains the exact signed
-installed acceptance boundary. Earlier 4.4.x results and evidence (for example
+request. See [Documentation maintenance](#documentation-maintenance) for local
+checks. The [December 26 checkpoint](../HANDOFF.md#december-26-restart-point)
+records file verification of the unsigned 4.5.0 Windows installation. Keep
+the installed application closed pending supervised first launch. Paid
+model runs remain blocked. CP19-M still requires acceptance of the exact
+signed artifact. Earlier 4.4.x results and evidence (for example
 `audits/CI_CHAT_REPAIR_2026-10-26.md`) belong to other artifacts.
 
 This version aligns onboarding with the current local-first architecture, DMRF control plane, Truth Engine v7.3, canonical `/api/v1/*` route policy, multi-store data architecture, testing/release gates, and versioned documentation standard.
@@ -96,7 +99,9 @@ python -m venv .venv
 .venv\Scripts\python.exe -m pip install --upgrade pip
 .venv\Scripts\python.exe -m pip install --require-hashes -r requirements.lock
 
-Copy-Item .env.template .env
+if (-not (Test-Path -LiteralPath .env)) {
+    Copy-Item -LiteralPath .env.template -Destination .env
+}
 git config core.hooksPath .githooks
 
 cd frontend
@@ -127,11 +132,84 @@ Set in `.env`:
    - `ANTHROPIC_API_KEY` (optional `ANTHROPIC_BASE_URL`, still egress-guarded)
    - `LLM_DEFAULT_PROVIDER=google|openai|anthropic` picks the env fallback when several keys are present; Google is used when it is unset
    - The app uses one user-selected cloud model from the manifest lineups (defaults: `gemini-4-carbon`, `gpt-6.3-astra`, `claude-opus-5-5`). Set a key here or save one in Settings → AI Models. Reasoning requires an API key and internet.
-   - Use Gemini for routine live testing; OpenAI `gpt-6.3-astra` costs about four times as much.
-   - `PROVIDER_WEB_SEARCH_ENABLED=false` and `DSQP_DYNAMIC_PERSONAS=false` turn off provider web search and dynamic personas, for example in offline tests.
+   - Leave provider keys unset for the [gateway exercise](#verify-the-gateway-without-a-provider).
 3. Runtime mode/storage values only when overriding defaults. The current supported data modes are local, VM, and auto internal service modes.
 
 Do not carry `AUTO_CREATE_SCHEMA=true` into shared or production environments.
+
+## Gateway configuration reference
+
+Start with the source defaults when reproducing a client issue. The owner's
+provider credentials belong in the backend. A client application uses its own
+scoped key as described in [Connect a same-host client](INTERFACE_INTEGRATION.md#connect-a-same-host-client).
+
+| Environment variable | Default | Effect and source |
+|---|---|---|
+| `DLE_LEGACY_API_PREFIXES` | `false` | [Startup policy](../backend/runtime/startup_contract.py) controls legacy `/api/*` mirrors. Use `/api/v1/*` for new native clients. |
+| `DLE_GATEWAY_CORS_ORIGINS` | `loopback` | [Application configuration](../app.py) accepts a comma-separated list for `/v1` browser origins. The default allows loopback origins on local ports. Browser clients send the bearer header without cookies. |
+| `PROVIDER_WEB_SEARCH_ENABLED` | `true` | [Web grounding](../backend/llm_gateway/web_grounding.py) reads this switch for provider-hosted search. |
+| `DSQP_DYNAMIC_PERSONAS` | `true` | [Persona selection](../backend/governed_execution/dynamic_personas.py) reads this switch for dynamic personas. |
+
+Setting both feature switches to `false` still allows model inference. Use
+the fixtures below to exercise the contract without sending a prompt to a
+provider. These checks establish no air-gap guarantee.
+
+The [job handler](../backend/llm_gateway/api.py) reads the following integer
+settings from Flask's `current_app.config`. Set them on the test app when
+exercising a limit. A value in `.env` alone does not configure the handler.
+
+| Flask setting | Default | Effective range and behavior |
+|---|---|---|
+| `DLE_GATEWAY_JOB_QUEUE_LIMIT` | 100 jobs | Clamped to 1–10,000. Counts queued and running jobs for the client. At capacity, expect HTTP 429 `CLIENT_JOB_QUEUE_FULL` with `Retry-After: 5`. |
+| `DLE_GATEWAY_JOB_RETENTION_HOURS` | 24 hours | Clamped to 1–720. A new job's expiry is computed from creation time. |
+
+## Verify the gateway without a provider
+
+Run this exercise in PowerShell from the repository root after installing the
+locked dependencies. It uses the checked-in specification and Flask test
+clients. It requires neither a running desktop service nor a real client key.
+
+1. Check the [OpenAPI contract](openapi.yaml) against the
+   [published compatibility baseline](contracts/gateway-v1-compatibility.json).
+
+   ```powershell
+   .\.venv\Scripts\python.exe scripts/check_gateway_openapi_compatibility.py
+   ```
+
+   Expect exit code 0 and `dle-gateway.v1 compatibility baseline passed`.
+   On a reported removal or change, compare the named route or schema with
+   the previous contract before editing the baseline.
+
+2. Exercise discovery, both chat formats, browser access, jobs and trace
+   ownership against the handlers.
+
+   ```powershell
+   $gatewayTests = @(
+       'tests/integration/test_gateway_api_coverage.py'
+       'tests/integration/test_gateway_openai_compatibility.py'
+       'tests/integration/test_gateway_openai_client_fields.py'
+       'tests/integration/test_gateway_client_cors.py'
+       'tests/integration/test_gateway_async_runs.py'
+       'tests/integration/test_gateway_trace_access.py'
+   )
+   .\.venv\Scripts\python.exe -m pytest @gatewayTests --no-cov -q --tb=short -rE
+   ```
+
+   Expect all selected tests to pass with zero collection or setup errors.
+   If collection fails, check the interpreter and locked test dependencies
+   before diagnosing a route. For a failed assertion, use the table below.
+
+| Check | Expected observation | Where to investigate |
+|---|---|---|
+| Native discovery and denial | The fixture lists three virtual models. A read-only key gets 403 on chat before execution. | Check the key's granted scopes and the [native request schema](../backend/llm_gateway/schemas.py). |
+| Compatible chat | An identical retry runs the mocked gateway once. Unsupported `tools` returns 422 with `error.param=tools`. | Compare the [paired request bodies](INTERFACE_INTEGRATION.md#choose-the-request-format) and the compatibility field policy. |
+| Browser preflight | Loopback origins receive an allow-origin header without allow-credentials. The remote fixture receives no allow-origin header. | Check the configured origin and `/v1` CORS rules in [app.py](../app.py). |
+| Durable job | The same payload and key return the original job ID. A changed payload with the same key returns 409. | Inspect the [async job fixture](../tests/integration/test_gateway_async_runs.py) and request fingerprint. |
+| Client-owned trace | A second client's key receives 404. The authorized key sees source metadata without snippets. | Check key ownership and evidence scopes in the [trace fixture](../tests/integration/test_gateway_trace_access.py). |
+
+Passing these checks covers the source contract. Provider availability,
+installed authentication and signed Windows qualification require separate
+evidence.
 
 ## Architecture orientation for developers
 
@@ -448,7 +526,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\windows\run_packag
 ### Backend suite
 
 ```powershell
-.\.venv\Scripts\python.exe -m pytest tests --maxfail=20
+.\.venv\Scripts\python.exe -m pytest tests --maxfail=20 -rE
 ```
 
 ### Coverage measurement
@@ -494,6 +572,9 @@ cd ..
 ```
 
 ### Provider/model validation
+
+This owner-run script makes live availability checks with configured keys.
+Keep it out of the offline exercise and defer it while paid runs are blocked.
 
 ```powershell
 .venv\Scripts\python.exe .\scripts\verify_api_keys.py
@@ -586,33 +667,13 @@ DataLogicEngine/
 
 ## Documentation maintenance
 
-Every controlled document starts with a **Document control** table (document
-ID, title, document version, product version, status, audience, owner,
-approver, source of authority, confidentiality, last reviewed, next-review
-trigger, and requirements/evidence). `scripts/verify_doc_authority.py` reads
-that table from the first 160 lines of each file, so keep it near the top.
-
-When a change affects behavior that a document describes:
-
-1. Update the affected documents, bump each one's **Document version** (minor
-   for new content, patch for corrections) and **Last reviewed** date, and add a
-   `CHANGELOG.md` entry.
-2. Archive superseded documents instead of deleting them: move them to
-   an archive folder under `docs/archive/` with an "Archived" banner and list them in that
-   folder's `README.md`. `HANDOFF.md` keeps only the current restart point;
-   older restart points move to `docs/archive/session-history/`.
-3. Regenerate the derived indexes:
+Follow the [documentation standards](DOCUMENTATION_STANDARDS.md) for
+headers, revisions, review, archive moves and collection updates. Record
+product changes in the [application changelog](../CHANGELOG.md). Run the
+collection check from the repository root before opening a pull request.
 
    ```powershell
-   .venv\Scripts\python.exe .\scripts\generate_documentation_authority.py
-   .venv\Scripts\python.exe .\scripts\generate_documentation_portal.py
-   ```
-
-4. Run the verifiers. CI runs the first; run the rest locally before opening
-   the pull request:
-
-   ```powershell
-   .venv\Scripts\python.exe .\scripts\verify_docs_references.py
+   .venv\Scripts\python.exe .\scripts\document_control.py check --base HEAD
    .venv\Scripts\python.exe .\scripts\verify_doc_authority.py
    .venv\Scripts\python.exe .\scripts\verify_documentation_bom.py
    .venv\Scripts\python.exe .\scripts\verify_product_user_docs.py
@@ -624,7 +685,7 @@ When a change affects behavior that a document describes:
 
    The verifiers rewrite evidence JSON under `reports/production-readiness/`;
    commit those only when their content, not just a timestamp, changed.
-5. Keep `AGENTS.md` under 8 KiB.
+Keep `AGENTS.md` under 8 KiB.
 
 ## Local workflow notes
 

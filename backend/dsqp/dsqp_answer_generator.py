@@ -75,9 +75,9 @@ _SYSTEM_PROMPT = (
     "Given a user query, its coordinate path, risk domain, and a persona axis, answer the\n"
     "seven role-construction questions SPECIFICALLY for this query — not generic labels.\n"
     "The job role, degree, certifications, skills, training, career path, and related jobs\n"
-    "must reflect the actual subject matter of the query (e.g. a query about cardiac implant\n"
-    "clearance yields a medical-device regulatory role with FDA-specific credentials, not a\n"
-    "generic 'Regulatory Analyst').\n\n"
+    "must reflect the actual subject matter of the query. Treat the risk domain as a\n"
+    "constraint on your analysis. Use the problem and methods in the query to select\n"
+    "the field of expertise. Do not assume an industry or jurisdiction from risk alone.\n\n"
     "Return ONLY a JSON object with exactly these keys and shapes:\n"
     "{\n"
     '  "job_role": {"title": str, "level": str, "focus_area": str},\n'

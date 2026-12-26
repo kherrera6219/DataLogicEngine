@@ -79,12 +79,19 @@ function formatStatus(value?: string): string {
   return value.replace(/_/g, ' ');
 }
 
+function stopped(status?: string): boolean {
+  const normalized = status?.toLowerCase() ?? '';
+  return normalized.endsWith('_failure') || [
+    'error', 'failed', 'fail', 'blocked', 'policy_block', 'cancelled', 'timeout', 'capability_unavailable',
+  ].includes(normalized);
+}
+
 function statusClass(status?: string): string {
   const normalized = (status || '').toLowerCase();
   if (normalized === 'pass' || normalized === 'completed') return 'text-green-500';
   if (normalized === 'running') return 'text-blue-400';
   if (normalized === 'warn' || normalized === 'blocked' || normalized === 'cancelled' || normalized === 'unavailable') return 'text-yellow-500';
-  if (normalized === 'fail' || normalized === 'failed' || normalized.endsWith('_failure')) return 'text-red-400';
+  if (stopped(normalized)) return 'text-red-700 dark:text-red-400';
   return 'text-slate-500 dark:text-gray-400';
 }
 
@@ -223,17 +230,17 @@ export function LiveTracePanel({ activeRunId = null, scopeToRun = false, isReque
     [activeRunId, isRequestActive, stages, traceStream.layers],
   );
 
-  const currentStage = useMemo(
-    () =>
-      displayedStages.find((stage) => stage.status === 'running') ||
-      displayedStages.find((stage) => stage.status !== 'pass' && stage.status !== 'completed') ||
-      displayedStages[displayedStages.length - 1],
-    [displayedStages]
-  );
+  const runStopped = stopped(currentRun?.status);
+  const failedStage = displayedStages.find((stage) => stopped(stage.status));
+  const currentStage = (runStopped && failedStage)
+    || displayedStages.find((stage) => stage.status === 'running')
+    || displayedStages.find((stage) => stage.status !== 'pass' && stage.status !== 'completed')
+    || displayedStages[displayedStages.length - 1];
 
   const currentConfidenceDisplay = useMemo<ConfidenceDisplay | null>(() => {
     const recorded = currentRun?.data_snapshot?.confidence_display;
     if (recorded) return recorded;
+    if (runStopped) return null;
     const legacyValue = currentRun?.scores?.confidence;
     if (typeof legacyValue !== 'number' || Number.isNaN(legacyValue)) return null;
     return {
@@ -245,20 +252,18 @@ export function LiveTracePanel({ activeRunId = null, scopeToRun = false, isReque
       missing_components: [],
       explanation: 'Versioned evidence-support measurement recorded by this historical trace.',
     };
-  }, [currentRun]);
+  }, [currentRun, runStopped]);
 
   const progress = useMemo(() => {
-    if (!currentRun) return 0;
-    if (!displayedStages.length) {
-      const status = (currentRun.status || '').toLowerCase();
-      if (status === 'running') return 10;
-      if (status === 'pass' || status === 'completed') return 100;
-      return 0;
-    }
+    const status = currentRun?.status?.toLowerCase();
+    if (status === 'pass' || status === 'completed') return 100;
+    if (status !== 'running' || !displayedStages.length) return null;
     const finished = displayedStages.filter((stage) =>
-      ['pass', 'completed', 'warn', 'fail', 'failed', 'blocked', 'cancelled', 'skipped'].includes((stage.status || '').toLowerCase())
+      ['pass', 'completed', 'warn', 'skipped'].includes((stage.status || '').toLowerCase())
     ).length;
-    return Math.round((finished / displayedStages.length) * 100);
+    // A stream can finish its latest known stage before the next one starts.
+    const percent = Math.round((finished / displayedStages.length) * 100);
+    return percent === 100 ? null : percent;
   }, [currentRun, displayedStages]);
 
   const handleRefresh = async () => {
@@ -271,12 +276,12 @@ export function LiveTracePanel({ activeRunId = null, scopeToRun = false, isReque
     <div className="h-full flex flex-col bg-slate-100/80 dark:bg-gray-900/50 text-gray-900 dark:text-white font-sans overflow-hidden">
       <div className="p-4 border-b border-white/10 flex items-center justify-between">
         <h2 className="text-sm font-bold flex items-center gap-2">
-          <Activity className="h-4 w-4 text-green-500" />
+          <Activity className={`h-4 w-4 ${statusClass(currentRun?.status)}`} />
           Live Trace
         </h2>
         <div className="flex items-center gap-2">
           {currentRun ? (
-            <Badge variant="outline" className="bg-green-900/20 text-green-400 border-green-500/30 text-[10px] px-1.5 py-0 h-5">
+            <Badge variant="outline" className={`text-[10px] px-1.5 py-0 h-5 ${statusClass(currentRun.status)}`}>
               {formatStatus(currentRun.status).toUpperCase()}
             </Badge>
           ) : (
@@ -306,7 +311,7 @@ export function LiveTracePanel({ activeRunId = null, scopeToRun = false, isReque
         {!loading && currentRun && (
           <>
             <div className="space-y-2">
-              <div className="text-xs text-slate-500 dark:text-gray-400 font-mono uppercase tracking-wider">Active Run</div>
+              <div className="text-xs text-slate-500 dark:text-gray-400 font-mono uppercase tracking-wider">{currentRun.status === 'running' ? 'Active Run' : 'Recorded Run'}</div>
               <Card className="bg-white/70 dark:bg-black/40 border border-slate-200 dark:border-white/10">
                 <CardContent className="p-3 space-y-2">
                   <div className="flex items-center justify-between">
@@ -326,11 +331,20 @@ export function LiveTracePanel({ activeRunId = null, scopeToRun = false, isReque
             </div>
 
             <div className="space-y-2">
-              <div className="flex justify-between items-end">
-                <div className="text-xs text-slate-500 dark:text-gray-400 font-mono uppercase tracking-wider">Pipeline Progress</div>
-                <div className="text-xs font-mono text-blue-400">{progress}%</div>
-              </div>
-              <Progress value={progress} className="h-1.5 bg-blue-900/30 [&>div]:bg-blue-500" />
+              {runStopped && (
+                <p role="status" className="text-xs font-medium text-red-700 dark:text-red-300">
+                  Run stopped{failedStage ? ` at ${failedStage.name}` : ''}. No answer was released.
+                </p>
+              )}
+              {progress !== null && (
+                <>
+                  <div className="flex justify-between items-end">
+                    <div className="text-xs text-slate-500 dark:text-gray-400 font-mono uppercase tracking-wider">Pipeline Progress</div>
+                    <div className="text-xs font-mono text-blue-400">{progress}%</div>
+                  </div>
+                  <Progress value={progress} className="h-1.5 bg-blue-900/30 [&>div]:bg-blue-500" />
+                </>
+              )}
               <div className="flex justify-between mt-1 text-[10px] text-slate-500 dark:text-gray-400">
                 <span>{displayedStages.length ? `${displayedStages.filter((stage) => (stage.status || '').toLowerCase() === 'running').length} active` : 'No stages'}</span>
                 <span>{displayedStages.length ? `${displayedStages.length} total` : 'Waiting for stage data'}</span>
@@ -462,11 +476,11 @@ export function LiveTracePanel({ activeRunId = null, scopeToRun = false, isReque
                 <ConfidenceDisplayCard display={currentConfidenceDisplay} compact />
                 <div className="p-2 bg-white/70 dark:bg-white/5 rounded border border-slate-200 dark:border-white/5 flex items-center justify-between">
                   <span className="text-[10px] text-slate-500 dark:text-gray-400 uppercase">Entropy</span>
-                  <span className="text-sm font-semibold">{scoreToPercent(currentRun.scores?.entropy)}</span>
+                  <span className="text-sm font-semibold">{runStopped ? 'Not measured' : scoreToPercent(currentRun.scores?.entropy)}</span>
                 </div>
                 <div className="p-2 bg-white/70 dark:bg-white/5 rounded border border-slate-200 dark:border-white/5 flex items-center justify-between">
                   <span className="text-[10px] text-slate-500 dark:text-gray-400 uppercase">Bias Risk</span>
-                  <span className="text-sm font-semibold">{scoreToPercent(currentRun.scores?.bias_risk)}</span>
+                  <span className="text-sm font-semibold">{runStopped ? 'Not measured' : scoreToPercent(currentRun.scores?.bias_risk)}</span>
                 </div>
               </div>
             </div>

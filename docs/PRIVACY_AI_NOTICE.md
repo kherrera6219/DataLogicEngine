@@ -6,9 +6,11 @@
 |---|---|
 | Document ID | DLE-USER-005 |
 | Title | Privacy, provider, retention, and AI limitations notice |
-| Document version | v1.3.0 |
+| Document version | v1.3.2 |
+| Last updated | 2026-12-26 |
 | Product version | 4.5.0 |
-| Status | release_blocked |
+| Status | In Review |
+| Assurance status | release_blocked |
 | Audience | Users, evaluators, administrators, privacy/security reviewers, and release authority |
 | Owner | Privacy Engineering |
 | Approver | Kevin Herrera, Product Owner |
@@ -85,14 +87,14 @@ preflight identifies applicable data categories before external processing. The
 renderer does not directly call model providers and does not receive provider
 credentials.
 
-From 4.5.0 each cloud answer also uses the provider's own hosted web search
+With search enabled, a cloud answer can use the provider's hosted web search
 (Google Search grounding for Gemini, the `web_search` tool for OpenAI and
 Claude). The provider, not the application, runs the search, so the provider
 may send search queries derived from the question to its search service under
 its own terms. The pages it cites are shown with the answer, and their title,
 link and any quoted page text are kept in the local `web_sources` index; the
-question is not stored there. Each request also makes four short persona
-sub-calls to the same provider and model with the question text, recorded in
+question is not stored there. Eligible requests can also make up to four
+persona calls to the selected model with the question text, recorded in
 the usage ledger as `persona`. Operators can turn these off with
 `PROVIDER_WEB_SEARCH_ENABLED=false` and `DSQP_DYNAMIC_PERSONAS=false`.
 
@@ -130,14 +132,17 @@ targets are outside the initial approved contract.
 
 Approved same-host applications may submit prompts/messages to the local
 versioned gateway. They receive a least-privilege copy-once DataLogicEngine key,
-not provider credentials or direct database/object-store access. Client trace
-reads are scoped and omit stored evidence snippets unless separately authorized.
+not provider credentials or direct database/object-store access.
+[Client trace summaries](INTERFACE_INTEGRATION.md#connect-a-same-host-client)
+omit stored evidence snippets. The `evidence:read` scope adds source metadata.
 Logs, metrics, errors, support output, and lifecycle audit omit authorization
 headers and request/result content.
 
 The private Windows gateway remains disabled until signed two-machine TLS,
 certificate, firewall, identity, recovery, logging, update, and owner-approval
-qualification passes. Browser/CORS and public-internet exposure are unsupported.
+qualification passes. [Same-host browser tests](INTERFACE_INTEGRATION.md#client-gateway-profiles)
+use a client key without cookies and remain limited to engineering evaluation.
+Public-internet exposure is unsupported.
 
 ## Data protection
 

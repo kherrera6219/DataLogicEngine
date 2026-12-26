@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -21,7 +22,9 @@ def load_golden_corpus() -> dict[str, Any]:
 
 
 def load_provider_model_matrix() -> dict[str, Any]:
-    return _load(PROVIDER_MATRIX_PATH)
+    from .release import read_document
+
+    return read_document(PROVIDER_MATRIX_PATH.read_bytes())
 
 
 def detect_provider_model_drift(
@@ -30,35 +33,29 @@ def detect_provider_model_drift(
 ) -> list[str]:
     """Return provider/model manifest mismatches that require re-evaluation."""
 
-    declared = {
-        str(row["provider"]): str(row["model"])
-        for row in matrix.get("combinations", [])
-        if row.get("provider") in defaults
-    }
+    declared: dict[str, set[str]] = {}
+    for row in matrix.get("combinations", []):
+        if row.get("workflow") == "governed-provider-answer":
+            declared.setdefault(str(row["provider"]), set()).add(str(row["model"]))
     return [
-        f"{provider}:{declared.get(provider, 'missing')}->{model}"
+        f"{provider}:{','.join(sorted(declared.get(provider, set()))) or 'missing'}->{model}"
         for provider, model in defaults.items()
-        if declared.get(provider) != model
+        if model not in declared.get(provider, set())
     ]
+
+
+def provider_matrix_findings(matrix: Mapping[str, Any]) -> list[str]:
+    """Bind approval to the actual installer and a separately trusted public key."""
+    from backend.product_version import PRODUCT_VERSION
+    from .release import validate_matrix
+
+    return validate_matrix(
+        matrix,
+        root=ROOT,
+        artifact=ROOT / f"DataLogicEngine Setup {PRODUCT_VERSION}.exe",
+        owner_key=os.environ.get("DLE_EVALUATION_OWNER_PUBLIC_KEY", ""),
+    )
 
 
 def provider_matrix_release_ready(matrix: Mapping[str, Any]) -> bool:
-    required = [
-        row for row in matrix.get("combinations", []) if row.get("release_required")
-    ]
-    from backend.llm_gateway.provider_manifest import DEFAULT_MODEL_BY_PROVIDER
-
-    provider_rows = [
-        row for row in required if row.get("workflow") == "governed-provider-answer"
-    ]
-    if detect_provider_model_drift(
-        {"combinations": provider_rows}, DEFAULT_MODEL_BY_PROVIDER
-    ):
-        return False
-    return bool(required) and all(
-        row.get("automated_status") == "passed"
-        and row.get("human_review_status") == "passed"
-        and row.get("owner_approval") is True
-        and row.get("quarantined") is False
-        for row in required
-    )
+    return not provider_matrix_findings(matrix)

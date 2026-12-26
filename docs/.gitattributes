@@ -1,0 +1,2 @@
+# Keep registered PDF hashes stable during Windows checkouts.
+*.pdf -text

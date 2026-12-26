@@ -6,9 +6,11 @@
 |---|---|
 | Document ID | DLE-ROOT-002 |
 | Title | Product change log |
-| Document version | v1.17.0 |
+| Document version | v1.17.2 |
+| Last updated | 2026-12-26 |
 | Product version | 4.5.0 |
-| Status | active |
+| Status | In Review |
+| Assurance status | active |
 | Audience | Users, operators, integrators, maintainers, and release reviewers |
 | Owner | Release Engineering |
 | Approver | Kevin Herrera, Product Owner |
@@ -20,6 +22,11 @@
 
 ## Unreleased source after 4.5.0
 
+- December 26 chat recovery. Queued requests display a receipt. A verified
+  retry keeps the original trace and displays the written response in the
+  matching conversation and Run Details. Incomplete replies retain their
+  warning. General safety questions no longer imply a healthcare specialty.
+  Windows source tests used simulated providers. Installed acceptance is open.
 - December 25 source integration. The enterprise changes cover owner-scoped
   memory, claim checks, citation links, trace recovery and spending controls.
   The source merge exception for PR #148 leaves release approval blocked.
