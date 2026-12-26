@@ -519,6 +519,133 @@ describe('ChatInterface', () => {
     await waitFor(() => expect(screen.getByTestId('trace-panel')).toHaveTextContent('saved-run'));
   });
 
+  async function sendTestQuestion(question: string) {
+    const composer = await screen.findByRole('textbox', { name: /message composer/i });
+    fireEvent.change(composer, { target: { value: question } });
+    fireEvent.click(screen.getByRole('button', { name: /send message/i }));
+  }
+
+  it('separates a timed-out receipt from the answer and from the next prompt', async () => {
+    (api.chat.getSessionMessages as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ messages: [] });
+    vi.mocked(api.chat.sendMessage).mockResolvedValueOnce({
+      queued: true, queue_item: { id: 'q1', failure_class: 'timeout' },
+      status: 'provider_failure', response: 'Internal receipt text',
+      provider_used: 'google', model_used: 'test-model', run_id: 'failed-run',
+    });
+    renderChatInterface();
+    await screen.findByText('Session 1');
+    expect(screen.getByRole('button', { name: /toggle quad/i })).toHaveTextContent('Standard');
+    await sendTestQuestion('First question');
+    expect(await screen.findByText(/provider timed out/i)).toBeInTheDocument();
+    expect(screen.getByText(/attempted model google · test-model/i)).toBeInTheDocument();
+    expect(screen.queryByText(/answered by|copy answer|internal receipt text/i)).not.toBeInTheDocument();
+    expect(screen.getByTestId('trace-panel')).toHaveTextContent('failed-run');
+    await sendTestQuestion('Follow-up');
+    expect(await screen.findByText('Core Response')).toBeInTheDocument();
+    expect(vi.mocked(api.chat.sendMessage).mock.calls[1][0].messages).toEqual([
+      { role: 'user', content: 'First question' },
+      { role: 'user', content: 'Follow-up' },
+    ]);
+  });
+
+  it.each([
+    { response: '   ', status: 'completed' },
+    { response: 'Unreleased candidate', status: 'provider_failure' },
+    { response: 'Unreleased candidate', completion: { disposition: 'safety_blocked' as const } },
+  ])('ends loading without presenting a missing or withheld answer (%o)', async (response) => {
+    (api.chat.getSessionMessages as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ messages: [] });
+    vi.mocked(api.chat.sendMessage).mockResolvedValueOnce(response);
+    renderChatInterface();
+    await screen.findByText('Session 1');
+    await sendTestQuestion('Test question');
+    expect(await screen.findByText('No answer received')).toBeInTheDocument();
+    expect(screen.queryByText(/copy answer|unreleased candidate/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /message composer/i })).toBeEnabled();
+    expect(request).not.toHaveBeenCalledWith('/gateway/offline-queue', expect.anything());
+  });
+
+  it.each(['verified', 'partial', 'wrong session', 'wrong run', 'failed'])(
+    'refreshes the queue and shows only a verified retry in the same chat (%s)', async (outcome) => {
+      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+      const item = { id: 'q1', status: 'pending', failure_class: 'timeout' };
+      const receipt = { ...item, status: 'completed', response: { run_id: 'saved-retry' } };
+      let pending = false;
+      (api.chat.getSessionMessages as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ messages: [] });
+      vi.mocked(api.chat.sendMessage).mockImplementationOnce(async () => {
+        pending = true;
+        return { queued: true, queue_item: item, run_id: 'failed-attempt' };
+      });
+      (request as ReturnType<typeof vi.fn>).mockImplementation(async (path) => {
+        if (path === '/gateway/offline-queue') {
+          return { items: pending ? [item] : [], counts: { pending: Number(pending) } };
+        }
+        if (path === '/gateway/offline-queue/replay') {
+          return { replayed: 1, results: [{ id: item.id, status: 'completed', run_id: 'saved-retry' }],
+            queue: { items: [receipt], counts: { completed: 1 } } };
+        }
+        return {};
+      });
+      vi.mocked(api.trace.get).mockResolvedValue({
+        run_id: outcome === 'wrong run' ? 'other-run' : 'saved-retry',
+        session_id: outcome === 'wrong session' ? 'session-2' : 'session-1',
+        status: outcome === 'failed' ? 'provider_failure' : outcome === 'partial' ? 'length_limited' : 'completed',
+        completed_at: '2026-12-26T00:12:00Z',
+        data_snapshot: outcome === 'partial' ? { completion: { disposition: 'length_limited' } } : null,
+        created_at: null, final_answer: 'The written result', model_name: 'test-model',
+      });
+      renderChatInterface();
+      await screen.findByText('Session 1');
+      await screen.findByRole('button', { name: /replay queue, 0 pending/i });
+      await sendTestQuestion('Please show the result');
+      fireEvent.click(await screen.findByRole('button', { name: /replay queue, 1 pending/i }));
+      expect(request).not.toHaveBeenCalledWith('/gateway/offline-queue/replay', expect.anything());
+      fireEvent.click(await screen.findByRole('button', { name: /replay pending/i }));
+      expect(await screen.findByRole('link', { name: /view written answer/i }))
+        .toHaveAttribute('href', '/runs/view?trace=saved-retry');
+      expect(api.trace.get).toHaveBeenCalledWith('saved-retry');
+      if (outcome === 'verified' || outcome === 'partial') {
+        expect(await screen.findByText('The written result')).toBeInTheDocument();
+        expect(screen.getByText('Copy answer')).toBeInTheDocument();
+        expect(screen.queryByText(/no answer received/i)).not.toBeInTheDocument();
+        expect(screen.getByTestId('trace-panel')).toHaveTextContent('saved-retry');
+        if (outcome === 'partial') expect(screen.getByText('Prepare continuation')).toBeInTheDocument();
+      } else {
+        expect(screen.queryByText('The written result')).not.toBeInTheDocument();
+        expect(screen.queryByText('Copy answer')).not.toBeInTheDocument();
+      }
+      expect(confirm).toHaveBeenCalledTimes(1);
+      confirm.mockRestore();
+    },
+  );
+
+  it('recovers a queued answer after reopening the saved question without a live notice', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    (api.chat.getSessionMessages as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      messages: [{ id: 'original', role: 'user', content: 'Saved question', run_id: 'attempt' }],
+    });
+    const item = { id: 'pending', status: 'pending', idempotency_key: 'attempt' };
+    (request as ReturnType<typeof vi.fn>).mockImplementation(async (path) => {
+      if (path === '/gateway/offline-queue') return { items: [item], counts: { pending: 1 } };
+      if (path === '/gateway/offline-queue/replay') {
+        return { replayed: 1, results: [{ id: item.id, status: 'completed', run_id: 'retry' }],
+          queue: { items: [{ ...item, status: 'completed', response: { run_id: 'retry' } }], counts: { completed: 1 } } };
+      }
+      return {};
+    });
+    vi.mocked(api.trace.get).mockResolvedValue({
+      run_id: 'retry', status: 'completed', session_id: 'session-1', created_at: null,
+      final_answer: 'Recovered result',
+    });
+    renderChatInterface();
+    await screen.findByText('Saved question');
+    fireEvent.click(await screen.findByRole('button', { name: /replay queue, 1 pending/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /replay pending/i }));
+    expect(await screen.findByText('Recovered result')).toBeInTheDocument();
+    expect(screen.getAllByText('Saved question')).toHaveLength(1);
+    expect(api.chat.sendMessage).not.toHaveBeenCalled();
+    confirm.mockRestore();
+  });
+
   it('should display queued gateway trace links when a provider request is saved offline', async () => {
     (api.chat.sendMessage as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
       queued: true,

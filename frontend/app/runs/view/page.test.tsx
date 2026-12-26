@@ -320,6 +320,59 @@ describe('TraceDetailPage', () => {
     return render(<TraceDetailPage />);
   }
 
+  it('shows the saved answer with chat formatting above the trace tabs', async () => {
+    const completed = { ...run, status: 'completed' };
+    showTrace({ ...completed, run: { ...completed, final_answer: '**Result**\n\n$$\nx = 4\n$$' } });
+    const answer = within(await screen.findByRole('region', { name: 'Final answer' }));
+    expect(answer.getByText('Result').tagName).toBe('STRONG');
+    expect(answer.getByLabelText('Equation in LaTeX')).toHaveTextContent('x = 4');
+  });
+
+  it.each(['length_limited', 'provider_incomplete'])('labels a verified %s response as partial', async (status) => {
+    showTrace({ ...run, status, run: {
+      ...run, status, final_answer: 'Part one', completed_at: '2026-12-26T00:12:00Z',
+      data_snapshot: { completion: { disposition: status } },
+    } });
+    expect(await screen.findByRole('region', { name: 'Partial answer' })).toHaveTextContent('Part one');
+    expect(screen.queryByRole('heading', { name: 'Final answer' })).not.toBeInTheDocument();
+  });
+
+  it('labels a saved abstention separately from its recorded reason', async () => {
+    showTrace({ ...conflict, run: { ...conflict.run, final_answer: 'I cannot resolve the conflicting sources.' } });
+    expect(await screen.findByRole('region', { name: 'Abstention message' }))
+      .toHaveTextContent('I cannot resolve the conflicting sources.');
+    expect(screen.getByText('Conflicting instructions.')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Final answer' })).not.toBeInTheDocument();
+  });
+
+  it.each(['provider_failure', 'internal_failure', 'policy_block', 'cancelled', 'running', 'length_limited', 'unknown'])(
+    'does not publish candidate text for a %s trace', async (status) => {
+      showTrace({ ...run, status, run: { ...run, status, final_answer: 'Unreleased draft' } });
+      expect(await screen.findByText('No written answer is available for this run.')).toBeInTheDocument();
+      expect(screen.queryByText('Unreleased draft')).not.toBeInTheDocument();
+    },
+  );
+
+  it('does not show an answer if the bundle and nested run disagree about release', async () => {
+    showTrace({ ...run, status: 'provider_failure', run: { ...run, status: 'completed', final_answer: 'Unreleased draft' } });
+    expect(await screen.findByText('No written answer is available for this run.')).toBeInTheDocument();
+    expect(screen.queryByText('Unreleased draft')).not.toBeInTheDocument();
+  });
+
+  it('reports a blank saved answer instead of showing an empty result', async () => {
+    const completed = { ...run, status: 'completed' };
+    showTrace({ ...completed, run: { ...completed, final_answer: '  \n ' } });
+    expect(await screen.findByText('No written answer is available for this run.')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Final answer' })).not.toBeInTheDocument();
+  });
+
+  it('rejects a saved answer belonging to a different run', async () => {
+    const completed = { ...run, status: 'completed' };
+    showTrace({ ...completed, run: { ...completed, run_id: 'other', final_answer: 'Different response' } });
+    expect(await screen.findByRole('alert')).toHaveTextContent(/requested run/i);
+    expect(screen.queryByText('Different response')).not.toBeInTheDocument();
+  });
+
   it('pairs exact claims with cited passages and revisions, separating uncited conflicts and the abstention reason', async () => {
     showTrace(conflict);
     expect(await screen.findByText('Conflicting instructions.')).toBeInTheDocument();

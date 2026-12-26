@@ -31,6 +31,21 @@ def test_analysis_intent_selects_comprehensive_response_depth():
     assert context.request.metadata["response_depth"] == profile
 
 
+def test_proof_request_calls_for_a_written_argument_in_the_same_turn():
+    context = _context("Prove the safety invariant under the stated assumptions.")
+    system, question = build_provider_messages(context)
+
+    assert "Write the answer itself" in system["content"]
+    assert "show the argument" in system["content"]
+    assert question == {"role": "user", "content": context.query}
+    assert (
+        context.request.metadata["response_depth"][
+            "additional_provider_calls_authorized"
+        ]
+        is False
+    )
+
+
 def test_direct_fact_question_selects_concise_response_depth():
     profile = select_response_depth(_context("What is the capital of France?"))
 

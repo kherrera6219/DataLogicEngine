@@ -131,6 +131,23 @@ describe('ChatTracePanel', () => {
     expect(screen.getByText(/Deterministic review finding; not a separate provider answer/)).toBeInTheDocument();
   });
 
+  it('shows only planned analyst work after an answer provider failure', async () => {
+    const bundle = bundleFor('failed-run');
+    bundle.status = bundle.run.status = 'provider_failure';
+    bundle.personas[0].evidence_ids = undefined;
+    vi.mocked(apiModule.api.trace.getBundle).mockResolvedValueOnce(bundle);
+
+    render(<ChatTracePanel runId="failed-run" />);
+    fireEvent.click(screen.getByRole('button', { name: /Reasoning Trace/i }));
+
+    expect(await screen.findByText('Review plan only')).toBeInTheDocument();
+    expect(screen.getByText('Planned weight')).toBeInTheDocument();
+    expect(screen.getByText('Not recorded')).toBeInTheDocument();
+    expect(screen.getByText('Check the historical claim against the recorded evidence.')).toBeInTheDocument();
+    expect(screen.queryByText('Included in synthesis')).not.toBeInTheDocument();
+    expect(screen.queryByText(/released combined answer/i)).not.toBeInTheDocument();
+  });
+
   it('should handle error loading bundle', async () => {
     const mockGetBundle = vi.mocked(apiModule.api.trace.getBundle);
     mockGetBundle.mockRejectedValue(new Error('Network error'));

@@ -7,6 +7,7 @@ from backend.dmrf.convergence_policy import ConvergencePolicy
 from backend.dmrf.injection_defense import InjectionDefense
 from backend.dmrf.mlflow_tracker import DMRFMLflowTracker
 from backend.dmrf.truth_integration.link_adapter import TruthLinkDMRFAdapter
+from backend.governed_execution.l8_security_controls import risk_domain_threshold
 
 
 class _AsyncDSQP:
@@ -29,6 +30,26 @@ def test_dmrf_router_returns_all_17_axes_and_axis17_frost_depth():
     assert vector.axes["17"]["tier"] == "high_stakes"
     assert vector.frost_layer_depth == 7
     assert vector.to_dict()["truth_engine_mode"] == "regulatory_strict"
+
+
+@pytest.mark.parametrize(
+    ("query", "domain"),
+    [
+        ("Prove safety of an auditable multi-agent learning algorithm", "safety"),
+        ("Check safety in a clinical workflow", "healthcare"),
+        ("Assess patient safety", "healthcare"),
+        ("Evaluate hospital safety procedures", "healthcare"),
+    ],
+)
+def test_safety_keeps_high_risk_checks_without_assuming_an_industry(query, domain):
+    risk = DMRFRouter().route(query).axes["15"]["value"]
+    assert risk == domain
+    assert risk_domain_threshold(risk) == risk_domain_threshold("healthcare") == 0.995
+
+
+def test_safety_preserves_explicit_risk_context():
+    vector = DMRFRouter().route("Assess safety", context={"risk_domain": "healthcare"})
+    assert vector.axes["15"]["value"] == "healthcare"
 
 
 def test_dmrf_classifier_caps_desktop_offline_autonomous_to_high_stakes():
