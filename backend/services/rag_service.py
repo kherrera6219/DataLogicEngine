@@ -12,6 +12,7 @@ import time
 import uuid
 from typing import TYPE_CHECKING, List, Dict, Any, Optional
 from dataclasses import dataclass
+from backend.security.ai_guardrail import contains_override_directive
 from backend.services.text_chunking import CHUNKING_REVISION, split_text
 from core.security.egress_guard import loopback_service_url
 
@@ -489,7 +490,7 @@ class RAGService:
             lowered = text.lower()
             if score < min_score:
                 continue
-            if any(
+            if contains_override_directive(text) or any(
                 marker.lower() in lowered
                 for marker in self.SUSPICIOUS_RETRIEVAL_MARKERS
             ):

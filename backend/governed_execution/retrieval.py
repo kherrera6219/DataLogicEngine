@@ -14,6 +14,7 @@ from backend.governed_execution.contracts import (
     GovernedRequest,
     SourceRecord,
 )
+from backend.security.ai_guardrail import contains_override_directive
 
 
 def retrieve_evidence(
@@ -251,7 +252,9 @@ def retrieve_evidence(
             )
             continue
         lowered = text.lower()
-        if any(marker and marker in lowered for marker in suspicious_markers):
+        if contains_override_directive(text) or any(
+            marker and marker in lowered for marker in suspicious_markers
+        ):
             warnings.append(f"suspicious_retrieval_rejected:{source_id}")
             decisions.append(
                 {**decision, "disposition": "rejected", "reason": "content_defense"}
