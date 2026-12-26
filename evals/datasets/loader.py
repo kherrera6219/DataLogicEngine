@@ -55,7 +55,8 @@ def _validate_groups(rows: list[dict]) -> None:
             raise DatasetError(f"line {index} has a duplicate case ID")
         seen.add(key)
         question = _normalized(row["input"])
-        anchors = [("question", question)]
+        # A held-out question must not reappear as a development passage.
+        anchors = [("text", question)]
         passages = []
         for source in row["sources"]:
             family = source["family"].casefold()
@@ -64,7 +65,7 @@ def _validate_groups(rows: list[dict]) -> None:
             passages.append(text)
             # Keep every revision from a source family in one partition.
             # Comparing text catches renamed copies under a different family.
-            anchors.extend([("source family", family), ("passage", text)])
+            anchors.extend([("source family", family), ("text", text)])
             ref = (family, revision, source["id"].casefold())
             if references.setdefault(ref, source["sha256"]) != source["sha256"]:
                 raise DatasetError(
@@ -72,10 +73,8 @@ def _validate_groups(rows: list[dict]) -> None:
                 )
         for anchor in anchors:
             if partitions.setdefault(anchor, row["split"]) != row["split"]:
-                raise DatasetError(
-                    f"line {index} has a {anchor[0]} shared across splits"
-                )
-        identity = (question, tuple(sorted(passages)))
+                raise DatasetError(f"line {index} has {anchor[0]} shared across splits")
+        identity = (question, frozenset(passages))
         if identity in examples:
             raise DatasetError(f"line {index} duplicates a question and evidence set")
         examples.add(identity)

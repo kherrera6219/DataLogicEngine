@@ -27,7 +27,7 @@ See the [record schema](record.schema.json) for exact types and allowed values. 
 | `expected` | Specify claim outcomes, required and forbidden evidence IDs, acceptable uncertainty, policy outcome, terminal action and required trace stages. |
 | `review` | Record human origin, opaque labeler and reviewer IDs, review time in UTC and agreement status. Resolved disagreements require a rationale. Keep the identity register private. |
 
-All revisions from a source family stay on one side of the split. The loader also checks for a shared question or passage after Unicode, case and whitespace normalization. It rejects conflicting text under the same family, revision and passage identifier. These checks cannot detect every paraphrase or a mislabeled family.
+All revisions from a source family stay on one side of the split. The loader checks for repeated text across splits after Unicode, case and whitespace normalization, even if a question is reused as a passage. Giving the same passage a second ID cannot turn a duplicate example into a new case. It rejects conflicting text under the same family, revision and passage identifier. These checks cannot detect every paraphrase or a mislabeled family.
 
 The snapshot binds record order and all fields, including the labels, reviewer metadata and rights references. JSON object key order and formatting do not affect its digest. It contains only schema identifiers, digests, totals and counts by category and split. Store the snapshot separately with the controlled copy of the input. A matching digest establishes consistency with the snapshot. It does not authenticate a human review or confirm permission to use the data.
 
