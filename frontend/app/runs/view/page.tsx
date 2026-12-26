@@ -4,7 +4,7 @@ import { Suspense, useEffect, useRef, useState, type KeyboardEvent } from 'react
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { api } from '@/lib/api';
-import { belongsToRun, isRecord, matchesExport, releasedAnswer } from '@/lib/traceEvidence';
+import { belongsToRun, isRecord, matchesExport, policyBlockReason, releasedAnswer } from '@/lib/traceEvidence';
 import { AbstentionReason, ClaimEvidence } from './ClaimEvidence';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge, type BadgeProps } from '@/components/ui/badge';
@@ -265,6 +265,8 @@ function RunDetails({ runId }: { runId: string }) {
   const trace = bundle.run ?? { run_id: runId, status: bundle.status, created_at: null };
   const traceId = trace.run_id;
   const answer = bundle.status === trace.status ? releasedAnswer(trace) : null;
+  const blocked = bundle.status === 'policy_block' && trace.status === bundle.status
+    ? policyBlockReason(trace.data_snapshot?.failure) : null;
   const personas = arrayOrEmpty(bundle.personas);
   const axes = bundle.axes || bundle.coordinate || null;
   const stages = bundle.stages?.length ? bundle.stages : arrayOrEmpty(bundle.frost_layers);
@@ -301,7 +303,7 @@ function RunDetails({ runId }: { runId: string }) {
         </section>
       ) : (
         <p className="rounded-lg border p-4 text-gray-700 dark:text-gray-200">
-          No written answer is available for this run.
+          {blocked ? <><strong>Request blocked</strong> {blocked}</> : 'No written answer is available for this run.'}
         </p>
       )}
       <AbstentionReason bundle={bundle} />

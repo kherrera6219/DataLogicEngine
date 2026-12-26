@@ -15,7 +15,7 @@ import { ChatMessage, TracePipeline } from './types';
 import { ApiChatMessage, ChatSession } from '@/lib/api/chat';
 import { api, request, ApiError } from '@/lib/api';
 import type { ChatResponse, Message as GatewayMessage } from '@/lib/api/types';
-import { releasedAnswer } from '@/lib/traceEvidence';
+import { policyBlockReason, releasedAnswer } from '@/lib/traceEvidence';
 import { socketClient, useSocket } from '@/lib/socket';
 import {
   sanitizeFileName,
@@ -518,17 +518,19 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
             : [...prev, assistantMsg]);
         }
       } else {
+        const blocked = policyBlockReason(data?.failure);
+        const queued = !blocked && data?.queued;
         const receipt = queueReceipt(data?.queue_item);
         const timedOut = (receipt.failureClass || replayableFailureClass(null, data)) === 'timeout';
         const reason = timedOut ? 'The provider timed out.' : 'The request returned no written answer.';
-        if (data?.queued) setQueueRevision((value) => value + 1);
+        if (queued) setQueueRevision((value) => value + 1);
         const notice: ChatMessage = {
           id: crypto.randomUUID(),
           role: 'assistant',
-          notice: data?.queued ? { kind: 'queued', queueId: receipt.queueId } : { kind: 'failed' },
-          content: data?.queued
+          notice: queued ? { kind: 'queued', queueId: receipt.queueId } : { kind: blocked ? 'blocked' : 'failed' },
+          content: blocked ?? (queued
             ? `${reason} The local desktop queue saved this request. Check provider usage before retrying from Replay Queue to avoid duplicate charges.`
-            : `${reason} Check the trace before resubmitting.`,
+            : `${reason} Check the trace before resubmitting.`),
           governedMode: data?.mode ?? sentMode,
           timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
           ...extractGatewayTraceFields(data),
@@ -561,12 +563,13 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
         action: 'sendMessage',
       });
       const errorPayload = getGatewayErrorPayload(error);
-      const failureClass = replayableFailureClass(error, errorPayload);
+      const blocked = policyBlockReason(errorPayload?.failure);
+      const failureClass = blocked ? null : replayableFailureClass(error, errorPayload);
 
       // Rate-limit errors from the gateway (HTTP 429) must not be silently
       // queued offline — the provider is reachable, just throttled.  Show the
       // user a clear, actionable message instead.
-      if (error instanceof ApiError && error.status === 429) {
+      if (!blocked && error instanceof ApiError && error.status === 429) {
         const rateLimitMsg: ChatMessage = {
           id: crypto.randomUUID(),
           role: 'assistant',
@@ -606,12 +609,12 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
       const errorMsg: ChatMessage = {
         id: crypto.randomUUID(),
         role: 'assistant',
-        content: queuedLocally
+        content: blocked ?? (queuedLocally
           ? 'Your request could not be completed and was added to the encrypted local replay queue.'
           : failureClass
             ? 'Your request could not be completed. Encrypted replay is disabled or unavailable, so it was not queued.'
-            : 'Your request could not be completed. This failure is not safe to replay automatically.',
-        notice: queuedLocally ? { kind: 'queued', queueId: queueReceipt(receipt?.queue_item).queueId } : { kind: 'failed' },
+            : 'Your request could not be completed. This failure is not safe to replay automatically.'),
+        notice: queuedLocally ? { kind: 'queued', queueId: queueReceipt(receipt?.queue_item).queueId } : { kind: blocked ? 'blocked' : 'failed' },
         governedMode: sentMode,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         ...extractGatewayTraceFields(errorPayload),
@@ -924,7 +927,7 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
                          {msg.notice ? (
                             <div className="space-y-3">
                               <div role="status" className="rounded-md border border-amber-500/50 bg-amber-500/10 p-3">
-                                <strong>{msg.notice.kind === 'queued' ? 'No answer received · Queued' : 'No answer received'}</strong>
+                                <strong>{msg.notice.kind === 'blocked' ? 'Request blocked' : msg.notice.kind === 'queued' ? 'No answer received · Queued' : 'No answer received'}</strong>
                                 <p>{msg.content}</p>
                               </div>
                               {(msg.runId || msg.auditTrail) && (

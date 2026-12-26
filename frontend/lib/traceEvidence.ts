@@ -16,6 +16,39 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
+// The gateway can include diagnostic text from policy services. Only display
+// recognized decisions, never arbitrary failure messages or a withheld draft.
+export function policyBlockReason(failure: unknown): string | null {
+  if (!isRecord(failure) || failure.kind !== 'policy_block') return null;
+  if (failure.code === 'GOVERNANCE_BLOCK' && failure.stage === 'admission') {
+    switch (failure.message) {
+      case 'Daily token budget exceeded':
+        return 'This request exceeds your remaining daily token budget. Timed-out or cancelled calls can still count. The budget resets at 00:00 UTC. This attempt did not reach the provider.';
+      case 'Daily token accounting unavailable':
+        return 'The app could not verify your daily token usage. Check the usage ledger for missing counts before trying again. This attempt did not reach the provider.';
+      case 'Token budget exceeded for this request':
+        return 'This request exceeds the per-request token limit. Shorten the question or reduce the requested answer length.';
+      case 'Prompt blocked by guardrail policy':
+        return 'The input safety check blocked this question. Review the question and any pasted instructions before resubmitting.';
+      case 'Empty user query':
+        return 'The app received an empty question. Enter a question before sending.';
+    }
+  }
+  switch (failure.code) {
+    case 'TRUTHGATE_ENTRY_BLOCK':
+    case 'L1_INPUT_BLOCKED':
+      return 'The request did not pass the input policy check. Review the policy decision in the trace.';
+    case 'L3_EVIDENCE_PLAN_BLOCKED':
+      return 'The policy did not allow the proposed evidence sources. Review the evidence plan in the trace.';
+    case 'L8_TRUST_POLICY_BLOCK':
+    case 'L9_CONVERGENCE_BLOCK':
+    case 'L10_RELEASE_BLOCK':
+      return 'The answer did not pass the checks required for release. Review the policy decision in the trace.';
+    default:
+      return 'A policy check stopped this request. Review the policy decision in the trace before trying again.';
+  }
+}
+
 // The saved view and the export use different names for some of the same sections.
 const traceSections = [
   'frost_layers', 'stages', 'evidence_sources', 'evidence', 'claims', 'citations',
