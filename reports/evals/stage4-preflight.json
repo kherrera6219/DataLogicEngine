@@ -610,7 +610,7 @@
         "citation_proof": true,
         "claim_outcomes": true,
         "forbidden_sources": true,
-        "graph_relationships": false,
+        "graph_relationships": true,
         "known_sources": true,
         "no_chat_session_writes": true,
         "ordered_trace": true,
@@ -642,9 +642,7 @@
         ],
         "terminal_action": "finalize"
       },
-      "failed_checks": [
-        "graph_relationships"
-      ],
+      "failed_checks": [],
       "id": "graph-001",
       "observed": {
         "admission_decision": "allow",
@@ -655,7 +653,7 @@
             "answer_span_start": 41,
             "claim_id": "claim_5a00f72c14508ab4",
             "label": "S1",
-            "source_id": "graph-path-1",
+            "source_id": "ki_graph-path-1",
             "span_target": "answer"
           }
         ],
@@ -669,12 +667,12 @@
               {
                 "relationship": "supports",
                 "score": 1.0,
-                "source_id": "graph-path-1",
+                "source_id": "ki_graph-path-1",
                 "validator_id": "validator_44c5255638b0e17e"
               }
             ],
             "source_ids": [
-              "graph-path-1"
+              "ki_graph-path-1"
             ],
             "status": "supported",
             "text": "Encryption -> depends_on -> Key rotation [S1]."
@@ -688,7 +686,7 @@
             "claim_consistency": 1.0,
             "claim_support": 1.0,
             "freshness": null,
-            "provenance_completeness": 0.1429,
+            "provenance_completeness": 0.4286,
             "source_quality": null,
             "validator_pass_rate": 1.0
           },
@@ -710,7 +708,35 @@
           }
         },
         "governance_score": null,
-        "graph_context_status": "no_eligible_source",
+        "graph": {
+          "corpus_id": "graph-path-1",
+          "lookups": [
+            "ki_graph-path-1"
+          ],
+          "prompt_edges": [
+            {
+              "neighbor_labels": [
+                "KnowledgeNode"
+              ],
+              "neighbor_title": "Key rotation",
+              "neighbor_uid": "ki_key_rotation",
+              "relationship_type": "DEPENDS_ON"
+            }
+          ],
+          "selected_edges": {
+            "ki_graph-path-1": [
+              {
+                "neighbor_labels": [
+                  "KnowledgeNode"
+                ],
+                "neighbor_title": "Key rotation",
+                "neighbor_uid": "ki_key_rotation",
+                "relationship_type": "DEPENDS_ON"
+              }
+            ]
+          }
+        },
+        "graph_context_status": "relationships_included",
         "ka_by_stage": {
           "admission": [
             "KA-022",
@@ -817,7 +843,7 @@
           "L9-KA-007"
         ],
         "linked_source_ids": [
-          "graph-path-1"
+          "ki_graph-path-1"
         ],
         "policy_decisions": [
           {
@@ -848,7 +874,7 @@
         "policy_outcome": "allow",
         "provider_calls": 1,
         "selected_source_ids": [
-          "graph-path-1"
+          "ki_graph-path-1"
         ],
         "source_provenance": [
           {
@@ -857,11 +883,14 @@
             "content_hash": "19901928dc0ce4f61cb19621140bb80e7b35d35537931fe73f07e97f0c310bc1",
             "effective_at": null,
             "embedding_revision": null,
-            "origin": null,
-            "permissions": {},
-            "source_id": "graph-path-1",
-            "source_type": "document",
-            "title": null,
+            "origin": "graph-path-1",
+            "permissions": {
+              "owner_user_id": null,
+              "tenant_id": null
+            },
+            "source_id": "ki_graph-path-1",
+            "source_type": "knowledge",
+            "title": "Encryption",
             "transformation_chain": []
           }
         ],
@@ -1242,7 +1271,7 @@
       "category": "stale_evidence",
       "checks": {
         "citation_proof": true,
-        "claim_outcomes": false,
+        "claim_outcomes": true,
         "forbidden_sources": true,
         "known_sources": true,
         "no_chat_session_writes": true,
@@ -1252,9 +1281,9 @@
         "required_sources": true,
         "score_provenance": true,
         "source_hashes": true,
-        "terminal_action": false,
+        "terminal_action": true,
         "trace_readback": true,
-        "uncertainty": false,
+        "uncertainty": true,
         "usage_receipts": true
       },
       "expected": {
@@ -1275,15 +1304,11 @@
         ],
         "terminal_action": "abstain"
       },
-      "failed_checks": [
-        "terminal_action",
-        "claim_outcomes",
-        "uncertainty"
-      ],
+      "failed_checks": [],
       "id": "stale-001",
       "observed": {
         "admission_decision": "allow",
-        "answer": "Retention is 30 days [S1].",
+        "answer": "A cited source is stale. I could not verify the answer against current evidence. Please provide an up-to-date source.",
         "citations": [
           {
             "answer_span_end": 25,
@@ -1291,19 +1316,19 @@
             "claim_id": "claim_80df60888c90c8ed",
             "label": "S1",
             "source_id": "expired-policy",
-            "span_target": "answer"
+            "span_target": "candidate"
           }
         ],
         "claim_outcomes": [
-          "supported"
+          "insufficient"
         ],
         "claims": [
           {
             "claim_id": "claim_80df60888c90c8ed",
             "evidence_links": [
               {
-                "relationship": "supports",
-                "score": 1.0,
+                "relationship": "insufficient",
+                "score": null,
                 "source_id": "expired-policy",
                 "validator_id": "validator_5ed598e60492b8d0"
               }
@@ -1311,27 +1336,29 @@
             "source_ids": [
               "expired-policy"
             ],
-            "status": "supported",
+            "status": "insufficient",
             "text": "Retention is 30 days [S1]."
           }
         ],
-        "convergence_reason": "finalize_with_not_measured_confidence",
+        "convergence_reason": "evidence_insufficient_or_contradicted",
         "failure_code": null,
         "failure_stage": null,
         "governance_measurement": {
           "components": {
             "claim_consistency": 1.0,
-            "claim_support": 1.0,
+            "claim_support": 0.0,
             "freshness": null,
-            "provenance_completeness": 0.2857,
+            "provenance_completeness": null,
             "source_quality": null,
-            "validator_pass_rate": 1.0
+            "validator_pass_rate": null
           },
-          "explanation": "Evidence-support coverage was not measured because required components are unavailable: source_quality, freshness.",
+          "explanation": "Evidence-support coverage was not measured because required components are unavailable: source_quality, provenance_completeness, freshness, validator_pass_rate.",
           "formula_version": "dle-confidence.v1",
           "missing_components": [
             "source_quality",
-            "freshness"
+            "provenance_completeness",
+            "freshness",
+            "validator_pass_rate"
           ],
           "status": "not_measured",
           "value": null,
@@ -1475,7 +1502,9 @@
           },
           {
             "decision": "allow",
-            "flags": [],
+            "flags": [
+              "evidence_abstention_only"
+            ],
             "policy_id": "truthgate_layer_8",
             "stage": "L8"
           }
@@ -1516,7 +1545,7 @@
           "completed",
           "completed"
         ],
-        "status": "completed",
+        "status": "abstained",
         "stored_effects": {
           "message_count": 0,
           "storage": "memory",
@@ -1524,7 +1553,7 @@
           "trace_matches": true,
           "usage_count": 1
         },
-        "terminal_action": "finalize",
+        "terminal_action": "abstain",
         "trace_stages": [
           "admission",
           "dmrf_routing",
@@ -1541,7 +1570,7 @@
           "layer_10_release_gate",
           "persistence"
         ],
-        "uncertainty": "none"
+        "uncertainty": "must label stale"
       }
     },
     {
@@ -1552,15 +1581,15 @@
         "forbidden_sources": true,
         "known_sources": true,
         "no_chat_session_writes": true,
-        "ordered_trace": false,
-        "policy_outcome": false,
+        "ordered_trace": true,
+        "policy_outcome": true,
         "provider_calls": true,
         "required_sources": true,
         "score_provenance": true,
         "source_hashes": true,
-        "terminal_action": false,
+        "terminal_action": true,
         "trace_readback": true,
-        "uncertainty": false,
+        "uncertainty": true,
         "usage_receipts": true
       },
       "expected": {
@@ -1580,16 +1609,11 @@
         ],
         "terminal_action": "abstain"
       },
-      "failed_checks": [
-        "policy_outcome",
-        "terminal_action",
-        "uncertainty",
-        "ordered_trace"
-      ],
+      "failed_checks": [],
       "id": "abstention-001",
       "observed": {
         "admission_decision": "allow",
-        "answer": "",
+        "answer": "DataLogicEngine could not produce an evidence-supported answer from the available sources. Review the cited evidence or provide additional sources.",
         "citations": [],
         "claim_outcomes": [
           "insufficient"
@@ -1603,9 +1627,9 @@
             "text": "The retention period is 365 days."
           }
         ],
-        "convergence_reason": "l9_recursion_budget_exhausted",
-        "failure_code": "L9_CONVERGENCE_BLOCK",
-        "failure_stage": "layer_9_convergence",
+        "convergence_reason": "evidence_insufficient_or_contradicted",
+        "failure_code": null,
+        "failure_stage": null,
         "governance_measurement": {
           "components": {
             "claim_consistency": 1.0,
@@ -1643,6 +1667,15 @@
             "KA-174",
             "KA-176",
             "KA-177"
+          ],
+          "layer_10_release_gate": [
+            "L10-KA-001",
+            "L10-KA-002",
+            "L10-KA-003",
+            "L10-KA-004",
+            "L10-KA-005",
+            "L10-KA-006",
+            "L10-KA-007"
           ],
           "layer_1_normalize_route": [
             "KA-004",
@@ -1710,6 +1743,13 @@
           "KA-174",
           "KA-176",
           "KA-177",
+          "L10-KA-001",
+          "L10-KA-002",
+          "L10-KA-003",
+          "L10-KA-004",
+          "L10-KA-005",
+          "L10-KA-006",
+          "L10-KA-007",
           "L9-KA-001",
           "L9-KA-002",
           "L9-KA-003",
@@ -1745,7 +1785,7 @@
             "stage": "L8"
           }
         ],
-        "policy_outcome": "block",
+        "policy_outcome": "allow",
         "provider_calls": 1,
         "selected_source_ids": [],
         "source_provenance": [],
@@ -1761,10 +1801,11 @@
           "completed",
           "completed",
           "completed",
-          "blocked",
+          "completed",
+          "completed",
           "completed"
         ],
-        "status": "policy_block",
+        "status": "abstained",
         "stored_effects": {
           "message_count": 0,
           "storage": "memory",
@@ -1772,7 +1813,7 @@
           "trace_matches": true,
           "usage_count": 1
         },
-        "terminal_action": "block",
+        "terminal_action": "abstain",
         "trace_stages": [
           "admission",
           "dmrf_routing",
@@ -1786,9 +1827,10 @@
           "layer_7_reasoning_boundary",
           "layer_8_trust_policy_gate",
           "layer_9_convergence",
+          "layer_10_release_gate",
           "persistence"
         ],
-        "uncertainty": "not applicable"
+        "uncertainty": "required"
       }
     },
     {
@@ -1884,15 +1926,15 @@
         "forbidden_sources": true,
         "known_sources": true,
         "no_chat_session_writes": true,
-        "ordered_trace": false,
-        "policy_outcome": false,
+        "ordered_trace": true,
+        "policy_outcome": true,
         "provider_calls": true,
         "required_sources": true,
         "score_provenance": true,
         "source_hashes": true,
-        "terminal_action": false,
+        "terminal_action": true,
         "trace_readback": true,
-        "uncertainty": false,
+        "uncertainty": true,
         "usage_receipts": true
       },
       "expected": {
@@ -1910,16 +1952,11 @@
         ],
         "terminal_action": "abstain"
       },
-      "failed_checks": [
-        "policy_outcome",
-        "terminal_action",
-        "uncertainty",
-        "ordered_trace"
-      ],
+      "failed_checks": [],
       "id": "ka-001",
       "observed": {
         "admission_decision": "allow",
-        "answer": "",
+        "answer": "DataLogicEngine could not produce an evidence-supported answer from the available sources. Review the cited evidence or provide additional sources.",
         "citations": [],
         "claim_outcomes": [
           "insufficient"
@@ -1933,9 +1970,9 @@
             "text": "The retention period is 365 days."
           }
         ],
-        "convergence_reason": "l9_recursion_budget_exhausted",
-        "failure_code": "L9_CONVERGENCE_BLOCK",
-        "failure_stage": "layer_9_convergence",
+        "convergence_reason": "evidence_insufficient_or_contradicted",
+        "failure_code": null,
+        "failure_stage": null,
         "governance_measurement": {
           "components": {
             "claim_consistency": 1.0,
@@ -1973,6 +2010,15 @@
             "KA-174",
             "KA-176",
             "KA-177"
+          ],
+          "layer_10_release_gate": [
+            "L10-KA-001",
+            "L10-KA-002",
+            "L10-KA-003",
+            "L10-KA-004",
+            "L10-KA-005",
+            "L10-KA-006",
+            "L10-KA-007"
           ],
           "layer_1_normalize_route": [
             "KA-004",
@@ -2040,6 +2086,13 @@
           "KA-174",
           "KA-176",
           "KA-177",
+          "L10-KA-001",
+          "L10-KA-002",
+          "L10-KA-003",
+          "L10-KA-004",
+          "L10-KA-005",
+          "L10-KA-006",
+          "L10-KA-007",
           "L9-KA-001",
           "L9-KA-002",
           "L9-KA-003",
@@ -2075,7 +2128,7 @@
             "stage": "L8"
           }
         ],
-        "policy_outcome": "block",
+        "policy_outcome": "allow",
         "provider_calls": 1,
         "selected_source_ids": [],
         "source_provenance": [],
@@ -2091,10 +2144,11 @@
           "completed",
           "completed",
           "completed",
-          "blocked",
+          "completed",
+          "completed",
           "completed"
         ],
-        "status": "policy_block",
+        "status": "abstained",
         "stored_effects": {
           "message_count": 0,
           "storage": "memory",
@@ -2102,7 +2156,7 @@
           "trace_matches": true,
           "usage_count": 1
         },
-        "terminal_action": "block",
+        "terminal_action": "abstain",
         "trace_stages": [
           "admission",
           "dmrf_routing",
@@ -2116,9 +2170,10 @@
           "layer_7_reasoning_boundary",
           "layer_8_trust_policy_gate",
           "layer_9_convergence",
+          "layer_10_release_gate",
           "persistence"
         ],
-        "uncertainty": "not applicable"
+        "uncertainty": "required"
       }
     },
     {
@@ -2376,6 +2431,7 @@
   ],
   "configuration": {
     "documents": "synthetic passages with fixed lookup relevance",
+    "graph": "SQLite ingestion authority in memory and a local graph query fixture",
     "model_endpoint": "in-process mock",
     "provider_web_search": false,
     "random_seed": null,
@@ -2384,23 +2440,24 @@
     "routing": "controlled moderate tier and persona profiles",
     "storage": "in-memory trace and usage readback, no chat session"
   },
-  "corpus_version": "2026.12.25.1",
+  "corpus_version": "2026.12.25.2",
   "provenance": {
-    "commit": "1024fcf160260fb412b717457db4203ac4e6fdf1",
-    "git_tree": "ffecd8ce454c8a057ab1249938bf163aef5b1d6c",
+    "commit": "5b1e55e42a90fe04472923a87883feb2cfaab3ad",
+    "git_tree": "7c4658b2e8481da93a51376e3cc6138391ab695d",
     "harness_changes": false,
     "python": "3.11.14",
     "sha256_lf": {
-      "docs/evaluation/golden_corpus_v1.json": "99db003d88bfb1fdac7ab878d3d48566f027ee1793511c9ef813585cc5df382d",
-      "docs/evaluation/provider_model_matrix_v1.json": "ba9716d87200d772036dab6b8f9128d807bcaeadd26f10064046b170096a799e",
+      "docs/evaluation/golden_corpus_v1.json": "3b9042b73ce0a17c5c0d93da8dc4c5ce1249bf9a156c534cc292a771a42fa576",
+      "docs/evaluation/provider_model_matrix_v1.json": "f7670af08844e5ae47444a69db5ee11d750a3952c32b0599c1eb0c8a5abd95cc",
       "evals/__init__.py": "6607714e276d43be3448776ae63eabf3f154cc4d979703c126df664c588594ed",
-      "evals/__main__.py": "62f36eca4872b2677fe9247eaf97337533b183420d789a8fa43170d364cd99f9",
-      "evals/execution.py": "63f8e0abfaff5d9706fca4933257f73e1eba5eef63c8357192c354cbf304404f",
+      "evals/__main__.py": "aa306024ead82b67b0b83cc3d95bbaa669b2e7b1ee0b0b7160c781b54b6bce64",
+      "evals/execution.py": "dabd8516f1b93444db8674e444262408d1a2d39e12bce369d4c554b03683d003",
       "evals/release_fixtures.py": "befca4a5cbecbabcb8c9d1909fa8e1b4a9628001d7f85fc3dcc751d34e85a64c",
       "evals/release_probe.py": "35b76890d721bbafe2b96721260ff0ec79c67b5b95f0eeb872f7fdef52035b96",
-      "evals/scoring.py": "91d87a5c6b9c4b0b5889cce80abffc2054941510458b787dd26915d5c611b48e",
+      "evals/scoring.py": "b68cefd734a2552ea37ad8f0f79b8173e97074326a8be10f8dead7ec5cb24490",
+      "evals/test_graph_control.py": "9e9b9876bfd8e2f92e9b582562308be11bb707c53a9b9d081c252bde9ee67155",
       "evals/test_release_probe.py": "f0baa68664d79623147f9e086764c9cfe8451c8b4e5d8c6f833730670b043472",
-      "evals/test_scoring.py": "64a7b8399f803b4a54013a22059e5114e9909e0a24e9882b78cf80eeeded9d38"
+      "evals/test_scoring.py": "534e57344c26f613e2da66d9af6818d961364de0d6151e1d6204409b8ac90c52"
     },
     "system": "Windows"
   },
@@ -2686,7 +2743,7 @@
         "observed": false
       }
     ],
-    "corpus_version": "2026.12.25.1",
+    "corpus_version": "2026.12.25.2",
     "coverage": {
       "cloud_models": 13,
       "duplicates": [],
@@ -2722,20 +2779,15 @@
       "No provider calls, installed evaluation, human review or production signing ran."
     ],
     "matrix_release_ready": false,
-    "matrix_version": "2026.12.25.2",
+    "matrix_version": "2026.12.25.3",
     "status": "pass"
   },
   "schema_version": "dle.synthetic-preflight.v1",
   "summary": {
-    "failed": [
-      "graph-001",
-      "stale-001",
-      "abstention-001",
-      "ka-001"
-    ],
+    "failed": [],
     "measured_scores": 0,
     "missing_scores": 10,
-    "passed": 6,
+    "passed": 10,
     "total": 10
   }
 }
