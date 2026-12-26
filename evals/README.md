@@ -37,3 +37,29 @@ Each signed row includes a relative report path directly under `reports/evals/` 
 The v1 report format requires the installed configuration, version 1 of the prompt, workflow and evaluator, a named blinded review and its sample IDs, per-case numerator and denominator counts, and the approved baseline. The validator recomputes the [system card](../docs/evaluation/AI_SYSTEM_CARD.md) thresholds, including the ceiling on unsupported claims and the maximum adverse regression of 0.02. Reviewers must verify the labels and the underlying runs. The signature binds the reviewed data and cannot establish its accuracy.
 
 [Fixture controls](release_fixtures.py) use a disposable key and dummy installer bytes under a temporary directory. See `provider_evidence.cases` for the observed decisions. The separate `matrix_release_ready` field describes the checked-in evidence in the offline environment. Test success supplies no production approval.
+
+## Algorithm usage evidence
+
+The [observations](../reports/evals/algorithm_observations.json) and
+[usage matrix](../reports/evals/algorithm_matrix.json) refer to the
+[measured source](https://github.com/kherrera6219/DataLogicEngine/commit/c44f2015e837e23c5206c7db8cdfa200530a580d).
+The recorded workflows exercised 36 algorithms in the default path and
+175 conditionally. Two were disabled. These are execution classifications.
+Attribution of an improvement to a particular algorithm requires a matched
+comparison.
+
+The verifier checks 248 source and test digests. After a measured input
+changes, capture again in an isolated Windows test checkout at the exact
+source revision. Preserve the earlier revision in Git. Do not copy a hash
+from the new source into an old report.
+
+```powershell
+$revision = git rev-parse HEAD
+python scripts/verify_ka_runtime_authority.py --capture-usage $revision --evidence reports/evals/algorithm_observations.json
+python scripts/verify_ka_runtime_authority.py --evidence reports/evals/algorithm_matrix.json
+python scripts/verify_ka_runtime_authority.py --no-write
+```
+
+Stop on any nonzero exit. Run the [CR-D5 checks](../docs/compliance/REMEDIATION_PLAN.md)
+before accepting a refresh. Review changes to classifications separately
+from differences in timing, trace identifiers or source digests.

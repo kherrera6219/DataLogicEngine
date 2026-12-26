@@ -140,9 +140,7 @@ def _verify_runtime_boundaries() -> list[str]:
     return errors
 
 
-OBSERVATIONS = (
-    ROOT / "reports/remediation/2026-12-25-Stage3-local/algorithm_observations.json"
-)
+OBSERVATIONS = ROOT / "reports/evals/algorithm_observations.json"
 QUALIFICATION = (
     ROOT / "reports/production-readiness/2026/phase-19/ka-qualification-matrix.json"
 )
