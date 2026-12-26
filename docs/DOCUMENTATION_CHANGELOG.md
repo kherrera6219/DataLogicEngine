@@ -6,17 +6,34 @@
 |---|---|
 | Document ID | DLE-00-005 |
 | Title | Documentation collection changelog |
-| Document version | v1.0.4 |
+| Document version | v1.0.5 |
 | Last updated | 2026-12-26 |
 | Status | Reference |
 | Owner | Platform Engineering |
 | Audience | Readers, maintainers and reviewers |
 | Product version | 4.5.0 |
-| Collection release | 2026.12.26.5 |
+| Collection release | 2026.12.26.6 |
 
 Generated from the [document register](document-register.json).
 
 See the [application changelog](../CHANGELOG.md) for product changes.
+
+## 2026.12.26.6 · Application 4.5.0
+
+Explain daily chat budget blocks, retained usage estimates and the UTC reset in the user guide.
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.5 | Document register |
+| DLE-00-004 | 1.0.5 | Master documentation index |
+| DLE-00-005 | 1.0.5 | Documentation collection changelog |
+| DLE-00-006 | 1.0.5 | Documentation portal |
+| DLE-00-007 | 2.20.6 | Collection version |
+| DLE-00-008 | 1.0.5 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.4 | Governed trace explorer |
+| DLE-90-002 | 1.0.5 | Documentation bill of materials |
+| DLE-90-003 | 1.0.5 | Documentation disposition crosswalk |
+| DLE-USER-001 | 4.6.2 | User guide |
 
 ## 2026.12.26.5 · Application 4.5.0
 

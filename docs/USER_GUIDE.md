@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-USER-001 |
 | Title | User guide |
-| Document version | v4.6.1 |
+| Document version | v4.6.2 |
 | Last updated | 2026-12-26 |
 | Product version | 4.5.0 |
 | Status | In Review |
@@ -492,6 +492,24 @@ blocked until the installed Windows connector qualification passes.
     timeout failures are eligible. A message is shown as queued only after
     encrypted durable storage succeeds.
 
+#### Understand a blocked request
+
+In the Windows source tests, **Request blocked** appears in Chat and Trace
+Detail with the reason for a daily budget decision. If an older build shows
+**No answer received**, check the saved run for a policy decision before
+resubmitting. A budget block happens before the provider receives that attempt.
+
+Your daily chat budget is separate from the provider allowance in **AI Models**.
+The app checks whether the estimated size of the new request fits the
+remaining budget. If an earlier call timed out or was cancelled without
+reporting usage, the app can still count the reserved tokens. Check the
+provider's records to confirm actual charges.
+
+The daily window resets at 00:00 UTC. Before trying again, check for a
+pending copy in **Replay Queue** to avoid sending the same question twice.
+If the message says the app could not verify usage, review the ledger for
+missing counts or accounting errors.
+
 #### Find an answer after a timeout
 
 If Chat says the local queue saved your request, the attempt returned no
@@ -589,6 +607,11 @@ as pending, including provider checks during a first launch without paid calls.
 6. The 4.5.0 installer is unsigned and has no recorded installed or
    live-provider acceptance. Source scans and tests do not establish those
    gates; installed verification remains in root `TODO.md`.
+
+## Change notes for v4.6.2
+
+Explained daily budget blocks, the UTC reset time and how unanswered calls
+can affect the next request.
 
 ## Change notes for v4.6.1
 
