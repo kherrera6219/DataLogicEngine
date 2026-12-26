@@ -125,6 +125,12 @@ jobs:
         python scripts/verify_installer_integrity.py --require-artifacts --report reports/installer_integrity_release.json
         python scripts/verify_release_payload.py --report reports/release_payload_report_release.json
 
+    - name: Verify provider evidence for the production installer
+      if: steps.release-mode.outputs.value == 'production'
+      env:
+        DLE_EVALUATION_OWNER_PUBLIC_KEY: ${{ vars.DLE_EVALUATION_OWNER_PUBLIC_KEY }}
+      run: python -m scripts.verify_provider_evidence
+
     - name: Generate release SBOMs and normalized content inventory
       run: |
         New-Item -ItemType Directory -Force reports/release | Out-Null
@@ -162,6 +168,7 @@ jobs:
           reports/release_trust_policy_release.json
           reports/installer_integrity_release.json
           reports/release_payload_report_release.json
+          reports/provider_evidence_release.json
           reports/release/
         if-no-files-found: error
 
