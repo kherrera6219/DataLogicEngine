@@ -6,17 +6,34 @@
 |---|---|
 | Document ID | DLE-00-005 |
 | Title | Documentation collection changelog |
-| Document version | v1.0.2 |
+| Document version | v1.0.3 |
 | Last updated | 2026-12-26 |
 | Status | Reference |
 | Owner | Platform Engineering |
 | Audience | Readers, maintainers and reviewers |
 | Product version | 4.5.0 |
-| Collection release | 2026.12.26.3 |
+| Collection release | 2026.12.26.4 |
 
 Generated from the [document register](document-register.json).
 
 See the [application changelog](../CHANGELOG.md) for product changes.
+
+## 2026.12.26.4 · Application 4.5.0
+
+Explain how to recognize a queue receipt, check for duplicate requests and find a verified retry response.
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.3 | Document register |
+| DLE-00-004 | 1.0.3 | Master documentation index |
+| DLE-00-005 | 1.0.3 | Documentation collection changelog |
+| DLE-00-006 | 1.0.3 | Documentation portal |
+| DLE-00-007 | 2.20.4 | Collection version |
+| DLE-00-008 | 1.0.3 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.2 | Governed trace explorer |
+| DLE-90-002 | 1.0.3 | Documentation bill of materials |
+| DLE-90-003 | 1.0.3 | Documentation disposition crosswalk |
+| DLE-USER-001 | 4.6.1 | User guide |
 
 ## 2026.12.26.3 · Application 4.5.0
 

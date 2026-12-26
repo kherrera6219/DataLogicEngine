@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-USER-001 |
 | Title | User guide |
-| Document version | v4.6.0 |
+| Document version | v4.6.1 |
 | Last updated | 2026-12-26 |
 | Product version | 4.5.0 |
 | Status | In Review |
@@ -477,18 +477,36 @@ blocked until the installed Windows connector qualification passes.
 3. Review recent content-free egress categories and provider attempts.
 4. Export the redacted ledger when owner review evidence is needed.
 5. Reset it only through the explicit owner confirmation flow.
-6. Open `/chat` and select **Review Offline Replay Queue**.
+6. Open `/chat` and select **Replay Queue**, then **Refresh**.
 7. Review the redacted request metadata, queue status, failure class, creation
    and expiry time, and attempt count. Prompt or response content is never shown
    in this review surface.
 8. Use **Export redacted metadata** when queue evidence is needed.
-9. Use **Replay** only for a pending item after confirming the action. Replay
-   re-enters the governed provider path and re-applies current policy and budget
-   controls; it is not a direct resend around those controls.
+9. Check the trace and usage ledger for a saved result and possible charges.
+   **Replay pending** submits all pending items for policy and budget checks.
+   Confirm only if you intend to retry every pending item. Each provider
+   attempt can incur a charge. Leave duplicates or uncertain outcomes for
+   [owner review](TROUBLESHOOTING_SUPPORT_GUIDE.md#an-interrupted-request-needs-review).
 10. Delete an individual item or use **Clear queue** with confirmation when the
     retained request should not be replayed. Only network, provider-outage, and
     timeout failures are eligible. A message is shown as queued only after
     encrypted durable storage succeeds.
+
+#### Find an answer after a timeout
+
+If Chat says the local queue saved your request, the attempt returned no
+written answer. An older build may still show **Answered by** or **Copy
+answer** with this receipt. Those labels do not confirm that the provider
+returned text.
+
+In the source revision tested with a simulated provider on Windows, a queued
+turn shows **No answer received · Queued**. After an approved retry succeeds,
+read the response in the original conversation or choose **View written
+answer** on the completed queue record. The retry has its own run ID. The
+original failed trace remains available. **Partial answer** means some text
+was returned. If the provider reached its output limit, **Prepare continuation**
+puts a follow-up in the composer for your review. Sending it uses another
+request. Verification on the installed build remains open.
 
 The SSE route emits live governed stage events. Provider answer text is released
 only after validation as `validated_output` chunks; it is not raw provider-token
@@ -571,6 +589,11 @@ as pending, including provider checks during a first launch without paid calls.
 6. The 4.5.0 installer is unsigned and has no recorded installed or
    live-provider acceptance. Source scans and tests do not establish those
    gates; installed verification remains in root `TODO.md`.
+
+## Change notes for v4.6.1
+
+Explained how to recognize a queue receipt, check for duplicate requests
+and locate a written answer after a verified retry.
 
 ## Change notes for v4.6.0
 
