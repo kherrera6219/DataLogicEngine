@@ -320,6 +320,15 @@ describe('TraceDetailPage', () => {
     return render(<TraceDetailPage />);
   }
 
+  it('explains a saved daily budget block without displaying the draft', async () => {
+    const status = 'policy_block';
+    const failure = { kind: status, code: 'GOVERNANCE_BLOCK', stage: 'admission', message: 'Daily token budget exceeded' };
+    showTrace({ ...run, status, run: { ...run, status, final_answer: 'Unreleased draft', data_snapshot: { failure } } });
+    expect(await screen.findByText('Request blocked')).toBeInTheDocument();
+    expect(screen.getByText(/daily token budget.*00:00 UTC/i)).toBeInTheDocument();
+    expect(screen.queryByText('Unreleased draft')).not.toBeInTheDocument();
+  });
+
   it('shows the saved answer with chat formatting above the trace tabs', async () => {
     const completed = { ...run, status: 'completed' };
     showTrace({ ...completed, run: { ...completed, final_answer: '**Result**\n\n$$\nx = 4\n$$' } });

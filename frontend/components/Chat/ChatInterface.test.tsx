@@ -525,6 +525,52 @@ describe('ChatInterface', () => {
     fireEvent.click(screen.getByRole('button', { name: /send message/i }));
   }
 
+  it.each([
+    ['Daily token budget exceeded', /remaining daily token budget.*cancelled calls.*00:00 UTC.*did not reach the provider/i],
+    ['Daily token accounting unavailable', /could not verify your daily token usage/i],
+    ['Token budget exceeded for this request', /per-request token limit/i],
+    ['Prompt blocked by guardrail policy', /input safety check/i],
+    ['Empty user query', /empty question/i],
+    ['Private diagnostic text', /a policy check stopped this request/i],
+  ] as const)('explains a blocked request without replaying it (%s)', async (message, expected) => {
+    vi.mocked(api.chat.getSessionMessages).mockResolvedValueOnce({ messages: [] });
+    vi.mocked(api.chat.sendMessage).mockRejectedValueOnce(new ApiError('Private gateway error', 403, {
+      status: 'policy_block', run_id: 'blocked-run',
+      failure: {
+        kind: 'policy_block', code: 'GOVERNANCE_BLOCK', stage: 'admission', message,
+        details: { provider_failure: { class: 'timeout' } },
+      },
+    }));
+    renderChatInterface();
+    await screen.findByText('Session 1');
+    await sendTestQuestion('Test question');
+    expect(await screen.findByText('Request blocked')).toBeInTheDocument();
+    expect(screen.getByText(expected)).toBeInTheDocument();
+    expect(screen.getByTestId('trace-panel')).toHaveTextContent('blocked-run');
+    expect(screen.queryByText(/private diagnostic|private gateway|copy answer|answered by|not safe to replay/i)).not.toBeInTheDocument();
+    expect(request).not.toHaveBeenCalledWith('/gateway/offline-queue', expect.anything());
+    expect(api.chat.sendMessage).toHaveBeenCalledTimes(1);
+    await sendTestQuestion('Follow-up');
+    expect(await screen.findByText('Core Response')).toBeInTheDocument();
+    expect(vi.mocked(api.chat.sendMessage).mock.calls[1][0].messages).toEqual([
+      { role: 'user', content: 'Test question' }, { role: 'user', content: 'Follow-up' },
+    ]);
+  });
+
+  it('treats a blocked result as a decision even with a successful HTTP status', async () => {
+    vi.mocked(api.chat.getSessionMessages).mockResolvedValueOnce({ messages: [] });
+    vi.mocked(api.chat.sendMessage).mockResolvedValueOnce({
+      status: 'policy_block', response: 'Unreleased draft',
+      failure: { kind: 'policy_block', stage: 'release', code: 'L10_RELEASE_BLOCK',
+        message: 'Private diagnostic', retryable: false },
+    });
+    renderChatInterface();
+    await screen.findByText('Session 1');
+    await sendTestQuestion('Test question');
+    expect(await screen.findByText(/checks required for release/i)).toBeInTheDocument();
+    expect(screen.queryByText(/private diagnostic|unreleased draft|copy answer/i)).not.toBeInTheDocument();
+  });
+
   it('separates a timed-out receipt from the answer and from the next prompt', async () => {
     (api.chat.getSessionMessages as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ messages: [] });
     vi.mocked(api.chat.sendMessage).mockResolvedValueOnce({
