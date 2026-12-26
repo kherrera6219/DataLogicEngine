@@ -1227,6 +1227,19 @@ class GovernedTenLayerStages:
                 issue.get("type") == "uncommitted_ka_invocation"
                 for issue in trace_result.get("issues") or []
             )
+            # A first-pass standard refusal has no rewrite to exhaust. Keep
+            # the evidence decision from decide_convergence for L10 review.
+            empty_evidence_abstention = (
+                convergence.action == "abstain"
+                and bool(convergence.unsupported_claim_ids)
+                and iteration == 0
+                and context.request.mode is GovernedMode.STANDARD
+                and context.request.constraints.get("requires_evidence") is True
+                and self._risk_domain(context) == "standard"
+                and not context.request.metadata.get("consequential_decision")
+                and not context.evidence
+                and not context.citations
+            )
             if forged:
                 convergence = self._override_convergence(
                     convergence,
@@ -1239,8 +1252,10 @@ class GovernedTenLayerStages:
                     action="abstain",
                     reason="evidence_insufficient_or_contradicted",
                 )
-            elif recursion_result.get("trigger_refinement") and loop_result.get(
-                "exhausted"
+            elif (
+                recursion_result.get("trigger_refinement")
+                and loop_result.get("exhausted")
+                and not empty_evidence_abstention
             ):
                 convergence = self._override_convergence(
                     convergence,
