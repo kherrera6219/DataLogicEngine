@@ -13,10 +13,12 @@ python -m evals
 
 The first command checks the test apparatus and known regressions. The second runs the complete corpus and writes `reports/evals/stage4-preflight.json`. Check the exit code. Zero means every case and synthetic release control matched its expectations. A mismatch returns 1 and the report names the failed checks. A process error can leave an older report in place. Verify its commit, tree and file digests before using it.
 
+Use the [private dataset tools](datasets/README.md) for human-labeled cases. They never consume this preflight as ground truth.
+
 ## What the report measures
 
 - The mock reads the first retrieved passage from the actual provider prompt. Without evidence it returns a fixed unsupported claim. The adapter never receives the expected answer. Routing tier, personas, source lookup and persistence use controlled test doubles. No provider credentials are needed.
-- Admission, retrieval filtering, evidence validation, knowledge algorithm receipts, convergence and release decisions use the governed execution path. Per-case results include claims, source hashes, final-answer citation spans, uncertainty disclosures and required trace stages. Text describing a relationship alone cannot pass a graph test.
+- Admission, retrieval filtering, evidence validation, knowledge algorithm receipts, convergence and release decisions use the governed execution path. Per-case results include claims, source hashes, final-answer citation spans, uncertainty disclosures and required trace stages. The graph case verifies an authorized ingestion record in an in-memory SQLite database and uses a local graph query fixture. It checks that the exact edge reaches the prompt. Live Neo4j and a model's dependence on that edge remain untested.
 - A trace readback compares an in-memory snapshot with the result. Usage checks count records. The desktop database, installed providers, independent human review and paid comparisons require separate qualification.
 - A missing governance score stays null. The summary reports measured and missing counts. Uncertainty here describes language in the answer. These counts do not measure calibration or the accuracy of a model.
 

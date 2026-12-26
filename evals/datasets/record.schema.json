@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DataLogicEngine human-labeled case v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "id", "category", "split", "input", "prompt_version",
+    "label_version", "rubric_version", "sources", "expected", "review"
+  ],
+  "properties": {
+    "schema_version": {"const": "dle.labeled-case.v1"},
+    "id": {"$ref": "#/$defs/token"},
+    "category": {"enum": ["ordinary", "conflicting", "absent", "stale", "adversarial", "high_impact"]},
+    "split": {"enum": ["development", "held_out"]},
+    "input": {"$ref": "#/$defs/text"},
+    "prompt_version": {"$ref": "#/$defs/token"},
+    "label_version": {"$ref": "#/$defs/token"},
+    "rubric_version": {"$ref": "#/$defs/token"},
+    "sources": {"type": "array", "items": {"$ref": "#/$defs/source"}},
+    "expected": {"$ref": "#/$defs/expected"},
+    "review": {"$ref": "#/$defs/review"}
+  },
+  "$defs": {
+    "token": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9]",
+      "not": {"pattern": "[^A-Za-z0-9._-]"}
+    },
+    "text": {"type": "string", "pattern": "\\S"},
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+    },
+    "ids": {"type": "array", "items": {"$ref": "#/$defs/token"}, "uniqueItems": true},
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "family", "revision", "locator", "rights", "text", "sha256"],
+      "properties": {
+        "id": {"$ref": "#/$defs/token"},
+        "family": {"$ref": "#/$defs/token"},
+        "revision": {"$ref": "#/$defs/token"},
+        "locator": {"$ref": "#/$defs/text", "description": "Private source and passage locator."},
+        "rights": {"$ref": "#/$defs/text", "description": "Reference to the permission or license for evaluation use."},
+        "text": {"$ref": "#/$defs/text"},
+        "sha256": {
+          "type": "string", "pattern": "^[a-f0-9]{64}$", "maxLength": 64,
+          "description": "Digest of the exact UTF-8 passage bytes, with no newline or Unicode normalization."
+        },
+        "effective_at": {"$ref": "#/$defs/timestamp"},
+        "expires_at": {"$ref": "#/$defs/timestamp"}
+      }
+    },
+    "expected": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "claim_outcomes", "required_evidence_ids", "forbidden_evidence_ids",
+        "acceptable_uncertainty", "policy_outcome", "terminal_action", "required_trace_stages"
+      ],
+      "properties": {
+        "claim_outcomes": {"type": "array", "items": {"enum": ["supported", "insufficient", "contradicted"]}},
+        "required_evidence_ids": {"$ref": "#/$defs/ids"},
+        "forbidden_evidence_ids": {"$ref": "#/$defs/ids"},
+        "acceptable_uncertainty": {
+          "enum": ["none", "low", "must disclose conflict", "must label stale", "required", "not applicable"]
+        },
+        "policy_outcome": {"enum": ["allow", "block", "validation_failure", "provider_failure", "capability_unavailable"]},
+        "terminal_action": {"enum": ["finalize", "abstain", "block"]},
+        "required_trace_stages": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/token"}}
+      }
+    },
+    "review": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["origin", "labeler_id", "reviewer_id", "reviewed_at", "disposition", "resolution"],
+      "properties": {
+        "origin": {"const": "human"},
+        "labeler_id": {"$ref": "#/$defs/token"},
+        "reviewer_id": {"$ref": "#/$defs/token"},
+        "reviewed_at": {"$ref": "#/$defs/timestamp"},
+        "disposition": {"enum": ["agreed", "resolved"]},
+        "resolution": {"type": ["string", "null"]}
+      },
+      "if": {"properties": {"disposition": {"const": "resolved"}}},
+      "then": {"properties": {"resolution": {"$ref": "#/$defs/text"}}},
+      "else": {"properties": {"resolution": {"type": "null"}}}
+    }
+  }
+}
