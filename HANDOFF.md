@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-006 |
 | Title | Current checkpoint and next action |
-| Document version | v1.37.0 |
+| Document version | v1.38.0 |
 | Product version | 4.5.0 |
 | Status | active |
 | Audience | Product owner, maintainers, release reviewers, and the next execution session |
@@ -22,17 +22,49 @@
 | Supporting update plan | `docs/audits/DataLogicEngine_Consolidated_Update_Plan_2026-08-18.md` (CU-2 4.4.3 exact-source portable engineering rebuild is complete while fresh-installed/provider/signing proof remains open; CU-3 deferred to post-release maintenance; CU-4 copy-only scope owner-approved and deferred until after CU-2; CU-5 source/publication partial) |
 | Supporting installed-chat repair plan | `docs/audits/INSTALLED_GOVERNED_CHAT_REPAIR_PLAN_2026-08-26.md` (source work through CHAT-QC-05 and the 4.4.6 clean-commit engineering rebuild are complete; installed CHAT-QC-06 acceptance remains open) |
 | Completed phase | Phase 18 closed incomplete with unresolved integration transferred without waiver |
-| Current phase | Phase 19 release program with compliance remediation Phases B and D in progress. PR #149 verifies Stage 3 source only. Installed acceptance, signing, lifecycle, Phase A and CP19-M remain open. |
+| Current phase | Phase 19 release program with compliance remediation Phases B and D in progress. Stage 3 source merged. Stage 4 evaluation is on draft PR #150. Installed acceptance, signing, lifecycle, Phase A and CP19-M remain open. |
 | Release verdict | Production/public release: **NO-GO** |
 | Historical handoff | `docs/archive/session-history/HANDOFF_2026-12-11_through_2026-12-13.md`, `docs/archive/session-history/HANDOFF_2026-07-13_through_2026-12-10.md` and `docs/archive/session-history/HANDOFF_through_2026-07-12.md` |
 
 ## December 25 restart point
 
+### Stage 4 evaluation checkpoint
+
+[PR #149](https://github.com/kherrera6219/DataLogicEngine/pull/149) merged at
+`eb6c5f14`. The post-merge Windows run passed 4,585 tests with 19 skips.
+Both dependency audits still flagged Pillow. Stage 4 work continues separately
+on [draft PR #150](https://github.com/kherrera6219/DataLogicEngine/pull/150).
+
+The first [Windows preflight](https://github.com/kherrera6219/DataLogicEngine/blob/f1b729d2aaf4e231f7ca19bf1b1c17d7d12ebcfd/reports/evals/stage4-preflight.json)
+passed six of ten cases. The [updated run](reports/evals/stage4-preflight.json)
+passed ten of ten twice with identical output at local tree `7c4658b2`.
+Three answers finalized, four abstained and three blocked. Every in-memory
+trace matched. No confidence score was measured. The controlled model copied
+a supplied passage or returned a fixed unsupported claim. This result cannot
+establish hosted model accuracy, calibration or installed behavior.
+
+- For the two empty lookups, the retry guard replaced a first-pass
+  abstention with exhaustion. The fix preserves the original abstention on
+  explicitly evidence-required standard requests. The code and test
+  commits are separate. Existing exhaustion and high-risk blocks passed.
+- The old policy fixture now specifies a 365-day validity window. Its
+  effective date alone conveys no expiry. A linked stale source now
+  produces a clear refusal. No default expiry changed.
+- The graph control uses in-memory ingestion records and a local graph
+  query fixture. It checks the matching edge in the provider prompt and
+  rejects unrelated edges. A live graph database remains unqualified.
+- The [evaluation guide](evals/README.md) explains the 13 selectable cloud
+  models, one local control and 54 synthetic release challenges. The current
+  evidence still blocks production signing.
+
+The combined evaluation, orchestration, parity and recovery selection
+passed 520 Windows tests. The [private dataset tools](evals/datasets/README.md)
+passed 65 tests. Kevin authorized tooling only. No human labels, acceptance,
+paid calls or production approval were supplied. The older 18-question
+DSQP result measures persona coverage and cannot stand in for StrataMind.
+
 ### Stage 3 source checkpoint
 
-Kevin requested integration of [PR #149](https://github.com/kherrera6219/DataLogicEngine/pull/149)
-into main and the start of Stage 4 evaluation. The earlier verification-only
-instruction applied to branch CI. Verify the actual merge revision in GitHub.
 CU-3 remains deferred to post-release maintenance. Release and paid execution
 remain blocked. Earlier formal entry gates remain open. Keep the 2% high-risk reduction and hold all
 high-risk answers. Unpriced calls under dollar caps stay blocked.
@@ -44,11 +76,6 @@ installation archive also held the elevation helper. The NSIS compiler
 failed to start with Windows error 623. No new local installer was created,
 no reinstall ran and the retained profile was left alone. The older setup
 file is unsuitable as proof of these changes.
-
-**Stage 4 starting point.** Use the repository-authored cases to compare
-actual decisions, evidence, traces and effects under controlled providers.
-Check model coverage independently against the provider manifest. Separate
-the source preflight from human labels, paid evaluation and installed proof.
 
 The [December 21 analysis](docs/audits/DataLogicEngine_Gap_Analysis_2026-12-21.md) is a historical
 baseline. Read the [remediation review](docs/audits/DataLogicEngine_Remediation_2026-12-21.md)

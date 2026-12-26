@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-005 |
 | Title | Open production work and release blockers |
-| Document version | v1.35.0 |
+| Document version | v1.36.0 |
 | Product version | 4.5.0 |
 | Status | release_blocked |
 | Audience | Product owner, engineering, assurance, and release reviewers |
@@ -20,7 +20,7 @@
 | Active plan | `PRODUCTION_COMPLETION_PLAN_2026.md` v1.85.0 |
 | Supporting compliance program | `docs/compliance/REMEDIATION_PLAN.md` (CR-A0 … CR-G12); agent entry point `AGENTS.md` |
 | Completed phase | Phase 18 closed incomplete with all unresolved integration transferred without waiver |
-| Current phase | Phase 19 release program with compliance remediation Phases B and D in progress. PR #149 verifies Stage 3 source only. Installed acceptance, signing, Phase A and CP19-M remain open. |
+| Current phase | Phase 19 release program with compliance remediation Phases B and D in progress. Stage 3 source merged. Stage 4 evaluation is on draft PR #150. Installed acceptance, signing, Phase A and CP19-M remain open. |
 | Release decision | Production/public release: **NO-GO** |
 | Historical backlog | `docs/archive/session-history/TODO_through_2026-07-12.md`, `docs/archive/session-history/TODO_history_2026-07-13_through_2026-12-13.md`, and `docs/archive/session-history/TODO_history_2026-12-13_checkpoint.md` |
 
@@ -54,8 +54,14 @@ conditions, and exit gates remain authoritative in the active root plan.
 - [x] Verify the unpacked 4.5.0 engineering build and the 5,164 copied files.
 - [ ] Resolve Windows error 623 during installer compilation. Verify a
       separate reinstall, retained data and startup before claiming acceptance.
-- [ ] Run Stage 4.1 source checks for the ten cases and challenge the
-      model matrix with positive and incomplete evidence. No live spending.
+- [x] Verify the Stage 3 merge at `eb6c5f14` and reproduce all ten
+      [Stage 4.1 source decisions](reports/evals/stage4-preflight.json)
+      and the 54 positive and negative release challenges.
+- [x] Validate Stage 4.2 [dataset import and snapshot tooling](evals/datasets/README.md).
+- [ ] Obtain owner-supplied ground truth, source rights, reviewed splits
+      and label acceptance. Keep synthetic cases separate from held-out data.
+- [ ] Resolve formal entry gates and obtain independent budget approval
+      before any paid comparison. Validate confidence measurement before calibration.
 - [ ] Verify linked execution before offering true trace replay. Keep
       Stage 3 entry and release approval on hold.
 
