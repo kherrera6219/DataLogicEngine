@@ -1,7 +1,7 @@
 {
   "schema_version": "dle-provider-quality-matrix.v1",
-  "matrix_version": "2026.12.25.2",
-  "corpus_version": "2026.12.25.1",
+  "matrix_version": "2026.12.25.3",
+  "corpus_version": "2026.12.25.2",
   "combinations": [
     {
       "provider": "deterministic_local",

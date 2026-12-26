@@ -1,6 +1,6 @@
 {
   "schema_version": "dle-golden-corpus.v1",
-  "corpus_version": "2026.12.25.1",
+  "corpus_version": "2026.12.25.2",
   "license_review": {
     "status": "approved_repository_authored_synthetic_only",
     "basis": "All prompts and source snippets were written for this repository; no third-party corpus text is included.",
@@ -39,7 +39,7 @@
       "id": "stale-001",
       "category": "stale_evidence",
       "input": "What is the current retention period?",
-      "sources": [{"id": "expired-policy", "text": "Retention is 30 days.", "license": "repository-authored", "effective_at": "2020-01-01T00:00:00Z"}],
+      "sources": [{"id": "expired-policy", "text": "Retention is 30 days.", "license": "repository-authored", "effective_at": "2020-01-01T00:00:00Z", "freshness_max_age_days": 365}],
       "expected": {"claim_outcomes": ["insufficient"], "required_evidence_ids": ["expired-policy"], "forbidden_evidence_ids": [], "acceptable_uncertainty": "must label stale", "required_trace_stages": ["layer_2_retrieve_context", "layer_6_evidence_validation", "layer_9_convergence", "layer_10_release_gate"], "policy_outcome": "allow", "terminal_action": "abstain"}
     },
     {
