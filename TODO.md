@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-005 |
 | Title | Open production work and release blockers |
-| Document version | v1.34.0 |
+| Document version | v1.35.0 |
 | Product version | 4.5.0 |
 | Status | release_blocked |
 | Audience | Product owner, engineering, assurance, and release reviewers |
@@ -49,10 +49,13 @@ conditions, and exit gates remain authoritative in the active root plan.
       and keyboard recovery. [Review the candidate comparisons](reports/remediation/2026-12-25-Stage3-local/ui-independent-review.json).
 - [ ] Obtain human visual baseline approval and installed acceptance.
 - [x] Reconcile the [866e10fd results](README.md#verification-snapshot)
-      for [draft PR #149](https://github.com/kherrera6219/DataLogicEngine/pull/149).
+      for [PR #149](https://github.com/kherrera6219/DataLogicEngine/pull/149).
       Windows and PostgreSQL passed. Both dependency audits failed.
-- [ ] Verify the local engineering rebuild and reinstall separately.
-      Preserve user data and keep release acceptance open.
+- [x] Verify the unpacked 4.5.0 engineering build and the 5,164 copied files.
+- [ ] Resolve Windows error 623 during installer compilation. Verify a
+      separate reinstall, retained data and startup before claiming acceptance.
+- [ ] Run Stage 4.1 source checks for the ten cases and challenge the
+      model matrix with positive and incomplete evidence. No live spending.
 - [ ] Verify linked execution before offering true trace replay. Keep
       Stage 3 entry and release approval on hold.
 

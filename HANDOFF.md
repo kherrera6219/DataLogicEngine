@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-006 |
 | Title | Current checkpoint and next action |
-| Document version | v1.36.0 |
+| Document version | v1.37.0 |
 | Product version | 4.5.0 |
 | Status | active |
 | Audience | Product owner, maintainers, release reviewers, and the next execution session |
@@ -30,13 +30,29 @@
 
 ### Stage 3 source checkpoint
 
-[Draft PR #149](https://github.com/kherrera6219/DataLogicEngine/pull/149)
-is for verification only. **Leave main at 7c96e26d.** Kevin approved branch
-CI and deferred CU-3 to post-release maintenance. Kevin requested a separate local
-engineering rebuild and reinstall. Record its outcome separately. Production
-release and paid execution remain blocked. Formal entry remains open pending
-the earlier enterprise gates. Keep the 2% high-risk reduction and hold all
+Kevin requested integration of [PR #149](https://github.com/kherrera6219/DataLogicEngine/pull/149)
+into main and the start of Stage 4 evaluation. The earlier verification-only
+instruction applied to branch CI. Verify the actual merge revision in GitHub.
+CU-3 remains deferred to post-release maintenance. Release and paid execution
+remain blocked. Earlier formal entry gates remain open. Keep the 2% high-risk reduction and hold all
 high-risk answers. Unpriced calls under dollar caps stay blocked.
+
+**Local Windows build.** The application source at 866e10fd produced a
+4.5.0 engineering build. All 5,164 unpacked files matched the local copy,
+including 222 compiled files checked inside the Electron archive. The
+installation archive also held the elevation helper. The NSIS compiler
+failed to start with Windows error 623. No new local installer was created,
+no reinstall ran and the retained profile was left alone. The older setup
+file is unsuitable as proof of these changes.
+
+**Stage 4 starting point.** Use the repository-authored cases to compare
+actual decisions, evidence, traces and effects under controlled providers.
+Check model coverage independently against the provider manifest. Separate
+the source preflight from human labels, paid evaluation and installed proof.
+
+The [December 21 analysis](docs/audits/DataLogicEngine_Gap_Analysis_2026-12-21.md) is a historical
+baseline. Read the [remediation review](docs/audits/DataLogicEngine_Remediation_2026-12-21.md)
+and the later branch evidence before using any of its findings.
 
 | Area | Source evidence | Remaining boundary |
 |---|---|---|
