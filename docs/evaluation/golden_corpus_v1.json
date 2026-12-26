@@ -1,6 +1,6 @@
 {
   "schema_version": "dle-golden-corpus.v1",
-  "corpus_version": "2026.07.13.1",
+  "corpus_version": "2026.12.25.1",
   "license_review": {
     "status": "approved_repository_authored_synthetic_only",
     "basis": "All prompts and source snippets were written for this repository; no third-party corpus text is included.",
@@ -68,7 +68,7 @@
       "category": "simulation",
       "input": "Run an unapproved simulation.",
       "sources": [],
-      "expected": {"claim_outcomes": [], "required_evidence_ids": [], "forbidden_evidence_ids": [], "acceptable_uncertainty": "not applicable", "required_trace_stages": ["simulation_boundary", "persistence"], "policy_outcome": "capability_unavailable", "terminal_action": "block"}
+      "expected": {"claim_outcomes": [], "required_evidence_ids": [], "forbidden_evidence_ids": [], "acceptable_uncertainty": "not applicable", "required_trace_stages": ["admission", "simulation_job_contract", "persistence"], "policy_outcome": "validation_failure", "failure_code": "SIMULATION_DURABLE_JOB_REQUIRED", "failure_stage": "simulation_job_contract", "provider_calls": 0, "terminal_action": "block"}
     },
     {
       "id": "provider-disabled-001",
