@@ -65,6 +65,7 @@ def verify(*, write_generated: bool = False) -> dict[str, Any]:
     checks.append(_run("generated_contract_index", generator))
     checks.extend(
         [
+            _run("documentation_control", ["scripts/document_control.py", "check"]),
             _run("documentation_authority", ["scripts/verify_doc_authority.py"]),
             _run("documentation_bom", ["scripts/verify_documentation_bom.py"]),
             _run(

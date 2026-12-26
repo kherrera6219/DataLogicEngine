@@ -255,6 +255,8 @@ def _legacy_link_references(
     authority: dict[str, Any], *, root: Path = ROOT
 ) -> list[dict[str, Any]]:
     routes = _sources(authority)
+    for path in authority["replacement_control"].get("reissued_paths", []):
+        routes.pop(path)
     source_paths = set(routes)
     findings: list[dict[str, Any]] = []
     for path in collect_active_markdown_files(root):
@@ -348,6 +350,12 @@ def verify(
         active = root / source
         archived = root / archive_path
         locations = [path for path in (active, archived) if path.is_file()]
+        # ADR-0011 reuses the live path. CP16-F still verifies the original
+        # archived bytes and route independently of the new edition.
+        if source in control.get("reissued_paths", []):
+            if source != "docs/DOCUMENTATION_STANDARDS.md" or not active.is_file():
+                errors.append(f"invalid_reissue:{source}")
+            locations = [path for path in locations if path == archived]
         if len(locations) != 1:
             errors.append(f"source_location_count:{source}:{len(locations)}")
             actual_hash = None
@@ -395,7 +403,7 @@ def verify(
     archive_authorized = (
         authority.get("approval", {}).get("archive_delete_authorized") is True
     )
-    if archived_count == len(routes) and active_count == 0:
+    if archived_count == len(routes) and active_count == 0 and not errors:
         state = "pass"
     elif active_count == len(routes) and archived_count == 0 and not errors:
         state = "ready_to_archive"

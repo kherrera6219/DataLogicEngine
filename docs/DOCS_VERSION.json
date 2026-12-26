@@ -1,9 +1,9 @@
 {
-  "version": "2026.12.19.1",
-  "updated_at": "2026-12-19",
-  "document_version": "v2.20.0",
+  "version": "2026.12.26.3",
+  "updated_at": "2026-12-26",
+  "document_version": "v2.20.3",
   "owner": "Platform Engineering",
-  "policy": "docs/SOFTWARE_LIFECYCLE_PLAN.md",
+  "policy": "docs/DOCUMENTATION_STANDARDS.md",
   "coverage_matrix": "docs/REQUIREMENTS_TRACEABILITY.md",
   "baseline": "docs/PRODUCT_REQUIREMENTS.md",
   "status": "active"

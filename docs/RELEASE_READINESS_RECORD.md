@@ -6,9 +6,11 @@
 |---|---|
 | Document ID | DLE-ASR-008 |
 | Title | Release readiness and go-no-go record |
-| Document version | v1.9.0 |
+| Document version | v1.9.2 |
+| Last updated | 2026-12-26 |
 | Product version | 4.5.0 |
-| Status | release_blocked |
+| Status | In Review |
+| Assurance status | release_blocked |
 | Audience | Product owner, release authority, engineering, quality, security/legal reviewers, operators, and professional evaluators |
 | Owner | Release Authority |
 | Approver | Kevin Herrera, Product Owner |
@@ -21,6 +23,11 @@
 ## Current decision
 
 **Production/public release: NO-GO.**
+
+The [December 26 installation](../HANDOFF.md#windows-installation-evidence)
+matched the expected file inventory. The unsigned Stage 4 build awaits
+supervised first launch. Retained-data checks, installed acceptance,
+provider qualification and signed lifecycle tests remain open.
 
 The owner authorized a one-time source merge for PR #148 despite the failed
 dependency audits and outstanding Pillow fix. This leaves the release block
@@ -193,6 +200,14 @@ artifact, source/tag, publisher, timestamp, manifests/SBOMs/attestations, and
 accepted installed evidence. Different-hash artifacts are separate candidates.
 
 ### Current local engineering build
+
+Use the [Stage 4 setup check](INSTALLATION_GUIDE.md#identify-the-windows-build)
+and [contract index](generated/PRODUCTION_CONTRACT_INDEX.md#product-and-installer)
+to identify the 360,839,555-byte installer built from `16d1fc60`. Workflow
+payload verification passed. All 5,165 expected installed files matched.
+Those checks establish file identity only.
+
+### Earlier 4.5.0 engineering builds
 
 | Item | Recorded 4.5.0 candidate | Later local rebuild |
 |---|---|---|

@@ -13,13 +13,15 @@
 | Release channel | `pre-production` |
 | Installer artifact pattern | `DataLogicEngine Setup ${version}.${ext}` |
 | Current local artifact | `DataLogicEngine Setup 4.5.0.exe` |
-| Current local artifact size | `369437123` bytes |
-| Current local artifact SHA-256 | `4bc12229e20635117f87a2f8928bbdc152d62da7b1fe1a416f4a93be8a69ee6e` |
-| Current build source commit | `91b63db70d525ba1211a52eceecabc7c4b4e273e` |
+| Current local artifact size | `360839555` bytes |
+| Current local artifact SHA-256 | `3dea4f85788f727594ca0e141cf0ee63c97327992389180ee89a4a130682b394` |
+| Current build source commit | `16d1fc6096a32c1e4a86029a2cd5703144e375d5` |
 | Current artifact signature | `unsigned` |
+| Packaged payload check | `pass` |
 | Portable backend readiness | `not_run` |
 | Portable readiness listener owned by package | `not_run` |
 | Installed-mode smoke accepted | `not_run` |
+| Live provider acceptance | `not_run` |
 
 ## Provider and model allowlist
 
@@ -115,7 +117,7 @@ to use an unsupported deployment or bypass production validation.
 
 - `config/product-versions.json`
 - `config/provider_manifest.v1.json`
-- `config/documentation-authority.json`
+- `docs/document-register.json`
 - `deploy/internal-data-plane.candidate-lock.json`
 - `reports/production-readiness/2026/phase-17/route-manifest.json`
 - `docs/openapi.yaml`

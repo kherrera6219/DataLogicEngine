@@ -6,9 +6,11 @@
 |---|---|
 | Document ID | DLE-ROOT-004 |
 | Title | Contribution controls |
-| Document version | v1.3.0 |
+| Document version | v1.3.1 |
+| Last updated | 2026-12-26 |
 | Product version | 4.5.0 |
-| Status | active |
+| Status | In Review |
+| Assurance status | active |
 | Audience | Contributors, maintainers, and reviewers |
 | Owner | Platform Engineering |
 | Approver | Kevin Herrera, Product Owner |
@@ -582,7 +584,9 @@ When adding features, update the following as applicable:
 - `CHANGELOG.md` — always, under the `Unreleased` section
 - Inline docstrings — always
 
-Full documentation governance is defined in [`docs/SOFTWARE_LIFECYCLE_PLAN.md`](docs/SOFTWARE_LIFECYCLE_PLAN.md).
+Follow the [documentation standards](docs/DOCUMENTATION_STANDARDS.md) to update
+the register and regenerate the index. Run `python scripts/document_control.py check --base HEAD`
+before submitting the change.
 
 ---
 

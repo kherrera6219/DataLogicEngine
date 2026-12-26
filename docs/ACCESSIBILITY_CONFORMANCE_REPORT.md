@@ -6,9 +6,11 @@
 |---|---|
 | Document ID | DLE-ASR-006 |
 | Title | Accessibility conformance report |
-| Document version | v1.2.0 |
+| Document version | v1.2.1 |
+| Last updated | 2026-12-26 |
 | Product version | 4.5.0 |
-| Status | not_evaluated |
+| Status | In Review |
+| Assurance status | not_evaluated |
 | Audience | Users, accessibility specialists, product/quality engineering, procurement, and release authority |
 | Owner | Accessibility Review |
 | Approver | Kevin Herrera, Product Owner |

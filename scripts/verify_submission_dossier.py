@@ -93,7 +93,7 @@ def verify(authority: dict[str, Any], *, root: Path = ROOT) -> dict[str, Any]:
         item_errors.extend(f"missing_marker:{marker}" for marker in missing_markers)
         if routes.get(target, []) != []:
             item_errors.append("unexpected_source_route")
-        if header.get("Status") not in ALLOWED_STATUSES:
+        if header.get("Assurance status") not in ALLOWED_STATUSES:
             item_errors.append("external_record_status_not_fail_closed")
         if target not in portal:
             item_errors.append("documentation_portal_link_missing")
@@ -107,7 +107,8 @@ def verify(authority: dict[str, Any], *, root: Path = ROOT) -> dict[str, Any]:
         documents.append(
             {
                 "path": target,
-                "status": header.get("Status"),
+                "status": header.get("Assurance status"),
+                "review_status": header.get("Status"),
                 "missing_markers": missing_markers,
                 "errors": item_errors,
             }

@@ -6,9 +6,11 @@
 |---|---|
 | Document ID | DLE-ASR-001 |
 | Title | Requirements traceability matrix |
-| Document version | v1.4.2 |
+| Document version | v1.4.3 |
+| Last updated | 2026-12-26 |
 | Product version | 4.5.0 |
-| Status | release_blocked |
+| Status | In Review |
+| Assurance status | release_blocked |
 | Audience | Product owner, engineering, quality, assurance, release authority, and professional reviewers |
 | Owner | Quality Engineering |
 | Approver | Kevin Herrera, Product Owner |

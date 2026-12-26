@@ -6,9 +6,11 @@
 |---|---|
 | Document ID | DLE-USER-004 |
 | Title | Troubleshooting and support guide |
-| Document version | v1.4.0 |
+| Document version | v1.5.0 |
+| Last updated | 2026-12-26 |
 | Product version | 4.5.0 |
-| Status | qualification_only |
+| Status | In Review |
+| Assurance status | qualification_only |
 | Audience | Users, evaluators, operators, support engineers, and security reviewers |
 | Owner | Support Engineering |
 | Approver | Kevin Herrera, Product Owner |
@@ -25,21 +27,16 @@ around an error by disabling storage protection, ACLs, authentication, signature
 migration, readiness, provider, scope, or required-service checks. Record the
 safe error code and fix the underlying condition.
 
-The available 4.4.6 engineering installer includes the October 26 dependency
-and chat repair. Payload/resources/NSIS checks pass and local/GitHub dependency
-scans pass without exceptions. It is unsigned and has not passed installed
-readiness or live-provider acceptance. The replacement Linux suite also passes
-the refinement module. Exact evidence is in
-`audits/CI_CHAT_REPAIR_2026-10-26.md`. Production/public release remains **NO-GO**.
-The 2026-08-10 installed candidate reached readiness with its managed
-five-service data plane, but that result belongs to a different artifact.
-Do not resolve a startup problem by
-creating another database, switching to SQLite/memory/filesystem fallbacks, or
-restarting superseded legacy service containers.
+**December 26 hold.** Keep the unsigned 4.5.0 Stage 4 installation closed
+pending recovery readiness and Kevin's supervised first launch. Paid model
+runs remain blocked. Production/public release remains **NO-GO**.
 
-Always record the exact SHA-256 before applying troubleshooting evidence from
-another build. The 4.4.6 engineering installer has SHA-256
-`303148bf4f559937d1a49a8cd98c353e42d36e6c2f7b96bdd13a3a5d4f9b763e`.
+Check the installer path and SHA-256 against the [Windows installation
+record](../HANDOFF.md#windows-installation-evidence). A same-named setup file
+in the project root predates Stage 4. If the hash differs, stop and identify
+the build before applying a repair. The [October 26 chat repair](audits/CI_CHAT_REPAIR_2026-10-26.md)
+describes historical 4.4.6 evidence. Never create a replacement database,
+switch storage backends or restart legacy containers to clear a startup error.
 
 On Windows, the backend may log that signal-based request timeout is unavailable
 and that the packaged server timeout should be used. This is a non-blocking
@@ -65,10 +62,16 @@ payloads, or unreviewed logs/bundles in an issue.
 
 ## Diagnostics and local support bundle
 
-Open **Admin > Diagnostics** and review the content-free state first. Select
-**Preview bundle**, inspect the exact inventory and fingerprint, and only then
-confirm **Generate local bundle**. The app writes a local archive and SHA-256
-sidecar; it does not upload them.
+In an authorized running session, open **Tools > Diagnostics**. Select
+**Refresh diagnostics** and record a [monitoring snapshot](ADMINISTRATOR_OPERATIONS_GUIDE.md#read-a-monitoring-snapshot).
+If Diagnostics is unavailable, record the time and safe error. Leave health
+unknown and skip bundle generation.
+
+If a bundle is needed, select **Preview bundle** and inspect the inventory
+and fingerprint. Select **Generate local bundle** and confirm **Generate
+bundle** only if the files are appropriate to share. Expect a local archive
+and SHA-256 sidecar. If the preview changes, review a new preview before
+confirming again.
 
 Before sharing, confirm the preview still matches, review every file, and use the
 approved encrypted-sharing path. Bundles exclude generic reports and user
@@ -80,8 +83,11 @@ zip the runtime/data directory manually.
 
 ### The app is live but not ready
 
-This usually means the process started but a mandatory identity, storage,
-service, migration, or policy gate failed.
+Check the last lifecycle event first. A suspended runtime can return 503
+from `/ready`. During exclusive maintenance such as a backup, a write may
+return `RUNTIME_NOT_ACCEPTING_WORK`. Wait for resume or the operation's
+recorded completion, then refresh Diagnostics once. If the gate remains
+closed, follow these checks.
 
 1. Read the displayed safe blocker and authenticated capability state.
 2. Confirm another DataLogicEngine instance does not own the runtime lock.
@@ -119,7 +125,8 @@ gone before treating a retained lock as stale.
 
 1. Open Settings > AI Models (Provider Connections was merged into it).
 2. Confirm an OpenAI, Google, or Anthropic key is stored through the approved protected path.
-3. Run the bounded live test; `stored` does not mean `available`.
+3. Check the last bounded test result. A `stored` key alone cannot establish
+   `available`. A new test requires separate owner approval and a lifted hold.
 4. Confirm provider/model selection is allowed by the installed manifest.
 5. Review local network, time, provider status, account quota, and budget limits.
 6. Distinguish invalid credential, policy denial, rate limit, quota, timeout,
@@ -136,6 +143,25 @@ outcome class, executed stages, policy/evidence status, provider/model, and safe
 failure reason. Missing confidence is `not measured`; missing stages must not be
 invented. For client requests, also review client scope, expiry, rate/concurrency,
 job state, idempotency key, and cancellation state.
+
+### An interrupted request needs review
+
+A timeout can occur after dispatch. A missing reply leaves the provider
+outcome and possible charge unresolved.
+
+1. In Chat, open **Replay Queue** and select **Refresh**. This reads queue
+   metadata. **Replay pending** can send requests and incur charges.
+2. Record the affected item's ID, state, failure class, creation and expiry
+   times, replay attempts and run ID if present. Preserve the record.
+3. Compare the run or trace with the local usage ledger. If a result already
+   exists, use that result and avoid sending the question again.
+4. For **Review required**, automatic replay skips the item. If dispatch or
+   billing is uncertain, leave it for owner review. Avoid deleting the record,
+   resubmitting the prompt or replaying other pending requests as a test.
+
+The [offline queue checks](../tests/integration/test_offline_queue_claim.py)
+cover interrupted delivery. [Saved trace replay](../tests/integration/test_trace_replay_contract.py)
+is a separate operation. A 501 response there leaves the queue unresolved.
 
 ### PostgreSQL, Redis, Neo4j, ChromaDB, or object storage fails
 
@@ -183,7 +209,8 @@ firewall qualification passes. Do not expose the loopback gateway publicly.
 Stop and preserve the active and previous roots. Record the lifecycle operation
 ID, backup/manifest hash, product/schema versions, and failed store without
 recording secrets. Do not report success on a partial restore or deletion. Use
-an isolated restore root and keep the previous root until verification passes.
+the [recovery stop conditions](MAINTENANCE_DISASTER_RECOVERY.md#failure-and-rollback)
+to identify the next safe action. Keep the previous root until acceptance.
 Exported files, backups, snapshots, and immutable remnants require separate
 retention handling.
 

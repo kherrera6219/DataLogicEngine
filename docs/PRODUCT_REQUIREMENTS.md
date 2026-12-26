@@ -6,9 +6,11 @@
 |---|---|
 | Document ID | DLE-PROD-001 |
 | Title | Product requirements and acceptance specification |
-| Document version | v1.6.0 |
+| Document version | v1.6.1 |
+| Last updated | 2026-12-26 |
 | Product version | 4.5.0 |
-| Status | active |
+| Status | In Review |
+| Assurance status | active |
 | Audience | Product owner, engineering, quality, assurance, operators, and professional reviewers |
 | Owner | Product Engineering |
 | Approver | Kevin Herrera, Product Owner |

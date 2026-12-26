@@ -6,9 +6,11 @@
 |---|---|
 | Document ID | DLE-EXT-002 |
 | Title | Microsoft distribution and submission dossier |
-| Document version | v1.2.0 |
+| Document version | v1.2.1 |
+| Last updated | 2026-12-26 |
 | Product version | 4.5.0 |
-| Status | not_evaluated |
+| Status | In Review |
+| Assurance status | not_evaluated |
 | Audience | Distribution owner, product/release authority, legal/privacy/security, accessibility, operations, and Microsoft submission reviewers |
 | Owner | Distribution Owner |
 | Approver | Kevin Herrera, Product Owner |

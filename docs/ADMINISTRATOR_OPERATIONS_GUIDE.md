@@ -6,9 +6,11 @@
 |---|---|
 | Document ID | DLE-USER-003 |
 | Title | Administrator and operations guide |
-| Document version | v1.4.0 |
+| Document version | v1.5.0 |
+| Last updated | 2026-12-26 |
 | Product version | 4.5.0 |
-| Status | qualification_only |
+| Status | In Review |
+| Assurance status | qualification_only |
 | Audience | Single owner/operator, Windows administrators, support engineers, and release reviewers |
 | Owner | Platform Operations |
 | Approver | Kevin Herrera, Product Owner |
@@ -20,11 +22,12 @@
 
 ## Operating boundary
 
-The available 4.5.0 engineering installer is unsigned and has not passed
-recorded portable, installed, provider, or lifecycle acceptance. Its size and
-hash are in [the Installation Guide](INSTALLATION_GUIDE.md#current-distribution-status)
-and the [release readiness record](RELEASE_READINESS_RECORD.md#candidate-identity).
-Earlier Program Files readiness evidence belongs to other artifacts.
+**December 26 hold.** The unsigned Stage 4 build of 4.5.0 passed installed
+file verification. Keep it closed until Kevin supervises first launch and
+the [recovery prerequisites](../TODO.md#december-26-checkpoint) are met.
+Paid model runs remain blocked. Match the installer SHA-256 to the
+[installation record](../HANDOFF.md#windows-installation-evidence) before
+using any observations from another session. Installed acceptance is open.
 Production/public release remains **NO-GO**.
 
 DataLogicEngine 4.5.0 is a single-owner local-first Windows application. The
@@ -57,18 +60,38 @@ migrations, routes/workers, readiness, lifecycle events, and shutdown. Do not
 start backend modules by importing `app.py` or replace installed startup with a
 development script.
 
-Use the UI and authenticated Diagnostics to distinguish:
+### Read a monitoring snapshot
 
-- `/live`: the backend process can answer;
-- `/ready`: all mandatory startup gates passed;
-- `/health`: safe aggregate health;
-- capabilities: authenticated per-service and operation state;
-- lifecycle events: signed desktop suspend/resume/time-change/logoff/shutdown.
+Use this procedure only in an authorized, already running session. Check at
+startup, after resume or maintenance, and when an operation stops progressing.
 
-A live process may correctly be not ready. Do not bypass a failure for an
-unverified listener, missing service, incompatible schema, foreign runtime root,
-unprotected volume, invalid ACL, unknown installation version, or unsigned/
-unapproved release policy.
+1. Open **Tools > Diagnostics** as the owner. In **Runtime**, record the time
+   with zone, **Phase**, **Ready**, **Requests**, **In progress** and
+   **Correlation ID**. Keep the affected job or run ID separately.
+2. Compare **Local services** with the [required services](#required-services).
+   Treat a missing service list or unknown state as unresolved. An open port
+   cannot establish which installation owns the listener.
+3. Check **Privacy boundary**. Expect external telemetry **Disabled**, user
+   content and generic reports **Excluded**. On a mismatch, stop sharing and
+   follow [incident response](#incident-response).
+4. Select **Refresh diagnostics** after the lifecycle event completes. Compare
+   both snapshots. Request counts alone cannot confirm that a particular job
+   finished. Check its recorded outcome before any retry.
+
+When reviewing local HTTP evidence, use the status **and** the response body.
+Keep service ports private. The following interpretations come from the
+[runtime routes](../app.py) and [HTTP contract tests](../tests/unit/test_runtime_http_contract.py).
+
+| Observation | Operator action |
+|---|---|
+| `/live` returns 200 and `live` | The process answered. Check readiness before allowing work. |
+| `/ready` returns 503 and `not_ready` | Pause new work. Record the safe blocker codes and correlation ID. Check for a suspend or maintenance event before attempting repair. |
+| `/health` returns 200 and `degraded`, or returns 503 | Inspect the affected checks and service state. Hold work that depends on the affected service. |
+| `/ready` returns 200 and `ready` | Confirm service identity and the required operation in authenticated `/api/v1/system/capabilities`. Readiness alone gives no release or provider approval. |
+
+If diagnostics are unavailable, readiness remains blocked, or the observations
+disagree, preserve both snapshots and follow [startup triage](TROUBLESHOOTING_SUPPORT_GUIDE.md#the-app-is-live-but-not-ready).
+Never bypass identity, schema, volume protection, ACL or release checks.
 
 ## Required services
 
@@ -104,14 +127,16 @@ through Settings > AI Models or the approved protected source. The renderer and
 gateway clients never receive plaintext provider credentials. A key may be
 `stored` but is not `available` until a bounded live test succeeds.
 
-Before enabling provider-backed use:
+Before enabling provider-backed use, complete these qualification steps.
 
-1. review provider contract, data categories, region, retention, and billing;
-2. configure call, token, spend, retry, and timeout controls;
-3. perform the installed bounded test and verify exact provider/model identity;
-4. inspect the content-free local usage/egress ledger;
-5. test unavailable, invalid-key, rate-limit, quota, timeout, and cancellation
-   behavior without duplicate spend or fabricated fallback.
+1. Review the provider contract, data categories, region, retention and billing.
+2. Configure call, token, spend, retry and timeout controls.
+3. Obtain separate approval for a live test and its cost. While the hold is in
+   force, stop here. After approval, verify the exact provider and model in the
+   bounded test result.
+4. Inspect the content-free local usage and egress ledger.
+5. Use controlled fixtures to check unavailable providers, invalid keys, rate
+   limits, quota, timeout and cancellation without duplicate spend.
 
 Unknown price remains unknown. The application does not centrally manage the
 owner's provider bill.
@@ -157,17 +182,12 @@ migration, bulk deletion, or object-store migration.
 
 ## Restore and disaster recovery
 
-1. Stop the desktop and all app-owned services through the approved lifecycle.
-2. Preserve redacted incident evidence and the current root.
-3. Select a compatible backup and verify its encryption envelope, manifest,
-   hashes, product/schema versions, and installation constraints.
-4. Restore into a new isolated root; never overwrite the active root in place.
-5. Verify store identities, migrations, cross-store references, required buckets,
-   ACLs, protected volume, and readiness without exposing credentials.
-6. Atomically activate the restored root and preserve the previous root for the
-   accepted rollback window.
-7. Run provider-offline and representative local workflows before re-enabling
-   external processing, clients, or connectors.
+Preserve the current root and redacted incident evidence. Have the recovery
+owner [check the managed backup receipt](MAINTENANCE_DISASTER_RECOVERY.md#check-a-managed-backup-receipt)
+before scheduling an [isolated restore](MAINTENANCE_DISASTER_RECOVERY.md#restore-procedure).
+The managed restore operation switches the drill target itself. Do not move
+directories manually. Keep clients, connectors and providers disconnected
+until the owner accepts the local checks and separately authorizes reconnection.
 
 A signed clean-machine restore, retained-data upgrade, and independent recovery
 review remain release gates.
@@ -225,7 +245,9 @@ and client isolation. Clients receive no provider or data-service credentials.
 after the exact signed release passes TLS certificate/name/chain/revocation,
 Windows Firewall, two-machine client, key/mTLS identity, failure/recovery,
 backup/restore, logging/redaction, update/rollback, and owner-approval evidence.
-CORS, browser use, and public-internet exposure remain unsupported.
+The [profile matrix](INTERFACE_INTEGRATION.md#client-gateway-profiles)
+limits same-host browser tests to engineering evaluation on `/v1/*` with
+a bearer key and no cookies. Public exposure remains unsupported.
 
 ## MCP connector operations
 

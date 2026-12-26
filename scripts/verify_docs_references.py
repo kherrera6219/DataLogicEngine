@@ -4,7 +4,7 @@
 Features:
 1. Auto-discovers all active markdown files (ignoring generated docs and archives).
 2. Performs strict validation on backtick references (legacy index checks).
-3. Performs strict validation on local markdown links (verifying exact file case-sensitivity!).
+3. Verifies local link targets, exact file casing and Markdown fragments.
 4. Performs warning-level linting on heading structures (multiple H1 headings, skipped levels).
 5. Integrates transparently with existing CI/CD gates and git pre-commit hooks.
 """
@@ -14,6 +14,7 @@ from __future__ import annotations
 import os
 import re
 from pathlib import Path
+from urllib.parse import unquote
 
 # Capture references in backticks like `docs/FILE.md`, `README.md`
 REF_RE = re.compile(r"`([^`]+)`")
@@ -126,6 +127,35 @@ def collect_markdown_links(lines: list[str]) -> list[tuple[int, str]]:
     return links
 
 
+def markdown_anchors(lines: list[str]) -> set[str]:
+    """Index the ATX headings and explicit anchors used in the repository."""
+    anchors: set[str] = set()
+    headings: set[str] = set()
+    in_fence = False
+    for line in lines:
+        if line.lstrip().startswith(("```", "~~~")):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            continue
+        anchors.update(
+            re.findall(r"""<\w+\b[^>]*?\s(?:id|name)=["']([^"']+)["']""", line)
+        )
+        heading = re.match(r"^ {0,3}#{1,6}\s+(.+)", line)
+        if not heading:
+            continue
+        title = LINK_RE.sub(r"\1", heading[1]).strip()
+        title = re.sub(r"<[^>]+>|\s+#+$", "", title)
+        slug = re.sub(r"[^\w -]", "", title.lower()).replace(" ", "-")
+        anchor = slug
+        suffix = 0
+        while anchor in headings:
+            suffix += 1
+            anchor = f"{slug}-{suffix}"
+        headings.add(anchor)
+    return headings | anchors
+
+
 def validate_headings(lines: list[str]) -> list[str]:
     """Scan headers and return warning strings for structure issues (H1 count, skipped levels)."""
     warnings: list[str] = []
@@ -166,6 +196,7 @@ def main() -> int:
 
     strict_errors: list[str] = []
     style_warnings: list[str] = []
+    anchors: dict[Path, set[str]] = {}
 
     print(f"Discovered {len(active_files)} active markdown files for validation.")
 
@@ -202,20 +233,13 @@ def main() -> int:
 
         # 2. Markdown Links Target Validation (Full link verification)
         for line_no, target in collect_markdown_links(lines):
-            # Ignore external links or anchor only links
             if is_external_link(target):
                 continue
-            if target.startswith("#"):
-                # Inside-document anchor; skip checking on files
-                continue
-
-            # Split target file from anchor (e.g. docs/API.md#authentication -> docs/API.md)
-            target_file = target.split("#")[0].strip()
-            if not target_file:
-                continue
-
-            # Resolve relative to the source file containing the link
-            resolved = (file_path.parent / target_file).resolve()
+            link_path, _, fragment = target.partition("#")
+            target_file = unquote(link_path.strip())
+            resolved = (
+                (file_path.parent / target_file).resolve() if target_file else file_path
+            )
 
             # Fallback check relative to repo root
             if not resolved.exists():
@@ -225,6 +249,15 @@ def main() -> int:
                 strict_errors.append(
                     f"{rel_path}:{line_no}: broken local link target `{target}`"
                 )
+            elif fragment and resolved.suffix.lower() == ".md" and resolved.is_file():
+                if resolved not in anchors:
+                    anchors[resolved] = markdown_anchors(
+                        resolved.read_text(encoding="utf-8").splitlines()
+                    )
+                if unquote(fragment) not in anchors[resolved]:
+                    strict_errors.append(
+                        f"{rel_path}:{line_no}: missing Markdown section `{target}`"
+                    )
 
         # 3. Document Headings Check
         headings_warnings = validate_headings(lines)

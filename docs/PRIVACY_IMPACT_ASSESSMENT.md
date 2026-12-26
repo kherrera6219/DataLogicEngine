@@ -6,9 +6,11 @@
 |---|---|
 | Document ID | DLE-ASR-005 |
 | Title | Privacy impact assessment and data inventory |
-| Document version | v1.3.0 |
+| Document version | v1.3.1 |
+| Last updated | 2026-12-26 |
 | Product version | 4.5.0 |
-| Status | not_evaluated |
+| Status | In Review |
+| Assurance status | not_evaluated |
 | Audience | Product owner, privacy/security, data engineering, operations, legal reviewers, and release authority |
 | Owner | Privacy Engineering |
 | Approver | Kevin Herrera, Product Owner |

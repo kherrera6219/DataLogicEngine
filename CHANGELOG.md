@@ -6,9 +6,11 @@
 |---|---|
 | Document ID | DLE-ROOT-002 |
 | Title | Product change log |
-| Document version | v1.17.0 |
+| Document version | v1.17.1 |
+| Last updated | 2026-12-26 |
 | Product version | 4.5.0 |
-| Status | active |
+| Status | In Review |
+| Assurance status | active |
 | Audience | Users, operators, integrators, maintainers, and release reviewers |
 | Owner | Release Engineering |
 | Approver | Kevin Herrera, Product Owner |

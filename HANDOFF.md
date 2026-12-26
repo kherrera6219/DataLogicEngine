@@ -6,15 +6,17 @@
 |---|---|
 | Document ID | DLE-ROOT-006 |
 | Title | Current checkpoint and next action |
-| Document version | v1.39.0 |
+| Document version | v1.40.1 |
+| Last updated | 2026-12-26 |
 | Product version | 4.5.0 |
-| Status | active |
+| Status | In Review |
+| Assurance status | active |
 | Audience | Product owner, maintainers, release reviewers, and the next execution session |
 | Owner | Production Program Owner |
 | Approver | Kevin Herrera, Product Owner |
 | Source of authority | `PRODUCTION_COMPLETION_PLAN_2026.md`, `TODO.md`, and validated evidence |
 | Confidentiality | Public |
-| Last reviewed | 2026-12-25 |
+| Last reviewed | 2026-12-26 |
 | Next-review trigger | Every checkpoint, handoff, blocker, or release-decision change |
 | Requirements and evidence | Active plan, open-work ledger, and `reports/production-readiness/2026/` |
 | Active plan | `PRODUCTION_COMPLETION_PLAN_2026.md` v1.85.0 (release program) |
@@ -22,9 +24,80 @@
 | Supporting update plan | `docs/audits/DataLogicEngine_Consolidated_Update_Plan_2026-08-18.md` (CU-2 4.4.3 exact-source portable engineering rebuild is complete while fresh-installed/provider/signing proof remains open; CU-3 deferred to post-release maintenance; CU-4 copy-only scope owner-approved and deferred until after CU-2; CU-5 source/publication partial) |
 | Supporting installed-chat repair plan | `docs/audits/INSTALLED_GOVERNED_CHAT_REPAIR_PLAN_2026-08-26.md` (source work through CHAT-QC-05 and the 4.4.6 clean-commit engineering rebuild are complete; installed CHAT-QC-06 acceptance remains open) |
 | Completed phase | Phase 18 closed incomplete with unresolved integration transferred without waiver |
-| Current phase | Phase 19 release program with compliance remediation Phases B and D in progress. Stage 3 source merged. Stage 4 evaluation is on draft PR #150. Installed acceptance, signing, lifecycle, Phase A and CP19-M remain open. |
+| Current phase | Phase 19 release program with compliance remediation Phases B and D in progress. Stage 3 source merged. Stage 4 is on draft PR #150. The unsigned candidate is installed and its files verified. Installed acceptance, signing, lifecycle, Phase A and CP19-M remain open. |
 | Release verdict | Production/public release: **NO-GO** |
 | Historical handoff | `docs/archive/session-history/HANDOFF_2026-12-11_through_2026-12-13.md`, `docs/archive/session-history/HANDOFF_2026-07-13_through_2026-12-10.md` and `docs/archive/session-history/HANDOFF_through_2026-07-12.md` |
+
+## December 26 restart point
+
+**DataLogicEngine Desktop 4.5.0 is installed.** The installed files passed
+verification. Start with [the December 26 checklist](TODO.md#december-26-checkpoint).
+Keep the app closed until Kevin is ready for a supervised first launch.
+Production release and paid model runs remain blocked.
+
+### Where to resume
+
+- Use the Stage 4 checkout at `C:\workspace\DLE-local-20261224` on
+  `enterprise/stage-4-evaluation`. Run `git status -sb` and check
+  [draft PR #150](https://github.com/kherrera6219/DataLogicEngine/pull/150)
+  before editing. The installed source is local `c80ad831`, published as
+  [`16d1fc60`](https://github.com/kherrera6219/DataLogicEngine/commit/16d1fc6096a32c1e4a86029a2cd5703144e375d5).
+  Stage 3 merged through [PR #149](https://github.com/kherrera6219/DataLogicEngine/pull/149)
+  at `eb6c5f14`. Stage 4 remains unmerged.
+- The project folder `C:\software\DataLogicEngine` contains the same handoff
+  and task list. Its Git branch is `claude/project-thread-n2c4kz` with
+  pre-existing changes. Preserve those changes. Avoid resetting, switching
+  branches or staging the whole project folder.
+- The eight-stage enterprise update plan v1.1 is at Stage 4.2. The
+  [ten synthetic cases](reports/evals/stage4-preflight.json) passed twice.
+  Real-world accuracy, confidence calibration and the contribution of each
+  component remain unmeasured. The [algorithm matrix](reports/evals/algorithm_matrix.json)
+  records 537 tests at `c44f2015` with 36 default, 175 conditional and two
+  disabled algorithms. Follow the [refresh procedure](evals/README.md)
+  when a measured input changes.
+
+### Windows installation evidence
+
+The local rebuild matched 1,201 tracked project inputs. Verification covered
+5,164 unpacked files, including 5,072 backend files, plus 222 compiled UI
+files inside the Electron archive. Windows error 623 still affects local
+NSIS compilation and direct setup launch from the build shell.
+
+The [Windows candidate workflow](https://github.com/kherrera6219/DataLogicEngine/actions/runs/51918823943)
+built the unsigned installer. Its download and setup checksums matched.
+The Windows wizard installed it under `C:\Program Files\DataLogicEngine Desktop`.
+The uninstall registration, shortcuts, candidate configuration and five
+Electron security flags were verified. All **5,165 expected installed files**
+matched the workflow inventory by SHA-256. Use that inventory for this
+installation. The local unpacked build uses different OpenSSL DLL filenames
+and omits the installer's elevation helper.
+
+- Verified setup relative to the project folder is
+  `dist\Stage4-c80ad831\installer\DataLogicEngine Setup 4.5.0.exe`.
+  The same-named installer in the project root predates Stage 4.
+- Setup SHA-256 is `3dea4f85788f727594ca0e141cf0ee63c97327992389180ee89a4a130682b394`.
+  Local evidence is in `C:\workspace\DLE-Stage4-Reinstall\installed-verification.json`
+  and `installed-fuses.log`. Keep generated binaries and local evidence out of Git.
+- Kevin authorized installation with the app left closed. No coordinated
+  encrypted backup was verified in the standard recovery locations. Confirm
+  recovery readiness before using the retained profile. Startup, migrations,
+  retained records, provider behavior and human acceptance remain open.
+
+### Checks and decisions to carry forward
+
+The [PR pipeline](https://github.com/kherrera6219/DataLogicEngine/actions/runs/51916360540)
+recorded 4,609 Windows passes, 19 skips and 36 warnings, plus 626 frontend
+and nine PostgreSQL passes. Packaging smoke, lint, type checks and governance
+passed. Both Python dependency audits failed. The pipeline reported Pillow
+13.0.0 and CVE-2026-137940. See the [security run](https://github.com/kherrera6219/DataLogicEngine/actions/runs/51916360648).
+Coverage and Docker were skipped. The PR #148 exception applied once.
+
+Kevin reserved CR-F2 labels, source rights, split review and acceptance.
+Only [dataset tooling](evals/datasets/README.md) was authorized. Keep real
+data private. Preserve the 2% high-risk reduction and block all high-risk
+answers. Block unpriced calls under dollar caps. Trace replay stays HTTP 501
+until a linked new execution is proven. Keep uncertain offline deliveries
+and unowned items on hold. CU-3 remains deferred.
 
 ## December 25 restart point
 
@@ -72,9 +145,8 @@ the installation archive, which held one additional elevation helper.
 The checks included 222 compiled frontend files and five Electron fuses.
 All 5,072 packaged backend files matched the build outputs. The only
 omitted backend file was Finder metadata. The NSIS compiler still could
-not start. The new build has no setup executable, reinstall or installed
-acceptance. Preserve the existing profile and do not use a previous
-installer to qualify this source.
+not start. That earlier build had no installer. See the
+[December 26 installation](#december-26-restart-point) for the subsequent candidate.
 
 ### Stage 3 source checkpoint
 

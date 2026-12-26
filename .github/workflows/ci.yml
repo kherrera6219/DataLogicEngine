@@ -7,6 +7,25 @@ on:
     branches: [ "main", "dev", "develop" ]
 
 jobs:
+  documentation:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      with:
+        fetch-depth: 0
+    - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+      with:
+        python-version: '3.11'
+    - name: Check documentation and revision history
+      env:
+        BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+      run: |
+        if [[ -n "$BASE" && "$BASE" != 0000000000000000000000000000000000000000 ]]; then
+          python scripts/document_control.py check --base "$BASE"
+        else
+          python scripts/document_control.py check
+        fi
+
   # Coding Standards
   lint:
     runs-on: ubuntu-latest

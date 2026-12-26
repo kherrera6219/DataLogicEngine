@@ -6,9 +6,11 @@
 |---|---|
 | Document ID | DLE-ENG-003 |
 | Title | Interface and client-integration specification |
-| Document version | v1.10.0 |
+| Document version | v1.11.0 |
+| Last updated | 2026-12-26 |
 | Product version | 4.5.0 |
-| Status | active |
+| Status | In Review |
+| Assurance status | active |
 | Audience | API/client engineers, application integrators, security, quality, operators, and professional reviewers |
 | Owner | API Engineering |
 | Approver | Kevin Herrera, Product Owner |
@@ -37,6 +39,96 @@ data-rights and backup changes from #142 under evaluation. The October 26
 build. The unsigned 4.5.0 engineering builds still require installed gateway,
 provider, authenticated-client, load, lifecycle and two-machine qualification.
 Production and public release remain **NO-GO**.
+
+## Connect a same-host client
+
+Start with the [offline gateway checks](DEVELOPER_GUIDE.md#verify-the-gateway-without-a-provider).
+They use synthetic requests and keep the installed application closed. A live
+chat request can reach a configured provider and incur charges. The
+[December 26 checkpoint](../HANDOFF.md#december-26-restart-point) keeps paid
+runs blocked.
+
+### Discover access
+
+For an approved development service, have the owner
+[issue a client key](USER_GUIDE.md#3-approve-a-client-gateway-application)
+with `models:read`. Use `Authorization: Bearer <client-key>` on the loopback
+service. Keep provider credentials in the backend. Follow the
+[PowerShell discovery example](../README.md#check-access-without-submitting-a-prompt)
+to inspect the key without sending a prompt.
+
+| Request | What to check on HTTP 200 |
+|---|---|
+| `GET /api/v1/gateway/capabilities` | Check `contract_version`, `profile`, `scopes` and the keys of `virtual_models`. The discovery fixture returns `dle-gateway.v1` and `desktop_loopback`. |
+| `GET /v1/models` | Read `data[].id` for the virtual model names. The compatibility fixture reports `dle.provider_credentials_exposed=false`. |
+
+Discovery alone gives no assurance of provider availability. A key with
+`models:read` alone cannot submit chat. Request each additional scope only
+for a feature the application needs.
+
+### Choose the request format
+
+Both examples require `chat`, the client key and `Content-Type: application/json`.
+These are request bodies for comparison with the [OpenAPI contract](openapi.yaml).
+
+**Native** `POST /api/v1/gateway/chat`
+
+```json
+{
+  "virtual_model": "dle-standard",
+  "messages": [{"role": "user", "content": "hello"}]
+}
+```
+
+Read `response`, `run_id` and `governance_score` from the native result.
+Use `virtual_model` for the published name. A native `model` override requires
+`routing:override` and a server allowlist.
+
+**OpenAI-compatible** `POST /v1/chat/completions`
+
+```json
+{
+  "model": "dle-standard",
+  "messages": [{"role": "user", "content": "hello"}]
+}
+```
+
+Read `choices[0].message.content`, `dle.run_id` and `dle.governance_score`.
+Inspect `dle.ignored_parameters` before relying on an optional setting. The
+[compatibility test](../tests/integration/test_gateway_openai_compatibility.py)
+submits this body twice with `Idempotency-Key: compat-retry-key-123` and
+`X-Request-ID: compat-request-123`. The fixture returns
+`Governed compatibility answer` and score `0.9`. The replay carries
+`Idempotent-Replay: true` and the test checks that the gateway ran once.
+Choose a fresh idempotency key for each new operation.
+
+### Handle a rejected request
+
+| Symptom | Client action |
+|---|---|
+| Compatible 401, `error.type=authentication_error` | Check that the client key is valid and present in the bearer header. Keep the header out of logs. |
+| Native 403, `code=INSUFFICIENT_SCOPE`, or compatible 403, `error.type=permission_error` | Compare the approved scopes with the operation. For native chat, check `required_scope` for `chat`. Stop automatic retries. |
+| Native 422, `error.code=VALIDATION_ERROR` | Check the submitted fields against the native schema. Remove unknown fields. |
+| Compatible 422, `error.type=invalid_request_error` | Inspect `error.param`. For example, `tools` requires a feature this endpoint does not support. Surface that limitation to the caller. |
+| Native stream 422, `code=STREAM_IDEMPOTENCY_UNAVAILABLE` | Stream resumption is unavailable. Use a durable job when safe replay is required. |
+
+### Stream or follow a native job
+
+All paths in this table are relative to `/api/v1/gateway`. Keep the job ID
+for queue operations and the run ID for trace review. Use the same client
+identity throughout.
+
+| Operation | Scope | What to retain |
+|---|---|---|
+| `POST /chat/stream` | `stream` | Consume the event stream instead of polling a job. Omit `idempotency_key`. |
+| `POST /runs` | `run:create` | Include an `idempotency_key` of 8–128 characters in the body. On initial HTTP 202, save `job_id` and `Location` and observe `Retry-After`. |
+| `GET /runs/{job_id}` and `GET /runs/{job_id}/result` | `run:read` | Check job state before requesting the result. Preserve the resulting `run_id`. |
+| `POST /runs/{job_id}/cancel` | `run:cancel` | Check the returned state before reporting cancellation. |
+| `GET /traces/{run_id}` | `trace:read` | Inspect trace stages. Add `evidence:read` for source metadata. The summary omits snippets even with both scopes. |
+
+Reusing the same job key with the same payload returns the existing job.
+A changed payload under that key produces HTTP 409 `IDEMPOTENCY_CONFLICT`.
+Reconcile the original job before submitting new work.
 
 ## Version and route policy
 
@@ -142,8 +234,10 @@ audited lifecycle. Client A cannot read or cancel Client B's job or trace.
   are emitted, cancellation is explicit, and buffered delivery is labeled.
 - Durable asynchronous: encrypted request/result state, bounded expiry,
   idempotency, poll/result/cancel, and restart-safe ownership.
-- Trace read: safe stage metadata within the client boundary; evidence snippets
-  require a separate scope.
+- Trace read: stage metadata within the client boundary. The
+  [ownership test](../tests/integration/test_gateway_trace_access.py)
+  checks that a different client's key receives HTTP 404 and that an
+  authorized evidence reader sees source identifiers without snippets.
 - OpenAI compatibility: intentionally bounded translation, not full OpenAI API
   parity; unsupported fields/features fail explicitly. Base URL
   `http://127.0.0.1:5000/v1`, models `dle-standard`, `dle-enhanced`,

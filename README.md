@@ -11,7 +11,9 @@
 [![Release blocked](https://img.shields.io/badge/release-blocked-B45309)](#project-status)
 [![License](https://img.shields.io/badge/license-MIT-13795B)](LICENSE)
 
-[See a trace](#evaluate-an-answer) · [Get started](#quickstart) · [Explore the architecture](#how-it-works) · [Connect an app](#client-integration) · [Browse the guides](#documentation)
+**[Handbook](docs/HANDBOOK.md)** · **[Master Index](docs/MASTER_INDEX.md)** · **[Windows setup](docs/setup/README.md)** · **[Architecture atlas](docs/atlas/README.md)** · **[Release readiness](docs/RELEASE_READINESS_RECORD.md#current-decision)**
+
+[See a trace](#evaluate-an-answer) · [Get started](#quickstart) · [Explore the architecture](#how-it-works) · [Connect an app](#client-integration)
 
 </div>
 
@@ -29,8 +31,8 @@ retrieved, including evidence the model left out.
 
 ## Evaluate an answer
 
-**Should every backup be encrypted?** In this example the answer cites a real
-passage. A second revision of the same policy gives the opposite instruction.
+**Can I trust this answer?** Start with the question “Should every backup be
+encrypted?” Follow the citation, compare both revisions and check the outcome.
 
 | What the reviewer sees | What it means |
 |---|---|
@@ -41,9 +43,12 @@ passage. A second revision of the same policy gives the opposite instruction.
 
 ![Trace Explorer showing an abstention, the cited passage and the conflicting uncited revision](reports/remediation/2026-12-25-Stage3-local/ui-evidence-1280-light-100.png)
 
-*The trace above uses synthetic data rendered by the application components.
-It illustrates the review process. It does not measure how often a live model
-or the verifier detects a conflict.*
+*4.5.0 source evaluation · December 25, 2026. The application components
+rendered this synthetic trace for a review of the interface.*
+
+[Practice reviewing this trace](docs/USER_GUIDE.md#check-an-answer-against-conflicting-sources)
+or [compare ten saved decisions](docs/atlas/README.md#compare-three-decisions)
+in the offline explorer. Neither exercise requires a provider key.
 
 [Dark view](reports/remediation/2026-12-25-Stage3-local/ui-evidence-640-dark-100.png) ·
 [Stage details](reports/remediation/2026-12-25-Stage3-local/ui-stages-1280-light-100.png) ·
@@ -53,7 +58,8 @@ or the verifier detects a conflict.*
 <details>
 <summary><strong>Try a two-question evaluation with a test provider</strong></summary>
 
-Cloud requests can incur charges. Use an approved test account, set
+The [current checkpoint](HANDOFF.md#december-26-restart-point) blocks paid
+calls. Reserve this exercise for a separately approved test account. Set
 `PROVIDER_WEB_SEARCH_ENABLED=false` and restart the backend. This isolates
 the document exercise from hosted search. Inference still uses the provider.
 
@@ -96,9 +102,11 @@ for differences from an earlier installation.
 |---|---|
 | Document ID | DLE-ROOT-001 |
 | Title | Product entry point |
-| Document version | v3.0.0 |
+| Document version | v3.2.0 |
+| Last updated | 2026-12-26 |
 | Product version | 4.5.0 |
-| Status | release_blocked |
+| Status | In Review |
+| Assurance status | release_blocked |
 | Audience | Users, evaluators, integrators, and professional reviewers |
 | Owner | Product Engineering |
 | Approver | Kevin Herrera, Product Owner |
@@ -145,6 +153,10 @@ flowchart TD
 
 *This diagram follows a governed chat request. Tools, simulations and
 asynchronous jobs have their own execution paths.*
+
+Follow the [ten execution layers](docs/atlas/README.md#ten-execution-layers)
+to see where a run can stop. The [knowledge map](docs/atlas/README.md#from-file-to-citation)
+shows how a retrieved passage becomes eligible for citation.
 
 ### From question to evidence
 
@@ -207,9 +219,10 @@ and evidence. Standards mappings do not certify an installation.
 
 | Starting point | First step |
 |---|---|
-| No installation or provider key | [Inspect the example trace](#evaluate-an-answer) or [review recorded execution checks](reports/remediation/2026-12-25-Stage3-local/execution_checks.json). |
-| Existing engineering installation | Read the [first-run workflow](docs/USER_GUIDE.md#first-run-workflow) and [first-use checks](docs/INSTALLATION_GUIDE.md#first-use-acceptance). |
-| Application developer | [Check client access](#check-access-without-submitting-a-prompt) before sending a prompt. |
+| No installation or provider key | [Review your first governed answer](docs/USER_GUIDE.md#review-your-first-governed-answer) using saved results. |
+| Windows installer | [Identify the build](docs/INSTALLATION_GUIDE.md#identify-the-windows-build) by its digest. Several builds share one filename. |
+| Existing engineering installation | [Prepare for supervised first use](docs/INSTALLATION_GUIDE.md#prepare-for-supervised-first-use). Keep the Stage 4 desktop closed pending that review. |
+| Application developer | [Test discovery and chat offline](docs/DEVELOPER_GUIDE.md#verify-the-gateway-without-a-provider), then [check client access](#check-access-without-submitting-a-prompt). |
 | Source contributor | Use the isolated Windows setup below. |
 
 <details>
@@ -312,8 +325,9 @@ provider's billing records.
 The [version manifest](config/product-versions.json) identifies the product,
 gateway, governed execution, and SDK versions separately. Use the
 [OpenAPI definition](docs/openapi.yaml) for request schemas and the
-[integration guide](docs/INTERFACE_INTEGRATION.md) for authorization and
-compatibility limits. The [Python SDK 0.9.0](sdk/UKG_Python_SDK/README.md) and
+[same-host integration guide](docs/INTERFACE_INTEGRATION.md#connect-a-same-host-client)
+for authorization, [request examples](docs/INTERFACE_INTEGRATION.md#choose-the-request-format)
+and compatibility limits. The [Python SDK 0.9.0](sdk/UKG_Python_SDK/README.md) and
 [TypeScript SDK 0.3.0](sdk/DataLogicEngine_TypeScript_SDK/README.md) have
 independent versions.
 
@@ -437,6 +451,12 @@ public gateway, multi-tenant service or macOS/Linux desktop package.
 
 ### Verification snapshot
 
+The [December 26 installation record](HANDOFF.md#windows-installation-evidence)
+reports that all 5,165 expected files matched the unsigned Stage 4 build.
+First launch and installed acceptance remain open. The separate
+[synthetic evaluation](HANDOFF.md#stage-4-evaluation-checkpoint) recorded
+three finalized answers, four abstentions and three blocks.
+
 The [December 25, 2026 source run](https://github.com/kherrera6219/DataLogicEngine/commit/866e10fdf6b8430703907f287abe350b85312fb8)
 provides a checkpoint for this work. These checks cover different parts of
 the system. Their counts overlap.
@@ -472,20 +492,14 @@ See [Product Requirements](docs/PRODUCT_REQUIREMENTS.md).
 
 ## Documentation
 
-Use the [documentation portal](docs/README.md) for the complete index.
-These links go directly to the task or decision.
+Start with the [Handbook](docs/HANDBOOK.md) for tasks and verification steps.
+Use the [Master Index](docs/MASTER_INDEX.md) to find a document by topic or ID.
 
-| I want to… | Start with | Then check |
-|---|---|---|
-| Evaluate the desktop | [Installation status](docs/INSTALLATION_GUIDE.md#current-distribution-status) · [First run](docs/USER_GUIDE.md#first-run-workflow) | [Chat](docs/USER_GUIDE.md#2-start-governed-ai-chat) · [Trace review](docs/USER_GUIDE.md#6-review-traces-and-evidence) |
-| Manage knowledge | [Sources and graph](docs/USER_GUIDE.md#7-explore-graph-and-knowledge-data) | [Data architecture](docs/DATA_ARCHITECTURE.md) · [Memory](docs/MEMORY_AUTHORITY.md) |
-| Integrate an application | [Client approval](docs/USER_GUIDE.md#3-approve-a-client-gateway-application) · [Request modes](docs/INTERFACE_INTEGRATION.md#native-request-modes) | [OpenAPI](docs/openapi.yaml) · [Generated contracts](docs/generated/PRODUCTION_CONTRACT_INDEX.md) |
-| Configure tools | [MCP connector operations](docs/ADMINISTRATOR_OPERATIONS_GUIDE.md#mcp-connector-operations) | [MCP interface](docs/INTERFACE_INTEGRATION.md#mcp-integration-contract) · [Authentication matrix](docs/AUTH_SURFACE_MATRIX.md) |
-| Run the system | [Readiness](docs/ADMINISTRATOR_OPERATIONS_GUIDE.md#startup-and-readiness) · [Provider operations](docs/ADMINISTRATOR_OPERATIONS_GUIDE.md#provider-operations) | [Diagnostics](docs/USER_GUIDE.md#14-review-diagnostics-and-export-a-support-bundle) · [Troubleshooting](docs/TROUBLESHOOTING_SUPPORT_GUIDE.md) |
-| Upgrade or recover | [Backup](docs/ADMINISTRATOR_OPERATIONS_GUIDE.md#backup) · [Upgrade](docs/INSTALLATION_GUIDE.md#upgrade) | [Rollback](docs/INSTALLATION_GUIDE.md#rollback) · [Disaster recovery](docs/MAINTENANCE_DISASTER_RECOVERY.md) |
-| Assess privacy and security | [Privacy and AI notice](docs/PRIVACY_AI_NOTICE.md) · [Security architecture](docs/SECURITY_ARCHITECTURE.md) | [Deployment hardening](docs/DEPLOYMENT_HARDENING.md) · [Security reporting](SECURITY.md) |
-| Review the engineering | [Architecture review path](docs/ARCHITECTURE.md#reviewer-architecture-path) · [Developer guide](docs/DEVELOPER_GUIDE.md) | [Requirements traceability](docs/REQUIREMENTS_TRACEABILITY.md) · [Validation report](docs/VERIFICATION_VALIDATION_REPORT.md) |
-| Assess release readiness | [Professional review index](docs/PROFESSIONAL_REVIEW_INDEX.md) · [Accessibility report](docs/ACCESSIBILITY_CONFORMANCE_REPORT.md) | [Independent review record](docs/INDEPENDENT_REVIEW_RECORD.md) · [Release decision](docs/RELEASE_READINESS_RECORD.md) |
+- [Architecture atlas](docs/atlas/README.md) · [System architecture](docs/ARCHITECTURE.md) · [Data architecture](docs/DATA_ARCHITECTURE.md) · [Memory](docs/MEMORY_AUTHORITY.md)
+- [Monitoring](docs/ADMINISTRATOR_OPERATIONS_GUIDE.md#read-a-monitoring-snapshot) · [Interrupted requests](docs/TROUBLESHOOTING_SUPPORT_GUIDE.md#an-interrupted-request-needs-review) · [Backup checks](docs/MAINTENANCE_DISASTER_RECOVERY.md#check-a-managed-backup-receipt)
+- [OpenAPI](docs/openapi.yaml) · [Generated contracts](docs/generated/PRODUCTION_CONTRACT_INDEX.md) · [Authentication matrix](docs/AUTH_SURFACE_MATRIX.md)
+- [Deployment hardening](docs/DEPLOYMENT_HARDENING.md) · [Disaster recovery](docs/MAINTENANCE_DISASTER_RECOVERY.md)
+- [Requirements traceability](docs/REQUIREMENTS_TRACEABILITY.md) · [Professional review](docs/PROFESSIONAL_REVIEW_INDEX.md) · [Accessibility](docs/ACCESSIBILITY_CONFORMANCE_REPORT.md) · [Independent review](docs/INDEPENDENT_REVIEW_RECORD.md)
 
 Treat material in [the archive](docs/archive/) as historical context.
 Use the current guides, source contracts and dated test results when assessing

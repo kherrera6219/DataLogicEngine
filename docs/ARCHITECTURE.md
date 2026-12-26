@@ -6,9 +6,11 @@
 |---|---|
 | Document ID | DLE-ENG-001 |
 | Title | System architecture description |
-| Document version | v5.3.0 |
+| Document version | v5.4.0 |
+| Last updated | 2026-12-26 |
 | Product version | 4.5.0 |
-| Status | active |
+| Status | In Review |
+| Assurance status | active |
 | Audience | Architecture, engineering, security, operations, quality, and professional reviewers |
 | Owner | Architecture |
 | Approver | Kevin Herrera, Product Owner |
@@ -19,6 +21,11 @@
 | Requirements and evidence | Root plan, source tree, ADRs, diagrams, and production-readiness reports |
 
 ## Purpose
+
+Start with the [architecture atlas](atlas/README.md) for a system context
+map, the ten execution layers and a file’s path to a citation. The
+[recorded cases](atlas/README.md#compare-three-decisions) show how two runs
+can complete the same stages and still return different decisions.
 
 The October 29 R-3 source repair verifies model-sized knowledge spans against
 canonical SQL content and emits the approved exact-span locator. The active
@@ -37,12 +44,12 @@ The 4.5.0 source offers an owner-selected model lineup from three providers in
 `config/provider_manifest.v1.json`: Google Gemini (default `gemini-4-carbon`),
 OpenAI (default `gpt-6.3-astra` with High reasoning) and Anthropic Claude
 (default `claude-opus-5-5`), with forward migrations for retired saved
-defaults. Answer calls carry the provider's hosted web search tool, and L4
-builds dynamic personas with the same cloud model. The 4.5.0 engineering
-installer is unsigned and has no recorded installed or live-provider
-acceptance; earlier 4.4.x portable/installed observations do not transfer to
-it. CP19-M installed acceptance remains open, and source integration does not
-authorize production/public release.
+defaults. Cloud answers can use the provider's hosted search. L4 can
+request persona profiles from the selected model. See [model selection](#model-selection)
+for the conditions. The [Stage 4 installation record](../HANDOFF.md#windows-installation-evidence)
+establishes file identity. Supervised launch, CP19-M installed acceptance
+and live-provider qualification remain open. The unsigned candidate is
+restricted to engineering evaluation.
 
 Define the current logical and runtime architecture of DataLogicEngine for engineering, security, operations, and technical-review stakeholders.
 
@@ -78,7 +85,7 @@ All approved answer-producing surfaces now enter one transport-neutral
 `GovernedRequest` and one backend-owned `GovernedExecutionOrchestrator`.
 Transport routes own authentication and server-derived principal context; the
 orchestrator owns admission, cancellation, DMRF/TruthGate, bounded retrieval,
-deterministic DSQP, TruthCore/KA preflight, prompt construction, bounded provider
+DSQP context, TruthCore/KA preflight, prompt construction, bounded provider
 execution, validation, and transactional trace persistence.
 
 `LLMGateway.execute()` remains the canonical gateway entry. `process()` is a thin
@@ -192,14 +199,14 @@ classifies, and routes the request; L2 retrieves bounded evidence/graph/memory
 (graph context is on by default for ingested knowledge items, and pages that
 earlier answers cited from the web come back as low-authority `web_search`
 evidence); L3 plans authorized research, including the provider-hosted web
-search that cloud answers use; L4 has the chat's cloud model generate
-query-specific DSQP axes 8-11 profiles (four ledgered `persona` sub-calls,
+search when enabled. L4 can use the selected cloud model to generate
+query-specific DSQP axes 8-11 profiles (up to four `persona` sub-calls,
 deterministic fallback per component) and applicable persona analysis through
 `KA-012`; L5 executes `KA-013`/`KA-030`
 and records measured weighting, retained dissent, sufficiency, conflict
 constraints, and the candidate prompt plan. Required persona failure blocks
 before the provider and the canonical gateway then performs one bounded
-candidate execution. For OpenAI, Gemini and Claude that call carries the
+candidate execution. With search enabled, the answer call carries the
 provider's own hosted web search tool; the search runs on the configured model
 endpoint, so the application opens no new egress destination. Pages the
 provider ties to passages of the answer become `web_search` evidence labelled
@@ -299,8 +306,8 @@ authenticated request
   -> governed.v1 admission/cancellation
   -> DMRF defense, TruthGate, tier, and 17-axis route
   -> bounded source-identified retrieval
-  -> deterministic DSQP + TruthCore/KA preflight
-  -> one approved provider prompt and bounded execution
+  -> DSQP context + TruthCore/KA preflight
+  -> local review or bounded provider execution
   -> output/claim/citation/policy validation
   -> transactional run/stage/evidence/claim persistence
   -> stable trace ID and explicit result/failure
@@ -314,7 +321,7 @@ The major architecture planes are:
    and Windows lifecycle coordination.
 3. **API/security plane** — Flask API, sessions, CSRF, CORS, trusted hosts, rate limits, desktop local auth, middleware, operational health.
 4. **AI control plane** — the `governed.v1` contract and canonical orchestrator,
-   DMRF defense/tiering/axes, bounded retrieval, deterministic DSQP,
+   DMRF defense/tiering/axes, bounded retrieval, DSQP context,
    TruthCore/KA preflight, prompt construction, validation, and trace truth.
 5. **Truth Engine plane** — TruthGate and the canonical TruthCore adapter;
    legacy private workflow helpers do not own a public answer path.
@@ -353,13 +360,13 @@ flowchart TD
     Ops --> Data
 
     subgraph Frontend
-        Dashboard[/dashboard]
-        Chat[/chat]
-        Runs[/runs]
-        Graph[/knowledge sources + graph]
-        Monitor[/runs gate verdicts]
-        MCP[/mcp]
-        Admin[/admin]
+        Dashboard["/dashboard"]
+        Chat["/chat"]
+        Runs["/runs"]
+        Graph["/knowledge sources + graph"]
+        Monitor["/runs gate verdicts"]
+        MCP["/mcp"]
+        Admin["/admin"]
     end
 
     FE --> Dashboard
@@ -424,9 +431,9 @@ flowchart TD
 | Runtime ownership | `backend/runtime/` plus `create_app()` | Per-application state, startup phases, installation/runtime lock, service supervision, readiness, drain, and shutdown. |
 | Control plane | `backend/dmrf/` | Governed AI lifecycle orchestration. |
 | Truth Engine | `backend/truth_engine/` | Security gate, workflow engine, memory/audit, event bus. |
-| Persona engine | `backend/dsqp/` | Deterministic/offline seven-component personas for axes 8-11. |
+| Persona engine | `backend/dsqp/` and [dynamic profiles](../backend/governed_execution/dynamic_personas.py) | Seven-component profiles for axes 8-11 with a deterministic scaffold. |
 | Knowledge axes | `core/axes/`, `backend/dmrf/router.py` | 17-axis coordinate routing and FROST mode selection. |
-| Model access | `backend/llm_gateway/`, MCP server modules | Cloud model execution (OpenAI gpt-6.3-astra / Google gemini-4-carbon), tool execution, connector integration. |
+| Model access | `backend/llm_gateway/`, MCP server modules | [Configured models](#model-selection), tool execution and connector integration. |
 | Relational store | PostgreSQL production authority; SQLite bootstrap/development/repair only | Users, sessions, traces, artifacts, graph rows, audit records. |
 | Graph store | Neo4j + USKD NetworkX memory graph | Durable and RAM-resident graph reasoning context. |
 | Vector store | App-owned managed ChromaDB; embedded mode is development/repair only | Derived vector indexing and retrieval; the active source factory uses a hash projection. |
@@ -480,12 +487,14 @@ updating, or stopping.
 
 Electron waits for `/ready` before opening the main shell. It sends signed
 suspend, resume, time-change, logoff, and shutdown events and uses bounded
-graceful cleanup. The API gateway listener is a distinct supervised capability
-and remains disabled/loopback-only until Phase 8.
+graceful cleanup. Check the [Client Gateway profile](INTERFACE_INTEGRATION.md#client-gateway-profiles)
+separately. The same-host path uses loopback. The private Windows profile
+still requires qualification.
 
 ## 2026-06-08 architecture baseline
 
-The current architecture baseline is defined by these code-backed subsystems:
+This list retains the June review structure. For current execution order,
+follow the [layer map](atlas/README.md#ten-execution-layers).
 
 1. **DMRF control plane** — `backend/dmrf/orchestrator.py` coordinates injection defense, TruthGate, tiering, 17-axis routing, DSQP, TruthCore planning, evidence/convergence, memory, tracking, TruthLink, and observability.
 2. **17-axis model** — `core/axes/` and `backend/dmrf/router.py` convert user context into an `AxisVector` with active axes, confidence, FROST depth, and Truth Engine mode.
@@ -496,7 +505,7 @@ The current architecture baseline is defined by these code-backed subsystems:
 7. **Local-first runtime** — desktop/local/hybrid behavior uses loopback auth, per-install secret, nonce/HMAC signatures, DPAPI helper, and app-owned storage services.
 8. **Frontend review surface** — `/chat`, `/runs`, `/knowledge`, `/mcp`, `/algorithms`, `/admin`, and disclosure pages expose system operation to users and reviewers.
 9. **Testing/release governance** — CI validates backend, frontend, contract, parity, security, packaging, environment, lockfile, Docker, and release governance gates.
-10. **Cloud AI model** — `backend/llm_gateway/`: every request is served by the user-selected cloud model (OpenAI `gpt-6.3-astra` or Google `gemini-4-carbon`), resolved from `UserAIPreferences` / configured `LLMProvider` records. There is no local model tier or escalation engine; an API key + internet are required for reasoning.
+10. **Cloud AI model** — `backend/llm_gateway/` handles [provider-backed requests](#cloud-model-selection). Admission can stop a request before inference. Local review has its own path.
 
 ## DMRF control plane
 
@@ -587,9 +596,13 @@ Each DSQP persona contains seven components:
 6. `career_path`
 7. `related_jobs`
 
-The canonical Phase 5 path constructs DSQP context deterministically. A future
-LLM-assisted mode would require explicit consent, provider-call accounting, and
-proof that its output causally affects the final decision.
+The original Phase 5 design used deterministic profiles. In the 4.5.0
+[persona builder](../backend/governed_execution/dynamic_personas.py),
+eligible L4 runs can use additional calls to the selected model. The
+builder validates the returned fields and fills gaps from the deterministic
+profile. Check the L4 trace and attempt records before counting calls.
+The [persona tests](../tests/governed_execution/test_dynamic_personas.py)
+exercise this distinction with controlled providers.
 
 Key files:
 
@@ -644,7 +657,7 @@ Key files:
 The LLM Gateway (`backend/llm_gateway/`) is the provider boundary inside the
 canonical orchestrator. `LLMGateway.execute()` accepts `GovernedRequest` and
 owns the single orchestrator entry; `process()` only converts older gateway
-callers/results. Provider selection returns exactly one supported provider/model.
+callers/results. Each provider attempt uses one supported provider/model.
 Deadline, cancellation, typed failure/retry, circuit, call/token/spend,
 egress-ledger, and replay policy stay inside the request-wide governed bound.
 
@@ -690,8 +703,9 @@ promotion to validated governed outcomes.
 
 ### Provider routing
 
-The orchestrator constructs one policy/persona/evidence/KA-aware prompt before
-invoking the provider boundary. The provider-only lifecycle is:
+The answer prompt includes the approved policy, persona, evidence and
+algorithm context. The following sequence describes one answer attempt.
+See [cloud model selection](#cloud-model-selection) for the desktop exception.
 
 ```text
 GovernedExecutionOrchestrator
@@ -740,39 +754,36 @@ never serialized through provider, status, ledger, trace, or export responses.
 
 ### Model selection
 
-The stored `LLMProvider.model_id` (set by the user in Settings → API
-Configuration) is used by default. The frontend includes `provider`/`model` only
-when explicitly selected. Defaults are generated from
-`config/provider_manifest.v1.json` through
-`backend/llm_gateway/provider_manifest.py`:
+Check the stored `LLMProvider.model_id` in **Settings → AI Models**.
+The [provider manifest](../config/provider_manifest.v1.json) lists defaults
+and permitted models. A listed model still requires a configured account.
 
 | Provider | Default model |
 |---|---|
 | OpenAI | `gpt-6.3-astra` |
 | Google / Gemini | `gemini-4-carbon` |
+| Anthropic | `claude-opus-5-5` |
 
 OpenAI `gpt-6.3-astra` requests use the Responses API with explicit `high`
 reasoning effort. Google `gemini-4-carbon` requests use the pinned SDK's
-`generate_content` surface. Alembic advances stored rows from only the two
-retired defaults; other owner-pinned values are preserved and continue to fail
-closed if they are outside the manifest allowlist.
+`generate_content` surface. Check stored preferences against the manifest
+after a migration, especially when the owner pinned a model.
 
 ### Cloud model selection
 
 When a governed request reaches the provider boundary, it uses the caller-pinned
 provider/model when policy permits, the owner's saved preference/default, or one
-deterministically selected supported active provider. A request receives exactly
-one provider/model selection and no cross-provider failover:
+deterministically selected supported active provider. A cloud answer
+requires an owner-configured key and network access. The `local_review`
+path summarizes local evidence without requesting a model answer.
 
-| Provider type | Model |
-|---|---|
-| `openai` | `gpt-6.3-astra` |
-| `google` / `gemini` | `gemini-4-carbon` |
-
-There is no local model tier or complexity-based escalation. A provider-backed
-answer requires an owner-configured key and network access; `local_review` must
-not fabricate one. Canonical DSQP is deterministic and does not make a hidden
-provider call.
+The [orchestrator](../backend/governed_execution/orchestrator.py) considers
+an alternate provider only for an authenticated desktop user with no API
+key principal and `desktop_fallback_enabled` explicitly true. An eligible
+alternate must also satisfy model, budget and failure policy. Inspect the
+`provider_fallback_used` warning and attempt history when diagnosing a
+provider change. Client Gateway keys cannot opt into this desktop behavior.
+See the [orchestrator tests](../tests/governed_execution/test_orchestrator.py).
 
 ### Key files
 

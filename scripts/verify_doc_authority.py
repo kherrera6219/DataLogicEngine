@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import argparse
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 import json
 from pathlib import Path
 import re
@@ -14,6 +14,7 @@ try:
     from generate_documentation_authority import (
         CONTROLLED_HEADER_FIELDS,
         DEFAULT_CONFIG,
+        REVIEW_STATUSES,
         ROOT,
         STATUS_VOCABULARY,
         load_authority,
@@ -22,6 +23,7 @@ except ModuleNotFoundError:  # Imported as scripts.verify_doc_authority in tests
     from scripts.generate_documentation_authority import (
         CONTROLLED_HEADER_FIELDS,
         DEFAULT_CONFIG,
+        REVIEW_STATUSES,
         ROOT,
         STATUS_VOCABULARY,
         load_authority,
@@ -46,6 +48,7 @@ REPLACEMENT_CLOSURE = (
     / "document-replacement-closure.json"
 )
 TABLE_ROW = re.compile(r"^\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|\s*$")
+REVISION = re.compile(r"v?(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)")
 
 
 def _clean(value: str) -> str:
@@ -113,8 +116,37 @@ def verify(
             document_errors.append("title_mismatch")
         if header.get("Product version") != product_version:
             document_errors.append("product_version_mismatch")
-        if header.get("Status") not in STATUS_VOCABULARY:
+        if header.get("Status") not in REVIEW_STATUSES:
             document_errors.append("status_vocabulary_mismatch")
+        if header.get("Assurance status") not in STATUS_VOCABULARY:
+            document_errors.append("assurance_status_vocabulary_mismatch")
+        version = header.get("Document version", "")
+        if not REVISION.fullmatch(version):
+            document_errors.append("invalid_document_version")
+        updated = header.get("Last updated", "")
+        try:
+            valid_date = date.fromisoformat(updated).isoformat() == updated
+        except ValueError:
+            valid_date = False
+        if not valid_date:
+            document_errors.append("invalid_last_updated")
+        entry = authority.get("documents", {}).get(item["id"])
+        if entry is None:
+            document_errors.append("missing_register_entry")
+        else:
+            expected = {
+                "id": item["id"],
+                "path": item["path"],
+                "title": header.get("Title"),
+                "revision": version.removeprefix("v"),
+                "status": header.get("Status"),
+                "assurance_status": header.get("Assurance status"),
+                "owner": header.get("Owner"),
+                "last_updated": updated,
+            }
+            for field, value in expected.items():
+                if entry.get(field) != value:
+                    document_errors.append(f"register_mismatch:{field}")
         if header.get("Owner") != item["owner"]:
             document_errors.append("owner_mismatch")
         if header.get("Approver") != "Kevin Herrera, Product Owner":

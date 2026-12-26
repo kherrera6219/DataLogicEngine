@@ -57,8 +57,17 @@ def verify(
     classes = set(authority.get("document_classes", {}))
     if len(canonical) > limit:
         errors.append(f"canonical_limit_exceeded:{len(canonical)}>{limit}")
-    if len(canonical) != 30:
-        errors.append(f"phase16_target_count_mismatch:{len(canonical)}")
+    if limit != 32 or len(canonical) != 32:
+        errors.append(f"canonical_target_count_mismatch:{len(canonical)}/{limit}")
+    for document_id, path in (
+        ("DLE-00-001", "docs/DOCUMENTATION_STANDARDS.md"),
+        ("DLE-00-002", "docs/HANDBOOK.md"),
+    ):
+        if not any(
+            item.get("id") == document_id and item.get("path") == path
+            for item in canonical
+        ):
+            errors.append(f"missing_governance_document:{document_id}")
     if len(ids) != len(set(ids)):
         errors.append("duplicate_document_id")
     if len(paths) != len(set(paths)):

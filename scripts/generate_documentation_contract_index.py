@@ -54,12 +54,7 @@ def render(*, root: Path = ROOT, route_report: Path = DEFAULT_ROUTE_REPORT) -> s
     routes = _json(route_report)
     installer_report = _json(root / "reports" / "installer_integrity_report.json")
     packaging_report = _json(root / "reports" / "packaging_smoke_report.json")
-    documentation_authority_path = root / "config" / "documentation-authority.json"
-    documentation_authority = (
-        _json(documentation_authority_path)
-        if documentation_authority_path.is_file()
-        else {}
-    )
+    documentation_authority = _json(root / "docs" / "document-register.json")["policy"]
     candidate = documentation_authority.get("current_engineering_candidate")
     openapi = yaml.safe_load(
         (root / "docs" / "openapi.yaml").read_text(encoding="utf-8")
@@ -136,9 +131,11 @@ def render(*, root: Path = ROOT, route_report: Path = DEFAULT_ROUTE_REPORT) -> s
         f"| Current local artifact SHA-256 | `{installer_hash}` |",
         f"| Current build source commit | `{build_commit}` |",
         f"| Current artifact signature | `{signature}` |",
+        f"| Packaged payload check | `{candidate['packaged_payload_check'] if candidate else 'not_evaluated'}` |",
         f"| Portable backend readiness | `{portable_readiness}` |",
         f"| Portable readiness listener owned by package | `{portable_owner}` |",
         f"| Installed-mode smoke accepted | `{installed_smoke}` |",
+        f"| Live provider acceptance | `{candidate['live_provider_acceptance'] if candidate else 'not_evaluated'}` |",
         "",
         "## Provider and model allowlist",
         "",
@@ -207,7 +204,7 @@ def render(*, root: Path = ROOT, route_report: Path = DEFAULT_ROUTE_REPORT) -> s
             "",
             "- `config/product-versions.json`",
             "- `config/provider_manifest.v1.json`",
-            "- `config/documentation-authority.json`",
+            "- `docs/document-register.json`",
             "- `deploy/internal-data-plane.candidate-lock.json`",
             "- `reports/production-readiness/2026/phase-17/route-manifest.json`",
             "- `docs/openapi.yaml`",
