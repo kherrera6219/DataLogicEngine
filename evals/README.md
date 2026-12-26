@@ -42,7 +42,7 @@ The v1 report format requires the installed configuration, version 1 of the prom
 
 The [observations](../reports/evals/algorithm_observations.json) and
 [usage matrix](../reports/evals/algorithm_matrix.json) refer to the
-[measured source](https://github.com/kherrera6219/DataLogicEngine/commit/c44f2015e837e23c5206c7db8cdfa200530a580d).
+[measured source](https://github.com/kherrera6219/DataLogicEngine/commit/dd975954561ae1a6929ff1e5fccf0d6e55e73607).
 The recorded workflows exercised 36 algorithms in the default path and
 175 conditionally. Two were disabled. These are execution classifications.
 Attribution of an improvement to a particular algorithm requires a matched
