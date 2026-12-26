@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-005 |
 | Title | Open production work and release blockers |
-| Document version | v1.38.1 |
+| Document version | v1.38.2 |
 | Last updated | 2026-12-26 |
 | Product version | 4.5.0 |
 | Status | In Review |
@@ -22,7 +22,7 @@
 | Active plan | `PRODUCTION_COMPLETION_PLAN_2026.md` v1.85.0 |
 | Supporting compliance program | `docs/compliance/REMEDIATION_PLAN.md` (CR-A0 … CR-G12); agent entry point `AGENTS.md` |
 | Completed phase | Phase 18 closed incomplete with all unresolved integration transferred without waiver |
-| Current phase | Phase 19 release program with compliance remediation Phases B and D in progress. Stage 3 source merged. Stage 4 is on draft PR #150. The unsigned candidate is installed and its files verified. Installed acceptance, signing, Phase A and CP19-M remain open. |
+| Current phase | Phase 19 release program with compliance remediation Phases B and D in progress. Stage 4 integration is tracked in PR #150. Installed acceptance, signing, Phase A and CP19-M remain open. |
 | Release decision | Production/public release: **NO-GO** |
 | Historical backlog | `docs/archive/session-history/TODO_through_2026-07-12.md`, `docs/archive/session-history/TODO_history_2026-07-13_through_2026-12-13.md`, and `docs/archive/session-history/TODO_history_2026-12-13_checkpoint.md` |
 
@@ -38,6 +38,10 @@ checkout, exact installer, evidence paths and decisions. Resume in this order.
       [candidate installer](https://github.com/kherrera6219/DataLogicEngine/actions/runs/51918823943)
       at `16d1fc60` and install it on this workstation. All 5,165 expected files,
       the five Electron flags and Windows registration passed verification.
+- [ ] Verify the new chat recovery candidate against its own release manifest
+      before using it. Check retained queue ownership and inspect saved answers
+      without dispatching pending requests. Verify new installed files against
+      the matching inventory. Keep the earlier installer evidence separate.
 - [ ] Confirm the retained profile has a verified encrypted recovery point
       with Kevin before first use. Follow the [backup procedure](docs/MAINTENANCE_DISASTER_RECOVERY.md#backup-procedure).
       Keep the recovery passphrase out of chat, logs and the repository.

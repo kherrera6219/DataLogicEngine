@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-006 |
 | Title | Current checkpoint and next action |
-| Document version | v1.40.1 |
+| Document version | v1.40.2 |
 | Last updated | 2026-12-26 |
 | Product version | 4.5.0 |
 | Status | In Review |
@@ -24,26 +24,29 @@
 | Supporting update plan | `docs/audits/DataLogicEngine_Consolidated_Update_Plan_2026-08-18.md` (CU-2 4.4.3 exact-source portable engineering rebuild is complete while fresh-installed/provider/signing proof remains open; CU-3 deferred to post-release maintenance; CU-4 copy-only scope owner-approved and deferred until after CU-2; CU-5 source/publication partial) |
 | Supporting installed-chat repair plan | `docs/audits/INSTALLED_GOVERNED_CHAT_REPAIR_PLAN_2026-08-26.md` (source work through CHAT-QC-05 and the 4.4.6 clean-commit engineering rebuild are complete; installed CHAT-QC-06 acceptance remains open) |
 | Completed phase | Phase 18 closed incomplete with unresolved integration transferred without waiver |
-| Current phase | Phase 19 release program with compliance remediation Phases B and D in progress. Stage 3 source merged. Stage 4 is on draft PR #150. The unsigned candidate is installed and its files verified. Installed acceptance, signing, lifecycle, Phase A and CP19-M remain open. |
+| Current phase | Phase 19 release program with compliance remediation Phases B and D in progress. Stage 4 integration is tracked in PR #150. Installed acceptance, signing, lifecycle, Phase A and CP19-M remain open. |
 | Release verdict | Production/public release: **NO-GO** |
 | Historical handoff | `docs/archive/session-history/HANDOFF_2026-12-11_through_2026-12-13.md`, `docs/archive/session-history/HANDOFF_2026-07-13_through_2026-12-10.md` and `docs/archive/session-history/HANDOFF_through_2026-07-12.md` |
 
 ## December 26 restart point
 
-**DataLogicEngine Desktop 4.5.0 is installed.** The installed files passed
-verification. Start with [the December 26 checklist](TODO.md#december-26-checkpoint).
+**The earlier 4.5.0 installer predates chat recovery.** Use the unsigned
+candidate built from the integrated revision containing
+[`dd975954`](https://github.com/kherrera6219/DataLogicEngine/commit/dd975954561ae1a6929ff1e5fccf0d6e55e73607).
+Verify the installer checksum and source revision against its own manifest.
+Start with [the December 26 checklist](TODO.md#december-26-checkpoint).
 Keep the app closed until Kevin is ready for a supervised first launch.
 Production release and paid model runs remain blocked.
 
 ### Where to resume
 
-- Use the Stage 4 checkout at `C:\workspace\DLE-local-20261224` on
+- Use the combined checkout at `C:\workspace\DLE-integrated-20261226` on
   `enterprise/stage-4-evaluation`. Run `git status -sb` and check
-  [draft PR #150](https://github.com/kherrera6219/DataLogicEngine/pull/150)
-  before editing. The installed source is local `c80ad831`, published as
+  [PR #150](https://github.com/kherrera6219/DataLogicEngine/pull/150)
+  before editing. The previous installation used local `c80ad831`, published as
   [`16d1fc60`](https://github.com/kherrera6219/DataLogicEngine/commit/16d1fc6096a32c1e4a86029a2cd5703144e375d5).
   Stage 3 merged through [PR #149](https://github.com/kherrera6219/DataLogicEngine/pull/149)
-  at `eb6c5f14`. Stage 4 remains unmerged.
+  at `eb6c5f14`.
 - The project folder `C:\software\DataLogicEngine` contains the same handoff
   and task list. Its Git branch is `claude/project-thread-n2c4kz` with
   pre-existing changes. Preserve those changes. Avoid resetting, switching
@@ -52,11 +55,13 @@ Production release and paid model runs remain blocked.
   [ten synthetic cases](reports/evals/stage4-preflight.json) passed twice.
   Real-world accuracy, confidence calibration and the contribution of each
   component remain unmeasured. The [algorithm matrix](reports/evals/algorithm_matrix.json)
-  records 537 tests at `c44f2015` with 36 default, 175 conditional and two
+  records 537 tests at `dd975954` with 36 default, 175 conditional and two
   disabled algorithms. Follow the [refresh procedure](evals/README.md)
   when a measured input changes.
 
 ### Windows installation evidence
+
+The following evidence covers the earlier `16d1fc60` candidate only.
 
 The local rebuild matched 1,201 tracked project inputs. Verification covered
 5,164 unpacked files, including 5,072 backend files, plus 222 compiled UI

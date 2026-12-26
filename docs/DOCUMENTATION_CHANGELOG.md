@@ -6,17 +6,36 @@
 |---|---|
 | Document ID | DLE-00-005 |
 | Title | Documentation collection changelog |
-| Document version | v1.0.3 |
+| Document version | v1.0.4 |
 | Last updated | 2026-12-26 |
 | Status | Reference |
 | Owner | Platform Engineering |
 | Audience | Readers, maintainers and reviewers |
 | Product version | 4.5.0 |
-| Collection release | 2026.12.26.4 |
+| Collection release | 2026.12.26.5 |
 
 Generated from the [document register](document-register.json).
 
 See the [application changelog](../CHANGELOG.md) for product changes.
+
+## 2026.12.26.5 · Application 4.5.0
+
+Record the chat recovery revision and distinguish it from the previous Windows candidate.
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.4 | Document register |
+| DLE-00-004 | 1.0.4 | Master documentation index |
+| DLE-00-005 | 1.0.4 | Documentation collection changelog |
+| DLE-00-006 | 1.0.4 | Documentation portal |
+| DLE-00-007 | 2.20.5 | Collection version |
+| DLE-00-008 | 1.0.4 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.3 | Governed trace explorer |
+| DLE-90-002 | 1.0.4 | Documentation bill of materials |
+| DLE-90-003 | 1.0.4 | Documentation disposition crosswalk |
+| DLE-ROOT-002 | 1.17.2 | Product change log |
+| DLE-ROOT-005 | 1.38.2 | Open production work and release blockers |
+| DLE-ROOT-006 | 1.40.2 | Current checkpoint and next action |
 
 ## 2026.12.26.4 · Application 4.5.0
 
