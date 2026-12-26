@@ -14,7 +14,8 @@ import {
 import { ChatMessage, TracePipeline } from './types';
 import { ApiChatMessage, ChatSession } from '@/lib/api/chat';
 import { api, request, ApiError } from '@/lib/api';
-import type { Message as GatewayMessage } from '@/lib/api/types';
+import type { ChatResponse, Message as GatewayMessage } from '@/lib/api/types';
+import { releasedAnswer } from '@/lib/traceEvidence';
 import { socketClient, useSocket } from '@/lib/socket';
 import {
   sanitizeFileName,
@@ -43,6 +44,7 @@ function buildGatewayMessages(
   currentMessage: ChatMessage,
 ): GatewayMessage[] {
   return [...history, currentMessage]
+    .filter((message) => !message.notice)
     .map((message) => ({
       role: message.role,
       content: (message.content || message.finalAnswer || '').trim(),
@@ -67,6 +69,22 @@ type GatewayTracePayload = {
     };
   } | null;
 };
+
+function hasWrittenAnswer(data?: ChatResponse): data is ChatResponse & { response: string } {
+  return !!data && !data.queued && !data.failure && !data.error &&
+    (!data.status || ['completed', 'abstained', 'length_limited', 'provider_incomplete'].includes(data.status)) &&
+    data.completion?.disposition !== 'safety_blocked' && data.completion?.disposition !== 'failed' &&
+    typeof data.response === 'string' && data.response.trim().length > 0;
+}
+
+function queueReceipt(item: unknown) {
+  if (!item || typeof item !== 'object') return {};
+  const fields = item as { id?: unknown; failure_class?: unknown };
+  return {
+    queueId: typeof fields.id === 'string' ? fields.id : undefined,
+    failureClass: typeof fields.failure_class === 'string' ? fields.failure_class : undefined,
+  };
+}
 
 function unsupportedClaimCount(value: unknown): number | undefined {
   if (!value || typeof value !== 'object') return undefined;
@@ -141,11 +159,15 @@ function formatMessageTimestamp(value?: string): string {
 }
 
 function normalizeApiMessage(message: ApiChatMessage): ChatMessage {
+  const unavailable = message.role === 'assistant' && !hasWrittenAnswer({
+    response: message.content, completion: message.completion,
+  });
   return {
     id: message.id,
     role: message.role,
-    content: message.content,
-    finalAnswer: message.role === 'assistant' ? message.content : undefined,
+    content: unavailable ? 'This saved message has no released answer.' : message.content,
+    notice: unavailable ? { kind: 'failed' } : undefined,
+    finalAnswer: message.role === 'assistant' && !unavailable ? message.content : undefined,
     timestamp: formatMessageTimestamp(message.timestamp),
     isEnhanced: message.is_enhanced,
     governedMode: message.mode
@@ -183,6 +205,7 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
   const [mode, setMode] = useState<'chat' | 'quad'>('chat');
   const [currentSessionId, setCurrentSessionId] = useState<string | null>(null);
   const [historyRefresh, setHistoryRefresh] = useState(0);
+  const [queueRevision, setQueueRevision] = useState(0);
   const [historyError, setHistoryError] = useState(false);
   const [recordedTrace, setRecordedTrace] = useState<{ runId: string; trace: TracePipeline | null; unavailable: boolean } | null>(null);
   const [sessions, setSessions] = useState<ChatSession[]>([]);
@@ -209,7 +232,7 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
   // WebSocket Integration
   useSocket({
     onChatResponse: (data) => {
-      if (data.session_id === currentSessionId) {
+      if (data.session_id === currentSessionId && hasWrittenAnswer(data)) {
         const assistantMsg: ChatMessage = {
           id: crypto.randomUUID(),
           role: 'assistant',
@@ -221,8 +244,9 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
           providerCallBudget: data.provider_call_budget,
           ...extractGatewayTraceFields(data as GatewayTracePayload),
         };
-        setMessages(prev => [...prev, assistantMsg]);
-        setIsLoading(false);
+        setMessages(prev => assistantMsg.runId && prev.some((msg) => msg.runId === assistantMsg.runId)
+          ? prev : [...prev, assistantMsg]);
+        if (!activeRequestRef.current) setIsLoading(false);
       }
     },
     onChatTyping: (data) => {
@@ -281,12 +305,12 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
         setHistoryError(false);
         if (data.messages?.length) {
           const history = data.messages.map(normalizeApiMessage).map((message) => (
-            message.role === 'assistant' && message.runId
+            message.role === 'assistant' && !message.notice && message.runId
               ? { ...message, modelStatus: 'loading' as const }
               : message
           ));
           setMessages(history);
-          const runIds = [...new Set(history.filter((message) => message.role === 'assistant' && message.runId).map((message) => message.runId!))];
+          const runIds = [...new Set(history.filter((message) => message.modelStatus === 'loading').map((message) => message.runId!))];
           // Bound concurrent local requests for long conversations.
           let nextRun = 0;
           const loadModels = async () => {
@@ -367,12 +391,57 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
     return (await sessionCreationRef.current).id;
   };
 
+  const showReplayAnswer = async (queueId: string, runId: string, requestId?: string) => {
+    // Reopened sessions contain the original user turn, without an in-memory notice.
+    const isNotice = (msg: ChatMessage) => msg.notice?.queueId === queueId;
+    const isQuestion = (msg: ChatMessage) => !!requestId && msg.role === 'user' && msg.runId === requestId;
+    if (!currentSessionId || !messages.some((msg) => isNotice(msg) || isQuestion(msg))) return;
+    const generation = viewGenerationRef.current;
+    try {
+      const trace = await api.trace.get(runId);
+      if (generation !== viewGenerationRef.current || currentSessionId !== visibleSessionRef.current) return;
+      const answer = releasedAnswer(trace);
+      if (trace.run_id !== runId || trace.session_id !== currentSessionId || !answer) {
+        throw new Error('Replay answer could not be matched to this conversation.');
+      }
+      const snapshot = trace.data_snapshot;
+      const replayed: ChatMessage = {
+        id: runId,
+        role: 'assistant',
+        content: answer,
+        finalAnswer: answer,
+        timestamp: formatMessageTimestamp(trace.completed_at ?? undefined),
+        runId,
+        modelUsed: trace.model_name ?? undefined,
+        providerUsed: trace.provider_used ?? undefined,
+        governedMode: snapshot?.governed_mode ?? messages.find(isNotice)?.governedMode,
+        completion: snapshot?.completion,
+        warnings: Array.isArray(snapshot?.warnings)
+          ? snapshot.warnings.filter((warning): warning is string => typeof warning === 'string') : undefined,
+        confidenceDisplay: snapshot?.confidence_display,
+        providerCallBudget: snapshot?.provider_call_budget,
+        unsupportedClaimCount: unsupportedClaimCount(snapshot?.convergence),
+      };
+      setMessages((previous) => {
+        if (previous.some((msg) => msg.role === 'assistant' && msg.runId === runId)) {
+          return previous.filter((msg) => !isNotice(msg));
+        }
+        if (previous.some(isNotice)) return previous.map((msg) => isNotice(msg) ? replayed : msg);
+        return previous.some(isQuestion) ? [...previous, replayed] : previous;
+      });
+    } catch {
+      if (generation === viewGenerationRef.current) {
+        toast('Replay completed. Open the saved run in Replay Queue to verify the answer.', 'warning');
+      }
+    }
+  };
+
   const handleSend = async () => {
     const normalizedInput = strictInputSanitization
       ? sanitizeTextInput(inputValue)
       : inputValue.trim();
 
-    if (!normalizedInput || isLoading) return;
+    if (!normalizedInput || isLoading || activeRequestRef.current) return;
 
     const fallbackPreference = readLocalStorageItem('dle.desktop.providerFallback');
     if (!fallbackPreference.ok) {
@@ -412,6 +481,7 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
     setActiveRequestId(requestId);
     let sessionId = currentSessionId ?? undefined;
     const gatewayMessages = buildGatewayMessages(messages, userMsg);
+    const sentMode = mode === 'quad' ? 'enhanced' : 'standard';
 
     try {
       sessionId = await ensureCurrentSession(generation);
@@ -425,8 +495,7 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
         meta: { budget_warning_confirmed: budgetWarningConfirmed, ...(desktopFallbackEnabled ? { desktop_fallback_enabled: true } : {}) },
       });
       
-      // If the API returns a direct response (not just via WS)
-      if (data && data.response) {
+      if (hasWrittenAnswer(data)) {
         const traceFields = extractGatewayTraceFields(data);
         const assistantMsg: ChatMessage = {
           id: crypto.randomUUID(),
@@ -444,41 +513,46 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
           unsupportedClaimCount: unsupportedClaimCount(data.convergence),
         };
         if (isCurrentView()) {
-          setMessages(prev => [...prev, assistantMsg]);
-          setIsLoading(false);
+          setMessages(prev => assistantMsg.runId && prev.some((msg) => msg.runId === assistantMsg.runId)
+            ? prev.map((msg) => msg.runId === assistantMsg.runId ? assistantMsg : msg)
+            : [...prev, assistantMsg]);
         }
-      } else if ((data as { queued?: boolean }).queued) {
-        const traceFields = extractGatewayTraceFields(data as GatewayTracePayload);
-        const queuedMsg: ChatMessage = {
+      } else {
+        const receipt = queueReceipt(data?.queue_item);
+        const timedOut = (receipt.failureClass || replayableFailureClass(null, data)) === 'timeout';
+        const reason = timedOut ? 'The provider timed out.' : 'The request returned no written answer.';
+        if (data?.queued) setQueueRevision((value) => value + 1);
+        const notice: ChatMessage = {
           id: crypto.randomUUID(),
           role: 'assistant',
-          content: 'The local desktop queue saved this request for replay when providers are reachable.',
-          finalAnswer: 'The local desktop queue saved this request for replay when providers are reachable.',
+          notice: data?.queued ? { kind: 'queued', queueId: receipt.queueId } : { kind: 'failed' },
+          content: data?.queued
+            ? `${reason} The local desktop queue saved this request. Check provider usage before retrying from Replay Queue to avoid duplicate charges.`
+            : `${reason} Check the trace before resubmitting.`,
+          governedMode: data?.mode ?? sentMode,
           timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-          ...traceFields,
+          ...extractGatewayTraceFields(data),
         };
-        if (isCurrentView()) {
-          setMessages(prev => [...prev, queuedMsg]);
-          setIsLoading(false);
-        }
-      }
-      
-      // Refresh session list in case a new session was created
-      const sessionData = await api.chat.listSessions().catch(() => null);
-      if (sessionData) {
-        setSessions(sessionData.sessions || []);
+        if (isCurrentView()) setMessages(prev => [...prev, notice]);
       }
       if (isCurrentView()) {
+        setIsLoading(false);
         activeRequestRef.current = null;
         setActiveRequestId(null);
         if (sessionId && pendingHistoryRefreshRef.current.has(sessionId)) {
           setHistoryRefresh((value) => value + 1);
         }
-      } else if (data?.response && sessionId) {
+      } else if (hasWrittenAnswer(data) && sessionId) {
         pendingHistoryRefreshRef.current.add(sessionId);
         if (visibleSessionRef.current === sessionId && !activeRequestRef.current) {
           setHistoryRefresh((value) => value + 1);
         }
+      }
+
+      // Sidebar refresh is independent of the completed chat request.
+      const sessionData = await api.chat.listSessions().catch(() => null);
+      if (sessionData && generation === viewGenerationRef.current && !activeRequestRef.current) {
+        setSessions(sessionData.sessions || []);
       }
 
     } catch (error) {
@@ -497,7 +571,8 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
           id: crypto.randomUUID(),
           role: 'assistant',
           content: 'The AI provider is currently rate limited. Please wait a moment and try again.',
-          finalAnswer: 'The AI provider is currently rate limited. Please wait a moment and try again.',
+          notice: { kind: 'failed' },
+          governedMode: sentMode,
           timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
           ...extractGatewayTraceFields(errorPayload),
         };
@@ -510,9 +585,9 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
         return;
       }
 
-      let queuedLocally = false;
-      if (failureClass) {
-        queuedLocally = await request('/gateway/offline-queue', {
+      let receipt: ChatResponse | null = null;
+      if (failureClass && sessionId) {
+        receipt = await request<ChatResponse>('/gateway/offline-queue', {
           method: 'POST',
           body: JSON.stringify({
             failure_class: failureClass,
@@ -524,8 +599,10 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
               run_ukg_pipeline: true,
             },
           }),
-        }).then(() => true).catch(() => false);
+        }).catch(() => null);
       }
+      const queuedLocally = receipt?.queued === true;
+      if (queuedLocally) setQueueRevision((value) => value + 1);
       const errorMsg: ChatMessage = {
         id: crypto.randomUUID(),
         role: 'assistant',
@@ -534,11 +611,8 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
           : failureClass
             ? 'Your request could not be completed. Encrypted replay is disabled or unavailable, so it was not queued.'
             : 'Your request could not be completed. This failure is not safe to replay automatically.',
-        finalAnswer: queuedLocally
-          ? 'Your request could not be completed and was added to the encrypted local replay queue.'
-          : failureClass
-            ? 'Your request could not be completed. Encrypted replay is disabled or unavailable, so it was not queued.'
-            : 'Your request could not be completed. This failure is not safe to replay automatically.',
+        notice: queuedLocally ? { kind: 'queued', queueId: queueReceipt(receipt?.queue_item).queueId } : { kind: 'failed' },
+        governedMode: sentMode,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         ...extractGatewayTraceFields(errorPayload),
       };
@@ -803,7 +877,7 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
                  <span className={`h-2 w-2 rounded-full ${providerBudget ? 'bg-green-500' : 'bg-amber-500'}`} aria-hidden="true" />
                   {providerBudget ? 'Usage available' : 'Usage unavailable'}
                 </span>
-                <OfflineQueueManager />
+                <OfflineQueueManager refreshKey={queueRevision} onReplayed={showReplayAnswer} />
              </div>
          </div>
 
@@ -816,7 +890,7 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
                    </div>
                    <div className="flex-1 space-y-2">
                       <div className="flex items-center justify-between">
-                         <span className="font-bold text-sm text-slate-900 dark:text-gray-200">{msg.role === 'assistant' ? 'UKG Assistant' : 'User'}</span>
+                         <span className="font-bold text-sm text-slate-900 dark:text-gray-200">{msg.notice ? 'Request status' : msg.role === 'assistant' ? 'UKG Assistant' : 'User'}</span>
                          <span className="text-xs text-slate-500 dark:text-gray-400">{msg.timestamp}</span>
                       </div>
                       
@@ -835,7 +909,7 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
                          <div className="flex items-center gap-1.5 text-xs text-violet-700 dark:text-violet-300 bg-violet-500/10 px-2 py-1 rounded-md w-fit mb-2 border border-violet-500/20 font-mono">
                             <Target className="h-3 w-3 shrink-0" />
                             <span>
-                              Answered by {msg.providerUsed ? `${msg.providerUsed} · ` : ''}{msg.modelUsed}
+                              {msg.notice ? 'Attempted model' : 'Answered by'} {msg.providerUsed ? `${msg.providerUsed} · ` : ''}{msg.modelUsed}
                             </span>
                          </div>
                       )}
@@ -847,7 +921,17 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
                       )}
 
                       <div className="text-sm leading-relaxed text-slate-700 dark:text-gray-300">
-                         {msg.role === 'assistant' ? (
+                         {msg.notice ? (
+                            <div className="space-y-3">
+                              <div role="status" className="rounded-md border border-amber-500/50 bg-amber-500/10 p-3">
+                                <strong>{msg.notice.kind === 'queued' ? 'No answer received · Queued' : 'No answer received'}</strong>
+                                <p>{msg.content}</p>
+                              </div>
+                              {(msg.runId || msg.auditTrail) && (
+                                <ChatTracePanel runId={msg.runId} auditTrail={msg.auditTrail} />
+                              )}
+                            </div>
+                         ) : msg.role === 'assistant' ? (
                             <div className="space-y-4">
                                <AnswerContent text={msg.finalAnswer || msg.content} />
                                <button type="button" className="text-xs underline" onClick={() => {
@@ -994,11 +1078,12 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
                     size="sm"
                     className={`h-8 gap-1.5 rounded-lg px-2 text-xs transition-colors ${mode === 'quad' ? 'text-amber-700 dark:text-yellow-400 bg-yellow-400/10' : 'text-amber-700 dark:text-yellow-500/80 hover:text-amber-800 dark:hover:text-yellow-400 hover:bg-yellow-400/10'}`}
                     onClick={() => setMode(prev => prev === 'chat' ? 'quad' : 'chat')}
+                    disabled={isLoading}
                     aria-label="Toggle Quad Persona Mode"
                     aria-pressed={mode === 'quad'}
                     title="Enhanced mode permits one conditional refinement cycle and at most two provider attempts."
                   >
-                    <Zap className="h-4 w-4" /> Enhanced
+                    <Zap className="h-4 w-4" /> {mode === 'quad' ? 'Enhanced' : 'Standard'}
                   </Button>
                 </div>
                 <Button 
@@ -1038,7 +1123,7 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
             <TraceVisualizer trace={recordedTrace?.runId === selectedTraceId && !activeRequestId ? recordedTrace.trace : null} hasExecutedQuery={hasExecutedQuery} loadState={activeRequestId ? 'loading' : selectedTraceId ? recordedTrace?.runId !== selectedTraceId ? 'loading' : recordedTrace.unavailable ? 'unavailable' : undefined : undefined} />
           </div>
           <div className="min-h-[32rem] flex-1">
-            <LiveTracePanel key={selectedTraceId || 'empty'} activeRunId={selectedTraceId} scopeToRun isRequestActive={!!activeRequestId} />
+            <LiveTracePanel key={`${selectedTraceId || 'empty'}-${activeRequestId ? 'live' : 'saved'}`} activeRunId={selectedTraceId} scopeToRun isRequestActive={!!activeRequestId} />
           </div>
         </aside>
       )}

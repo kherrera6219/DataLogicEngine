@@ -33,6 +33,7 @@ from backend.llm_gateway.governance import AIGovernanceEngine
 from backend.llm_gateway.model_defaults import (
     default_model_for_provider,
 )
+from backend.llm_gateway.provider_errors import classify_provider_failure
 from backend.llm_gateway.provider_manifest import (
     PROVIDER_ALIASES,
     PROVIDERS,
@@ -45,6 +46,7 @@ from backend.llm_gateway.providers import (
     GoogleProvider,
     OpenAIProvider,
 )
+from backend.llm_gateway.providers.google import GoogleMissingOutputError
 
 logger = logging.getLogger(__name__)
 
@@ -52,6 +54,19 @@ logger = logging.getLogger(__name__)
 # prompts. Gemini enforces this value server-side via X-Server-Timeout and
 # answers 504 when it expires, so it must cover a full reasoning turn.
 DEFAULT_PROVIDER_TIMEOUT_SECONDS = 120
+
+
+def _missing_output_failure(usage: dict[str, Any]) -> dict[str, Any]:
+    error = "Malformed provider response: missing output text"
+    failure = classify_provider_failure(error)
+    return {
+        "ok": False,
+        "error": error,
+        "error_class": "empty_answer",
+        "retryable": failure.retryable,
+        "usage": usage,
+        "failure": failure.to_dict(),
+    }
 
 
 @dataclass
@@ -1166,7 +1181,7 @@ class LLMGateway:
                     "ok": False,
                     "error": raw.get("error", "Local model returned empty response"),
                     "retryable": raw.get("retryable", False),
-                    "usage": {},
+                    "usage": getattr(response, "usage", None) or {},
                 }
             completion = (
                 response.completion
@@ -1198,13 +1213,19 @@ class LLMGateway:
                         "replayable": False,
                     },
                 }
+            # A successful transport or a STOP reason alone is not an answer.
+            text = getattr(response, "text", None)
+            if not isinstance(text, str) or not text.strip():
+                return _missing_output_failure(response.usage or {})
             return {
                 "ok": True,
-                "answer": response.text,
+                "answer": text,
                 "usage": response.usage or {},
                 "completion": completion.to_dict(),
                 "web_grounding": raw.get("web_grounding"),
             }
+        except GoogleMissingOutputError as exc:
+            return _missing_output_failure(exc.usage)
         except Exception as e:
             return {"ok": False, "error": str(e), "exception": e}
 

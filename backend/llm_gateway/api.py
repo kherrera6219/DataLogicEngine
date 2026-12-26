@@ -2268,12 +2268,55 @@ def delete_offline_queue_item(item_id: str):
     return api_response({"deleted": True, "id": item_id})
 
 
+def _prepare_offline_retry(retry: GovernedRequest) -> bool:
+    """Bind a retry to its owner's conversation without repeating a saved turn."""
+    session_id = LLMGateway._parse_uuid_or_none(retry.session_id)
+    if retry.session_id and (
+        session_id is None
+        or not ChatSession.query.filter_by(id=session_id, user_id=retry.user_id).first()
+    ):
+        return False
+    original = db.session.get(TraceRun, retry.original_trace_id)
+    if original is None:
+        # A renderer can queue a request before it ever reaches the gateway.
+        return True
+    if (
+        original.user_id != retry.user_id
+        or original.session_id != session_id
+        or original.status
+        in {
+            "running",
+            "completed",
+            "abstained",
+            "length_limited",
+            "provider_incomplete",
+        }
+    ):
+        return False
+    if session_id is not None:
+        saved = ChatMessage.query.filter_by(
+            session_id=session_id, run_id=original.run_id, role="user"
+        ).first()
+        if saved and saved.content == original.input_message:
+            # The orchestrator compares the governed query after normalization.
+            retry.saved_retry_message = saved.content
+    return True
+
+
 def _offline_receipt_matches(response: Any, retry: GovernedRequest) -> bool:
     """A successful retry needs its own readable, finalized trace."""
     from sqlalchemy.exc import SQLAlchemyError
 
-    run_id = LLMGateway._parse_uuid_or_none(response.run_id)
-    if run_id is None or retry.user_id is None:
+    run_id = LLMGateway._parse_uuid_or_none(getattr(response, "run_id", None))
+    answer = getattr(response, "content", None)
+    if (
+        run_id is None
+        or run_id == retry.original_trace_id
+        or str(run_id) != retry.metadata.get("_trace_id", str(run_id))
+        or retry.user_id is None
+        or not isinstance(answer, str)
+        or not answer.strip()
+    ):
         return False
     try:
         run = db.session.get(TraceRun, run_id, populate_existing=True)
@@ -2287,11 +2330,24 @@ def _offline_receipt_matches(response: Any, retry: GovernedRequest) -> bool:
     created = run.created_at
     if created.tzinfo is None:
         created = created.replace(tzinfo=UTC)
+    snapshot = run.data_snapshot if isinstance(run.data_snapshot, dict) else {}
+    completion = snapshot.get("completion")
+    disposition = (
+        completion.get("disposition") if isinstance(completion, dict) else None
+    )
+    if snapshot.get("failure") or disposition in ("safety_blocked", "failed"):
+        return False
+    # A partial response is readable only with its matching completion metadata.
+    partial = run.status in {"length_limited", "provider_incomplete"}
     return (
         created >= retry.created_at
+        and run.session_id == LLMGateway._parse_uuid_or_none(retry.session_id)
         and run.completed_at is not None
-        and run.status in {"completed", "abstained"}
-        and run.final_answer == response.content
+        and (
+            run.status in {"completed", "abstained"}
+            or (partial and disposition == run.status)
+        )
+        and run.final_answer == answer
     )
 
 
@@ -2333,6 +2389,21 @@ async def _replay_pending_requests():
             principal_kind="desktop",
             principal_id=str(getattr(g.auth_user, "id", "desktop")),
         )
+        if not _prepare_offline_retry(gateway_request):
+            error = (
+                "Offline retry was not sent. Review the original request and session."
+            )
+            mark_item(
+                item["id"],
+                "review_required",
+                error=error,
+                expected_attempt=item["attempts"],
+                owner_id=owner_id,
+            )
+            results.append(
+                {"id": item["id"], "status": "review_required", "error": error}
+            )
+            continue
         response = await gateway.process(gateway_request)
         if response and response.ok:
             if not _offline_receipt_matches(response, gateway_request):

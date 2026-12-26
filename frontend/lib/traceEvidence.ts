@@ -1,4 +1,16 @@
-import type { TraceBundle, TraceEvidenceSource } from '@/lib/api/types';
+import type { TraceBundle, TraceEvidenceSource, TraceRun } from '@/lib/api/types';
+
+// A stopped run may still contain a draft. Only replay a released response.
+export function releasedAnswer(trace: TraceRun): string | null {
+  const disposition = trace.data_snapshot?.completion?.disposition;
+  if (trace.data_snapshot?.failure || disposition === 'safety_blocked' || disposition === 'failed') return null;
+  const partial = trace.status === 'length_limited' || trace.status === 'provider_incomplete';
+  if (partial) {
+    if (!trace.completed_at || disposition !== trace.status) return null;
+  } else if (trace.status !== 'completed' && trace.status !== 'abstained') return null;
+  const answer = trace.final_answer;
+  return typeof answer === 'string' && answer.trim() ? answer : null;
+}
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value);

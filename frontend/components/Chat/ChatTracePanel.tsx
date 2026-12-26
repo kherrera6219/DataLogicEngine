@@ -188,7 +188,7 @@ function RunTrace({ runId: resolvedRunId, auditTrail }: ChatTracePanelProps) {
                 disposition={bundle.run?.data_snapshot?.refinement_disposition}
                 compact
               />
-              <AnalystContributions personas={bundle.personas} compact />
+              <AnalystContributions personas={bundle.personas} runStatus={bundle.status ?? bundle.run?.status} compact />
 
               <div className="max-h-80 space-y-1 overflow-y-auto overscroll-contain pr-1" role="region" aria-label="Complete saved trace stages">
                 {displayedStages.map((stage) => (

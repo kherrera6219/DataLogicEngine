@@ -4,12 +4,13 @@ import { Suspense, useEffect, useRef, useState, type KeyboardEvent } from 'react
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { api } from '@/lib/api';
-import { belongsToRun, isRecord, matchesExport } from '@/lib/traceEvidence';
+import { belongsToRun, isRecord, matchesExport, releasedAnswer } from '@/lib/traceEvidence';
 import { AbstentionReason, ClaimEvidence } from './ClaimEvidence';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge, type BadgeProps } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { AnswerContent } from '@/components/Chat/AnswerContent';
 import { ConfidenceDisplayCard } from '@/components/Chat/ConfidenceDisplayCard';
 import { RefinementDispositionCard } from '@/components/Chat/RefinementDispositionCard';
 import { AnalystContributions } from '@/components/Chat/AnalystContributions';
@@ -263,6 +264,7 @@ function RunDetails({ runId }: { runId: string }) {
 
   const trace = bundle.run ?? { run_id: runId, status: bundle.status, created_at: null };
   const traceId = trace.run_id;
+  const answer = bundle.status === trace.status ? releasedAnswer(trace) : null;
   const personas = arrayOrEmpty(bundle.personas);
   const axes = bundle.axes || bundle.coordinate || null;
   const stages = bundle.stages?.length ? bundle.stages : arrayOrEmpty(bundle.frost_layers);
@@ -288,6 +290,20 @@ function RunDetails({ runId }: { runId: string }) {
       </header>
       {exportError && <div role="alert" className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{exportError}</div>}
 
+      {answer ? (
+        <section aria-labelledby="saved-response" className="space-y-3 rounded-lg border p-5">
+          <h2 id="saved-response" className="text-xl font-semibold">
+            {trace.status === 'abstained' ? 'Abstention message' : trace.status === 'completed' ? 'Final answer' : 'Partial answer'}
+          </h2>
+          {trace.status === 'length_limited' && <p>The provider reached its output limit. You can prepare a continuation in chat.</p>}
+          {trace.status === 'provider_incomplete' && <p>The provider did not confirm that the response finished.</p>}
+          <AnswerContent text={answer} />
+        </section>
+      ) : (
+        <p className="rounded-lg border p-4 text-gray-700 dark:text-gray-200">
+          No written answer is available for this run.
+        </p>
+      )}
       <AbstentionReason bundle={bundle} />
       <RefinementDispositionCard
         disposition={trace.data_snapshot?.refinement_disposition}
@@ -456,7 +472,7 @@ function RunDetails({ runId }: { runId: string }) {
 
             <TabsContent tabIndex={0} value="personas" className="mt-4 space-y-4">
               <div>
-                <AnalystContributions personas={personas} />
+                <AnalystContributions personas={personas} runStatus={trace.status} />
                 {!personas.length && (
                   <div className="rounded-lg border border-dashed p-8 text-center text-gray-600 dark:text-gray-300">
                     No persona activation data found for this run.
