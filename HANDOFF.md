@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-006 |
 | Title | Current checkpoint and next action |
-| Document version | v1.38.0 |
+| Document version | v1.39.0 |
 | Product version | 4.5.0 |
 | Status | active |
 | Audience | Product owner, maintainers, release reviewers, and the next execution session |
@@ -57,11 +57,24 @@ establish hosted model accuracy, calibration or installed behavior.
   models, one local control and 54 synthetic release challenges. The current
   evidence still blocks production signing.
 
-The combined evaluation, orchestration, parity and recovery selection
-passed 520 Windows tests. The [private dataset tools](evals/datasets/README.md)
-passed 65 tests. Kevin authorized tooling only. No human labels, acceptance,
-paid calls or production approval were supplied. The older 18-question
-DSQP result measures persona coverage and cannot stand in for StrataMind.
+The final Windows selection passed 597 tests with zero skips, failures
+or setup errors. It includes the 70 [dataset tooling tests](evals/datasets/README.md).
+The importer checks shared text across questions and passages in either
+split order. Kevin authorized tooling only. No human labels, acceptance,
+paid calls or production approval were supplied. The 18-question DSQP
+coverage run reproduced the tracked report. Its 100.0 score is for profile
+coverage and 95.3 is the threshold. The original StrataMind result remains
+unverified.
+
+**Stage 4 desktop build.** The [runtime source](https://github.com/kherrera6219/DataLogicEngine/commit/adc55069711e6b81e9d8d9a1dd5acc537cb34e5b)
+produced a local 4.5.0 engineering build. All 5,164 unpacked files matched
+the installation archive, which held one additional elevation helper.
+The checks included 222 compiled frontend files and five Electron fuses.
+All 5,072 packaged backend files matched the build outputs. The only
+omitted backend file was Finder metadata. The NSIS compiler still could
+not start. The new build has no setup executable, reinstall or installed
+acceptance. Preserve the existing profile and do not use a previous
+installer to qualify this source.
 
 ### Stage 3 source checkpoint
 

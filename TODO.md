@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-005 |
 | Title | Open production work and release blockers |
-| Document version | v1.36.0 |
+| Document version | v1.37.0 |
 | Product version | 4.5.0 |
 | Status | release_blocked |
 | Audience | Product owner, engineering, assurance, and release reviewers |
@@ -51,7 +51,7 @@ conditions, and exit gates remain authoritative in the active root plan.
 - [x] Reconcile the [866e10fd results](README.md#verification-snapshot)
       for [PR #149](https://github.com/kherrera6219/DataLogicEngine/pull/149).
       Windows and PostgreSQL passed. Both dependency audits failed.
-- [x] Verify the unpacked 4.5.0 engineering build and the 5,164 copied files.
+- [x] Verify the Stage 4 unpacked build, archive, fuses and 5,164 copied files.
 - [ ] Resolve Windows error 623 during installer compilation. Verify a
       separate reinstall, retained data and startup before claiming acceptance.
 - [x] Verify the Stage 3 merge at `eb6c5f14` and reproduce all ten
