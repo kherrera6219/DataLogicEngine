@@ -106,6 +106,7 @@ def _execute():
             "provider_web_search": False,
             "routing": "controlled moderate tier and persona profiles",
             "documents": "synthetic passages with fixed lookup relevance",
+            "graph": "SQLite ingestion authority in memory and a local graph query fixture",
             "storage": "in-memory trace and usage readback, no chat session",
             "random_seed": None,
         },

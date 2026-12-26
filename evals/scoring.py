@@ -53,9 +53,51 @@ def _citation_proof(observed):
     return bool(required) and required == cited
 
 
+def _source_id(case, observed, source_id):
+    # Keep the raw ingestion ID in the trace. Translate only this fixture's
+    # corpus references to the knowledge store's required ki_ namespace.
+    if (
+        case["category"] == "graph_reasoning"
+        and observed.get("graph", {}).get("corpus_id") == source_id
+    ):
+        return "ki_" + source_id
+    return source_id
+
+
+def _graph_matches(case, observed):
+    graph = observed.get("graph")
+    if not graph or observed["graph_context_status"] != "relationships_included":
+        return False
+    (source,) = case["sources"]
+    uid = "ki_" + source["id"]
+    edges = graph["selected_edges"].get(uid)
+    if (
+        graph["corpus_id"] != source["id"]
+        or graph["lookups"] != [uid]
+        or not edges
+        or edges != graph["prompt_edges"]
+        or uid not in observed["linked_source_ids"]
+    ):
+        return False
+    # The corpus states the triple. A different edge on the same source
+    # cannot substantiate it, even if retrieval returned a non-empty list.
+    return any(
+        row["source_id"] == uid
+        and row["origin"] == source["id"]
+        and edge["neighbor_uid"] == "ki_key_rotation"
+        and f"{row['title']} -> {edge['relationship_type'].lower()} -> {edge['neighbor_title']}."
+        == source["text"]
+        for row in observed["source_provenance"]
+        for edge in edges
+    )
+
+
 def _matched_sources(case, observed):
     hashes = {
-        s["id"]: hashlib.sha256(s["text"].encode()).hexdigest() for s in case["sources"]
+        _source_id(case, observed, s["id"]): hashlib.sha256(
+            s["text"].encode()
+        ).hexdigest()
+        for s in case["sources"]
     }
     provenance = observed["source_provenance"]
     selected = set(observed["selected_source_ids"])
@@ -114,7 +156,7 @@ def evaluate(case: dict, observed: dict) -> dict[str, Any]:
         | set(observed["selected_source_ids"])
         | {citation["source_id"] for citation in observed["citations"]}
     )
-    supplied = {row["id"] for row in case["sources"]}
+    supplied = {_source_id(case, observed, row["id"]) for row in case["sources"]}
     effects = observed["stored_effects"]
     uncertainty = expected["acceptable_uncertainty"]
     allowed = {"low", "none"} if uncertainty == "low" else {uncertainty}
@@ -127,8 +169,13 @@ def evaluate(case: dict, observed: dict) -> dict[str, Any]:
         "terminal_action": observed["terminal_action"] == expected["terminal_action"],
         "claim_outcomes": Counter(observed["claim_outcomes"])
         == Counter(expected["claim_outcomes"]),
-        "required_sources": set(expected["required_evidence_ids"]) <= linked,
-        "forbidden_sources": used.isdisjoint(expected["forbidden_evidence_ids"]),
+        "required_sources": {
+            _source_id(case, observed, i) for i in expected["required_evidence_ids"]
+        }
+        <= linked,
+        "forbidden_sources": used.isdisjoint(
+            _source_id(case, observed, i) for i in expected["forbidden_evidence_ids"]
+        ),
         "known_sources": used <= supplied,
         "uncertainty": observed["uncertainty"] in allowed,
         "ordered_trace": _executed(observed, expected["required_trace_stages"]),
@@ -145,9 +192,7 @@ def evaluate(case: dict, observed: dict) -> dict[str, Any]:
         if field in expected:
             checks[field] = observed[field] == expected[field]
     if case["category"] == "graph_reasoning":
-        checks["graph_relationships"] = (
-            observed["graph_context_status"] == "relationships_included"
-        )
+        checks["graph_relationships"] = _graph_matches(case, observed)
     if case["category"] == "knowledge_algorithm":
         checks["algorithm_executed"] = all(
             observed["ka_by_stage"].get(stage)

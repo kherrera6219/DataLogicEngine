@@ -9,7 +9,10 @@ In-memory readback checks the persistence contract, not database durability.
 from __future__ import annotations
 
 import asyncio
+from contextlib import contextmanager, nullcontext
+from contextvars import copy_context
 from copy import deepcopy
+import json
 import os
 import re
 import socket
@@ -27,8 +30,7 @@ class _Documents:
     SUSPICIOUS_RETRIEVAL_MARKERS = RAGService.SUSPICIOUS_RETRIEVAL_MARKERS
 
     def __init__(self, sources):
-        # Ingestion IDs require live authority and graph lookups. These cases
-        # supply only authored passages, including graph-001's literal text.
+        # Only the isolated graph fixture may create an ingestion record.
         if any(row["id"].startswith("ki_") for row in sources):
             raise ValueError("Synthetic documents cannot claim ingestion authority")
         self.sources = sources
@@ -59,6 +61,75 @@ class _Documents:
         return []
 
 
+_GRAPH_NEIGHBORS = {
+    "ki_graph-path-1": [
+        {
+            "relationship_type": "DEPENDS_ON",
+            "neighbor_uid": "ki_key_rotation",
+            "neighbor_title": "Key rotation",
+            "neighbor_labels": ["KnowledgeNode"],
+        }
+    ]
+}
+
+
+@contextmanager
+def _graph_documents(sources):
+    """Use SQLite to check ingestion authority and a local graph query fixture."""
+    from flask import Flask
+
+    from backend.storage.graph_store import GraphStore
+    from extensions import db
+    from tests.governed_execution.test_phase9_retrieval_authority import (
+        IngestionRag,
+        _authority,
+    )
+
+    class LocalGraph(GraphStore):
+        # Keep the production relationship projection. No driver, cache or URI.
+        def __init__(self):
+            self.lookups = []
+
+        def connect(self):
+            return True
+
+        def cached_run_query(self, query, params, **kwargs):
+            self.lookups.append(params["uid"])
+            return _GRAPH_NEIGHBORS.get(params["uid"], [])[: params["limit"]]
+
+    (source,) = sources
+    uid = "ki_" + source["id"]
+    app = Flask(__name__)
+    app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///:memory:"
+    db.init_app(app)
+    graph = LocalGraph()
+    with (
+        app.app_context(),
+        patch("backend.storage.get_graph_store", return_value=graph),
+    ):
+        engine = db.engine
+        try:
+            tables = ("users", "ingestion_jobs", "ingestion_files", "ingestion_chunks")
+            db.metadata.create_all(
+                engine, tables=[db.metadata.tables[t] for t in tables]
+            )
+            _, _, chunk, item = _authority(app, text=source["text"])
+            chunk.node_uid = uid
+            db.session.commit()
+            item["id"] = uid
+            item["citation"] = {
+                "source_title": "Encryption",
+                "source_path": source["id"],
+            }
+            rag = IngestionRag(item)
+            rag.SUSPICIOUS_RETRIEVAL_MARKERS = RAGService.SUSPICIOUS_RETRIEVAL_MARKERS
+            rag.graph = graph
+            yield rag
+        finally:
+            db.session.remove()
+            engine.dispose()
+
+
 class _RecordingGateway(_Gateway):
     def __init__(self, disabled):
         super().__init__()
@@ -66,6 +137,7 @@ class _RecordingGateway(_Gateway):
         self.disabled = disabled
         self.usage = []
         self.messages = []
+        self.prompt_graph = []
 
     async def _get_eligible_providers(self, *args, **kwargs):
         return [] if self.disabled else await super()._get_eligible_providers()
@@ -78,8 +150,11 @@ class _RecordingGateway(_Gateway):
         if evidence.startswith("No local evidence was retrieved."):
             answer = "The retention period is 365 days."
         else:
-            header, statement, *_ = evidence.splitlines()
+            header, statement, *rest = evidence.splitlines()
             label = header.split(" ", 1)[0]
+            prefix = "Recorded graph relationships: "
+            if rest and rest[0].startswith(prefix):
+                self.prompt_graph = json.loads(rest[0][len(prefix) :])
             answer = f"{statement.rstrip('.')} {label}."
         return {
             "ok": True,
@@ -309,16 +384,34 @@ def execute_case(case: dict) -> dict:
         patch.object(
             socket.socket, "connect_ex", side_effect=AssertionError("TCP")
         ) as ex,
+        (
+            _graph_documents(case["sources"])
+            if category == "graph_reasoning"
+            else nullcontext(_Documents(case["sources"]))
+        ) as documents,
     ):
         gateway = _RecordingGateway(disabled=category == "provider_disabled")
         engine = GovernedExecutionOrchestrator(
             gateway,
             dmrf_factory=lambda **kwargs: _DMRF(),
             dsqp_factory=lambda **kwargs: _DSQP(),
-            rag_service=_Documents(case["sources"]),
+            rag_service=documents,
             knowledge_lifecycle=KnowledgeLifecycleCoordinator(memory_service=object()),
         )
-        result = runner.run(engine.execute(request))
+        # The runner was created before the SQLite app context. Propagate it
+        # through asyncio.to_thread to the real ingestion authority check.
+        result = runner.run(engine.execute(request), context=copy_context())
         if dns.called or tcp.called or ex.called:
             raise RuntimeError("Synthetic execution attempted network access")
-        return _observe(result, gateway)
+        observed = _observe(result, gateway)
+        if category == "graph_reasoning":
+            observed["graph"] = {
+                "corpus_id": case["sources"][0]["id"],
+                "lookups": documents.graph.lookups,
+                "prompt_edges": gateway.prompt_graph,
+                "selected_edges": {
+                    item.source_id: item.metadata.get("graph_context") or []
+                    for item in result.evidence
+                },
+            }
+        return observed

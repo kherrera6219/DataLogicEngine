@@ -111,6 +111,7 @@ def test_offline_execution_observes_the_entire_corpus_without_changing_it():
     for name in (
         "normal-chat-001",
         "retrieval-001",
+        "graph-001",
         "contradiction-001",
         "injection-001",
         "simulation-001",
