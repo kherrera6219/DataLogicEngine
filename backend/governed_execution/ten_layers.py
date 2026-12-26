@@ -813,6 +813,21 @@ class GovernedTenLayerStages:
                 "The available evidence conflicts with the proposed answer. "
                 "Review the source passages before relying on this claim."
             )
+        stale_ids = {
+            item.evidence_id
+            for item in context.evidence
+            if item.evidence_id and item.freshness_score == 0
+        }
+        if stale_ids and any(
+            link.evidence_id in stale_ids and link.relationship == "insufficient"
+            for claim in context.claims
+            if claim.status == "insufficient"
+            for link in claim.evidence_links
+        ):
+            return (
+                "A cited source is stale. I could not verify the answer against "
+                "current evidence. Please provide an up-to-date source."
+            )
         return (
             "DataLogicEngine could not produce an evidence-supported answer from the "
             "available sources. Review the cited evidence or provide additional sources."
