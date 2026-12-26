@@ -45,9 +45,9 @@ The full 213-row matrix is available in `ka-integration-authority.json` and
 | `backend/truth_engine/truth_core/engine.py` | ten_layer | `canonical_stage_library` | CP19-D | no_independent_provider_answer_or_persistence_path |
 | `backend/truth_engine/truth_core/refinement_orchestrator.py` | twelve_step_refinement | `canonical_candidate` | CP19-G | migrate_to_one_bounded_post_candidate_subgraph |
 | `backend/governed_execution/prompt.py` | provider_refinement | `canonical_message_adapter` | CP19-G | one_authorized_rewrite_after_step_findings |
-| `core/simulation/refinement_workflow.py` | twelve_step_refinement | `broken_reference_removal_candidate` | CP19-G | forbidden_after_cp19_g |
+| `archive/core_simulation/refinement_workflow.py` | twelve_step_refinement | `broken_reference_removal_candidate` | CP19-G | forbidden_after_cp19_g |
 | `core/system/refinement_orchestrator.py` | twelve_step_refinement | `legacy_nonproduction` | CP19-G | forbidden_after_cp19_g |
-| `core/simulation/refinement_orchestrator.py` | twelve_step_refinement | `legacy_simulation_only` | CP19-G | forbidden_from_product_answer_path |
+| `core/orchestration/refinement_orchestrator.py` | twelve_step_refinement | `legacy_simulation_only` | CP19-G | forbidden_from_product_answer_path |
 | `core/persona/quad/mathematical_framework/refinement.py` | twelve_step_refinement | `mathematical_reference_fixture` | CP19-G | test_and_reference_only |
 | `backend/dsqp/dsqp_orchestrator.py` | quad_persona_dsqp | `canonical_profile_construction` | CP19-F | retain_inside_governed_product_owner |
 | `core/persona/quad/pod_orchestrator/orchestrator.py` | quad_persona_dsqp | `canonical_scaling_library_candidate` | CP19-F | use_only_through_dsqp_truthcore_adapter |

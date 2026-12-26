@@ -8,6 +8,10 @@ from collections.abc import Iterable, Mapping
 from typing import Optional
 
 
+TRACE_REPLAY_UNAVAILABLE_MESSAGE = (
+    "Trace replay is unavailable. No new run was started."
+)
+
 DEFAULT_SAFE_FRAGMENTS = {
     "not allowed": "Operation not allowed",
     "messages required": "Messages required",
@@ -28,6 +32,13 @@ def normalize_public_error_message(
     """Return only canonical public messages, never raw exception text."""
     if not raw_error:
         return fallback
+
+    # G18: only this fixed response may survive the default 5xx sanitizer.
+    if (
+        safe_fragments is DEFAULT_SAFE_FRAGMENTS
+        and raw_error == TRACE_REPLAY_UNAVAILABLE_MESSAGE
+    ):
+        return TRACE_REPLAY_UNAVAILABLE_MESSAGE
 
     lowered = str(raw_error).strip().lower()
     canonical_messages = (

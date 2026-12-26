@@ -35,7 +35,7 @@ def test_imports():
         print(f"FAIL: AxisSystem error: {e}")
 
     try:
-        from core.simulation.layer6_neural_analysis import Layer6NeuralAnalysis
+        from archive.core_simulation.layer6_neural_analysis import Layer6NeuralAnalysis
 
         print("PASS: Layer6NeuralAnalysis imported")
         Layer6NeuralAnalysis()
@@ -44,7 +44,7 @@ def test_imports():
         print(f"FAIL: Layer6NeuralAnalysis error: {e}")
 
     try:
-        from core.simulation.refinement_workflow import RefinementWorkflow
+        from archive.core_simulation.refinement_workflow import RefinementWorkflow
 
         print("PASS: RefinementWorkflow imported")
         rw = RefinementWorkflow()

@@ -45,6 +45,8 @@ type ReplayResponse = {
   queue: OfflineQueueSnapshot;
 };
 
+const reviewWarning = 'A retry may still be active or have been interrupted. Check provider usage and the trace before deleting or resubmitting to avoid being charged twice.';
+
 function isQueueSnapshot(value: unknown): value is OfflineQueueSnapshot {
   if (!value || typeof value !== 'object') return false;
   const candidate = value as Partial<OfflineQueueSnapshot>;
@@ -86,9 +88,11 @@ export function OfflineQueueManager() {
       if (!isQueueSnapshot(result)) throw new Error('Queue status response was invalid.');
       setSnapshot(result);
       if (announce) setAnnouncement('Offline replay queue refreshed.');
+      return true;
     } catch (refreshError) {
       setSnapshot(null);
       setError(refreshError instanceof Error ? refreshError.message : 'Offline replay queue is unavailable.');
+      return false;
     } finally {
       setLoading(false);
     }
@@ -117,6 +121,8 @@ export function OfflineQueueManager() {
   }, []);
 
   const pendingCount = snapshot?.counts.pending ?? 0;
+  const reviewCount = snapshot?.counts.review_required ?? snapshot?.items.filter((item) => item.status === 'review_required').length ?? 0;
+  const reviewLabel = reviewCount ? `, ${reviewCount} for review` : '';
   const itemCount = snapshot?.items.length ?? 0;
   const orderedItems = useMemo(
     () => [...(snapshot?.items ?? [])].sort((left, right) =>
@@ -134,14 +140,21 @@ export function OfflineQueueManager() {
       const result = await request<ReplayResponse>('/gateway/offline-queue/replay', { method: 'POST' });
       if (!result || !isQueueSnapshot(result.queue)) throw new Error('Replay response was invalid.');
       setSnapshot(result.queue);
-      const failed = result.results.filter((item) => item.status !== 'completed').length;
-      const message = failed
-        ? `Replay finished: ${result.replayed - failed} completed and ${failed} remain pending or failed.`
-        : `Replay finished: ${result.replayed} request${result.replayed === 1 ? '' : 's'} completed.`;
+      const review = result.results.filter((item) => item.status === 'review_required').length;
+      const failed = result.results.filter((item) => item.status !== 'completed' && item.status !== 'review_required').length;
+      const completed = result.results.filter((item) => item.status === 'completed').length;
+      const message = review
+        ? `Replay finished. ${completed} completed, ${review} ${review === 1 ? 'requires' : 'require'} review${failed ? `, ${failed} pending or failed` : ''}.`
+        : failed
+          ? `Replay finished: ${result.replayed - failed} completed and ${failed} remain pending or failed.`
+          : `Replay finished: ${result.replayed} request${result.replayed === 1 ? '' : 's'} completed.`;
       setAnnouncement(message);
-      toast(message, failed ? 'warning' : 'success');
+      toast(message, failed || review ? 'warning' : 'success');
     } catch (replayError) {
-      const message = replayError instanceof Error ? replayError.message : 'Offline replay failed.';
+      // Dispatch may already have happened. Reconcile metadata only, never retry the POST.
+      const refreshed = await refresh();
+      const reason = replayError instanceof Error ? replayError.message : 'Offline replay failed.';
+      const message = refreshed ? reason : reason + ' Queue status unavailable. ' + reviewWarning;
       setError(message);
       toast(message, 'error');
     } finally {
@@ -150,7 +163,7 @@ export function OfflineQueueManager() {
   };
 
   const handleDelete = async (item: OfflineQueueItem) => {
-    if (!window.confirm(`Delete queue record ${item.id.slice(0, 8)}? This cannot be undone.`)) return;
+    if (!window.confirm(`Delete queue record ${item.id.slice(0, 8)}? This cannot be undone.${item.status === 'review_required' ? ' ' + reviewWarning : ''}`)) return;
     setAction(item.id);
     setError(null);
     try {
@@ -168,7 +181,7 @@ export function OfflineQueueManager() {
 
   const handleClear = async () => {
     if (!snapshot?.items.length) return;
-    if (!window.confirm(`Delete all ${snapshot.items.length} offline queue records? This cannot be undone.`)) return;
+    if (!window.confirm(`Delete all ${snapshot.items.length} offline queue records? This cannot be undone.${reviewCount ? ' ' + reviewWarning : ''}`)) return;
     setAction('clear');
     setError(null);
     const results = await Promise.allSettled(
@@ -206,10 +219,10 @@ export function OfflineQueueManager() {
         size="sm"
         className="h-8 gap-2"
         onClick={() => setOpen(true)}
-        aria-label={`Review offline replay queue${snapshot ? `, ${pendingCount} pending` : ''}`}
+        aria-label={`Review offline replay queue${snapshot ? `, ${pendingCount} pending${reviewLabel}` : ''}`}
       >
         <Archive className="h-3.5 w-3.5" aria-hidden="true" />
-        Replay Queue{snapshot ? ` (${pendingCount})` : ''}
+        Replay Queue{snapshot ? ` (${pendingCount}${reviewLabel})` : ''}
       </Button>
 
       <Dialog open={open} onOpenChange={setOpen}>
@@ -235,13 +248,19 @@ export function OfflineQueueManager() {
                 <span className="text-muted-foreground">Snapshot: {formatDate(snapshot.snapshot_at)}</span>
               </div>
 
+              {reviewCount > 0 && (
+                <p role="status" aria-live="polite" aria-atomic="true" className="rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-sm text-amber-950 dark:text-amber-100">
+                  <strong>{reviewCount} for review.</strong> Replay skips these requests. {reviewWarning}
+                </p>
+              )}
+
               {orderedItems.length ? (
                 <ul className="space-y-3" aria-label="Offline queue records">
                   {orderedItems.map((item) => (
                     <li key={item.id} className="rounded-md border p-4">
                       <div className="flex items-start justify-between gap-4">
-                        <div className="min-w-0 space-y-1 text-sm">
-                          <p className="font-semibold">{item.status || 'unknown'} · {item.failure_class || 'failure class unavailable'}</p>
+                        <div className="min-w-0 space-y-1 text-sm [overflow-wrap:anywhere]">
+                          <p className="font-semibold">{item.status === 'review_required' ? 'Review required' : item.status || 'unknown'} · {item.failure_class || 'failure class unavailable'}</p>
                           <p className="font-mono text-xs text-muted-foreground">ID {item.id}</p>
                           <p>Created: {formatDate(item.created_at)} · Expires: {formatDate(item.expires_at)}</p>
                           <p>{item.encrypted ? 'Encrypted payload' : 'Encryption state unavailable'} · {item.payload_bytes ?? 'Unknown'} bytes · {item.attempts ?? 0} replay attempts</p>

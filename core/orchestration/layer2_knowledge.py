@@ -303,7 +303,7 @@ class Layer2KnowledgeEngine:
         for mapping_key, concepts in self.honeycomb_mappings.items():
             pillars_in_mapping = mapping_key.split("_")
 
-            relevance = 0
+            relevance: float = 0
             for pillar in pillars_in_mapping:
                 if pillar == primary_pillar:
                     relevance += 0.6
@@ -332,7 +332,7 @@ class Layer2KnowledgeEngine:
             else:
                 from backend.storage import (
                     get_uskd_memory_graph,
-                )  # inversion:ok — injected or lazy optional graph
+                )  # inversion:ok (see tests/unit/test_cr_d4_optional_imports.py::test_graph_links_do_not_invent_missing_neighbors) CR-D4 — injected or lazy optional graph
 
             graph = get_uskd_memory_graph()
             anchors = []

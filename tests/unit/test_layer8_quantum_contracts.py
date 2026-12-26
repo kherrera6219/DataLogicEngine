@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from core.simulation.layer8_quantum_computer import (
+from archive.core_simulation.layer8_quantum_computer import (
     FidelityProjectionModule,
     QuantumCollapseSimulator,
     QuantumEntanglementManager,

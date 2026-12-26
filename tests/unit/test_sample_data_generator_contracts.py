@@ -2,7 +2,7 @@
 
 import random
 
-from core.simulation.data_generator import (
+from archive.core_simulation.data_generator import (
     distribute_nodes,
     generate_all_axis_data,
     generate_relationships,

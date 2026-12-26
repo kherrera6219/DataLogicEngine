@@ -1,47 +1,93 @@
 <div align="center">
 
+<img src="frontend/public/icons/icon-192.png" width="96" alt="">
+
 # DataLogicEngine
 
-**A Windows desktop and local API for tracing how AI answers use your sources,
-model providers, and policies.**
+**Trace an AI answer from the claim back to the source.**
 
-[![CI](https://github.com/kherrera6219/DataLogicEngine/actions/workflows/ci.yml/badge.svg)](https://github.com/kherrera6219/DataLogicEngine/actions/workflows/ci.yml)
-[![Security](https://github.com/kherrera6219/DataLogicEngine/actions/workflows/security.yml/badge.svg)](https://github.com/kherrera6219/DataLogicEngine/actions/workflows/security.yml)
-[![Version](https://img.shields.io/badge/version-4.5.0-informational)](CHANGELOG.md)
-[![Status](https://img.shields.io/badge/status-engineering%20evaluation-orange)](#project-status)
-[![Python](https://img.shields.io/badge/python-3.11-3776AB)](requirements.txt)
-[![Node](https://img.shields.io/badge/node-24-339933)](frontend/package.json)
-[![Platform](https://img.shields.io/badge/platform-Windows%2011-0078D4)](docs/PRODUCT_REQUIREMENTS.md)
-[![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-[![Last commit](https://img.shields.io/github/last-commit/kherrera6219/DataLogicEngine)](https://github.com/kherrera6219/DataLogicEngine/commits/main)
+[![Windows 11](https://img.shields.io/badge/Windows_11-x64-0078D4)](docs/INSTALLATION_GUIDE.md#supported-target)
+[![Version](https://img.shields.io/badge/version-4.5.0-345995)](CHANGELOG.md)
+[![Release blocked](https://img.shields.io/badge/release-blocked-B45309)](#project-status)
+[![License](https://img.shields.io/badge/license-MIT-13795B)](LICENSE)
 
-[Evaluate](#evaluate-an-answer) · [Architecture](#how-it-works) ·
-[Data handling](#data-handling) · [Quickstart](#quickstart) · [Configuration](#configuration) ·
-[API](#client-integration) · [Operations](#operations) ·
-[Release gates](#project-status) · [Guides](#documentation) · [Support](#support)
-
-![DataLogicEngine governed chat with its trace panel](frontend/public/screenshots/chat-1440x900.png)
+[See a trace](#evaluate-an-answer) · [Get started](#quickstart) · [Explore the architecture](#how-it-works) · [Connect an app](#client-integration) · [Browse the guides](#documentation)
 
 </div>
 
-*Development preview using a mocked API. The screenshots illustrate the interface
-and do not establish installed-build behavior.*
+DataLogicEngine is a Windows desktop app and local API for teams that need to
+explain **which source supported an answer, which policy applied, and why a run
+stopped**. Ask in Chat or connect an application on the same machine. Open the
+run in Trace Explorer to compare individual claims with the passages the system
+retrieved, including evidence the model left out.
 
-DataLogicEngine connects a Windows operator and approved same-host applications
-to a cloud model through a shared backend. The operator selects the provider,
-manages local knowledge, and can inspect a run in Trace Explorer. An application
-uses its own scoped client key while the backend holds the provider credentials.
+> [!IMPORTANT]
+> **Engineering evaluation only.** The 4.5.0 installer is unsigned. Production
+> and public release remain [blocked](#project-status). Cloud models can receive
+> excerpts from local files. Review [what leaves the machine](#data-handling)
+> before adding documents.
 
-For example, a change manager can ask which maintenance window a runbook
-allows, check the cited revision, and see whether a model call or a policy
-decision affected the result. A reviewer can use the run ID to investigate
-a disputed answer.
+## Evaluate an answer
 
-> [!WARNING]
-> **Engineering evaluation only.** Version 4.5.0 is not approved for production
-> or public release. The Windows installer is unsigned, and installed-system,
-> accessibility, provider, recovery, independent-review, pilot, and soak
-> acceptance are still open release gates. See [Project status](#project-status).
+**Should every backup be encrypted?** In this example the answer cites a real
+passage. A second revision of the same policy gives the opposite instruction.
+
+| What the reviewer sees | What it means |
+|---|---|
+| Claim · “Encrypt all backup files [S1].” | Follow the citation to the exact text. |
+| Revision 2026.1 · “All backup files must be encrypted.” | The cited passage supports the claim. |
+| Revision 2026.2 · “Do not encrypt backup files.” | Retrieval found a conflicting passage the answer omitted. |
+| Outcome · **Abstained** | Resolve which revision governs before acting. |
+
+![Trace Explorer showing an abstention, the cited passage and the conflicting uncited revision](reports/remediation/2026-12-25-Stage3-local/ui-evidence-1280-light-100.png)
+
+*The trace above uses synthetic data rendered by the application components.
+It illustrates the review process. It does not measure how often a live model
+or the verifier detects a conflict.*
+
+[Dark view](reports/remediation/2026-12-25-Stage3-local/ui-evidence-640-dark-100.png) ·
+[Stage details](reports/remediation/2026-12-25-Stage3-local/ui-stages-1280-light-100.png) ·
+[Reopened chat](reports/remediation/2026-12-25-Stage3-local/ui-saved-reopened-chat.png) ·
+[Visual review record](reports/remediation/2026-12-25-Stage3-local/ui-independent-review.json)
+
+<details>
+<summary><strong>Try a two-question evaluation with a test provider</strong></summary>
+
+Cloud requests can incur charges. Use an approved test account, set
+`PROVIDER_WEB_SEARCH_ENABLED=false` and restart the backend. This isolates
+the document exercise from hosted search. Inference still uses the provider.
+
+1. Save the following text as `maintenance-rev3.txt` and add it in
+   **Knowledge → Sources**. Wait for ingestion to complete.
+
+   > The maintenance window is Sunday 02:00–04:00 Pacific.
+   > The change manager approves exceptions.
+
+2. Ask in Chat, “According to revision 3, when can we make changes and who
+   approves exceptions? Cite the source.” Check the day, time zone and approver.
+3. Ask, “What is the rollback deadline?” The file gives no deadline.
+   Record any specific deadline attributed to this file as an error.
+4. Open the corresponding trace. Check the quote, revision and claim position.
+   Retain the run ID, build, model and outcome. Record a missing passage
+   separately from a passage that contradicts the answer.
+
+Read `governance_score` alongside `governance_score_measurement`. A missing
+measurement is unknown. A high score alone cannot establish the truth of a claim.
+
+</details>
+
+## Features
+
+| Your task | Start here | What to look for |
+|---|---|---|
+| Ask a question | [Chat](docs/USER_GUIDE.md#core-workflows) | Answer, citations and stated limitations |
+| Inspect a document | [Knowledge → Sources and Graph](docs/USER_GUIDE.md#phase-9-knowledge-lifecycle-controls) | Source, revision, provenance and related records |
+| Investigate a decision | [Trace Explorer](docs/ARCHITECTURE.md#observability-and-traceability) | Run ID, stages, claims, policy outcome and missing measurements |
+| Review algorithm execution | [Tools → Algorithms and Run History](docs/DEVELOPER_GUIDE.md#knowledge-algorithms-and-simulation) | Input contract and recorded result, with administrator access |
+| Connect other software | [Client Gateway](docs/INTERFACE_INTEGRATION.md#client-gateway-profiles) | Separate keys, permissions, virtual models and spending limits |
+
+These labels follow the current source. Check the [change log](CHANGELOG.md)
+for differences from an earlier installation.
 
 <details>
 <summary>Document control</summary>
@@ -50,7 +96,7 @@ a disputed answer.
 |---|---|
 | Document ID | DLE-ROOT-001 |
 | Title | Product entry point |
-| Document version | v2.2.0 |
+| Document version | v3.0.0 |
 | Product version | 4.5.0 |
 | Status | release_blocked |
 | Audience | Users, evaluators, integrators, and professional reviewers |
@@ -64,49 +110,14 @@ a disputed answer.
 
 </details>
 
-## Features
-
-| Task | Where to start | What to inspect |
-|---|---|---|
-| Ask about a document | Chat | Answer, citations, and any limitations |
-| Review local knowledge | Knowledge → Sources and Graph | Source revision, provenance, and linked records |
-| Investigate an answer | Trace Explorer | Executed stages, evidence, verdict, and measurement status |
-| Evaluate a Knowledge Algorithm | Tools → Algorithms | Input schema, example validation, and actual result |
-| Review earlier work | Tools → Run History | Run identity and outcome |
-| Connect software | Client gateway | Client scopes, quotas, model availability, and errors |
-
-These labels follow the source tree. The installed 4.5.0 candidate can have
-different navigation. See the [change log](CHANGELOG.md) for unreleased changes.
-
-## Evaluate an answer
-
-Use a synthetic document and a provider account approved for testing.
-Cloud requests can incur charges. For a local-source exercise, turn off
-provider web search before starting the backend.
-
-1. Create a text file called `Maintenance policy, revision 3` containing
-   “The maintenance window is Sunday 02:00–04:00 Pacific. The change manager
-   approves exceptions.” Add it under **Knowledge → Sources** and check
-   that ingestion completes.
-2. Ask in Chat, “According to revision 3, when can we make changes, and who
-   approves exceptions? Cite the source.” Check both facts against the file.
-3. Ask, “What is the rollback deadline?” The document gives no deadline.
-   Record an unsupported time as a failed check, even if the answer sounds
-   plausible or carries a citation.
-4. Open the corresponding trace. Compare the retrieved material with the
-   cited passage. Record missing evidence separately from an incorrect answer.
-   Save the run ID, build, model, source revision, and outcome for review.
-
-A `governance_score` describes checks on a run. Read it alongside
-`governance_score_measurement`. A missing measurement is unknown, and a high
-score cannot establish that a claim is true.
-
 <details>
-<summary><strong>More screenshots</strong></summary>
+<summary><strong>View the desktop interface with sample data</strong></summary>
 
 Captured from the development frontend with a mocked local API
 (`frontend/scripts/capture-readme-screenshots.mjs`). They show the interface
 only and are not installed-product evidence.
+
+![Chat with a trace panel](frontend/public/screenshots/chat-1440x900.png)
 
 | Dashboard | Knowledge graph |
 |---|---|
@@ -120,38 +131,54 @@ only and are not installed-product evidence.
 
 ```mermaid
 flowchart TD
-  Desktop["Windows desktop"] --> Control["Local backend"]
-  Client["Same-host client"] --> Gateway["Scoped API gateway"]
+  Desktop["Desktop chat"] --> Control["Local backend"]
+  Client["Same-host application"] --> Gateway["Client Gateway"]
   Gateway --> Control
-  Control --> Policy["Policy and orchestration"]
-  Policy --> Knowledge["Local retrieval and reasoning"]
-  Policy --> Model["Configured cloud provider"]
-  Policy --> Trace["Run evidence and trace"]
+  Control --> Policy["Check permissions, limits and policy"]
+  Policy -->|Allowed| Context["Select local evidence"]
+  Context --> Provider["Configured cloud model"]
+  Provider --> Review["Check claims and citations"]
+  Review --> Decision["Answer or abstain"]
+  Policy -->|Blocked| Record["Record outcome and trace"]
+  Decision --> Record
 ```
+
+*This diagram follows a governed chat request. Tools, simulations and
+asynchronous jobs have their own execution paths.*
 
 ### From question to evidence
 
-1. **Admission.** The backend identifies the desktop session or client key
-   and checks applicable scopes, limits, and policy.
-2. **Context.** Retrieval can combine document matches, graph relationships,
-   and memory. The Universal Knowledge Graph organizes context across 17 axes.
-   Inspect the selected records to see which context actually contributed.
-3. **Execution.** Depending on the request, the pipeline can run Knowledge
-   Algorithms, invoke approved tools, perform simulations, or call the selected
-   model. Check the input contract before using an algorithm example.
-4. **Review.** Compare the outcome with the trace. A policy block, an unavailable
-   capability, and a provider failure call for different responses. A completed
-   run can still contain unsupported claims.
+1. **Admit the request.** The desktop uses a session. Each approved client
+   uses its own scoped key. The backend holds the provider credentials.
+2. **Select context.** Retrieval can combine document passages, graph
+   relationships and memory. The [17-axis knowledge framework](docs/ARCHITECTURE.md#17-axis-knowledge-framework)
+   organizes context. Check which records the run actually retrieved.
+3. **Run the selected workflow.** A workflow can invoke Knowledge Algorithms,
+   personas, tools or a model. Compare [algorithm execution records](reports/remediation/2026-12-25-Stage3-local/algorithm_review.md)
+   with the [interface contract](docs/INTERFACE_INTEGRATION.md#knowledge-algorithm-interface-contract).
+   A proposed action alone does not prove a write occurred.
+4. **Review the outcome.** Match the answer position and citation label
+   to the stored passage. Check policy decisions, missing evidence and
+   execution errors separately. Save the run ID for follow-up.
 
-| Component | Responsibility |
+<details>
+<summary><strong>Runtime components and design references</strong></summary>
+
+| Layer | Responsibility |
 |---|---|
-| Electron, Next.js, React | Desktop shell and operator interface |
-| Python, Flask, SQLAlchemy | Session handling, gateway, orchestration, and persistence |
-| PostgreSQL and Redis | Relational state and caching |
+| Electron, Next.js and React | Windows shell, operator console and trace views |
+| Flask and SQLAlchemy | Session handling, gateway, orchestration and persistence |
+| PostgreSQL and Redis | Relational state and cache |
 | Neo4j and ChromaDB | Graph traversal and vector retrieval |
-| S3-compatible object storage | Document and object storage, with MinIO in development Compose |
+| S3-compatible object storage | Document objects, with MinIO in development Compose |
 
-See [Architecture](docs/ARCHITECTURE.md) and [Data architecture](docs/DATA_ARCHITECTURE.md).
+[Runtime architecture](docs/ARCHITECTURE.md#high-level-component-map) ·
+[Data architecture](docs/DATA_ARCHITECTURE.md) ·
+[Memory authority](docs/MEMORY_AUTHORITY.md) ·
+[Reasoning boundaries](docs/DMRF_TRUTH_BOUNDARY.md) ·
+[Algorithm validation](docs/KA_TRUTHCORE_VALIDATION_DOSSIER.md)
+
+</details>
 
 ## Data handling
 
@@ -178,10 +205,20 @@ and evidence. Standards mappings do not certify an installation.
 
 ## Quickstart
 
-For an existing Windows installation, start with the [User Guide](docs/USER_GUIDE.md)
-and [evaluation exercise](#evaluate-an-answer). The steps below run a **development
-checkout**. Use a separate test machine or VM with its own data stores. Do not
-point development migrations at an installed system.
+| Starting point | First step |
+|---|---|
+| No installation or provider key | [Inspect the example trace](#evaluate-an-answer) or [review recorded execution checks](reports/remediation/2026-12-25-Stage3-local/execution_checks.json). |
+| Existing engineering installation | Read the [first-run workflow](docs/USER_GUIDE.md#first-run-workflow) and [first-use checks](docs/INSTALLATION_GUIDE.md#first-use-acceptance). |
+| Application developer | [Check client access](#check-access-without-submitting-a-prompt) before sending a prompt. |
+| Source contributor | Use the isolated Windows setup below. |
+
+<details>
+<summary><strong>Set up the development stack in PowerShell</strong></summary>
+
+Use a separate test machine or VM with its own data stores. Never run
+development migrations against your installed system. The clone command
+checks out the default branch. Select the revision you intend to evaluate
+before installing its dependencies.
 
 ### Prepare a Windows development environment
 
@@ -196,7 +233,7 @@ Set-Location DataLogicEngine
 py -3.11 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --require-hashes -r requirements.lock
 npm --prefix frontend ci
-Copy-Item .env.template .env
+if (!(Test-Path .env)) { Copy-Item .env.template .env }
 ```
 
 Edit `.env` before startup. Preserve existing settings if you already have a
@@ -208,6 +245,11 @@ checkout. Never commit the file or paste its contents into an issue.
 | `POSTGRES_PASSWORD`, `DATABASE_URL` | Set a new password and replace the example URL with `postgresql://postgres:<password>@127.0.0.1:5432/ukg_db` using the same URL-safe password. |
 | `NEO4J_PASSWORD`, `OBJECT_ACCESS_KEY`, `OBJECT_SECRET_KEY` | Add or uncomment these values and supply distinct development credentials. |
 | `PROVIDER_WEB_SEARCH_ENABLED` | Add `false` for the local-source exercise. |
+
+The [Windows launcher](scripts/windows/start_local_stack.ps1) checks for
+`OPENAI_API_KEY`, `GOOGLE_API_KEY` or `GEMINI_API_KEY` in `.env`. Supply an
+approved test key before startup. An Anthropic key alone does not satisfy
+this launcher check.
 
 ### Start and verify
 
@@ -230,9 +272,12 @@ When finished, run `.\scripts\windows\stop_local_stack.ps1 -WithDataServices`
 from the checkout. See the [Developer Guide](docs/DEVELOPER_GUIDE.md#local-run-modes)
 for other modes and [packaging instructions](docs/DEVELOPER_GUIDE.md#build-and-packaging).
 
-For an engineering build, follow those packaging prerequisites before running
-`npm --prefix frontend run electron:dist`. A local build does not clear the
-[release gates](#project-status).
+</details>
+
+For an engineering installer, follow the [packaging prerequisites](docs/DEVELOPER_GUIDE.md#build-and-packaging)
+in a fresh disposable checkout. `npm --prefix frontend run electron:dist`
+rebuilds the backend and [replaces earlier setup files](frontend/scripts/copy-installer-to-root.ps1)
+in the checkout root. Preserve rollback copies elsewhere.
 
 ## Configuration
 
@@ -268,8 +313,9 @@ The [version manifest](config/product-versions.json) identifies the product,
 gateway, governed execution, and SDK versions separately. Use the
 [OpenAPI definition](docs/openapi.yaml) for request schemas and the
 [integration guide](docs/INTERFACE_INTEGRATION.md) for authorization and
-compatibility limits. The [SDKs](sdk/) are versioned separately at
-Python 0.9.0 and TypeScript 0.3.0.
+compatibility limits. The [Python SDK 0.9.0](sdk/UKG_Python_SDK/README.md) and
+[TypeScript SDK 0.3.0](sdk/DataLogicEngine_TypeScript_SDK/README.md) have
+independent versions.
 
 ### Check access without submitting a prompt
 
@@ -296,8 +342,8 @@ Grant additional permissions only for the operations the application needs.
 | `GET /runs/{job_id}/result` | Retrieve the result for a job the client owns |
 | `GET /traces/{run_id}` | Review permitted trace data for a run |
 
-**OpenAI-compatible clients.** On source revisions that include
-[PR #144](https://github.com/kherrera6219/DataLogicEngine/pull/144), use
+**OpenAI-compatible clients.** For source builds with the
+[compatibility endpoint](https://github.com/kherrera6219/DataLogicEngine/pull/144), use
 `http://127.0.0.1:5000/v1` as the compatibility base and a DataLogicEngine
 client key. Check the target build before using this path with an installer.
 Some options, including `seed` and `stop`, can be accepted but ignored.
@@ -311,18 +357,20 @@ for unsupported features such as tool calling or JSON output can return 422.
 | Health responds but readiness fails | Check dependency status, database settings, migrations, and port conflicts before sending work. |
 | Client receives 401 or 403 | For 401, check key validity and expiry. For 403, check scopes and ownership. Keep the provider key out of the client. |
 | Client receives 429 | Check the client's rate and daily limits. Respect retry guidance and avoid resubmitting a job already accepted. |
+| Saved trace replay returns 501 | Inspect the existing trace and its download. True replay is unavailable. No new run was initiated. |
+| An offline request needs review | Reconcile the original trace and provider usage before resubmitting. Delivery may have occurred. Items without an owner remain on hold. |
 | A citation looks wrong | Compare the exact claim with the cited text and document revision. Preserve the run ID and flag unsupported claims for review. |
 | A run is blocked | Inspect the policy decision before retrying. Keep controls intact while diagnosing the request. |
 | Restore recovery is pending | Keep the application stopped. Preserve both data directories and follow the [offline recovery procedure](docs/audits/DataLogicEngine_Remediation_2026-12-21.md#recovery-and-reconciliation). |
 | A completed action has an audit warning | Save the audit reference. Reconcile the record before considering any retry. |
 | Usage is unavailable | Check the provider counters and daily ledger. A missing count is unknown, even when the response succeeded. |
 
-**Export and recovery serve different purposes.** The desktop JSON export
+**Before an upgrade.** The desktop JSON export
 contains the local profile and simulation results. It excludes chat history,
 knowledge files, indexes, credentials and application settings. For migration,
 use a recovery archive and keep the recovery passphrase separately.
 
-Before an upgrade, record the build and data schema, create a backup, and
+Record the build and data schema, create a backup, and
 verify recovery in an isolated environment. Keep recovery material separate
 from the archive. Confirm that restored sources and representative records
 are readable before relying on the backup. Follow the
@@ -331,35 +379,82 @@ are readable before relying on the backup. Follow the
 
 ## Development
 
+[![CI](https://github.com/kherrera6219/DataLogicEngine/actions/workflows/ci.yml/badge.svg)](https://github.com/kherrera6219/DataLogicEngine/actions/workflows/ci.yml)
+[![Security](https://github.com/kherrera6219/DataLogicEngine/actions/workflows/security.yml/badge.svg)](https://github.com/kherrera6219/DataLogicEngine/actions/workflows/security.yml)
+[![Python](https://img.shields.io/badge/Python-3.11-3776AB)](requirements.lock)
+[![Node](https://img.shields.io/badge/Node-24-339933)](frontend/package.json)
+[![Latest main commit](https://img.shields.io/github/last-commit/kherrera6219/DataLogicEngine/main)](https://github.com/kherrera6219/DataLogicEngine/commits/main)
+
+Read the [repository map](docs/DEVELOPER_GUIDE.md#repository-structure)
+and [CI quality policy](docs/CI_QUALITY_POLICY.md). The workflow badges
+follow the default branch. The evidence below identifies the specific
+revision tested.
+
+<details>
+<summary><strong>Run the Windows source checks</strong></summary>
+
+Start from the [development checkout](#quickstart). Use a fresh PowerShell
+session without real provider credentials. Keep the test-only Chroma client
+and type-checking packages out of the runtime used for packaging.
+
 ```powershell
-.\.venv\Scripts\python.exe -m pytest tests/ --no-cov -q --tb=short -rE
-.\.venv\Scripts\python.exe -m ruff check .
-.\.venv\Scripts\python.exe -m ruff format --check .
-.\.venv\Scripts\python.exe scripts\dev\check_mypy_baseline.py
+py -3.11 -m venv .venv-test
+$test = '.\.venv-test\Scripts\python.exe'
+& $test -m pip install --require-hashes -r requirements.lock -r requirements-test-chroma.lock
+& $test -m pip check
+$env:FLASK_ENV = 'testing'
+$env:SESSION_SECRET = 'ci-session-secret'
+$env:SECRET_KEY = 'ci-test-secret-key'
+$env:JWT_SECRET_KEY = 'ci-test-jwt-secret'
+$env:OPENAI_API_KEY = 'mock-key-for-ci'
+& $test -m pytest tests/ --no-cov -q --tb=short -rE --strict-markers
+& $test -m ruff check .
+& $test -m ruff format --check .
+
+py -3.11 -m venv .venv-types
+$types = '.\.venv-types\Scripts\python.exe'
+& $types -m pip install --require-hashes -r requirements.lock -r requirements-typecheck.lock
+& $types scripts\dev\check_mypy_baseline.py
+
 npm --prefix frontend run lint
 npm --prefix frontend run typecheck
 npm --prefix frontend run test
 ```
 
-Use the locked `requirements-typecheck.lock` environment for the mypy check.
-Check collection and setup errors alongside failures on Windows. The
-full test matrix, repository layout, and coding rules are in the
-[Developer Guide](docs/DEVELOPER_GUIDE.md).
+Check each command's exit status. Count collection and setup errors as
+failures. Review the [full workflow](.github/workflows/ci.yml) for coverage,
+PostgreSQL, packaging and audit requirements.
+
+</details>
 
 ## Project status
 
-**4.5.0 is an engineering candidate. Production and public release remain
-blocked.** The scope is one owner on Windows 11 x64 or an owner-controlled
-Windows VM with a loopback gateway. Public exposure, multi-tenancy, hosted
-SaaS, Kubernetes, mobile, and macOS/Linux packaging are outside this scope.
+**4.5.0 · Engineering evaluation · Production and public release blocked**
 
-| Review area | Evidence still needed |
+The target is a single owner on a Windows 11 x64 machine or an
+owner-controlled Windows VM, with a loopback gateway. There is no supported
+public gateway, multi-tenant service or macOS/Linux desktop package.
+
+### Verification snapshot
+
+The [December 25, 2026 source run](https://github.com/kherrera6219/DataLogicEngine/commit/866e10fdf6b8430703907f287abe350b85312fb8)
+provides a checkpoint for this work. These checks cover different parts of
+the system. Their counts overlap.
+
+| Check | Observed result |
 |---|---|
-| Distribution | Signed rebuild, clean install, upgrade with retained data, and recovery |
-| Data handling | Whole-product outbound traffic verification under Phase B |
-| Answer quality | Installed provider testing and human review of answers and evidence |
-| Usability | Accessibility checks on the packaged application |
-| Operational readiness | Independent professional review, pilot operation, and 24/72-hour soak tests |
+| [Windows backend](https://github.com/kherrera6219/DataLogicEngine/actions/runs/51764444454/job/160026975008) | 4,585 passed, 19 skipped, no failures or errors |
+| [PostgreSQL concurrency](https://github.com/kherrera6219/DataLogicEngine/actions/runs/51764444454/job/160026975414) | 9 passed on PostgreSQL 18.7 |
+| [Client paths](reports/remediation/2026-12-25-Stage3-local/parity_checks.json) | 47 interactions across nine paths and two disconnect scenarios with a controlled provider |
+| [Algorithm inventory](reports/remediation/2026-12-25-Stage3-local/algorithm_effects.csv) | Of 213 entries, 36 ran in the standard sample, 175 only in qualification and 2 were disabled |
+| [Windows packaging](https://github.com/kherrera6219/DataLogicEngine/actions/runs/51764444454/job/160026975438) | Build, resource checks and portable startup passed. Installed upgrade and recovery remain open. |
+| [CI audit](https://github.com/kherrera6219/DataLogicEngine/actions/runs/51764444454/job/160026975367) and [security audit](https://github.com/kherrera6219/DataLogicEngine/actions/runs/51764444555/job/160026975980) | Both failed. See the [Pillow assessment](HANDOFF.md#pillow-exposure-assessment). |
+
+Release still requires dependency clearance, signed installation and upgrade,
+verified recovery, outbound traffic checks, installed provider and human
+answer review, accessibility acceptance, independent review, pilot operation
+and 24/72-hour soak tests. The source checks do not establish model accuracy
+or production readiness.
 
 ### Versioning and releases
 
@@ -377,24 +472,24 @@ See [Product Requirements](docs/PRODUCT_REQUIREMENTS.md).
 
 ## Documentation
 
-| Guide | For |
-|---|---|
-| [Documentation portal](docs/README.md) | Index of every active document |
-| [Installation Guide](docs/INSTALLATION_GUIDE.md) | Installing, upgrading, backup, and recovery |
-| [Administrator Operations Guide](docs/ADMINISTRATOR_OPERATIONS_GUIDE.md) | Running the app day to day |
-| [Developer Guide](docs/DEVELOPER_GUIDE.md) | Setup, testing, packaging, and repository layout |
-| [Architecture](docs/ARCHITECTURE.md) | System design and runtime boundaries |
-| [Interface Integration](docs/INTERFACE_INTEGRATION.md) | Building an app or agent on the API |
-| [User Guide](docs/USER_GUIDE.md) | Working with the installed application |
-| [Security Architecture](docs/SECURITY_ARCHITECTURE.md) | Reviewing trust boundaries |
-| [Privacy and AI Notice](docs/PRIVACY_AI_NOTICE.md) | Understanding data use |
-| [Maintenance and Disaster Recovery](docs/MAINTENANCE_DISASTER_RECOVERY.md) | Preparing and testing recovery |
-| [Troubleshooting and Support](docs/TROUBLESHOOTING_SUPPORT_GUIDE.md) | Diagnosing problems |
-| [Verification and Validation Report](docs/VERIFICATION_VALIDATION_REPORT.md) | Test and evidence summary |
+Use the [documentation portal](docs/README.md) for the complete index.
+These links go directly to the task or decision.
 
-Archived whitepapers in `docs/archive/` are historical research and may contain
-unverified claims. The previous long-form README is kept in
-[`docs/archive/session-history/`](docs/archive/session-history/README_v1.14.0_2026-12-13.md).
+| I want to… | Start with | Then check |
+|---|---|---|
+| Evaluate the desktop | [Installation status](docs/INSTALLATION_GUIDE.md#current-distribution-status) · [First run](docs/USER_GUIDE.md#first-run-workflow) | [Chat](docs/USER_GUIDE.md#2-start-governed-ai-chat) · [Trace review](docs/USER_GUIDE.md#6-review-traces-and-evidence) |
+| Manage knowledge | [Sources and graph](docs/USER_GUIDE.md#7-explore-graph-and-knowledge-data) | [Data architecture](docs/DATA_ARCHITECTURE.md) · [Memory](docs/MEMORY_AUTHORITY.md) |
+| Integrate an application | [Client approval](docs/USER_GUIDE.md#3-approve-a-client-gateway-application) · [Request modes](docs/INTERFACE_INTEGRATION.md#native-request-modes) | [OpenAPI](docs/openapi.yaml) · [Generated contracts](docs/generated/PRODUCTION_CONTRACT_INDEX.md) |
+| Configure tools | [MCP connector operations](docs/ADMINISTRATOR_OPERATIONS_GUIDE.md#mcp-connector-operations) | [MCP interface](docs/INTERFACE_INTEGRATION.md#mcp-integration-contract) · [Authentication matrix](docs/AUTH_SURFACE_MATRIX.md) |
+| Run the system | [Readiness](docs/ADMINISTRATOR_OPERATIONS_GUIDE.md#startup-and-readiness) · [Provider operations](docs/ADMINISTRATOR_OPERATIONS_GUIDE.md#provider-operations) | [Diagnostics](docs/USER_GUIDE.md#14-review-diagnostics-and-export-a-support-bundle) · [Troubleshooting](docs/TROUBLESHOOTING_SUPPORT_GUIDE.md) |
+| Upgrade or recover | [Backup](docs/ADMINISTRATOR_OPERATIONS_GUIDE.md#backup) · [Upgrade](docs/INSTALLATION_GUIDE.md#upgrade) | [Rollback](docs/INSTALLATION_GUIDE.md#rollback) · [Disaster recovery](docs/MAINTENANCE_DISASTER_RECOVERY.md) |
+| Assess privacy and security | [Privacy and AI notice](docs/PRIVACY_AI_NOTICE.md) · [Security architecture](docs/SECURITY_ARCHITECTURE.md) | [Deployment hardening](docs/DEPLOYMENT_HARDENING.md) · [Security reporting](SECURITY.md) |
+| Review the engineering | [Architecture review path](docs/ARCHITECTURE.md#reviewer-architecture-path) · [Developer guide](docs/DEVELOPER_GUIDE.md) | [Requirements traceability](docs/REQUIREMENTS_TRACEABILITY.md) · [Validation report](docs/VERIFICATION_VALIDATION_REPORT.md) |
+| Assess release readiness | [Professional review index](docs/PROFESSIONAL_REVIEW_INDEX.md) · [Accessibility report](docs/ACCESSIBILITY_CONFORMANCE_REPORT.md) | [Independent review record](docs/INDEPENDENT_REVIEW_RECORD.md) · [Release decision](docs/RELEASE_READINESS_RECORD.md) |
+
+Treat material in [the archive](docs/archive/) as historical context.
+Use the current guides, source contracts and dated test results when assessing
+a build.
 
 ## FAQ
 
@@ -429,6 +524,6 @@ pull request using the [template](.github/pull_request_template.md).
 
 The project-owned source is released under the [MIT License](LICENSE), which
 permits commercial use. Third-party packages, models, and provider APIs keep
-their own terms; see the
+their own terms. See the
 [third-party software index](docs/THIRD_PARTY_SOFTWARE_INDEX.md) and
 [licensing details and history](COMMERCIAL_LICENSE.md). The 4.5.0 installer remains restricted to engineering evaluation.

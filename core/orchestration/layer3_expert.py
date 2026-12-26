@@ -15,9 +15,30 @@ Algorithms:
 
 import logging
 from datetime import datetime, UTC
-from typing import Dict, List, Any, Optional
+from typing import Dict, List, Any, Mapping, NotRequired, Optional, TypedDict
 
 logger = logging.getLogger(__name__)
+
+
+class _PrimaryAnalysis(TypedDict):
+    activated: list[str]
+    responses: dict[str, dict[str, Any]]
+    confidence_scores: dict[str, float]
+
+
+class _Layer3Metadata(TypedDict):
+    layer: int
+    layer_name: str
+    processing_start: str
+    experts_activated: list[str]
+    regulatory_analysis: dict[str, Any]
+    compliance_analysis: dict[str, Any]
+    conflicts: list[dict[str, Any]]
+    primary_analysis: NotRequired[_PrimaryAnalysis]
+    integrated_analysis: NotRequired[dict[str, Any]]
+    processing_end: NotRequired[str]
+    processing_duration_ms: NotRequired[float]
+    layer_confidence: NotRequired[float]
 
 
 class Layer3ExpertEngine:
@@ -159,7 +180,7 @@ class Layer3ExpertEngine:
 
         enhanced_context = context.copy()
 
-        layer3_metadata = {
+        layer3_metadata: _Layer3Metadata = {
             "layer": 3,
             "layer_name": "Expert Simulation Layer",
             "processing_start": start_time.isoformat(),
@@ -231,7 +252,7 @@ class Layer3ExpertEngine:
         query: str,
         pillar_context: Dict[str, Any],
         expert_roles: List[Dict[str, Any]],
-    ) -> Dict[str, Any]:
+    ) -> _PrimaryAnalysis:
         """
         Activate primary personas (Knowledge & Sector experts).
 
@@ -243,7 +264,11 @@ class Layer3ExpertEngine:
         Returns:
             Primary persona analysis results
         """
-        analysis_result = {"activated": [], "responses": {}, "confidence_scores": {}}
+        analysis_result: _PrimaryAnalysis = {
+            "activated": [],
+            "responses": {},
+            "confidence_scores": {},
+        }
 
         if self.persona_engine:
             try:
@@ -390,7 +415,7 @@ class Layer3ExpertEngine:
 
     def _integrate_analyses(
         self,
-        primary: Dict[str, Any],
+        primary: Mapping[str, Any],
         regulatory: Dict[str, Any],
         compliance: Dict[str, Any],
     ) -> Dict[str, Any]:
@@ -490,7 +515,7 @@ class Layer3ExpertEngine:
 
     def _calculate_layer_confidence(
         self,
-        primary: Dict[str, Any],
+        primary: Mapping[str, Any],
         regulatory: Dict[str, Any],
         compliance: Dict[str, Any],
         conflicts: List,

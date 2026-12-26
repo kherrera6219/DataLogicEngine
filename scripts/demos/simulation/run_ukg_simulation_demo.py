@@ -18,9 +18,9 @@ logging.basicConfig(
 
 # Import UKG components
 from core.system.united_system_manager import UnitedSystemManager
-from core.simulation.gatekeeper_agent import GatekeeperAgent
-from core.simulation.refinement_loop_handler import RefinementLoopHandler
-from core.simulation.pov_engine import POVEngine
+from archive.core_simulation.gatekeeper_agent import GatekeeperAgent
+from archive.core_simulation.refinement_loop_handler import RefinementLoopHandler
+from archive.core_simulation.pov_engine import POVEngine
 
 
 def format_json(data: Dict) -> str:
@@ -44,8 +44,8 @@ def run_simulation_demo():
     from core.memory.structured_memory_manager import StructuredMemoryManager
     from core.graph.graph_manager import GraphManager
     from core.engine.ka_engine import KAEngine
-    from core.simulation.location_context_engine import LocationContextEngine
-    from core.simulation.simulation_engine import SimulationEngine
+    from core.orchestration.location_context_engine import LocationContextEngine
+    from archive.core_simulation.simulation_engine import SimulationEngine
     from core.self_evolving.sekre_engine import SekreEngine
 
     # Initialize and register components

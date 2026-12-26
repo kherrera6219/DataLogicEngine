@@ -5,7 +5,7 @@ import os
 # Ensure the root directory is in the path
 sys.path.append(os.getcwd())
 
-from core.simulation.legacy_simulation_engine import create_simulation_engine
+from archive.core_simulation.legacy_simulation_engine import create_simulation_engine
 
 # Configure logging
 logging.basicConfig(

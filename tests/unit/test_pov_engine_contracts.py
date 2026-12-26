@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 import pytest
 
-from core.simulation.pov_engine import POVEngine
+from archive.core_simulation.pov_engine import POVEngine
 
 
 def make_engine(**config):
@@ -37,9 +37,9 @@ def rich_context():
 def test_process_and_expansion_full_layer_contract_is_deterministic():
     engine = make_engine(enabled_axes=[1, 2, 3, 8, 9, 10, 11, 12, 13])
     with (
-        patch("core.simulation.pov_engine.random.random", return_value=0.5),
+        patch("archive.core_simulation.pov_engine.random.random", return_value=0.5),
         patch(
-            "core.simulation.pov_engine.random.choice",
+            "archive.core_simulation.pov_engine.random.choice",
             side_effect=lambda values: list(values)[0],
         ),
     ):

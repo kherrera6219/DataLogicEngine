@@ -2,7 +2,7 @@
 
 import pytest
 
-from core.simulation.pov_delta import (
+from archive.core_simulation.pov_delta import (
     DeltaType,
     EvidenceRef,
     Lane,
@@ -14,7 +14,7 @@ from core.simulation.pov_delta import (
     Severity,
     create_delta_normalizer,
 )
-from core.simulation.pov_policy import (
+from archive.core_simulation.pov_policy import (
     POVBudget,
     POVMode,
     POVPlan,

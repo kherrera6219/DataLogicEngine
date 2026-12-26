@@ -32,9 +32,9 @@ MIGRATED_CALLERS = {
     "refinement": ("backend/truth_engine/truth_core/refinement_orchestrator.py"),
     "core_engine_adapter": "core/engine/ka_engine.py",
     "core_loader_adapter": "core/knowledge_algorithm/ka_loader.py",
-    "query_persona": "core/simulation/query_persona_engine.py",
-    "pov": "core/simulation/pov_engine.py",
-    "simulation": "core/simulation/simulation_engine.py",
+    "query_persona": "archive/core_simulation/query_persona_engine.py",
+    "pov": "archive/core_simulation/pov_engine.py",
+    "simulation": "archive/core_simulation/simulation_engine.py",
     "sekre": "core/self_evolving/sekre_engine.py",
 }
 EXTERNAL_TYPED_SURFACES = {
@@ -65,7 +65,8 @@ def verify() -> dict[str, Any]:
     legacy_calls: list[str] = []
     typed_calls: list[str] = []
     production_files: list[Path] = []
-    for source_root in ("backend", "core"):
+    # Retain the complete pre-CR-D3 scan, including archived consumers.
+    for source_root in ("backend", "core", "archive/core_simulation"):
         production_files.extend((ROOT / source_root).rglob("*.py"))
 
     for path in sorted(production_files):

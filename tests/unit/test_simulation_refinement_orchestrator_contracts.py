@@ -1,6 +1,6 @@
 """Behavioral contracts for the non-production 12-step simulation reference."""
 
-from core.simulation.refinement_orchestrator import SimulationRefinementOrchestrator
+from core.orchestration.refinement_orchestrator import SimulationRefinementOrchestrator
 
 
 class MemoryManager:

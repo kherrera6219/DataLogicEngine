@@ -1,6 +1,6 @@
 """Compatibility and fail-closed contracts for the legacy app orchestrator facade."""
 
-from core.simulation.app_orchestrator import AppOrchestrator
+from archive.core_simulation.app_orchestrator import AppOrchestrator
 
 
 class Forwarder:

@@ -1,0 +1,554 @@
+{
+  "date": "2026-12-25",
+  "scope": "Stage 3.1 / CP19-B,C,I / G09. Windows source exercises only. Release and formal stage acceptance remain separate decisions.",
+  "source": {
+    "base_commit": "40b2a778906348555b8f44b34b6f176bd9546102",
+    "overlay": "Archived base plus the parity fixture fix for reloaded gateway modules. No production changes in this overlay.",
+    "test_sha256_lf": {
+      "tests/parity/test_stage3_client_parity.py": "415c761d3544439a50a9ef341b88d78b6463487ab55f3c1f1e581bb1e4167b43"
+    },
+    "gateway_function_sha256_lf_excluding_decorators": {
+      "openai_compatible_chat_completions": "f175ad8b1f03a964ed55f914ac1befa3db04dc6273bb9b9cf4c86fe3eeee5efb",
+      "gateway_chat_stream": "ae21e1f6328aa72ea0da39558539e0c92169b9b8432a34b39d7f1b55be769d44"
+    }
+  },
+  "run": {
+    "platform": "Windows",
+    "python": "3.11.14",
+    "start": "2026-12-25T01:36:34.724314-08:00",
+    "end": "2026-12-25T01:37:49.635617-08:00",
+    "command": "python -m pytest tests/integration/test_gateway_async_runs.py tests/integration/test_gateway_api_coverage.py tests/integration/test_gateway_extended.py tests/parity/test_stage3_client_parity.py tests/parity/test_local_mode_parity.py tests/governed_execution/test_stage3_persona_limits.py tests/governed_execution/test_stage3_interruption.py tests/governed_execution/test_stage3_reconciliation.py tests/governed_execution/test_orchestrator.py tests/governed_execution/test_trusted_request_retry.py tests/integration/test_gateway_openai_compatibility.py tests/integration/test_gateway_openai_client_fields.py tests/unit/test_gateway_idempotency.py tests/unit/test_gateway_job_coordination.py -s --no-cov -q --tb=short -rEf --strict-markers --junitxml=cases.xml",
+    "exit": 0,
+    "tests": 235,
+    "errors": 0,
+    "failures": 0,
+    "skipped": 0,
+    "by_module": {
+      "tests.governed_execution.test_orchestrator": 92,
+      "tests.governed_execution.test_stage3_interruption": 25,
+      "tests.governed_execution.test_stage3_persona_limits": 23,
+      "tests.governed_execution.test_stage3_reconciliation": 25,
+      "tests.governed_execution.test_trusted_request_retry": 2,
+      "tests.integration.test_gateway_api_coverage": 30,
+      "tests.integration.test_gateway_async_runs": 4,
+      "tests.integration.test_gateway_extended": 5,
+      "tests.integration.test_gateway_openai_client_fields": 9,
+      "tests.integration.test_gateway_openai_compatibility": 4,
+      "tests.parity.test_local_mode_parity": 5,
+      "tests.parity.test_stage3_client_parity": 7,
+      "tests.unit.test_gateway_idempotency": 2,
+      "tests.unit.test_gateway_job_coordination": 2
+    }
+  },
+  "test_order_regression": {
+    "cause": "The gateway coverage and extended tests temporarily reload the API module. After teardown the package attribute can point to a different module from the registered Flask handlers. The parity fixture now patches the dependencies on those handlers directly.",
+    "diagnostic_source": "93102ccd plus annotations in the three orchestration layers. The before and after runs differ only in the parity fixture.",
+    "original_test_sha256_lf": "d1fd5559906d20f596e4dc3b65975b0b36a1e83ff4d474e66509d6aec3135e8a",
+    "unchanged_assertions": 70,
+    "before": {
+      "command": "python -m pytest tests/integration/test_gateway_async_runs.py tests/integration/test_gateway_api_coverage.py tests/integration/test_gateway_extended.py tests/parity/test_stage3_client_parity.py --no-cov -q --tb=short -rEf --strict-markers",
+      "exit": 1,
+      "tests": 46,
+      "errors": 0,
+      "failures": 5,
+      "skipped": 0,
+      "failing_cases": [
+        "test_stage3_client_parity[ok]",
+        "test_stage3_client_parity[policy]",
+        "test_stage3_client_parity[cancel]",
+        "test_stage3_client_parity[timeout]",
+        "test_stage3_client_parity[retry]"
+      ]
+    },
+    "after": {
+      "command": "python -m pytest tests/integration/test_gateway_async_runs.py tests/integration/test_gateway_api_coverage.py tests/integration/test_gateway_extended.py tests/parity/test_stage3_client_parity.py -s --no-cov -q --tb=short -rEf --strict-markers",
+      "exit": 0,
+      "tests": 46,
+      "errors": 0,
+      "failures": 0,
+      "skipped": 0,
+      "failing_cases": []
+    }
+  },
+  "method": [
+    "Each case replays one fixed prompt with unique request IDs. Compare persisted stage names, statuses, answer and ordered ledger outcomes against desktop. An independent assertion checks the expected release or refusal, dispatch count and unique hold per attempt.",
+    "Desktop uses Flask login session routes. Scoped API keys drive external routes. Both Python SDK clients use HTTPX mock transport to call the real Flask routes. Job submission is paused for duplicate submission and the actual durable worker runs in process.",
+    "Controlled provider, retrieval, governance, DMRF, DSQP and TruthCore fixtures. No live model, paid request, installed desktop, proxy or network interruption test. Offline queue disabled in this matrix. Controlled-provider cancellation uses the authenticated request cancellation endpoint.",
+    "On desktop policy refusal the alternate provider is available but never dispatched. Retry uses enhanced mode. Nonstreaming HTTP error codes are checked separately from SSE error events. Streams use HTTP 200 once opened.",
+    "Native disconnect closes the response while provider work is pending. Compatible disconnect closes after the first validated content frame. Both require nested generator cleanup, terminal SQL state and removal of both cancellation handles.",
+    "Additional modules cover one slot versus four personas, retry slots, concurrent use, ledger failures, unpriced calls under dollar caps and receipt reconciliation."
+  ],
+  "interaction_count": 47,
+  "controlled_provider_dispatches": 56,
+  "stage_columns": [
+    "name",
+    "status"
+  ],
+  "accounting_columns": [
+    "status",
+    "retry_index"
+  ],
+  "cases": {
+    "ok": {
+      "status": "completed",
+      "dispatches": 1,
+      "stages": [
+        [
+          "admission",
+          "completed"
+        ],
+        [
+          "dmrf_routing",
+          "completed"
+        ],
+        [
+          "layer_1_normalize_route",
+          "completed"
+        ],
+        [
+          "layer_2_retrieve_context",
+          "completed"
+        ],
+        [
+          "layer_3_evidence_plan",
+          "completed"
+        ],
+        [
+          "layer_4_persona_context",
+          "completed"
+        ],
+        [
+          "layer_5_candidate_plan",
+          "completed"
+        ],
+        [
+          "provider_execution",
+          "completed"
+        ],
+        [
+          "layer_6_evidence_validation",
+          "completed"
+        ],
+        [
+          "layer_7_reasoning_boundary",
+          "completed"
+        ],
+        [
+          "layer_8_trust_policy_gate",
+          "completed"
+        ],
+        [
+          "layer_9_convergence",
+          "completed"
+        ],
+        [
+          "layer_10_release_gate",
+          "completed"
+        ],
+        [
+          "persistence",
+          "completed"
+        ]
+      ],
+      "accounting": [
+        [
+          "completed",
+          0
+        ]
+      ],
+      "http": {
+        "desktop": 200,
+        "desktop-stream": 200,
+        "native": 200,
+        "native-stream": 200,
+        "compatible": 200,
+        "compatible-stream": 200,
+        "job": 200,
+        "sdk": 200,
+        "sdk-async": 200
+      }
+    },
+    "policy": {
+      "status": "provider_failure",
+      "dispatches": 1,
+      "stages": [
+        [
+          "admission",
+          "completed"
+        ],
+        [
+          "dmrf_routing",
+          "completed"
+        ],
+        [
+          "layer_1_normalize_route",
+          "completed"
+        ],
+        [
+          "layer_2_retrieve_context",
+          "completed"
+        ],
+        [
+          "layer_3_evidence_plan",
+          "completed"
+        ],
+        [
+          "layer_4_persona_context",
+          "completed"
+        ],
+        [
+          "layer_5_candidate_plan",
+          "completed"
+        ],
+        [
+          "provider_execution",
+          "failed"
+        ],
+        [
+          "persistence",
+          "completed"
+        ]
+      ],
+      "accounting": [
+        [
+          "failed",
+          0
+        ]
+      ],
+      "http": {
+        "desktop": 403,
+        "desktop-stream": 200,
+        "native": 403,
+        "native-stream": 200,
+        "compatible": 403,
+        "compatible-stream": 200,
+        "job": 403,
+        "sdk": 403,
+        "sdk-async": 403
+      }
+    },
+    "cancel": {
+      "status": "cancelled",
+      "dispatches": 1,
+      "stages": [
+        [
+          "admission",
+          "completed"
+        ],
+        [
+          "dmrf_routing",
+          "completed"
+        ],
+        [
+          "layer_1_normalize_route",
+          "completed"
+        ],
+        [
+          "layer_2_retrieve_context",
+          "completed"
+        ],
+        [
+          "layer_3_evidence_plan",
+          "completed"
+        ],
+        [
+          "layer_4_persona_context",
+          "completed"
+        ],
+        [
+          "layer_5_candidate_plan",
+          "completed"
+        ],
+        [
+          "provider_execution",
+          "cancelled"
+        ],
+        [
+          "persistence",
+          "completed"
+        ]
+      ],
+      "accounting": [
+        [
+          "cancelled",
+          0
+        ]
+      ],
+      "http": {
+        "desktop": 409,
+        "desktop-stream": 200,
+        "native": 409,
+        "native-stream": 200,
+        "compatible": 409,
+        "compatible-stream": 200,
+        "job": 409,
+        "sdk": 409,
+        "sdk-async": 409
+      }
+    },
+    "timeout": {
+      "status": "provider_failure",
+      "dispatches": 1,
+      "stages": [
+        [
+          "admission",
+          "completed"
+        ],
+        [
+          "dmrf_routing",
+          "completed"
+        ],
+        [
+          "layer_1_normalize_route",
+          "completed"
+        ],
+        [
+          "layer_2_retrieve_context",
+          "completed"
+        ],
+        [
+          "layer_3_evidence_plan",
+          "completed"
+        ],
+        [
+          "layer_4_persona_context",
+          "completed"
+        ],
+        [
+          "layer_5_candidate_plan",
+          "completed"
+        ],
+        [
+          "provider_execution",
+          "failed"
+        ],
+        [
+          "persistence",
+          "completed"
+        ]
+      ],
+      "accounting": [
+        [
+          "failed",
+          0
+        ]
+      ],
+      "http": {
+        "desktop": 504,
+        "desktop-stream": 200,
+        "native": 504,
+        "native-stream": 200,
+        "compatible": 504,
+        "compatible-stream": 200,
+        "job": 504,
+        "sdk": 504,
+        "sdk-async": 504
+      }
+    },
+    "retry": {
+      "status": "completed",
+      "dispatches": 2,
+      "stages": [
+        [
+          "admission",
+          "completed"
+        ],
+        [
+          "dmrf_routing",
+          "completed"
+        ],
+        [
+          "layer_1_normalize_route",
+          "completed"
+        ],
+        [
+          "layer_2_retrieve_context",
+          "completed"
+        ],
+        [
+          "layer_3_evidence_plan",
+          "completed"
+        ],
+        [
+          "layer_4_persona_context",
+          "completed"
+        ],
+        [
+          "layer_5_candidate_plan",
+          "completed"
+        ],
+        [
+          "provider_execution",
+          "completed"
+        ],
+        [
+          "layer_6_evidence_validation",
+          "completed"
+        ],
+        [
+          "layer_7_reasoning_boundary",
+          "completed"
+        ],
+        [
+          "layer_8_trust_policy_gate",
+          "completed"
+        ],
+        [
+          "layer_9_convergence",
+          "completed"
+        ],
+        [
+          "layer_10_release_gate",
+          "completed"
+        ],
+        [
+          "persistence",
+          "completed"
+        ]
+      ],
+      "accounting": [
+        [
+          "failed",
+          0
+        ],
+        [
+          "completed",
+          1
+        ]
+      ],
+      "http": {
+        "desktop": 200,
+        "desktop-stream": 200,
+        "native": 200,
+        "native-stream": 200,
+        "compatible": 200,
+        "compatible-stream": 200,
+        "job": 200,
+        "sdk": 200,
+        "sdk-async": 200
+      }
+    },
+    "disconnect native-stream": {
+      "status": "cancelled",
+      "dispatches": 1,
+      "stages": [
+        [
+          "admission",
+          "completed"
+        ],
+        [
+          "dmrf_routing",
+          "completed"
+        ],
+        [
+          "layer_1_normalize_route",
+          "completed"
+        ],
+        [
+          "layer_2_retrieve_context",
+          "completed"
+        ],
+        [
+          "layer_3_evidence_plan",
+          "completed"
+        ],
+        [
+          "layer_4_persona_context",
+          "completed"
+        ],
+        [
+          "layer_5_candidate_plan",
+          "completed"
+        ],
+        [
+          "provider_execution",
+          "cancelled"
+        ],
+        [
+          "persistence",
+          "completed"
+        ]
+      ],
+      "accounting": [
+        [
+          "cancelled",
+          0
+        ]
+      ],
+      "http": {
+        "native-stream": 200
+      }
+    },
+    "disconnect compatible-stream": {
+      "status": "completed",
+      "dispatches": 1,
+      "stages": [
+        [
+          "admission",
+          "completed"
+        ],
+        [
+          "dmrf_routing",
+          "completed"
+        ],
+        [
+          "layer_1_normalize_route",
+          "completed"
+        ],
+        [
+          "layer_2_retrieve_context",
+          "completed"
+        ],
+        [
+          "layer_3_evidence_plan",
+          "completed"
+        ],
+        [
+          "layer_4_persona_context",
+          "completed"
+        ],
+        [
+          "layer_5_candidate_plan",
+          "completed"
+        ],
+        [
+          "provider_execution",
+          "completed"
+        ],
+        [
+          "layer_6_evidence_validation",
+          "completed"
+        ],
+        [
+          "layer_7_reasoning_boundary",
+          "completed"
+        ],
+        [
+          "layer_8_trust_policy_gate",
+          "completed"
+        ],
+        [
+          "layer_9_convergence",
+          "completed"
+        ],
+        [
+          "layer_10_release_gate",
+          "completed"
+        ],
+        [
+          "persistence",
+          "completed"
+        ]
+      ],
+      "accounting": [
+        [
+          "completed",
+          0
+        ]
+      ],
+      "http": {
+        "compatible-stream": 200
+      }
+    }
+  }
+}

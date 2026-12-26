@@ -10,7 +10,7 @@ from core.graph.graph_manager import GraphManager
 from core.memory.structured_memory_manager import StructuredMemoryManager
 from core.system.united_system_manager import UnitedSystemManager
 from core.engine.ka_engine import KAEngine
-from core.simulation.location_context_engine import LocationContextEngine
+from core.orchestration.location_context_engine import LocationContextEngine
 from core.self_evolving.sekre_engine import SekreEngine
 
 

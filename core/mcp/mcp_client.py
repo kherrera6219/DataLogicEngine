@@ -801,7 +801,7 @@ class MCPClient(MCPRequestHandler):
         try:
             from backend.mcp_server.sampling import (
                 sampling_service,
-            )  # inversion:ok — lazy optional sampling backend
+            )  # inversion:ok (see tests/unit/test_cr_d4_optional_imports.py::test_mcp_sampling_missing_backend_is_a_typed_error) CR-D4 — lazy optional sampling backend
 
             return await sampling_service.create_message(params)
         except MCPError:

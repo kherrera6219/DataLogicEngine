@@ -1,0 +1,146 @@
+{
+  "schema": "stage3.ui-candidate.v1",
+  "independent_visual_review": "pending",
+  "scope": "Synthetic isolated component. Real page, React, global stylesheet and Tailwind. Fake API and Next navigation. No installed-client, live server or operating system scaling qualification.",
+  "requestedUrls": [],
+  "tests": [
+    {
+      "width": 1280,
+      "theme": "light",
+      "rootFontPercent": 100,
+      "section": "stages",
+      "scrollWidth": 1280,
+      "clipped": []
+    },
+    {
+      "width": 1280,
+      "theme": "light",
+      "rootFontPercent": 100,
+      "section": "evidence",
+      "scrollWidth": 1280,
+      "clipped": []
+    },
+    {
+      "width": 640,
+      "theme": "dark",
+      "rootFontPercent": 100,
+      "section": "stages",
+      "scrollWidth": 640,
+      "clipped": []
+    },
+    {
+      "width": 640,
+      "theme": "dark",
+      "rootFontPercent": 100,
+      "section": "evidence",
+      "scrollWidth": 640,
+      "clipped": []
+    },
+    {
+      "width": 320,
+      "theme": "light",
+      "rootFontPercent": 100,
+      "section": "stages",
+      "scrollWidth": 320,
+      "clipped": []
+    },
+    {
+      "width": 320,
+      "theme": "light",
+      "rootFontPercent": 100,
+      "section": "evidence",
+      "scrollWidth": 320,
+      "clipped": []
+    },
+    {
+      "width": 640,
+      "theme": "light",
+      "rootFontPercent": 200,
+      "section": "stages",
+      "scrollWidth": 640,
+      "clipped": []
+    },
+    {
+      "width": 640,
+      "theme": "light",
+      "rootFontPercent": 200,
+      "section": "evidence",
+      "scrollWidth": 640,
+      "clipped": []
+    }
+  ],
+  "screenshots": [
+    {
+      "name": "ui-stages-1280-light-100.png",
+      "sha256": "29906e7f1a2188c9d80b8d0a5422d36bd600cd2be43f3ae79ad312c8dd8b7450"
+    },
+    {
+      "name": "ui-evidence-1280-light-100.png",
+      "sha256": "16ef4738fd33644223e890e5cc39961fc19235df96d088bc30703ccb787412ae"
+    },
+    {
+      "name": "ui-evidence-640-dark-100.png",
+      "sha256": "da42445b232f866ffbe470663019907a3685f72bf15e7ea7ba848ea7871b4301"
+    },
+    {
+      "name": "ui-evidence-320-light-100.png",
+      "sha256": "6bd94ec2bdc88b03e5fe32d4d38cf98b650053034ccead55193f7868c14d97b7"
+    },
+    {
+      "name": "ui-evidence-640-light-200.png",
+      "sha256": "4cacddc5bcd8171b1a1c59427836451a260776b502aca0cb1e39c5d5de9dbb7f"
+    }
+  ],
+  "browser": "161.0.8219.4",
+  "elapsedMs": 3036,
+  "actions": [
+    "keyboard Tab and Enter to Retry",
+    "12 nested steps including 1 failed and 7 skipped",
+    "Tab through download to Stages",
+    "ArrowRight to Evidence",
+    "Tab to active tabpanel",
+    "2 distinct recorded passages",
+    "Shift+Tab to active tab",
+    "End to Coordinates",
+    "Home to Stages",
+    "no page errors or network requests"
+  ],
+  "input_sha256_normalized_lf": {
+    "frontend/app/runs/view/page.tsx": "96f31cf069732b86068cca1d9e9be64fd470690b9834e76b36a2d6417ce1bde3",
+    "frontend/app/runs/view/page.test.tsx": "8321c66f10c1acd3dc0c3e04034a7e004b2e8a9159360248dfbd78365fa818c0",
+    "frontend/app/runs/view/ClaimEvidence.tsx": "0140fe80674a83ede3059df818b92b4b374868ab1d4a4f82d55faac4c77eb78c",
+    "frontend/components/Chat/ChatTracePanel.tsx": "f7582cbdab3dabe529f347207c47970338192faf57a7bfb7a93c64a5d36bfce3",
+    "frontend/components/Chat/AnswerSources.tsx": "db4877eae88536083ac8737f54d8d17c320620cd187aa016f6a18bf3746a5c7e",
+    "frontend/lib/traceEvidence.ts": "d257180f0c9f62802ea9c93fea2d51a9d86fd3bea0dc8bd64e0ac5f72535dcc1",
+    "frontend/components/Chat/OfflineQueueManager.tsx": "b1932707a5576a2d9176ec523dc851c77cc1e3d7f538e93496b30298d2a60edb",
+    "frontend/components/Chat/OfflineQueueManager.test.tsx": "72890a5b708770c019bacf9ce9af299cc2c75911106d30529ef71927c4efcd59"
+  },
+  "base": "600e9ef5",
+  "test_platform": "Windows, Node 24.14.0, offline, synthetic records",
+  "vitest": {
+    "selection": "app/runs components/Chat lib/api/trace",
+    "passed": 155,
+    "failed": 0,
+    "pending": 0,
+    "test_files": {
+      "app/runs/page.test.tsx": 4,
+      "components/Chat/AnswerContent.test.tsx": 2,
+      "components/Chat/AnswerSources.test.tsx": 19,
+      "components/Chat/ChatInterface.test.tsx": 42,
+      "components/Chat/ChatTracePanel.test.tsx": 24,
+      "components/Chat/DetailedResponseView.test.tsx": 7,
+      "components/Chat/LiveTracePanel.test.tsx": 12,
+      "components/Chat/MessageBubble.test.tsx": 5,
+      "components/Chat/OfflineQueueManager.test.tsx": 11,
+      "components/Chat/TraceVisualizer.test.tsx": 3,
+      "app/runs/view/page.test.tsx": 16,
+      "tests/unit/lib/api/trace.test.ts": 10
+    },
+    "diagnostic": "The existing ChatTracePanel tests print a jsdom document navigation warning. Isolated Trace Detail tests did not reproduce the warning."
+  },
+  "visual_runner": {
+    "method": "In-memory React render of app/runs/view/page.tsx. Local page globals compiled with @tailwindcss/postcss. Chromium context offline, service workers blocked and all browser requests aborted.",
+    "fixture": "First load throws. Retry returns a synthetic abstention with one cited passage and one uncited contradictory revision of the same policy. Four steps executed, one failed and seven skipped.",
+    "approval": "These are candidate screenshots for independent review. No accepted visual baselines were created or replaced."
+  }
+}

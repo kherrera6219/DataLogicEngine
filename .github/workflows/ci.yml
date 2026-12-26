@@ -91,6 +91,39 @@ jobs:
         path: ${{ runner.temp }}/coverage-windows.json
         if-no-files-found: error
 
+  # G09 uses the runner's preinstalled PostgreSQL over a private Unix socket.
+  postgres-metering:
+    name: PostgreSQL metering and receipt races
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 25
+    steps:
+    - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      with:
+        persist-credentials: false
+    - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+      with:
+        python-version: '3.11'
+    - name: Install locked Python requirements
+      run: |
+        python -m venv "$RUNNER_TEMP/dle-pg-tests"
+        "$RUNNER_TEMP/dle-pg-tests/bin/python" -m pip install --no-cache-dir --require-hashes -r requirements.lock
+    - name: Prove single-winner admission and settlement
+      env:
+        FLASK_ENV: testing
+        PROVIDER_WEB_SEARCH_ENABLED: 'false'
+      run: |
+        "$RUNNER_TEMP/dle-pg-tests/bin/python" -m pytest scripts/verify_stage3_postgres.py --no-cov -v -s --tb=short -rEf --strict-markers --junitxml="$RUNNER_TEMP/g09.xml"
+        python - "$RUNNER_TEMP/g09.xml" <<'PY'
+        import sys
+        from xml.etree import ElementTree
+
+        cases = ElementTree.parse(sys.argv[1]).findall(".//testcase")
+        if len(cases) != 9 or any(case.find("skipped") is not None for case in cases):
+            raise SystemExit("Expected all nine PostgreSQL metering cases")
+        PY
+
   # Backend Tests
   backend-test:
     runs-on: ubuntu-latest

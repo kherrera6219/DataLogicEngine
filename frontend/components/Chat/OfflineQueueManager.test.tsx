@@ -217,4 +217,70 @@ describe('OfflineQueueManager', () => {
     fireEvent.click(screen.getByRole('button', { name: /clear queue/i }));
     expect(await screen.findByRole('alert')).toHaveTextContent('1 queue record could not be deleted.');
   });
+
+  it('warns before deletion or resubmission, keeps review records out of replay and honors cancellation', async () => {
+    const review = { ...pendingQueue.items[0], status: 'review_required' };
+    vi.mocked(request).mockResolvedValue({ items: [review], counts: { review_required: 1 } });
+    vi.mocked(window.confirm).mockReturnValue(false);
+    renderManager();
+    fireEvent.click(await screen.findByRole('button', { name: /0 pending, 1 for review/i }));
+    expect(screen.getByRole('status')).toHaveTextContent(/still be active or have been interrupted/i);
+    expect(screen.getByRole('status')).toHaveTextContent(/check provider usage and the trace/i);
+    expect(screen.getByRole('status')).toHaveTextContent(/charged twice/i);
+    expect(screen.getByText(/review required.*network/i)).toBeInTheDocument();
+    const replay = screen.getByRole('button', { name: /replay pending/i });
+    expect(replay).toBeDisabled();
+    fireEvent.click(replay);
+    fireEvent.click(screen.getByRole('button', { name: /delete queue record queue-it/i }));
+    fireEvent.click(screen.getByRole('button', { name: /clear queue/i }));
+    expect(window.confirm).toHaveBeenCalledTimes(2);
+    for (const [message] of vi.mocked(window.confirm).mock.calls) {
+      expect(message).toMatch(/check provider usage and the trace/i);
+    }
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
+  it('replays just pending requests and distinguishes review outcomes from failures', async () => {
+    const review = { ...pendingQueue.items[0], id: 'review-1', status: 'review_required' };
+    vi.mocked(request)
+      .mockResolvedValueOnce({ items: [...pendingQueue.items, review], counts: { pending: 1, review_required: 1 } })
+      .mockResolvedValueOnce({
+        replayed: 1,
+        results: [{ id: pendingQueue.items[0].id, status: 'review_required' }],
+        queue: {
+          items: [review, { ...pendingQueue.items[0], status: 'review_required' }],
+          counts: { review_required: 2 },
+        },
+      });
+    renderManager();
+    fireEvent.click(await screen.findByRole('button', { name: /1 pending, 1 for review/i }));
+    fireEvent.click(screen.getByRole('button', { name: /replay pending/i }));
+    expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('Replay 1 pending request '));
+    expect((await screen.findAllByText(/1 requires review/i)).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/remain pending or failed/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /replay pending/i })).toBeDisabled();
+    expect(screen.getByRole('status')).toHaveTextContent(/2 for review/i);
+  });
+
+  it.each([true, false])('reconciles a lost replay response without resending, metadata available: %s', async (canRefresh) => {
+    const queue = vi.mocked(request).mockReset()
+      .mockResolvedValueOnce(pendingQueue)
+      .mockRejectedValueOnce(new Error('Connection lost after dispatch.'));
+    if (canRefresh) {
+      queue.mockResolvedValueOnce({
+        items: [{ ...pendingQueue.items[0], status: 'review_required' }],
+        counts: { review_required: 1 },
+      });
+    } else {
+      queue.mockRejectedValueOnce(new Error('Offline.'));
+    }
+    renderManager();
+    fireEvent.click(await screen.findByRole('button', { name: /1 pending/i }));
+    fireEvent.click(screen.getByRole('button', { name: /replay pending/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Connection lost after dispatch.');
+    expect(screen.getByRole('button', { name: /replay pending/i })).toBeDisabled();
+    expect(screen.getByRole(canRefresh ? 'status' : 'alert')).toHaveTextContent(/check provider usage and the trace/i);
+    expect(request).toHaveBeenCalledTimes(3);
+    expect(request).toHaveBeenLastCalledWith('/gateway/offline-queue');
+  });
 });

@@ -15,7 +15,7 @@ logger = logging.getLogger(__name__)
 
 # Import quad persona components
 from core.persona.quad.quad_engine import create_quad_persona_engine
-from core.simulation.legacy_simulation_engine import create_simulation_engine
+from archive.core_simulation.legacy_simulation_engine import create_simulation_engine
 
 
 def run_quad_persona_demo():

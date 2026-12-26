@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-006 |
 | Title | Current checkpoint and next action |
-| Document version | v1.33.0 |
+| Document version | v1.37.0 |
 | Product version | 4.5.0 |
 | Status | active |
 | Audience | Product owner, maintainers, release reviewers, and the next execution session |
@@ -19,14 +19,82 @@
 | Requirements and evidence | Active plan, open-work ledger, and `reports/production-readiness/2026/` |
 | Active plan | `PRODUCTION_COMPLETION_PLAN_2026.md` v1.85.0 (release program) |
 | Supporting compliance program | `docs/compliance/REMEDIATION_PLAN.md` (CR-A0 … CR-G12). Phase A remains open; owner authorized Phase B to proceed before its disposition on 2026-11-16. Phase C source work and CR-D1/CR-D2 are merged. Agent entry point: `AGENTS.md`. |
-| Supporting update plan | `docs/audits/DataLogicEngine_Consolidated_Update_Plan_2026-08-18.md` (CU-2 4.4.3 exact-source portable engineering rebuild is complete while fresh-installed/provider/signing proof remains open; CU-3 decision-gated; CU-4 copy-only scope owner-approved and deferred until after CU-2; CU-5 source/publication partial) |
+| Supporting update plan | `docs/audits/DataLogicEngine_Consolidated_Update_Plan_2026-08-18.md` (CU-2 4.4.3 exact-source portable engineering rebuild is complete while fresh-installed/provider/signing proof remains open; CU-3 deferred to post-release maintenance; CU-4 copy-only scope owner-approved and deferred until after CU-2; CU-5 source/publication partial) |
 | Supporting installed-chat repair plan | `docs/audits/INSTALLED_GOVERNED_CHAT_REPAIR_PLAN_2026-08-26.md` (source work through CHAT-QC-05 and the 4.4.6 clean-commit engineering rebuild are complete; installed CHAT-QC-06 acceptance remains open) |
 | Completed phase | Phase 18 closed incomplete with unresolved integration transferred without waiver |
-| Current phase | Phase 19 release program with compliance remediation Phases B and D in progress. PR #148 covers source integration only. Installed acceptance, signing, lifecycle, Phase A and CP19-M remain open. |
+| Current phase | Phase 19 release program with compliance remediation Phases B and D in progress. PR #149 verifies Stage 3 source only. Installed acceptance, signing, lifecycle, Phase A and CP19-M remain open. |
 | Release verdict | Production/public release: **NO-GO** |
 | Historical handoff | `docs/archive/session-history/HANDOFF_2026-12-11_through_2026-12-13.md`, `docs/archive/session-history/HANDOFF_2026-07-13_through_2026-12-10.md` and `docs/archive/session-history/HANDOFF_through_2026-07-12.md` |
 
 ## December 25 restart point
+
+### Stage 3 source checkpoint
+
+Kevin requested integration of [PR #149](https://github.com/kherrera6219/DataLogicEngine/pull/149)
+into main and the start of Stage 4 evaluation. The earlier verification-only
+instruction applied to branch CI. Verify the actual merge revision in GitHub.
+CU-3 remains deferred to post-release maintenance. Release and paid execution
+remain blocked. Earlier formal entry gates remain open. Keep the 2% high-risk reduction and hold all
+high-risk answers. Unpriced calls under dollar caps stay blocked.
+
+**Local Windows build.** The application source at 866e10fd produced a
+4.5.0 engineering build. All 5,164 unpacked files matched the local copy,
+including 222 compiled files checked inside the Electron archive. The
+installation archive also held the elevation helper. The NSIS compiler
+failed to start with Windows error 623. No new local installer was created,
+no reinstall ran and the retained profile was left alone. The older setup
+file is unsuitable as proof of these changes.
+
+**Stage 4 starting point.** Use the repository-authored cases to compare
+actual decisions, evidence, traces and effects under controlled providers.
+Check model coverage independently against the provider manifest. Separate
+the source preflight from human labels, paid evaluation and installed proof.
+
+The [December 21 analysis](docs/audits/DataLogicEngine_Gap_Analysis_2026-12-21.md) is a historical
+baseline. Read the [remediation review](docs/audits/DataLogicEngine_Remediation_2026-12-21.md)
+and the later branch evidence before using any of its findings.
+
+| Area | Source evidence | Remaining boundary |
+|---|---|---|
+| 3.1 | [Nine client paths and two disconnects](reports/remediation/2026-12-25-Stage3-local/parity_checks.json) cover 47 interactions. Closing a native stream now finalizes cancellation before event-loop teardown. | The provider was controlled. The live database check used a disposable local PostgreSQL instance on CI. |
+| 3.2 | [Reopened receipts](reports/remediation/2026-12-25-Stage3-local/execution_checks.json) cover a completed simulation, cancellation after the first turn, a real local MCP file read and offline retries. Trace reconstruction needs no provider. | Trace replay remains HTTP 501. Review uncertain delivery with the provider before resubmitting. |
+| 3.3 | [Eight independently reviewed screenshots](reports/remediation/2026-12-25-Stage3-local/ui-independent-review.json) cover claim positions, conflicting revisions, nested steps and saved chat. The final targeted UI suite passed 155 tests. | These are synthetic source captures. Human baseline approval and installed acceptance remain open. |
+| 3.4 | [Algorithm review](reports/remediation/2026-12-25-Stage3-local/algorithm_review.md) links 213 entries and reconciles the review inventory. The standard sample executed 36 IDs, a further 175 ran only under qualification and two were disabled. | Proposal traces do not prove a production write. Three fallback scores remain flagged for separate review. |
+
+**Windows verification.** The first local migration archive had 4,516
+passes, 19 skips and 30 failures. Twenty-nine concerned isolated connector
+permissions or lifecycle. The Git-history test passed on rerun in the Git
+checkout, alongside twelve other documentation tests. The subsequent
+combined selection passed 568 cases. In the first GitHub Windows run the
+connector checks passed. Five client scenarios failed after earlier tests
+reloaded the API module. The revised fixture targets the registered routes
+and retains all response and accounting assertions. Collection rose from 4,565 to
+4,604 with one explained parameter rename and no unexplained loss.
+The initial cached type result missed 51 diagnostics. The corrected
+source passed a fresh locked mypy run. Both confidence schemas and all
+runtime defaults matched.
+
+**Combined source verification on 866e10fd.** The [clean Windows job](https://github.com/kherrera6219/DataLogicEngine/actions/runs/51764444454/job/160026975008)
+passed 4,585 tests with 19 skips and no failures, setup errors or collection
+errors. This completes the Windows requirement for CR-D3 and CR-D4 together.
+The [PostgreSQL job](https://github.com/kherrera6219/DataLogicEngine/actions/runs/51764444454/job/160026975414)
+passed all nine tests on 18.7. The [packaging job](https://github.com/kherrera6219/DataLogicEngine/actions/runs/51764444454/job/160026975438)
+passed portable smoke. The [CI audit](https://github.com/kherrera6219/DataLogicEngine/actions/runs/51764444454/job/160026975367)
+and [security workflow audit](https://github.com/kherrera6219/DataLogicEngine/actions/runs/51764444555/job/160026975980)
+failed with the Pillow finding outstanding. Coverage and Docker checks were
+skipped. The [source verification snapshot](README.md#verification-snapshot)
+links the results. Keep the release blocked. Check the latest PR head
+independently before any later merge decision.
+
+**Structural scope.** See the [CR-D3 disposition](reports/remediation/2026-12-25-Stage3-local/migration_checks.json)
+and [CR-D4 test references](reports/remediation/D4_SUPPRESSIONS.md).
+The active simulation runner remains under `backend/simulation`.
+Legacy master refinement lacks a compatible memory writer. Its placeholder
+result is excluded from governed evidence. The old Layer 5 graph probe
+still fails because the surviving engine does memory synthesis. No
+historical demonstration substitutes for an execution receipt.
+
+### Earlier main and dependency checkpoint
 
 **4.5.0 remains release_blocked.** The owner authorized a one-time source
 merge of [PR #148](https://github.com/kherrera6219/DataLogicEngine/pull/148)
@@ -35,12 +103,69 @@ The exception supersedes the December 24 merge hold only for this PR.
 Keep the audits, branch protections and release gates in place. No installer,
 deployment or stage sign-off is authorized by this decision.
 
-This integration combines the enterprise work through `21d613a7` with
-[PR #143](https://github.com/kherrera6219/DataLogicEngine/pull/143)
-at `e6928df1`. Check the exact main commit and its workflow results before
-resuming work. The Pillow fix, full qualification and installed acceptance
-remain open. Earlier branch names and test counts describe their dated
-checkpoints.
+**Source checkpoint.** GitHub [main at 7c96e26d](https://github.com/kherrera6219/DataLogicEngine/commit/7c96e26d2260de3888d0c8e7760f03941fa7d851)
+includes both PRs. The local integration commit `1ab927cc` has the same
+Git tree. The [Windows job](https://github.com/kherrera6219/DataLogicEngine/actions/runs/51754506604/job/159994868696)
+on main passed 4,515 tests with 19 skips and 36 warnings. The frontend,
+packaging smoke test, lint, type check and governance jobs passed.
+The [backend audit](https://github.com/kherrera6219/DataLogicEngine/actions/runs/51754506604/job/159994868741)
+and [dependency scan](https://github.com/kherrera6219/DataLogicEngine/actions/runs/51754506659/job/159994868904)
+failed. The CI coverage gate and Docker job were skipped. Check the
+[separate build workflow](https://github.com/kherrera6219/DataLogicEngine/actions/runs/51754506648)
+for its own results.
+
+### Pillow exposure assessment
+
+**Open, release blocked.** The backend audit on main identifies
+[CVE-2026-137940](https://github.com/python-pillow/Pillow/security/advisories/GHSA-rr9w-vmjp-9cg9)
+in Pillow 13.0.0. Certain integer operations in ImageMath can terminate
+the process. The maintainer lists 13.1.0 as the fix. Its
+[release notes](https://pillow.readthedocs.io/en/latest/releasenotes/13.1.0.html)
+still marked it unreleased on December 25. Both pytesseract and ReportLab
+also require Pillow in the lockfile.
+
+Ten new Windows tests used benign sample images. The authenticated document
+route returned 415 for TIFF bytes with TIFF, PNG and JPEG names. A PNG
+control reached OCR preparation. Direct use of the processor accepted an
+integer TIFF labeled as PNG. Neither monitored ImageMath evaluator ran
+during those checks. The tests replaced the native OCR handoff. They do
+not establish safety for other consumers, installations or input formats.
+Keep both audits active. Verify the published fixed package and hashes,
+refresh the lock and rerun document, ingestion and packaging checks.
+
+### Local retry and trace checks
+
+The [local Windows evidence](reports/remediation/2026-12-25-CP19-local/recovery_checks.json) covers the
+`enterprise/stage-2-recovery-checks` branch through `fbf9e7c1`. The local
+selection passed 1,340 cases with one Neo4j skip and zero failures or
+errors. Collection retained all 4,534 previous IDs and added 31. Ruff,
+changed-file formatting, mypy and the KA manifest checks passed. These
+results apply to source on Windows. Some initial failing Flask probes also
+logged degraded database audit writes during test teardown. Do not use
+this selection to certify audit delivery.
+
+- **CP19-H.** Two synthetic scenarios exercised the gateway with a
+  fresh client and SQL session on retry. A successful request retained one
+  owner-scoped record. A required trace failure left none. Each exact retry
+  kept the original result without dispatching again. A changed request
+  with the same key returned 409. The provider and trace sink were fixtures.
+- **G02.** Reviewers could recover four citation positions and the original
+  insufficient-support decisions from both signed and encrypted downloads.
+  No new run or gateway call occurred. The keys were disposable.
+- **G18.** The previous trace replay route returned 200 with no new run.
+  Kevin approved HTTP 501 until actual linked execution exists. Both Python
+  clients surfaced the error once. A fixed public sentence survives the
+  server error filter. The regression checks cover redaction, access and
+  missing runs.
+- **Offline queue.** A separate authenticated POST returned an unawaited
+  coroutine. The handler now runs through the Flask async adapter. On a
+  simulated success it checks the stored trace against the retry time,
+  owner, final decision and answer. An unverifiable result becomes a failed
+  queue item. Review the saved evidence and provider usage before deciding
+  whether another call is safe. Never repeat a call to repair a receipt.
+
+These initial queue checks covered sequential requests. The Stage 3
+source checkpoint above adds concurrent and interrupted workers.
 
 ## December 24 restart point
 

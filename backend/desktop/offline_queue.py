@@ -3,12 +3,17 @@
 from __future__ import annotations
 
 import base64
+from collections.abc import Callable
+from functools import wraps
+import sys
+import threading
+import time
 from datetime import UTC, datetime, timedelta
 import hashlib
 import json
 import os
 from pathlib import Path
-from typing import Any
+from typing import Any, ParamSpec, TypeVar
 from uuid import uuid4
 
 from cryptography.fernet import Fernet, InvalidToken
@@ -86,6 +91,16 @@ def _decrypt_payload(item: dict[str, Any]) -> dict[str, Any]:
     payload = json.loads(serialized)
     if not isinstance(payload, dict):
         raise ValueError("Replay queue payload is not an object")
+    if item.get("owner_id") is not None:
+        if (
+            payload.get("owner_id") != item["owner_id"]
+            or payload.get("item_id") != item["id"]
+            or not isinstance(payload.get("request"), dict)
+        ):
+            raise ValueError(
+                "Offline queue owner or item does not match encrypted request"
+            )
+        return payload["request"]
     return payload
 
 
@@ -97,25 +112,90 @@ def _parse_datetime(value: Any) -> datetime | None:
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
 
 
+_P = ParamSpec("_P")
+_T = TypeVar("_T")
+_QUEUE_MUTEX = threading.Lock()
+
+
+def _serialized(operation: Callable[_P, _T]) -> Callable[_P, _T]:
+    """Lock the stable sibling file across processes, including expiry writes."""
+
+    @wraps(operation)
+    def locked(*args: _P.args, **kwargs: _P.kwargs) -> _T:
+        path = _queue_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with _QUEUE_MUTEX, path.with_suffix(path.suffix + ".lock").open("a+b") as lock:
+            deadline = time.monotonic() + 5
+            while True:
+                try:
+                    if sys.platform == "win32":
+                        import msvcrt
+
+                        lock.seek(0)
+                        msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+                    else:
+                        import fcntl
+
+                        fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    break
+                except OSError as exc:
+                    if time.monotonic() >= deadline:
+                        raise TimeoutError(
+                            "Offline replay queue lock unavailable"
+                        ) from exc
+                    time.sleep(0.025)
+            # Closing releases the OS lock. Never hold it during a gateway call.
+            return operation(*args, **kwargs)
+
+    return locked
+
+
 def _read_items() -> list[dict[str, Any]]:
     path = _queue_path()
-    if not path.exists():
-        return []
     try:
         payload = json.loads(path.read_text(encoding="utf-8"))
-    except Exception:
+    except FileNotFoundError:
         return []
     if (
         not isinstance(payload, dict)
         or payload.get("schema_version") != QUEUE_SCHEMA_VERSION
+        or not isinstance(payload.get("items"), list)
     ):
-        return []
-    items = [item for item in payload.get("items") or [] if isinstance(item, dict)]
+        raise ValueError("Invalid offline replay queue")
+    items = payload["items"]
+    seen: set[str] = set()
+    for item in items:
+        if (
+            not isinstance(item, dict)
+            or not isinstance(item.get("id"), str)
+            or not item["id"]
+            or item["id"] in seen
+            or item.get("status")
+            not in ("pending", "review_required", "completed", "failed", "expired")
+            or type(item.get("attempts")) is not int
+            or (item.get("owner_id") is not None and type(item["owner_id"]) is not int)
+            or (
+                item["status"] == "pending"
+                and _parse_datetime(item.get("expires_at")) is None
+            )
+            or item["attempts"] < 0
+        ):
+            raise ValueError("Invalid offline replay queue item")
+        seen.add(item["id"])
     now = datetime.now(UTC)
     changed = False
     for item in items:
         expires_at = _parse_datetime(item.get("expires_at"))
-        if expires_at and expires_at <= now and item.get("status") == "pending":
+        if "owner_id" not in item and item["status"] == "pending":
+            # Historical v2 records have no account binding. Keep ciphertext for
+            # local reconciliation, never assign these to the next signed-in user.
+            item.update(
+                status="review_required",
+                updated_at=now.isoformat(),
+                last_error="No original account recorded. Local review required.",
+            )
+            changed = True
+        elif expires_at and expires_at <= now and item.get("status") == "pending":
             item["status"] = "expired"
             item["updated_at"] = now.isoformat()
             changed = True
@@ -138,26 +218,33 @@ def _write_items(items: list[dict[str, Any]]) -> None:
     if len(serialized.encode("utf-8")) > max_bytes:
         raise ValueError("Offline replay queue size limit exceeded")
     temporary = path.with_suffix(path.suffix + ".tmp")
-    temporary.write_text(serialized, encoding="utf-8")
+    with temporary.open("w", encoding="utf-8", newline="") as stream:
+        stream.write(serialized)
+        stream.flush()
+        os.fsync(stream.fileno())
     os.replace(temporary, path)
 
 
+@_serialized
 def enqueue_chat_request(
     payload: dict[str, Any],
     reason: str = "network",
     *,
     failure_class: str | None = None,
+    owner_id: int | None = None,
 ) -> dict[str, Any]:
     """Encrypt and persist a classified transient request for later replay."""
+    if owner_id is not None and type(owner_id) is not int:
+        raise ValueError("Invalid offline queue account")
     classification = str(failure_class or reason).strip().lower()
     if classification not in REPLAYABLE_FAILURE_CLASSES:
         raise ValueError(f"Failure class {classification!r} is not replayable")
 
     items = _read_items()
     max_items = _bounded_env_int("DATALOGIC_OFFLINE_QUEUE_MAX_ITEMS", 100, 1, 10_000)
-    active_items = [item for item in items if item.get("status") == "pending"]
-    if len(active_items) >= max_items:
-        raise ValueError("Offline replay queue item limit exceeded")
+    active_items = [
+        item for item in items if item.get("status") in {"pending", "review_required"}
+    ]
 
     canonical = json.dumps(
         payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
@@ -169,21 +256,41 @@ def enqueue_chat_request(
     duplicate = next(
         (
             item
-            for item in active_items
-            if item.get("idempotency_key") == idempotency_key
+            for item in items
+            if "owner_id" in item
+            and item["owner_id"] == owner_id
+            and item.get("idempotency_key") == idempotency_key
+            and (
+                item["status"] in {"pending", "review_required"}
+                or (
+                    item["status"] in {"completed", "failed"}
+                    and item["attempts"] > 0
+                    and payload.get("request_id")
+                )
+            )
         ),
         None,
     )
     if duplicate is not None:
         return _public_item(duplicate)
+    if len(active_items) >= max_items:
+        raise ValueError("Offline replay queue item limit exceeded")
 
-    encryption, ciphertext, payload_bytes = _encrypt_payload(payload)
+    item_id = str(uuid4())
+    sealed = (
+        {"owner_id": owner_id, "item_id": item_id, "request": payload}
+        if owner_id is not None
+        else payload
+    )
+    encryption, ciphertext, _ = _encrypt_payload(sealed)
+    payload_bytes = len(canonical.encode("utf-8"))
     now = datetime.now(UTC)
     expiry_hours = _bounded_env_int(
         "DATALOGIC_OFFLINE_QUEUE_EXPIRY_HOURS", 72, 1, 24 * 30
     )
     item = {
-        "id": str(uuid4()),
+        "id": item_id,
+        "owner_id": owner_id,
         "kind": "gateway_chat",
         "status": "pending",
         "failure_class": classification,
@@ -207,7 +314,7 @@ def _public_item(
     public = {
         key: value
         for key, value in item.items()
-        if key not in {"payload_ciphertext", "encryption"}
+        if key not in {"payload_ciphertext", "encryption", "owner_id"}
     }
     public["encrypted"] = bool(item.get("payload_ciphertext"))
     if payload is not None:
@@ -215,11 +322,16 @@ def _public_item(
     return public
 
 
-def list_queue(*, include_payload: bool = False) -> dict[str, Any]:
+@_serialized
+def list_queue(
+    *, include_payload: bool = False, owner_id: int | None = None
+) -> dict[str, Any]:
     """Return queue metadata; decrypted payload is opt-in for internal replay."""
     items = _read_items()
     public_items: list[dict[str, Any]] = []
     for item in items:
+        if "owner_id" not in item or item["owner_id"] != owner_id:
+            continue
         payload = _decrypt_payload(item) if include_payload else None
         public_items.append(_public_item(item, payload=payload))
     counts: dict[str, int] = {}
@@ -233,17 +345,61 @@ def list_queue(*, include_payload: bool = False) -> dict[str, Any]:
     }
 
 
+@_serialized
+def claim_item(
+    item_id: str, expected_attempts: int, *, owner_id: int
+) -> dict[str, Any] | None:
+    """A crashed sender must leave an ineligible item, even if delivery is unknown."""
+    items = _read_items()
+    for item in items:
+        if (
+            type(owner_id) is not int
+            or item.get("owner_id") != owner_id
+            or item["id"] != item_id
+        ):
+            continue
+        if item["status"] != "pending" or item["attempts"] != expected_attempts:
+            return None
+        payload = _decrypt_payload(item)
+        item.update(
+            status="review_required",
+            attempts=expected_attempts + 1,
+            updated_at=datetime.now(UTC).isoformat(),
+            last_error="Retry may be active or interrupted. Check the trace and provider usage before resubmitting.",
+        )
+        _write_items(items)
+        return _public_item(item, payload=payload)
+    return None
+
+
+@_serialized
 def mark_item(
     item_id: str,
     status: str,
     error: str | None = None,
     response: dict[str, Any] | None = None,
+    *,
+    expected_attempt: int | None = None,
+    owner_id: int | None = None,
 ) -> None:
     """Update a queue item after replay without persisting response content."""
     items = _read_items()
     now = datetime.now(UTC).isoformat()
     for item in items:
-        if item.get("id") == item_id:
+        if (
+            item.get("id") == item_id
+            and "owner_id" in item
+            and item["owner_id"] == owner_id
+        ):
+            if expected_attempt is not None:
+                if (
+                    item["status"] != "review_required"
+                    or item["attempts"] != expected_attempt
+                    or status not in {"completed", "failed", "review_required"}
+                ):
+                    raise RuntimeError("Offline replay claim is stale")
+            elif item["status"] != "pending":
+                raise RuntimeError("Offline replay claim required")
             item["status"] = status
             item["updated_at"] = now
             item["last_error"] = str(error or "")[:500] or None
@@ -255,13 +411,21 @@ def mark_item(
                 }
             if status == "pending":
                 item["attempts"] = int(item.get("attempts") or 0) + 1
-            break
-    _write_items(items)
+            _write_items(items)
+            return
+    raise RuntimeError("Offline replay claim missing")
 
 
-def delete_item(item_id: str) -> bool:
+@_serialized
+def delete_item(item_id: str, *, owner_id: int | None = None) -> bool:
     items = _read_items()
-    retained = [item for item in items if item.get("id") != item_id]
+    retained = [
+        item
+        for item in items
+        if item.get("id") != item_id
+        or "owner_id" not in item
+        or item["owner_id"] != owner_id
+    ]
     if len(retained) == len(items):
         return False
     _write_items(retained)

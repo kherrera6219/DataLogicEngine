@@ -1,30 +1,7 @@
 import React, { useState } from 'react';
 import { api } from '@/lib/api';
-import type { TraceBundle, TraceEvidenceSource } from '@/lib/api/types';
-
-function resolveSource(bundle: TraceBundle, citation: Record<string, unknown>) {
-  if (citation.run_id != null && citation.run_id !== bundle.run_id) return;
-  if (typeof citation.evidence_id !== 'string' || !citation.evidence_id) return;
-  const matches = bundle.evidence_sources?.filter((item) => item.evidence_id === citation.evidence_id);
-  if (matches?.length !== 1) return;
-  const item = matches[0];
-  if (item.run_id !== bundle.run_id) return;
-  if (citation.source_id != null && citation.source_id !== item.source_id) return;
-  if (item.source_type === 'web_search' && item.source?.origin != null && item.source.origin !== item.locator?.url) return;
-  return item;
-}
-
-function providerPassage(item: TraceEvidenceSource) {
-  const { title, snippet } = item;
-  const url = item.locator?.url;
-  if (!title || typeof snippet !== 'string' || typeof url !== 'string' || !/^https?:\/\//.test(url)) return;
-  // web_evidence.py stores title and URL first, then an optional provider excerpt.
-  const header = `${title}\n${url}\n`;
-  if (!snippet.startsWith(header)) return;
-  const passage = snippet.slice(header.length);
-  if (!passage.trim() || passage.trim() === title || passage.trim() === url) return;
-  return passage;
-}
+import { providerPassage, resolveSource } from '@/lib/traceEvidence';
+import type { TraceBundle } from '@/lib/api/types';
 
 export function AnswerSources({ runId }: { runId: string }) {
   return <RunSources key={runId} runId={runId} />;

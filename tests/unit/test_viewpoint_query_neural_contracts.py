@@ -1,8 +1,8 @@
 """Contracts for governed viewpoints, legacy query personas, and neural synthesis."""
 
-from core.simulation.layer6_neural_analysis import Layer6NeuralAnalysis
-from core.simulation.query_persona_engine import QueryPersonaEngine
-from core.simulation.viewpoint_registry import (
+from archive.core_simulation.layer6_neural_analysis import Layer6NeuralAnalysis
+from archive.core_simulation.query_persona_engine import QueryPersonaEngine
+from archive.core_simulation.viewpoint_registry import (
     ExpertProfile,
     RedactionPolicy,
     ViewpointProfile,

@@ -256,8 +256,8 @@ def test_cp19g_legacy_refinement_variants_are_not_product_entrypoints():
     variants = (
         "backend.truth_engine.truth_core.refinement_orchestrator",
         "core.system.refinement_orchestrator",
-        "core.simulation.refinement_workflow",
-        "core.simulation.refinement_orchestrator",
+        "archive.core_simulation.refinement_workflow",
+        "core.orchestration.refinement_orchestrator",
         "core.persona.quad.mathematical_framework.refinement",
     )
     for module_name in variants:
@@ -272,4 +272,6 @@ def test_cp19g_legacy_refinement_variants_are_not_product_entrypoints():
     ).read_text(encoding="utf-8")
     assert "truth_core.refinement_orchestrator" not in assembly_source
     assert "core.simulation.refinement" not in assembly_source
+    assert "archive.core_simulation.refinement" not in assembly_source
+    assert "core.orchestration.refinement_orchestrator" not in assembly_source
     assert "core.system.refinement" not in assembly_source

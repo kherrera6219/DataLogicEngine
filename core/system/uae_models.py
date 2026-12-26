@@ -31,12 +31,12 @@ class ProvenanceEntry(BaseModel):
 class ConfidenceVector(BaseModel):
     """Multi-dimensional confidence metrics for the artifact."""
 
-    overall: float = Field(0.0, ge=0.0, le=1.0)
-    factual: Optional[float] = Field(None, ge=0.0, le=1.0)
-    logical: Optional[float] = Field(None, ge=0.0, le=1.0)
-    regulatory: Optional[float] = Field(None, ge=0.0, le=1.0)
-    compliance: Optional[float] = Field(None, ge=0.0, le=1.0)
-    semantic: Optional[float] = Field(None, ge=0.0, le=1.0)
+    overall: float = Field(default=0.0, ge=0.0, le=1.0)
+    factual: Optional[float] = Field(default=None, ge=0.0, le=1.0)
+    logical: Optional[float] = Field(default=None, ge=0.0, le=1.0)
+    regulatory: Optional[float] = Field(default=None, ge=0.0, le=1.0)
+    compliance: Optional[float] = Field(default=None, ge=0.0, le=1.0)
+    semantic: Optional[float] = Field(default=None, ge=0.0, le=1.0)
     meta: Dict[str, float] = Field(default_factory=dict)
 
 

@@ -1,0 +1,141 @@
+{
+  "schema": "stage3.ui-candidate.v1",
+  "independent_visual_review": "pending",
+  "scope": "Synthetic recorded run with repeated claims and reversed evidence order. Real AnswerSources and Trace Detail components, React and global stylesheet. Fake bundle and navigation. A fresh browser context reopens the same fixture. No live server, provider or installer.",
+  "requestedUrls": [],
+  "tests": [
+    {
+      "mode": "chat",
+      "visible": [
+        "The café opens at dawn.\n  Closed on Sundays.",
+        "<b>Weekend hours</b> begin at noon."
+      ]
+    },
+    {
+      "mode": "reopened-chat",
+      "visible": [
+        "The café opens at dawn.\n  Closed on Sundays.",
+        "<b>Weekend hours</b> begin at noon."
+      ]
+    },
+    {
+      "mode": "trace",
+      "visible": [
+        "The café opens at dawn.\n  Closed on Sundays.",
+        "<b>Weekend hours</b> begin at noon.",
+        "The café opens at dawn.\n  Closed on Sundays."
+      ]
+    }
+  ],
+  "screenshots": [
+    {
+      "name": "ui-saved-chat.png",
+      "sha256": "8276d348487a764a4c186272649e7f13b61c714e90e6f6e168c051744e729794"
+    },
+    {
+      "name": "ui-saved-reopened-chat.png",
+      "sha256": "8276d348487a764a4c186272649e7f13b61c714e90e6f6e168c051744e729794"
+    },
+    {
+      "name": "ui-saved-trace.png",
+      "sha256": "6488c88d4fa1fd8e78086d60f217fd19696ec215f511283c0efc768d4ea84e95"
+    }
+  ],
+  "browser": "161.0.8219.4",
+  "elapsedMs": 1231,
+  "actions": [
+    "One URL, two passages with literal HTML, multibyte text and exact whitespace",
+    "Three distinct citation offsets, including repeated first claim",
+    "Sources button by keyboard",
+    "Same image after remount",
+    "Trace Explorer claim and passage comparison",
+    "No network requests"
+  ],
+  "claims": [
+    {
+      "run_id": "5d47f561-f9ca-4c48-bac5-9e9d31229269",
+      "status": "completed",
+      "claim_id": "claim-0",
+      "text": "🕒 The café opens at dawn [S1].",
+      "answer_span": {
+        "start": 0,
+        "end": 30
+      },
+      "support": {
+        "status": "insufficient",
+        "citation_ids": [
+          "citation-0"
+        ]
+      }
+    },
+    {
+      "run_id": "5d47f561-f9ca-4c48-bac5-9e9d31229269",
+      "status": "completed",
+      "claim_id": "claim-1",
+      "text": "Weekend hours begin at noon [S2].",
+      "answer_span": {
+        "start": 31,
+        "end": 64
+      },
+      "support": {
+        "status": "insufficient",
+        "citation_ids": [
+          "citation-1"
+        ]
+      }
+    },
+    {
+      "run_id": "5d47f561-f9ca-4c48-bac5-9e9d31229269",
+      "status": "completed",
+      "claim_id": "claim-2",
+      "text": "🕒 The café opens at dawn [S1].",
+      "answer_span": {
+        "start": 65,
+        "end": 95
+      },
+      "support": {
+        "status": "insufficient",
+        "citation_ids": [
+          "citation-2"
+        ]
+      }
+    }
+  ],
+  "citations": [
+    {
+      "run_id": "5d47f561-f9ca-4c48-bac5-9e9d31229269",
+      "status": "completed",
+      "claim_id": "claim-0",
+      "citation_id": "citation-0",
+      "source_id": "web-0",
+      "evidence_id": "passage-0",
+      "label": "S1",
+      "answer_span_start": 25,
+      "answer_span_end": 29
+    },
+    {
+      "run_id": "5d47f561-f9ca-4c48-bac5-9e9d31229269",
+      "status": "completed",
+      "claim_id": "claim-1",
+      "citation_id": "citation-1",
+      "source_id": "web-1",
+      "evidence_id": "passage-1",
+      "label": "S2",
+      "answer_span_start": 59,
+      "answer_span_end": 63
+    },
+    {
+      "run_id": "5d47f561-f9ca-4c48-bac5-9e9d31229269",
+      "status": "completed",
+      "claim_id": "claim-2",
+      "citation_id": "citation-2",
+      "source_id": "web-0",
+      "evidence_id": "passage-0",
+      "label": "S1",
+      "answer_span_start": 90,
+      "answer_span_end": 94
+    }
+  ],
+  "rendering": "Headless Chromium with GPU, Skia runtime optimizations, and LCD text disabled for deterministic antialiasing.",
+  "candidate_manifest": "ui-candidates.json"
+}

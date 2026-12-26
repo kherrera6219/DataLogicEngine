@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-005 |
 | Title | Open production work and release blockers |
-| Document version | v1.31.0 |
+| Document version | v1.35.0 |
 | Product version | 4.5.0 |
 | Status | release_blocked |
 | Audience | Product owner, engineering, assurance, and release reviewers |
@@ -20,7 +20,7 @@
 | Active plan | `PRODUCTION_COMPLETION_PLAN_2026.md` v1.85.0 |
 | Supporting compliance program | `docs/compliance/REMEDIATION_PLAN.md` (CR-A0 … CR-G12); agent entry point `AGENTS.md` |
 | Completed phase | Phase 18 closed incomplete with all unresolved integration transferred without waiver |
-| Current phase | Phase 19 release program with compliance remediation Phases B and D in progress. PR #148 covers source integration only. Installed acceptance, signing, Phase A and CP19-M remain open. |
+| Current phase | Phase 19 release program with compliance remediation Phases B and D in progress. PR #149 verifies Stage 3 source only. Installed acceptance, signing, Phase A and CP19-M remain open. |
 | Release decision | Production/public release: **NO-GO** |
 | Historical backlog | `docs/archive/session-history/TODO_through_2026-07-12.md`, `docs/archive/session-history/TODO_history_2026-07-13_through_2026-12-13.md`, and `docs/archive/session-history/TODO_history_2026-12-13_checkpoint.md` |
 
@@ -32,8 +32,32 @@ conditions, and exit gates remain authoritative in the active root plan.
 - [x] Reconcile PR #143 with the enterprise README, contract index and release history.
 - [x] Record the owner's [one-time source merge decision](HANDOFF.md#december-25-restart-point)
       for PR #148. The normal checks still apply to subsequent merges.
-- [ ] Verify the main commit and record the exact CI results. Resolve the
-      Pillow advisory and outstanding checks before release qualification.
+- [x] Verify main `7c96e26d`, including the Windows job and both failed
+      audits. See the [December 25 results](HANDOFF.md#december-25-restart-point).
+- [x] Exercise the Pillow upload and OCR paths without invoking native OCR.
+      Keep the [exposure assessment](HANDOFF.md#pillow-exposure-assessment)
+      open until a patched dependency passes both audits.
+- [x] Verify successful and failed full-request retries with disposable
+      memory. Reconstruct signed and encrypted citation evidence offline.
+- [x] Return 501 for unavailable trace replay. Check both Python clients,
+      the separate offline retry route and missing or stale receipts.
+      See the [local evidence](reports/remediation/2026-12-25-CP19-local/recovery_checks.json).
+- [x] Verify overlapping queue claims, account isolation, cancellation,
+      process exit and failed settlement after a stored answer.
+      See [execution receipts](reports/remediation/2026-12-25-Stage3-local/execution_checks.json).
+- [x] Verify source client parity, export reconstruction, claim access
+      and keyboard recovery. [Review the candidate comparisons](reports/remediation/2026-12-25-Stage3-local/ui-independent-review.json).
+- [ ] Obtain human visual baseline approval and installed acceptance.
+- [x] Reconcile the [866e10fd results](README.md#verification-snapshot)
+      for [PR #149](https://github.com/kherrera6219/DataLogicEngine/pull/149).
+      Windows and PostgreSQL passed. Both dependency audits failed.
+- [x] Verify the unpacked 4.5.0 engineering build and the 5,164 copied files.
+- [ ] Resolve Windows error 623 during installer compilation. Verify a
+      separate reinstall, retained data and startup before claiming acceptance.
+- [ ] Run Stage 4.1 source checks for the ten cases and challenge the
+      model matrix with positive and incomplete evidence. No live spending.
+- [ ] Verify linked execution before offering true trace replay. Keep
+      Stage 3 entry and release approval on hold.
 
 ## December 24 checkpoint
 
@@ -61,7 +85,7 @@ conditions, and exit gates remain authoritative in the active root plan.
 - [x] Align the CR-D3 caller inventory and CR-D5 generator command in the
       [orders](docs/compliance/REMEDIATION_PLAN.md) and
       [task data](docs/compliance/remediation_tasks.json). Implementation
-      gates remain open. Defer CU-3 during the first two repair gates.
+      gates remain open. Kevin deferred CU-3 to post-release maintenance.
 - [ ] Requalify all 29 connector failures and all 19 skipped cases on Windows
       with the approved locks and isolated services. Run the full patched
       suite with zero failures and zero setup or collection errors. Preserve
@@ -1117,13 +1141,9 @@ Does **not** authorize production/public release (G-SIGN deferred).
 - [x] **Phase 4 — authority / honesty:** memory authority API + docs; DSQP
       7-part contract; vector backend forbid-list on desktop/prod; dataset/
       truth UI honesty; runtime package deps corrected.
-- [ ] **Phase 5 — structural (partial/deferred):** startup/layer contracts and
-      Electron path helpers landed; the original major package-split goal was
-      attempted then restored and remains open unless formally waived (see CU-3
-      in the consolidated update plan and the archived split notes). The CU-3
-      residual assessment is complete and recommends a named post-release
-      maintenance phase; owner deferral/waiver/source-reopen disposition remains
-      required.
+- [ ] **Phase 5 structural follow-up.** Kevin deferred the four CU-3
+      package splits to post-release maintenance on December 25. Preserve
+      the startup, layer and Electron path contracts when reopening them.
 - [x] **Phase 6 — polish / SDK implementation:** server, Python catalog, and
       TypeScript SDK KA manifest version/count/SHA-256 parity; Python SDK 0.7.0;
       provider orphan residue removed. Full post-QC qualification passed.
@@ -1231,26 +1251,18 @@ under the same sequencing. No exit gate is waived.
       sigmoid formula before CR-F3 exists. Detail:
       `docs/compliance/REMEDIATION_PLAN.md`, "December 12 Phase D verify-first
       checkpoint".
-- [ ] **CR-D3 — archive `core/simulation/`:** its constructor imports
-      `backend.knowledge_algorithm` (singular), which does not exist; the
-      `except` always fires and `axis_mapper`/`truth_engine`/`workflow_loader`
-      are permanently `None`, so workflow-step loading and 17-axis computation
-      are silent no-ops. Re-confirmed 2026-12-12 at `simulation_engine.py`
-      and `refinement_workflow.py`. Scope is larger than first stated: 24 test
-      files and three non-test modules (`backend/location_context_engine.py`,
-      `core/orchestration/master_workflow.py`,
-      `core/system/system_initializer.py`) import `core.simulation`.
-- [ ] **CR-D4 — evidence every suppression:** 15 `# inversion:ok` comments
-      across 8 files (re-counted 2026-12-12; the August count was 19) assert
-      safety without proof; six sit in `core/simulation/` and go away with
-      CR-D3. Each remaining one gets a test reference or is removed. Record
-      verdicts in `reports/remediation/D4_SUPPRESSIONS.md`.
-- [ ] **CR-D5 — capability manifest honesty:** half done. The manifest is
-      generated from code by `scripts/build_ka_runtime_manifest.py --check`.
-      Still open: 211 of 213 entries carry `admission.production_enabled:
-      true`. Introduce honest state values (the existing
-      `integration.required_or_optional` field already separates 16
-      stage-required from 196 conditional capabilities).
+- [x] **CR-D3** moved 29 historical modules to the archive and six
+      helpers to core orchestration. [Migration inventory](reports/remediation/2026-12-25-Stage3-local/migration_checks.json)
+      records all 24 affected test files and 28 tools. The old graph demo
+      lacks its persona engine and is excluded from production evidence.
+      The [complete Windows run](https://github.com/kherrera6219/DataLogicEngine/actions/runs/51764444454/job/160026975008) passed with 4,585 passes and 19 skips.
+- [x] **CR-D4** attached executed tests to all nine surviving annotations.
+      [Per-site evidence](reports/remediation/D4_SUPPRESSIONS.md) reconciles
+      the original count and distinguishes scanner examples.
+      The same 866e10fd Windows run passed the dependent CR-D4 gate.
+- [x] **CR-D5** checked all 213 IDs against observed source execution
+      and classified the [results](reports/remediation/2026-12-25-Stage3-local/algorithm_effects.csv).
+      Keep installed and committed effects separate from proposals.
 - [ ] **CR-D6 — supersede the January standards assessment:** it scores 86%
       enterprise-ready and marks confidence calibration (Brier) as covered; no
       code computes it. Re-header as target-state or supersede. **Owner-only.**

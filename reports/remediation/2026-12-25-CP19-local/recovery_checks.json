@@ -1,0 +1,416 @@
+{
+  "date": "2026-12-25",
+  "scope": "PR148-DEPS, CP19-H, G02 and G18. Windows source tests only. Formal Stage 3 entry and production release remain blocked.",
+  "github_merged_baseline": {
+    "commit": "7c96e26d2260de3888d0c8e7760f03941fa7d851",
+    "tree": "c4fccfe9b1910d81417dc16014d83fea647811fe",
+    "workflows": [
+      {
+        "name": "CI/CD Pipeline",
+        "status": "completed",
+        "conclusion": "failure",
+        "url": "https://github.com/kherrera6219/DataLogicEngine/actions/runs/51754506604",
+        "jobs": [
+          {
+            "name": "governance",
+            "id": 159994868458,
+            "result": "success",
+            "failed_steps": []
+          },
+          {
+            "name": "lint",
+            "id": 159994868660,
+            "result": "success",
+            "failed_steps": []
+          },
+          {
+            "name": "Windows Backend Tests",
+            "id": 159994868696,
+            "result": "success",
+            "failed_steps": []
+          },
+          {
+            "name": "frontend-build",
+            "id": 159994868716,
+            "result": "success",
+            "failed_steps": []
+          },
+          {
+            "name": "backend-test",
+            "id": 159994868741,
+            "result": "failure",
+            "failed_steps": [
+              "Security Audit"
+            ]
+          },
+          {
+            "name": "Python Type Check (mypy ratchet)",
+            "id": 159994868752,
+            "result": "success",
+            "failed_steps": []
+          },
+          {
+            "name": "windows-packaging-smoke",
+            "id": 159994868885,
+            "result": "success",
+            "failed_steps": []
+          },
+          {
+            "name": "Python Coverage Gate",
+            "id": 160001023991,
+            "result": "skipped",
+            "failed_steps": []
+          },
+          {
+            "name": "docker-build",
+            "id": 160001024662,
+            "result": "skipped",
+            "failed_steps": []
+          }
+        ]
+      },
+      {
+        "name": "Deploy",
+        "status": "in_progress",
+        "conclusion": null,
+        "url": "https://github.com/kherrera6219/DataLogicEngine/actions/runs/51754506648",
+        "jobs": [
+          {
+            "name": "Build and Test",
+            "id": 159994868521,
+            "result": "success",
+            "failed_steps": []
+          },
+          {
+            "name": "Build Docker Images",
+            "id": 160000548932,
+            "result": "in_progress",
+            "failed_steps": []
+          }
+        ]
+      },
+      {
+        "name": "Security Scan",
+        "status": "completed",
+        "conclusion": "failure",
+        "url": "https://github.com/kherrera6219/DataLogicEngine/actions/runs/51754506659",
+        "jobs": [
+          {
+            "name": "Secret Scanning",
+            "id": 159994868658,
+            "result": "success",
+            "failed_steps": []
+          },
+          {
+            "name": "Dependency Security Scan",
+            "id": 159994868904,
+            "result": "failure",
+            "failed_steps": [
+              "Run pip-audit on locked requirements"
+            ]
+          },
+          {
+            "name": "Crash Reporting Probe",
+            "id": 159994869021,
+            "result": "success",
+            "failed_steps": []
+          },
+          {
+            "name": "SBOM Generation",
+            "id": 159994869030,
+            "result": "success",
+            "failed_steps": []
+          },
+          {
+            "name": "CodeQL Analysis (javascript)",
+            "id": 159994869036,
+            "result": "success",
+            "failed_steps": []
+          },
+          {
+            "name": "CodeQL Analysis (python)",
+            "id": 159994869090,
+            "result": "success",
+            "failed_steps": []
+          },
+          {
+            "name": "NPM Security Audit",
+            "id": 159994869101,
+            "result": "success",
+            "failed_steps": []
+          },
+          {
+            "name": "Code Security Scan",
+            "id": 159994869108,
+            "result": "success",
+            "failed_steps": []
+          },
+          {
+            "name": "Artifact Signing (Cosign)",
+            "id": 159995231456,
+            "result": "success",
+            "failed_steps": []
+          }
+        ]
+      }
+    ],
+    "observations": [
+      {
+        "job": 159994868696,
+        "summary": "4515 passed, 19 skipped, 36 warnings"
+      },
+      {
+        "job": 159994868741,
+        "summary": "pillow 13.0.0  CVE-2026-137940"
+      },
+      {
+        "job": 159994868904,
+        "summary": "Found 1 known vulnerability in 1 package"
+      }
+    ]
+  },
+  "local_integration_base": "1ab927cc2ef45de7cc2277046d194b0e53a093ca",
+  "candidate": "fbf9e7c15a47453d950a975a124b0e2d4d7f826f",
+  "candidate_tree": "6e9dffa874ca27bf8a2bb61142467d728a918460",
+  "source_sha256_lf": {
+    "backend/llm_gateway/api.py": "252c47e1445e33209916ab3b3f0aadd090d9ace7047ce755ebf5daa7dcec2c95",
+    "backend/tracing/api.py": "34a69139d020e4ce79df09b61e7a74b85e521f8443f7ddaf3246d94d2afee392",
+    "backend/utils/error_normalization.py": "811bf1862f9d295ca6b1b25d03fffb90122bc2afc9186278dd890d72ea20eb50",
+    "tests/governed_execution/test_saved_chat_citations.py": "cb344c4a694fcbffae82928aeac9fb25417f6784b26e476558e9c51c8c2f0419",
+    "tests/governed_execution/test_trusted_request_retry.py": "ce20f92e6a702e5757097affe46783a76b6046d2732b20352f861014e6f29afb",
+    "tests/integration/test_trace_replay_contract.py": "cade07317a496471e6856b80678ba49976a22dd7d85977cbf0abbb695e0470be",
+    "tests/unit/test_pillow_ocr_boundary.py": "6d0ee7ecd41a8ed4ae328ad344cc531ea0b3520ddc86e970217c833a07c00b40"
+  },
+  "commits": [
+    "b183ce5b7c045798a2fc0e93c8df89e87d442f3f test(ocr): [PR148-DEPS] check document uploads and Pillow ImageMath exposure",
+    "6b3700b8b9cc21043708d2bc96f2a0f20a84baf3 test(trace): [G02] reconstruct signed and encrypted evidence without dispatch",
+    "eecdf047e8a02445d90f128b4e6654f36135d030 test(memory): [CP19-H] prove request retry preserves the original storage decision",
+    "9cabe7bd306e79e9f5a44f57079960a4bd6b60cf test(trace): [G18] require truthful replay status in Flask and both Python clients",
+    "9eb305b332f5d109d2992e5834d88d43ec7ea681 fix(trace): [G18] return a non-retryable 501 when run replay is unavailable",
+    "57e59028c82f0787442000d2afe7a9fdb6f773ab test(gateway): [G18] distinguish pending retries from saved trace replay",
+    "ab7f7eb1ba3e34ae98b43ce34a41220649160388 fix(gateway): [G18] await desktop queue retries through the Flask session guard",
+    "a7d481403b1dcb58df8df56fd46d52040c4c9656 test(gateway): [G18] distinguish a fresh offline receipt from an unusable one",
+    "fbf9e7c15a47453d950a975a124b0e2d4d7f826f fix(gateway): [G18] require a matching saved result before completing an offline retry"
+  ],
+  "collection": {
+    "previous": 4534,
+    "retained": 4534,
+    "total": 4565,
+    "removed": 0,
+    "new_by_file": {
+      "tests/governed_execution/test_saved_chat_citations.py": 2,
+      "tests/governed_execution/test_trusted_request_retry.py": 2,
+      "tests/integration/test_trace_replay_contract.py": 17,
+      "tests/unit/test_pillow_ocr_boundary.py": 10
+    },
+    "errors": 0,
+    "raw_sha256": "a58f98a563c92af4da86ed81953b7b9db11377f8228083890ac08a345f4d1389"
+  },
+  "windows_selected_unique": {
+    "tests": 1341,
+    "skipped": 1,
+    "errors": 0,
+    "failures": 0,
+    "passed": 1340
+  },
+  "runs": {
+    "g25engine": {
+      "start": "2026-12-25T00:42:19.729464-08:00",
+      "end": "2026-12-25T00:45:03.963968-08:00",
+      "exit": 0,
+      "tests": 739,
+      "errors": 0,
+      "failures": 0,
+      "skipped": 1,
+      "junit_sha256": "6460e9a101592c0e8a27d354404f0fd54c765ab643924b3102fcc1a0b029ed40",
+      "skipped_cases": [
+        "test_truthcore_reads_and_writes_memory_each_layer"
+      ],
+      "selection": [
+        "tests/governed_execution",
+        "tests/memory",
+        "tests/knowledge_algorithms/test_phase19_per_ka_semantics.py",
+        "tests/knowledge_algorithms/test_phase19_cp19e_l9_l10_safety.py",
+        "tests/knowledge_algorithms/test_production_invariants.py",
+        "tests/security/test_truth_memory_chain_verification.py",
+        "tests/security/test_model_egress_audit_context.py",
+        "tests/security/test_configured_model_endpoint.py",
+        "tests/security/test_airgap_mode.py"
+      ]
+    },
+    "g25unit": {
+      "start": "2026-12-25T00:42:19.769762-08:00",
+      "end": "2026-12-25T00:43:34.510261-08:00",
+      "exit": 0,
+      "tests": 182,
+      "errors": 0,
+      "failures": 0,
+      "skipped": 0,
+      "junit_sha256": "e959486113c3d7f034825d5020a068a792a56e29a172c0c73bde9da361f0b454",
+      "skipped_cases": [],
+      "selection": [
+        "tests/unit/test_phase9_memory_authority.py",
+        "tests/unit/test_legacy_memory_contracts.py",
+        "tests/unit/test_stage2_web_grounding.py",
+        "tests/unit/test_trace_export_lifecycle.py",
+        "tests/parity/test_local_mode_parity.py",
+        "tests/unit/test_provider_execution_phase7.py",
+        "tests/unit/test_llm_governance_engine.py",
+        "tests/unit/test_llm_gateway_internal_units.py",
+        "tests/unit/test_gateway_failure_diagnostics.py",
+        "tests/unit/test_gateway_idempotency.py",
+        "tests/unit/test_gateway_admission_limiter.py",
+        "tests/unit/test_provider_completion_disposition.py",
+        "tests/unit/test_phase8_gateway_contract.py",
+        "tests/unit/test_trace_viewer_contract.py",
+        "tests/unit/test_trace_analytics.py",
+        "tests/unit/test_error_normalization.py",
+        "tests/unit/test_export_authenticity_controls.py",
+        "tests/unit/test_sdk_legacy_client_http_errors.py",
+        "tests/unit/test_phase_h_desktop_runtime.py::test_desktop_offline_queue_lifecycle",
+        "tests/unit/test_phase2_request_perimeter.py",
+        "tests/unit/test_pillow_ocr_boundary.py",
+        "tests/unit/test_phase9_parser_limits.py"
+      ]
+    },
+    "g25client": {
+      "start": "2026-12-25T00:42:19.690493-08:00",
+      "end": "2026-12-25T00:44:54.078662-08:00",
+      "exit": 0,
+      "tests": 420,
+      "errors": 0,
+      "failures": 0,
+      "skipped": 0,
+      "junit_sha256": "463d05176e8aaadb8daab22a7edc327fa7d8d114a09462d3de28bf2cfe77302f",
+      "skipped_cases": [],
+      "selection": [
+        "tests/integration/phase19",
+        "tests/integration/test_gateway_api_coverage.py",
+        "tests/integration/test_gateway_async_runs.py",
+        "tests/integration/test_gateway_openai_client_fields.py",
+        "tests/integration/test_llm_gateway_integration.py",
+        "tests/integration/test_gateway_trace_access.py",
+        "tests/integration/test_gateway_chat_sessions.py",
+        "tests/integration/test_trace_replay_contract.py",
+        "tests/integration/test_llm_gateway_coverage.py",
+        "tests/integration/test_analytics_api.py"
+      ]
+    }
+  },
+  "checks": {
+    "g25quality/lint": {
+      "exit": 0,
+      "end": "2026-12-25T00:43:19.832985-08:00",
+      "log_sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+    },
+    "g25quality/format": {
+      "exit": 0,
+      "end": "2026-12-25T00:43:20.024753-08:00",
+      "log_sha256": "0321fffcb91606a42c0a19d8c1121d5c544379d663821fce616c71a7bb62f6b5"
+    },
+    "g25quality/manifest": {
+      "exit": 0,
+      "end": "2026-12-25T00:43:20.574474-08:00",
+      "log_sha256": "38450325a00ebf2e0da092d50007d822dacc66caa0411291300b5e048221f545"
+    },
+    "g25types2/run": {
+      "exit": 0,
+      "end": "2026-12-25T00:42:29.545142-08:00",
+      "log_sha256": "50aadd044a189aaa7f6a0876f7878ac86531316c6717aa087831c3c4edace374"
+    }
+  },
+  "diagnostics_before_corrections": {
+    "g25replayprobe": {
+      "start": "2026-12-25T00:30:10.305220-08:00",
+      "end": "2026-12-25T00:30:26.743415-08:00",
+      "exit": 1,
+      "tests": 1,
+      "errors": 0,
+      "failures": 1,
+      "skipped": 0,
+      "junit_sha256": "dbdfa2085b7c89db3a680f9174bda01ceca2db84698b600b045fe23c2c2fb6e5",
+      "skipped_cases": []
+    },
+    "g25replaycheck": {
+      "start": "2026-12-25T00:33:30.051179-08:00",
+      "end": "2026-12-25T00:33:53.954200-08:00",
+      "exit": 1,
+      "tests": 37,
+      "errors": 1,
+      "failures": 2,
+      "skipped": 0,
+      "junit_sha256": "fd45df888d2f9548f1b3e8d49dd958ecda022d8a2aa6ec4d595f918b7c939e82",
+      "skipped_cases": []
+    },
+    "g25offline": {
+      "start": "2026-12-25T00:36:17.502296-08:00",
+      "end": "2026-12-25T00:36:38.532048-08:00",
+      "exit": 1,
+      "tests": 9,
+      "errors": 0,
+      "failures": 1,
+      "skipped": 0,
+      "junit_sha256": "4ad150cfb47523e19e37a4ef4fd2b3b40c59636b8cff4c465f18e8e115a77867",
+      "skipped_cases": []
+    },
+    "g25linkbefore": {
+      "start": "2026-12-25T00:38:50.848470-08:00",
+      "end": "2026-12-25T00:39:05.695961-08:00",
+      "exit": 1,
+      "tests": 3,
+      "errors": 0,
+      "failures": 3,
+      "skipped": 0,
+      "junit_sha256": "5f0a6a70df220c28b558ce1bd2efadc636048e7c25a52d971c8440902001664c",
+      "skipped_cases": []
+    },
+    "g25stale": {
+      "start": "2026-12-25T00:40:57.676443-08:00",
+      "end": "2026-12-25T00:41:15.510407-08:00",
+      "exit": 1,
+      "tests": 2,
+      "errors": 0,
+      "failures": 2,
+      "skipped": 0,
+      "junit_sha256": "045b9f7ce6165f186a94285bc3d2b3c83bd50a5ee407909b0df4598672059829",
+      "skipped_cases": []
+    }
+  },
+  "diagnostic_notes": [
+    "The original route reported 200 with null new_run_id, unchanged stored run IDs and zero gateway invocations.",
+    "The first 501 was replaced by a generic retry suggestion. The initial async fixture retained a Flask context after the task ended. The fixed message and non-preserving SDK test client passed the final suite.",
+    "A sync session wrapper returned the pending queue coroutine without awaiting it.",
+    "The queue marked a missing, absent or invalid trace as complete. It also accepted a stale or failed receipt. Both sets now return failed items without automatic retry."
+  ],
+  "pillow": {
+    "advisory": "https://github.com/python-pillow/Pillow/security/advisories/GHSA-rr9w-vmjp-9cg9",
+    "finding": "CVE-2026-137940",
+    "status": "open",
+    "pin": "Pillow==13.0.0",
+    "test_environment": {
+      "pillow": "13.0.0",
+      "pytesseract": "0.3.13",
+      "reportlab": "4.4.9"
+    },
+    "static_consumer_review": {
+      "reportlab": {
+        "files_scanned": 159,
+        "references_to_ImageMath": 0
+      },
+      "pytesseract": {
+        "files_scanned": 2,
+        "references_to_ImageMath": 0
+      }
+    },
+    "http_result": "Authenticated upload returned 415 for benign TIFF bytes named .tiff, .jpg and .png. Valid PNG returned 200.",
+    "direct_result": "A benign integer TIFF with a PNG label reached the simulated native OCR handoff. Neither monitored ImageMath evaluator was entered.",
+    "limits": "Native OCR and arbitrary consumers were not executed. No claim of general unreachability. No dependency pin, release gate or audit was changed.",
+    "remediation": "Verify a published patched distribution and hashes, regenerate locks, rerun both audits and repeat ingestion and packaging tests."
+  },
+  "limitations": [
+    "The synthetic memory test uses a provider fixture and simulated trace sink. Only exact retries with an existing idempotency record were verified.",
+    "Offline queue tests use a simulated gateway and a temporary queue. Live provider billing, process interruption, simultaneous drains and server database concurrency remain unverified.",
+    "Trace execution is unavailable. Signed and encrypted downloads used temporary test keys.",
+    "One Neo4j-dependent test skipped. No installed qualification or production sign-off."
+  ]
+}

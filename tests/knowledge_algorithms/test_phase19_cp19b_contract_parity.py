@@ -32,8 +32,8 @@ from backend.truth_engine.truth_core.meta_reasoning_controller import (
 )
 from core.engine.ka_engine import KAEngine
 from core.knowledge_algorithm.ka_loader import KALoader
-from core.simulation.pov_engine import POVEngine
-from core.simulation.simulation_engine import SimulationEngine
+from archive.core_simulation.pov_engine import POVEngine
+from archive.core_simulation.simulation_engine import SimulationEngine
 from scripts.verify_ka_contract_parity import verify as verify_contract_parity
 
 REPO_ROOT = Path(__file__).resolve().parents[2]

@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ENG-006 |
 | Title | Developer build, test, packaging, and reproducibility guide |
-| Document version | v3.9.0 |
+| Document version | v3.9.1 |
 | Product version | 4.5.0 |
 | Status | active |
 | Audience | Contributors, maintainers, quality engineers, release engineers, and reviewers |
@@ -14,7 +14,7 @@
 | Approver | Kevin Herrera, Product Owner |
 | Source of authority | Build scripts, exact dependency locks, CI workflows, and release controls |
 | Confidentiality | Public |
-| Last reviewed | 2026-12-19 |
+| Last reviewed | 2026-12-25 |
 | Next-review trigger | Toolchain, build, test, packaging, reproducibility, or CI-policy change |
 | Requirements and evidence | Source tree, workflows, release locks, root plan, and phase evidence |
 
@@ -53,6 +53,20 @@ signing remains owner-gated; production release is still **NO-GO**.
 4. QA/release engineers
 5. AI architecture reviewers
 6. Technical judges inspecting the repository
+
+## Knowledge algorithms and simulation
+
+The governed answer path uses the controller and typed contracts in
+`backend.knowledge_algorithms`. The separate `core.knowledge_algorithm`
+package provides the core loader adapter. Its singular name belongs under
+`core` only. Use the Phase 19 contract and integration checks for caller parity.
+
+Simulation routes invoke `backend.simulation.jobs.SimulationJobRunner` and
+`backend.simulation.multi_agent_engine.MultiAgentSimulationEngine`. Location,
+layer and refinement helpers used by the master workflow live in
+`core.orchestration`. Its legacy memory writer remains unavailable. The legacy engines and their historical tools are
+[archived](../archive/core_simulation/README.md) for compatibility testing.
+Do not use archived engines for governed answers or new simulation jobs.
 
 ## Prerequisites
 

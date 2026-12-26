@@ -16,7 +16,7 @@ def verify_phase4_workflow():
         # 1. Initialize Components
         logging.info("1. Initializing UKG System...")
         from core.engine.ka_engine import KAEngine
-        from core.simulation.simulation_engine import SimulationEngine
+        from archive.core_simulation.simulation_engine import SimulationEngine
 
         ka_engine = KAEngine()
         sim_engine = SimulationEngine(ka_engine=ka_engine)
