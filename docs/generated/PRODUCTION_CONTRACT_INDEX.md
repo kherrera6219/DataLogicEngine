@@ -13,8 +13,8 @@
 | Release channel | `pre-production` |
 | Installer artifact pattern | `DataLogicEngine Setup ${version}.${ext}` |
 | Package evidence version | `4.6.0` |
-| Package evidence applies to source version | `true` |
-| Production authorized | `false` |
+| Package and source version strings match | `true` |
+| Production authorized for registered artifact | `false` |
 | Current local artifact | `DataLogicEngine Setup 4.6.0.exe` |
 | Current local artifact size | `363248853` bytes |
 | Current local artifact SHA-256 | `a0bff46133075ab10ed839f1daa801090421029f478b30a90e021d6d23719cf8` |
@@ -25,6 +25,18 @@
 | Portable readiness listener owned by package | `not_run` |
 | Installed-mode smoke accepted | `not_run` |
 | Live provider acceptance | `not_run` |
+
+Package evidence applies only to the build commit and SHA-256 above.
+Compare the commit with `git rev-parse HEAD` before testing a checkout.
+A later revision can retain the same product version.
+Review the [release decision](../RELEASE_READINESS_RECORD.md) and
+[open gates](../../TODO.md#pr90-follow-up) before any installation.
+
+From the repository root, supply the path to the installer for a read-only check.
+
+```text
+python scripts/generate_documentation_contract_index.py --check --verify-installer "<path-to-installer>"
+```
 
 ## Provider and model allowlist
 
