@@ -721,7 +721,14 @@ def build_managed_backup_coordinator(app, runtime, resources):
     from models import CrossStoreOutboxEvent
     from backend.storage.chroma_http import ChromaHttpClient
     from backend.storage.object_store import get_object_store
+    from backend.storage.restore_relationships import verify_portable_events
 
+    # Pausing delivery leaves queued rows intact. Reject work the offline
+    # verifier cannot accept before opening clients or exporting any store.
+    pending = db.session.query(CrossStoreOutboxEvent).filter(
+        CrossStoreOutboxEvent.status != "succeeded"
+    )
+    outstanding = verify_portable_events(pending, operation="backup")
     redis_client = resources.own(redis.Redis.from_url(settings["redis_url"]))
     neo4j_driver = resources.own(
         GraphDatabase.driver(
@@ -731,11 +738,6 @@ def build_managed_backup_coordinator(app, runtime, resources):
     )
     chroma_client = resources.own(
         ChromaHttpClient(host=settings["chroma_host"], port=settings["chroma_port"])
-    )
-    outstanding = (
-        db.session.query(CrossStoreOutboxEvent)
-        .filter(CrossStoreOutboxEvent.status != "succeeded")
-        .count()
     )
     adapters = {
         "postgresql": PostgreSQLDumpBackupAdapter(

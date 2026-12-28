@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from typing import Literal
 from uuid import UUID
 
 from backend.storage.chat_index_recovery import source_revision
@@ -68,6 +69,20 @@ def _verify_knowledge(session, state, chroma, graph):
         raise CoordinatedBackupError("restore_knowledge_owner_mismatch")
 
 
+def verify_portable_events(pending, *, operation: Literal["backup", "restore"]) -> int:
+    """Check undelivered work without executing it or reading host-local files."""
+    count = 0
+    for event in pending.yield_per(100):
+        if event.status != "pending" or event.payload.get("body_path"):
+            raise CoordinatedBackupError(
+                f"{operation}_outstanding_work_needs_reconciliation"
+            )
+        if canonical_payload_sha256(event.payload) != event.payload_sha256:
+            raise CoordinatedBackupError(f"{operation}_pending_payload_mismatch")
+        count += 1
+    return count
+
+
 def verify_restored_relationships(
     session, *, store, chroma, graph, outstanding: int
 ) -> None:
@@ -86,13 +101,7 @@ def verify_restored_relationships(
     )
     if pending.count() != outstanding:
         raise CoordinatedBackupError("restore_outstanding_work_mismatch")
-    for event in pending.yield_per(100):
-        if event.status != "pending" or event.payload.get("body_path"):
-            raise CoordinatedBackupError(
-                "restore_outstanding_work_needs_reconciliation"
-            )
-        if canonical_payload_sha256(event.payload) != event.payload_sha256:
-            raise CoordinatedBackupError("restore_pending_payload_mismatch")
+    verify_portable_events(pending, operation="restore")
     for job in (
         session.query(GatewayAsyncRun)
         .filter_by(response_storage="minio_ciphertext")
