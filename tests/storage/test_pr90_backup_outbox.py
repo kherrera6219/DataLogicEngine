@@ -14,11 +14,18 @@ from backend.storage.managed_backup import (
     build_managed_backup_coordinator,
     create_managed_backup,
 )
+from backend.storage.materialization_dispatcher import (
+    CrossStoreMaterializationDispatcher,
+)
 from backend.storage.object_store import LocalFileBackend
 from backend.storage.outbox import CrossStoreOutbox
 from backend.storage.restore_relationships import verify_restored_relationships
 from extensions import db
-from models import CrossStoreOutboxEvent
+from models import (
+    CrossStoreMaterializationState,
+    CrossStoreOutboxEvent,
+    KnowledgeGraphNode,
+)
 from tests.storage.test_managed_backup_adapters import (
     FakeChroma,
     FakeNeo4j,
@@ -165,3 +172,99 @@ def test_portable_pending_work_and_acknowledged_spool_are_allowed(
         )
     finally:
         resources.close()
+
+
+def _queue_knowledge_deletion(*, surviving_node, batch_size, peer_revision="delete:v1"):
+    if surviving_node:
+        db.session.add(KnowledgeGraphNode(uid="retired", content="still present"))
+    outbox = CrossStoreOutbox(db.session)
+    for destination, revision in (("chroma", "delete:v1"), ("neo4j", peer_revision)):
+        outbox.enqueue(
+            entity_type="knowledge_graph_node",
+            entity_id="retired",
+            destination=destination,
+            operation="delete_knowledge_node",
+            schema_version="knowledge-node.v1",
+            source_revision=revision,
+            payload={"node_uid": "retired"},
+            correlation_id="fixture",
+        )
+    db.session.commit()
+    if batch_size:
+        handlers = {
+            name: lambda event: event.source_revision for name in ("chroma", "neo4j")
+        }
+        result = CrossStoreMaterializationDispatcher(db.session, handlers).run_once(
+            limit=batch_size
+        )
+        assert result == {"claimed": batch_size, "succeeded": batch_size, "failed": 0}
+
+
+def _deletion_snapshot():
+    db.session.remove()
+    return (
+        {e.id: (e.status, e.attempts) for e in CrossStoreOutboxEvent.query},
+        {
+            s.id: (s.state, s.source_revision, s.observed_revision)
+            for s in CrossStoreMaterializationState.query
+        },
+        {n.uid for n in KnowledgeGraphNode.query},
+    )
+
+
+@pytest.mark.parametrize(
+    "batch_size,surviving_node,peer_revision",
+    [
+        (1, True, "delete:v1"),
+        (1, False, "delete:v1"),
+        (2, True, "delete:v1"),
+        (2, False, "delete:v2"),
+    ],
+)
+def test_backup_refuses_unreconciled_knowledge_deletion(
+    app, managed_runtime, archive_target, batch_size, surviving_node, peer_revision
+):
+    _queue_knowledge_deletion(
+        surviving_node=surviving_node,
+        batch_size=batch_size,
+        peer_revision=peer_revision,
+    )
+    before = _deletion_snapshot()
+    with pytest.raises(
+        CoordinatedBackupError, match="restore_deleted_knowledge_receipt"
+    ):
+        verify_restored_relationships(
+            db.session,
+            store=Mock(),
+            chroma=Mock(),
+            graph=Mock(),
+            outstanding=2 - batch_size,
+        )
+    with pytest.raises(
+        CoordinatedBackupError, match="backup_deleted_knowledge_receipt"
+    ):
+        create_managed_backup(
+            app, managed_runtime, archive_target, "disposable-fixture"
+        )
+    assert not archive_target.exists()
+    app.extensions[
+        "dle_data_plane_manager"
+    ].export_postgresql_logical_backup.assert_not_called()
+    assert _deletion_snapshot() == before
+
+
+@pytest.mark.parametrize("batch_size,surviving_node", [(0, True), (2, False)])
+def test_backup_accepts_pending_or_fully_reconciled_knowledge_deletion(
+    app, managed_runtime, archive_target, batch_size, surviving_node
+):
+    _queue_knowledge_deletion(surviving_node=surviving_node, batch_size=batch_size)
+    before = _deletion_snapshot()
+    result = create_managed_backup(
+        app, managed_runtime, archive_target, "disposable-fixture"
+    )
+    assert Path(result["artifact_path"]).is_file()
+    if not batch_size:
+        verify_restored_relationships(
+            db.session, store=Mock(), chroma=Mock(), graph=Mock(), outstanding=2
+        )
+    assert _deletion_snapshot() == before
