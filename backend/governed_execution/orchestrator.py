@@ -34,6 +34,7 @@ from backend.governed_execution.contracts import (
 )
 from backend.governed_execution.dynamic_personas import (
     PrecomputedPersonaClient,
+    dynamic_personas_enabled,
     generate_persona_answers,
 )
 from backend.governed_execution.extended_subsystems import (
@@ -85,6 +86,19 @@ logger = logging.getLogger(__name__)
 _ACTIVE_TRACE: ContextVar[str | None] = ContextVar(
     "dle_active_governed_trace", default=None
 )
+
+
+class _PreferencesUnavailable(RuntimeError):
+    """The account's processing and storage decisions could not be read."""
+
+
+def _account_preferences(user_id: int) -> Any:
+    from models import UserAIPreferences
+
+    try:
+        return UserAIPreferences.query.filter_by(user_id=user_id).first()
+    except Exception as exc:
+        raise _PreferencesUnavailable from exc
 
 
 class GovernedExecutionOrchestrator:
@@ -184,6 +198,17 @@ class GovernedExecutionOrchestrator:
                 with suppress(asyncio.CancelledError):
                     await cancellation_task
                 return await execution_task
+        except _PreferencesUnavailable:
+            logger.warning(
+                "Account AI preferences unavailable for trace %s", context.trace_id
+            )
+            return await self._failure(
+                context,
+                kind=GovernedFailureKind.INTERNAL_FAILURE,
+                code="GOVERNED_INTERNAL_FAILURE",
+                message="Account AI preferences could not be verified. Try again later.",
+                stage=context.stages[-1].name if context.stages else "admission",
+            )
         except TimeoutError:
             if execution_task is not None:
                 execution_task.cancel()
@@ -548,6 +573,24 @@ class GovernedExecutionOrchestrator:
             if isinstance(axis_vector, dict)
             else None
         ) or "standard"
+        # Persona generation can select a provider before the main attempt.
+        # Recheck at each main or refinement attempt in case the policy changed.
+        if (
+            request.user_id is not None
+            and request.mode is not GovernedMode.LOCAL_REVIEW
+            and dynamic_personas_enabled()
+        ):
+            preferences = _account_preferences(request.user_id)
+            if preferences is not None and not preferences.ai_processing_enabled:
+                return await self._failure(
+                    context,
+                    kind=GovernedFailureKind.PROVIDER_FAILURE,
+                    code="PROVIDER_FAILURE",
+                    message=self.gateway._public_error_message(
+                        "AI processing is disabled in your account settings."
+                    ),
+                    stage=dsqp_stage.name,
+                )
         persona_answers, persona_generation = await generate_persona_answers(
             context,
             self.gateway,
@@ -1977,31 +2020,17 @@ class GovernedExecutionOrchestrator:
 
         # A request can narrow storage. It cannot override an account opt-out.
         store_history = request.metadata.get("_store_chat_history", True) is True
-        if request.user_id:
-            try:
-                from models import UserAIPreferences
-
-                preferences = UserAIPreferences.query.filter_by(
-                    user_id=request.user_id
-                ).first()
-                if preferences:
-                    if not preferences.ai_processing_enabled:
-                        return {
-                            "ok": False,
-                            "error": "AI processing is disabled in your account settings.",
-                        }
-                    request.provider = (
-                        request.provider or preferences.preferred_provider
-                    )
-                    request.model = request.model or preferences.preferred_model
-                    store_history = store_history and bool(
-                        preferences.store_chat_history
-                    )
-            except Exception:
-                logger.debug(
-                    "User AI preferences could not be loaded",
-                    exc_info=True,
-                )
+        if request.user_id is not None:
+            preferences = _account_preferences(request.user_id)
+            if preferences is not None:
+                if not preferences.ai_processing_enabled:
+                    return {
+                        "ok": False,
+                        "error": "AI processing is disabled in your account settings.",
+                    }
+                request.provider = request.provider or preferences.preferred_provider
+                request.model = request.model or preferences.preferred_model
+                store_history = store_history and bool(preferences.store_chat_history)
 
         providers = await self.gateway._get_eligible_providers(
             request.provider,
