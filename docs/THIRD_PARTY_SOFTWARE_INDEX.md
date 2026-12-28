@@ -6,8 +6,8 @@
 |---|---|
 | Document ID | DLE-ASR-007 |
 | Title | SBOM, licensing, redistribution, and notices index |
-| Document version | v1.2.1 |
-| Last updated | 2026-12-26 |
+| Document version | v1.2.2 |
+| Last updated | 2026-12-27 |
 | Product version | 4.5.0 |
 | Status | In Review |
 | Assurance status | release_blocked |
@@ -51,10 +51,11 @@ scans.
 
 | Ecosystem | Reviewed input | Exact release authority | Build/runtime boundary |
 |---|---|---|---|
-| Python | `requirements.txt` (82 direct pins at the October repair) | `requirements.lock` (274 universal hash-locked packages) | CPython 3.11; hashes required; no implicit `pyproject` runtime authority |
+| Python | `requirements.txt` | `requirements.lock` | CPython 3.11 with verified hashes |
+| Windows OCR | [Native lock](../config/windows-ocr.json) | Tesseract 5.5.6 x64, English model and per-file hashes | Build-time staging with the [third-party notices](../deploy/ocr/THIRD-PARTY-NOTICES.txt) |
 | Node/Electron | `frontend/package.json` | `frontend/package-lock.json` v3 via `npm ci` | Node major 24; locked Electron 43.8.3 and Next.js 16.5.2 |
 | Internal services | `deploy/internal-data-plane.candidate-lock.json` | Exact image/runtime digests and platform selection | Engineering candidates only until redistribution/security/license approval |
-| Product/contracts | `config/product-versions.json` | Product 4.4.6, Windows 4.4.6.0, versioned public/gateway/governed/data contracts | Must match installer, binaries, UI/API/support, SDKs, manifests, and evidence |
+| Product/contracts | `config/product-versions.json` | Product 4.5.0, Windows 4.5.0.0, versioned public/gateway/governed/data contracts | Must match installer, binaries, UI/API/support, SDKs, manifests, and evidence |
 
 Package-manager license metadata is a discovery input, not authoritative legal
 permission. Exact source/license texts, notices, exceptions, linking/distribution
@@ -83,12 +84,22 @@ signed candidate; prior/different-hash candidate data is not final evidence.
 
 ## Material runtime components
 
+The December 27 document stack uses OpenCV for image decoding, a local
+Tesseract process for English OCR and pypdf for compliance reports.
+Pillow, pytesseract and ReportLab have been removed from the Python lock.
+The [upstream Windows release](https://github.com/tesseract-ocr/tesseract/releases/tag/5.5.6)
+is unsigned. The bundled SPDX file describes the upstream distribution.
+The native lock identifies the selected files and English model.
+Review native-library licensing, source availability, redistribution and
+vulnerability evidence separately before production approval. The Python
+audit does not cover those native components.
+
 The historical Phase 14 engineering manifest identified CPython 3.11,
 PyInstaller 6.18.0, Electron 43.1.1, electron-builder 26.8.1,
 Next.js 16.2.7, PostgreSQL 18.4, Redis 8.8.0, Neo4j, the Chroma Rust service
 1.5.9, Podman 6.0.1, and the selected SeaweedFS 4.40-dle.1 object-store
 build. The current Node lock instead records Next.js 16.5.2 and
-electron-builder 26.18.0; the later source also locks `pypdf==6.21.4` and
+electron-builder 26.18.0. The current source also locks `pypdf==7.2.0` and
 `soupsieve==4.0`, and no longer includes `nltk`. Exact service image
 versions/digests and license fields are recorded in the service candidate lock
 and release manifest. The historical manifest does not attest the later source.

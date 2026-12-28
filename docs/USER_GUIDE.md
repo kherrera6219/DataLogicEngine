@@ -6,8 +6,8 @@
 |---|---|
 | Document ID | DLE-USER-001 |
 | Title | User guide |
-| Document version | v4.6.2 |
-| Last updated | 2026-12-26 |
+| Document version | v4.6.3 |
+| Last updated | 2026-12-27 |
 | Product version | 4.5.0 |
 | Status | In Review |
 | Assurance status | release_blocked |
@@ -561,6 +561,19 @@ crash identifiers and diagnostics remain available without external telemetry.
    using it for training. PRM labels reflect recorded stage status, not human-
    validated rewards. DPO is unavailable from the current database/UI because
    a real rejected candidate is not persisted.
+
+## Reading images and compliance reports
+
+The updated document processor recognizes English text locally in PNG
+and JPEG images. Use a clear scan up to 10 MiB and 25 million pixels,
+with neither side longer than 32,767 pixels. Recognition stops after
+30 seconds. If the English model or engine is missing, check the desktop
+installation. Review the extracted text against the original scan.
+
+In an exported compliance PDF, the evidence table continues across pages
+and repeats the column headers. Characters the built-in font cannot show
+appear as visible character escapes. Consult the original evidence record
+for the exact text. The report is a self-assessment.
 
 ## Understanding local-first privacy
 

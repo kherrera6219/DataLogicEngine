@@ -6,8 +6,8 @@
 |---|---|
 | Document ID | DLE-ASR-008 |
 | Title | Release readiness and go-no-go record |
-| Document version | v1.9.2 |
-| Last updated | 2026-12-26 |
+| Document version | v1.9.3 |
+| Last updated | 2026-12-27 |
 | Product version | 4.5.0 |
 | Status | In Review |
 | Assurance status | release_blocked |
@@ -29,9 +29,11 @@ matched the expected file inventory. The unsigned Stage 4 build awaits
 supervised first launch. Retained-data checks, installed acceptance,
 provider qualification and signed lifecycle tests remain open.
 
-The owner authorized a one-time source merge for PR #148 despite the failed
-dependency audits and outstanding Pillow fix. This leaves the release block
-in place. A signed 4.5.0 installer and installed qualification remain open.
+The December 27 Python lock removes Pillow, pytesseract and ReportLab.
+The local Python dependency audit reported no known vulnerabilities.
+The [Windows OCR runtime](THIRD_PARTY_SOFTWARE_INDEX.md#material-runtime-components)
+has separate native dependencies. Their redistribution and security review,
+a signed 4.5.0 installer and installed qualification remain open.
 Same-host browsers remain engineering-only under the
 [client profile matrix](INTERFACE_INTEGRATION.md#client-gateway-profiles).
 The release decision still requires independent evidence, Phase A disposition,
