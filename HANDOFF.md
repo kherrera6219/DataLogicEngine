@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-006 |
 | Title | Current checkpoint and next action |
-| Document version | v1.41.6 |
+| Document version | v1.41.7 |
 | Last updated | 2026-12-28 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -83,19 +83,37 @@ including post-dispatch cancellation, interrupted recovery and service
 health transitions. The performance observations used disposable data
 and offline adapters.
 
-Verify the [current draft checks](https://github.com/kherrera6219/DataLogicEngine/pull/153/checks)
-for the new phase. No additional local full run, hosted retry or release
-is authorized. Continue with the remaining [qualification work](TODO.md#pr90-follow-up).
-Continue with steps 7–8, especially keyboard navigation, diagnostic
-correlation and quality evidence. Keep PostgreSQL user concurrency,
-sustained load and the five-service drill open. Preserve the separate
-decision on installed testing and independent review.
+**Stop at the [Linux setup error](docs/VERIFICATION_VALIDATION_REPORT.md#hosted-checks-at-89dd61be).**
+At `89dd61be`, hosted Windows passed 5,159 tests with 19 skips.
+Coverage and Docker were skipped after Linux recorded 5,151 passes,
+26 skips and one error before the confirmed deletion retry test could
+run. SQLite converted a valid UUID to a float. An in-memory check
+reproduced the failure.
+Kevin's decision is required before changing UUID storage for new ORM
+tables or pushing a correction. Preserve the deletion test, all existing
+databases and the migration history. No hosted retry, additional local
+full run, installation or release is authorized.
+
+The local [steps 7 and 8](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-keyboard-and-quality-checks)
+through `696c6e2f` restore dialog focus, identify cancelled requests and
+verify worker correlation, receipt failure handling, decision order and
+build identity. The focused Windows runs passed 410 distinct cases, the chat
+component suites passed 82 and all six keyboard cases passed. Treat these
+as local results until the [draft checks](https://github.com/kherrera6219/DataLogicEngine/pull/153/checks)
+cover the same revision.
+
+Keep the [preference and diagnostic decisions](docs/VERIFICATION_VALIDATION_REPORT.md#decision-order-and-exception-handling)
+separate. The [generated index](docs/generated/PRODUCTION_CONTRACT_INDEX.md#product-and-installer)
+identifies the recorded build and gives a read-only check. For the
+remaining [qualification work](TODO.md#pr90-follow-up), keep PostgreSQL
+user concurrency, sustained load, the five-service drill, installed
+accessibility and independent review open.
 
 [Main-only ruleset 30682441](https://github.com/kherrera6219/DataLogicEngine/settings/rules/30682441)
 requires Windows Backend Tests, backend-test and Python Coverage Gate
 from GitHub Actions. Kevin approved these three checks. The existing
 force-push block remains in place. The [report follow-up](reports/production-readiness/2026/pr90/README.md#follow-up-by-roadmap-step)
-points to updated evidence for 63 findings. This count includes checks
+points to updated evidence for 70 findings. This count includes checks
 with remaining qualification work.
 
 See the [verification record](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-phased-repairs)

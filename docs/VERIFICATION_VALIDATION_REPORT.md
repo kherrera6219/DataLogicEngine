@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ASR-002 |
 | Title | Verification and validation plan and report |
-| Document version | v1.9.6 |
+| Document version | v1.9.7 |
 | Last updated | 2026-12-28 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -19,6 +19,165 @@
 | Last reviewed | 2026-11-25 |
 | Next-review trigger | Requirement, test method/result, candidate artifact, finding, risk acceptance, or release decision change |
 | Requirements and evidence | Requirements traceability, test suites, CI/release workflows, Phase 0-16 reports, and final release record |
+
+## PR90 keyboard and quality checks
+
+**December 28, 2026 · 4.6.0 · Draft work only.** The [load and recovery
+revision](https://github.com/kherrera6219/DataLogicEngine/commit/89dd61be2c2e8cb772478ccde6082d3addcf5841)
+and the following steps 7 and 8 have separate evidence. Production and
+public release remain blocked.
+
+### Hosted checks at 89dd61be
+
+[Windows](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52371587189/job/161988930456)
+passed 5,159 tests with 19 skips and zero failures or errors. The
+[security workflow](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52371587151),
+frontend, PostgreSQL metering and admission, packaging and portable launch
+passed. The [CI workflow](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52371587189)
+failed on Linux. Combined coverage and Docker were skipped. Signing and
+the crash reporting probe also did not run.
+
+The [Linux job](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52371587189/job/161988929907)
+collected 5,178 tests. It reported 5,151 passes, 26 skips, no assertion
+failures and one **setup error**. The [confirmed retry test](../tests/storage/test_pr90_gateway_result_deletion.py)
+never reached its deletion assertions. After commit, reading `token.id`
+called the SQLAlchemy UUID processor with `inf`. This is a storage
+conversion defect. Preserve all deletion assertions.
+
+A disposable in-memory SQLite check used the type of `ExternalAPIKey.id`.
+SQLite interpreted the valid version 4 identifier
+`12345678-9012-4123-8123-4567890e1234` as an exponent after the driver
+removed the hyphens. It stored a floating-point infinity. A digits-only
+identifier became a finite float. Both failed the UUID reload. A third
+identifier with letters remained text and reloaded correctly.
+SQLAlchemy's portable `Uuid` compiled to SQLite `CHAR(32)` and native
+PostgreSQL `UUID` and preserved all three in memory. This comparison
+did not access an installed database or recover any earlier values.
+Kevin must approve a change to the mapping for new ORM tables and a
+corrected draft push. Keep existing schemas and migrations unchanged.
+
+### Keyboard navigation and cancellation
+
+- **UX-04.** At `89dd61be` Escape closed the replay dialog and sent focus
+  to the document body. The next Tab restarted at the skip link.
+  At `bdbc42c5` the [queue button](../frontend/components/Chat/OfflineQueueManager.tsx)
+  uses the dialog trigger. Escape returned focus to the button and Tab
+  reached the composer. A terminal HTTP 409 `REQUEST_CANCELLED` previously
+  displayed only a generic replay warning. [Chat](../frontend/components/Chat/ChatInterface.tsx)
+  now identifies cancellation and advises checking provider usage.
+- At `c4a86521` all six [keyboard cases](../frontend/tests/e2e/keyboard-navigation-evidence.spec.ts)
+  passed on Windows. They include a single main landmark, the named chat
+  region, keyboard access to the skip link, focus order through the queue,
+  attachment, Standard and Enhanced pressed states, Send, Cancel, one
+  terminal notice, warning dismissal, prompt recovery and deliberate retry.
+  The two chat component suites passed 82 cases.
+- Chrome refused the disposable debugging profile before page load.
+  The run used the available Chromium headless shell (build 1260), the
+  loopback Next server and intercepted API responses. The page submits to
+  `/gateway/chat`. Its keyboard checks cover an interrupted request.
+- At `696c6e2f` a [native stream case](../tests/integration/test_pr90_gateway_stage_failures.py)
+  closed the response during provider selection. It left one cancelled
+  trace with no answer, usage entry or provider call. A fresh request
+  completed under a different run ID and recorded one usage entry.
+  The first disposable test observed the eligibility callback and mistook
+  it for capture. Every committed trace triggers the check. The corrected
+  instrumentation verified both calls and that only the completed answer
+  was eligible. Writes were mocked. Installed assistive technology,
+  audible announcement count and live provider interruption remain open.
+
+### Worker correlation and receipts
+
+- **OBS-01.** At `32b79c8d` [two concurrent jobs and one recovered row](../tests/integration/test_pr90_gateway_correlation.py)
+  produced three SQL usage entries, three saved traces and six verified
+  journal events. Request, job and run identifiers matched through
+  terminal updates, result URLs and authenticated trace reads. One
+  simulated provider outage returned HTTP 503 with a bounded public
+  reason. The outer context survived worker exit.
+- **OBS-02.** At `afdd463c` [six audit cases](../tests/security/test_pr90_egress_capacity.py)
+  used the opt-in setting and an in-memory transport. Missing writer,
+  disabled replica and missing correlation prevented dispatch. Simulated
+  storage exhaustion on start or denial prevented transmission. A failed
+  terminal append after one send left the attempt pending across reload
+  and later requests with the same correlation ID. The focused run also
+  covered [abrupt child exit on loopback](../tests/security/test_egress_audit_durability.py).
+  Audit defaults remain unchanged. Installed trace display, real disk
+  exhaustion, an owner-selected assurance profile and independent CR-B
+  observations remain open.
+- **QUA-03.** At `78cc044c` the [four-runner checks](../tests/integration/test_pr90_runner_lifecycle.py)
+  used real single-worker executors and disposable SQLite. Four simultaneous
+  submissions of the same identifier dispatched once per runner. Backup
+  excluded active work. Stop refused new admission. Fresh workers honored
+  pending gateway and algorithm cancellations, left ingestion paused and
+  dispatched the simulation once to a synthetic execution boundary.
+
+### Decision order and exception handling
+
+**QUA-01.** At `1972b47f` [12 standard-run checks](../tests/governed_execution/test_pr90_decision_order.py)
+compared the returned stages with committed SQL. A successful run had 14
+stages. Policy refusal avoided spend. The worker reserved usage before
+dispatch. Cancellation, provider failure and unconfirmed usage retained
+their distinct outcomes. A failed trace commit rolled back one run,
+14 stages and four decisions while retaining completed usage. Failure
+of post-commit capture emitted a warning and preserved the result.
+This is a behavioral baseline. CU-3 remains deferred.
+
+**QUA-02.** Repeating the [original census](../reports/production-readiness/2026/pr90/metrics.json)
+over tracked Python in `backend`, `core`, `app.py`, `extensions.py`,
+`main.py` and `models.py` gave the following counts.
+
+| Measure | `2ab5866e` | `89dd61be` |
+|---|---:|---:|
+| Files | 665 | 673 |
+| Functions over 200 lines | 25 | 25 |
+| Bare handlers or direct `Exception` catches | 922 | 910 |
+| Handlers with a direct return | 506 | 503 |
+| Handlers containing only pass | 21 | 21 |
+
+The three large functions spanned 889, 667 and 596 lines at `89dd61be`.
+Matching direct-return and pass-only handler bodies by file and normalized
+Python syntax, including multiplicity, found seven removals and four
+additions. [Worker cases](../tests/integration/test_pr90_gateway_worker.py)
+cover unreadable requests and uncertain result writes. At `c4b2f707`
+[additional cases](../tests/integration/test_pr90_exception_outcomes.py)
+verified claim rollback, loss of commit acknowledgement and the fixed
+video error before and after global sanitization. Neither the counts
+nor these cases classify every handler.
+
+Two decisions remain open. The [preference lookup](../backend/governed_execution/orchestrator.py)
+logs an exception and proceeds to provider selection using the request's
+history default. Confirm refusal on lookup failure before changing data
+handling. Separately, a synthetic lifecycle publisher failure correctly
+blocked release with `LIFECYCLE_PUBLICATION_FAILURE`. The stored failure
+trace showed a completed persistence stage while the result reported
+`trace_persistence_failed`. Obtain a decision on the response before
+changing the diagnostic.
+
+### Build identity and local qualification
+
+**QUA-06.** At `a7b15604` the [generated index](generated/PRODUCTION_CONTRACT_INDEX.md#product-and-installer)
+distinguishes matching version labels from exact source and package
+identity. From a clean checkout at `ce593d5c`, the read-only check matched
+both local copies of `DataLogicEngine Setup 4.6.0.exe` to the registered
+363,248,853 bytes and SHA-256
+`a0bff46133075ab10ed839f1daa801090421029f478b30a90e021d6d23719cf8`.
+The commit and Git tree matched the [engineering record](../reports/production-readiness/2026/pr90/Engineering-build-4.6.0.json)
+for `b700ecff`. [Tests](../tests/unit/test_pr90_candidate_identity.py)
+rejected a stale index, wrong filename, wrong size and same-size substitution.
+No installer ran. The unsigned package predates the repairs. Independent
+selection, publisher signature and installed acceptance remain open.
+
+Two disjoint focused Windows runs through `ce593d5c` passed 407 cases.
+The 29 stream and cancellation cases at `696c6e2f` overlapped 26 of
+those cases. Across all three runs **410 distinct cases passed** with
+strict markers, zero failures, skips, setup errors or collection errors.
+Ruff, formatting, the zero-error mypy check, ESLint and frontend type
+checking passed. No additional full local test run was performed.
+
+| JUnit cases | SHA-256 |
+|---:|---|
+| 363 | `63adbda6c014cf95528e4611c043f3e2e6ccc9720a2d55945948e402b3efdff0` |
+| 44 | `3b6cfc543ca3f3a29043f37dda8fef8e81558afcccdc1b0105aad8d8b8dc55ac` |
+| 29 | `2cde0498e260d32495250c18f4ca2fa46d563aa6da013f3100f184e0ee57ea11` |
 
 ## PR90 load and recovery
 
