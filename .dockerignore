@@ -14,6 +14,7 @@ htmlcov_phase3
 .next
 
 # Local and generated artifacts
+.build-tools
 archive
 build
 dist

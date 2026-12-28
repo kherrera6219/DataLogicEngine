@@ -10,12 +10,8 @@ from enum import Enum
 from pathlib import Path
 from typing import Any
 
-from reportlab.lib import colors
-from reportlab.lib.pagesizes import LETTER
-from reportlab.lib.styles import getSampleStyleSheet
-from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
-
 from backend.compliance.evidence import normalize_evidence_record, summarize_evidence
+from backend.reports.pdf_evidence import write_evidence_pdf
 
 logger = logging.getLogger(__name__)
 
@@ -73,80 +69,13 @@ class ComplianceReportGenerator:
         framework = str(report["framework_map"])
         filename = f"{report['report_id']}_{framework}_SELF_ASSESSMENT.pdf"
         filepath = self.output_dir / filename
-        document = SimpleDocTemplate(str(filepath), pagesize=LETTER)
-        styles = getSampleStyleSheet()
-        elements = [
-            Paragraph(
-                f"DataLogicEngine - {framework} Control-Map Self-Assessment Evidence",
-                styles["Title"],
-            ),
-            Paragraph(f"Report ID: {report['report_id']}", styles["Normal"]),
-            Paragraph(f"Generated: {report['generated_at']}", styles["Normal"]),
-            Paragraph(
-                "This application-generated report is not an independent audit, attestation, or certification.",
-                styles["Normal"],
-            ),
-            Spacer(1, 12),
-        ]
-
-        summary = report["summary"]
-        summary_table = Table(
-            [
-                ["Evidence metric", "Value"],
-                ["Framework map", framework],
-                ["Overall check result", summary["overall_result"]],
-                ["Evidence records", str(summary["record_count"])],
-                ["Measured checks", str(summary["measured_check_count"])],
-                ["Passed checks", str(summary["passed_check_count"])],
-                [
-                    "Pass rate",
-                    "Not measured"
-                    if summary["pass_rate"] is None
-                    else f"{summary['pass_rate'] * 100:.1f}%",
-                ],
-            ]
-        )
-        summary_table.setStyle(
-            TableStyle(
-                [
-                    ("BACKGROUND", (0, 0), (-1, 0), colors.grey),
-                    ("TEXTCOLOR", (0, 0), (-1, 0), colors.whitesmoke),
-                    ("ALIGN", (0, 0), (-1, -1), "LEFT"),
-                    ("GRID", (0, 0), (-1, -1), 1, colors.black),
-                ]
-            )
-        )
-        elements.extend([summary_table, Spacer(1, 12)])
-
-        elements.append(Paragraph("Versioned evidence records", styles["Heading2"]))
-        rows = [["Control", "Claim type", "Result", "Evidence reference"]]
-        for record in report["evidence_records"]:
-            rows.append(
-                [
-                    record["control_id"],
-                    record["claim_type"],
-                    record["result"],
-                    record["evidence_ref"],
-                ]
-            )
-        if len(rows) == 1:
-            rows.append(["No evidence supplied", "-", "not_measured", "-"])
-        evidence_table = Table(rows, repeatRows=1)
-        evidence_table.setStyle(
-            TableStyle(
-                [
-                    ("BACKGROUND", (0, 0), (-1, 0), colors.lightblue),
-                    ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
-                    ("VALIGN", (0, 0), (-1, -1), "TOP"),
-                ]
-            )
-        )
-        elements.append(evidence_table)
-
+        temporary = filepath.with_suffix(f".{uuid.uuid4().hex}.tmp")
         try:
-            document.build(elements)
+            with temporary.open("xb") as stream:
+                write_evidence_pdf(report, stream)
+            temporary.replace(filepath)
         except Exception as exc:
-            filepath.unlink(missing_ok=True)
+            temporary.unlink(missing_ok=True)
             raise RuntimeError("compliance_evidence_pdf_export_failed") from exc
         logger.info(
             "Compliance self-assessment evidence report exported",
@@ -154,7 +83,7 @@ class ComplianceReportGenerator:
                 "event": "compliance_evidence_report.exported",
                 "report_id": report["report_id"],
                 "framework_map": framework,
-                "record_count": summary["record_count"],
+                "record_count": report["summary"]["record_count"],
             },
         )
         return os.fspath(filepath)

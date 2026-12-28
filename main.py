@@ -23,6 +23,12 @@ def signal_handler(sig, frame):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--verify-document-processing"]:
+        from backend.document_smoke import verify_documents
+
+        verify_documents()
+        sys.exit(0)
+
     if sys.argv[1:2] == ["--print-egress-configuration"]:
         from backend.egress_configuration_cli import run as print_egress_configuration
 

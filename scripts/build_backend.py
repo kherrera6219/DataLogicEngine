@@ -1,5 +1,4 @@
 import os
-import shutil
 import subprocess
 import sys
 
@@ -33,12 +32,10 @@ def build():
         )
         sys.exit(1)
 
-    # Clean previous builds
-    folders_to_clean = ["build", "dist"]
-    for folder in folders_to_clean:
-        if os.path.exists(folder):
-            print(f"Cleaning {folder}...")
-            shutil.rmtree(folder)
+    # PyInstaller replaces only its own collection. Other dist subdirectories
+    # may contain verified installers and rollback records.
+    if sys.platform == "win32" and not os.path.isfile(".build-tools/ocr/tesseract.exe"):
+        sys.exit("Stage the pinned runtime with scripts/windows/prepare_ocr.ps1 first.")
 
     version_info = subprocess.run(
         [sys.executable, "scripts/generate_windows_version_info.py"],
@@ -63,10 +60,24 @@ def build():
 
     # Verify output
     exe_path = os.path.join("dist", "DataLogic_Backend", "DataLogic_Backend.exe")
-    if os.path.exists(exe_path):
-        print(f"SUCCESS: Backend executable created at {exe_path}")
-    else:
-        print("WARNING: Executable not found in expected location.")
+    if not os.path.isfile(exe_path):
+        sys.exit("Executable not found in expected location.")
+    if sys.platform == "win32":
+        subprocess.run(
+            [
+                sys.executable,
+                "scripts/stage_windows_ocr.py",
+                "--backend",
+                os.path.dirname(exe_path),
+            ],
+            check=True,
+        )
+        subprocess.run(
+            [os.path.abspath(exe_path), "--verify-document-processing"],
+            check=True,
+            timeout=120,
+        )
+    print(f"SUCCESS: Backend executable created at {exe_path}")
 
 
 if __name__ == "__main__":

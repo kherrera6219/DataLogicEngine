@@ -90,7 +90,6 @@ a = Analysis(
         'cv2',
         'web3',
         'eth_account',
-        'reportlab',
         'pypdf',
         'docx',
         'openai',
@@ -108,6 +107,11 @@ a = Analysis(
     # optional imports for this entire local-ML stack; do not freeze those unused
     # implementations into the production desktop payload.
     excludes=[
+        # OCR runs in a separate native process. Keep optional imaging
+        # imports out even if the build host has extra packages installed.
+        'PIL',
+        'pytesseract',
+        'reportlab',
         'pytest',
         '_pytest',
         'sentence_transformers',

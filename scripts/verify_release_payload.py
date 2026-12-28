@@ -11,9 +11,15 @@ from typing import Any
 
 
 ROOT = Path(__file__).resolve().parents[1]
+OCR_FILES = json.loads((ROOT / "config/windows-ocr.json").read_text(encoding="utf-8"))[
+    "files"
+]
 
 REQUIRED_BACKEND_FILES = (
     "DataLogic_Backend.exe",
+    *(f"ocr/{path}" for path in OCR_FILES),
+    "ocr/tesseract.spdx.json",
+    "ocr/THIRD-PARTY-NOTICES.txt",
     "_internal/config/product-versions.json",
     "_internal/config/provider_manifest.v1.json",
     "_internal/deploy/internal-data-plane.candidate-lock.json",

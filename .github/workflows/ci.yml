@@ -409,6 +409,7 @@ jobs:
         $ErrorActionPreference = 'Stop'
         $PSNativeCommandUseErrorActionPreference = $true
         python -m pip install --require-hashes -r requirements.lock
+        ./scripts/windows/prepare_ocr.ps1 -Fetch
         python scripts/build_backend.py
 
     - name: Cache electron-builder binaries

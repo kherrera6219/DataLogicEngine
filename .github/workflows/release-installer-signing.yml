@@ -118,6 +118,7 @@ jobs:
 
     - name: Build unsigned installer
       run: |
+        ./scripts/windows/prepare_ocr.ps1 -Fetch
         npm --prefix frontend run electron:dist
 
     - name: Verify versioned installer integrity
