@@ -1,6 +1,9 @@
 """Disposable shutdown, service, readiness and maintenance regressions."""
 
 import json
+import logging
+import subprocess
+import sys
 import threading
 from concurrent.futures import Future
 from types import SimpleNamespace
@@ -256,6 +259,124 @@ def test_diagnostics_follow_runtime_and_formatter(
         assert payload["runtime"]["ready"] is False
     finally:
         runtime.supervisor.register("probe_fixture", required=False)
+
+
+@pytest.mark.parametrize("style", ["json", "text"])
+def test_diagnostics_match_written_log_and_service_recovery(
+    app, authenticated_client, tmp_path, monkeypatch, style
+):
+    from backend.logging_config import configure_structured_logging
+
+    monkeypatch.delenv("LOG_AGGREGATION_HOST", raising=False)
+    monkeypatch.setenv("FLASK_ENV", "testing")
+    monkeypatch.setitem(app.config, "LOG_FORMAT", style)
+    for key in ("LOG_FILE", "AUDIT_LOG_FILE", "SECURITY_LOG_FILE"):
+        monkeypatch.setitem(app.config, key, str(tmp_path / key))
+
+    # Exercise the installed formatters without replacing process-wide handlers.
+    loggers = {
+        name: logging.Logger(name or "fixture") for name in (None, "audit", "security")
+    }
+    get_logger = logging.getLogger
+    try:
+        with monkeypatch.context() as local:
+            local.setattr(
+                logging,
+                "getLogger",
+                lambda name=None: loggers.get(name) or get_logger(name),
+            )
+            configure_structured_logging(app)
+        loggers[None].error("synthetic service event")
+    finally:
+        for logger in loggers.values():
+            for handler in list(logger.handlers):
+                logger.removeHandler(handler)
+                handler.close()
+    line = (tmp_path / "LOG_FILE").read_text(encoding="utf-8").splitlines()[-1]
+    if style == "json":
+        assert json.loads(line)["message"] == "synthetic service event"
+    else:
+        assert " - ERROR - " in line and line.endswith(" - synthetic service event")
+
+    runtime = _runtime(tmp_path / "services")
+    monkeypatch.setitem(app.extensions, "dle_runtime", runtime)
+    supervisor = runtime.supervisor
+    healthy = True
+    supervisor.register("redis", required=True, probe=lambda: (healthy, "fixture"))
+    supervisor.probe("redis")
+    runtime.start()
+    supervisor.enable_freshness(60)
+    try:
+        for healthy, expected in [
+            (True, True),
+            (False, False),
+            (True, False),
+            (True, True),
+        ]:
+            supervisor.probe("redis")
+            with authenticated_client.get("/ready") as reply:
+                assert reply.status_code == (200 if expected else 503)
+            with authenticated_client.get("/api/v1/system/diagnostics/health") as reply:
+                assert reply.status_code == 200
+                diagnostic = reply.get_json()
+            assert diagnostic["status"] == ("ok" if expected else "degraded")
+            assert diagnostic["runtime"]["ready"] is expected
+            assert diagnostic["logging"]["format"] == style
+    finally:
+        runtime.shutdown()
+
+
+def test_slow_stop_command_is_terminated_with_only_the_remaining_time(
+    tmp_path, monkeypatch
+):
+    from backend.runtime import podman_data_plane as plane
+
+    manager = PodmanDataPlaneManager(
+        runtime_root=tmp_path,
+        installation_id="89abcdef0123456789abcdef01234567",
+        profile="qualification",
+        lock_path="deploy/internal-data-plane.candidate-lock.json",
+        command_timeout_seconds=73,
+        require_dpapi=False,
+        defer_credential_write=True,
+    )
+    spec = manager._specs["redis"]
+    clock = SimpleNamespace(now=100.0)
+    monkeypatch.setattr(plane, "time", SimpleNamespace(monotonic=lambda: clock.now))
+    launch = subprocess.run
+    calls = []
+
+    def fixture(command, **kwargs):
+        calls.append((command[1:], kwargs["timeout"]))
+        if command[1] == "inspect":
+            clock.now += 3.75
+            config = {
+                "Image": manager.artifacts[spec.lock_key].image,
+                "Labels": {
+                    "com.datalogicengine.installation": manager.installation_id,
+                    "com.datalogicengine.identity": spec.identity,
+                },
+            }
+            record = {"State": {"Running": True}, "Config": config}
+            return subprocess.CompletedProcess(command, 0, json.dumps([record]), "")
+        assert command[1] == "stop" and kwargs["timeout"] == 0.25
+        # A child process that cannot finish in the remaining stop interval.
+        return launch(
+            [sys.executable, "-I", "-c", "import time; time.sleep(30)"],
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            **kwargs,
+        )
+
+    monkeypatch.setattr(plane.subprocess, "run", fixture)
+    with pytest.raises(
+        plane.PodmanDataPlaneError, match="container_runtime_execution_failed"
+    ) as failed:
+        manager.stop_service("redis", timeout_seconds=4)
+    assert isinstance(failed.value.__cause__, subprocess.TimeoutExpired)
+    assert calls == [
+        (["inspect", spec.container_name], 4),
+        (["stop", "--time", "0", spec.container_name], 0.25),
+    ]
 
 
 def test_missing_gateway_routes_fail_before_readiness(monkeypatch, tmp_path):
