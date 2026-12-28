@@ -88,6 +88,22 @@ def test_export_file_can_be_closed_early_and_requested_again():
             reply.close()
 
 
+def test_propagated_request_error_releases_only_its_own_counter(app):
+    from app import track_request_metrics_start
+
+    metrics = app.extensions["dle_runtime"].metrics
+    before = metrics.inflight_requests
+    with pytest.raises(RuntimeError, match="interrupted"):
+        with app.test_request_context("/api/v1/gateway/chat", method="POST"):
+            track_request_metrics_start()
+            assert metrics.inflight_requests == before + 1
+            raise RuntimeError("interrupted")
+    assert metrics.inflight_requests == before
+    with app.test_request_context("/api/v1/gateway/runs"):
+        pass
+    assert metrics.inflight_requests == before
+
+
 def test_local_assets_and_no_store_for_json_and_api():
     test_app = Flask(__name__)
     SecurityHeadersMiddleware(test_app)
