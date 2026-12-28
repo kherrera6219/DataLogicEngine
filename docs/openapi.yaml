@@ -1277,7 +1277,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/GatewayError"
         "403":
-          description: The authenticated client lacks chat scope or violates server-owned policy.
+          description: Scope or policy denied execution, or the budget ledger could not reserve a call (BUDGET_LEDGER_UNAVAILABLE).
           content:
             application/json:
               schema:
@@ -1306,6 +1306,11 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/GatewayError"
+        "500":
+          description: A required write failed or execution could not complete. An attempt may have occurred.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/GatewayError"}
         "503":
           description: Required admission state or provider execution is unavailable.
           content:
@@ -1320,6 +1325,10 @@ paths:
         Emits live governed stage, heartbeat, backpressure, evidence, validation,
         validated content-delta, completion, cancellation, and safe failure events.
         Provider text is withheld until output validation completes.
+        After streaming starts, a terminal error retains code GATEWAY_STREAM_FAILED.
+        Its failure_code identifies a public failure category such as PROVIDER_OUTAGE,
+        BUDGET_LEDGER_UNAVAILABLE or PERSISTENCE_FAILED. Unknown internal causes
+        use a generic category. A failure alone does not authorize replay.
       tags:
         - LLM Gateway
       security:
@@ -1656,6 +1665,31 @@ paths:
           description: Terminal job has no result payload.
         "404":
           description: Job is absent or not visible to this principal.
+        "400":
+          description: The key token limit changed before the queued job started.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/GatewayError"}
+        "401":
+          description: The client key or provider credential was rejected.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/GatewayError"}
+        "403":
+          description: Scope, routing or policy denied the job, or the budget ledger could not reserve a call.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/GatewayError"}
+        "500":
+          description: Execution or a required write failed. An attempt may have occurred.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/GatewayError"}
+        "503":
+          description: The provider or verified result storage is unavailable.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/GatewayError"}
 
   /gateway/runs/{job_id}/cancel:
     post:

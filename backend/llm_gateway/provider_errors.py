@@ -43,6 +43,80 @@ class ClassifiedProviderFailure:
         }
 
 
+# Provider and policy codes can be free text. Only these known dynamic values
+# may augment the fixed failure classes in a native server-sent event.
+_STREAM_POLICY_CODES = frozenset(
+    {
+        "TRUTH_GATE_BLOCK",
+        "TRACE_PERSISTENCE_FAILURE",
+        "BUDGET_LEDGER_UNAVAILABLE",
+        "BUDGET_WARNING_CONFIRMATION_REQUIRED",
+        "REQUEST_CALLS_HARD_LIMIT",
+        "SESSION_CALLS_HARD_LIMIT",
+        "DAILY_CALLS_HARD_LIMIT",
+        "MONTHLY_CALLS_HARD_LIMIT",
+        "DAILY_TOKENS_HARD_LIMIT",
+        "MONTHLY_TOKENS_HARD_LIMIT",
+        "MONTHLY_SPEND_USD_HARD_LIMIT",
+    }
+)
+
+
+def gateway_failure_http_status(response, *, stream: bool = False) -> tuple[int, str]:
+    """Map the typed governed/provider failure to a truthful public HTTP state."""
+    failure = getattr(response, "failure", None)
+    if not isinstance(failure, dict):
+        return 500, "GATEWAY_INTERNAL_ERROR"
+    details = (
+        _raw_value if isinstance(_raw_value := failure.get("details"), dict) else {}
+    )
+    provider_failure = (
+        _raw_value
+        if isinstance(_raw_value := details.get("provider_failure"), dict)
+        else {}
+    )
+    failure_class = str(provider_failure.get("class") or "").strip().lower()
+    provider_code = (
+        str(provider_failure.get("code") or failure.get("code") or "").strip().upper()
+    )
+    if stream and provider_code not in _STREAM_POLICY_CODES:
+        provider_code = ""
+    if provider_code == "BUDGET_WARNING_CONFIRMATION_REQUIRED":
+        return 409, provider_code
+    if provider_code.endswith("_HARD_LIMIT"):
+        return 429, provider_code
+    mapping = {
+        ProviderFailureClass.INVALID_KEY.value: (401, "INVALID_API_KEY"),
+        ProviderFailureClass.UNAUTHORIZED_MODEL.value: (403, "MODEL_NOT_AUTHORIZED"),
+        ProviderFailureClass.INVALID_MODEL.value: (422, "INVALID_MODEL"),
+        ProviderFailureClass.QUOTA_EXHAUSTED.value: (429, "QUOTA_EXHAUSTED"),
+        ProviderFailureClass.BILLING_SUSPENDED.value: (402, "BILLING_SUSPENDED"),
+        ProviderFailureClass.RATE_LIMITED.value: (429, "RATE_LIMITED"),
+        ProviderFailureClass.NETWORK.value: (503, "PROVIDER_NETWORK_ERROR"),
+        ProviderFailureClass.PROVIDER_OUTAGE.value: (503, "PROVIDER_OUTAGE"),
+        ProviderFailureClass.TIMEOUT.value: (504, "PROVIDER_TIMEOUT"),
+        ProviderFailureClass.POLICY_BLOCK.value: (403, provider_code or "POLICY_BLOCK"),
+        ProviderFailureClass.MALFORMED_RESPONSE.value: (
+            502,
+            "MALFORMED_PROVIDER_RESPONSE",
+        ),
+        ProviderFailureClass.CANCELLED.value: (409, "REQUEST_CANCELLED"),
+        ProviderFailureClass.PERSISTENCE.value: (500, "PERSISTENCE_FAILED"),
+        ProviderFailureClass.INTERNAL.value: (500, "GATEWAY_INTERNAL_ERROR"),
+        ProviderFailureClass.UNKNOWN.value: (500, "UNKNOWN_PROVIDER_FAILURE"),
+    }
+    if failure_class in mapping:
+        return mapping[failure_class]
+    kind = str(failure.get("kind") or "").strip().lower()
+    if kind == "timeout":
+        return 504, "REQUEST_TIMEOUT"
+    if kind == "cancelled":
+        return 409, "REQUEST_CANCELLED"
+    if kind == "policy_block":
+        return 403, provider_code or "POLICY_BLOCK"
+    return 500, provider_code or "GATEWAY_INTERNAL_ERROR"
+
+
 def _status_code(error: Any) -> int | None:
     for attribute in ("status_code", "code"):
         value = getattr(error, attribute, None)

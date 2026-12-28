@@ -64,6 +64,7 @@ from backend.llm_gateway.provider_manifest import (
 from backend.llm_gateway.provider_errors import (
     ProviderFailureClass,
     classify_provider_failure,
+    gateway_failure_http_status,
 )
 from backend.llm_gateway.provider_budget import ProviderBudgetPolicy
 from backend.llm_gateway.admission_limiter import (
@@ -558,59 +559,6 @@ def _apply_api_key_request_policy(payload: dict, *, required_scope: str = "chat"
     return None
 
 
-def _gateway_failure_http_status(response) -> tuple[int, str]:
-    """Map the typed governed/provider failure to a truthful public HTTP state."""
-    failure = getattr(response, "failure", None)
-    if not isinstance(failure, dict):
-        return 500, "GATEWAY_INTERNAL_ERROR"
-    details = (
-        _raw_value if isinstance(_raw_value := failure.get("details"), dict) else {}
-    )
-    provider_failure = (
-        _raw_value
-        if isinstance(_raw_value := details.get("provider_failure"), dict)
-        else {}
-    )
-    failure_class = str(provider_failure.get("class") or "").strip().lower()
-    provider_code = (
-        str(provider_failure.get("code") or failure.get("code") or "").strip().upper()
-    )
-    if provider_code == "BUDGET_WARNING_CONFIRMATION_REQUIRED":
-        return 409, provider_code
-    if provider_code.endswith("_HARD_LIMIT"):
-        return 429, provider_code
-    mapping = {
-        ProviderFailureClass.INVALID_KEY.value: (401, "INVALID_API_KEY"),
-        ProviderFailureClass.UNAUTHORIZED_MODEL.value: (403, "MODEL_NOT_AUTHORIZED"),
-        ProviderFailureClass.INVALID_MODEL.value: (422, "INVALID_MODEL"),
-        ProviderFailureClass.QUOTA_EXHAUSTED.value: (429, "QUOTA_EXHAUSTED"),
-        ProviderFailureClass.BILLING_SUSPENDED.value: (402, "BILLING_SUSPENDED"),
-        ProviderFailureClass.RATE_LIMITED.value: (429, "RATE_LIMITED"),
-        ProviderFailureClass.NETWORK.value: (503, "PROVIDER_NETWORK_ERROR"),
-        ProviderFailureClass.PROVIDER_OUTAGE.value: (503, "PROVIDER_OUTAGE"),
-        ProviderFailureClass.TIMEOUT.value: (504, "PROVIDER_TIMEOUT"),
-        ProviderFailureClass.POLICY_BLOCK.value: (403, provider_code or "POLICY_BLOCK"),
-        ProviderFailureClass.MALFORMED_RESPONSE.value: (
-            502,
-            "MALFORMED_PROVIDER_RESPONSE",
-        ),
-        ProviderFailureClass.CANCELLED.value: (409, "REQUEST_CANCELLED"),
-        ProviderFailureClass.PERSISTENCE.value: (500, "PERSISTENCE_FAILED"),
-        ProviderFailureClass.INTERNAL.value: (500, "GATEWAY_INTERNAL_ERROR"),
-        ProviderFailureClass.UNKNOWN.value: (500, "UNKNOWN_PROVIDER_FAILURE"),
-    }
-    if failure_class in mapping:
-        return mapping[failure_class]
-    kind = str(failure.get("kind") or "").strip().lower()
-    if kind == "timeout":
-        return 504, "REQUEST_TIMEOUT"
-    if kind == "cancelled":
-        return 409, "REQUEST_CANCELLED"
-    if kind == "policy_block":
-        return 403, provider_code or "POLICY_BLOCK"
-    return 500, provider_code or "GATEWAY_INTERNAL_ERROR"
-
-
 def _governed_request_from_payload(
     data: dict,
     *,
@@ -670,7 +618,7 @@ def _gateway_result_payload(response, data: dict) -> tuple[dict, int]:
         "failure": response.failure,
     }
     if not getattr(response, "ok", True):
-        status, code = _gateway_failure_http_status(response)
+        status, code = gateway_failure_http_status(response)
         return {
             **common,
             "error": _public_gateway_error(
@@ -758,12 +706,21 @@ def _background_key_policy(data: dict, key_record) -> tuple[dict, int] | None:
     allowed_providers = _normalize_allowlist(key_record.allowed_providers)
     allowed_models = _normalize_allowlist(key_record.allowed_models)
     if requested_provider and requested_provider not in allowed_providers:
-        return {"error": "Requested provider is not allowed for this API key"}, 403
+        return {
+            "error": "Requested provider is not allowed for this API key",
+            "code": "PROVIDER_NOT_ALLOWED",
+        }, 403
     if requested_model and requested_model not in allowed_models:
-        return {"error": "Requested model is not allowed for this API key"}, 403
+        return {
+            "error": "Requested model is not allowed for this API key",
+            "code": "MODEL_NOT_ALLOWED",
+        }, 403
     maximum = _positive_int(key_record.max_tokens_per_request)
     if maximum and int(data.get("max_tokens") or 1024) > maximum:
-        return {"error": "Requested max_tokens exceeds API key policy"}, 400
+        return {
+            "error": "Requested max_tokens exceeds API key policy",
+            "code": "MAX_TOKENS_EXCEEDED",
+        }, 400
 
     meta = data.setdefault("meta", {})
     meta["client_principal"] = {
@@ -1778,7 +1735,7 @@ async def gateway_chat():
                 result,
                 run_id=response.run_id,
             )
-        http_status, public_code = _gateway_failure_http_status(response)
+        http_status, public_code = gateway_failure_http_status(response)
         result = (
             jsonify(
                 {
@@ -2690,6 +2647,8 @@ async def gateway_chat_stream():
                                 fallback="Gateway stream failed",
                             ),
                             "code": "GATEWAY_STREAM_FAILED",
+                            "failure_code": chunk.get("failure_code")
+                            or "GATEWAY_INTERNAL_ERROR",
                         }
                     yield f"data: {json.dumps(chunk)}\n\n"
 
@@ -2704,7 +2663,13 @@ async def gateway_chat_stream():
 
         except Exception:
             logger.error("Streaming gateway execution failed", exc_info=True)
-            yield f"data: {json.dumps({'type': 'error', 'error': 'Gateway stream failed', 'code': 'GATEWAY_STREAM_FAILED'})}\n\n"
+            terminal = {
+                "type": "error",
+                "error": "Gateway stream failed",
+                "code": "GATEWAY_STREAM_FAILED",
+                "failure_code": "GATEWAY_INTERNAL_ERROR",
+            }
+            yield f"data: {json.dumps(terminal)}\n\n"
         finally:
             try:
                 loop.run_until_complete(loop.shutdown_asyncgens())

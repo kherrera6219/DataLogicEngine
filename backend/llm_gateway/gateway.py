@@ -36,7 +36,10 @@ from backend.llm_gateway.governance import AIGovernanceEngine
 from backend.llm_gateway.model_defaults import (
     default_model_for_provider,
 )
-from backend.llm_gateway.provider_errors import classify_provider_failure
+from backend.llm_gateway.provider_errors import (
+    classify_provider_failure,
+    gateway_failure_http_status,
+)
 from backend.llm_gateway.provider_manifest import (
     PROVIDER_ALIASES,
     PROVIDERS,
@@ -866,6 +869,7 @@ class LLMGateway:
             yield {
                 "type": "error",
                 "event": "stream.error",
+                "failure_code": gateway_failure_http_status(response, stream=True)[1],
                 "delivery_mode": "live_governed_stage",
                 "governance_score": measured_score(
                     response.confidence_measurement, response.confidence

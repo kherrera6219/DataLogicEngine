@@ -6,17 +6,34 @@
 |---|---|
 | Document ID | DLE-00-005 |
 | Title | Documentation collection changelog |
-| Document version | v1.0.12 |
+| Document version | v1.0.13 |
 | Last updated | 2026-12-27 |
 | Status | Reference |
 | Owner | Platform Engineering |
 | Audience | Readers, maintainers and reviewers |
 | Product version | 4.6.0 |
-| Collection release | 2026.12.27.7 |
+| Collection release | 2026.12.27.8 |
 
 Generated from the [document register](document-register.json).
 
 See the [application changelog](../CHANGELOG.md) for product changes.
+
+## 2026.12.27.8 · Application 4.6.0
+
+Document native streaming and durable job failure codes with unchanged HTTP statuses.
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.13 | Document register |
+| DLE-00-004 | 1.0.13 | Master documentation index |
+| DLE-00-005 | 1.0.13 | Documentation collection changelog |
+| DLE-00-006 | 1.0.13 | Documentation portal |
+| DLE-00-007 | 2.20.14 | Collection version |
+| DLE-00-008 | 1.0.13 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.12 | Governed trace explorer |
+| DLE-05-001 | 1.3.0 | OpenAPI contract |
+| DLE-90-002 | 1.0.13 | Documentation bill of materials |
+| DLE-90-003 | 1.0.13 | Documentation disposition crosswalk |
 
 ## 2026.12.27.7 · Application 4.6.0
 
