@@ -6,8 +6,8 @@
 |---|---|
 | Document ID | DLE-ROOT-005 |
 | Title | Open production work and release blockers |
-| Document version | v1.39.2 |
-| Last updated | 2026-12-27 |
+| Document version | v1.39.3 |
+| Last updated | 2026-12-28 |
 | Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | release_blocked |
@@ -31,8 +31,8 @@ conditions, and exit gates remain authoritative in the active root plan.
 
 ## PR90 follow-up
 
-**December 27, 2026 · 4.6.0 · Draft PR and release blocked.** Start at the
-[latest handoff](HANDOFF.md#december-27-restart-point). The [full report](reports/production-readiness/2026/pr90/README.md)
+**December 28, 2026 · 4.6.0 · Draft PR and release blocked.** Start at the
+[latest handoff](HANDOFF.md#december-28-restart-point). The [full report](reports/production-readiness/2026/pr90/README.md)
 contains all 14 areas, evidence, recommendations and acceptance checks.
 The [register at `a8aa70ec`](reports/production-readiness/2026/pr90/Remediation-status-4.6.0.csv) records 25 locally
 verified cases, 49 partial responses, 3 recorded decisions and 13 items
@@ -55,6 +55,10 @@ the original open status.
       owner record, distinguish local contention and retain video references.
       Use [confirmed-deletion evidence](docs/VERIFICATION_VALIDATION_REPORT.md#confirmed-profile-deletion)
       for the scope of DAT-06.
+- [x] Verify the [corrected push and recovery checks](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-recovery-and-client-checks).
+      Hosted checks passed at `c8d403d9`. The next source phase verifies
+      pending gateway objects, live SQL revisions, retention across
+      processes, lost workers, shutdown receipts and HTTP 202 clients.
 - [ ] Verify hosted Windows, Linux, combined coverage, Docker and security
       checks for the exact head under review. Keep PR #153 a draft.
       [The three required GitHub Actions checks](docs/VERIFICATION_VALIDATION_REPORT.md#branch-checks-and-hosted-suites)
@@ -67,9 +71,10 @@ the original open status.
       blocked. Require owner approval of the five service identities, provenance,
       digests and redistribution rights. Obtain trusted signing, timestamp
       and rollback evidence for one immutable candidate.
-- [ ] Follow [steps 1–4](reports/production-readiness/2026/pr90/README.md#prioritized-roadmap) for key custody,
-      recovery, worker interruption, queued receipts and client compatibility.
-      Confirm the approved egress boundary. Exercise disposable data only.
+- [ ] Finish [steps 1–4](reports/production-readiness/2026/pr90/README.md#prioritized-roadmap) on the signed candidate.
+      Confirm key custody, power loss and restart, service identity,
+      supported client versions and the approved egress boundary.
+      Use disposable data only.
 - [x] Verify both [fresh import orders](docs/VERIFICATION_VALIDATION_REPORT.md#source-repairs-and-regression-checks)
       after removing the Windows helper cycle. Keep the remaining
       [ARC-01](reports/production-readiness/2026/pr90/README.md#arc-01)

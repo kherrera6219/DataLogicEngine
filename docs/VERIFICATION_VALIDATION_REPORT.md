@@ -6,8 +6,8 @@
 |---|---|
 | Document ID | DLE-ASR-002 |
 | Title | Verification and validation plan and report |
-| Document version | v1.9.2 |
-| Last updated | 2026-12-27 |
+| Document version | v1.9.3 |
+| Last updated | 2026-12-28 |
 | Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | release_blocked |
@@ -19,6 +19,89 @@
 | Last reviewed | 2026-11-25 |
 | Next-review trigger | Requirement, test method/result, candidate artifact, finding, risk acceptance, or release decision change |
 | Requirements and evidence | Requirements traceability, test suites, CI/release workflows, Phase 0-16 reports, and final release record |
+
+## PR90 recovery and client checks
+
+**December 28, 2026 · 4.6.0 · Draft only.** The preceding
+[corrected push `c8d403d9`](https://github.com/kherrera6219/DataLogicEngine/commit/c8d403d9a240f8c015ef77db08a2fcc6fb14ed78)
+passed [Windows](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52245848184/job/161565610740)
+with 5,045 passes and 19 skips and [Linux](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52245848184/job/161565610786)
+with 5,038 passes and 26 skips. Both had zero failures and zero collection
+or setup errors. [Coverage](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52245848184/job/161579166817)
+reached 83.85% backend, 82.94% backend/security and 81.42% core.
+[CI](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52245848184) and [security](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52245848247)
+passed. Signing and the crash reporting probe did not run.
+
+For the next phase, a disposable Windows checkout with the source and
+test changes through `0e2af366` passed **297 focused tests** under Python
+3.11.14 with strict markers, zero skips and zero collection or setup
+errors. One Flask-Session deprecation warning remains. The JUnit SHA-256
+was `49315a7dacefda56cb82a5bc4f3cc1ede04f7ca3c892f087c6b25e0fc0206e5c`. Four frontend files
+passed **100 tests**. Ruff, formatting, the zero-error mypy check, ESLint
+and frontend type checking passed. These tests used synthetic records,
+test-owned processes and provider doubles. Check the [draft checks](https://github.com/kherrera6219/DataLogicEngine/pull/153/checks)
+for the exact pushed revision. No further full local run was used.
+
+### Storage recovery
+
+- **DAT-05, DAT-03, OPS-05 and CON-02.** At `c8d403d9`, backup accepted
+  a queued result with the wrong key. Backup and restore also accepted
+  damaged bytes with a matching envelope digest. Delivery rejected
+  those bytes. A separate fixture kept the content and receipt constant
+  while SQL advanced its revision. Both graph and vector verification
+  missed the mismatch. The [read-only checks](../backend/storage/restore_relationships.py)
+  at `2cce73ba` now compare the actual queued bytes, operation, object
+  reference, result metadata, job and delivery receipt. They compare
+  active knowledge revisions when SQL records one. Historical rows
+  without that field retain their earlier handling.
+- At `ef9db6e6`, [14 discrepancies](../tests/storage/test_pr90_backup_outbox.py)
+  each stopped export and failed restore verification. A held object
+  write stopped backup before export and finished once on release.
+  A valid encrypted archive restored into a separate SQLite database.
+  One delivery produced the original readable synthetic answer and the
+  second scan claimed nothing. The original event stayed pending.
+  [Both knowledge destinations](../tests/storage/test_pr90_restore_materialization.py)
+  rejected stale revisions for JSON text and object metadata.
+  SQLite substituted for the PostgreSQL dump. Service doubles and a
+  local object store leave the five-service and second-host drills open.
+- **DAT-01 and DAT-02.** At `00656ab9`, a [fresh interpreter](../tests/integration/test_pr90_retention.py)
+  read the administrator's 17-day setting. Dry run and cleanup selected
+  one of two sessions. Required archival blocked deletion. A disposable
+  foreign key outside the trace-owned relations forced rollback before
+  file removal. After the fixture released its reference, one retry
+  completed the pending cleanup. No retention or legal-hold decision changed.
+- **SEC-07.** [Protected-secret tests](../frontend/electron/protected-secret.test.ts)
+  retained the same bytes after an injected decryption failure and read
+  the original value on recovery. The storage API was simulated.
+
+### Worker and client recovery
+
+- **CON-04 and ERR-01.** At `20734301`, a [test process](../tests/integration/test_pr90_gateway_restart.py)
+  exited after the provider double recorded the claimed request. Two
+  fresh starts left that request failed as unsafe to retry. The valid
+  unclaimed request ran once and the unreadable request ran zero times.
+- **ERR-05 and OPS-03.** The [shutdown test](../tests/unit/test_pr90_shutdown_restart.py)
+  interrupted a shutdown while the instance held its lock. A failed
+  service probe preserved the receipt byte for byte. Only the healthy
+  restart archived it. [Electron timers](../frontend/electron/lifecycle.test.ts)
+  simulated a four-second drain. Installed logoff, suspend and power
+  loss remain unverified.
+- **CFG-01 and CON-01.** [Runtime checks](../tests/unit/test_pr90_runtime.py)
+  rejected blank, partial, unknown and duplicate required service
+  declarations. [Four runners](../tests/unit/test_pr90_runner_callbacks.py)
+  retained replacement jobs and released completed, cancelled, failed
+  and delayed futures without blocking the submitter.
+- **API-01 and API-02.** [Discovery](../tests/contract/test_pr90_wire_contracts.py)
+  matched the published schema and both Python clients. At `0e2af366`,
+  [each SDK](../tests/parity/test_stage3_client_parity.py) made one
+  authenticated in-process Flask POST, received HTTP 202 and returned
+  the matching encrypted queue receipt without an answer or automatic
+  replay. The provider timed out once per case. This covers the
+  source SDK and leaves the supported distribution window open.
+- **ERR-04.** The [desktop client](../frontend/tests/unit/lib/api/client.test.ts)
+  did not retry a rejected provider key. A genuine session recovery
+  preserved HTTP 429 and its retry delay. The [chat interface](../frontend/components/Chat/ChatInterface.test.tsx)
+  offered a provider-specific action.
 
 ## PR90 phased repairs
 
