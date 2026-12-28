@@ -39,7 +39,24 @@ CV2 = None
 
 
 class VideoAnalysisError(RuntimeError):
-    """A safe, public explanation of an unsuccessful video analysis."""
+    """Only known failure reasons can cross the public API boundary."""
+
+    NO_FRAMES = "No readable video frames were found"
+    UNAVAILABLE = "Vision analysis is unavailable"
+    INCOMPLETE = "Vision analysis could not be completed"
+    NO_ANALYSIS = "The vision provider did not return an analysis"
+    FAILED = "Video analysis was unsuccessful"
+
+    def public_message(self) -> str:
+        for message in (
+            self.NO_FRAMES,
+            self.UNAVAILABLE,
+            self.INCOMPLETE,
+            self.NO_ANALYSIS,
+        ):
+            if self.args == (message,):
+                return message
+        return self.FAILED
 
 
 class VideoService:
@@ -67,7 +84,7 @@ class VideoService:
 
         frames = self.extract_frames_sync(video_bytes, interval_sec=10, max_frames=5)
         if not frames:
-            raise VideoAnalysisError("No readable video frames were found")
+            raise VideoAnalysisError(VideoAnalysisError.NO_FRAMES)
         summary = await self._analyze_frames_with_llm(frames)
 
         return {
@@ -142,7 +159,7 @@ class VideoService:
         Sends extracted frames to a vision model via the LLM Gateway.
         """
         if not self.llm_gateway:
-            raise VideoAnalysisError("Vision analysis is unavailable")
+            raise VideoAnalysisError(VideoAnalysisError.UNAVAILABLE)
 
         logger.info(
             f"Analyzing {len(frames_bytes)} frames with Vision LLM via Gateway..."
@@ -181,13 +198,13 @@ class VideoService:
         try:
             response = await self.llm_gateway.process(request)
         except Exception as exc:
-            raise VideoAnalysisError("Vision analysis could not be completed") from exc
+            raise VideoAnalysisError(VideoAnalysisError.INCOMPLETE) from exc
         if (
             not response.ok
             or not isinstance(response.content, str)
             or not response.content.strip()
         ):
-            raise VideoAnalysisError("The vision provider did not return an analysis")
+            raise VideoAnalysisError(VideoAnalysisError.NO_ANALYSIS)
         return response.content
 
 

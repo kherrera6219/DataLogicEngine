@@ -202,11 +202,15 @@ def analyze_video():
     try:
         analysis = asyncio.run(video_service.analyze_video(video_bytes))
         if not isinstance(analysis, dict) or analysis.get("error"):
-            raise VideoAnalysisError("Video analysis was unsuccessful")
+            raise VideoAnalysisError(VideoAnalysisError.FAILED)
         return jsonify({"success": True, "analysis": analysis})
     except VideoAnalysisError as exc:
         return jsonify(
-            {"success": False, "code": "VIDEO_ANALYSIS_FAILED", "error": str(exc)}
+            {
+                "success": False,
+                "code": "VIDEO_ANALYSIS_FAILED",
+                "error": exc.public_message(),
+            }
         ), 422
     except Exception:
         logger.error("Video analysis failed")
