@@ -259,13 +259,19 @@ def test_diagnostics_follow_runtime_and_formatter(
 
 
 def test_missing_gateway_routes_fail_before_readiness(monkeypatch, tmp_path):
+    from importlib import import_module
+    from unittest.mock import Mock
+
+    import backend.llm_gateway as gateway_package
     from app import create_app
 
-    monkeypatch.setattr(
-        "backend.llm_gateway.api.register_gateway_routes", lambda app: None
-    )
-    with pytest.raises(RuntimeError, match="required_api"):
+    gateway_api = import_module("backend.llm_gateway.api")
+    assert gateway_package.api is gateway_api
+    register = Mock(return_value=None)
+    monkeypatch.setattr(gateway_api, "register_gateway_routes", register)
+    with pytest.raises(RuntimeError, match="required_api_unavailable:gateway"):
         create_app("testing", {"DLE_RUNTIME_ROOT": str(tmp_path)})
+    register.assert_called_once()
 
 
 def test_packaged_origin_and_mixed_session_require_controls(app, monkeypatch):
