@@ -55,6 +55,84 @@ def test_public_response_compatibility(change):
     assert bool(find_breaking_changes(spec, baseline)) == (change != "additive")
 
 
+def test_run_list_keeps_the_original_v1_envelope(authenticated_client):
+    from jsonschema import Draft4Validator
+
+    # Pinned from 2ab5866e, independent of edits to the compatibility baseline.
+    original = {
+        "type": "object",
+        "required": ["jobs"],
+        "properties": {
+            "jobs": {
+                "type": "array",
+                "items": {"$ref": "#/components/schemas/GatewayJob"},
+            }
+        },
+        "additionalProperties": False,
+    }
+    spec = yaml.safe_load((ROOT / "docs/openapi.yaml").read_text(encoding="utf-8"))
+    published = spec["paths"]["/gateway/runs"]["get"]["responses"]["200"]
+    variants = published["content"]["application/json"]["schema"]["oneOf"]
+    legacy = next(item for item in variants if "next_cursor" not in item["properties"])
+    assert {k: v for k, v in legacy.items() if k != "title"} == original
+    validator = Draft4Validator(original)
+    endpoint = "/api/v1/gateway/runs"
+    for params in ({}, {"limit": 20}):
+        reply = authenticated_client.get(endpoint, query_string=params)
+        assert reply.status_code == 200
+        validator.validate(reply.get_json())
+    paged = authenticated_client.get(endpoint, query_string={"include_cursor": "true"})
+    assert paged.status_code == 200
+    assert paged.get_json() == {"jobs": [], "next_cursor": None}
+    assert not validator.is_valid(paged.get_json())
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        "drop_legacy",
+        "open_legacy",
+        "extend_legacy",
+        "omit_cursor",
+        "reject_final_page",
+        "extra_variant",
+        "flag_missing",
+        "opt_out",
+        "required_filter",
+    ],
+)
+def test_run_list_contract_detects_pagination_drift(change):
+    spec = yaml.safe_load((ROOT / "docs/openapi.yaml").read_text(encoding="utf-8"))
+    baseline = json.loads(
+        (ROOT / "docs/contracts/gateway-v1-compatibility.json").read_text()
+    )
+    operation = spec["paths"]["/gateway/runs"]["get"]
+    response = operation["responses"]["200"]["content"]["application/json"]
+    variants = response["schema"]["oneOf"]
+    legacy, page = variants
+    parameters = {param["name"]: param for param in operation["parameters"]}
+    if change == "drop_legacy":
+        response["schema"] = page
+    elif change == "open_legacy":
+        del legacy["additionalProperties"]
+    elif change == "extend_legacy":
+        legacy["properties"]["next_cursor"] = page["properties"]["next_cursor"]
+    elif change == "omit_cursor":
+        page["required"].remove("next_cursor")
+    elif change == "reject_final_page":
+        del page["properties"]["next_cursor"]["nullable"]
+    elif change == "extra_variant":
+        variants.append({"type": "array"})
+    elif change == "flag_missing":
+        operation["parameters"].remove(parameters["include_cursor"])
+    elif change == "opt_out":
+        parameters["include_cursor"]["schema"]["default"] = True
+    elif change == "required_filter":
+        parameters["status"]["required"] = True
+    findings = find_breaking_changes(spec, baseline)
+    assert any("GET /gateway/runs" in finding for finding in findings)
+
+
 def test_flask_discovery_matches_published_schema_and_both_sdks(
     authenticated_client, monkeypatch
 ):

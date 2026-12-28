@@ -59,6 +59,59 @@ def test_missing_or_malformed_run_page_is_not_empty_history(payload):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("asynchronous", [False, True])
+async def test_run_list_and_cursor_page_use_distinct_closed_responses(asynchronous):
+    seen = []
+    replies = iter(
+        [
+            {"jobs": []},
+            {"jobs": [], "next_cursor": None},
+            {"jobs": [], "next_cursor": None},
+            {"jobs": []},
+            {"jobs": [], "next_cursor": None, "extra": True},
+        ]
+    )
+
+    def handler(request):
+        assert request.method == "GET"
+        assert request.url.path == "/api/v1/gateway/runs"
+        seen.append(dict(request.url.params))
+        return httpx.Response(200, json=next(replies))
+
+    transport = httpx.MockTransport(handler)
+    if asynchronous:
+        async with UKGAsyncClient(base_url="http://test/api/v1") as client:
+            await client._client.aclose()
+            client._client = httpx.AsyncClient(transport=transport)
+            assert await client.gateway.runs(limit=8) == []
+            page = await client.gateway.runs_page(limit=8)
+            with pytest.raises(ValidationError):
+                await client.gateway.runs()
+            for _ in range(2):
+                with pytest.raises(ValidationError):
+                    await client.gateway.runs_page()
+    else:
+        with UKGClient(base_url="http://test/api/v1") as client:
+            client._client.close()
+            client._client = httpx.Client(transport=transport)
+            assert client.gateway.runs(limit=8) == []
+            page = client.gateway.runs_page(limit=8)
+            with pytest.raises(ValidationError):
+                client.gateway.runs()
+            for _ in range(2):
+                with pytest.raises(ValidationError):
+                    client.gateway.runs_page()
+    assert page.jobs == [] and page.next_cursor is None
+    assert seen == [
+        {"limit": "8"},
+        {"limit": "8", "include_cursor": "true"},
+        {"limit": "50"},
+        {"limit": "50", "include_cursor": "true"},
+        {"limit": "50", "include_cursor": "true"},
+    ]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("asynchronous", [False, True])
 async def test_gateway_wire_responses(asynchronous):
     attempts = []
 

@@ -1,9 +1,12 @@
 """Backward-compatible status traversal and simultaneous owner admission."""
 
 from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from threading import Barrier
 from unittest.mock import patch
+from uuid import UUID
+
+import pytest
 
 from extensions import db
 from models import GatewayAsyncRun
@@ -19,6 +22,107 @@ def _payload(key):
         "virtual_model": "dle-standard",
         "messages": [{"role": "user", "content": "synthetic"}],
     }
+
+
+def test_run_list_requires_opt_in_to_return_cursor(authenticated_client):
+    def get(**params):
+        response = authenticated_client.get(URL, query_string=params)
+        assert response.status_code == 200
+        return response.get_json()
+
+    assert get() == get(limit=10) == get(include_cursor="false") == {"jobs": []}
+    last_page = {"jobs": [], "next_cursor": None}
+    assert get(include_cursor="true") == get(status="queued") == last_page
+    assert get(include_cursor="false", status="queued") == last_page
+    invalid = authenticated_client.get(URL, query_string={"include_cursor": "maybe"})
+    assert invalid.status_code == 400
+    assert invalid.get_json()["code"] == "INVALID_INCLUDE_CURSOR"
+
+
+@pytest.mark.parametrize("mixed_times", [False, True], ids=["tied", "mixed"])
+def test_cursor_preserves_original_jobs_during_insertions(app, mixed_times):
+    owner = create_test_user(username="reader", email="reader@example.org")
+    other = create_test_user(username="other", email="other@example.org")
+    start = datetime(2026, 1, 1, 12, 0, 0, 123456)
+
+    def job_id(n):
+        # SQLite gives a UUID column numeric affinity. Keep synthetic v4
+        # identifiers in their textual form even for small sequence numbers.
+        return UUID(f"fedcba98-7654-4321-abcd-{n:012x}")
+
+    def job(n, created, user=owner):
+        return GatewayAsyncRun(
+            id=job_id(n),
+            user_id=user,
+            request_id=f"request-{n}",
+            idempotency_key=f"fixture-run-{n}",
+            request_sha256="a" * 64,
+            status="completed",
+            virtual_model="dle-standard",
+            request_encryption="fixture",
+            request_ciphertext="unused",
+            created_at=created,
+            expires_at=start + timedelta(days=1),
+        )
+
+    # Build the expected order independently of the server's cursor.
+    rows = [
+        job(n, start - timedelta(seconds=n % 7 if mixed_times else 0))
+        for n in range(1, 224)
+    ]
+    expected = [
+        str(row.id)
+        for row in sorted(rows, key=lambda row: (row.created_at, row.id), reverse=True)
+    ]
+    db.session.add_all([*rows, job(600, start, other)])
+    db.session.commit()
+    db.session.remove()
+    reader = authenticate_client_session(app.test_client(), owner)
+
+    def read(**params):
+        # Each HTTP request gets a fresh login context and SQL transaction.
+        with app.app_context():
+            response = reader.get(URL, query_string=params)
+            assert response.status_code == 200
+            return response.get_json()
+
+    def ids(page):
+        return [item["job_id"] for item in page["jobs"]]
+
+    legacy = read(limit=200)
+    assert set(legacy) == {"jobs"}
+    assert ids(legacy) == expected[:200]
+    assert set(read()) == {"jobs"}
+    page = read(limit=29, include_cursor="true")
+    assert set(page) == {"jobs", "next_cursor"}
+    seen = ids(page)
+    assert seen == expected[:29]
+    overlap = Barrier(2, timeout=10)
+
+    def insert_at_front():
+        with app.app_context():
+            db.session.add_all(
+                [job(401, start), job(402, start + timedelta(seconds=1))]
+            )
+            overlap.wait()
+            db.session.commit()
+
+    # A second session inserts both a tie and a newer job while the reader
+    # continues. Neither belongs behind the first page's boundary.
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        writer = pool.submit(insert_at_front)
+        overlap.wait()
+        page = read(limit=29, cursor=page["next_cursor"])
+        writer.result(timeout=10)
+    seen.extend(ids(page))
+    while page["next_cursor"] is not None:
+        page = read(limit=29, cursor=page["next_cursor"])
+        assert set(page) == {"jobs", "next_cursor"}
+        assert page["jobs"]
+        seen.extend(ids(page))
+        assert len(seen) <= len(expected)
+    assert seen == expected
+    assert ids(read(limit=2)) == [str(job_id(402)), str(job_id(401))]
 
 
 def test_status_cursor_has_no_missing_or_repeated_jobs(authenticated_client):
