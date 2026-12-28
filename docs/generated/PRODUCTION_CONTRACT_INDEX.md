@@ -8,14 +8,17 @@
 | Field | Authority value |
 |---|---|
 | Product | `DataLogicEngine Desktop` |
-| Product version | `4.5.0` |
-| Windows file version | `4.5.0.0` |
+| Product version | `4.6.0` |
+| Windows file version | `4.6.0.0` |
 | Release channel | `pre-production` |
 | Installer artifact pattern | `DataLogicEngine Setup ${version}.${ext}` |
+| Package evidence version | `4.5.0` |
+| Package evidence applies to source version | `false` |
+| Production authorized | `false` |
 | Current local artifact | `DataLogicEngine Setup 4.5.0.exe` |
-| Current local artifact size | `360839555` bytes |
-| Current local artifact SHA-256 | `3dea4f85788f727594ca0e141cf0ee63c97327992389180ee89a4a130682b394` |
-| Current build source commit | `16d1fc6096a32c1e4a86029a2cd5703144e375d5` |
+| Current local artifact size | `363177409` bytes |
+| Current local artifact SHA-256 | `a9dc535ff464b483ed2d8bd08dd63ea220ea60074cc64cd1e557be7b5f218383` |
+| Current build source commit | `7692948ce57d8770b14824cede692e197b53f0bf` |
 | Current artifact signature | `unsigned` |
 | Packaged payload check | `pass` |
 | Portable backend readiness | `not_run` |
@@ -49,7 +52,7 @@ Status: `engineering_candidates_not_production_approved`. Runtime: `podman 6.0.1
 |---|---|
 | OpenAPI format | `3.0.3` |
 | OpenAPI title | `DataLogicEngine API` |
-| OpenAPI document version | `4.5.0` |
+| OpenAPI document version | `4.6.0` |
 | OpenAPI path count | `67` |
 | Live Flask route count | `351` |
 | Unclassified live routes | `0` |

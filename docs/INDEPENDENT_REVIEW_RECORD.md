@@ -6,9 +6,9 @@
 |---|---|
 | Document ID | DLE-EXT-003 |
 | Title | Independent review record |
-| Document version | v1.2.1 |
-| Last updated | 2026-12-26 |
-| Product version | 4.5.0 |
+| Document version | v1.2.2 |
+| Last updated | 2026-12-27 |
+| Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | not_evaluated |
 | Audience | Independent reviewers, product/release authority, engineering, procurement/evaluation teams, and auditors |

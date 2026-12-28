@@ -6,9 +6,9 @@
 |---|---|
 | Document ID | DLE-ENG-005 |
 | Title | Software lifecycle and configuration-management plan |
-| Document version | v1.5.0 |
-| Last updated | 2026-12-26 |
-| Product version | 4.5.0 |
+| Document version | v1.5.1 |
+| Last updated | 2026-12-27 |
+| Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | active |
 | Audience | Product owner, engineering, quality, security, release, operations, and professional reviewers |

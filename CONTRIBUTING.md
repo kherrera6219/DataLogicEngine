@@ -6,9 +6,9 @@
 |---|---|
 | Document ID | DLE-ROOT-004 |
 | Title | Contribution controls |
-| Document version | v1.3.1 |
-| Last updated | 2026-12-26 |
-| Product version | 4.5.0 |
+| Document version | v1.3.2 |
+| Last updated | 2026-12-27 |
+| Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | active |
 | Audience | Contributors, maintainers, and reviewers |

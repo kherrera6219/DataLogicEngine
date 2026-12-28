@@ -6,9 +6,9 @@
 |---|---|
 | Document ID | DLE-ENG-003 |
 | Title | Interface and client-integration specification |
-| Document version | v1.11.0 |
-| Last updated | 2026-12-26 |
-| Product version | 4.5.0 |
+| Document version | v1.11.1 |
+| Last updated | 2026-12-27 |
+| Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | active |
 | Audience | API/client engineers, application integrators, security, quality, operators, and professional reviewers |

@@ -1,6 +1,6 @@
 {
   "name": "frontend",
-  "version": "4.5.0",
+  "version": "4.6.0",
   "description": "Local-first AI orchestration and knowledge-graph workspace for desktop and web",
   "author": "Kevin Herrera",
   "private": true,
@@ -28,7 +28,8 @@
     "test:e2e": "playwright test -c playwright-electron.config.ts",
     "test:e2e:visual": "playwright test -c playwright-visual.config.ts",
     "test:export": "playwright test -c playwright-export.config.ts",
-    "test:e2e:visual:update": "playwright test -c playwright-visual.config.ts --update-snapshots",
+    "test:e2e:visual:update": "playwright test tests/e2e/theme-visual-smoke.spec.ts -c playwright-visual.config.ts --update-snapshots=changed",
+    "test:e2e:visual:validate": "node scripts/check-visual-baselines.mjs && playwright test tests/e2e/theme-visual-smoke.spec.ts -c playwright-visual.config.ts --update-snapshots=none",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
     "fix:eb": "node scripts/patch-electron-builder.mjs",

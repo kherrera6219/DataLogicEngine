@@ -15,6 +15,7 @@ import os
 import httpx
 
 from .egress import async_client
+from .gateway import GatewayQueuedReceipt
 
 
 def _governance_score(data: Dict[str, Any]) -> Optional[float]:
@@ -115,6 +116,9 @@ class UKGOverlay:
         )
         if not isinstance(data, dict):
             raise RuntimeError("Governed gateway returned an invalid response")
+        if response.status_code == 202 or data.get("queued"):
+            receipt = GatewayQueuedReceipt.model_validate(data)
+            return {**receipt.model_dump(), "ok": False, "trace_id": receipt.run_id}
         return {
             "ok": True,
             "answer": data.get("response", ""),

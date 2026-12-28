@@ -6,9 +6,9 @@
 |---|---|
 | Document ID | DLE-ASR-007 |
 | Title | SBOM, licensing, redistribution, and notices index |
-| Document version | v1.2.3 |
+| Document version | v1.2.4 |
 | Last updated | 2026-12-27 |
-| Product version | 4.5.0 |
+| Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | release_blocked |
 | Audience | Release/legal/security engineering, procurement, operators, independent reviewers, and release authority |
@@ -89,6 +89,20 @@ and an attestation-verification path. Regenerate all of them from the clean fina
 signed candidate; prior/different-hash candidate data is not final evidence.
 
 ## Material runtime components
+
+Use `python scripts/inspect_native_ocr.py --runtime .build-tools/ocr`
+on the verified staged subset. Preserve its JSON with the candidate hash.
+The pinned 5.5.6 subset includes 31 binaries across 26 direct SPDX packages.
+Five binaries lack a declared package license. File-level license conclusions
+remain unresolved. An owner must review the static links, notices, model
+license, provenance, patch responsibility and distribution rights.
+
+The [retired embedding inventory](../reports/offline-embedding-candidate-observations.json)
+preserves the earlier test-only package observations, including Transformers
+5.13.0. Do not install from that historical record. The current Python
+lock and the desktop inclusion rules govern new builds. Recheck advisories
+for each exact candidate.
+
 
 The December 27 document stack uses OpenCV for image decoding, a local
 Tesseract process for English OCR and pypdf for compliance reports.

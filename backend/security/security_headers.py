@@ -5,7 +5,7 @@ Implements comprehensive security headers to protect against common web vulnerab
 Supports SOC 2, OWASP Top 10, and industry best practices.
 """
 
-from flask import Response
+from flask import Response, has_request_context, request
 from typing import Dict, Optional
 import logging
 
@@ -100,10 +100,11 @@ class SecurityHeadersMiddleware:
         # Prevents XSS, clickjacking, and other code injection attacks
         csp_directives = [
             "default-src 'self'",
-            f"script-src 'self' 'nonce-{nonce}' https://cdn.jsdelivr.net https://unpkg.com",
-            f"style-src 'self' 'nonce-{nonce}' https://fonts.googleapis.com https://cdn.jsdelivr.net",
-            "img-src 'self' data: https: blob:",
-            "font-src 'self' data: https://fonts.gstatic.com https://cdn.jsdelivr.net",
+            f"script-src 'self' 'nonce-{nonce}'",
+            f"style-src 'self' 'nonce-{nonce}'",
+            "img-src 'self' data: blob:",
+            "object-src 'none'",
+            "font-src 'self' data:",
             "connect-src 'self'",
             "frame-ancestors 'none'",
             "base-uri 'self'",
@@ -162,7 +163,9 @@ class SecurityHeadersMiddleware:
 
         # Cache-Control for sensitive pages
         # Prevent caching of sensitive data
-        if "api" in response.headers.get("Content-Type", ""):
+        if response.is_json or (
+            has_request_context() and request.path.startswith("/api/")
+        ):
             response.headers["Cache-Control"] = (
                 "no-store, no-cache, must-revalidate, private"
             )

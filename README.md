@@ -7,7 +7,7 @@
 **Trace an AI answer from the claim back to the source.**
 
 [![Windows 11](https://img.shields.io/badge/Windows_11-x64-0078D4)](docs/INSTALLATION_GUIDE.md#supported-target)
-[![Version](https://img.shields.io/badge/version-4.5.0-345995)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-4.6.0-345995)](CHANGELOG.md)
 [![Release blocked](https://img.shields.io/badge/release-blocked-B45309)](#project-status)
 [![License](https://img.shields.io/badge/license-MIT-13795B)](LICENSE)
 
@@ -24,7 +24,8 @@ run in Trace Explorer to compare individual claims with the passages the system
 retrieved, including evidence the model left out.
 
 > [!IMPORTANT]
-> **Engineering evaluation only.** The 4.5.0 installer is unsigned. Production
+> **Engineering evaluation only.** The 4.6.0 changes are in source. The earlier
+> 4.5.0 installer is unsigned. Production
 > and public release remain [blocked](#project-status). Cloud models can receive
 > excerpts from local files. Review [what leaves the machine](#data-handling)
 > before adding documents.
@@ -102,9 +103,9 @@ for differences from an earlier installation.
 |---|---|
 | Document ID | DLE-ROOT-001 |
 | Title | Product entry point |
-| Document version | v3.2.1 |
+| Document version | v3.2.2 |
 | Last updated | 2026-12-27 |
-| Product version | 4.5.0 |
+| Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | release_blocked |
 | Audience | Users, evaluators, integrators, and professional reviewers |
@@ -443,7 +444,14 @@ PostgreSQL, packaging and audit requirements.
 
 ## Project status
 
-**4.5.0 · Engineering evaluation · Production and public release blocked**
+**4.6.0 · Engineering evaluation · Production and public release blocked**
+
+[What changed](CHANGELOG.md#460-pre-production-source) covers queued chat,
+history, retention and worker recovery. The [gateway reference](docs/DEVELOPER_GUIDE.md#gateway-configuration-reference)
+describes compatible v1 responses. Review the [retention rules](docs/PRIVACY_AI_NOTICE.md#retention)
+and [operator checks](docs/ADMINISTRATOR_OPERATIONS_GUIDE.md#production-preflight-and-recovery)
+before evaluating a new package. The [release record](docs/RELEASE_READINESS_RECORD.md#current-decision)
+distinguishes source validation from installed evidence.
 
 The target is a single owner on a Windows 11 x64 machine or an
 owner-controlled Windows VM, with a loopback gateway. There is no supported

@@ -6,9 +6,9 @@
 |---|---|
 | Document ID | DLE-ROOT-005 |
 | Title | Open production work and release blockers |
-| Document version | v1.38.2 |
-| Last updated | 2026-12-26 |
-| Product version | 4.5.0 |
+| Document version | v1.38.3 |
+| Last updated | 2026-12-27 |
+| Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | release_blocked |
 | Audience | Product owner, engineering, assurance, and release reviewers |

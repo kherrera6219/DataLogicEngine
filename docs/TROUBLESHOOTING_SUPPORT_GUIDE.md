@@ -6,9 +6,9 @@
 |---|---|
 | Document ID | DLE-USER-004 |
 | Title | Troubleshooting and support guide |
-| Document version | v1.5.0 |
-| Last updated | 2026-12-26 |
-| Product version | 4.5.0 |
+| Document version | v1.5.1 |
+| Last updated | 2026-12-27 |
+| Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | qualification_only |
 | Audience | Users, evaluators, operators, support engineers, and security reviewers |

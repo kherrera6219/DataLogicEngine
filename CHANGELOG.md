@@ -6,9 +6,9 @@
 |---|---|
 | Document ID | DLE-ROOT-002 |
 | Title | Product change log |
-| Document version | v1.17.2 |
-| Last updated | 2026-12-26 |
-| Product version | 4.5.0 |
+| Document version | v1.17.3 |
+| Last updated | 2026-12-27 |
+| Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | active |
 | Audience | Users, operators, integrators, maintainers, and release reviewers |
@@ -20,7 +20,28 @@
 | Next-review trigger | Any user-visible, operational, security, migration, or compatibility change |
 | Requirements and evidence | Commit history and `reports/production-readiness/2026/` |
 
-## Unreleased source after 4.5.0
+## 4.6.0 pre-production source
+
+December 27, 2026. Engineering evaluation remains restricted to synthetic
+data. The product version is 4.6.0 and Windows file metadata is 4.6.0.0.
+The gateway stays on v1. The SDK release numbers and database migration
+head are unchanged. 4.5.0 is recognized as an upgrade source. An installed
+upgrade and rollback still need qualification.
+
+- Added compatible job paging, explicit native authentication codes and
+  typed queued receipts. OpenAI-compatible authentication errors keep
+  their original envelope. Saved chat history can carry UTC timestamps,
+  model, provider and evidence warnings.
+- Separated costly owner work from navigation, limited document expansion,
+  surfaced video failures and added single-probe provider recovery.
+- Coordinated job callbacks, local shutdown, drain and backup admission.
+  Preserved unreadable key material and rejected unsafe startup settings.
+- Saved explicit retention choices, added retryable cleanup receipts and
+  strengthened restore validation. See the [retention record](docs/PRIVACY_AI_NOTICE.md#retention).
+- Separated visual comparisons from reference generation, strengthened
+  installed soak evidence and added native OCR inventory verification.
+
+### Earlier work since 4.5.0
 
 - December 26 chat recovery. Queued requests display a receipt. A verified
   retry keeps the original trace and displays the written response in the

@@ -6,10 +6,10 @@
 |---|---|
 | Document ID | DLE-04-001 |
 | Title | Architecture atlas |
-| Document version | v1.0.0 |
-| Last updated | 2026-12-26 |
+| Document version | v1.0.1 |
+| Last updated | 2026-12-27 |
 | Status | Reference |
-| Product version | 4.5.0 |
+| Product version | 4.6.0 |
 | Audience | Evaluators, engineers and operators |
 | Owner | Architecture |
 | Assurance status | qualification_only |

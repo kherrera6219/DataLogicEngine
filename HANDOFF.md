@@ -6,9 +6,9 @@
 |---|---|
 | Document ID | DLE-ROOT-006 |
 | Title | Current checkpoint and next action |
-| Document version | v1.40.2 |
-| Last updated | 2026-12-26 |
-| Product version | 4.5.0 |
+| Document version | v1.40.3 |
+| Last updated | 2026-12-27 |
+| Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | active |
 | Audience | Product owner, maintainers, release reviewers, and the next execution session |
@@ -24,9 +24,26 @@
 | Supporting update plan | `docs/audits/DataLogicEngine_Consolidated_Update_Plan_2026-08-18.md` (CU-2 4.4.3 exact-source portable engineering rebuild is complete while fresh-installed/provider/signing proof remains open; CU-3 deferred to post-release maintenance; CU-4 copy-only scope owner-approved and deferred until after CU-2; CU-5 source/publication partial) |
 | Supporting installed-chat repair plan | `docs/audits/INSTALLED_GOVERNED_CHAT_REPAIR_PLAN_2026-08-26.md` (source work through CHAT-QC-05 and the 4.4.6 clean-commit engineering rebuild are complete; installed CHAT-QC-06 acceptance remains open) |
 | Completed phase | Phase 18 closed incomplete with unresolved integration transferred without waiver |
-| Current phase | Phase 19 release program with compliance remediation Phases B and D in progress. Stage 4 integration is tracked in PR #150. Installed acceptance, signing, lifecycle, Phase A and CP19-M remain open. |
+| Current phase | Phase 19 release program with compliance remediation Phases B and D in progress. Version 4.6.0 is the pre-production source. The December 26 installation record is historical. Installed acceptance, signing, lifecycle, Phase A and CP19-M remain open. |
 | Release verdict | Production/public release: **NO-GO** |
 | Historical handoff | `docs/archive/session-history/HANDOFF_2026-12-11_through_2026-12-13.md`, `docs/archive/session-history/HANDOFF_2026-07-13_through_2026-12-10.md` and `docs/archive/session-history/HANDOFF_through_2026-07-12.md` |
+
+## December 27 restart point
+
+**4.6.0 is the current source version. Production and public release remain blocked.**
+Use the [generated contract index](docs/generated/PRODUCTION_CONTRACT_INDEX.md)
+and [release decision](docs/RELEASE_READINESS_RECORD.md#current-decision).
+Do not infer the installed version from the repository. The product version
+changed independently of v1 wire contracts and SDK release numbers.
+
+The PR90 work order covers worker lifecycle and durable job delivery,
+retention and backup consistency, protected key recovery, API and SDK
+compatibility, preflight, support logging, accessibility and release evidence.
+See [changes](CHANGELOG.md#460-pre-production-source). The owner approved
+preserving access to completed jobs after the execution deadline, limiting
+expensive owner actions and replacing five reviewed Windows references.
+Earlier checkpoints identify other commits and installations. Their launch
+instructions and branch names apply only to those checkpoints.
 
 ## December 26 restart point
 

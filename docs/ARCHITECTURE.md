@@ -6,9 +6,9 @@
 |---|---|
 | Document ID | DLE-ENG-001 |
 | Title | System architecture description |
-| Document version | v5.4.0 |
-| Last updated | 2026-12-26 |
-| Product version | 4.5.0 |
+| Document version | v5.4.1 |
+| Last updated | 2026-12-27 |
+| Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | active |
 | Audience | Architecture, engineering, security, operations, quality, and professional reviewers |
@@ -40,7 +40,7 @@ local data was adopted once with a verified recovery receipt; no new or fallback
 user database became authoritative. This is installed engineering evidence, not
 production release authorization.
 
-The 4.5.0 source offers an owner-selected model lineup from three providers in
+The 4.6.0 source offers an owner-selected model lineup from three providers in
 `config/provider_manifest.v1.json`: Google Gemini (default `gemini-4-carbon`),
 OpenAI (default `gpt-6.3-astra` with High reasoning) and Anthropic Claude
 (default `claude-opus-5-5`), with forward migrations for retired saved

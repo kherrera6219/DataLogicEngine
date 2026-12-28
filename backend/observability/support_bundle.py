@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import hashlib
+import heapq
 import json
 import os
 import platform
 import re
 import shutil
 import socket
+import stat
 import subprocess
 import sys
 import tempfile
@@ -22,7 +24,12 @@ from urllib.parse import urlsplit, urlunsplit
 from backend.product_version import PRODUCT_VERSION
 from core.security.egress_guard import GuardedHTTPError, local_http_get
 
-from backend.observability.redaction import redact_text, redact_value
+from backend.observability.redaction import (
+    REDACTED_CONTENT,
+    exception_type,
+    redact_text,
+    redact_value,
+)
 
 SUPPORT_BUNDLE_SCHEMA = "dle.support-bundle.v1"
 SAFE_ENV_KEYS = (
@@ -55,12 +62,27 @@ DEFAULT_ENDPOINTS = (
     ("ready", "http://127.0.0.1:5000/ready"),
     ("metrics", "http://127.0.0.1:5000/metrics"),
 )
-CONTENT_VALUE_PATTERN = re.compile(
-    r"(?i)(?<![A-Za-z0-9_])"
-    r"(?P<prefix>[\"']?(?:prompt|document|content|response|provider[_-]?payload|request[_-]?body)"
-    r"[\"']?\s*[:=]\s*)"
-    r"(?P<value>\"[^\"]*\"|'[^']*'|[^\r\n,;]+)"
-)
+# Only product-owned names belong in the preview, ZIP and inventory. Preserve
+# useful correlation metadata while excluding arbitrary text and event extras.
+_KNOWN_LOG_NAMES = {"app.log", "security.log", "audit.log", "ukg_system.log"}
+_LOG_METADATA = {
+    "schema_version",
+    "timestamp",
+    "severity",
+    "level",
+    "service",
+    "component",
+    "event",
+    "environment",
+    "redaction_classification",
+    "method",
+    "error_code",
+    "request_id",
+    "correlation_id",
+    "trace_id",
+    "state_transition",
+}
+_LOG_LABEL = re.compile(r"[A-Za-z0-9_.:+-]{1,128}")
 
 
 @dataclass(frozen=True)
@@ -178,8 +200,9 @@ class SupportBundleBuilder:
             write_json(bundle_root / "diagnostics.json", diagnostics)
         if options.include_runtime_precheck:
             (bundle_root / "runtime_precheck.txt").write_text(
-                redact_support_text(self._runtime_precheck_output()),
+                _precheck_summary(self._runtime_precheck_output()),
                 encoding="utf-8",
+                newline="\n",
             )
         if options.include_http:
             write_json(bundle_root / "http_probe.json", http_probe_snapshot())
@@ -232,6 +255,18 @@ class SupportBundleBuilder:
         )
 
 
+def _precheck_summary(output: str) -> str:
+    """Keep the command's numeric summary without free-form paths or findings."""
+    if output == "runtime precheck is unavailable in this installation":
+        return output
+    summary = re.search(
+        r"(?m)^Summary\r?\n-+\r?\n"
+        r"(Checks run: \d+\r?\nBlockers: \d+\r?\nAction items: \d+\r?\nWarnings: \d+)\r?$",
+        output,
+    )
+    return summary[1].replace("\r\n", "\n") if summary else REDACTED_CONTENT
+
+
 def safe_environment() -> dict[str, Any]:
     safe_env: dict[str, Any] = {}
     for key in SAFE_ENV_KEYS:
@@ -257,13 +292,13 @@ def safe_environment() -> dict[str, Any]:
 def redact_service_url(service_url: str) -> str:
     try:
         parsed = urlsplit(service_url)
-        if not parsed.scheme:
+        if not parsed.scheme or parsed.scheme.split("+")[0] in {"sqlite", "file"}:
             return "***configured***" if service_url.strip() else ""
         host = parsed.hostname or "local"
         if parsed.port:
             host = f"{host}:{parsed.port}"
         return urlunsplit((parsed.scheme, host, parsed.path, "", ""))
-    except Exception:  # noqa: BLE001
+    except ValueError:
         return "***redacted***"
 
 
@@ -328,23 +363,88 @@ def probe_http_endpoint(url: str, timeout_seconds: int = 5) -> dict[str, Any]:
     try:
         response = local_http_get(url, timeout=timeout_seconds)
     except GuardedHTTPError as exc:
-        return {"ok": False, "error": redact_support_text(str(exc))}
-    body = response.content.decode("utf-8", errors="replace")
+        return {"ok": False, "error": exception_type(exc)}
+    preview = REDACTED_CONTENT
+    if len(response.content) <= 20_000:
+        preview = redact_support_text(
+            response.content.decode("utf-8", errors="replace")
+        )
     if response.status_code >= 300:
         return {
             "ok": False,
             "status_code": int(response.status_code),
-            "error": redact_support_text(
-                f"HTTP Error {response.status_code}: {response.reason_phrase}"
-            ),
-            "body_preview": redact_support_text(body[:20_000]),
+            "error": f"HTTP Error {response.status_code}",
+            "body_preview": preview,
         }
     return {
         "ok": True,
         "status_code": int(response.status_code),
         "headers": safe_http_headers(dict(response.headers.items())),
-        "body_preview": redact_support_text(body[:20_000]),
+        "body_preview": preview,
     }
+
+
+def _unlinked_entry(path: Path, *, directory: bool = False) -> os.stat_result | None:
+    """Avoid following symlinks and Windows reparse points, including junctions."""
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return None
+    if getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+        return None
+    if directory:
+        return info if stat.S_ISDIR(info.st_mode) else None
+    return info if stat.S_ISREG(info.st_mode) and info.st_nlink == 1 else None
+
+
+def _log_candidates(source_dir: Path):
+    for parent, directories, names in os.walk(source_dir, followlinks=False):
+        root = Path(parent)
+        directories[:] = [
+            name
+            for name in directories
+            if _unlinked_entry(root / name, directory=True) is not None
+        ]
+        for name in names:
+            path = root / name
+            if path.suffix.lower() in SAFE_LOG_SUFFIXES:
+                info = _unlinked_entry(path)
+                if info is not None:
+                    yield path, info
+
+
+def _support_log_line(line: bytes) -> bytes:
+    """Project complete JSON records. Never fall back to copying raw text."""
+    try:
+        record = json.loads(line.decode("utf-8"))
+    except (UnicodeError, ValueError, RecursionError):
+        return b""
+    if not isinstance(record, dict):
+        return b""
+    safe: dict[str, Any] = {
+        key: value
+        for key, value in record.items()
+        if key in _LOG_METADATA
+        and isinstance(value, str)
+        and _LOG_LABEL.fullmatch(value)
+    }
+    if not safe:
+        return b""
+    if "message" in record:
+        safe["message"] = REDACTED_CONTENT
+    if "exception" in record:
+        safe["exception"] = exception_type(record["exception"])
+    for field in ("duration_ms", "status_code"):
+        number = record.get(field)
+        if (
+            isinstance(number, (int, float))
+            and not isinstance(number, bool)
+            and 0 <= number <= 10**12
+        ):
+            safe[field] = number
+    return (
+        json.dumps(redact_value(safe), sort_keys=True, separators=(",", ":")) + "\n"
+    ).encode("ascii")
 
 
 def copy_recent_redacted_logs(
@@ -354,37 +454,53 @@ def copy_recent_redacted_logs(
     max_files: int,
     max_bytes: int,
 ) -> None:
-    if not source_dir.is_dir():
+    if not max_files or _unlinked_entry(source_dir, directory=True) is None:
         return
-    files = [
-        path
-        for path in source_dir.rglob("*")
-        if path.is_file() and path.suffix.lower() in SAFE_LOG_SUFFIXES
-    ]
-    files.sort(key=lambda path: path.stat().st_mtime, reverse=True)
+    selected = heapq.nlargest(
+        max_files,
+        _log_candidates(source_dir),
+        key=lambda item: (item[1].st_mtime_ns, item[0]),
+    )
     target_dir.mkdir(parents=True, exist_ok=True)
-    for source_file in files[:max_files]:
-        destination = target_dir / source_file.relative_to(source_dir)
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        with source_file.open("rb") as source:
-            data = source.read(max_bytes)
-        destination.write_text(
-            redact_support_text(data.decode("utf-8", errors="replace")),
-            encoding="utf-8",
+    for index, (path, expected) in enumerate(selected, start=1):
+        name = (
+            path.name
+            if path.parent == source_dir and path.name in _KNOWN_LOG_NAMES
+            else f"diagnostic-{index:03d}.jsonl"
         )
+        try:
+            source = path.open("rb")
+        except FileNotFoundError:
+            continue  # Rotation between inventory and open.
+        with source:
+            # Check identity after open, before reading any bytes.
+            actual = os.fstat(source.fileno())
+            if not os.path.samestat(expected, actual) or actual.st_nlink != 1:
+                continue
+            with (target_dir / name).open("wb") as destination:
+                remaining = max_bytes
+                written = 0
+                while remaining:
+                    line = source.readline(remaining)
+                    if not line.endswith(b"\n"):
+                        break
+                    remaining -= len(line)
+                    safe = _support_log_line(line)
+                    written += len(safe)
+                    if written > max_bytes:
+                        break
+                    destination.write(safe)
 
 
 def redact_support_text(value: str) -> str:
-    redacted = redact_text(str(value))
-    redacted = CONTENT_VALUE_PATTERN.sub(
-        lambda match: f"{match.group('prefix')}[REDACTED_USER_CONTENT]",
-        redacted,
-    )
-    return re.sub(
-        r"(?i)(?:[A-Z]:\\Users\\|/home/|/Users/)[^\\/\s]+",
-        "[REDACTED_USER_HOME]",
-        redacted,
-    )
+    text = str(value)
+    if text.lstrip().startswith(("{", "[")):
+        try:
+            payload = json.loads(text)
+        except (ValueError, RecursionError):
+            return REDACTED_CONTENT
+        return json.dumps(redact_value(payload), ensure_ascii=True)
+    return redact_text(text)
 
 
 def safe_http_headers(headers: dict[str, str]) -> dict[str, str]:
@@ -407,7 +523,11 @@ def write_file_inventory(bundle_root: Path) -> list[dict[str, Any]]:
             path for path in bundle_root.rglob("*") if path.is_file()
         )
     ]
-    write_json(bundle_root / "files.json", entries)
+    # Paths here are generated by _stage, including neutral log aliases. Keep
+    # these relative inventory keys intact so consumers can verify every digest.
+    (bundle_root / "files.json").write_text(
+        json.dumps(entries, indent=2, ensure_ascii=True), encoding="utf-8"
+    )
     return entries
 
 
@@ -496,8 +616,8 @@ def run_command(
         )
         output = output.strip() or "<no output>"
         return output[:max_chars] + ("\n<truncated>" if len(output) > max_chars else "")
-    except Exception as exc:  # noqa: BLE001
-        return f"<command failed: {redact_support_text(str(exc))}>"
+    except (OSError, subprocess.SubprocessError, UnicodeError) as exc:
+        return f"<command failed: {exception_type(exc)}>"
 
 
 def write_json(path: Path, payload: Any) -> None:

@@ -6,6 +6,9 @@ Document processing using pypdf, OpenCV, local Tesseract and python-docx.
 
 import logging
 import io
+from io import BytesIO
+from pathlib import PureWindowsPath
+import zipfile
 from functools import partial
 from typing import Dict, Any, cast
 from datetime import datetime
@@ -13,6 +16,50 @@ from flask import current_app, has_app_context
 from werkzeug.local import LocalProxy
 
 logger = logging.getLogger(__name__)
+
+
+MAX_PAGES = 500
+MAX_ENTRIES = 10_000
+MAX_EXPANDED_BYTES = 100 * 1024 * 1024
+MAX_TEXT_CHARS = 4_000_000
+
+
+def _validate_word_archive(body: bytes):
+    # Non-archives are rejected by the DOCX reader. Preflight actual ZIP
+    # containers before it can expand XML, images or embedded objects.
+    stream = BytesIO(body)
+    if not zipfile.is_zipfile(stream):
+        return
+    with zipfile.ZipFile(stream) as archive:
+        members = archive.infolist()
+        if len(members) > MAX_ENTRIES:
+            raise ValueError("Document entry limit exceeded")
+        expanded = 0
+        for entry in members:
+            path = PureWindowsPath(entry.filename)
+            if (
+                path.anchor
+                or ".." in path.parts
+                or entry.flag_bits & 1
+                or path.suffix.lower() in {".zip", ".docx", ".xlsx", ".pptx"}
+            ):
+                raise ValueError("Unsupported document member")
+            expanded += entry.file_size
+            if expanded > MAX_EXPANDED_BYTES:
+                raise ValueError("Document expansion limit exceeded")
+
+
+def _bounded_text(parts, separator):
+    accepted = []
+    total = 0
+    for part in parts:
+        if not part:
+            continue
+        total += len(part) + (len(separator) if accepted else 0)
+        if total > MAX_TEXT_CHARS:
+            raise ValueError("Document text limit exceeded")
+        accepted.append(part)
+    return separator.join(accepted)
 
 
 class DocumentProcessor:
@@ -57,20 +104,18 @@ class DocumentProcessor:
         try:
             processor = self.supported_types[mime_type]
             result = processor(file_bytes, filename)
+            if len(result["text"]) > MAX_TEXT_CHARS:
+                raise ValueError("Document text limit exceeded")
             result["processed_at"] = datetime.now().isoformat()
             result["filename"] = filename
             result["mime_type"] = mime_type
             result["size_bytes"] = len(file_bytes)
 
-            logger.info(
-                f"Processed {filename} ({mime_type}): {len(result.get('text', ''))} chars extracted"
-            )
+            logger.info("Document processed (%d bytes)", len(file_bytes))
             return result
-        except Exception as e:
-            logger.error(
-                f"Document processing failed for {filename}: {e}", exc_info=True
-            )
-            raise ValueError(f"Failed to process document: {e}")
+        except Exception as exc:
+            logger.error("Document processing failed (%s)", type(exc).__name__)
+            raise ValueError("Failed to process document") from exc
 
     def _process_pdf(self, file_bytes: bytes, filename: str) -> Dict[str, Any]:
         """Extract text from PDF using pypdf (or PyPDF2 compatibility fallback)."""
@@ -90,13 +135,11 @@ class DocumentProcessor:
             pdf_file = io.BytesIO(file_bytes)
             pdf_reader = pdf_reader_cls(pdf_file)
 
-            text_parts = []
-            for page_num, page in enumerate(pdf_reader.pages):
-                text = page.extract_text()
-                if text:
-                    text_parts.append(text)
-
-            full_text = "\n\n".join(text_parts)
+            if pdf_reader.is_encrypted or len(pdf_reader.pages) > MAX_PAGES:
+                raise ValueError("Document is encrypted or exceeds the page limit")
+            full_text = _bounded_text(
+                (page.extract_text() for page in pdf_reader.pages), "\n\n"
+            )
 
             return {
                 "text": full_text,
@@ -109,15 +152,8 @@ class DocumentProcessor:
                     else {},
                 },
             }
-        except ImportError:
-            logger.warning("pypdf not installed, using fallback")
-            return {
-                "text": "[PDF processing requires pypdf library]",
-                "metadata": {"type": "pdf", "error": "pypdf not installed"},
-            }
-        except Exception as e:
-            logger.error(f"PDF processing error: {e}")
-            raise ValueError(f"PDF processing failed: {e}")
+        except ImportError as exc:
+            raise RuntimeError("Document reader is unavailable") from exc
 
     def _process_image(
         self, file_bytes: bytes, filename: str, *, expected_format: str
@@ -135,11 +171,11 @@ class DocumentProcessor:
         try:
             from docx import Document
 
+            _validate_word_archive(file_bytes)
             doc = Document(io.BytesIO(file_bytes))
-            text_parts = [
-                paragraph.text for paragraph in doc.paragraphs if paragraph.text
-            ]
-            full_text = "\n".join(text_parts)
+            full_text = _bounded_text(
+                (paragraph.text for paragraph in doc.paragraphs), "\n"
+            )
 
             return {
                 "text": full_text,
@@ -149,15 +185,8 @@ class DocumentProcessor:
                     "sections": len(doc.sections) if hasattr(doc, "sections") else 0,
                 },
             }
-        except ImportError:
-            logger.warning("python-docx not installed, using fallback")
-            return {
-                "text": "[DOCX processing requires python-docx library]",
-                "metadata": {"type": "docx", "error": "python-docx not installed"},
-            }
-        except Exception as e:
-            logger.error(f"DOCX processing error: {e}")
-            raise ValueError(f"DOCX processing failed: {e}")
+        except ImportError as exc:
+            raise RuntimeError("Document reader is unavailable") from exc
 
     def _process_text(self, file_bytes: bytes, filename: str) -> Dict[str, Any]:
         """Process plain text file."""

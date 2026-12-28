@@ -16,7 +16,12 @@ from datetime import datetime, UTC
 from flask import Flask
 
 
-from backend.observability.redaction import is_sensitive_key, redact_text, redact_value
+from backend.observability.redaction import (
+    REDACTED_CONTENT,
+    exception_type,
+    redact_text,
+    redact_value,
+)
 from core.security.egress_guard import require_loopback_host
 
 
@@ -52,10 +57,25 @@ class CustomJsonFormatter(logging.Formatter):
     def _build_log_record(
         self, record: logging.LogRecord, message_dict: dict | None = None
     ) -> dict:
-        try:
-            rendered_message = record.getMessage()
-        except Exception:
-            rendered_message = str(getattr(record, "msg", "log-message-unavailable"))
+        # Exceptions can contain unlabelled provider bodies and absolute file
+        # paths. Never format their arguments, even in the non-JSON formatter.
+        error = record.exc_info[1] if record.exc_info else None
+        args = record.args.values() if isinstance(record.args, dict) else record.args
+        if error is None:
+            error = next(
+                (arg for arg in (args or ()) if isinstance(arg, BaseException)), None
+            )
+        if isinstance(record.msg, BaseException):
+            error = record.msg
+        if error is not None or record.exc_text:
+            rendered_message = "Exception raised"
+        elif isinstance(record.msg, (dict, list, tuple)):
+            rendered_message = json.dumps(redact_value(record.msg), ensure_ascii=True)
+        else:
+            try:
+                rendered_message = record.getMessage()
+            except (TypeError, ValueError, KeyError, OverflowError):
+                rendered_message = "log-message-unavailable"
 
         log_record = {
             "schema_version": "dle.log.v1",
@@ -85,8 +105,9 @@ class CustomJsonFormatter(logging.Formatter):
             if key not in standard_fields and not key.startswith("_"):
                 log_record[key] = value
 
-        if record.exc_info:
-            log_record["exception"] = self.formatException(record.exc_info)
+        if error is not None or record.exc_text:
+            log_record["message"] = rendered_message
+            log_record["exception"] = exception_type(error)
 
         # Add request context if available (ultra-defensive)
         try:
@@ -98,19 +119,10 @@ class CustomJsonFormatter(logging.Formatter):
                 correlation_id = getattr(g, "correlation_id", "")
                 log_record["correlation_id"] = correlation_id
                 log_record["request_id"] = correlation_id
-                log_record["path"] = getattr(request, "path", "")
+                log_record["path"] = REDACTED_CONTENT
                 log_record["method"] = getattr(request, "method", "")
-
-                # Safe header access
-                headers = getattr(request, "headers", {})
-                log_record["user_agent"] = str(headers.get("User-Agent", ""))[:100]
+                log_record["user_agent"] = REDACTED_CONTENT
                 log_record["ip"] = getattr(request, "remote_addr", "")
-
-                # Redact PII from request path if present
-                if log_record.get("path"):
-                    log_record["path"] = _redact_text_for_logging(
-                        str(log_record["path"])
-                    )
         except Exception:
             # Formatter errors should never break request handling, but capture
             # a minimal signal for operator visibility.
@@ -118,41 +130,38 @@ class CustomJsonFormatter(logging.Formatter):
                 "logging_context_error", "request-context-enrichment-failed"
             )
 
-        # Deep redaction for all fields (excluding structural ones)
         log_record.setdefault("correlation_id", "startup")
         log_record.setdefault("request_id", log_record["correlation_id"])
-        for key in list(log_record.keys()):
-            value = log_record[key]
-            if key in (
-                "schema_version",
-                "timestamp",
-                "severity",
-                "level",
-                "environment",
-                "service",
-                "component",
-                "event",
-                "correlation_id",
-                "request_id",
-                "redaction_classification",
-                "error_code",
-                "duration_ms",
-                "state_transition",
-            ):
-                continue
-            if is_sensitive_key(key):
-                log_record[key] = "[REDACTED_SECRET]"
-            else:
-                log_record[key] = _redact_value_for_logging(value)
-        return log_record
+        if str(log_record["redaction_classification"]).casefold() in {
+            "sensitive",
+            "restricted",
+            "user_content",
+            "private",
+            "pii",
+        }:
+            log_record["message"] = REDACTED_CONTENT
+        return _redact_value_for_logging(log_record)
 
     def add_fields(self, log_record, record, message_dict):
-        built_record = self._build_log_record(record, message_dict)
+        built_record = self._build_log_record(
+            record, {**log_record, **(message_dict or {})}
+        )
+        log_record.clear()
         log_record.update(built_record)
 
     def format(self, record: logging.LogRecord) -> str:
-        return json.dumps(
-            self._build_log_record(record), default=str, ensure_ascii=True
+        return json.dumps(self._build_log_record(record), ensure_ascii=True)
+
+
+class _RedactedTextFormatter(CustomJsonFormatter):
+    """The text console must not append the original exception or stack."""
+
+    def format(self, record: logging.LogRecord) -> str:
+        data = self._build_log_record(record)
+        error = f" ({data['exception']})" if "exception" in data else ""
+        return (
+            f"{data['timestamp']} - {data['component']} - {data['level']} - "
+            f"{data['request_id']} - {data['message']}{error}"
         )
 
 
@@ -165,7 +174,7 @@ def _resolve_log_level() -> int:
 def _build_formatter(log_format: str):
     if str(log_format).lower() == "json":
         return CustomJsonFormatter("%(timestamp)s %(level)s %(name)s %(message)s")
-    return logging.Formatter("%(asctime)s - %(name)s - %(levelname)s - %(message)s")
+    return _RedactedTextFormatter()
 
 
 def _configure_root_handlers(*, log_level: int, log_format: str, log_file: str) -> None:

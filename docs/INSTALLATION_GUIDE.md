@@ -6,9 +6,9 @@
 |---|---|
 | Document ID | DLE-USER-002 |
 | Title | Installation and lifecycle guide |
-| Document version | v1.6.0 |
-| Last updated | 2026-12-26 |
-| Product version | 4.5.0 |
+| Document version | v1.6.1 |
+| Last updated | 2026-12-27 |
+| Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | qualification_only |
 | Audience | Supported users, evaluators, desktop administrators, and release reviewers |
@@ -22,7 +22,11 @@
 
 ## Current distribution status
 
-**Engineering evaluation only.** DataLogicEngine 4.5.0 remains
+**Version boundary.** Commands naming a 4.5.0 installer below are historical.
+For 4.6.0 use only a separately verified candidate with matching source,
+signature status and SHA-256. A version number alone is insufficient.
+
+**Engineering evaluation only.** DataLogicEngine 4.6.0 remains
 [release-blocked](RELEASE_READINESS_RECORD.md#current-decision). The
 [December 26 handoff](../HANDOFF.md#windows-installation-evidence) records an
 unsigned Stage 4 installation on the engineering workstation. All 5,165

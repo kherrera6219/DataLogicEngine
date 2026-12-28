@@ -6,9 +6,9 @@
 |---|---|
 | Document ID | DLE-USER-001 |
 | Title | User guide |
-| Document version | v4.6.3 |
+| Document version | v4.6.4 |
 | Last updated | 2026-12-27 |
-| Product version | 4.5.0 |
+| Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | release_blocked |
 | Audience | Analysts, operators, pilot users, evaluators, and professional reviewers |
@@ -23,7 +23,7 @@
 ## Purpose
 
 Use this guide to check which evidence supports an answer, inspect a run,
-and decide when to ask for review. DataLogicEngine 4.5.0 is
+and decide when to ask for review. DataLogicEngine 4.6.0 is
 [release-blocked](RELEASE_READINESS_RECORD.md#current-decision). Start with
 the saved results below or see [Windows setup](setup/README.md) before
 using the desktop.

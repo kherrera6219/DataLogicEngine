@@ -103,15 +103,8 @@ def _read_validated_upload(
     if extension not in policy.extensions:
         return None, None, None, ({"error": "Unsupported file type"}, 415)
 
-    content_length = request.content_length
-    if content_length and content_length > policy.max_bytes:
-        return (
-            None,
-            None,
-            None,
-            ({"error": "File too large", "max_size_bytes": policy.max_bytes}, 413),
-        )
-
+    # The global HTTP limit covers multipart framing. The per-file limit
+    # applies only to this part, including files exactly at the byte limit.
     data = upload.stream.read(policy.max_bytes + 1)
     if len(data) > policy.max_bytes:
         return (
@@ -204,13 +197,21 @@ def analyze_video():
     if error:
         return jsonify(error[0]), error[1]
 
+    from backend.services.video_service import VideoAnalysisError
+
     try:
         analysis = asyncio.run(video_service.analyze_video(video_bytes))
+        if not isinstance(analysis, dict) or analysis.get("error"):
+            raise VideoAnalysisError("Video analysis was unsuccessful")
         return jsonify({"success": True, "analysis": analysis})
-    except Exception as e:
-        logger.error("Video analysis failed", exc_info=True)
+    except VideoAnalysisError as exc:
         return jsonify(
-            {"error": _public_error(e, "Internal video analysis error")}
+            {"success": False, "code": "VIDEO_ANALYSIS_FAILED", "error": str(exc)}
+        ), 422
+    except Exception:
+        logger.error("Video analysis failed")
+        return jsonify(
+            {"success": False, "error": "Internal video analysis error"}
         ), 500
 
 

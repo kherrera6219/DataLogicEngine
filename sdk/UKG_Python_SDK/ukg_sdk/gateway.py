@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from typing import Any, AsyncIterator, Iterator, Literal
 import uuid
+from urllib.parse import urlencode
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -53,6 +54,29 @@ class GatewayResult(BaseModel):
         return mirrored
 
 
+class GatewayQueueItem(BaseModel):
+    """Public replay metadata. Queue contents stay on the installed machine."""
+
+    id: str = Field(min_length=1)
+    status: Literal["pending", "review_required", "completed", "failed", "expired"]
+    failure_class: str | None = None
+    expires_at: str | None = None
+
+
+class GatewayQueuedReceipt(BaseModel):
+    """Accepted for local replay. No answer has been released."""
+
+    queued: Literal[True]
+    code: Literal["GATEWAY_QUEUED_OFFLINE"]
+    queue_item: GatewayQueueItem
+    request_id: str = Field(min_length=1)
+    run_id: str | None = None
+    gateway_contract_version: Literal["dle-gateway.v1"]
+    contract_version: str
+    status: str
+    virtual_model: str
+
+
 class GatewayCapabilities(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -61,6 +85,8 @@ class GatewayCapabilities(BaseModel):
     virtual_models: dict[str, dict[str, Any]]
     scopes: list[str]
     provider_credentials_exposed: Literal[False]
+    generative_locality: Literal["cloud_byok"] | None = None
+    local_model_acceleration: Literal[False] | None = None
 
 
 class GatewayJob(BaseModel):
@@ -82,6 +108,20 @@ class GatewayJob(BaseModel):
     status_url: str
     result_url: str
     cancel_url: str
+
+
+class GatewayRunPage(BaseModel):
+    jobs: list[GatewayJob]
+    next_cursor: str | None = Field(default=None, min_length=1)
+
+
+def _runs_url(limit: int, cursor: str | None, status: str | None) -> str:
+    params = {"limit": str(max(1, min(limit, 200)))}
+    if cursor is not None:
+        params["cursor"] = cursor
+    if status is not None:
+        params["status"] = status
+    return f"/gateway/runs?{urlencode(params)}"
 
 
 def _chat_payload(
@@ -110,10 +150,14 @@ def _chat_payload(
     return {key: value for key, value in payload.items() if value is not None}
 
 
-def _unwrap_result(payload: dict[str, Any]) -> GatewayResult:
+def _unwrap_result(payload: dict[str, Any]) -> GatewayResult | GatewayQueuedReceipt:
+    if not isinstance(payload, dict):
+        raise ValueError("Gateway returned a non-object result")
     data = payload.get("data", payload)
     if not isinstance(data, dict):
         raise ValueError("Gateway returned a non-object result")
+    if data.get("queued") or data.get("code") == "GATEWAY_QUEUED_OFFLINE":
+        return GatewayQueuedReceipt.model_validate(data)
     result = GatewayResult.model_validate(data)
     if result.gateway_contract_version != GATEWAY_CONTRACT_VERSION:
         raise ValueError("Gateway contract version is not supported by this SDK")
@@ -144,7 +188,7 @@ class GatewayClient:
         constraints: dict[str, Any] | None = None,
         max_tokens: int | None = None,
         meta: dict[str, Any] | None = None,
-    ) -> GatewayResult:
+    ) -> GatewayResult | GatewayQueuedReceipt:
         payload = _chat_payload(
             messages,
             virtual_model=virtual_model,
@@ -185,8 +229,14 @@ class GatewayClient:
         )
 
     def runs(self, *, limit: int = 50) -> list[GatewayJob]:
-        payload = self._client.get(f"/gateway/runs?limit={max(1, min(limit, 200))}")
-        return [GatewayJob.model_validate(item) for item in payload.get("jobs", [])]
+        return self.runs_page(limit=limit).jobs
+
+    def runs_page(
+        self, *, limit: int = 50, cursor: str | None = None, status: str | None = None
+    ) -> GatewayRunPage:
+        return GatewayRunPage.model_validate(
+            self._client.get(_runs_url(limit, cursor, status))
+        )
 
     def run(self, job_id: str) -> GatewayJob:
         return GatewayJob.model_validate(self._client.get(f"/gateway/runs/{job_id}"))
@@ -245,7 +295,7 @@ class AsyncGatewayClient:
 
     async def chat(
         self, messages: list[dict[str, Any]], **kwargs: Any
-    ) -> GatewayResult:
+    ) -> GatewayResult | GatewayQueuedReceipt:
         payload = _chat_payload(
             messages,
             virtual_model=kwargs.pop("virtual_model", "dle-standard"),
@@ -292,10 +342,14 @@ class AsyncGatewayClient:
         )
 
     async def runs(self, *, limit: int = 50) -> list[GatewayJob]:
-        payload = await self._client.get(
-            f"/gateway/runs?limit={max(1, min(limit, 200))}"
+        return (await self.runs_page(limit=limit)).jobs
+
+    async def runs_page(
+        self, *, limit: int = 50, cursor: str | None = None, status: str | None = None
+    ) -> GatewayRunPage:
+        return GatewayRunPage.model_validate(
+            await self._client.get(_runs_url(limit, cursor, status))
         )
-        return [GatewayJob.model_validate(item) for item in payload.get("jobs", [])]
 
     async def run(self, job_id: str) -> GatewayJob:
         return GatewayJob.model_validate(

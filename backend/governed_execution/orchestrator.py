@@ -7,9 +7,10 @@ import inspect
 import json
 import logging
 import os
+import random
 import time
 from collections.abc import Callable
-from contextlib import suppress
+from contextlib import ExitStack, suppress
 from contextvars import ContextVar
 from datetime import UTC, datetime
 from hashlib import sha256
@@ -1957,6 +1958,14 @@ class GovernedExecutionOrchestrator:
         *,
         save_user_message: bool = True,
     ) -> dict[str, Any]:
+        with ExitStack() as leases:
+            return await self._execute_provider_attempts(
+                context, leases, save_user_message=save_user_message
+            )
+
+    async def _execute_provider_attempts(
+        self, context: GovernedContext, leases: ExitStack, *, save_user_message: bool
+    ) -> dict[str, Any]:
         request = context.request
         allowed_provider_types = self.gateway._normalize_allowlist(
             request.metadata.get("allowed_provider_types")
@@ -2193,20 +2202,6 @@ class GovernedExecutionOrchestrator:
                         "error": "Fallback model cannot accept this request within its configured limits",
                         "attempts": attempts,
                     }
-            circuit = self.gateway._get_circuit_breaker(f"{provider_type}:{model}")
-            if not circuit.can_execute():
-                attempts.append(
-                    {
-                        "provider": provider_type,
-                        "model": model,
-                        "status": "circuit_open",
-                    }
-                )
-                last_error = "Provider circuit is open"
-                last_failure = classify_provider_failure(
-                    "provider outage: circuit open"
-                )
-                continue
             if allowed_models and model.strip().lower() not in allowed_models:
                 attempts.append(
                     {
@@ -2216,9 +2211,7 @@ class GovernedExecutionOrchestrator:
                     }
                 )
                 continue
-            request.metadata["last_provider_used"] = provider_type
-            request.metadata["last_model_used"] = model
-            timeout_seconds = self.gateway._provider_timeout_seconds(provider_record)
+            circuit = self.gateway._get_circuit_breaker(f"{provider_type}:{model}")
             max_attempts = min(
                 1
                 if desktop_fallback
@@ -2226,6 +2219,33 @@ class GovernedExecutionOrchestrator:
                 max_calls - context.provider_call_count,
             )
             for retry_index in range(max_attempts):
+                # Every retry must be admitted again. Another request can open
+                # the circuit while we are awaiting a call or backing off.
+                acquire = getattr(circuit, "acquire_attempt", None)
+                if callable(acquire):
+                    admission = acquire(leases)
+                else:
+                    admission = circuit if circuit.can_execute() else None
+                if admission is None:
+                    attempts.append(
+                        {
+                            "provider": provider_type,
+                            "model": model,
+                            "status": "circuit_open",
+                        }
+                    )
+                    if retry_index == 0:
+                        last_error = "Provider circuit is open"
+                        last_failure = classify_provider_failure(
+                            "provider outage: circuit open"
+                        )
+                    break
+                probing = getattr(admission, "probing", False) is True
+                request.metadata["last_provider_used"] = provider_type
+                request.metadata["last_model_used"] = model
+                timeout_seconds = self.gateway._provider_timeout_seconds(
+                    provider_record
+                )
                 if self._cancel_requested(request):
                     return {
                         "ok": False,
@@ -2347,7 +2367,7 @@ class GovernedExecutionOrchestrator:
                 )
                 context.provider_latency_ms += duration_ms
                 if provider_output.get("ok"):
-                    circuit.record_success()
+                    admission.record_success()
                     usage, tokens_in, tokens_out, cost = self._price_provider_usage(
                         provider_output, model, started, web_search=web_search
                     )
@@ -2543,7 +2563,7 @@ class GovernedExecutionOrchestrator:
                     ProviderFailureClass.TIMEOUT,
                     ProviderFailureClass.UNKNOWN,
                 }:
-                    circuit.record_failure()
+                    admission.record_failure()
                 record_ai_request(
                     provider=provider_type,
                     duration_ms=duration_ms,
@@ -2591,10 +2611,11 @@ class GovernedExecutionOrchestrator:
                             "replayable": False,
                         },
                     }
-                if retry_index + 1 < max_attempts and retryable:
+                if not probing and retry_index + 1 < max_attempts and retryable:
                     delay = last_failure.retry_after_seconds
                     if delay is None:
-                        delay = min(4.0, 0.5 * (2**retry_index))
+                        ceiling = min(4.0, 0.5 * (2**retry_index))
+                        delay = random.uniform(ceiling / 2, ceiling)
                     remaining = self._remaining_seconds(context)
                     if remaining > delay:
                         await asyncio.sleep(delay)

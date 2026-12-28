@@ -2,16 +2,17 @@
 
 from __future__ import annotations
 
-from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 import logging
 import os
 from pathlib import Path
 import shutil
 from typing import Any
-from threading import Event, Lock
+from threading import Event
 import uuid
 
+from backend.worker_registry import DurableWorkerRegistry
 from backend.ingestion.job_coordination import (
     IngestionJobCoordinatorUnavailable,
     RedisIngestionJobCoordinator,
@@ -21,18 +22,17 @@ from backend.ingestion.job_coordination import (
 logger = logging.getLogger(__name__)
 
 
-class IngestionJobRunner:
+class IngestionJobRunner(DurableWorkerRegistry):
     """Own bounded ingestion workers with PostgreSQL authority and Redis coordination."""
 
     def __init__(self, app, *, max_workers: int = 2) -> None:
+        super().__init__()
         self.app = app
         self._executor = ThreadPoolExecutor(
             max_workers=max(1, min(8, int(max_workers))),
             thread_name_prefix="dle-ingestion-job",
         )
-        self._futures: dict[str, Future] = {}
         self._service_overrides: dict[str, Any] = {}
-        self._lock = Lock()
         self._stopping = Event()
         self._lease_seconds = max(
             60,
@@ -80,6 +80,7 @@ class IngestionJobRunner:
     def submit(self, job_id: str, *, service=None) -> None:
         normalized = str(uuid.UUID(str(job_id)))
         with self._lock:
+            self._check_admission()
             if self._stopping.is_set():
                 raise RuntimeError("Ingestion job runner is stopping")
             existing = self._futures.get(normalized)
@@ -87,18 +88,19 @@ class IngestionJobRunner:
                 if service is not None:
                     self._service_overrides[normalized] = service
                 return
-            if service is not None:
-                self._service_overrides[normalized] = service
+            self._service_overrides.pop(normalized, None)
             if self._coordinator is not None:
                 self._coordinator.enqueue(normalized)
             future = self._executor.submit(self._run, normalized)
             self._futures[normalized] = future
-            future.add_done_callback(lambda _future: self._forget(normalized))
+            if service is not None:
+                self._service_overrides[normalized] = service
+        # Completed futures invoke their callback inline. Never hold the registry
+        # lock during registration or cancellation.
+        future.add_done_callback(lambda done: self._forget(normalized, done))
 
-    def _forget(self, job_id: str) -> None:
-        with self._lock:
-            self._futures.pop(job_id, None)
-            self._service_overrides.pop(job_id, None)
+    def _forget_resources(self, job_id: str) -> None:
+        self._service_overrides.pop(job_id, None)
 
     def _run(self, job_id: str) -> None:
         worker_id = str(uuid.uuid4())

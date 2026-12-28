@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import platform
 import threading
+import time
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -12,6 +15,11 @@ from typing import Any
 
 
 SOAK_REPORT_SCHEMA = "dle.soak-report.v1"
+INSTALLED_IMAGES = (
+    "DataLogicEngine Desktop.exe",
+    "resources/backend/DataLogic_Backend.exe",
+    "resources/app.asar",
+)
 
 
 @dataclass(frozen=True)
@@ -49,6 +57,150 @@ SOAK_PROFILES = {
         max_log_growth_bytes=256 * 1024 * 1024,
     ),
 }
+
+
+class InstalledObserver:
+    """Observe only the installation holding the runtime, never the CLI process."""
+
+    def __init__(self, runtime_root: Path, installed_root: Path, inventory: Path):
+        self.root = runtime_root.resolve(strict=True)
+        self.install = installed_root.resolve(strict=True)
+        self.identity: tuple[int, ...] | None = None
+        self.verified: dict[Path, tuple[int, int, int]] = {}
+        raw = inventory.read_bytes()
+        self.inventory_sha256 = hashlib.sha256(raw).hexdigest()
+        payload = json.loads(raw)
+        if payload["schema_version"] != "dle.release-content-inventory.v1":
+            raise ValueError("installed_inventory_invalid")
+        portable = [
+            item for item in payload["inventories"] if item["label"] == "portable"
+        ]
+        if len(portable) != 1:
+            raise ValueError("installed_inventory_invalid")
+        self.hashes = {row["path"]: row["sha256"] for row in portable[0]["files"]}
+        self.owner = self._owner()
+
+    def _owner(self) -> dict[str, Any]:
+        installation = json.loads(
+            (self.root / "installation.json").read_text(encoding="utf-8")
+        )
+        owner = json.loads(
+            (self.root / "runtime.owner.json").read_text(encoding="utf-8")
+        )
+        if (
+            installation["installation_id"] != owner["installation_id"]
+            or installation["version"] != owner["product_version"]
+            or type(owner["pid"]) is not int
+            or owner["pid"] in {0, os.getpid()}
+        ):
+            raise ValueError("installed_owner_mismatch")
+        return owner
+
+    def _verify_files(self) -> None:
+        for relative in INSTALLED_IMAGES:
+            file = self.install / relative
+            status = file.stat()
+            key = (status.st_ino, status.st_size, status.st_mtime_ns)
+            if self.verified.get(file) == key:
+                continue
+            with file.open("rb") as stream:
+                if hashlib.file_digest(stream, "sha256").hexdigest() != self.hashes.get(
+                    relative
+                ):
+                    raise ValueError("installed_inventory_mismatch")
+            self.verified[file] = key
+
+    def sample(self) -> dict[str, Any]:
+        if self._owner() != self.owner:
+            raise ValueError("installed_target_changed")
+        self._verify_files()
+        pid = self.owner["pid"]
+        backend = _windows_process_measurements(pid)
+        shell_pid = backend["parent_pid"]
+        shell = _windows_process_measurements(shell_pid)
+        if (
+            Path(shell["image_path"]).resolve() != self.install / INSTALLED_IMAGES[0]
+            or Path(backend["image_path"]).resolve()
+            != self.install / INSTALLED_IMAGES[1]
+            or pid not in shell["child_pids"]
+            or shell["start_ticks"] > backend["start_ticks"]
+        ):
+            raise ValueError("installed_process_mismatch")
+        identity = (pid, backend["start_ticks"], shell_pid, shell["start_ticks"])
+        if self.identity is not None and self.identity != identity:
+            raise ValueError("installed_target_changed")
+        self.identity = identity
+        tree = {pid: backend, shell_pid: shell}
+        pending = [pid, shell_pid]
+        while pending:
+            parent = pending.pop()
+            for child in tree[parent]["child_pids"]:
+                if child in tree:
+                    continue
+                if child == os.getpid():
+                    raise ValueError("observer_is_target")
+                row = _windows_process_measurements(child)
+                if (
+                    row["parent_pid"] != parent
+                    or row["start_ticks"] < tree[parent]["start_ticks"]
+                ):
+                    raise ValueError("installed_process_mismatch")
+                tree[child] = row
+                pending.append(child)
+        return {
+            "timestamp": datetime.now(UTC).isoformat(),
+            "process_id": pid,
+            "shell_pid": shell_pid,
+            "backend_start_ticks": identity[1],
+            "shell_start_ticks": identity[3],
+            "inventory_sha256": self.inventory_sha256,
+            "child_process_count": len(tree) - 1,
+            **{
+                key: sum(row[key] for row in tree.values())
+                for key in ("rss_bytes", "thread_count", "handle_count")
+            },
+            "log_bytes": _directory_size(self.root / "logs", strict=True),
+            "support_archive_count": _support_archive_count(
+                self.root / "support-bundles"
+            ),
+            "sample_error": None,
+        }
+
+
+def read_load_counter(path: Path, backend_pid: int, interval: float) -> int:
+    """Read the local stress driver's monotonically increasing completion count."""
+    row = json.loads(path.read_text(encoding="utf-8"))
+    count = row["completed_requests"]
+    if (
+        row["backend_pid"] != backend_pid
+        or type(count) is not int
+        or count < 0
+        or not 0 <= time.time() - float(row["timestamp"]) <= interval
+    ):
+        raise ValueError("stress_driver_observation_invalid")
+    return count
+
+
+def continuous_installed_observation(
+    profile: SoakProfile, samples: list[dict[str, Any]]
+) -> bool:
+    if len(samples) < 2 or any(row.get("sample_error") for row in samples):
+        return False
+    if (
+        samples[-1]["elapsed_seconds"] - samples[0]["elapsed_seconds"]
+        < profile.required_duration_seconds
+    ):
+        return False
+    previous = samples[0]
+    for row in samples[1:]:
+        gap = row["elapsed_seconds"] - previous["elapsed_seconds"]
+        if not 0 < gap <= profile.sample_interval_seconds * 1.25:
+            return False
+        if profile.name == "stress24" and gap >= profile.sample_interval_seconds * 0.5:
+            if row.get("workload_total", 0) <= previous.get("workload_total", 0):
+                return False
+        previous = row
+    return True
 
 
 def collect_resource_sample(runtime_root: str | Path) -> dict[str, Any]:
@@ -177,7 +329,7 @@ def _growth_check(
     }
 
 
-def _directory_size(path: Path) -> int:
+def _directory_size(path: Path, *, strict: bool = False) -> int:
     if not path.is_dir():
         return 0
     total = 0
@@ -186,6 +338,8 @@ def _directory_size(path: Path) -> int:
             if candidate.is_file():
                 total += candidate.stat().st_size
         except OSError:
+            if strict:
+                raise
             continue
     return total
 
@@ -216,7 +370,7 @@ def _native_process_measurements() -> dict[str, int | None]:
     }
 
 
-def _windows_process_measurements() -> dict[str, int | None]:
+def _windows_process_measurements(target_pid: int | None = None) -> dict[str, Any]:
     import ctypes
     from ctypes import wintypes
 
@@ -250,7 +404,6 @@ def _windows_process_measurements() -> dict[str, int | None]:
 
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
     psapi = ctypes.WinDLL("psapi", use_last_error=True)
-    kernel32.GetCurrentProcess.restype = wintypes.HANDLE
     kernel32.GetProcessHandleCount.argtypes = [
         wintypes.HANDLE,
         ctypes.POINTER(wintypes.DWORD),
@@ -276,26 +429,56 @@ def _windows_process_measurements() -> dict[str, int | None]:
         wintypes.DWORD,
     ]
     psapi.GetProcessMemoryInfo.restype = wintypes.BOOL
-    process_handle = kernel32.GetCurrentProcess()
-    counters = ProcessMemoryCounters()
-    counters.cb = ctypes.sizeof(counters)
-    if not psapi.GetProcessMemoryInfo(
-        process_handle,
-        ctypes.byref(counters),
-        counters.cb,
-    ):
-        raise OSError(ctypes.get_last_error(), "GetProcessMemoryInfo failed")
-    handle_count = wintypes.DWORD()
-    if not kernel32.GetProcessHandleCount(process_handle, ctypes.byref(handle_count)):
-        raise OSError(ctypes.get_last_error(), "GetProcessHandleCount failed")
+    process_id = os.getpid() if target_pid is None else target_pid
+    kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    kernel32.OpenProcess.restype = wintypes.HANDLE
+    process_handle = kernel32.OpenProcess(0x0410, False, process_id)
+    if not process_handle:
+        raise OSError(ctypes.get_last_error(), "Process observation unavailable")
+    try:
+        counters = ProcessMemoryCounters()
+        counters.cb = ctypes.sizeof(counters)
+        if not psapi.GetProcessMemoryInfo(
+            process_handle, ctypes.byref(counters), counters.cb
+        ):
+            raise OSError(ctypes.get_last_error(), "GetProcessMemoryInfo failed")
+        handle_count = wintypes.DWORD()
+        if not kernel32.GetProcessHandleCount(
+            process_handle, ctypes.byref(handle_count)
+        ):
+            raise OSError(ctypes.get_last_error(), "GetProcessHandleCount failed")
+        kernel32.QueryFullProcessImageNameW.argtypes = [
+            wintypes.HANDLE,
+            wintypes.DWORD,
+            wintypes.LPWSTR,
+            ctypes.POINTER(wintypes.DWORD),
+        ]
+        image = ctypes.create_unicode_buffer(32768)
+        size = wintypes.DWORD(len(image))
+        if not kernel32.QueryFullProcessImageNameW(
+            process_handle, 0, image, ctypes.byref(size)
+        ):
+            raise OSError(ctypes.get_last_error(), "Process identity unavailable")
+        kernel32.GetProcessTimes.argtypes = [
+            wintypes.HANDLE,
+            *([ctypes.POINTER(wintypes.FILETIME)] * 4),
+        ]
+        times = [wintypes.FILETIME() for _ in range(4)]
+        if not kernel32.GetProcessTimes(
+            process_handle, *(ctypes.byref(item) for item in times)
+        ):
+            raise OSError(ctypes.get_last_error(), "Process start unavailable")
+        started = (times[0].dwHighDateTime << 32) | times[0].dwLowDateTime
+    finally:
+        kernel32.CloseHandle(process_handle)
 
     snapshot = kernel32.CreateToolhelp32Snapshot(0x00000002, 0)
     invalid_handle = wintypes.HANDLE(-1).value
     if snapshot == invalid_handle:
         raise OSError(ctypes.get_last_error(), "CreateToolhelp32Snapshot failed")
-    process_id = os.getpid()
     thread_count = 0
-    child_count = 0
+    parent_pid = None
+    child_pids = []
     try:
         entry = ProcessEntry32W()
         entry.dwSize = ctypes.sizeof(entry)
@@ -303,16 +486,29 @@ def _windows_process_measurements() -> dict[str, int | None]:
         while available:
             if entry.th32ProcessID == process_id:
                 thread_count = int(entry.cntThreads)
+                parent_pid = int(entry.th32ParentProcessID)
             if entry.th32ParentProcessID == process_id:
-                child_count += 1
+                child_pids.append(int(entry.th32ProcessID))
             available = kernel32.Process32NextW(snapshot, ctypes.byref(entry))
     finally:
         kernel32.CloseHandle(snapshot)
+    if parent_pid is None:
+        raise OSError("Process exited during observation")
     return {
         "rss_bytes": int(counters.working_set_size),
         "thread_count": thread_count,
         "handle_count": int(handle_count.value),
-        "child_process_count": child_count,
+        "child_process_count": len(child_pids),
+        **(
+            {
+                "image_path": image.value,
+                "start_ticks": started,
+                "parent_pid": parent_pid,
+                "child_pids": child_pids,
+            }
+            if target_pid is not None
+            else {}
+        ),
     }
 
 

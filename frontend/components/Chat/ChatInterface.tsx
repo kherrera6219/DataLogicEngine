@@ -14,13 +14,12 @@ import {
 import { ChatMessage, TracePipeline } from './types';
 import { ApiChatMessage, ChatSession } from '@/lib/api/chat';
 import { api, request, ApiError } from '@/lib/api';
-import type { ChatResponse, Message as GatewayMessage } from '@/lib/api/types';
+import type { ChatResponse, Message as GatewayMessage, TraceStage } from '@/lib/api/types';
 import { policyBlockReason, releasedAnswer } from '@/lib/traceEvidence';
 import { socketClient, useSocket } from '@/lib/socket';
 import {
   sanitizeFileName,
   sanitizeTextInput,
-  validateUploadFile,
 } from '@/lib/security/input-sanitization';
 import { useFeatureFlags } from '@/contexts/FeatureFlagContext';
 import { reportClientError } from '@/lib/telemetry/client-errors';
@@ -31,12 +30,14 @@ import { TraceVisualizer } from './TraceVisualizer';
 import { ChatTracePanel } from './ChatTracePanel';
 import { OfflineQueueManager } from './OfflineQueueManager';
 import { ConfidenceDisplayCard } from './ConfidenceDisplayCard';
+import { chatUpload, formatMessageTimestamp, quotaMessage, reconcileHistory, uploadHints, uploadResult } from './chatOperations';
 import { AnswerContent } from './AnswerContent';
 import { AnswerSources } from './AnswerSources';
 import { readLocalStorageItem } from '@/lib/state/storage';
 
 interface ChatInterfaceProps {
   autoOpenUpload?: boolean;
+  embedded?: boolean;
 }
 
 function buildGatewayMessages(
@@ -147,17 +148,6 @@ function replayableFailureClass(
   return null;
 }
 
-function formatMessageTimestamp(value?: string): string {
-  if (!value) {
-    return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  }
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) {
-    return value;
-  }
-  return parsed.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-}
-
 function normalizeApiMessage(message: ApiChatMessage): ChatMessage {
   const unavailable = message.role === 'assistant' && !hasWrittenAnswer({
     response: message.content, completion: message.completion,
@@ -168,7 +158,12 @@ function normalizeApiMessage(message: ApiChatMessage): ChatMessage {
     content: unavailable ? 'This saved message has no released answer.' : message.content,
     notice: unavailable ? { kind: 'failed' } : undefined,
     finalAnswer: message.role === 'assistant' && !unavailable ? message.content : undefined,
-    timestamp: formatMessageTimestamp(message.timestamp),
+    timestamp: formatMessageTimestamp(message.created_at ?? message.timestamp),
+    modelUsed: message.model_used ?? undefined,
+    providerUsed: message.provider_used ?? undefined,
+    modelStatus: message.model_used === null ? 'unavailable' : undefined,
+    unsupportedClaimCount: message.unsupported_claim_count,
+    warnings: message.warnings,
     isEnhanced: message.is_enhanced,
     governedMode: message.mode
       ?? (message.role === 'assistant'
@@ -194,7 +189,8 @@ function readWideViewport(): boolean {
   return typeof window.matchMedia !== 'function' || window.matchMedia(WIDE_VIEWPORT_QUERY).matches;
 }
 
-export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
+export function ChatInterface({ autoOpenUpload = false, embedded = false }: ChatInterfaceProps) {
+  const ChatArea = embedded ? 'section' : 'main';
   const { isEnabled } = useFeatureFlags();
   const { toast } = useToast();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -207,7 +203,17 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
   const [historyRefresh, setHistoryRefresh] = useState(0);
   const [queueRevision, setQueueRevision] = useState(0);
   const [historyError, setHistoryError] = useState(false);
-  const [recordedTrace, setRecordedTrace] = useState<{ runId: string; trace: TracePipeline | null; unavailable: boolean } | null>(null);
+  const [loadingHistory, setLoadingHistory] = useState(false);
+  const [sessionState, setSessionState] = useState<'loading' | 'failed' | 'ready'>('loading');
+  const [sessionRetry, setSessionRetry] = useState(0);
+  const [uploading, setUploading] = useState(false);
+  const uploadAbort = useRef<AbortController | null>(null);
+  const [budgetRevision, setBudgetRevision] = useState(0);
+  const [confirmation, setConfirmation] = useState<{ prompt: string; mode: 'chat' | 'quad' } | null>(null);
+  const confirmationButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => { if (confirmation) confirmationButton.current?.focus(); }, [confirmation]);
+  useEffect(() => () => uploadAbort.current?.abort(), []);
+  const [recordedTrace, setRecordedTrace] = useState<{ runId: string; trace: TracePipeline | null; stages?: TraceStage[]; unavailable: boolean } | null>(null);
   const [sessions, setSessions] = useState<ChatSession[]>([]);
   const [sessionSearch, setSessionSearch] = useState('');
   // Below the xl breakpoint the trace explorer overlays the conversation rather
@@ -238,13 +244,13 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
           role: 'assistant',
           content: data.response,
           finalAnswer: data.response,
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          timestamp: formatMessageTimestamp(new Date().toISOString()),
           governedMode: data.mode,
           confidenceDisplay: data.confidence_display,
           providerCallBudget: data.provider_call_budget,
           ...extractGatewayTraceFields(data as GatewayTracePayload),
         };
-        setMessages(prev => assistantMsg.runId && prev.some((msg) => msg.runId === assistantMsg.runId)
+        setMessages(prev => assistantMsg.runId && prev.some((msg) => msg.role === 'assistant' && msg.runId === assistantMsg.runId)
           ? prev : [...prev, assistantMsg]);
         if (!activeRequestRef.current) setIsLoading(false);
       }
@@ -256,36 +262,38 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
     }
   });
 
-  // Load User Sessions on mount
   useEffect(() => {
-    const fetchSessions = async () => {
-      const generation = viewGenerationRef.current;
-      try {
-        const data = await api.chat.listSessions();
-        const loadedSessions = data.sessions || [];
-        setSessions(loadedSessions);
-        if (generation === viewGenerationRef.current) {
-          setCurrentSessionId((selected) => selected ?? loadedSessions[0]?.id ?? null);
-        }
-      } catch (err) {
-        reportClientError(err, {
-          module: 'ChatInterface',
-          action: 'listSessions',
-        });
+    let disposed = false;
+    const generation = viewGenerationRef.current;
+    void api.chat.listSessions().then(({ sessions: loaded }) => {
+      if (disposed) return;
+      if (!Array.isArray(loaded)) throw new Error('Invalid session list');
+      setSessionState('ready');
+      if (generation === viewGenerationRef.current && !activeRequestRef.current && !draftSessionIdRef.current) {
+        setSessions(loaded);
+        setCurrentSessionId((selected) => selected ?? loaded[0]?.id ?? null);
+      } else {
+        setSessions(current => [...current, ...loaded.filter(s => !current.some(item => item.id === s.id))]);
       }
-    };
-    fetchSessions();
-  }, []);
+    }).catch(err => {
+      if (disposed) return;
+      setSessionState('failed');
+      reportClientError(err, { module: 'ChatInterface', action: 'listSessions' });
+    });
+    return () => { disposed = true; };
+  }, [sessionRetry]);
 
   useEffect(() => {
+    let disposed = false;
     request<ProviderBudgetSnapshot>('/gateway/usage-ledger?days=30')
-      .then((result) => setProviderBudget(
-        result?.daily && result?.monthly && result?.limits && result?.remaining
-          ? result
-          : null
-      ))
-      .catch(() => setProviderBudget(null));
-  }, []);
+      .then((result) => {
+        if (!disposed) setProviderBudget(
+          result?.daily && result?.monthly && result?.limits && result?.remaining ? result : null
+        );
+      })
+      .catch(() => { if (!disposed) setProviderBudget(null); });
+    return () => { disposed = true; };
+  }, [budgetRevision]);
 
   // Hydrate history when session changes
   useEffect(() => {
@@ -298,18 +306,20 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
     const isFreshSession = freshSessionIdsRef.current.delete(currentSessionId);
     const fetchHistory = async () => {
       if (isFreshSession) return;
+      setLoadingHistory(true);
       try {
         const data = await api.chat.getSessionMessages(currentSessionId);
         if (cancelled) return;
         pendingHistoryRefreshRef.current.delete(currentSessionId);
         setHistoryError(false);
-        if (data.messages?.length) {
+        if (!Array.isArray(data.messages)) throw new Error('Invalid message history');
+        if (data.messages.length) {
           const history = data.messages.map(normalizeApiMessage).map((message) => (
-            message.role === 'assistant' && !message.notice && message.runId
+            message.role === 'assistant' && !message.notice && message.runId && !message.modelUsed && !message.modelStatus
               ? { ...message, modelStatus: 'loading' as const }
               : message
           ));
-          setMessages(history);
+          setMessages(current => reconcileHistory(history, current));
           const runIds = [...new Set(history.filter((message) => message.modelStatus === 'loading').map((message) => message.runId!))];
           // Bound concurrent local requests for long conversations.
           let nextRun = 0;
@@ -341,14 +351,13 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
             }
           };
           void Promise.all(Array.from({ length: Math.min(4, runIds.length) }, () => loadModels()));
-        } else {
-          setMessages([]);
         }
       } catch (err) {
         if (cancelled) return;
         setHistoryError(true);
         reportClientError(err, { module: 'ChatInterface', action: 'getSessionMessages' });
-        toast('Could not load this conversation. Select it again to retry.', 'warning', 5000);
+      } finally {
+        if (!cancelled) setLoadingHistory(false);
       }
     };
     fetchHistory();
@@ -357,7 +366,7 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
       cancelled = true;
       socketClient.leaveRoom(`chat_${currentSessionId}`);
     };
-  }, [currentSessionId, historyRefresh, toast]);
+  }, [currentSessionId, historyRefresh]);
 
   useEffect(() => {
     visibleSessionRef.current = currentSessionId;
@@ -392,6 +401,7 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
   };
 
   const showReplayAnswer = async (queueId: string, runId: string, requestId?: string) => {
+    setBudgetRevision(value => value + 1);
     // Reopened sessions contain the original user turn, without an in-memory notice.
     const isNotice = (msg: ChatMessage) => msg.notice?.queueId === queueId;
     const isQuestion = (msg: ChatMessage) => !!requestId && msg.role === 'user' && msg.runId === requestId;
@@ -436,12 +446,12 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
     }
   };
 
-  const handleSend = async () => {
-    const normalizedInput = strictInputSanitization
+  const handleSend = async (approvedPrompt?: string) => {
+    const normalizedInput = approvedPrompt ?? (strictInputSanitization
       ? sanitizeTextInput(inputValue)
-      : inputValue.trim();
+      : inputValue.trim());
 
-    if (!normalizedInput || isLoading || activeRequestRef.current) return;
+    if (!normalizedInput || uploading || isLoading || activeRequestRef.current || (confirmation && !approvedPrompt)) return;
 
     const fallbackPreference = readLocalStorageItem('dle.desktop.providerFallback');
     if (!fallbackPreference.ok) {
@@ -459,22 +469,24 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
         ]
       : [];
     const budgetWarningRequired = Math.max(0, ...budgetRatios) >= 0.8;
-    const budgetWarningConfirmed = budgetWarningRequired
+    const budgetWarningConfirmed = approvedPrompt ? true : budgetWarningRequired
       ? window.confirm('Provider usage has crossed an 80% warning threshold. Send this governed request within the remaining server limit?')
       : false;
     if (budgetWarningRequired && !budgetWarningConfirmed) return;
 
+    const requestId = crypto.randomUUID();
     const userMsg: ChatMessage = {
-      id: crypto.randomUUID(),
+      id: requestId,
       role: 'user',
       content: normalizedInput,
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      timestamp: formatMessageTimestamp(new Date().toISOString())
     };
 
     setMessages(prev => [...prev, userMsg]);
     setInputValue("");
+    setConfirmation(null);
+    if (approvedPrompt) composerRef.current?.focus();
     setIsLoading(true);
-    const requestId = crypto.randomUUID();
     activeRequestRef.current = requestId;
     const generation = viewGenerationRef.current;
     const isCurrentView = () => viewGenerationRef.current === generation && activeRequestRef.current === requestId;
@@ -502,7 +514,7 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
           role: 'assistant',
           content: data.response,
           finalAnswer: data.response,
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          timestamp: formatMessageTimestamp(new Date().toISOString()),
           governedMode: data.mode,
           traces: data.trace_summary as TracePipeline | undefined,
           ...traceFields,
@@ -513,8 +525,8 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
           unsupportedClaimCount: unsupportedClaimCount(data.convergence),
         };
         if (isCurrentView()) {
-          setMessages(prev => assistantMsg.runId && prev.some((msg) => msg.runId === assistantMsg.runId)
-            ? prev.map((msg) => msg.runId === assistantMsg.runId ? assistantMsg : msg)
+          setMessages(prev => assistantMsg.runId && prev.some((msg) => msg.role === 'assistant' && msg.runId === assistantMsg.runId)
+            ? prev.map((msg) => msg.role === 'assistant' && msg.runId === assistantMsg.runId ? assistantMsg : msg)
             : [...prev, assistantMsg]);
         }
       } else {
@@ -532,7 +544,7 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
             ? `${reason} The local desktop queue saved this request. Check provider usage before retrying from Replay Queue to avoid duplicate charges.`
             : `${reason} Check the trace before resubmitting.`),
           governedMode: data?.mode ?? sentMode,
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          timestamp: formatMessageTimestamp(new Date().toISOString()),
           ...extractGatewayTraceFields(data),
         };
         if (isCurrentView()) setMessages(prev => [...prev, notice]);
@@ -553,8 +565,13 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
 
       // Sidebar refresh is independent of the completed chat request.
       const sessionData = await api.chat.listSessions().catch(() => null);
-      if (sessionData && generation === viewGenerationRef.current && !activeRequestRef.current) {
-        setSessions(sessionData.sessions || []);
+      if (generation === viewGenerationRef.current && !activeRequestRef.current) {
+        if (Array.isArray(sessionData?.sessions)) {
+          setSessions(sessionData.sessions);
+          setSessionState('ready');
+        } else {
+          setSessionState('failed');
+        }
       }
 
     } catch (error) {
@@ -564,19 +581,31 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
       });
       const errorPayload = getGatewayErrorPayload(error);
       const blocked = policyBlockReason(errorPayload?.failure);
-      const failureClass = blocked ? null : replayableFailureClass(error, errorPayload);
+      const code = (errorPayload as { code?: string } | undefined)?.code;
+      const keyRejected = error instanceof ApiError && error.status === 401 && code === 'INVALID_API_KEY';
+      const needsConfirmation = error instanceof ApiError && error.status === 409 && code === 'BUDGET_WARNING_CONFIRMATION_REQUIRED';
+      const failureClass = blocked || keyRejected || needsConfirmation ? null : replayableFailureClass(error, errorPayload);
+      if (needsConfirmation && isCurrentView()) {
+        setMessages(current => current.filter(message => message.id !== userMsg.id));
+        setConfirmation({ prompt: normalizedInput, mode });
+        setInputValue(current => current || normalizedInput);
+        setIsLoading(false);
+        activeRequestRef.current = null;
+        setActiveRequestId(null);
+        return;
+      }
 
       // Rate-limit errors from the gateway (HTTP 429) must not be silently
       // queued offline — the provider is reachable, just throttled.  Show the
       // user a clear, actionable message instead.
-      if (!blocked && error instanceof ApiError && error.status === 429) {
+      if (error instanceof ApiError && error.status === 429) {
         const rateLimitMsg: ChatMessage = {
           id: crypto.randomUUID(),
           role: 'assistant',
-          content: 'The AI provider is currently rate limited. Please wait a moment and try again.',
+          content: quotaMessage(code, error.retryAfter),
           notice: { kind: 'failed' },
           governedMode: sentMode,
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          timestamp: formatMessageTimestamp(new Date().toISOString()),
           ...extractGatewayTraceFields(errorPayload),
         };
         if (isCurrentView()) {
@@ -609,14 +638,14 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
       const errorMsg: ChatMessage = {
         id: crypto.randomUUID(),
         role: 'assistant',
-        content: blocked ?? (queuedLocally
+        content: keyRejected ? 'The model provider rejected its API key. Check the provider key in Settings before sending again.' : blocked ?? (queuedLocally
           ? 'Your request could not be completed and was added to the encrypted local replay queue.'
           : failureClass
             ? 'Your request could not be completed. Encrypted replay is disabled or unavailable, so it was not queued.'
             : 'Your request could not be completed. This failure is not safe to replay automatically.'),
         notice: queuedLocally ? { kind: 'queued', queueId: queueReceipt(receipt?.queue_item).queueId } : { kind: blocked ? 'blocked' : 'failed' },
         governedMode: sentMode,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        timestamp: formatMessageTimestamp(new Date().toISOString()),
         ...extractGatewayTraceFields(errorPayload),
       };
       if (isCurrentView()) {
@@ -625,6 +654,8 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
         activeRequestRef.current = null;
         setActiveRequestId(null);
       }
+    } finally {
+      setBudgetRevision(value => value + 1);
     }
   };
 
@@ -637,6 +668,12 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
 
   const handleNewChat = () => {
     viewGenerationRef.current += 1;
+    uploadAbort.current?.abort();
+    uploadAbort.current = null;
+    setUploading(false);
+    setConfirmation(null);
+    setLoadingHistory(false);
+    setHistoryError(false);
     activeRequestRef.current = null;
     setCurrentSessionId(null);
     draftSessionIdRef.current = null;
@@ -652,6 +689,12 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
       return;
     }
     viewGenerationRef.current += 1;
+    uploadAbort.current?.abort();
+    uploadAbort.current = null;
+    setUploading(false);
+    setConfirmation(null);
+    setLoadingHistory(false);
+    setHistoryError(false);
     activeRequestRef.current = null;
     setMessages([]);
     setIsLoading(false);
@@ -691,70 +734,60 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
     const file = event.target.files?.[0];
     if (!file) return;
 
-    const validation = validateUploadFile(file);
+    const control = event.currentTarget;
+    control.value = '';
+    if (activeRequestRef.current || uploadAbort.current) return;
+    const validation = chatUpload(file);
+    const fileNotice = (message: string) => setMessages(current => [...current, {
+      id: crypto.randomUUID(), role: 'assistant', content: message, notice: { kind: 'failed' },
+      timestamp: formatMessageTimestamp(new Date().toISOString()),
+    }]);
     if (!validation.valid) {
-      const validationErrorMessage = validation.reason || 'Unsupported file upload.';
-      setMessages(prev => [
-        ...prev,
-        {
-          id: crypto.randomUUID(),
-          role: 'assistant',
-          content: validationErrorMessage,
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-        }
-      ]);
-      event.target.value = '';
+      fileNotice(validation.reason || 'Unsupported file upload.');
       return;
     }
 
-    const safeFileName = sanitizeFileName(file.name);
-    const generation = viewGenerationRef.current;
-    setIsLoading(true);
-    const userMsg: ChatMessage = {
-      id: crypto.randomUUID(),
-      role: 'user',
-      content: `Uploaded file: ${safeFileName}`,
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    };
-    setMessages(prev => [...prev, userMsg]);
-
+    const controller = new AbortController();
+    uploadAbort.current = controller;
+    setUploading(true);
     try {
       const formData = new FormData();
       formData.append('file', file);
-      
-      const endpoint = file.type.startsWith('video/') 
-        ? '/multimodal/video/analyze' 
-        : '/multimodal/document/process';
-
-      const data = await request<{ message?: string; result?: unknown; analysis?: unknown }>(endpoint, {
-        method: 'POST',
-        body: formData
+      const endpoint = validation.video ? '/multimodal/video/analyze' : '/multimodal/document/process';
+      const data = await request<unknown>(endpoint, {
+        method: 'POST', body: formData, signal: controller.signal,
       });
-      
-      const assistantMsg: ChatMessage = {
-        id: crypto.randomUUID(),
-        role: 'assistant',
-        content: `File processed successfully. Analysis: ${data.message || JSON.stringify(data.result || data.analysis)}`,
-        finalAnswer: `File processed successfully. Analysis: ${data.message || JSON.stringify(data.result || data.analysis)}`,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        isEnhanced: false
-      };
-      if (generation === viewGenerationRef.current) setMessages(prev => [...prev, assistantMsg]);
+      if (controller.signal.aborted) return;
+      const result = uploadResult(data, validation.video);
+      if (!result) {
+        fileNotice('No analysis was available. Check the file format and processing service before trying again.');
+        return;
+      }
+      const timestamp = formatMessageTimestamp(new Date().toISOString());
+      setMessages(current => [...current, {
+        id: crypto.randomUUID(), role: 'user', content: 'Uploaded file: ' + sanitizeFileName(file.name), timestamp,
+      }, {
+        id: crypto.randomUUID(), role: 'assistant', content: 'File processed successfully. Analysis: ' + result, timestamp,
+      }]);
     } catch (error) {
-      reportClientError(error, {
-        module: 'ChatInterface',
-        action: 'fileUpload',
-      });
-      const errorMsg: ChatMessage = {
-        id: crypto.randomUUID(),
-        role: 'assistant',
-        content: 'Failed to process the uploaded file.',
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-      };
-      if (generation === viewGenerationRef.current) setMessages(prev => [...prev, errorMsg]);
+      if (controller.signal.aborted) return;
+      reportClientError(error, { module: 'ChatInterface', action: 'fileUpload' });
+      const details = error instanceof ApiError ? error.payload as { request_id?: unknown; code?: string; max_size_bytes?: number } : null;
+      const ref = details?.request_id;
+      const reference = typeof ref === 'string' && /^[\w-]{1,128}$/.test(ref) ? ' Reference ' + ref + '.' : '';
+      const reason = error instanceof ApiError && error.status === 413 && typeof details?.max_size_bytes === 'number'
+        ? 'Upload exceeds the server limit of ' + (details.max_size_bytes / 1048576).toLocaleString() + ' MiB. Choose a smaller file.'
+        : details?.code === 'VIDEO_ANALYSIS_FAILED'
+        ? 'Video analysis failed. Check the recording and configured vision model before trying again.'
+        : error instanceof ApiError && [400, 413, 415, 422].includes(error.status)
+        ? 'Check file size, format and content. ' + uploadHints.description
+        : 'File processing is unavailable. Check the service in Settings before trying again.';
+      fileNotice(reason + reference);
     } finally {
-      if (generation === viewGenerationRef.current) setIsLoading(false);
-      event.target.value = '';
+      if (uploadAbort.current === controller) {
+        uploadAbort.current = null;
+        setUploading(false);
+      }
     }
   };
 
@@ -784,7 +817,7 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
         return { id: stage.stage_id, name: stage.name, status, durationMs: stage.duration_ms ?? undefined,
           percentage: status === 'completed' ? 100 : 0, timestamp: stage.occurred_at || stage.start_time || '', details: stage.outputs };
       });
-      setRecordedTrace({ runId: selectedTraceId, trace: { steps, currentStepId: steps.at(-1)?.id || '', totalDurationMs: 0, estimatedTotalMs: 0, overallProgress: 0 }, unavailable: false });
+      setRecordedTrace({ runId: selectedTraceId, stages, trace: { steps, currentStepId: steps.at(-1)?.id || '', totalDurationMs: 0, estimatedTotalMs: 0, overallProgress: 0 }, unavailable: false });
     }).catch(() => { if (!cancelled) setRecordedTrace({ runId: selectedTraceId, trace: null, unavailable: true }); });
     return () => { cancelled = true; };
   }, [selectedTraceId, activeRequestId]);
@@ -821,6 +854,16 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
                      <Calendar className="h-3 w-3" /> Recent Sessions
                   </h3>
                   <div className="space-y-1">
+                     {sessionState === 'loading' && <p role="status">Loading recent sessions…</p>}
+                     {sessionState === 'failed' && (
+                       <div role="alert">
+                         Recent sessions are unavailable.
+                         <Button type="button" variant="outline" onClick={() => {
+                           setSessionState('loading');
+                           setSessionRetry(value => value + 1);
+                         }}>Retry sessions</Button>
+                       </div>
+                     )}
                      {filteredSessions.length > 0 ? (
                        filteredSessions.map((s) => (
                         <Button 
@@ -830,12 +873,13 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
                             "w-full justify-start text-sm h-10 px-2 font-normal hover:bg-slate-200/70 dark:hover:bg-white/5 hover:text-slate-900 dark:hover:text-white rounded-md truncate",
                             currentSessionId === s.id ? "bg-slate-200 dark:bg-white/10 text-slate-900 dark:text-white font-medium border border-slate-300/70 dark:border-white/5" : "text-slate-600 dark:text-gray-400"
                           )}
+                          aria-current={s.id === currentSessionId ? 'true' : undefined}
                           onClick={() => selectSession(s.id)}
                         >
                            {s.title || "Untitled Session"}
                         </Button>
                        ))
-                     ) : (
+                     ) : sessionState === 'ready' && (
                        <div className="text-xs text-slate-500 dark:text-gray-400 px-2 italic py-4">{sessions.length ? 'No matching sessions' : 'No recent sessions found'}</div>
                      )}
                   </div>
@@ -846,13 +890,13 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
       </aside>
 
       {/* ðŸ’¬ Main Chat Area */}
-      <main className="min-w-0 flex-1 flex flex-col relative z-10 bg-transparent" data-testid="main-chat-area" role="main" aria-label="Chat interface">
+      <ChatArea className="min-w-0 flex-1 flex flex-col relative z-10 bg-transparent" data-testid="main-chat-area" aria-label="Chat interface">
          {/* Header */}
-         <div className="h-14 border-b border-white/5 flex items-center justify-between px-6 fluent-acrylic sticky top-0 z-30">
+         <div className="min-h-14 shrink-0 border-b border-white/5 flex flex-wrap items-center justify-between gap-2 px-3 py-2 fluent-acrylic sticky top-0 z-30">
             <h1 className="min-w-0 truncate font-bold text-sm tracking-wide flex items-center gap-2 text-slate-900 dark:text-gray-100" data-testid="app-header">
                <Target className="h-4 w-4 shrink-0 text-blue-500" /> <span className="truncate">UKG Enterprise AI Assistant</span>
             </h1>
-             <div className="flex shrink-0 items-center gap-3">
+             <div className="flex min-w-0 flex-wrap items-center gap-2">
                <span className="hidden whitespace-nowrap text-xs text-slate-600 dark:text-gray-400 xl:inline">
                  {currentSessionId ? `Session ${currentSessionId.slice(0, 8)}` : 'No active session'}
                </span>
@@ -884,6 +928,14 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
              </div>
          </div>
 
+         {uploading && <p className="px-6 py-2" role="status">Processing attachment…</p>}
+         {loadingHistory && <p className="px-6 py-2" role="status">Loading conversation…</p>}
+         {!loadingHistory && historyError && (
+           <div className="px-6 py-2" role="alert">
+             Could not load this conversation.
+             <Button variant="outline" onClick={() => setHistoryRefresh(value => value + 1)}>Retry conversation</Button>
+           </div>
+         )}
          {/* Messages */}
          <div className="flex-1 overflow-y-auto p-6 space-y-6" data-testid="messages-container" aria-live="polite" aria-busy={isLoading}>
             {messages.map((msg) => (
@@ -1028,9 +1080,20 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
          {/* Input Area */}
          <div className="p-4 border-t border-white/5 fluent-acrylic z-20">
             <div className="max-w-4xl mx-auto bg-white/80 dark:bg-black/40 border border-slate-300/70 dark:border-white/10 rounded-2xl p-2 relative shadow-2xl backdrop-blur-md transition-all focus-within:ring-1 focus-within:ring-blue-500/30 focus-within:bg-white dark:focus-within:bg-black/60">
+               {confirmation && (
+                 <div className="p-2" role="alert">
+                   Provider usage will reach the warning threshold. Check the remaining allowance below. Daily limits reset at 00:00 UTC.
+                   {confirmation.mode === mode && inputValue.trim() === confirmation.prompt && (
+                     <Button ref={confirmationButton} type="button" onClick={() => void handleSend(confirmation.prompt)}>
+                       Confirm and send
+                     </Button>
+                   )}
+                   <Button variant="outline" onClick={() => { setConfirmation(null); composerRef.current?.focus(); }}>Dismiss</Button>
+                 </div>
+               )}
                <textarea 
                   ref={composerRef}
-                  className="w-full bg-transparent border-none focus:ring-0 text-slate-900 dark:text-gray-200 text-sm p-3 min-h-[60px] resize-none pr-32 placeholder:text-slate-400 dark:placeholder:text-gray-600"
+                  className="w-full bg-transparent border-none focus:ring-0 text-slate-900 dark:text-gray-200 text-sm block p-2 min-h-14 resize-none placeholder:text-slate-400 dark:placeholder:text-gray-600"
                   placeholder="Ask a compliance question..."
                   aria-label="Message composer"
                   aria-keyshortcuts="Control+Enter Meta+Enter"
@@ -1039,6 +1102,7 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
                     const nextValue = strictInputSanitization
                       ? sanitizeTextInput(e.target.value, { trim: false })
                       : e.target.value;
+                    setConfirmation(null);
                     setInputValue(nextValue);
                   }}
                   onKeyDown={(event) => {
@@ -1048,9 +1112,11 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
                     }
                   }}
                />
-                <div className="absolute bottom-2 left-3 flex gap-1">
+                <div className="mt-1 flex flex-wrap items-center gap-1">
                   <input 
-                    type="file" 
+                    type="file"
+                    accept={uploadHints.accept}
+                    disabled={uploading || isLoading}
                     className="hidden" 
                     ref={fileInputRef} 
                     onChange={handleFileUpload}
@@ -1062,6 +1128,9 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
                     size="icon" 
                     className="h-8 w-8 text-slate-600 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-white/5 rounded-lg"
                     onClick={() => fileInputRef.current?.click()}
+                    disabled={uploading || isLoading}
+                    aria-describedby="chat-upload-guidance"
+                    title={uploadHints.description}
                     aria-label="Attach file"
                   >
                     <Paperclip className="h-4 w-4" />
@@ -1081,25 +1150,27 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
                     size="sm"
                     className={`h-8 gap-1.5 rounded-lg px-2 text-xs transition-colors ${mode === 'quad' ? 'text-amber-700 dark:text-yellow-400 bg-yellow-400/10' : 'text-amber-700 dark:text-yellow-500/80 hover:text-amber-800 dark:hover:text-yellow-400 hover:bg-yellow-400/10'}`}
                     onClick={() => setMode(prev => prev === 'chat' ? 'quad' : 'chat')}
-                    disabled={isLoading}
-                    aria-label="Toggle Quad Persona Mode"
+                    disabled={isLoading || uploading || !!confirmation}
+                    aria-label={embedded ? (mode === 'quad' ? 'Enhanced mode' : 'Standard mode') : 'Toggle Quad Persona Mode'}
                     aria-pressed={mode === 'quad'}
                     title="Enhanced mode permits one conditional refinement cycle and at most two provider attempts."
                   >
                     <Zap className="h-4 w-4" /> {mode === 'quad' ? 'Enhanced' : 'Standard'}
                   </Button>
+                  <Button
+                    className="ml-auto bg-blue-600 hover:bg-blue-500 h-8 px-4 text-xs font-bold gap-2 rounded-lg shadow-lg shadow-blue-900/20 transition-all hover:scale-105"
+                    disabled={uploading || !!confirmation}
+                    onClick={() => void (isLoading ? handleCancel() : handleSend())}
+                    aria-label={isLoading ? 'Cancel active request' : 'Send message'}
+                  >
+                    {isLoading ? 'Cancel' : 'Send'} {isLoading ? <X className="h-3 w-3" /> : <ArrowRight className="h-3 w-3" />}
+                  </Button>
                 </div>
-                <Button 
-                  className="absolute bottom-2 right-2 bg-blue-600 hover:bg-blue-500 h-8 px-4 text-xs font-bold gap-2 rounded-lg shadow-lg shadow-blue-900/20 transition-all hover:scale-105"
-                  onClick={() => void (isLoading ? handleCancel() : handleSend())}
-                  aria-label={isLoading ? 'Cancel active request' : 'Send message'}
-                >
-                  {isLoading ? 'Cancel' : 'Send'} {isLoading ? <X className="h-3 w-3" /> : <ArrowRight className="h-3 w-3" />}
-                </Button>
             </div>
             
             <p className="max-w-4xl mx-auto mt-2 text-[11px] leading-relaxed text-slate-500 dark:text-gray-400">
-              External data preflight: this request sends your prompt and may include attachments, selected retrieved text, persona context, and tool results. {mode === 'quad' ? 'Enhanced mode permits one conditional refinement cycle and at most 2 counted provider attempts.' : 'Standard chat permits 1 counted provider attempt; refinement is not enabled.'} When enabled, dynamic personas can add four short provider calls. Provider-hosted search may derive queries from your request. Review cited pages under Sources.
+                <span id="chat-upload-guidance">{uploadHints.description}</span>{' '}
+                External data preflight: this request sends your prompt and may include attachments, selected retrieved text, persona context, and tool results. {mode === 'quad' ? 'Enhanced mode permits one conditional refinement cycle and at most 2 counted provider attempts.' : 'Standard chat permits 1 counted provider attempt; refinement is not enabled.'} When enabled, dynamic personas can add four short provider calls. Provider-hosted search may derive queries from your request. Review cited pages under Sources.
             </p>
             <p className="max-w-4xl mx-auto mt-1 text-[11px] leading-relaxed text-slate-500 dark:text-gray-400">
               Graph relationships are used when an eligible local source is retrieved. Saved chats are not automatically verified graph facts.
@@ -1113,7 +1184,7 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
 
             <div className="text-center text-[10px] text-slate-500 dark:text-gray-400 mt-2 font-mono">DataLogicEngine AI workspace</div>
          </div>
-      </main>
+      </ChatArea>
 
       {tracePaneOpen && (
         <aside
@@ -1126,7 +1197,8 @@ export function ChatInterface({ autoOpenUpload = false }: ChatInterfaceProps) {
             <TraceVisualizer trace={recordedTrace?.runId === selectedTraceId && !activeRequestId ? recordedTrace.trace : null} hasExecutedQuery={hasExecutedQuery} loadState={activeRequestId ? 'loading' : selectedTraceId ? recordedTrace?.runId !== selectedTraceId ? 'loading' : recordedTrace.unavailable ? 'unavailable' : undefined : undefined} />
           </div>
           <div className="min-h-[32rem] flex-1">
-            <LiveTracePanel key={`${selectedTraceId || 'empty'}-${activeRequestId ? 'live' : 'saved'}`} activeRunId={selectedTraceId} scopeToRun isRequestActive={!!activeRequestId} />
+            <LiveTracePanel key={`${selectedTraceId || 'empty'}-${activeRequestId ? 'live' : 'saved'}`} activeRunId={selectedTraceId} scopeToRun isRequestActive={!!activeRequestId}
+              savedStages={activeRequestId ? undefined : recordedTrace?.runId === selectedTraceId ? recordedTrace.stages : null} />
           </div>
         </aside>
       )}

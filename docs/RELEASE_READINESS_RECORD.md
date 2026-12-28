@@ -6,9 +6,9 @@
 |---|---|
 | Document ID | DLE-ASR-008 |
 | Title | Release readiness and go-no-go record |
-| Document version | v1.9.3 |
+| Document version | v1.9.4 |
 | Last updated | 2026-12-27 |
-| Product version | 4.5.0 |
+| Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | release_blocked |
 | Audience | Product owner, release authority, engineering, quality, security/legal reviewers, operators, and professional evaluators |
@@ -21,6 +21,24 @@
 | Requirements and evidence | Product requirements, Phase 0-19 gates, exact artifact records, independent/manual acceptance, and signed owner decision |
 
 ## Current decision
+
+**4.6.0 is a pre-production source revision.** The prior 4.5.0 package
+evidence remains tied to its own source and hash. An installed upgrade from
+4.5.0, cold recovery, clean install, repair, signed rollback, uninstall,
+accessibility evaluation, resource limits and operator response remain
+open. Preserve the production provisioning refusal pending owner review
+of the five service identities, digests and distribution rights.
+
+Require one hash-bound evidence set for source, dependency locks, native
+OCR inventory, publisher, timestamp, signature, migration head, configuration
+and service identities. Include both clean Windows hosts, a disposable
+multi-store restore, power-loss and shutdown recovery, denied operations,
+independent egress observation, connector consent and revocation, support
+redaction, and a sustained workload. Record recovery time and data loss
+against owner-approved limits. Validate answers with a held-out labeled
+set, blinded reviewers, abstention, citation support and calibration before
+claiming system quality. No release signature, independent assessment,
+healthcare qualification or federal authorization is implied.
 
 **Production/public release: NO-GO.**
 

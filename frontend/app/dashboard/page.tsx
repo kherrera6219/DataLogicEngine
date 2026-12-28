@@ -244,7 +244,8 @@ export default function DashboardPage() {
                         </div>
                        );
                     })}
-                    {activity.length === 0 && !loading && (
+                    {!activityLoaded && !loading && <p role="status">Recent activity is unavailable.</p>}
+                     {activityLoaded && activity.length === 0 && !loading && (
                       <div className="p-8 text-center border-2 border-dashed border-white/5 rounded-xl text-gray-400 italic">
                         No recent activity recorded.
                       </div>
@@ -270,7 +271,7 @@ export default function DashboardPage() {
                         <div className="text-xs text-gray-300">{count}</div>
                       </div>
                     ))}
-                    {trendingTopics.length === 0 && !loading && (
+                    {activityLoaded && trendingTopics.length === 0 && !loading && (
                       <div className="p-3 text-sm text-gray-400">No activity topics available yet.</div>
                     )}
                  </div>

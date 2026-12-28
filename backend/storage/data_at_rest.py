@@ -4,9 +4,12 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 import os
+import json
 from pathlib import Path
 import subprocess
 from typing import Callable
+
+from backend.runtime.child_environment import helper_environment
 
 
 AT_REST_POLICY_VERSION = "2026.07.13-v1"
@@ -155,30 +158,62 @@ def probe_windows_volume_encryption(path: str | Path) -> VolumeProtection:
     resolved = Path(path).expanduser().resolve()
     if os.name != "nt":
         return VolumeProtection("unsupported_platform", False, False, "none")
-    drive = resolved.drive
-    if not drive:
-        return VolumeProtection("volume_unknown", False, False, "manage-bde")
+    return _probe_bitlocker(resolved.drive)
+
+
+def _probe_bitlocker(drive: str) -> VolumeProtection:
+    """Read numerical local WMI states independent of the display language."""
+    source = "Win32_EncryptableVolume"
+    if (
+        len(drive) != 2
+        or drive[1] != ":"
+        or drive[0] not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    ):
+        return VolumeProtection("volume_unknown", False, False, source)
+    shell = (
+        Path(os.environ.get("SystemRoot", "C:/Windows"))
+        / "System32/WindowsPowerShell/v1.0/powershell.exe"
+    )
+    command = (
+        "$ErrorActionPreference='Stop'; "
+        "Get-CimInstance -Namespace root/CIMV2/Security/MicrosoftVolumeEncryption "
+        "-ClassName Win32_EncryptableVolume "
+        f"-Filter \"DriveLetter='{drive}'\" | "
+        "Select-Object ConversionStatus,ProtectionStatus | ConvertTo-Json -Compress"
+    )
     try:
         result = subprocess.run(
-            ["manage-bde.exe", "-status", drive],
+            [
+                str(shell),
+                "-NoLogo",
+                "-NoProfile",
+                "-NonInteractive",
+                "-Command",
+                command,
+            ],
             capture_output=True,
             text=True,
-            check=False,
+            check=True,
             timeout=15,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            env=helper_environment(),
         )
-    except (OSError, subprocess.SubprocessError):
-        return VolumeProtection("probe_failed", False, False, "manage-bde")
-    output = f"{result.stdout}\n{result.stderr}".lower()
-    encrypted = "fully encrypted" in output or "percentage encrypted: 100" in output
-    protected = "protection on" in output
+        state = json.loads(result.stdout)
+        if (
+            not isinstance(state, dict)
+            or type(state.get("ConversionStatus")) is not int
+            or type(state.get("ProtectionStatus")) is not int
+        ):
+            raise ValueError("Volume status unavailable")
+        encrypted = state["ConversionStatus"] == 1
+        protected = state["ProtectionStatus"] == 1
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return VolumeProtection("probe_failed", False, False, source)
     return VolumeProtection(
-        "protected"
-        if result.returncode == 0 and encrypted and protected
-        else "not_protected",
+        "protected" if encrypted and protected else "not_protected",
         encrypted,
         protected,
-        "manage-bde",
+        source,
     )
 
 

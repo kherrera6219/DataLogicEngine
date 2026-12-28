@@ -376,16 +376,61 @@ jobs:
       env:
         PLAYWRIGHT_CHANNEL: chromium
 
-    - name: Run Frontend Visual Regression Smoke (create missing baselines)
-      continue-on-error: true
+    - name: Validate both themes and route navigation on Linux
+      working-directory: frontend
+      env:
+        NEXT_TELEMETRY_DISABLED: '1'
       run: |
-        cd frontend
-        npm run test:e2e:visual -- --update-snapshots=missing
+        node --test scripts/check-visual-baselines.test.mjs
+        npm run test:e2e:visual -- tests/e2e/route-sidebar-smoke.spec.ts tests/e2e/app-readiness-evidence.spec.ts tests/e2e/keyboard-navigation-evidence.spec.ts tests/e2e/theme-navigation-smoke.spec.ts --update-snapshots=none
 
-    - name: Run Frontend Visual Regression Smoke (validate)
+    - name: Compare Linux visuals when references exist
+      working-directory: frontend
+      env:
+        NEXT_TELEMETRY_DISABLED: '1'
       run: |
-        cd frontend
-        npm run test:e2e:visual -- --update-snapshots=missing
+        if compgen -G 'tests/e2e/theme-visual-smoke.spec.ts-snapshots/*-chromium-linux.png' > /dev/null; then
+          npm run test:e2e:visual:validate
+        else
+          echo "::warning::Linux screenshot comparison unavailable. Missing Linux references block release validation."
+        fi
+
+    - name: Retain Linux visual failures
+      if: failure()
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      with:
+        name: linux-visual-failures
+        path: |
+          frontend/playwright-report-visual/
+          frontend/test-results/
+
+  windows-visual:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      CHROMEDRIVER_SKIP_DOWNLOAD: 'true'
+    steps:
+    - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+    - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      with:
+        node-version: '24'
+        cache: 'npm'
+        cache-dependency-path: frontend/package-lock.json
+    - run: npm ci
+    - name: Compare Windows screenshots without writing references
+      run: npm run test:e2e:visual:validate
+    - name: Retain Windows visual failures
+      if: failure()
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      with:
+        name: windows-visual-failures
+        path: |
+          frontend/playwright-report-visual/
+          frontend/test-results/
 
   windows-packaging-smoke:
     runs-on: windows-latest

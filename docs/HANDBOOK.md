@@ -6,8 +6,8 @@
 |---|---|
 | Document ID | DLE-00-002 |
 | Title | Engineering handbook |
-| Document version | v1.1.0 |
-| Product version | 4.5.0 |
+| Document version | v1.1.1 |
+| Product version | 4.6.0 |
 | Status | Reference |
 | Assurance status | qualification_only |
 | Audience | Evaluators, users, operators, developers, and reviewers |
@@ -15,7 +15,7 @@
 | Approver | Kevin Herrera, Product Owner |
 | Source of authority | [Master Index](MASTER_INDEX.md) and the linked guides |
 | Confidentiality | Public |
-| Last updated | 2026-12-26 |
+| Last updated | 2026-12-27 |
 | Last reviewed | pending |
 | Next-review trigger | A change to a linked procedure, product version, or release decision |
 | Requirements and evidence | [Product requirements](PRODUCT_REQUIREMENTS.md) and [release record](RELEASE_READINESS_RECORD.md) |

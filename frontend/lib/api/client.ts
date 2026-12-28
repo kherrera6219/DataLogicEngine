@@ -15,7 +15,7 @@ import { removeLocalStorageItem } from '@/lib/state/storage';
  * callers that need trace metadata from failed gateway runs.
  */
 export class ApiError extends Error {
-  constructor(message: unknown, public readonly status: number, public readonly payload?: unknown) {
+  constructor(message: unknown, public readonly status: number, public readonly payload?: unknown, public readonly retryAfter?: string) {
     let safeMsg: string;
     if (typeof message === 'string') {
       safeMsg = message;
@@ -383,6 +383,21 @@ async function parseErrorResponse(response: Response): Promise<ParsedErrorRespon
   return { message: `System Error: ${response.statusText}` };
 }
 
+function failedRequest(response: Response, parsed: ParsedErrorResponse): ApiError {
+  return new ApiError(parsed.message, response.status, parsed.payload, response.headers?.get('Retry-After') ?? undefined);
+}
+
+function isSessionFailure(endpoint: string, response: Response, parsed: ParsedErrorResponse): boolean {
+  if (response.status === 403) return endpoint.includes('/auth/check');
+  if (response.status !== 401 || /\/gateway\/providers\/[^/]+\/test/.test(endpoint)) return false;
+  if (!/(?:^|\/)gateway\/chat\/?(?:[?#]|$)/.test(endpoint)) return true;
+  // Only a confirmed session denial is safe to retry. The provider may also return 401.
+  const payload = parsed.payload as { code?: string; error?: { code?: string } } | undefined;
+  const code = payload?.code ?? payload?.error?.code;
+  return code === 'AUTHENTICATION_REQUIRED' || code === 'SESSION_EXPIRED' ||
+    (!code && /^(?:authentication required|session expired)\.?$/i.test(parsed.message));
+}
+
 export async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
   const url = buildApiUrl(endpoint);
   const desktopRuntime = shouldUseDesktopSessionFlow();
@@ -438,9 +453,9 @@ export async function request<T>(endpoint: string, options: RequestInit = {}): P
       // the same turn would hide the original denial and could duplicate work.
       if (requestMethod === 'POST' && /(?:^|\/)gateway\/chat\/?(?:[?#]|$)/.test(endpoint)) {
         chatDenial = await parseErrorResponse(response);
-        const payload = chatDenial.payload as { failure?: { kind?: unknown } } | undefined;
-        if (payload?.failure?.kind === 'policy_block') {
-          throw new ApiError(chatDenial.message, response.status, chatDenial.payload);
+        const payload = chatDenial.payload as { code?: string; failure?: { kind?: unknown } } | undefined;
+        if (payload?.failure || !/csrf/i.test(payload?.code ?? chatDenial.message)) {
+          throw failedRequest(response, chatDenial);
         }
       }
       csrfTokenCache = null;
@@ -460,15 +475,9 @@ export async function request<T>(endpoint: string, options: RequestInit = {}): P
       }
     }
 
-    const sessionAuthFailure =
-      response.status === 401 ||
-      (response.status === 403 && endpoint.includes('/auth/check'));
-    // Provider-test 401 means the *provider's* API key is invalid, not that
-    // the DataLogicEngine session has expired. Skip the redirect so the caller
-    // receives an ApiError with status 401 and can show an actionable message.
-    const isProviderTest =
-      /\/gateway\/providers\/[^/]+\/test/.test(endpoint);
-    if (sessionAuthFailure && !isProviderTest) {
+    if (response.status === 401 || (response.status === 403 && endpoint.includes('/auth/check'))) {
+      const denial = await parseErrorResponse(response);
+      if (!isSessionFailure(endpoint, response, denial)) throw failedRequest(response, denial);
       if (desktopRuntime && !endpoint.includes('/auth/desktop/auto-login')) {
         const recovered = await ensureDesktopSessionReady(true).catch(() => false);
         if (recovered) {
@@ -488,6 +497,10 @@ export async function request<T>(endpoint: string, options: RequestInit = {}): P
           if (retryResponse.ok) {
             return parseResponse<T>(retryResponse);
           }
+          const retryError = await parseErrorResponse(retryResponse);
+          if (!isSessionFailure(endpoint, retryResponse, retryError)) {
+            throw failedRequest(retryResponse, retryError);
+          }
         }
       }
 
@@ -502,7 +515,7 @@ export async function request<T>(endpoint: string, options: RequestInit = {}): P
 
     if (!response.ok) {
       const parsedError = chatDenial ?? await parseErrorResponse(response);
-      throw new ApiError(parsedError.message, response.status, parsedError.payload);
+      throw failedRequest(response, parsedError);
     }
 
     return parseResponse<T>(response);

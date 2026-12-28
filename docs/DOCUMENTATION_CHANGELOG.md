@@ -6,17 +6,71 @@
 |---|---|
 | Document ID | DLE-00-005 |
 | Title | Documentation collection changelog |
-| Document version | v1.0.7 |
+| Document version | v1.0.8 |
 | Last updated | 2026-12-27 |
 | Status | Reference |
 | Owner | Platform Engineering |
 | Audience | Readers, maintainers and reviewers |
-| Product version | 4.5.0 |
-| Collection release | 2026.12.27.2 |
+| Product version | 4.6.0 |
+| Collection release | 2026.12.27.3 |
 
 Generated from the [document register](document-register.json).
 
 See the [application changelog](../CHANGELOG.md) for product changes.
+
+## 2026.12.27.3 · Application 4.6.0
+
+Track 4.6.0 source, gateway compatibility, operator limits, retention and upstream OCR evidence separately from earlier package approval.
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-001 | 1.1.2 | Documentation standards |
+| DLE-00-002 | 1.1.1 | Engineering handbook |
+| DLE-00-003 | 1.0.8 | Document register |
+| DLE-00-004 | 1.0.8 | Master documentation index |
+| DLE-00-005 | 1.0.8 | Documentation collection changelog |
+| DLE-00-006 | 1.0.8 | Documentation portal |
+| DLE-00-007 | 2.20.9 | Collection version |
+| DLE-00-008 | 1.0.8 | Documentation authority compatibility view |
+| DLE-00-009 | 1.0.1 | DataLogicEngine agent instructions |
+| DLE-04-001 | 1.0.1 | Architecture atlas |
+| DLE-04-002 | 1.0.7 | Governed trace explorer |
+| DLE-05-001 | 1.0.1 | OpenAPI contract |
+| DLE-05-002 | 1.0.1 | Gateway compatibility contract |
+| DLE-06-012 | 1.0.1 | DEPLOYMENT HARDENING |
+| DLE-90-002 | 1.0.8 | Documentation bill of materials |
+| DLE-90-003 | 1.0.8 | Documentation disposition crosswalk |
+| DLE-90-006 | 1.1.1 | Production contract index |
+| DLE-ASR-001 | 1.4.4 | Requirements traceability matrix |
+| DLE-ASR-002 | 1.8.11 | Verification and validation plan and report |
+| DLE-ASR-003 | 1.5.2 | AI system card and evaluation report |
+| DLE-ASR-004 | 1.6.2 | KA and TruthCore validation dossier |
+| DLE-ASR-005 | 1.3.2 | Privacy impact assessment and data inventory |
+| DLE-ASR-006 | 1.2.2 | Accessibility conformance report |
+| DLE-ASR-007 | 1.2.4 | SBOM, licensing, redistribution, and notices index |
+| DLE-ASR-008 | 1.9.4 | Release readiness and go-no-go record |
+| DLE-ENG-001 | 5.4.1 | System architecture description |
+| DLE-ENG-002 | 1.2.6 | Data architecture and schema specification |
+| DLE-ENG-003 | 1.11.1 | Interface and client-integration specification |
+| DLE-ENG-004 | 1.6.2 | Security architecture and threat model |
+| DLE-ENG-005 | 1.5.1 | Software lifecycle and configuration-management plan |
+| DLE-ENG-006 | 3.10.2 | Developer build, test, packaging, and reproducibility guide |
+| DLE-ENG-007 | 1.4.1 | Maintenance and disaster-recovery plan |
+| DLE-EXT-001 | 1.2.2 | Professional review index |
+| DLE-EXT-002 | 1.2.2 | Microsoft distribution and submission dossier |
+| DLE-EXT-003 | 1.2.2 | Independent review record |
+| DLE-PROD-001 | 1.6.2 | Product requirements and acceptance specification |
+| DLE-ROOT-001 | 3.2.2 | Product entry point |
+| DLE-ROOT-002 | 1.17.3 | Product change log |
+| DLE-ROOT-003 | 2.9.2 | Vulnerability reporting and disclosure policy |
+| DLE-ROOT-004 | 1.3.2 | Contribution controls |
+| DLE-ROOT-005 | 1.38.3 | Open production work and release blockers |
+| DLE-ROOT-006 | 1.40.3 | Current checkpoint and next action |
+| DLE-USER-001 | 4.6.4 | User guide |
+| DLE-USER-002 | 1.6.1 | Installation and lifecycle guide |
+| DLE-USER-003 | 1.5.1 | Administrator and operations guide |
+| DLE-USER-004 | 1.5.1 | Troubleshooting and support guide |
+| DLE-USER-005 | 1.3.3 | Privacy, provider, retention, and AI limitations notice |
 
 ## 2026.12.27.2 · Application 4.5.0
 

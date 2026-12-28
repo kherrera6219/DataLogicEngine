@@ -111,14 +111,21 @@ def update_policy(category: str):
     """
     try:
         retention_category = RetentionCategory(category)
-        data = request.get_json()
+        data = request.get_json(silent=True)
 
-        if not data or "retention_days" not in data:
+        if not isinstance(data, dict) or "retention_days" not in data:
             return jsonify(
                 {"success": False, "error": "retention_days is required"}
             ), 400
 
-        retention_days = int(data["retention_days"])
+        raw_days = data["retention_days"]
+        if type(raw_days) is not int and not (
+            isinstance(raw_days, str) and raw_days.isdecimal()
+        ):
+            return jsonify(
+                {"success": False, "error": "retention_days must be an integer"}
+            ), 400
+        retention_days = int(raw_days)
         if retention_days < 1:
             return jsonify(
                 {"success": False, "error": "retention_days must be at least 1"}
@@ -170,7 +177,12 @@ def run_cleanup():
         JSON with cleanup results
     """
     try:
-        dry_run = request.args.get("dry_run", "true").lower() == "true"
+        choices = request.args.getlist("dry_run") or ["true"]
+        if len(choices) != 1 or choices[0].lower() not in {"true", "false"}:
+            return jsonify(
+                {"success": False, "error": "dry_run must be true or false"}
+            ), 400
+        dry_run = choices[0].lower() == "true"
 
         service = DataRetentionService()
         results = service.run_cleanup(dry_run=dry_run)

@@ -9,6 +9,8 @@ import platform
 import subprocess
 from pathlib import Path
 
+from backend.runtime.child_environment import helper_environment
+
 
 SYSTEM_SID = "S-1-5-18"
 BROAD_ACCESS_MARKERS = (
@@ -24,6 +26,7 @@ BROAD_ACCESS_MARKERS = (
 def _current_user_sid() -> str:
     result = subprocess.run(
         ["whoami", "/user", "/fo", "csv", "/nh"],
+        env=helper_environment(),
         check=True,
         capture_output=True,
         text=True,
@@ -63,6 +66,7 @@ def ensure_restricted_user_acl(
                 "/grant:r",
                 system_grant,
             ],
+            env=helper_environment(),
             check=True,
             capture_output=True,
             text=True,
@@ -86,6 +90,7 @@ def verify_restricted_user_acl(target: str | os.PathLike[str]) -> bool:
         user = (
             subprocess.run(
                 ["whoami"],
+                env=helper_environment(),
                 check=True,
                 capture_output=True,
                 text=True,
@@ -97,6 +102,7 @@ def verify_restricted_user_acl(target: str | os.PathLike[str]) -> bool:
         user_sid = _current_user_sid().lower()
         result = subprocess.run(
             ["icacls", str(path)],
+            env=helper_environment(),
             check=True,
             capture_output=True,
             text=True,

@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import base64
+from contextlib import contextmanager, nullcontext
+from time import monotonic
 import hashlib
 import json
 import logging
 import os
 from pathlib import Path
-from threading import Event, Thread
+from threading import Event, Thread, Lock, BoundedSemaphore
 from typing import Callable
 from uuid import UUID
 
@@ -17,6 +19,7 @@ from models import CrossStoreOutboxEvent
 
 
 logger = logging.getLogger(__name__)
+_SPOOL_TRANSFERS = BoundedSemaphore(2)
 
 
 class MaterializationDeliveryError(RuntimeError):
@@ -136,10 +139,12 @@ def _minio_handler(event: CrossStoreOutboxEvent) -> str:
         return event.source_revision
     if event.operation != "put_object":
         raise MaterializationDeliveryError("minio_operation_unsupported")
+    body: bytes = b""
     spooled_body_path: Path | None = None
     if payload.get("body_path"):
         spooled_body_path = _validated_ingestion_spool_path(payload["body_path"])
-        body = spooled_body_path.read_bytes()
+        with spooled_body_path.open("rb") as stream:
+            body_hash = hashlib.file_digest(stream, "sha256").hexdigest()
     elif isinstance(payload.get("body"), (dict, list)):
         body = json.dumps(
             payload["body"],
@@ -154,7 +159,9 @@ def _minio_handler(event: CrossStoreOutboxEvent) -> str:
         except ValueError as exc:
             raise MaterializationDeliveryError("minio_object_payload_invalid") from exc
     expected_body_hash = str(payload.get("body_sha256") or "").strip()
-    if expected_body_hash and hashlib.sha256(body).hexdigest() != expected_body_hash:
+    if spooled_body_path is None:
+        body_hash = hashlib.sha256(body).hexdigest()
+    if expected_body_hash and body_hash != expected_body_hash:
         raise MaterializationDeliveryError("minio_object_hash_invalid")
     from backend.storage import get_object_store
 
@@ -172,18 +179,27 @@ def _minio_handler(event: CrossStoreOutboxEvent) -> str:
             "payload_sha256": event.payload_sha256,
         }
     )
-    stored_key = store.put(
-        bucket,
-        key,
-        body,
-        content_type=str(payload.get("content_type") or "application/octet-stream"),
-        metadata=metadata,
-    )
-    if str(stored_key) != key or not store.exists(bucket, key):
-        raise MaterializationDeliveryError("minio_object_verification_failed")
-    stored_body = store.get(bucket, key)
-    if hashlib.sha256(stored_body).hexdigest() != hashlib.sha256(body).hexdigest():
-        raise MaterializationDeliveryError("minio_object_verification_failed")
+    from backend.storage.object_store import object_sha256
+
+    with _SPOOL_TRANSFERS if spooled_body_path else nullcontext():
+        with (
+            spooled_body_path.open("rb")
+            if spooled_body_path
+            else nullcontext(body) as source
+        ):
+            stored_key = store.put(
+                bucket,
+                key,
+                source,
+                content_type=str(
+                    payload.get("content_type") or "application/octet-stream"
+                ),
+                metadata=metadata,
+            )
+        if str(stored_key) != key or not store.exists(bucket, key):
+            raise MaterializationDeliveryError("minio_object_verification_failed")
+        if object_sha256(store, bucket, key) != body_hash:
+            raise MaterializationDeliveryError("minio_object_verification_failed")
     if event.entity_type == "truth_audit_event":
         from sqlalchemy.orm import object_session
 
@@ -221,12 +237,12 @@ def _minio_handler(event: CrossStoreOutboxEvent) -> str:
         if event.entity_type == "ingestion_file_normalized":
             source_file.normalized_object_bucket = bucket
             source_file.normalized_object_key = key
-            source_file.normalized_object_sha256 = hashlib.sha256(body).hexdigest()
+            source_file.normalized_object_sha256 = body_hash
             source_file.normalized_object_status = "ready"
         else:
             source_file.object_bucket = bucket
             source_file.object_key = key
-            source_file.object_sha256 = hashlib.sha256(body).hexdigest()
+            source_file.object_sha256 = body_hash
             source_file.object_status = "ready"
         session.add(source_file)
     elif event.entity_type == "simulation_artifact":
@@ -282,8 +298,6 @@ def _minio_handler(event: CrossStoreOutboxEvent) -> str:
                 simulation.results = results
                 session.add(simulation)
         session.add(artifact)
-    if spooled_body_path is not None:
-        spooled_body_path.unlink(missing_ok=True)
     return event.source_revision
 
 
@@ -332,8 +346,12 @@ class CrossStoreMaterializationDispatcher:
     def __init__(self, session, handlers: dict[str, DeliveryHandler] | None = None):
         self.session = session
         self.handlers = dict(handlers or default_delivery_handlers())
+        self.changed_nodes: set[str] = set()
+        self.changed_files: set[UUID] = set()
 
     def run_once(self, *, limit: int = 100) -> dict[str, int]:
+        self.changed_nodes.clear()
+        self.changed_files.clear()
         outbox = CrossStoreOutbox(self.session)
         claimed = outbox.claim_batch(limit=limit)
         event_ids = [event.id for event in claimed]
@@ -347,6 +365,20 @@ class CrossStoreMaterializationDispatcher:
             try:
                 if handler is None:
                     raise MaterializationDeliveryError("destination_handler_missing")
+                if event.entity_type == "knowledge_graph_node":
+                    self.changed_nodes.add(event.entity_id)
+                elif event.entity_type in {
+                    "ingestion_file_source",
+                    "ingestion_file_normalized",
+                }:
+                    self.changed_files.add(UUID(str(event.entity_id)))
+                spool = (
+                    _validated_ingestion_spool_path(event.payload["body_path"])
+                    if handler is _minio_handler
+                    and event.operation == "put_object"
+                    and (event.payload or {}).get("body_path")
+                    else None
+                )
                 observed_revision = handler(event)
                 CrossStoreOutbox(self.session).mark_succeeded(
                     event,
@@ -357,13 +389,21 @@ class CrossStoreMaterializationDispatcher:
             except Exception:
                 self.session.rollback()
                 event = self.session.get(CrossStoreOutboxEvent, event_id)
-                if event is not None:
+                if event is not None and event.status == "processing":
                     CrossStoreOutbox(self.session).mark_failed(
                         event,
                         safe_reason=f"{event.destination}_delivery_failed",
                     )
                     self.session.commit()
                 result["failed"] += 1
+            else:
+                if spool is not None:
+                    try:
+                        spool.unlink(missing_ok=True)
+                    except OSError:
+                        logger.warning(
+                            "Acknowledged spool cleanup pending for event %s", event_id
+                        )
         return result
 
 
@@ -376,47 +416,86 @@ class CrossStoreMaterializationWorker:
         self.batch_size = max(1, min(1000, int(batch_size)))
         self._stop = Event()
         self._thread: Thread | None = None
+        self._lifecycle = Lock()
+        self._cycle = Lock()
+        self._sweep_cursor: UUID | None = None
+        self._sweep_due = monotonic() + 60.0
+
+    @contextmanager
+    def pause_for_backup(self, timeout_seconds: float = 5.0):
+        """Exclude new cycles and confirm the current cycle fully committed."""
+        if not self._cycle.acquire(timeout=max(0.0, timeout_seconds)):
+            raise MaterializationDeliveryError("backup_materialization_busy")
+        try:
+            if self._stop.is_set():
+                raise MaterializationDeliveryError("backup_materializer_stopping")
+            yield
+        finally:
+            self._cycle.release()
 
     def start(self, runtime) -> None:
-        if self._thread is not None and self._thread.is_alive():
-            return
-        self._stop.clear()
-        self._thread = Thread(
-            target=self._run,
-            name="dle-cross-store-materializer",
-            daemon=True,
-        )
-        runtime.track_thread(self._thread)
-        self._thread.start()
+        with self._lifecycle:
+            if self._thread is not None and self._thread.is_alive():
+                if self._stop.is_set():
+                    raise MaterializationDeliveryError(
+                        "materialization_shutdown_pending"
+                    )
+                return
+            self._stop.clear()
+            self._thread = Thread(
+                target=self._run, name="dle-cross-store-materializer", daemon=True
+            )
+            runtime.track_thread(self._thread)
+            self._thread.start()
 
     def stop(self, timeout_seconds: float = 5.0) -> None:
-        self._stop.set()
-        if self._thread is not None:
-            self._thread.join(timeout=max(0.1, float(timeout_seconds)))
+        with self._lifecycle:
+            self._stop.set()
+            if self._thread is not None:
+                self._thread.join(timeout=max(0.0, float(timeout_seconds)))
+                if self._thread.is_alive():
+                    raise MaterializationDeliveryError(
+                        "materialization_shutdown_timeout"
+                    )
+
+    def _run_cycle(self, session) -> None:
+        from backend.ingestion.reconciliation import IngestionCorpusReconciler
+
+        dispatcher = CrossStoreMaterializationDispatcher(session)
+        outcome = dispatcher.run_once(limit=self.batch_size)
+        if outcome["claimed"]:
+            logger.info("Cross-store materialization outcome: %s", outcome)
+        if dispatcher.changed_nodes or dispatcher.changed_files:
+            report = IngestionCorpusReconciler().scan_changed(
+                node_uids=dispatcher.changed_nodes, file_ids=dispatcher.changed_files
+            )
+            if report["divergence_count"]:
+                logger.info(
+                    "Ingestion corpus reconciliation pending: %s",
+                    report["divergence_count"],
+                )
+        if monotonic() >= self._sweep_due:
+            self._sweep_cursor = IngestionCorpusReconciler().sweep_page(
+                after=self._sweep_cursor
+            )
+            self._sweep_due = monotonic() + 60.0
 
     def _run(self) -> None:
         from extensions import db
 
         with self.app.app_context():
             while not self._stop.is_set():
+                if not self._cycle.acquire(timeout=0.1):
+                    continue
                 try:
-                    outcome = CrossStoreMaterializationDispatcher(db.session).run_once(
-                        limit=self.batch_size
-                    )
-                    if outcome["claimed"]:
-                        logger.info("Cross-store materialization outcome: %s", outcome)
-                        from backend.ingestion.reconciliation import (
-                            IngestionCorpusReconciler,
-                        )
-
-                        reconciliation = IngestionCorpusReconciler().scan()
-                        if reconciliation["divergence_count"]:
-                            logger.info(
-                                "Ingestion corpus reconciliation pending: %s",
-                                reconciliation["divergence_count"],
-                            )
+                    if not self._stop.is_set():
+                        self._run_cycle(db.session)
                 except Exception:
                     db.session.rollback()
-                    logger.exception("Cross-store materialization cycle failed")
+                    logger.error("Cross-store materialization cycle failed")
+                finally:
+                    try:
+                        db.session.remove()
+                    finally:
+                        self._cycle.release()
                 self._stop.wait(self.poll_seconds)
-            db.session.remove()

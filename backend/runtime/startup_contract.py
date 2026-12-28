@@ -6,8 +6,50 @@ and desktop Electron can share one authority without reading ad-hoc env sites.
 
 from __future__ import annotations
 
+import math
 import os
 from typing import Any, Mapping
+
+from .podman_data_plane import APP_SERVICE_KEYS
+
+RUNTIME_TIMEOUT_DEFAULTS = {
+    "DLE_DRAIN_TIMEOUT_SECONDS": 5.0,
+    "DLE_SERVICE_STOP_TIMEOUT_SECONDS": 15.0,
+    "DLE_SERVICE_START_TIMEOUT_SECONDS": 30.0,
+}
+
+
+def normalize_runtime_timeouts(settings: Mapping[str, Any]) -> dict[str, float]:
+    """Redact malformed values and apply the same bounds before any service starts."""
+    result = {}
+    for key, default in RUNTIME_TIMEOUT_DEFAULTS.items():
+        minimum = 0.0 if key == "DLE_DRAIN_TIMEOUT_SECONDS" else 0.1
+        try:
+            value = float(settings.get(key, default))
+        except (ValueError, TypeError, OverflowError):
+            raise RuntimeError(f"invalid_runtime_timeout:{key}") from None
+        if not math.isfinite(value) or not minimum <= value <= 300:
+            raise RuntimeError(f"invalid_runtime_timeout:{key}")
+        result[key] = value
+    return result
+
+
+def normalize_required_services(value: object, *, production: bool) -> tuple[str, ...]:
+    """A production override may reorder the manifest, never reduce it."""
+    if value is None:
+        return APP_SERVICE_KEYS if production else ()
+    if isinstance(value, str):
+        parts = value.split(",")
+    elif isinstance(value, (tuple, list, set, frozenset)):
+        parts = list(value)
+    else:
+        raise RuntimeError("required_services_invalid")
+    names = [str(part).strip().lower() for part in parts]
+    if production:
+        if sorted(names) != sorted(APP_SERVICE_KEYS):
+            raise RuntimeError("required_services_manifest_mismatch")
+        return APP_SERVICE_KEYS
+    return tuple(sorted(set(names) - {""}))
 
 
 def env_flag(name: str, default: bool = False) -> bool:

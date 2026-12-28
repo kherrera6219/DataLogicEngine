@@ -6,9 +6,9 @@
 |---|---|
 | Document ID | DLE-EXT-001 |
 | Title | Professional review index |
-| Document version | v1.2.1 |
-| Last updated | 2026-12-26 |
-| Product version | 4.5.0 |
+| Document version | v1.2.2 |
+| Last updated | 2026-12-27 |
+| Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | release_blocked |
 | Audience | Independent reviewers, procurement/evaluation teams, product owner, engineering, and release authority |

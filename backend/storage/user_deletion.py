@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import nullcontext
 import json
 import os
 from pathlib import Path
@@ -378,14 +379,15 @@ class MinIOUserDeletionAdapter:
         found = []
         for bucket in self.buckets:
             for item in self.store.list(bucket):
-                info = self.store.get_info(bucket, item.key) or item
+                info = self.store.get_info(bucket, item.key)
+                if info is None:
+                    # Listing alone has no owner metadata on S3. A failed
+                    # read must never look like a verified empty remnant set.
+                    raise RetentionDeleteError("object_deletion_metadata_unavailable")
                 metadata = {
                     str(key): str(value) for key, value in (info.metadata or {}).items()
                 }
-                if metadata.get("user_id") == str(subject.subject_id) or (
-                    subject.tenant_id
-                    and metadata.get("tenant_id") == str(subject.tenant_id)
-                ):
+                if ownership_matches(metadata, subject):
                     found.append((bucket, item.key))
         return found
 
@@ -406,16 +408,15 @@ class LocalJsonUserDeletionAdapter:
         if not self.path.is_file():
             return None
         payload = json.loads(self.path.read_text(encoding="utf-8"))
-        return payload if isinstance(payload, dict) else None
+        if not isinstance(payload, dict):
+            raise RetentionDeleteError("memory_deletion_document_invalid")
+        return payload
 
     @staticmethod
     def _matches(vertex, subject):
         metadata = vertex.get("metadata") if isinstance(vertex, dict) else {}
         metadata = metadata if isinstance(metadata, dict) else {}
-        return str(metadata.get("user_id")) == str(subject.subject_id) or bool(
-            subject.tenant_id
-            and str(metadata.get("tenant_id")) == str(subject.tenant_id)
-        )
+        return ownership_matches(metadata, subject)
 
     def delete(self, subject):
         payload = self._load()
@@ -476,8 +477,8 @@ class LogUserDeletionAdapter:
         for path in self.root.rglob("*.log") if self.root.exists() else ():
             try:
                 lines = path.read_bytes().splitlines(keepends=True)
-            except OSError:
-                continue
+            except OSError as exc:
+                raise RetentionDeleteError("log_deletion_read_failed") from exc
             needles = self._needles(subject)
             retained = [
                 line for line in lines if not any(needle in line for needle in needles)
@@ -502,8 +503,8 @@ class LogUserDeletionAdapter:
         for path in self.root.rglob("*.log") if self.root.exists() else ():
             try:
                 data = path.read_bytes()
-            except OSError:
-                continue
+            except OSError as exc:
+                raise RetentionDeleteError("log_deletion_read_failed") from exc
             count += sum(data.count(needle) for needle in needles)
         return count
 
@@ -543,9 +544,21 @@ def run_user_deletion(app, subject: DeletionSubject):
 
     runtime = app.extensions["dle_runtime"]
     subject = scoped_deletion_subject(subject)
+    from backend.storage.materialization_dispatcher import MaterializationDeliveryError
+
+    worker = app.extensions.get("dle_materialization_worker")
+    # The dispatcher may acquire the chat-index guard. Use that same order
+    # here so no queued object or index can be delivered during reconciliation.
+    pause = (
+        worker.pause_for_backup(timeout_seconds=5.0)
+        if worker is not None
+        else nullcontext()
+    )
     try:
-        with chat_index_guard(runtime.runtime_root):
+        with pause, chat_index_guard(runtime.runtime_root):
             return _run_user_deletion_locked(app, subject)
+    except MaterializationDeliveryError as exc:
+        raise RetentionDeleteError("deletion_materialization_busy") from exc
     except ChatIndexLockError as exc:
         raise RetentionDeleteError("chat_index_lock_unavailable") from exc
 

@@ -6,7 +6,8 @@ import { spawn, spawnSync, ChildProcess } from 'child_process';
 import * as os from 'os';
 import * as fs from 'fs';
 import * as crypto from 'crypto';
-import { runBoundedShutdown } from './lifecycle';
+import { runBoundedShutdown, shutdownBudget } from './lifecycle';
+import { loadOrCreateSecret, readSecret } from './protected-secret';
 import { evaluateUpdateTrustPolicy, type ReleaseTrustPolicy } from './update-trust';
 import {
   createDesktopLogLine,
@@ -20,6 +21,7 @@ import {
   desktopSecretVaultDir,
 } from './paths';
 import { envFlag } from './env-flag';
+import { helperEnvironment } from './helper-environment';
 import { isLocalServiceRequest } from './local-request-origin';
 import { desktopContentSecurityPolicy } from './content-security-policy';
 import { resolveAppRequest } from './app-protocol';
@@ -44,6 +46,7 @@ let updateCheckTimer: NodeJS.Timeout | null = null;
 let intentionalBackendShutdown = false;
 let backendRestartAttempts = 0;
 let gracefulQuitStarted = false;
+let shutdownTiming = shutdownBudget({});
 let clockDriftTimer: NodeJS.Timeout | null = null;
 
 app.setName('DataLogicEngine Desktop');
@@ -163,30 +166,7 @@ function appendDesktopLog(
   }
 }
 
-function readStoredDesktopSecret(secretPath: string): string | null {
-  if (!fs.existsSync(secretPath)) {
-    return null;
-  }
-
-  const storedValue = fs.readFileSync(secretPath, 'utf8').trim();
-  if (!storedValue) {
-    return null;
-  }
-
-  if (!storedValue.startsWith(DESKTOP_SECRET_PREFIX)) {
-    return storedValue;
-  }
-
-  if (!safeStorage.isEncryptionAvailable()) {
-    return null;
-  }
-
-  const encryptedPayload = storedValue.slice(DESKTOP_SECRET_PREFIX.length);
-  const decrypted = safeStorage.decryptString(Buffer.from(encryptedPayload, 'base64')).trim();
-  return decrypted || null;
-}
-
-function persistDesktopSecret(secretPath: string, secret: string): void {
+function persistDesktopSecret(secretPath: string, secret: string, createOnly = false): void {
   const useSafeStorage = safeStorage.isEncryptionAvailable();
   if (!useSafeStorage && app.isPackaged) {
     throw new Error('Windows protected storage is required for packaged desktop secrets');
@@ -196,7 +176,7 @@ function persistDesktopSecret(secretPath: string, secret: string): void {
     : secret;
 
   secureDirectoryBestEffort(path.dirname(secretPath));
-  fs.writeFileSync(secretPath, payload, { encoding: 'utf8', mode: 0o600 });
+  fs.writeFileSync(secretPath, payload, { encoding: 'utf8', mode: 0o600, flag: createOnly ? 'wx' : 'w' });
   secureWindowsAclBestEffort(secretPath);
 }
 
@@ -205,27 +185,13 @@ function loadOrCreateProtectedSecret(secretName: string): string {
   const secretPath = path.join(desktopSecretVaultDir(), `${normalizedName}.safe-storage`);
   const legacyPlaintextPath = path.join(desktopSecretVaultDir(), `${normalizedName}.secret`);
 
-  try {
-    const existing = readStoredDesktopSecret(secretPath);
-    if (existing) {
-      secureWindowsAclBestEffort(secretPath);
-      return existing;
-    }
-    if (fs.existsSync(legacyPlaintextPath)) {
-      const legacySecret = fs.readFileSync(legacyPlaintextPath, 'utf8').trim();
-      if (legacySecret) {
-        persistDesktopSecret(secretPath, legacySecret);
-        fs.rmSync(legacyPlaintextPath, { force: true });
-        return legacySecret;
-      }
-    }
-  } catch {
-    appendDesktopLog('WARN', `Failed to read ${secretName} secret file; rotating desktop-managed secret.`);
-  }
-
-  const generated = crypto.randomBytes(32).toString('hex');
-  persistDesktopSecret(secretPath, generated);
-  return generated;
+  const retained = app.isPackaged && secretName === 'ENCRYPTION_KEK_SECRET' &&
+    ['installation.json', 'security/keys/dek_registry.json', 'data/security/keys/dek_registry.json']
+      .some(relative => fs.existsSync(path.join(desktopRuntimeDir(), relative)));
+  const value = loadOrCreateSecret(secretPath, legacyPlaintextPath, safeStorage, app.isPackaged,
+    secret => persistDesktopSecret(secretPath, secret, true), !retained);
+  secureWindowsAclBestEffort(secretPath);
+  return value;
 }
 
 function migrateAndLoadPackagedDotenvSecrets(runtimeDir: string): Record<string, string> {
@@ -248,7 +214,12 @@ function migrateAndLoadPackagedDotenvSecrets(runtimeDir: string): Record<string,
       const value = trimmed.slice(eqIdx + 1).trim();
       const secretLike = /^[A-Z][A-Z0-9_]*$/.test(key) && /(KEY|SECRET|TOKEN|PASSWORD)/.test(key);
       if (secretLike && value) {
-        persistDesktopSecret(path.join(vaultDir, `dotenv-${key}.safe-storage`), value);
+        const target = path.join(vaultDir, `dotenv-${key}.safe-storage`);
+        const existing = readSecret(target, safeStorage, true);
+        if (existing === null) persistDesktopSecret(target, value, true);
+        if (readSecret(target, safeStorage, true) !== value) {
+          throw new Error('Conflicting protected desktop configuration');
+        }
         result[key] = value;
         rewritten.push(`${key}=`);
         migratedCount += 1;
@@ -269,7 +240,7 @@ function migrateAndLoadPackagedDotenvSecrets(runtimeDir: string): Record<string,
       if (!match) {
         continue;
       }
-      const value = readStoredDesktopSecret(path.join(vaultDir, filename));
+      const value = readSecret(path.join(vaultDir, filename), safeStorage, true);
       if (value) {
         result[match[1]] = value;
       }
@@ -280,45 +251,35 @@ function migrateAndLoadPackagedDotenvSecrets(runtimeDir: string): Record<string,
 
 function loadOrCreateDesktopInstallSecret(): string {
   const envSecret = (process.env.DESKTOP_INSTALL_SECRET || '').trim();
-  if (envSecret) {
+  if (envSecret && !app.isPackaged) {
     return envSecret;
   }
 
   const secretPath = desktopSecretFilePath();
-  try {
-    const existing = readStoredDesktopSecret(secretPath);
-    if (existing) {
-      const ageMs = Math.max(0, Date.now() - fs.statSync(secretPath).mtimeMs);
-      if (ageMs >= DESKTOP_SECRET_ROTATION_DAYS * 24 * 60 * 60 * 1000) {
-        const rotated = crypto.randomBytes(32).toString('hex');
-        persistDesktopSecret(secretPath, rotated);
-        appendDesktopLog('INFO', 'Rotated the desktop install secret after its configured lifetime.');
-        return rotated;
-      }
-      // Migrate plaintext to safeStorage-protected payload when available.
-      const existingRaw = fs.readFileSync(secretPath, 'utf8').trim();
-      if (
-        safeStorage.isEncryptionAvailable() &&
-        existingRaw &&
-        !existingRaw.startsWith(DESKTOP_SECRET_PREFIX)
-      ) {
-        persistDesktopSecret(secretPath, existing);
-      }
-      secureWindowsAclBestEffort(secretPath);
-      return existing;
+  const existing = readSecret(secretPath, safeStorage);
+  if (existing) {
+    const ageMs = Math.max(0, Date.now() - fs.statSync(secretPath).mtimeMs);
+    if (ageMs >= DESKTOP_SECRET_ROTATION_DAYS * 24 * 60 * 60 * 1000) {
+      const rotated = crypto.randomBytes(32).toString('hex');
+      persistDesktopSecret(secretPath, rotated);
+      appendDesktopLog('INFO', 'Rotated the desktop install secret after its configured lifetime.');
+      return rotated;
     }
-  } catch (error) {
-    console.warn('Failed to read desktop install secret file, generating new secret', error);
-    appendDesktopLog('WARN', 'Failed to read desktop install secret file; generating a new secret.');
+    // Migrate plaintext to safeStorage-protected payload when available.
+    const existingRaw = fs.readFileSync(secretPath, 'utf8').trim();
+    if (
+      safeStorage.isEncryptionAvailable() &&
+      existingRaw &&
+      !existingRaw.startsWith(DESKTOP_SECRET_PREFIX)
+    ) {
+      persistDesktopSecret(secretPath, existing);
+    }
+    secureWindowsAclBestEffort(secretPath);
+    return existing;
   }
 
   const generated = crypto.randomBytes(32).toString('hex');
-  try {
-    persistDesktopSecret(secretPath, generated);
-  } catch (error) {
-    console.warn('Failed to persist desktop install secret to disk', error);
-    appendDesktopLog('WARN', 'Failed to persist desktop install secret to disk.');
-  }
+  persistDesktopSecret(secretPath, generated, true);
   return generated;
 }
 
@@ -498,7 +459,7 @@ function secureWindowsAclBestEffort(targetPath: string): void {
         '/grant:r',
         `*S-1-5-18:${inheritance}F`,
       ],
-      { encoding: 'utf8', windowsHide: true },
+      { encoding: 'utf8', windowsHide: true, env: helperEnvironment(process.env) },
     );
     if (result.status !== 0) {
       throw new Error('icacls returned a non-zero status');
@@ -531,7 +492,7 @@ function ensureManagedPodmanMachineAvailable(): void {
   const inspect = spawnSync(
     'podman',
     ['machine', 'inspect', MANAGED_PODMAN_MACHINE],
-    { encoding: 'utf8', windowsHide: true, timeout: 30_000 },
+    { encoding: 'utf8', windowsHide: true, timeout: 30_000, env: helperEnvironment(process.env) },
   );
   if (inspect.status !== 0) {
     const stderr = String(inspect.stderr || inspect.stdout || '').trim();
@@ -563,7 +524,7 @@ function ensureManagedPodmanMachineAvailable(): void {
   const started = spawnSync(
     'podman',
     ['machine', 'start', MANAGED_PODMAN_MACHINE],
-    { encoding: 'utf8', windowsHide: true, timeout: 120_000 },
+    { encoding: 'utf8', windowsHide: true, timeout: 120_000, env: helperEnvironment(process.env) },
   );
   if (started.status !== 0) {
     const stderr = String(started.stderr || started.stdout || '').trim();
@@ -729,7 +690,7 @@ function isTrustedIpcSender(event: IpcMainInvokeEvent): boolean {
     if (parsed.protocol === 'app:') {
       return ALLOWED_IPC_APP_HOSTS.has(parsed.hostname);
     }
-    return ALLOWED_IPC_WEB_ORIGINS.has(parsed.origin);
+    return !app.isPackaged && ALLOWED_IPC_WEB_ORIGINS.has(parsed.origin);
   } catch {
     return false;
   }
@@ -850,7 +811,7 @@ function desktopFetch(requestUrl: string, init: RequestInit = {}): Promise<Respo
 
 async function notifyBackendLifecycleEvent(
   event: 'suspend' | 'hibernate' | 'resume' | 'logoff' | 'shutdown' | 'time_changed' | 'forced_termination',
-  timeoutMs = 3000,
+  timeoutMs = event === 'shutdown' || event === 'logoff' ? shutdownTiming.notificationMs : 3000,
 ): Promise<boolean> {
   if (!backendProcess || backendProcess.exitCode !== null) {
     return false;
@@ -980,7 +941,12 @@ app.on('ready', async () => {
   const isDev = !app.isPackaged;
   appendDesktopLog('INFO', `Desktop runtime booting (packaged=${app.isPackaged})`);
   Menu.setApplicationMenu(Menu.buildFromTemplate(buildAppMenuTemplate(isDev)));
-  desktopInstallSecret = loadOrCreateDesktopInstallSecret();
+  try {
+    desktopInstallSecret = loadOrCreateDesktopInstallSecret();
+  } catch {
+    failProtectedStartup();
+    return;
+  }
   configureAutoUpdater(isDev);
   createSplashWindow();
 
@@ -1056,7 +1022,7 @@ app.on('ready', async () => {
     return;
   }
 
-  startBackend();
+  if (!startBackend()) return;
   const backendReady = await waitForBackendReady();
   if (!backendReady) {
     splashWindow?.close();
@@ -1090,7 +1056,27 @@ app.on('ready', async () => {
   splashWindow?.close();
 });
 
-function startBackend() {
+function failProtectedStartup() {
+  const message = 'Startup stopped. Check Windows protected storage and the desktop configuration. ' +
+    'Keep the existing profile and keys intact. Have the owner verify recovery before retrying.';
+  appendDesktopLog('ERROR', message);
+  splashWindow?.close();
+  dialog.showErrorBox('DataLogicEngine could not start', message);
+  app.quit();
+}
+
+function startBackend(): boolean {
+  if (gracefulQuitStarted || intentionalBackendShutdown) return false;
+  try {
+    launchBackend();
+    return true;
+  } catch {
+    failProtectedStartup();
+    return false;
+  }
+}
+
+function launchBackend() {
   intentionalBackendShutdown = false;
   console.log(`Starting Python backend... v${app.getVersion()}`);
   appendDesktopLog('INFO', 'Starting backend process.');
@@ -1145,7 +1131,7 @@ function startBackend() {
     IS_DESKTOP_APP: 'true',
     SESSION_COOKIE_SECURE: 'false',
     SESSION_COOKIE_SAMESITE: 'Lax',
-    CORS_ORIGINS: 'http://localhost:3000,http://127.0.0.1:3000,app://dashboard,app://-',
+    CORS_ORIGINS: isDev ? 'http://localhost:3000,http://127.0.0.1:3000,app://dashboard,app://-' : 'app://dashboard,app://-',
     DESKTOP_INSTALL_SECRET: desktopInstallSecret,
     DLE_DESKTOP_SECRET_HANDOFF: 'true',
     SESSION_SECRET: sessionSecret,
@@ -1162,6 +1148,9 @@ function startBackend() {
       ? path.join(rootDir, 'policies', 'truthgate.rego')
       : path.join(process.resourcesPath, 'policies', 'truthgate.rego'),
   };
+  shutdownTiming = shutdownBudget(env);
+  env.DLE_DRAIN_TIMEOUT_SECONDS = String(shutdownTiming.drain);
+  env.DLE_SERVICE_STOP_TIMEOUT_SECONDS = String(shutdownTiming.stop);
   if (isDev) {
     env.DATABASE_URL = `sqlite:///${path.join(runtimeDir, 'ukg_database.db').replace(/\\/g, '/')}`;
   }
@@ -1223,12 +1212,14 @@ app.on('before-quit', (event) => {
   }
   event.preventDefault();
   gracefulQuitStarted = true;
+  intentionalBackendShutdown = true;
   void runBoundedShutdown(
     () => notifyBackendLifecycleEvent('shutdown'),
     () => {
       intentionalBackendShutdown = true;
       backendProcess?.kill();
     },
+    shutdownTiming.terminationMs,
   ).finally(() => app.quit());
 });
 

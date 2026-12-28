@@ -8,7 +8,7 @@ info:
     sessions, CSRF protection, and copy-once client keys for the explicitly
     versioned gateway surface. Removed web login/register/MFA/SSO routes are intentionally
     not part of this contract.
-  version: 4.5.0
+  version: 4.6.0
   contact:
     name: DataLogicEngine Support
     url: https://github.com/kherrera6219/DataLogicEngine/issues
@@ -604,6 +604,7 @@ components:
         - messages
     ChatResponse:
       type: object
+      required: [request_id, response, virtual_model, contract_version, gateway_contract_version, status]
       properties:
         request_id:
           type: string
@@ -629,7 +630,7 @@ components:
           enum: [dle-standard, dle-enhanced, dle-local-review]
         status:
           type: string
-          enum: [completed, abstained, policy_block, validation_failure, provider_failure, cancelled, internal_failure, capability_unavailable]
+          enum: [completed, abstained, length_limited, provider_incomplete, policy_block, validation_failure, provider_failure, cancelled, internal_failure, capability_unavailable]
         governance_score:
           type: number
           format: float
@@ -754,6 +755,30 @@ components:
         independently_verified:
           type: boolean
           nullable: true
+    GatewayQueuedReceipt:
+      type: object
+      description: >
+        Accepted for local replay. The status describes the original attempt.
+        Use queue_item.id in the desktop owner's Replay Queue to review its state.
+        Do not resubmit automatically. A replay can incur a provider charge.
+      required: [queued, code, queue_item, request_id, status, virtual_model, contract_version, gateway_contract_version]
+      properties:
+        queued: {type: boolean, enum: [true]}
+        code: {type: string, enum: [GATEWAY_QUEUED_OFFLINE]}
+        request_id: {type: string, minLength: 1}
+        run_id: {type: string, nullable: true}
+        status: {type: string}
+        virtual_model: {type: string}
+        contract_version: {type: string}
+        gateway_contract_version: {type: string, enum: [dle-gateway.v1]}
+        queue_item:
+          type: object
+          required: [id, status]
+          properties:
+            id: {type: string, minLength: 1}
+            status: {type: string, enum: [pending, review_required, completed, failed, expired]}
+            failure_class: {type: string}
+            expires_at: {type: string, format: date-time}
     GatewayError:
       type: object
       required: [error, code]
@@ -803,6 +828,8 @@ components:
         provider_credentials_exposed:
           type: boolean
           enum: [false]
+        generative_locality: {type: string, enum: [cloud_byok]}
+        local_model_acceleration: {type: boolean, enum: [false]}
       additionalProperties: false
     GatewayJob:
       type: object
@@ -1229,6 +1256,9 @@ paths:
                         $ref: "#/components/schemas/ChatResponse"
         "202":
           description: Request queued for offline replay when enabled and providers are unavailable.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/GatewayQueuedReceipt"}
         "401":
           description: Client key or desktop session is missing or invalid.
           content:
@@ -1295,6 +1325,7 @@ paths:
       responses:
         "200":
           description: Live governed SSE stage stream with validated output delivery.
+          x-event-types: [stage, warning, heartbeat, error, evidence, validation, chunk, done]
           content:
             text/event-stream:
               schema:
@@ -1484,9 +1515,21 @@ paths:
         - name: limit
           in: query
           schema: {type: integer, minimum: 1, maximum: 200, default: 50}
+        - name: cursor
+          in: query
+          description: Opaque continuation returned by the previous page. Keep the same client and filter.
+          schema: {type: string, minLength: 1}
+        - name: status
+          in: query
+          schema: {type: string, enum: [queued, running, completed, failed, cancelled, expired]}
       responses:
+        "400":
+          description: Invalid cursor or status filter.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/GatewayError"}
         "200":
-          description: Content-free job metadata.
+          description: Content-free job metadata in newest-first order.
           content:
             application/json:
               schema:
@@ -1496,6 +1539,10 @@ paths:
                   jobs:
                     type: array
                     items: {$ref: "#/components/schemas/GatewayJob"}
+                  next_cursor:
+                    type: string
+                    nullable: true
+                    description: Pass as cursor for the next page. Null or absent ends traversal.
                 additionalProperties: false
 
   /gateway/runs/{job_id}:

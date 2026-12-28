@@ -6,9 +6,9 @@
 |---|---|
 | Document ID | DLE-ROOT-003 |
 | Title | Vulnerability reporting and disclosure policy |
-| Document version | v2.9.1 |
-| Last updated | 2026-12-26 |
-| Product version | 4.5.0 |
+| Document version | v2.9.2 |
+| Last updated | 2026-12-27 |
+| Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | active |
 | Audience | Security researchers, users, maintainers, and release reviewers |

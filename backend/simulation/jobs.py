@@ -9,11 +9,11 @@ import logging
 import os
 import time
 import uuid
-from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
-from threading import Lock
 from typing import Any
 
+from backend.worker_registry import DurableWorkerRegistry
 from backend.simulation.contracts import SimulationScenario
 from backend.simulation.job_coordination import (
     RedisSimulationJobCoordinator,
@@ -40,17 +40,16 @@ def _sha256_json(payload: Any) -> str:
     return hashlib.sha256(encoded).hexdigest()
 
 
-class SimulationJobRunner:
+class SimulationJobRunner(DurableWorkerRegistry):
     """Own the bounded worker pool and durable simulation lifecycle."""
 
     def __init__(self, app, *, max_workers: int = 2) -> None:
+        super().__init__()
         self.app = app
         self._executor = ThreadPoolExecutor(
             max_workers=max(1, min(8, int(max_workers))),
             thread_name_prefix="dle-simulation-job",
         )
-        self._futures: dict[str, Future] = {}
-        self._lock = Lock()
         self._stopping = False
         self._lease_seconds = max(
             60,
@@ -99,6 +98,7 @@ class SimulationJobRunner:
     def submit(self, simulation_id: str) -> None:
         normalized = str(uuid.UUID(str(simulation_id)))
         with self._lock:
+            self._check_admission()
             if self._stopping:
                 raise RuntimeError("Simulation runner is stopping")
             existing = self._futures.get(normalized)
@@ -108,11 +108,9 @@ class SimulationJobRunner:
                 self._coordinator.enqueue(normalized)
             future = self._executor.submit(self._run, normalized)
             self._futures[normalized] = future
-            future.add_done_callback(lambda _future: self._forget(normalized))
-
-    def _forget(self, simulation_id: str) -> None:
-        with self._lock:
-            self._futures.pop(simulation_id, None)
+        # Completed futures invoke their callback inline. Never hold the registry
+        # lock during registration or cancellation.
+        future.add_done_callback(lambda done: self._forget(normalized, done))
 
     def _run(self, simulation_id: str) -> None:
         worker_id = str(uuid.uuid4())

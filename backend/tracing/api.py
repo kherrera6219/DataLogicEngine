@@ -655,9 +655,9 @@ def list_runs():
         if status:
             query = query.filter_by(status=status)
 
-        runs = query.order_by(TraceRun.created_at.desc()).paginate(
-            page=page, per_page=per_page, error_out=False
-        )
+        runs = query.order_by(
+            TraceRun.created_at.desc(), TraceRun.run_id.desc()
+        ).paginate(page=page, per_page=per_page, error_out=False)
 
         return jsonify(
             {

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 from threading import RLock
+from time import monotonic
 
 from .models import LifecycleResult, ServiceState, ServiceStatus
 
@@ -24,6 +25,36 @@ class ServiceSupervisor:
         self._start_callbacks: dict[str, StartCallback] = {}
         self._stop_callbacks: dict[str, StopCallback] = {}
         self._probe_callbacks: dict[str, ProbeCallback] = {}
+        self._freshness_seconds: float | None = None
+        self._last_success: dict[str, float] = {}
+        self._recovering: set[str] = set()
+
+    def enable_freshness(self, seconds: float) -> None:
+        """Require live samples for mandatory stores with protocol probes."""
+        with self._lock:
+            self._freshness_seconds = seconds
+
+    def monitored_services(self) -> tuple[str, ...]:
+        with self._lock:
+            return tuple(
+                name for name in self._probe_callbacks if self._services[name].required
+            )
+
+    def expire_stale(self, *, now: float | None = None) -> None:
+        with self._lock:
+            if self._freshness_seconds is None:
+                return
+            observed = monotonic() if now is None else now
+            for name in self.monitored_services():
+                status = self._services[name]
+                last = self._last_success.get(name)
+                if status.state == ServiceState.READY and (
+                    last is None or observed - last >= self._freshness_seconds
+                ):
+                    self._recovering.discard(name)
+                    status.update(
+                        ServiceState.DEGRADED, safe_reason="health_probe_expired"
+                    )
 
     def register(
         self,
@@ -164,11 +195,17 @@ class ServiceSupervisor:
         with self._lock:
             status = self._require(name)
             callback = self._probe_callbacks.get(name)
+            status_version = status.updated_at
         if callback is None:
             return status
         try:
             healthy, identity = callback()
             with self._lock:
+                if status.state == ServiceState.STOPPING or (
+                    status.updated_at != status_version
+                    and status.state == ServiceState.STOPPED
+                ):
+                    return status
                 identity_matches = (
                     not status.expected_identity
                     or status.expected_identity == identity
@@ -177,24 +214,51 @@ class ServiceSupervisor:
                     )
                 )
                 if healthy and identity_matches:
+                    self._last_success[name] = monotonic()
+                    if (
+                        self._freshness_seconds is not None
+                        and status.required
+                        and status.state
+                        in {
+                            ServiceState.FAILED,
+                            ServiceState.BLOCKED,
+                            ServiceState.DEGRADED,
+                        }
+                        and name not in self._recovering
+                    ):
+                        self._recovering.add(name)
+                        status.update(
+                            ServiceState.DEGRADED, safe_reason="health_probe_recovering"
+                        )
+                        return status
+                    self._recovering.discard(name)
                     status.update(ServiceState.READY, observed_identity=identity)
                 elif healthy:
+                    self._recovering.discard(name)
                     status.update(
                         ServiceState.BLOCKED,
                         safe_reason="foreign_service_identity",
                         observed_identity=identity,
                     )
                 else:
+                    self._recovering.discard(name)
                     status.update(
                         ServiceState.FAILED, safe_reason="health_probe_failed"
                     )
         except Exception:
             with self._lock:
+                if status.state == ServiceState.STOPPING or (
+                    status.updated_at != status_version
+                    and status.state == ServiceState.STOPPED
+                ):
+                    return status
+                self._recovering.discard(name)
                 status.update(ServiceState.FAILED, safe_reason="health_probe_failed")
         return status
 
     def snapshot(self) -> dict[str, dict]:
         with self._lock:
+            self.expire_stale()
             return {name: status.to_dict() for name, status in self._services.items()}
 
     def update_status(
@@ -217,11 +281,13 @@ class ServiceSupervisor:
 
     def required_ready(self) -> bool:
         with self._lock:
+            self.expire_stale()
             required = [status for status in self._services.values() if status.required]
             return all(status.state == ServiceState.READY for status in required)
 
     def required_blockers(self) -> list[str]:
         with self._lock:
+            self.expire_stale()
             return [
                 status.name
                 for status in self._services.values()

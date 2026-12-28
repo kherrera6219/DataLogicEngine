@@ -7,6 +7,8 @@ Also includes admin endpoints for provider and API key management.
 """
 
 import asyncio
+from contextlib import nullcontext
+from threading import Lock
 from datetime import datetime, timedelta, UTC
 from functools import wraps
 from flask import (
@@ -44,6 +46,7 @@ from models import (
     TraceStage,
     TraceEvidence,
     UserAIPreferences,
+    User,
 )
 from backend.llm_gateway.gateway import LLMGateway, NetworkState
 from backend.llm_gateway.score_fields import measured_score
@@ -1072,7 +1075,9 @@ def api_key_required(f):
             # Validate API key (the rate-limit filter may have done it already)
             key_record = _verified_client_key()
             if not key_record:
-                return jsonify({"error": "Invalid API key"}), 401
+                return jsonify(
+                    {"error": "Invalid API key", "code": "INVALID_CLIENT_KEY"}
+                ), 401
 
             admission_error = _enforce_client_admission_limits(key_record)
             if admission_error:
@@ -1120,7 +1125,9 @@ def api_key_required(f):
                 return await f(*args, **kwargs)
             return f(*args, **kwargs)
 
-        return jsonify({"error": "Authentication required"}), 401
+        return jsonify(
+            {"error": "Authentication required", "code": "AUTHENTICATION_REQUIRED"}
+        ), 401
 
     decorated.__dle_auth_guard__ = "gateway-api-key-or-session"
     return decorated
@@ -1248,6 +1255,10 @@ def _openai_error_body(body, status: int) -> dict:
         or HTTPStatus(status).phrase
     )
     code = body.get("code") or nested.get("code")
+    # The compatibility endpoint has historically returned null on authentication
+    # failures. Native clients receive the credential-specific code unchanged.
+    if status == 401 and code in ("INVALID_CLIENT_KEY", "AUTHENTICATION_REQUIRED"):
+        code = None
     details = nested.get("details")
     field_map = details.get("validation_errors") if isinstance(details, dict) else None
     param = None
@@ -1890,6 +1901,32 @@ def create_gateway_run():
     if policy_error:
         return policy_error
     data["request_id"] = data.get("request_id") or str(uuid.uuid4())
+    # Serialize admission before checking either idempotency or capacity.
+    # SQLite has no row-level FOR UPDATE. It is the single-process test backend.
+    guard = (
+        _SQLITE_ADMISSION[int(g.user_id) % len(_SQLITE_ADMISSION)]
+        if db.engine.dialect.name == "sqlite"
+        else nullcontext()
+    )
+    with guard:
+        reservation = _reserve_gateway_run(data)
+    if not isinstance(reservation, GatewayAsyncRun):
+        return reservation
+    job = reservation
+    get_gateway_job_runner(current_flask_app()).submit(str(job.id))
+    response = jsonify(_gateway_job_envelope(job))
+    response.headers["Location"] = f"/api/v1/gateway/runs/{job.id}"
+    response.headers["Retry-After"] = "1"
+    return response, 202
+
+
+_SQLITE_ADMISSION = tuple(Lock() for _ in range(64))
+
+
+def _reserve_gateway_run(data):
+    # Lock a non-null principal even when the caller has no client key. This
+    # transaction ends before dispatch, regardless of worker execution time.
+    db.session.query(User.id).filter(User.id == g.user_id).with_for_update().one()
     api_key = getattr(g, "api_key", None)
     fingerprint = request_fingerprint(data)
     existing = GatewayAsyncRun.query.filter_by(
@@ -1952,11 +1989,7 @@ def create_gateway_run():
     )
     db.session.add(job)
     db.session.commit()
-    get_gateway_job_runner(current_flask_app()).submit(str(job.id))
-    response = jsonify(_gateway_job_envelope(job))
-    response.headers["Location"] = f"/api/v1/gateway/runs/{job.id}"
-    response.headers["Retry-After"] = "1"
-    return response, 202
+    return job
 
 
 @gateway_bp.route("/runs", methods=["GET"])
@@ -1971,8 +2004,50 @@ def list_gateway_runs():
     query = GatewayAsyncRun.query.filter_by(user_id=g.user_id)
     if api_key:
         query = query.filter_by(api_key_id=api_key.id)
-    jobs = query.order_by(GatewayAsyncRun.created_at.desc()).limit(limit).all()
-    return jsonify({"jobs": [_gateway_job_envelope(job) for job in jobs]})
+    status = request.args.get("status")
+    if status is not None:
+        if status not in {
+            "queued",
+            "running",
+            "completed",
+            "failed",
+            "cancelled",
+            "expired",
+        }:
+            return jsonify({"error": "Invalid status", "code": "INVALID_STATUS"}), 400
+        query = query.filter_by(status=status)
+    cursor = request.args.get("cursor")
+    if cursor is not None:
+        try:
+            timestamp, raw_id = cursor.rsplit("|", 1)
+            boundary = datetime.fromisoformat(timestamp)
+            boundary_id = uuid.UUID(raw_id)
+            if boundary.tzinfo is not None:
+                boundary = boundary.astimezone(UTC).replace(tzinfo=None)
+        except (ValueError, OverflowError):
+            return jsonify({"error": "Invalid cursor", "code": "INVALID_CURSOR"}), 400
+        query = query.filter(
+            (GatewayAsyncRun.created_at < boundary)
+            | (
+                (GatewayAsyncRun.created_at == boundary)
+                & (GatewayAsyncRun.id < boundary_id)
+            )
+        )
+    jobs = (
+        query.order_by(GatewayAsyncRun.created_at.desc(), GatewayAsyncRun.id.desc())
+        .limit(limit + 1)
+        .all()
+    )
+    next_cursor = None
+    if len(jobs) > limit:
+        last = jobs[limit - 1]
+        next_cursor = f"{last.created_at.isoformat()}|{last.id}"
+    return jsonify(
+        {
+            "jobs": [_gateway_job_envelope(job) for job in jobs[:limit]],
+            "next_cursor": next_cursor,
+        }
+    )
 
 
 @gateway_bp.route("/runs/<job_id>", methods=["GET"])
@@ -2861,18 +2936,44 @@ def get_session_messages(session_id):
 
     messages = (
         ChatMessage.query.filter_by(session_id=session.id)
-        .order_by(ChatMessage.created_at.asc())
+        .order_by(ChatMessage.created_at.asc(), ChatMessage.id.asc())
         .all()
     )
-    run_ids = {message.run_id for message in messages if message.run_id is not None}
+    run_ids = list({m.run_id for m in messages if m.role == "assistant" and m.run_id})
     trace_metadata_by_run = {}
-    if run_ids:
-        trace_runs = TraceRun.query.filter(TraceRun.run_id.in_(run_ids)).all()
-        trace_metadata_by_run = {
-            trace_run.run_id: trace_run.data_snapshot
-            for trace_run in trace_runs
-            if isinstance(trace_run.data_snapshot, dict)
-        }
+    for start in range(0, len(run_ids), 400):
+        rows = db.session.query(
+            TraceRun.run_id, TraceRun.data_snapshot, TraceRun.model_name
+        ).filter(
+            TraceRun.run_id.in_(run_ids[start : start + 400]),
+            (TraceRun.user_id == g.user_id)
+            | ((TraceRun.user_id.is_(None)) & (TraceRun.session_id == session.id)),
+        )
+        for run_id, snapshot, model in rows:
+            snapshot = snapshot if isinstance(snapshot, dict) else {}
+            info = {
+                "model_used": model,
+                **{
+                    key: snapshot[key]
+                    for key in (
+                        "provider_used",
+                        "warnings",
+                        "completion",
+                        "governed_mode",
+                        "confidence_display",
+                        "provider_call_budget",
+                    )
+                    if key in snapshot
+                },
+            }
+            convergence = snapshot.get("convergence")
+            if isinstance(convergence, dict) and isinstance(
+                convergence.get("unsupported_claim_ids"), list
+            ):
+                info["unsupported_claim_count"] = len(
+                    convergence["unsupported_claim_ids"]
+                )
+            trace_metadata_by_run[run_id] = info
 
     return jsonify(
         {
@@ -2882,6 +2983,27 @@ def get_session_messages(session_id):
                     "role": m.role,
                     "content": m.content,
                     "timestamp": m.created_at.strftime("%H:%M") if m.created_at else "",
+                    "created_at": (
+                        m.created_at.astimezone(UTC)
+                        if m.created_at.tzinfo
+                        else m.created_at.replace(tzinfo=UTC)
+                    ).isoformat()
+                    if m.created_at
+                    else None,
+                    **(
+                        {
+                            key: trace_metadata_by_run[m.run_id][key]
+                            for key in (
+                                "provider_used",
+                                "model_used",
+                                "warnings",
+                                "unsupported_claim_count",
+                            )
+                            if key in trace_metadata_by_run[m.run_id]
+                        }
+                        if m.role == "assistant" and m.run_id in trace_metadata_by_run
+                        else {}
+                    ),
                     "is_enhanced": m.is_enhanced,
                     "run_id": str(m.run_id) if m.run_id else None,
                     "completion": (
