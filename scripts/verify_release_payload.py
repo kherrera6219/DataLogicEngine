@@ -17,6 +17,11 @@ OCR_FILES = json.loads((ROOT / "config/windows-ocr.json").read_text(encoding="ut
 
 REQUIRED_BACKEND_FILES = (
     "DataLogic_Backend.exe",
+    "_internal/cv2/__init__.py",
+    "_internal/cv2/config.py",
+    "_internal/cv2/config-3.py",
+    "_internal/cv2/load_config_py3.py",
+    "_internal/cv2/cv2.pyd",
     *(f"ocr/{path}" for path in OCR_FILES),
     "ocr/tesseract.spdx.json",
     "ocr/THIRD-PARTY-NOTICES.txt",

@@ -34,7 +34,12 @@ def runtime_data(entries):
         parts = {part.lower() for part in destination.split("/")}
         if parts.intersection({"test", "tests", "testing", "__pycache__"}):
             continue
-        if destination.endswith((".py", ".pyc")) and not destination.startswith("migrations/"):
+        # PyInstaller's OpenCV hook loads its native binding from the on-disk
+        # package. Removing the loader leaves an empty cv2 namespace.
+        cv2_loader = destination.startswith("cv2/") and destination.endswith(".py")
+        if destination.endswith((".py", ".pyc")) and not (
+            destination.startswith("migrations/") or cv2_loader
+        ):
             continue
         output.append(entry)
     return output
