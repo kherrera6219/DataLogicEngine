@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-006 |
 | Title | Current checkpoint and next action |
-| Document version | v1.41.1 |
+| Document version | v1.41.2 |
 | Last updated | 2026-12-27 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -29,6 +29,61 @@
 | Historical handoff | `docs/archive/session-history/HANDOFF_2026-12-11_through_2026-12-13.md`, `docs/archive/session-history/HANDOFF_2026-07-13_through_2026-12-10.md` and `docs/archive/session-history/HANDOFF_through_2026-07-12.md` |
 
 ## December 27 restart point
+
+**[Draft PR #153](https://github.com/kherrera6219/DataLogicEngine/pull/153)
+remains blocked for owner review. Production and public release are NO-GO.**
+Use `remediation/production-readiness-90` in `C:\workspace\DLE-PR90`.
+Keep the primary checkout on `main` and preserve unrelated local files.
+
+Kevin authorized phased pushes to the draft, compatible v1 pagination,
+native error codes, SDK score validation, two CodeQL fixes and a bounded
+repair for explicitly confirmed profile deletion. He separately approved
+two further local full Windows runs in disposable fixtures, one at a time.
+Both permissions have been used. Do not run another full local suite
+without a new decision. No merge, release,
+provisioning, provider calls, installation, real data operation or
+additional visual references are authorized.
+
+The original readiness regression passed on Windows and Linux. The
+second full local Windows run at `3b88961f` cleared all 25 previous
+failures. It had one new failure on malformed JSON. The focused
+restoration at `22ad2a38` preserves the original HTTP 400 and passed
+151 checks. Kevin authorized one corrected push for hosted verification.
+This checkpoint accompanies that push. Check its outcome before doing
+more work. A further retry needs a separate decision.
+
+[Main-only ruleset 30682441](https://github.com/kherrera6219/DataLogicEngine/settings/rules/30682441)
+requires Windows Backend Tests, backend-test and Python Coverage Gate
+from GitHub Actions. Kevin approved these three checks. The existing
+force-push block remains in place. The [report follow-up](reports/production-readiness/2026/pr90/README.md#follow-up-by-roadmap-step)
+points to updated evidence for 28 findings. Check the [draft checks](https://github.com/kherrera6219/DataLogicEngine/pull/153/checks)
+for the revision under review.
+
+See the [verification record](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-phased-repairs)
+and the [open gates](TODO.md#pr90-follow-up). The [90-finding review](reports/production-readiness/2026/pr90/README.md)
+and its counts remain dated evidence. The unsigned installer from
+`b700ecff` predates the runtime fixes and cannot qualify this revision.
+Keep OPS-01 and OPS-02 blocked. Phase A needs Kevin's disposition,
+Phase B needs independent observation, and installed qualification and
+CP19-M remain open.
+
+### Resume on the draft branch
+
+1. Check `git worktree list`, `git status -sb` and the PR head, base and
+   checks on GitHub. Match each result to its tested commit. A later
+   documentation commit has its own checks.
+2. Read [AGENTS.md](AGENTS.md), [the compliance index](docs/compliance/README.md)
+   and the [roadmap](reports/production-readiness/2026/pr90/README.md#prioritized-roadmap).
+   Preserve all approval requirements, the existing Windows references
+   and execution-only job expiry. Use disposable data and provider doubles.
+3. Confirm the [remaining qualification](docs/RELEASE_READINESS_RECORD.md#current-decision)
+   before any promotion. The earlier restart points below describe their
+   original revisions and approvals.
+
+## Earlier December 27 fixture checkpoint
+
+This section preserves the earlier stop. Use the [current instructions](#december-27-restart-point)
+for later approvals and verification.
 
 **[Draft PR #153](https://github.com/kherrera6219/DataLogicEngine/pull/153)
 is blocked. The gateway fixture repair is local.** Keep the review on

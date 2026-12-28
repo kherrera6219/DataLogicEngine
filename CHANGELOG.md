@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-002 |
 | Title | Product change log |
-| Document version | v1.17.3 |
+| Document version | v1.17.4 |
 | Last updated | 2026-12-27 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -40,6 +40,26 @@ upgrade and rollback still need qualification.
   strengthened restore validation. See the [retention record](docs/PRIVACY_AI_NOTICE.md#retention).
 - Separated visual comparisons from reference generation, strengthened
   installed soak evidence and added native OCR inventory verification.
+
+### December 27 review follow-up
+
+- Original v1 job lists keep the `jobs` field alone. Request a cursor
+  with `include_cursor=true`, a status filter or a cursor. The Python
+  SDK rejects conflicting score aliases while preserving zero and
+  unmeasured results.
+- Native gateway errors carry policy and validation codes. A terminal
+  native stream error adds `failure_code`. The existing stream code and
+  OpenAI-compatible error format remain available.
+- Chat can cancel before session creation finishes. Local contention
+  and video errors give specific guidance. Windows tracking handles
+  local file URIs when MLflow is absent.
+- Recovered jobs wait for service readiness. Backup and restore check
+  pending work and deletion receipts. Explicitly confirmed profile
+  deletion verifies ownership and encrypted results before removing
+  dependent SQL records. Expiry still limits execution only.
+
+See the [source checks and limitations](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-phased-repairs).
+The unsigned installer predates these changes.
 
 ### Earlier work since 4.5.0
 

@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-005 |
 | Title | Open production work and release blockers |
-| Document version | v1.39.1 |
+| Document version | v1.39.2 |
 | Last updated | 2026-12-27 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -34,28 +34,35 @@ conditions, and exit gates remain authoritative in the active root plan.
 **December 27, 2026 · 4.6.0 · Draft PR and release blocked.** Start at the
 [latest handoff](HANDOFF.md#december-27-restart-point). The [full report](reports/production-readiness/2026/pr90/README.md)
 contains all 14 areas, evidence, recommendations and acceptance checks.
-The [current register](reports/production-readiness/2026/pr90/Remediation-status-4.6.0.csv) records 25 locally
+The [register at `a8aa70ec`](reports/production-readiness/2026/pr90/Remediation-status-4.6.0.csv) records 25 locally
 verified cases, 49 partial responses, 3 recorded decisions and 13 items
 requiring qualification. Use the [original PDF](reports/production-readiness/2026/pr90/Production-readiness-review.pdf)
 for the review at `2ab5866e`. The initial register deliberately retains
 the original open status.
 
-- [x] Reproduce the gateway fixture leak from `ac1b859d` and apply the
-      [owner-approved local repair](docs/VERIFICATION_VALIDATION_REPORT.md#tst-02-and-err-06).
-      Both orders and all 59 focused cases passed. No assertion changed.
-- [ ] Resolve the [failed Windows gate](docs/VERIFICATION_VALIDATION_REPORT.md#december-27-engineering-verification)
-      under [TST-02](reports/production-readiness/2026/pr90/README.md#tst-02) and [ERR-06](reports/production-readiness/2026/pr90/README.md#err-06).
-      Keep the three-run stop under AGENTS.md §4. Obtain Kevin's decision
-      before another full run or push. Keep the exact registration and
-      error assertions. No merge is authorized.
-- [x] Inspect the [existing hosted run](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52235635664)
-      for `ac1b859d`. Windows and Linux each failed only at the same
-      identity assertion. GitHub skipped combined coverage and Docker.
-- [ ] Review [PR #153 checks and open issues](docs/VERIFICATION_VALIDATION_REPORT.md#review-of-draft-pr-153)
-      with Kevin. Resolve CodeQL alerts #689 and #690 and the API-04/API-05
-      closed v1 response issue. Require both hosted backend suites and
-      combined coverage on the repaired revision. The Windows check
-      remains optional on `main`. Phase A still requires owner disposition.
+- [x] Restore both gateway bindings, keep the readiness assertions and
+      [verify the approved source changes](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-phased-repairs).
+      Both additional local Windows runs have been used. The second
+      failed only on malformed JSON. The [focused repair](docs/VERIFICATION_VALIDATION_REPORT.md#local-windows-qualification)
+      passed 151 tests. Obtain a new decision before any further retry.
+- [x] Address CodeQL #689 and #690, the ARC-01 import cycle, the
+      [v1 compatibility issue](docs/VERIFICATION_VALIDATION_REPORT.md#gateway-client-and-database-evidence)
+      and concurrent PostgreSQL admission. The SDK keeps plain lists
+      and uses explicit opt-in for pagination. Coverage includes denial codes,
+      conflicting score rejection and pre-dispatch chat cancellation.
+- [x] Check archive admission and stale deletion receipts, block job
+      dispatch during service failures and drain, preserve the upgraded
+      owner record, distinguish local contention and retain video references.
+      Use [confirmed-deletion evidence](docs/VERIFICATION_VALIDATION_REPORT.md#confirmed-profile-deletion)
+      for the scope of DAT-06.
+- [ ] Verify hosted Windows, Linux, combined coverage, Docker and security
+      checks for the exact head under review. Keep PR #153 a draft.
+      [The three required GitHub Actions checks](docs/VERIFICATION_VALIDATION_REPORT.md#branch-checks-and-hosted-suites)
+      now apply to `main` only. Phase A disposition remains separate.
+- [ ] Qualify recovery, service stops and explicitly confirmed deletion
+      with disposable data on the real five-service stack. Preserve
+      uncertain results and the second owner. Obtain a separate decision
+      on tenant scope, legal holds and any disposal schedule.
 - [ ] Keep [OPS-01](reports/production-readiness/2026/pr90/README.md#ops-01) and [OPS-02](reports/production-readiness/2026/pr90/README.md#ops-02)
       blocked. Require owner approval of the five service identities, provenance,
       digests and redistribution rights. Obtain trusted signing, timestamp
@@ -63,12 +70,15 @@ the original open status.
 - [ ] Follow [steps 1–4](reports/production-readiness/2026/pr90/README.md#prioritized-roadmap) for key custody,
       recovery, worker interruption, queued receipts and client compatibility.
       Confirm the approved egress boundary. Exercise disposable data only.
-- [x] Compare both [ARC-01 import orders](docs/VERIFICATION_VALIDATION_REPORT.md#arc-01)
-      in fresh interpreters. The gateway-first circular import reproduced.
-- [ ] Work through steps 5–8. Resolve [ARC-01](reports/production-readiness/2026/pr90/README.md#arc-01)
-      separately. Check the native OCR inventory and unresolved frozen imports,
-      PostgreSQL conflicts and restore, cancellation, concurrent pagination,
-      error schemas and correlation, and independent Linux visual review. Preserve the Windows references.
+- [x] Verify both [fresh import orders](docs/VERIFICATION_VALIDATION_REPORT.md#source-repairs-and-regression-checks)
+      after removing the Windows helper cycle. Keep the remaining
+      [ARC-01](reports/production-readiness/2026/pr90/README.md#arc-01)
+      dependency review separate.
+- [ ] Complete steps 5–8. Resolve native OCR redistribution and frozen
+      import questions. Verify PostgreSQL user concurrency, restore
+      and admission under load, cancellation after dispatch and installed
+      error correlation. Review the [skip register](docs/VERIFICATION_VALIDATION_REPORT.md#skip-register).
+      Independent Linux visual review remains open. Keep the Windows references.
 - [ ] Complete steps 9–11 on an authorized signed build. Include two clean hosts,
       upgrades, repair and rollback, recovery drills, independent traffic
       observation, resource and soak measurements, accessibility, provider

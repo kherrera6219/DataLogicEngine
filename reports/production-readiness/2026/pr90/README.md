@@ -2,7 +2,14 @@
 
 **High risk. Production and public release remain blocked.** The production service bundle still lacks authorization ([OPS-01](#ops-01)). The installer has no publisher signature ([OPS-02](#ops-02)). Keep provisioning disabled. Kevin Herrera retains the release decision.
 
-**Draft PR blocked.** The third Windows run had 4,869 passes, 19 skips, one failure and zero errors. The [gateway identity assertion](https://github.com/kherrera6219/DataLogicEngine/blob/a8aa70ec0537a9258b06f05c74416985dc6d8358/tests/unit/test_pr90_runtime.py#L269) failed before startup refusal could be exercised. All 56 focused cases passed. See [TST-02](#tst-02) and [ERR-06](#err-06). The owner retained the work for review. Further retries are on hold.
+**Follow-up on [draft PR #153](https://github.com/kherrera6219/DataLogicEngine/pull/153).**
+The original gateway assertion now passes on hosted Windows and Linux.
+Read the [phased verification](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#pr90-phased-repairs)
+for the tested revisions, subsequent failures and fixes, approved
+contract changes and remaining qualifications. The register, counts
+and finding narratives below retain their original review date and scope.
+
+**Original stop at `a8aa70ec`.** The third Windows run had 4,869 passes, 19 skips, one failure and zero errors. The [gateway identity assertion](https://github.com/kherrera6219/DataLogicEngine/blob/a8aa70ec0537a9258b06f05c74416985dc6d8358/tests/unit/test_pr90_runtime.py#L269) failed before startup refusal could be exercised. All 56 focused cases passed. See [TST-02](#tst-02) and [ERR-06](#err-06). The owner retained the work for review. At that checkpoint further retries required a new decision.
 
 **December 27, 2026 · PR90 · 14 areas · 90 findings**
 
@@ -11,6 +18,28 @@
 The PDF and [initial register](Remediation-register.csv) record 4.5.0 at [`2ab5866e`](https://github.com/kherrera6219/DataLogicEngine/commit/2ab5866e577e2e054c85a07dd5832bcb1b1948b9). The 4.6.0 engineering build came from [`b700ecff`](https://github.com/kherrera6219/DataLogicEngine/commit/b700ecff8d6673b59f5d56f9835b59551a3dfed8). A [test-only follow-up](https://github.com/kherrera6219/DataLogicEngine/compare/b700ecff8d6673b59f5d56f9835b59551a3dfed8...a8aa70ec0537a9258b06f05c74416985dc6d8358) addressed two fixture leaks. This report includes that revision, [`a8aa70ec`](https://github.com/kherrera6219/DataLogicEngine/commit/a8aa70ec0537a9258b06f05c74416985dc6d8358). The baseline has 2 Critical, 58 High, 29 Medium and 1 Low finding. Severity measures the original exposure. Read the current response before taking action.
 
 Open the HTML locally for search, filters and CSV export. On GitHub, use the finding links below. Refer to the [handoff](../../../../HANDOFF.md#december-27-restart-point), [open tasks](../../../../TODO.md#pr90-follow-up) and [release record](../../../../docs/RELEASE_READINESS_RECORD.md#current-decision) when resuming.
+
+## Follow-up by roadmap step
+
+The December 27 follow-up adds evidence for **28 of the 90 findings**.
+Each link in the second column opens the later verification. The other
+62 retain their recorded assessment. An entry here can be a repair,
+a check or a decision. Count release approvals separately. No installed
+qualification follows from a source check.
+
+| [Step](#prioritized-roadmap) | Later evidence on the draft | Original disposition retained |
+|---:|---|---|
+| 1 | [TST-01](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#branch-checks-and-hosted-suites) | [OPS-01](#ops-01), [OPS-02](#ops-02), [SEC-10](#sec-10) |
+| 2 | [DAT-05](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#confirmed-profile-deletion), [OPS-05](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#source-repairs-and-regression-checks) | [CON-02](#con-02), [DAT-01](#dat-01), [DAT-02](#dat-02), [DAT-03](#dat-03), [SEC-07](#sec-07) |
+| 3 | [CON-03](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#gateway-client-and-database-evidence), [CON-04](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#source-repairs-and-regression-checks) | [CFG-01](#cfg-01), [CON-01](#con-01), [ERR-01](#err-01), [ERR-05](#err-05), [OPS-03](#ops-03) |
+| 4 | — | [API-01](#api-01), [API-02](#api-02), [ERR-04](#err-04) |
+| 5 | [PRV-02](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#confirmed-profile-deletion), [SEC-11](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#windows-packaging), [SEC-09](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#source-repairs-and-regression-checks), [SEC-12](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#additional-qualification-evidence) | [CFG-03](#cfg-03), [PRV-01](#prv-01), [SEC-01](#sec-01), [SEC-02](#sec-02), [SEC-05](#sec-05), [SEC-06](#sec-06), [CFG-02](#cfg-02), [CFG-05](#cfg-05), [SEC-03](#sec-03), [SEC-04](#sec-04) |
+| 6 | [DAT-04](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#confirmed-profile-deletion), [ERR-06](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#local-windows-qualification), [OPS-04](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#source-repairs-and-regression-checks), [DAT-06](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#confirmed-profile-deletion) | [CON-05](#con-05), [ERR-03](#err-03), [PER-01](#per-01), [PER-02](#per-02), [PER-04](#per-04), [CFG-04](#cfg-04), [CON-06](#con-06), [ERR-02](#err-02), [PER-03](#per-03), [PER-05](#per-05) |
+| 7 | [API-05](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#gateway-client-and-database-evidence), [ARC-02](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#native-failure-handling), [UX-01](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#source-repairs-and-regression-checks), [UX-02](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#source-repairs-and-regression-checks), [API-03](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#native-failure-handling), [API-04](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#gateway-client-and-database-evidence), [QUA-04](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#source-repairs-and-regression-checks), [UX-03](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#source-repairs-and-regression-checks) | [API-06](#api-06), [UX-04](#ux-04) |
+| 8 | [TST-02](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#local-windows-qualification), [TST-03](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#source-repairs-and-regression-checks), [ARC-01](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#source-repairs-and-regression-checks), [OBS-03](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#additional-qualification-evidence), [TST-04](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#additional-qualification-evidence) | [OBS-01](#obs-01), [OBS-02](#obs-02), [QUA-01](#qua-01), [QUA-02](#qua-02), [OBS-04](#obs-04), [QUA-03](#qua-03), [QUA-06](#qua-06) |
+| 9 | [OPS-06](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#source-repairs-and-regression-checks) | [ARC-03](#arc-03), [ARC-05](#arc-05), [OBS-05](#obs-05), [PER-06](#per-06), [SEC-08](#sec-08), [TST-05](#tst-05), [CFG-06](#cfg-06), [OBS-06](#obs-06) |
+| 10 | — | [ARC-04](#arc-04), [ARC-06](#arc-06), [PRV-03](#prv-03), [PRV-04](#prv-04), [TST-06](#tst-06), [UX-05](#ux-05), [PRV-05](#prv-05), [PRV-06](#prv-06) |
+| 11 | [QUA-05](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#gateway-client-and-database-evidence) | [UX-06](#ux-06) |
 
 ## How to read current status
 
