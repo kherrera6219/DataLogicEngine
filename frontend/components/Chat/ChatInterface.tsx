@@ -746,6 +746,9 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
     }
 
     const controller = new AbortController();
+    // Retain the same correlation ID the API client sends. Video failures
+    // have a closed response body and may only echo the ID in headers.
+    const uploadReference = crypto.randomUUID();
     uploadAbort.current = controller;
     setUploading(true);
     try {
@@ -754,6 +757,7 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
       const endpoint = validation.video ? '/multimodal/video/analyze' : '/multimodal/document/process';
       const data = await request<unknown>(endpoint, {
         method: 'POST', body: formData, signal: controller.signal,
+        headers: { 'X-Correlation-ID': uploadReference },
       });
       if (controller.signal.aborted) return;
       const result = uploadResult(data, validation.video);
@@ -771,7 +775,7 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
       if (controller.signal.aborted) return;
       reportClientError(error, { module: 'ChatInterface', action: 'fileUpload' });
       const details = error instanceof ApiError ? error.payload as { request_id?: unknown; code?: string; max_size_bytes?: number } : null;
-      const ref = details?.request_id;
+      const ref = details?.request_id ?? (details?.code === 'VIDEO_ANALYSIS_FAILED' ? uploadReference : undefined);
       const reference = typeof ref === 'string' && /^[\w-]{1,128}$/.test(ref) ? ' Reference ' + ref + '.' : '';
       const reason = error instanceof ApiError && error.status === 413 && typeof details?.max_size_bytes === 'number'
         ? 'Upload exceeds the server limit of ' + (details.max_size_bytes / 1048576).toLocaleString() + ' MiB. Choose a smaller file.'
