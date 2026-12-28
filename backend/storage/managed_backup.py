@@ -722,7 +722,7 @@ def build_managed_backup_coordinator(app, runtime, resources):
     from backend.storage.chroma_http import ChromaHttpClient
     from backend.storage.object_store import get_object_store
     from backend.storage.restore_relationships import (
-        verify_knowledge_deletion_receipts,
+        verify_knowledge_receipts,
         verify_portable_events,
     )
 
@@ -732,7 +732,7 @@ def build_managed_backup_coordinator(app, runtime, resources):
         CrossStoreOutboxEvent.status != "succeeded"
     )
     outstanding = verify_portable_events(pending, operation="backup")
-    verify_knowledge_deletion_receipts(db.session, operation="backup")
+    verify_knowledge_receipts(db.session, operation="backup")
     redis_client = resources.own(redis.Redis.from_url(settings["redis_url"]))
     neo4j_driver = resources.own(
         GraphDatabase.driver(

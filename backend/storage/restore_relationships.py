@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import base64
 from collections.abc import Mapping
+import hashlib
 from itertools import groupby
+import json
 from operator import attrgetter
 from typing import Literal
 from uuid import UUID
-
-from sqlalchemy import func
 
 from backend.storage.chat_index_recovery import source_revision
 from backend.storage.chroma_security import safe_get_collection
@@ -37,13 +38,37 @@ def _verify_vector(client, collection, uid, content):
     return metadata[0]
 
 
-def verify_knowledge_deletion_receipts(
+def _verify_live_revision(row, operation):
+    if row.uid is None:
+        raise CoordinatedBackupError(f"{operation}_knowledge_authority_missing")
+    if row.destination not in {"neo4j", "chroma"}:
+        raise CoordinatedBackupError(f"{operation}_knowledge_destination_invalid")
+    # As in knowledge delivery, old records may lack an explicit revision.
+    # Matching downstream copies do not override the one recorded in SQL.
+    source = row.node_metadata
+    if isinstance(source, str):
+        try:
+            source = json.loads(source)
+        except ValueError as exc:
+            raise CoordinatedBackupError(
+                f"{operation}_knowledge_metadata_invalid"
+            ) from exc
+    if source is None:
+        return
+    if not isinstance(source, dict):
+        raise CoordinatedBackupError(f"{operation}_knowledge_metadata_invalid")
+    revision = source.get("source_revision")
+    if revision is not None and revision != row.source_revision:
+        raise CoordinatedBackupError(f"{operation}_knowledge_revision_mismatch")
+
+
+def verify_knowledge_receipts(
     session, *, operation: Literal["backup", "restore"]
 ) -> None:
-    """A delivery batch may finish between the two destinations for one node."""
+    """Check live SQL revisions and paired deletion receipts in one ordered scan."""
     from models import CrossStoreMaterializationState as State, KnowledgeGraphNode
 
-    # Fully pending work remains portable. Once either destination succeeds,
+    # Fully pending work remains portable. Once either deletion succeeds,
     # require the matching pair and SQL reconciliation before exporting.
     receipts = (
         session.query(
@@ -52,12 +77,12 @@ def verify_knowledge_deletion_receipts(
             State.source_revision,
             State.observed_revision,
             KnowledgeGraphNode.uid,
+            KnowledgeGraphNode.node_metadata,
         )
         .outerjoin(KnowledgeGraphNode, KnowledgeGraphNode.uid == State.entity_id)
         .filter(
             State.entity_type == "knowledge_graph_node",
             State.state == "succeeded",
-            func.substr(State.source_revision, 1, len("delete:")) == "delete:",
         )
         .order_by(State.entity_id)
         .yield_per(100)
@@ -67,6 +92,13 @@ def verify_knowledge_deletion_receipts(
     for _, rows in groupby(receipts, key=attrgetter("entity_id")):
         revisions = {}
         for row in rows:
+            if row.observed_revision != row.source_revision:
+                raise CoordinatedBackupError(
+                    f"{operation}_materialization_revision_mismatch"
+                )
+            if not row.source_revision.startswith("delete:"):
+                _verify_live_revision(row, operation)
+                continue
             if row.uid is not None:
                 raise CoordinatedBackupError(f"{reason}_conflict")
             if (
@@ -75,12 +107,10 @@ def verify_knowledge_deletion_receipts(
                 or not row.source_revision.removeprefix("delete:").strip()
             ):
                 raise CoordinatedBackupError(f"{reason}_invalid")
-            if row.observed_revision != row.source_revision:
-                raise CoordinatedBackupError(
-                    f"{operation}_materialization_revision_mismatch"
-                )
             revisions[row.destination] = row.source_revision
-        if revisions.keys() != required or revisions["chroma"] != revisions["neo4j"]:
+        if revisions and (
+            revisions.keys() != required or revisions["chroma"] != revisions["neo4j"]
+        ):
             raise CoordinatedBackupError(f"{reason}_mismatch")
 
 
@@ -157,16 +187,89 @@ def _verify_knowledge(session, state, chroma, graph):
         raise CoordinatedBackupError("restore_knowledge_owner_mismatch")
 
 
+def _verify_pending_result(session, event, operation):
+    """Tie a queued ciphertext to its job and delivery receipt before export or activation."""
+    from models import CrossStoreMaterializationState as State, GatewayAsyncRun as Job
+
+    reason = f"{operation}_pending_result_mismatch"
+    payload = event.payload
+    encoded = payload.get("body_base64")
+    metadata = payload.get("metadata")
+    if (
+        event.entity_type != "gateway_async_run_result"
+        or event.destination != "minio"
+        or event.operation != "put_object"
+        or payload.get("bucket") != "gateway-results"
+        or "body" in payload
+        or not isinstance(metadata, dict)
+        or metadata.get("encryption") not in ("dpapi:v1", "fernet:v1")
+        or not isinstance(metadata.get("request_id"), str)
+        or not isinstance(encoded, str)
+        or not encoded
+    ):
+        raise CoordinatedBackupError(reason)
+    try:
+        uid = UUID(event.entity_id)
+        body = base64.b64decode(encoded, validate=True)
+    except ValueError as exc:
+        raise CoordinatedBackupError(reason) from exc
+    digest = hashlib.sha256(body).hexdigest()
+    key = f"jobs/{uid}/result.enc"
+    if (
+        str(uid) != event.entity_id
+        or payload.get("key") != key
+        or payload.get("body_sha256") != digest
+        or event.source_revision != f"sha256:{digest}"
+    ):
+        raise CoordinatedBackupError(reason)
+
+    # Select only identifiers. The request and result need no decryption here.
+    job = session.query(Job.id).filter_by(
+        id=uid,
+        request_id=metadata["request_id"],
+        response_encryption=metadata["encryption"],
+        response_ciphertext=None,
+        response_storage="minio_ciphertext",
+        response_object_bucket="gateway-results",
+        response_object_key=key,
+        response_sha256=digest,
+        response_size_bytes=len(body),
+    )
+    receipt = session.query(State.id).filter_by(
+        entity_type=event.entity_type,
+        entity_id=event.entity_id,
+        destination=event.destination,
+        state="pending",
+        schema_version=event.schema_version,
+        source_revision=event.source_revision,
+        payload_sha256=event.payload_sha256,
+    )
+    matching = job.filter(
+        Job.status.in_(("completed", "failed", "cancelled")), receipt.exists()
+    )
+    if matching.first() is None:
+        raise CoordinatedBackupError(reason)
+
+
 def verify_portable_events(pending, *, operation: Literal["backup", "restore"]) -> int:
     """Check undelivered work without executing it or reading host-local files."""
     count = 0
     for event in pending.yield_per(100):
-        if event.status != "pending" or event.payload.get("body_path"):
+        if (
+            event.status != "pending"
+            or not isinstance(event.payload, dict)
+            or event.payload.get("body_path")
+        ):
             raise CoordinatedBackupError(
                 f"{operation}_outstanding_work_needs_reconciliation"
             )
         if canonical_payload_sha256(event.payload) != event.payload_sha256:
             raise CoordinatedBackupError(f"{operation}_pending_payload_mismatch")
+        if event.entity_type == "gateway_async_run_result" or (
+            event.destination == "minio"
+            and str(event.payload.get("bucket") or "").strip() == "gateway-results"
+        ):
+            _verify_pending_result(pending.session, event, operation)
         count += 1
     return count
 
@@ -190,7 +293,7 @@ def verify_restored_relationships(
     if pending.count() != outstanding:
         raise CoordinatedBackupError("restore_outstanding_work_mismatch")
     verify_portable_events(pending, operation="restore")
-    verify_knowledge_deletion_receipts(session, operation="restore")
+    verify_knowledge_receipts(session, operation="restore")
     for job in (
         session.query(GatewayAsyncRun)
         .filter_by(response_storage="minio_ciphertext")
@@ -201,24 +304,16 @@ def verify_restored_relationships(
             or job.response_object_key != f"jobs/{job.id}/result.enc"
         ):
             raise CoordinatedBackupError("restore_job_result_reference_mismatch")
-        work = pending.filter_by(
-            entity_type="gateway_async_run_result",
-            entity_id=str(job.id),
-            destination="minio",
-        ).one_or_none()
-        if work is not None:
-            reference = (
-                work.payload.get("bucket"),
-                work.payload.get("key"),
-                work.payload.get("body_sha256"),
+        work = (
+            pending.with_entities(CrossStoreOutboxEvent.id)
+            .filter_by(
+                entity_type="gateway_async_run_result",
+                entity_id=str(job.id),
+                destination="minio",
             )
-            if reference != (
-                job.response_object_bucket,
-                job.response_object_key,
-                job.response_sha256,
-            ):
-                raise CoordinatedBackupError("restore_pending_result_mismatch")
-        else:
+            .one_or_none()
+        )
+        if work is None:
             _verify_object(
                 store,
                 job.response_object_bucket,
