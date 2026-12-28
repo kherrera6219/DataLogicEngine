@@ -713,6 +713,22 @@ describe('ChatInterface', () => {
     expect(screen.getByText(/offline-queue/i)).toBeInTheDocument();
   });
 
+  it('explains local contention without blaming the provider or resending', async () => {
+    (api.chat.sendMessage as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
+      Object.assign(new ApiError('Busy', 429, { code: 'OWNER_BUSY' }), { retryAfter: '2' }),
+    );
+    renderChatInterface();
+    const textarea = await screen.findByPlaceholderText(/ask a compliance question/i);
+    fireEvent.change(textarea, { target: { value: 'Local concurrency limit' } });
+    fireEvent.click(screen.getByText('Send'));
+
+    expect(await screen.findByText(/another local operation.*retry after 2 seconds/i)).toBeInTheDocument();
+    expect(screen.queryByText(/provider is currently rate limited/i)).not.toBeInTheDocument();
+    expect(textarea).toBeEnabled();
+    expect(api.chat.sendMessage).toHaveBeenCalledTimes(1);
+    expect(request).not.toHaveBeenCalledWith('/gateway/offline-queue', expect.anything());
+  });
+
   it('should display trace links from rate-limited gateway errors without offline queuing', async () => {
     (api.chat.sendMessage as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
       new ApiError('Provider rate limited', 429, {

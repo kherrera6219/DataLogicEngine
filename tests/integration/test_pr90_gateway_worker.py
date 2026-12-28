@@ -18,6 +18,7 @@ from backend.observability.context import (
     current_run_id,
 )
 from backend.security.egress_audit_context import resolve_model_egress_audit
+from backend.runtime import APP_SERVICE_KEYS, ApplicationRuntime, RuntimePhase
 from extensions import db
 from models import (
     GatewayAsyncRun,
@@ -191,3 +192,134 @@ def test_interleaved_worker_context_and_egress_recovery(runner, monkeypatch):
         assert current_correlation_id() == "outer"
         assert current_job_id() is None and current_run_id() == "prior"
     assert observed == [("recovered-request", str(uid), "recovered-request")]
+
+
+@pytest.fixture
+def dispatch_runtime(app, monkeypatch, tmp_path):
+    runtime = ApplicationRuntime(app, runtime_root=tmp_path)
+    monkeypatch.setitem(app.extensions, "dle_runtime", runtime)
+    provider = AsyncMock(return_value=({"response": "ok"}, 200))
+    monkeypatch.setattr(api, "execute_gateway_job_payload", provider)
+    try:
+        yield runtime, provider
+    finally:
+        runtime.shutdown()
+
+
+@pytest.mark.parametrize("service", APP_SERVICE_KEYS)
+def test_dispatch_waits_for_required_service_recovery(
+    runner, dispatch_runtime, service, monkeypatch
+):
+    runtime, provider = dispatch_runtime
+    supervisor = runtime.supervisor
+    healthy = False
+    supervisor.register(service, required=True, probe=lambda: (healthy, "fixture"))
+    supervisor.enable_freshness(45)
+    runtime.start()
+    supervisor.probe(service)
+    uid = _queue()
+    submit = Mock(side_effect=runner._run)
+    monkeypatch.setattr(runner, "submit", submit)
+    healthy = True
+    for _ in range(2):
+        assert not runtime.admits_request("POST", "/api/v1/gateway/runs")
+        runner._reconcile_queued_once()
+        runner._run(str(uid))  # A previously submitted future can start late.
+        provider.assert_not_awaited()
+        submit.assert_not_called()
+        job = db.session.get(GatewayAsyncRun, uid)
+        assert job.status == "queued" and job.attempt_count == 0
+        assert job.started_at is None
+        db.session.remove()
+        supervisor.probe(service)
+    assert runtime.admits_request("POST", "/api/v1/gateway/runs")
+    runner._reconcile_queued_once()
+    runner._reconcile_queued_once()
+    provider.assert_awaited_once()
+    assert db.session.get(GatewayAsyncRun, uid).status == "completed"
+
+
+@pytest.mark.parametrize("after_claim", [False, True])
+def test_suspension_during_coordination_never_dispatches_or_replays_a_claim(
+    runner, dispatch_runtime, monkeypatch, after_claim
+):
+    runtime, provider = dispatch_runtime
+    runtime.start()
+    uid = _queue()
+    coordinator = Mock()
+    coordinator.acquire.return_value = True
+    coordinator.is_cancel_requested.return_value = False
+    runner._coordinator = coordinator
+    monkeypatch.setattr(runner, "submit", runner._run)
+
+    def suspend(*args, **kwargs):
+        runtime.handle_system_event("suspend")
+
+    if after_claim:
+        coordinator.record_state.side_effect = suspend
+    else:
+        coordinator.is_cancel_requested.side_effect = suspend
+    runner._run(str(uid))
+    provider.assert_not_awaited()
+    coordinator.release.assert_called_once()
+    job = db.session.get(GatewayAsyncRun, uid)
+    if after_claim:
+        assert job.status == "failed" and job.attempt_count == 1
+        assert job.error_code == "JOB_INTERRUPTED_RETRY_UNSAFE"
+    else:
+        assert job.status == "queued" and job.attempt_count == 0
+        assert job.started_at is None
+    db.session.remove()
+    coordinator.is_cancel_requested.side_effect = None
+    coordinator.record_state.side_effect = None
+    runtime.handle_system_event("resume")
+    runner._reconcile_queued_once()
+    runner._reconcile_queued_once()
+    assert provider.await_count == (0 if after_claim else 1)
+
+
+def test_startup_defers_dispatch_until_ready(runner, dispatch_runtime, monkeypatch):
+    runtime, provider = dispatch_runtime
+    uid = _queue()
+    monkeypatch.setattr(runner, "submit", runner._run)
+    runtime.on_phase(RuntimePhase.ROUTES_AND_WORKERS, lambda _: runner.start())
+    runtime.start()
+    provider.assert_not_awaited()
+    runner._reconcile_queued_once()
+    provider.assert_awaited_once()
+    assert db.session.get(GatewayAsyncRun, uid).status == "completed"
+
+
+def test_shutdown_scan_cannot_claim_new_work(runner, dispatch_runtime, monkeypatch):
+    runtime, provider = dispatch_runtime
+    monkeypatch.setattr(runner, "submit", runner._run)
+    runtime.on_shutdown(lambda _: runner._reconcile_queued_once())
+    runtime.start()
+    late = _queue("before-drain")
+    assert runtime.shutdown().success
+    provider.assert_not_awaited()
+    assert db.session.get(GatewayAsyncRun, late).attempt_count == 0
+
+
+def test_graceful_runtime_restart_replaces_stopped_runner_without_replay(
+    app, dispatch_runtime, monkeypatch
+):
+    runtime, provider = dispatch_runtime
+    monkeypatch.setitem(app.config, "DLE_GATEWAY_JOB_WORKERS", 1)
+    runtime.on_phase(
+        RuntimePhase.ROUTES_AND_WORKERS, lambda _: jobs.get_gateway_job_runner(app)
+    )
+    runtime.on_shutdown(lambda _: app.extensions["dle_gateway_job_runner"].stop())
+    runtime.start()
+    cancelled = _queue("cancel-on-stop")
+    assert runtime.shutdown().success
+    runtime.start()
+    runner = jobs.get_gateway_job_runner(app)
+    fresh = _queue("new-session")
+    runner._reconcile_queued_once()
+    # One worker makes this a barrier behind all previously submitted jobs.
+    runner._executor.submit(lambda: None).result(timeout=5)
+    assert db.session.get(GatewayAsyncRun, cancelled).status == "cancelled"
+    assert db.session.get(GatewayAsyncRun, fresh).status == "completed"
+    provider.assert_awaited_once()
+    assert provider.await_args.args[0]["request_id"] == "new-session"
