@@ -24,6 +24,10 @@ MAX_EXPANDED_BYTES = 100 * 1024 * 1024
 MAX_TEXT_CHARS = 4_000_000
 
 
+class DocumentProcessingError(ValueError):
+    """A bounded, content-free failure suitable for the requesting owner."""
+
+
 def _validate_word_archive(body: bytes):
     # Non-archives are rejected by the DOCX reader. Preflight actual ZIP
     # containers before it can expand XML, images or embedded objects.
@@ -33,7 +37,7 @@ def _validate_word_archive(body: bytes):
     with zipfile.ZipFile(stream) as archive:
         members = archive.infolist()
         if len(members) > MAX_ENTRIES:
-            raise ValueError("Document entry limit exceeded")
+            raise DocumentProcessingError("Document entry limit exceeded")
         expanded = 0
         for entry in members:
             path = PureWindowsPath(entry.filename)
@@ -43,10 +47,10 @@ def _validate_word_archive(body: bytes):
                 or entry.flag_bits & 1
                 or path.suffix.lower() in {".zip", ".docx", ".xlsx", ".pptx"}
             ):
-                raise ValueError("Unsupported document member")
+                raise DocumentProcessingError("Unsupported document member")
             expanded += entry.file_size
             if expanded > MAX_EXPANDED_BYTES:
-                raise ValueError("Document expansion limit exceeded")
+                raise DocumentProcessingError("Document expansion limit exceeded")
 
 
 def _bounded_text(parts, separator):
@@ -57,7 +61,7 @@ def _bounded_text(parts, separator):
             continue
         total += len(part) + (len(separator) if accepted else 0)
         if total > MAX_TEXT_CHARS:
-            raise ValueError("Document text limit exceeded")
+            raise DocumentProcessingError("Document text limit exceeded")
         accepted.append(part)
     return separator.join(accepted)
 
@@ -105,7 +109,7 @@ class DocumentProcessor:
             processor = self.supported_types[mime_type]
             result = processor(file_bytes, filename)
             if len(result["text"]) > MAX_TEXT_CHARS:
-                raise ValueError("Document text limit exceeded")
+                raise DocumentProcessingError("Document text limit exceeded")
             result["processed_at"] = datetime.now().isoformat()
             result["filename"] = filename
             result["mime_type"] = mime_type
@@ -113,6 +117,8 @@ class DocumentProcessor:
 
             logger.info("Document processed (%d bytes)", len(file_bytes))
             return result
+        except DocumentProcessingError:
+            raise
         except Exception as exc:
             logger.error("Document processing failed (%s)", type(exc).__name__)
             raise ValueError("Failed to process document") from exc
@@ -136,7 +142,9 @@ class DocumentProcessor:
             pdf_reader = pdf_reader_cls(pdf_file)
 
             if pdf_reader.is_encrypted or len(pdf_reader.pages) > MAX_PAGES:
-                raise ValueError("Document is encrypted or exceeds the page limit")
+                raise DocumentProcessingError(
+                    "Document is encrypted or exceeds the page limit"
+                )
             full_text = _bounded_text(
                 (page.extract_text() for page in pdf_reader.pages), "\n\n"
             )
@@ -159,12 +167,18 @@ class DocumentProcessor:
         self, file_bytes: bytes, filename: str, *, expected_format: str
     ) -> Dict[str, Any]:
         """Load the native image stack only for image requests."""
-        try:
-            from backend.services.image_ocr import extract_image_text
+        from backend.services.image_ocr import (
+            InvalidScan,
+            OcrUnavailable,
+            extract_image_text,
+        )
 
+        try:
             return extract_image_text(file_bytes, expected_format)
-        except (ImportError, OSError, RuntimeError, ValueError) as exc:
-            raise ValueError(f"Image OCR failed: {exc}") from exc
+        except (InvalidScan, OcrUnavailable) as exc:
+            raise DocumentProcessingError(f"Image OCR failed: {exc}") from exc
+        except (OSError, RuntimeError, ValueError) as exc:
+            raise DocumentProcessingError("Image OCR failed") from exc
 
     def _process_docx(self, file_bytes: bytes, filename: str) -> Dict[str, Any]:
         """Extract text from DOCX using python-docx."""

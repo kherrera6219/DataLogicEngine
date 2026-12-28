@@ -144,6 +144,7 @@ def _current_correlation_id() -> str | None:
 def track_request_metrics_start():
     """Track aggregate request counts for lightweight operational metrics."""
     g.request_started_at = time.perf_counter()
+    request.environ["dle.metrics_started"] = g.request_started_at
     get_application_runtime().metrics.begin_request()
 
 
@@ -166,21 +167,26 @@ def enforce_runtime_admission():
 @core_bp.after_app_request
 def track_request_metrics_end(response):
     """Ensure in-flight counter is decremented for all completed responses."""
-    route_label = _metric_route_label()
-    method = request.method.upper()
-    duration_ms = max(
-        0.0,
-        (time.perf_counter() - getattr(g, "request_started_at", time.perf_counter()))
-        * 1000.0,
-    )
-
-    get_application_runtime().metrics.record_request(
-        method,
-        route_label,
-        response.status_code,
-        duration_ms,
-    )
+    _finish_request_metrics(response.status_code)
     return response
+
+
+@core_bp.teardown_app_request
+def release_aborted_request(_error):
+    """Flask bypasses after_request when an exception propagates."""
+    _finish_request_metrics(500)
+
+
+def _finish_request_metrics(status_code):
+    started = request.environ.pop("dle.metrics_started", None)
+    if started is None:
+        return
+    get_application_runtime().metrics.record_request(
+        request.method.upper(),
+        _metric_route_label(),
+        status_code,
+        max(0.0, (time.perf_counter() - started) * 1000.0),
+    )
 
 
 def _sanitize_server_error_payload(payload: dict) -> tuple[dict, bool]:
@@ -505,7 +511,13 @@ def csrf_for_forms_only():
     if is_api_like_request:
         # Presence of an additional API header does not prove that it is the
         # authenticated principal. Preserve CSRF checks for cookie-bearing calls.
-        if _request_uses_session_cookie() and request.blueprint != "openai_compat":
+        if _request_uses_session_cookie():
+            view = current_app.view_functions.get(request.endpoint)
+            if getattr(view, "__dle_auth_guard__", "") == "gateway-api-key-or-session":
+                from backend.llm_gateway.api import _verified_client_key
+
+                if _verified_client_key() is not None:
+                    return None
             if _request_uses_signed_desktop_auth():
                 return None
             if not _is_trusted_origin_request():
