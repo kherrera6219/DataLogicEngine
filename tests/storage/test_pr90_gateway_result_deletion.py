@@ -165,6 +165,10 @@ def test_expired_result_survives_until_confirmed_wipe(client, profile):
         "processing",
         "stale_state",
         "shared_delivery",
+        "padded_pending_alias",
+        "foreign_receipt",
+        "missing_live_receipt",
+        "wrong_revision",
         "listing_failed",
         "running",
     ],
@@ -203,6 +207,26 @@ def test_uncertain_authority_preserves_results_and_sql(
     elif problem == "shared_delivery":
         second = CrossStoreOutboxEvent.query.filter_by(entity_id=str(p.other_uid)).one()
         second.payload = {**second.payload, "key": p.key}
+    elif problem == "padded_pending_alias":
+        second = CrossStoreOutboxEvent.query.filter_by(entity_id=str(p.other_uid)).one()
+        second.entity_type = "ingestion_file_source"
+        second.status = "pending"
+        second.payload = {
+            **second.payload,
+            "bucket": f" {BUCKET} ",
+            "key": f" {p.key}\t",
+        }
+    elif problem in {"foreign_receipt", "missing_live_receipt", "wrong_revision"}:
+        metadata = dict(p.store.get_info(BUCKET, p.key).metadata)
+        if problem == "foreign_receipt":
+            foreign = p.store.get_info(BUCKET, p.other_key).metadata
+            assert metadata["payload_sha256"] != foreign["payload_sha256"]
+            metadata = dict(foreign)
+        elif problem == "missing_live_receipt":
+            del metadata["payload_sha256"]
+        else:
+            metadata["source_revision"] = "sha256:" + "0" * 64
+        p.store.put(BUCKET, p.key, p.store.get(BUCKET, p.key), metadata=metadata)
     elif problem == "listing_failed":
         monkeypatch.setattr(p.store, "list", Mock(side_effect=OSError("fixture")))
     elif problem == "running":
