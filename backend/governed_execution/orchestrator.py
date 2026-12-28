@@ -96,7 +96,18 @@ def _account_preferences(user_id: int) -> Any:
     from models import UserAIPreferences
 
     try:
-        return UserAIPreferences.query.filter_by(user_id=user_id).first()
+        # Read the current decision even when the session still holds a
+        # preference object from before the persona calls.
+        return (
+            UserAIPreferences.query.filter_by(user_id=user_id)
+            .with_entities(
+                UserAIPreferences.ai_processing_enabled,
+                UserAIPreferences.store_chat_history,
+                UserAIPreferences.preferred_provider,
+                UserAIPreferences.preferred_model,
+            )
+            .first()
+        )
     except Exception as exc:
         raise _PreferencesUnavailable from exc
 
