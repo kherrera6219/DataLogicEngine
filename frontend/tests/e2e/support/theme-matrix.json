@@ -1,0 +1,6 @@
+{
+  "routes": ["/", "/about", "/dashboard", "/chat", "/projects", "/settings", "/simulations", "/mcp"],
+  "themes": ["dark", "light"],
+  "viewport": { "width": 1440, "height": 900 },
+  "scale": 1
+}

@@ -35,6 +35,37 @@ describe('trace API', () => {
     expect(apiBase.request).toHaveBeenNthCalledWith(3, '/trace/runs?per_page=1');
   });
 
+  it('returns bounded trace pagination and safely encodes filters', async () => {
+    const page = {
+      page: 2, per_page: 100, pages: 2, total: 101,
+      runs: [{ run_id: 'last', status: 'policy block', created_at: null }],
+    };
+    vi.mocked(apiBase.request).mockResolvedValueOnce(page);
+    await expect(trace.listPage({ page: 2, perPage: 250, status: 'policy block' })).resolves.toEqual(page);
+    expect(apiBase.request).toHaveBeenCalledWith('/trace/runs?page=2&per_page=100&status=policy+block');
+  });
+
+  it('distinguishes a documented empty page from missing or inconsistent pagination', async () => {
+    const empty = { page: 1, per_page: 20, pages: 0, total: 0, runs: [] };
+    vi.mocked(apiBase.request).mockResolvedValueOnce(empty);
+    await expect(trace.listPage()).resolves.toEqual(empty);
+    for (const malformed of [[], { runs: [] }, { ...empty, page: 2 }, { ...empty, pages: 2 }, { ...empty, total: -1 }]) {
+      vi.mocked(apiBase.request).mockResolvedValueOnce(malformed);
+      await expect(trace.listPage()).rejects.toThrow('Invalid trace pagination');
+    }
+    await expect(trace.listPage({ page: 0 })).rejects.toThrow(RangeError);
+  });
+
+  it('preserves legacy arrays and rejects malformed trace rows or envelopes', async () => {
+    const legacy = [{ run_id: 'old', status: 'completed', created_at: null }];
+    vi.mocked(apiBase.request).mockResolvedValueOnce(legacy);
+    await expect(trace.list()).resolves.toEqual(legacy);
+    for (const malformed of [null, {}, { runs: 'unavailable' }, [null], { runs: [{ status: 'failed' }] }]) {
+      vi.mocked(apiBase.request).mockResolvedValueOnce(malformed);
+      await expect(trace.list()).rejects.toThrow('Invalid trace list');
+    }
+  });
+
   it('gets a specific trace by encoded ID', async () => {
     vi.mocked(apiBase.request).mockResolvedValueOnce({ id: '123' });
     await trace.get('abc/123');

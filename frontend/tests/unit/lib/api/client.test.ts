@@ -394,6 +394,37 @@ describe('lib/api/client', () => {
       });
     });
 
+    it('reports a rejected provider key without repeating chat or clearing the desktop session', async () => {
+      vi.mocked(shouldUseDesktopSessionFlow).mockReturnValue(true);
+      const payload = { code: 'INVALID_API_KEY', error: 'Provider refused the key', run_id: 'run-test' };
+      const fetchMock = vi.fn().mockResolvedValue(createMockResponse({ status: 401, ok: false, json: payload }));
+      vi.stubGlobal('fetch', fetchMock);
+      const { request } = await loadClientModule();
+      const { removeLocalStorageItem } = await import('@/lib/state/storage');
+      await expect(request('/gateway/chat', { method: 'POST', headers: { 'X-CSRF-Token': 'ok' } }))
+        .rejects.toMatchObject({ status: 401, payload });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(removeLocalStorageItem).not.toHaveBeenCalled();
+    });
+
+    it('preserves the quota response and retry delay after genuine chat session recovery', async () => {
+      vi.mocked(shouldUseDesktopSessionFlow).mockReturnValue(true);
+      const quota = { code: 'DAILY_LIMIT', error: 'Quota exceeded' };
+      const fetchMock = vi.fn()
+        .mockResolvedValueOnce(createMockResponse({ status: 401, ok: false, json: { code: 'AUTHENTICATION_REQUIRED', error: 'Expired' } }))
+        .mockResolvedValueOnce(createMockResponse({ json: { nonce: 'nonce' } }))
+        .mockResolvedValueOnce(createMockResponse({ json: { authenticated: true } }))
+        .mockResolvedValueOnce(createMockResponse({ json: { csrf_token: 'new' } }))
+        .mockResolvedValueOnce(createMockResponse({ status: 429, ok: false, json: quota, headers: { 'Retry-After': '15' } }));
+      vi.stubGlobal('fetch', fetchMock);
+      const { request } = await loadClientModule();
+      const body = JSON.stringify({ request_id: 'same-request' });
+      await expect(request('/gateway/chat', { method: 'POST', headers: { 'X-CSRF-Token': 'old' }, body }))
+        .rejects.toMatchObject({ status: 429, payload: quota, retryAfter: '15' });
+      expect(fetchMock).toHaveBeenCalledTimes(5);
+      expect(fetchMock.mock.calls[4][1].body).toBe(body);
+    });
+
     it('preserves structured non-OK payloads on ApiError', async () => {
       const errorPayload = {
         error: 'Gateway failed',

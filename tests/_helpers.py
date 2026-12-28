@@ -20,12 +20,13 @@ re-exports these names for backward compatibility.
 """
 
 import os
+import tempfile
 from pathlib import Path
 
 from extensions import db
 
-_ROOT_DIR = Path(__file__).resolve().parent.parent
-TEST_DB_PATH = _ROOT_DIR / "test_suite.sqlite3"
+_BOOTSTRAP = tempfile.TemporaryDirectory(prefix="dle-bootstrap-")
+TEST_DB_PATH = Path(_BOOTSTRAP.name) / "bootstrap.sqlite3"
 # The test database URI. Defaults to a local SQLite file (the desktop default);
 # set ``TEST_DATABASE_URL`` to point the suite at the app's local internal
 # PostgreSQL for dual-engine coverage (e.g. after `start_local_stack.ps1`).

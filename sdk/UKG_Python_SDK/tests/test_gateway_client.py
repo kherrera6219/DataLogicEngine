@@ -65,6 +65,7 @@ def test_sync_gateway_chat_is_typed_and_automatically_idempotent() -> None:
     finally:
         client.close()
 
+    assert isinstance(result, GatewayResult)
     assert result.response == "governed answer"
     assert result.gateway_contract_version == "dle-gateway.v1"
     assert seen[0]["virtual_model"] == "dle-standard"
@@ -162,6 +163,7 @@ def test_sdk_retries_only_idempotent_writes_and_preserves_typed_conflict() -> No
         result = client.gateway.chat([{"role": "user", "content": "hello"}])
     finally:
         client.close()
+    assert isinstance(result, GatewayResult)
     assert result.response == "governed answer"
     assert calls == 2
 
