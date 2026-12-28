@@ -85,15 +85,12 @@ tabulate==0.9.0
 gunicorn==24.1.1
 sentry-sdk==2.51.0
 web3==7.15.0
-reportlab==4.4.9
 
 # Multimodal/document processing used by backend services
 beautifulsoup4==4.14.3
 soupsieve==4.0  # addresses CVE-2026-126190
 opencv-python-headless==4.13.0.92
-Pillow==13.0.0
 pypdf==7.2.0
-pytesseract==0.3.13
 python-docx==1.2.0
 
 # Windows-only integrations

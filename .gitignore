@@ -27,6 +27,7 @@ instance/
 databases/
 
 # Build outputs
+/.build-tools/
 frontend/build/
 frontend/dist/
 frontend/dist-*/

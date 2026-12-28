@@ -1,11 +1,12 @@
 """
 Document Processor - PRODUCTION VERSION
 ---------------------------------------
-Real document processing using pypdf, pytesseract, and python-docx.
+Document processing using pypdf, OpenCV, local Tesseract and python-docx.
 """
 
 import logging
 import io
+from functools import partial
 from typing import Dict, Any, cast
 from datetime import datetime
 from flask import current_app, has_app_context
@@ -22,9 +23,9 @@ class DocumentProcessor:
     def __init__(self):
         self.supported_types = {
             "application/pdf": self._process_pdf,
-            "image/png": self._process_image,
-            "image/jpeg": self._process_image,
-            "image/jpg": self._process_image,
+            "image/png": partial(self._process_image, expected_format="PNG"),
+            "image/jpeg": partial(self._process_image, expected_format="JPEG"),
+            "image/jpg": partial(self._process_image, expected_format="JPEG"),
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document": self._process_docx,
             "text/plain": self._process_text,
         }
@@ -118,33 +119,16 @@ class DocumentProcessor:
             logger.error(f"PDF processing error: {e}")
             raise ValueError(f"PDF processing failed: {e}")
 
-    def _process_image(self, file_bytes: bytes, filename: str) -> Dict[str, Any]:
-        """Extract text from image using pytesseract OCR."""
+    def _process_image(
+        self, file_bytes: bytes, filename: str, *, expected_format: str
+    ) -> Dict[str, Any]:
+        """Load the native image stack only for image requests."""
         try:
-            from PIL import Image
-            import pytesseract
+            from backend.services.image_ocr import extract_image_text
 
-            image = Image.open(io.BytesIO(file_bytes))
-            text = pytesseract.image_to_string(image)
-
-            return {
-                "text": text,
-                "metadata": {
-                    "type": "image",
-                    "format": image.format,
-                    "size": image.size,
-                    "mode": image.mode,
-                },
-            }
-        except ImportError as e:
-            logger.warning(f"OCR libraries not installed: {e}")
-            return {
-                "text": "[Image OCR requires PIL and pytesseract libraries]",
-                "metadata": {"type": "image", "error": "OCR libraries not installed"},
-            }
-        except Exception as e:
-            logger.error(f"Image processing error: {e}")
-            raise ValueError(f"Image OCR failed: {e}")
+            return extract_image_text(file_bytes, expected_format)
+        except (ImportError, OSError, RuntimeError, ValueError) as exc:
+            raise ValueError(f"Image OCR failed: {exc}") from exc
 
     def _process_docx(self, file_bytes: bytes, filename: str) -> Dict[str, Any]:
         """Extract text from DOCX using python-docx."""

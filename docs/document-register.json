@@ -1,7 +1,7 @@
 {
   "schema_version": "dle.document-register.v1",
   "product_version": "4.5.0",
-  "collection_release": "2026.12.26.6",
+  "collection_release": "2026.12.27.2",
   "sections": {
     "24": "Architecture decisions",
     "25": "Application change history",
@@ -452,15 +452,15 @@
       "id": "DLE-ROOT-001",
       "path": "README.md",
       "title": "Product entry point",
-      "revision": "3.2.0",
+      "revision": "3.2.1",
       "status": "In Review",
       "owner": "Product Engineering",
-      "last_updated": "2026-12-26",
+      "last_updated": "2026-12-27",
       "section": "01",
       "kind": "explanation",
       "class": "product_public",
       "assurance_status": "release_blocked",
-      "sha256": "34779eb0cd1818b2ae01913d59cff1094775111a67b09def6fc68c71593cb705"
+      "sha256": "dd8182eb9d3c27dfd141c751c646383e44668b8a38cea5475576f665e77984c3"
     },
     "DLE-ROOT-002": {
       "id": "DLE-ROOT-002",
@@ -559,10 +559,10 @@
       "id": "DLE-USER-001",
       "path": "docs/USER_GUIDE.md",
       "title": "User guide",
-      "revision": "4.6.2",
+      "revision": "4.6.3",
       "status": "In Review",
       "owner": "Product Engineering",
-      "last_updated": "2026-12-26",
+      "last_updated": "2026-12-27",
       "section": "03",
       "kind": "how-to",
       "class": "user_admin_support",
@@ -570,7 +570,7 @@
       "secondary_kinds": [
         "tutorial"
       ],
-      "sha256": "2038e2184ee4b08f54402e0a84b751f638a64e87d7d18212e348edcc48b8fb3d"
+      "sha256": "36b6ae72dc1ebb063decce3fdc4eac8a8fa708f2ff4dd5e7fd81bd5405096d9e"
     },
     "DLE-USER-002": {
       "id": "DLE-USER-002",
@@ -763,10 +763,10 @@
       "id": "DLE-ENG-006",
       "path": "docs/DEVELOPER_GUIDE.md",
       "title": "Developer build, test, packaging, and reproducibility guide",
-      "revision": "3.10.0",
+      "revision": "3.10.1",
       "status": "In Review",
       "owner": "Platform Engineering",
-      "last_updated": "2026-12-26",
+      "last_updated": "2026-12-27",
       "section": "07",
       "kind": "how-to",
       "class": "engineering_maintenance",
@@ -776,7 +776,7 @@
         "DLE-99-078",
         "DLE-99-123"
       ],
-      "sha256": "6d9042e1d50c508e4fd84fa454c4424db90f1d5fb13b72b52379fd5ef9b6ef1c"
+      "sha256": "4913411903f5fafaafec3c5340621c5d1ecd6e8cab7c0685bfbe8821fb963e7f"
     },
     "DLE-ENG-007": {
       "id": "DLE-ENG-007",
@@ -906,10 +906,10 @@
       "id": "DLE-ASR-007",
       "path": "docs/THIRD_PARTY_SOFTWARE_INDEX.md",
       "title": "SBOM, licensing, redistribution, and notices index",
-      "revision": "1.2.1",
+      "revision": "1.2.3",
       "status": "In Review",
       "owner": "Release Engineering",
-      "last_updated": "2026-12-26",
+      "last_updated": "2026-12-27",
       "section": "06",
       "kind": "reference",
       "class": "assurance_release_external",
@@ -917,16 +917,16 @@
       "supersedes": [
         "DLE-99-097"
       ],
-      "sha256": "46ff0966af522d0540bb53d17f986cd8257d0dbac86b8fbac55e4b64b7be07db"
+      "sha256": "1972468c9d7f19fa8fe70cfbeb479a359979ae9e6d2c8135eb8aa7570585d205"
     },
     "DLE-ASR-008": {
       "id": "DLE-ASR-008",
       "path": "docs/RELEASE_READINESS_RECORD.md",
       "title": "Release readiness and go-no-go record",
-      "revision": "1.9.2",
+      "revision": "1.9.3",
       "status": "In Review",
       "owner": "Release Authority",
-      "last_updated": "2026-12-26",
+      "last_updated": "2026-12-27",
       "section": "09",
       "kind": "record",
       "class": "assurance_release_external",
@@ -934,7 +934,7 @@
       "supersedes": [
         "DLE-99-093"
       ],
-      "sha256": "83acf380d16f4b48989d143d802dd807bf39ba78e4bf31614f110485d07d3414"
+      "sha256": "8fe73adac36b527dc7be52b883dc00e7740ca061afb20f441591f5ad44da59f7"
     },
     "DLE-EXT-001": {
       "id": "DLE-EXT-001",
@@ -1013,10 +1013,10 @@
       "id": "DLE-00-003",
       "path": "docs/document-register.json",
       "title": "Document register",
-      "revision": "1.0.5",
+      "revision": "1.0.7",
       "status": "Reference",
       "owner": "Platform Engineering",
-      "last_updated": "2026-12-26",
+      "last_updated": "2026-12-27",
       "section": "00",
       "kind": "reference"
     },
@@ -1024,10 +1024,10 @@
       "id": "DLE-00-004",
       "path": "docs/MASTER_INDEX.md",
       "title": "Master documentation index",
-      "revision": "1.0.5",
+      "revision": "1.0.7",
       "status": "Reference",
       "owner": "Platform Engineering",
-      "last_updated": "2026-12-26",
+      "last_updated": "2026-12-27",
       "section": "00",
       "kind": "reference"
     },
@@ -1035,10 +1035,10 @@
       "id": "DLE-00-005",
       "path": "docs/DOCUMENTATION_CHANGELOG.md",
       "title": "Documentation collection changelog",
-      "revision": "1.0.5",
+      "revision": "1.0.7",
       "status": "Reference",
       "owner": "Platform Engineering",
-      "last_updated": "2026-12-26",
+      "last_updated": "2026-12-27",
       "section": "00",
       "kind": "reference"
     },
@@ -1046,10 +1046,10 @@
       "id": "DLE-00-006",
       "path": "docs/README.md",
       "title": "Documentation portal",
-      "revision": "1.0.5",
+      "revision": "1.0.7",
       "status": "Reference",
       "owner": "Platform Engineering",
-      "last_updated": "2026-12-26",
+      "last_updated": "2026-12-27",
       "section": "00",
       "kind": "reference"
     },
@@ -1057,10 +1057,10 @@
       "id": "DLE-00-007",
       "path": "docs/DOCS_VERSION.json",
       "title": "Collection version",
-      "revision": "2.20.6",
+      "revision": "2.20.8",
       "status": "Reference",
       "owner": "Platform Engineering",
-      "last_updated": "2026-12-26",
+      "last_updated": "2026-12-27",
       "section": "00",
       "kind": "reference"
     },
@@ -1152,10 +1152,10 @@
       "id": "DLE-00-008",
       "path": "config/documentation-authority.json",
       "title": "Documentation authority compatibility view",
-      "revision": "1.0.5",
+      "revision": "1.0.7",
       "status": "Reference",
       "owner": "Platform Engineering",
-      "last_updated": "2026-12-26",
+      "last_updated": "2026-12-27",
       "section": "00",
       "kind": "reference"
     },
@@ -1175,10 +1175,10 @@
       "id": "DLE-90-002",
       "path": "docs/DOCUMENTATION_BOM.md",
       "title": "Documentation bill of materials",
-      "revision": "1.0.5",
+      "revision": "1.0.7",
       "status": "Reference",
       "owner": "Platform Engineering",
-      "last_updated": "2026-12-26",
+      "last_updated": "2026-12-27",
       "section": "90",
       "kind": "reference"
     },
@@ -1186,10 +1186,10 @@
       "id": "DLE-90-003",
       "path": "docs/DOCUMENTATION_CROSSWALK.md",
       "title": "Documentation disposition crosswalk",
-      "revision": "1.0.5",
+      "revision": "1.0.7",
       "status": "Reference",
       "owner": "Platform Engineering",
-      "last_updated": "2026-12-26",
+      "last_updated": "2026-12-27",
       "section": "90",
       "kind": "reference"
     },
@@ -1357,11 +1357,11 @@
       "id": "DLE-04-002",
       "path": "docs/atlas/index.html",
       "title": "Governed trace explorer",
-      "revision": "1.0.4",
+      "revision": "1.0.6",
       "status": "Reference",
       "assurance_status": "qualification_only",
       "owner": "Architecture",
-      "last_updated": "2026-12-26",
+      "last_updated": "2026-12-27",
       "section": "04",
       "kind": "reference",
       "report_sha256_lf": "c6cfe1adebe835ba7c6e35b562601688b65c5c8f07096b76d7907c92305be6ff"
@@ -6444,6 +6444,164 @@
           "title": "Governed trace explorer",
           "revision": "1.0.4",
           "fingerprint": "db923c3096de26075ae914b98047697bf9f092770bd1476875b524fd3d839ece"
+        }
+      }
+    },
+    {
+      "release": "2026.12.27.1",
+      "product_version": "4.5.0",
+      "note": "Cover native English OCR, the Pillow-free Python lock, compliance PDF export and Windows packaging checks.",
+      "changes": {
+        "DLE-ROOT-001": {
+          "path": "README.md",
+          "title": "Product entry point",
+          "revision": "3.2.1",
+          "fingerprint": "151ba9b8942731a905596e081f3185690e78df4da214fddad32e30a46132a383"
+        },
+        "DLE-USER-001": {
+          "path": "docs/USER_GUIDE.md",
+          "title": "User guide",
+          "revision": "4.6.3",
+          "fingerprint": "301593e8a7a76149667705f09ceb850860bdf1ae9614ab4add72536db41761ab"
+        },
+        "DLE-ENG-006": {
+          "path": "docs/DEVELOPER_GUIDE.md",
+          "title": "Developer build, test, packaging, and reproducibility guide",
+          "revision": "3.10.1",
+          "fingerprint": "fe0a00ecd47f0d53c5df6927744025675eb538b7064471eacdb8334f1a71a65d"
+        },
+        "DLE-ASR-007": {
+          "path": "docs/THIRD_PARTY_SOFTWARE_INDEX.md",
+          "title": "SBOM, licensing, redistribution, and notices index",
+          "revision": "1.2.2",
+          "fingerprint": "733ac7d23fb0fe7e02b2031365e46e59fb176f5b8e706b1203ab337999680f07"
+        },
+        "DLE-ASR-008": {
+          "path": "docs/RELEASE_READINESS_RECORD.md",
+          "title": "Release readiness and go-no-go record",
+          "revision": "1.9.3",
+          "fingerprint": "40ee42dc2fcd5f2c7f3cb4f44aa4c0f1cb323454f13873f40d28e9f7882303dc"
+        },
+        "DLE-00-003": {
+          "path": "docs/document-register.json",
+          "title": "Document register",
+          "revision": "1.0.6",
+          "fingerprint": "275f56f6c3d39bdacf1373b9a087b474c6ea6d05f563f9c7a1b534d3526db3ec"
+        },
+        "DLE-00-004": {
+          "path": "docs/MASTER_INDEX.md",
+          "title": "Master documentation index",
+          "revision": "1.0.6",
+          "fingerprint": "d74ab2455153a6d3f6ed4906d6e3ebbc0bfb4d74e2ded4c5a316294814be825e"
+        },
+        "DLE-00-005": {
+          "path": "docs/DOCUMENTATION_CHANGELOG.md",
+          "title": "Documentation collection changelog",
+          "revision": "1.0.6",
+          "fingerprint": "8495977f6c1fb4c409692b726b1700df5886a5da846fb2cea34aa0b8431a54f3"
+        },
+        "DLE-00-006": {
+          "path": "docs/README.md",
+          "title": "Documentation portal",
+          "revision": "1.0.6",
+          "fingerprint": "391ae7086a367d172a5d2114b02a8de510bfa1ec4b1aa9493094b8e984743e64"
+        },
+        "DLE-00-007": {
+          "path": "docs/DOCS_VERSION.json",
+          "title": "Collection version",
+          "revision": "2.20.7",
+          "fingerprint": "2197b5474746d08cfe28f13316d6c063f891cd6275d58cde7e3862635941d27e"
+        },
+        "DLE-00-008": {
+          "path": "config/documentation-authority.json",
+          "title": "Documentation authority compatibility view",
+          "revision": "1.0.6",
+          "fingerprint": "d755e0d736eced1d0a66ab3a885e70b9f3d4d7de5c445a135ec5e65111483d57"
+        },
+        "DLE-90-002": {
+          "path": "docs/DOCUMENTATION_BOM.md",
+          "title": "Documentation bill of materials",
+          "revision": "1.0.6",
+          "fingerprint": "0952ae492806071614b6f32ccdd876b7b2a1e2febde624b7b95a698074c61a22"
+        },
+        "DLE-90-003": {
+          "path": "docs/DOCUMENTATION_CROSSWALK.md",
+          "title": "Documentation disposition crosswalk",
+          "revision": "1.0.6",
+          "fingerprint": "e45d07f0d2f0e63d38a6a0e41c7eed7733132cd56971419e16635bab5034d11c"
+        },
+        "DLE-04-002": {
+          "path": "docs/atlas/index.html",
+          "title": "Governed trace explorer",
+          "revision": "1.0.5",
+          "fingerprint": "0542c625e84f5401a11bf23ca986ec89b65f46db69a4243b9fa521dfe52869e4"
+        }
+      }
+    },
+    {
+      "release": "2026.12.27.2",
+      "product_version": "4.5.0",
+      "note": "Preserve the October Python dependency inventory and distinguish it from the current universal and platform-specific locks.",
+      "changes": {
+        "DLE-ASR-007": {
+          "path": "docs/THIRD_PARTY_SOFTWARE_INDEX.md",
+          "title": "SBOM, licensing, redistribution, and notices index",
+          "revision": "1.2.3",
+          "fingerprint": "17d9fdbca1445251939396e6c2d699137263742033815b76446db96e12046594"
+        },
+        "DLE-00-003": {
+          "path": "docs/document-register.json",
+          "title": "Document register",
+          "revision": "1.0.7",
+          "fingerprint": "2cf7761c78c7ab5caffc7a0094ca6bbdd43435a1751648058b8ee6456b362827"
+        },
+        "DLE-00-004": {
+          "path": "docs/MASTER_INDEX.md",
+          "title": "Master documentation index",
+          "revision": "1.0.7",
+          "fingerprint": "41501589748480214d7a20409b4c1d7c922ef17fd4747cbaf79dc747485ef72b"
+        },
+        "DLE-00-005": {
+          "path": "docs/DOCUMENTATION_CHANGELOG.md",
+          "title": "Documentation collection changelog",
+          "revision": "1.0.7",
+          "fingerprint": "0d8e903e6515854c1ada44532de99fed4c5413751c322f5adce23db4141cc8f9"
+        },
+        "DLE-00-006": {
+          "path": "docs/README.md",
+          "title": "Documentation portal",
+          "revision": "1.0.7",
+          "fingerprint": "383376e5dcf9819aefb6054f79c9affd19720f67e8cdf62938849d9e449298b1"
+        },
+        "DLE-00-007": {
+          "path": "docs/DOCS_VERSION.json",
+          "title": "Collection version",
+          "revision": "2.20.8",
+          "fingerprint": "a17c751aaeab3c0005fcf0d2daacb014745f0d55a2144a2a6ee63fc91d0ab188"
+        },
+        "DLE-00-008": {
+          "path": "config/documentation-authority.json",
+          "title": "Documentation authority compatibility view",
+          "revision": "1.0.7",
+          "fingerprint": "e8b37c24d873868aa08acd6a4b5aeb2cdf54454aa6208d71844f29deba6bb066"
+        },
+        "DLE-90-002": {
+          "path": "docs/DOCUMENTATION_BOM.md",
+          "title": "Documentation bill of materials",
+          "revision": "1.0.7",
+          "fingerprint": "c3d7c93734f7c22d8176d0f6e58aa2a4416d9fb489943fe9d067d11a8208add0"
+        },
+        "DLE-90-003": {
+          "path": "docs/DOCUMENTATION_CROSSWALK.md",
+          "title": "Documentation disposition crosswalk",
+          "revision": "1.0.7",
+          "fingerprint": "a693b1fa23a624415884e23df318d5ea832a946e46f57ed1c336576c79f833cc"
+        },
+        "DLE-04-002": {
+          "path": "docs/atlas/index.html",
+          "title": "Governed trace explorer",
+          "revision": "1.0.6",
+          "fingerprint": "aa9ec8a3773f9f63b5e0ffc86736075d47c6963c957ac1b84713c28caf5d070e"
         }
       }
     }

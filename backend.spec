@@ -34,7 +34,12 @@ def runtime_data(entries):
         parts = {part.lower() for part in destination.split("/")}
         if parts.intersection({"test", "tests", "testing", "__pycache__"}):
             continue
-        if destination.endswith((".py", ".pyc")) and not destination.startswith("migrations/"):
+        # PyInstaller's OpenCV hook loads its native binding from the on-disk
+        # package. Removing the loader leaves an empty cv2 namespace.
+        cv2_loader = destination.startswith("cv2/") and destination.endswith(".py")
+        if destination.endswith((".py", ".pyc")) and not (
+            destination.startswith("migrations/") or cv2_loader
+        ):
             continue
         output.append(entry)
     return output
@@ -90,7 +95,6 @@ a = Analysis(
         'cv2',
         'web3',
         'eth_account',
-        'reportlab',
         'pypdf',
         'docx',
         'openai',
@@ -108,6 +112,11 @@ a = Analysis(
     # optional imports for this entire local-ML stack; do not freeze those unused
     # implementations into the production desktop payload.
     excludes=[
+        # OCR runs in a separate native process. Keep optional imaging
+        # imports out even if the build host has extra packages installed.
+        'PIL',
+        'pytesseract',
+        'reportlab',
         'pytest',
         '_pytest',
         'sentence_transformers',

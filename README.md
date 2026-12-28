@@ -102,8 +102,8 @@ for differences from an earlier installation.
 |---|---|
 | Document ID | DLE-ROOT-001 |
 | Title | Product entry point |
-| Document version | v3.2.0 |
-| Last updated | 2026-12-26 |
+| Document version | v3.2.1 |
+| Last updated | 2026-12-27 |
 | Product version | 4.5.0 |
 | Status | In Review |
 | Assurance status | release_blocked |
@@ -469,6 +469,11 @@ the system. Their counts overlap.
 | [Algorithm inventory](reports/remediation/2026-12-25-Stage3-local/algorithm_effects.csv) | Of 213 entries, 36 ran in the standard sample, 175 only in qualification and 2 were disabled |
 | [Windows packaging](https://github.com/kherrera6219/DataLogicEngine/actions/runs/51764444454/job/160026975438) | Build, resource checks and portable startup passed. Installed upgrade and recovery remain open. |
 | [CI audit](https://github.com/kherrera6219/DataLogicEngine/actions/runs/51764444454/job/160026975367) and [security audit](https://github.com/kherrera6219/DataLogicEngine/actions/runs/51764444555/job/160026975980) | Both failed. See the [Pillow assessment](HANDOFF.md#pillow-exposure-assessment). |
+
+The December 27 [document processing update](docs/USER_GUIDE.md#reading-images-and-compliance-reports)
+removed Pillow, pytesseract and ReportLab. A fresh local Python audit found no
+known vulnerabilities. The [Windows OCR runtime](docs/THIRD_PARTY_SOFTWARE_INDEX.md#material-runtime-components)
+requires separate native component review.
 
 Release still requires dependency clearance, signed installation and upgrade,
 verified recovery, outbound traffic checks, installed provider and human

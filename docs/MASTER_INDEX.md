@@ -6,13 +6,13 @@
 |---|---|
 | Document ID | DLE-00-004 |
 | Title | Master documentation index |
-| Document version | v1.0.5 |
-| Last updated | 2026-12-26 |
+| Document version | v1.0.7 |
+| Last updated | 2026-12-27 |
 | Status | Reference |
 | Owner | Platform Engineering |
 | Audience | Readers, maintainers and reviewers |
 | Product version | 4.5.0 |
-| Collection release | 2026.12.26.6 |
+| Collection release | 2026.12.27.2 |
 
 Generated from the [document register](document-register.json).
 
@@ -59,12 +59,12 @@ Governance and navigation
 |---|---|---|---|---|---|---|
 | DLE-00-001 | [Documentation standards](DOCUMENTATION_STANDARDS.md) | 1.1.1 | In Review | Platform Engineering | draft | policy |
 | DLE-00-002 | [Engineering handbook](HANDBOOK.md) | 1.1.0 | Reference | Product Engineering | qualification_only | how-to |
-| DLE-00-003 | [Document register](document-register.json) | 1.0.5 | Reference | Platform Engineering | — | reference |
-| DLE-00-004 | [Master documentation index](MASTER_INDEX.md) | 1.0.5 | Reference | Platform Engineering | — | reference |
-| DLE-00-005 | [Documentation collection changelog](DOCUMENTATION_CHANGELOG.md) | 1.0.5 | Reference | Platform Engineering | — | reference |
-| DLE-00-006 | [Documentation portal](README.md) | 1.0.5 | Reference | Platform Engineering | — | reference |
-| DLE-00-007 | [Collection version](DOCS_VERSION.json) | 2.20.6 | Reference | Platform Engineering | — | reference |
-| DLE-00-008 | [Documentation authority compatibility view](../config/documentation-authority.json) | 1.0.5 | Reference | Platform Engineering | — | reference |
+| DLE-00-003 | [Document register](document-register.json) | 1.0.7 | Reference | Platform Engineering | — | reference |
+| DLE-00-004 | [Master documentation index](MASTER_INDEX.md) | 1.0.7 | Reference | Platform Engineering | — | reference |
+| DLE-00-005 | [Documentation collection changelog](DOCUMENTATION_CHANGELOG.md) | 1.0.7 | Reference | Platform Engineering | — | reference |
+| DLE-00-006 | [Documentation portal](README.md) | 1.0.7 | Reference | Platform Engineering | — | reference |
+| DLE-00-007 | [Collection version](DOCS_VERSION.json) | 2.20.8 | Reference | Platform Engineering | — | reference |
+| DLE-00-008 | [Documentation authority compatibility view](../config/documentation-authority.json) | 1.0.7 | Reference | Platform Engineering | — | reference |
 | DLE-00-009 | [DataLogicEngine agent instructions](../AGENTS.md) | 1.0.0 | Reference | Production Program Owner | — | policy |
 
 ## Section 01
@@ -74,7 +74,7 @@ Product and capabilities
 | ID | Title | Revision | Review | Owner | Assurance | Kind |
 |---|---|---|---|---|---|---|
 | DLE-PROD-001 | [Product requirements and acceptance specification](PRODUCT_REQUIREMENTS.md) | 1.6.1 | In Review | Product Engineering | active | reference |
-| DLE-ROOT-001 | [Product entry point](../README.md) | 3.2.0 | In Review | Product Engineering | release_blocked | explanation |
+| DLE-ROOT-001 | [Product entry point](../README.md) | 3.2.1 | In Review | Product Engineering | release_blocked | explanation |
 
 ## Section 02
 
@@ -93,7 +93,7 @@ User, operator and support tasks
 |---|---|---|---|---|---|---|
 | DLE-03-001 | [User workflows](user/README.md) | 1.1.0 | Reference | Product Engineering | — | reference |
 | DLE-ENG-007 | [Maintenance and disaster-recovery plan](MAINTENANCE_DISASTER_RECOVERY.md) | 1.4.0 | In Review | Platform Operations | qualification_only | how-to |
-| DLE-USER-001 | [User guide](USER_GUIDE.md) | 4.6.2 | In Review | Product Engineering | release_blocked | how-to |
+| DLE-USER-001 | [User guide](USER_GUIDE.md) | 4.6.3 | In Review | Product Engineering | release_blocked | how-to |
 | DLE-USER-003 | [Administrator and operations guide](ADMINISTRATOR_OPERATIONS_GUIDE.md) | 1.5.0 | In Review | Platform Operations | qualification_only | how-to |
 | DLE-USER-004 | [Troubleshooting and support guide](TROUBLESHOOTING_SUPPORT_GUIDE.md) | 1.5.0 | In Review | Support Engineering | qualification_only | how-to |
 
@@ -104,7 +104,7 @@ Architecture and data
 | ID | Title | Revision | Review | Owner | Assurance | Kind |
 |---|---|---|---|---|---|---|
 | DLE-04-001 | [Architecture atlas](atlas/README.md) | 1.0.0 | Reference | Architecture | qualification_only | explanation |
-| DLE-04-002 | [Governed trace explorer](atlas/index.html) | 1.0.4 | Reference | Architecture | qualification_only | reference |
+| DLE-04-002 | [Governed trace explorer](atlas/index.html) | 1.0.6 | Reference | Architecture | qualification_only | reference |
 | DLE-04-011 | [DMRF TRUTH BOUNDARY](DMRF_TRUTH_BOUNDARY.md) | 1.0.0 | Reference | Platform Engineering | — | reference |
 | DLE-04-012 | [MEMORY AUTHORITY](MEMORY_AUTHORITY.md) | 1.0.0 | Reference | Platform Engineering | — | reference |
 | DLE-ENG-001 | [System architecture description](ARCHITECTURE.md) | 5.4.0 | In Review | Architecture | active | explanation |
@@ -135,7 +135,7 @@ Security, privacy and accessibility
 | DLE-06-013 | [DESKTOP CSP](DESKTOP_CSP.md) | 1.0.0 | Reference | Security Engineering | — | reference |
 | DLE-ASR-005 | [Privacy impact assessment and data inventory](PRIVACY_IMPACT_ASSESSMENT.md) | 1.3.1 | In Review | Privacy Engineering | not_evaluated | record |
 | DLE-ASR-006 | [Accessibility conformance report](ACCESSIBILITY_CONFORMANCE_REPORT.md) | 1.2.1 | In Review | Accessibility Review | not_evaluated | record |
-| DLE-ASR-007 | [SBOM, licensing, redistribution, and notices index](THIRD_PARTY_SOFTWARE_INDEX.md) | 1.2.1 | In Review | Release Engineering | release_blocked | reference |
+| DLE-ASR-007 | [SBOM, licensing, redistribution, and notices index](THIRD_PARTY_SOFTWARE_INDEX.md) | 1.2.3 | In Review | Release Engineering | release_blocked | reference |
 | DLE-ROOT-003 | [Vulnerability reporting and disclosure policy](../SECURITY.md) | 2.9.1 | In Review | Security Engineering | active | how-to |
 | DLE-USER-005 | [Privacy, provider, retention, and AI limitations notice](PRIVACY_AI_NOTICE.md) | 1.3.2 | In Review | Privacy Engineering | release_blocked | reference |
 
@@ -150,7 +150,7 @@ Engineering and lifecycle
 | DLE-07-013 | [CI QUALITY POLICY](CI_QUALITY_POLICY.md) | 1.0.0 | Reference | Platform Engineering | — | reference |
 | DLE-07-014 | [DATASET EXPORT HANDOFF](DATASET_EXPORT_HANDOFF.md) | 1.0.0 | Reference | Platform Engineering | — | reference |
 | DLE-ENG-005 | [Software lifecycle and configuration-management plan](SOFTWARE_LIFECYCLE_PLAN.md) | 1.5.0 | In Review | Release Engineering | active | policy |
-| DLE-ENG-006 | [Developer build, test, packaging, and reproducibility guide](DEVELOPER_GUIDE.md) | 3.10.0 | In Review | Platform Engineering | active | how-to |
+| DLE-ENG-006 | [Developer build, test, packaging, and reproducibility guide](DEVELOPER_GUIDE.md) | 3.10.1 | In Review | Platform Engineering | active | how-to |
 | DLE-ROOT-004 | [Contribution controls](../CONTRIBUTING.md) | 1.3.1 | In Review | Platform Engineering | active | how-to |
 
 ## Section 08
@@ -192,7 +192,7 @@ Release and program control
 | DLE-09-025 | [REMEDIATION PLAN](compliance/REMEDIATION_PLAN.md) | 1.0.0 | Reference | Production Program Owner | — | record |
 | DLE-09-026 | [STANDARDS BLUEPRINT](compliance/STANDARDS_BLUEPRINT.md) | 1.0.0 | Reference | Production Program Owner | — | record |
 | DLE-09-027 | [remediation tasks](compliance/remediation_tasks.json) | 1.0.0 | Reference | Production Program Owner | — | record |
-| DLE-ASR-008 | [Release readiness and go-no-go record](RELEASE_READINESS_RECORD.md) | 1.9.2 | In Review | Release Authority | release_blocked | record |
+| DLE-ASR-008 | [Release readiness and go-no-go record](RELEASE_READINESS_RECORD.md) | 1.9.3 | In Review | Release Authority | release_blocked | record |
 | DLE-EXT-001 | [Professional review index](PROFESSIONAL_REVIEW_INDEX.md) | 1.2.1 | In Review | External Review Coordinator | release_blocked | reference |
 | DLE-EXT-002 | [Microsoft distribution and submission dossier](MICROSOFT_SUBMISSION_DOSSIER.md) | 1.2.1 | In Review | Distribution Owner | not_evaluated | record |
 | DLE-EXT-003 | [Independent review record](INDEPENDENT_REVIEW_RECORD.md) | 1.2.1 | In Review | External Review Coordinator | not_evaluated | record |
@@ -224,8 +224,8 @@ Generated inventories and evidence
 | ID | Title | Revision | Review | Owner | Assurance | Kind |
 |---|---|---|---|---|---|---|
 | DLE-90-001 | [Evidence index](evidence/README.md) | 1.1.0 | Reference | Quality Engineering | — | reference |
-| DLE-90-002 | [Documentation bill of materials](DOCUMENTATION_BOM.md) | 1.0.5 | Reference | Platform Engineering | — | reference |
-| DLE-90-003 | [Documentation disposition crosswalk](DOCUMENTATION_CROSSWALK.md) | 1.0.5 | Reference | Platform Engineering | — | reference |
+| DLE-90-002 | [Documentation bill of materials](DOCUMENTATION_BOM.md) | 1.0.7 | Reference | Platform Engineering | — | reference |
+| DLE-90-003 | [Documentation disposition crosswalk](DOCUMENTATION_CROSSWALK.md) | 1.0.7 | Reference | Platform Engineering | — | reference |
 | DLE-90-004 | [File inventory](FILE_INVENTORY.csv) | 1.0.0 | Reference | Platform Engineering | — | reference |
 | DLE-90-005 | [Repository structure](GENERATED_STRUCTURE.md) | 1.0.0 | Reference | Platform Engineering | — | reference |
 | DLE-90-006 | [Production contract index](generated/PRODUCTION_CONTRACT_INDEX.md) | 1.1.0 | Reference | Platform Engineering | — | reference |

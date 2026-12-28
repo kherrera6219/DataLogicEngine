@@ -6,8 +6,8 @@
 |---|---|
 | Document ID | DLE-ENG-006 |
 | Title | Developer build, test, packaging, and reproducibility guide |
-| Document version | v3.10.0 |
-| Last updated | 2026-12-26 |
+| Document version | v3.10.1 |
+| Last updated | 2026-12-27 |
 | Product version | 4.5.0 |
 | Status | In Review |
 | Assurance status | active |
@@ -494,11 +494,36 @@ npm --prefix frontend run electron:build
 
 ### Desktop installer
 
-The installer command rebuilds the backend before Electron/NSIS packaging:
+Use the locked Python build environment and 7-Zip on a Windows x64 build host.
+Set `DLE_BACKEND_BUILD_PYTHON` to the interpreter used for the locked environment
+if it differs from the default. The preparation step retrieves the upstream
+Windows archive, its software inventory and the English model. It checks the
+hashes in [the OCR lock](../config/windows-ocr.json) before extraction. It
+does not launch the upstream installer.
 
 ```powershell
+.\scripts\windows\prepare_ocr.ps1 -Fetch
 npm --prefix frontend run electron:dist
 ```
+
+For an offline build, put the two files named by `installer` and `inventory`
+in the lock alongside `eng.traineddata` in a local directory. Use
+`./scripts/windows/prepare_ocr.ps1 -Inputs C:\build-inputs\ocr` instead
+of the fetch command. Use `-SevenZip` to specify a non-default 7-Zip path.
+The cached directory `.build-tools/ocr` must match the lock. Move a stale
+cache aside before staging a different revision.
+
+The backend build checks the packaged engine and English model under
+`ocr` beside the executable. Repeat the document check without starting the
+server or requesting a model response.
+
+```powershell
+.\dist\DataLogic_Backend\DataLogic_Backend.exe --verify-document-processing
+```
+
+For source development on another platform, provide a local `tesseract`
+executable on PATH and the English language data. The packaged Windows app
+only uses its adjacent runtime. Missing files and timeouts are errors.
 
 ### Packaging smoke, integrity, and NSIS governance
 
