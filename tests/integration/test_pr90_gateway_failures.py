@@ -209,3 +209,68 @@ def test_authenticated_run_admission_keeps_the_original_job(
     assert GatewayAsyncRun.query.one().status == "queued"
     runner.submit.assert_called_once_with(job)
     assert LLMProviderUsage.query.count() == TraceRun.query.count() == 0
+
+
+@pytest.mark.parametrize(
+    "restriction,status,code",
+    [
+        ("provider", 403, "PROVIDER_NOT_ALLOWED"),
+        ("model", 403, "MODEL_NOT_ALLOWED"),
+        ("tokens", 400, "MAX_TOKENS_EXCEEDED"),
+    ],
+)
+def test_encrypted_job_rechecks_tightened_policy_before_provider_work(
+    app, caller, spec, monkeypatch, restriction, status, code
+):
+    from backend.llm_gateway.jobs import GatewayJobRunner
+    from extensions import db
+    from models import ExternalAPIKey
+
+    dispatch = Mock()
+    gateway = Mock(side_effect=AssertionError("Denied job reached execution"))
+    monkeypatch.setattr(api, "get_gateway_job_runner", lambda app: dispatch)
+    monkeypatch.setattr(api, "LLMGateway", gateway)
+    key = ExternalAPIKey.query.one()
+    key.allowed_providers = ["fixture-provider"]
+    key.allowed_models = ["fixture-model"]
+    db.session.commit()
+    payload = {
+        **_payload(RUNS),
+        "provider": "fixture-provider",
+        "model": "fixture-model",
+    }
+    created = caller.post(PREFIX + RUNS, json=payload)
+    assert created.status_code == 202
+    job_id = created.get_json()["job_id"]
+    dispatch.submit.assert_called_once_with(job_id)
+    queued = GatewayAsyncRun.query.one()
+    assert queued.status == "queued" and queued.api_key_id == key.id
+    assert queued.request_ciphertext and MARKER not in queued.request_ciphertext
+
+    if restriction == "provider":
+        key.allowed_providers = ["different-provider"]
+    elif restriction == "model":
+        key.allowed_models = ["different-model"]
+    else:
+        key.max_tokens_per_request = payload["max_tokens"] - 1
+    db.session.commit()
+    db.session.remove()
+    worker = GatewayJobRunner(app, max_workers=1)
+    try:
+        worker._run(job_id)
+    finally:
+        worker.stop()
+    db.session.remove()
+
+    result = caller.get(created.get_json()["result_url"])
+    assert result.status_code == status
+    saved = GatewayAsyncRun.query.one()
+    assert saved.status == "failed" and saved.attempt_count == 1
+    assert saved.response_ciphertext and saved.response_encryption
+    gateway.assert_not_called()
+    assert LLMProviderUsage.query.count() == TraceRun.query.count() == 0
+    assert result.get_json().get("code") == code
+    body = _error(spec, result, RUNS + "/{job_id}/result", status, code, method="get")
+    assert body["request_id"] == payload["request_id"]
+    assert body["job"]["job_id"] == job_id
+    assert body["job"]["error_code"] == saved.error_code == code
