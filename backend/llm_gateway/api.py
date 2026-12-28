@@ -25,6 +25,7 @@ from flask_login import current_user
 import hashlib
 import json
 from http import HTTPStatus
+from werkzeug.exceptions import BadRequest, UnsupportedMediaType
 import logging
 import os
 import uuid
@@ -1557,16 +1558,19 @@ async def openai_compatible_chat_completions():
 
 def _validate_native_submission(*, job: bool = False):
     """Preserve validation details and expose the required GatewayError code."""
-    raw = request.get_json(silent=True)
     schema: type[GatewayChatRequest] | type[DesktopGatewayChatRequest]
     if job:
+        raw = request.get_json(silent=True)
         schema = GatewayAsyncRunCreate
     else:
+        # Silent parsing collapses valid JSON null and a malformed body.
+        # Keep the original chat 400 for missing or unparseable input.
+        try:
+            raw = request.get_json()
+        except (BadRequest, UnsupportedMediaType):
+            return None, _missing_chat_messages()
         if isinstance(raw, dict) and not raw.get("messages"):
-            return None, (
-                jsonify({"error": "messages required", "code": "MESSAGES_REQUIRED"}),
-                400,
-            )
+            return None, _missing_chat_messages()
         schema = (
             GatewayChatRequest
             if getattr(g, "api_key", None)
@@ -1579,6 +1583,10 @@ def _validate_native_submission(*, job: bool = False):
     body = response.get_json()
     body["code"] = body["error"]["code"]
     return None, (jsonify(body), status)
+
+
+def _missing_chat_messages():
+    return jsonify({"error": "messages required", "code": "MESSAGES_REQUIRED"}), 400
 
 
 @gateway_bp.route("/chat", methods=["POST"])
