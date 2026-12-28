@@ -142,6 +142,20 @@ jobs:
         if len(cases) != 9 or any(case.find("skipped") is not None for case in cases):
             raise SystemExit("Expected all nine PostgreSQL metering cases")
         PY
+    - name: Verify gateway queue admission under PostgreSQL contention
+      env:
+        FLASK_ENV: testing
+        PROVIDER_WEB_SEARCH_ENABLED: 'false'
+      run: |
+        "$RUNNER_TEMP/dle-pg-tests/bin/python" -m pytest scripts/verify_pr90_postgres_admission.py --no-cov -v -s --tb=short -rEf --strict-markers --junitxml="$RUNNER_TEMP/con03.xml"
+        python - "$RUNNER_TEMP/con03.xml" <<'PY'
+        import sys
+        from xml.etree import ElementTree
+
+        cases = ElementTree.parse(sys.argv[1]).findall(".//testcase")
+        if len(cases) != 6 or any(case.find("skipped") is not None for case in cases):
+            raise SystemExit("Expected all six PostgreSQL gateway admission cases")
+        PY
 
   # Backend Tests
   backend-test:
