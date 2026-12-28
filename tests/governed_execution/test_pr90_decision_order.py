@@ -161,6 +161,34 @@ async def test_unavailable_account_preferences_stop_before_provider_selection(
     assert TraceRun.query.one().status == "internal_failure"
 
 
+async def test_main_provider_rechecks_preferences_after_personas(gateway, monkeypatch):
+    request = _standard()
+    request.user_id = create_test_user(password=None)
+    db.session.add(
+        UserAIPreferences(user_id=request.user_id, ai_processing_enabled=True)
+    )
+    db.session.commit()
+    monkeypatch.setenv("DSQP_DYNAMIC_PERSONAS", "true")
+
+    async def change_preference(*args, **kwargs):
+        with Session(db.engine) as writer:
+            row = (
+                writer.query(UserAIPreferences).filter_by(user_id=request.user_id).one()
+            )
+            row.ai_processing_enabled = False
+            writer.commit()
+        return {}, {"status": "disabled"}
+
+    monkeypatch.setattr(orchestrator, "generate_persona_answers", change_preference)
+    select = AsyncMock(wraps=gateway._get_eligible_providers)
+    monkeypatch.setattr(gateway, "_get_eligible_providers", select)
+    result = await _orchestrator(gateway).execute(request)
+    assert not result.ok and result.failure.code == "PROVIDER_FAILURE"
+    select.assert_not_awaited()
+    assert gateway.events == ["trace:provider_failure"]
+    assert LLMProviderUsage.query.count() == 0
+
+
 @pytest.mark.parametrize(
     "processing,history", [(False, True), (True, False), (True, True), (None, None)]
 )
