@@ -32,9 +32,12 @@ def test_video_rejection_only_returns_public_reasons(
     reply = authenticated_client.post(
         "/api/v1/multimodal/video/analyze",
         data={"file": (BytesIO(video), "test.mp4", "video/mp4")},
+        headers={"X-Correlation-ID": "6618211e-9b8b-4cd7-97fd-d661f21d2821"},
     )
     analyze.assert_awaited_once_with(video)
     assert reply.status_code == 422
+    assert reply.headers["X-Request-ID"] == "6618211e-9b8b-4cd7-97fd-d661f21d2821"
+    assert reply.headers["X-Correlation-ID"] == reply.headers["X-Request-ID"]
     assert reply.get_json() == {
         "success": False,
         "code": "VIDEO_ANALYSIS_FAILED",

@@ -1146,6 +1146,26 @@ describe('ChatInterface', () => {
     });
   });
 
+  it('links a failed video to the same request even when the response body has no ID', async () => {
+    let correlation = '';
+    (request as ReturnType<typeof vi.fn>).mockImplementation(async (path, options) => {
+      if (path !== '/multimodal/video/analyze') return { items: [], counts: {} };
+      correlation = new Headers(options.headers).get('X-Correlation-ID') ?? '';
+      throw new ApiError('private fixture detail', 422, { code: 'VIDEO_ANALYSIS_FAILED' });
+    });
+    renderChatInterface();
+    await screen.findByText('Session 1');
+    fireEvent.change(screen.getByLabelText(/upload file/i), {
+      target: { files: [new File(['video'], 'test.mp4', { type: 'video/mp4' })] },
+    });
+    const notice = await screen.findByText(/video analysis failed/i);
+    expect(correlation).toMatch(/^[\w-]{1,128}$/);
+    expect(notice).toHaveTextContent('Reference ' + correlation);
+    expect(notice).toHaveTextContent(/check the recording/i);
+    expect(screen.queryByText(/private fixture detail|processed successfully/i)).not.toBeInTheDocument();
+    expect(api.chat.sendMessage).not.toHaveBeenCalled();
+  });
+
   it('keeps pending and failed attachments separate from chat cancellation and future prompts', async () => {
     let finish!: (value: unknown) => void;
     (request as ReturnType<typeof vi.fn>).mockImplementation(async path => path.includes('multimodal')
