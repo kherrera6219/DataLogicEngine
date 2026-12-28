@@ -179,7 +179,7 @@ class IngestionJobRunner(DurableWorkerRegistry):
             if service is None:
                 service = LocalKnowledgeIngestionService(**service_options)
             try:
-                result = service.ingest_path(
+                service.ingest_path(
                     source_path,
                     recursive=recursive,
                     user_id=user_id,
@@ -200,15 +200,6 @@ class IngestionJobRunner(DurableWorkerRegistry):
                 )
                 durable_job = db.session.get(IngestionJob, uuid.UUID(job_id))
                 if durable_job is not None:
-                    summary = dict(durable_job.result_summary or result.to_dict())
-                    summary["neo4j_sync"] = (
-                        {"status": "pending_outbox"}
-                        if request_options.get("_sync_neo4j")
-                        and result.chunks_created > 0
-                        else None
-                    )
-                    durable_job.result_summary = summary
-                    db.session.commit()
                     self._cleanup_completed_staging(
                         job_id,
                         request_options.get("_durable_staging_session"),

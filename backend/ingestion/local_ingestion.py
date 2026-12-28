@@ -763,7 +763,7 @@ class LocalKnowledgeIngestionService:
                 result=result,
                 job=job,
             )
-            job.result_summary = {
+            summary = {
                 **result.to_dict(),
                 **{
                     key: value
@@ -771,6 +771,15 @@ class LocalKnowledgeIngestionService:
                     if key.startswith("_")
                 },
             }
+            # Workers supply the existing job ID. Publish their sync outcome
+            # with the job status and outbox so the first reader sees all three.
+            if ingestion_id is not None:
+                summary["neo4j_sync"] = (
+                    {"status": "pending_outbox"}
+                    if request_options.get("_sync_neo4j") and result.chunks_created > 0
+                    else None
+                )
+            job.result_summary = summary
             attempt.status = "completed"
             attempt.checkpoint = job.current_checkpoint
             attempt.completed_at = datetime.now(UTC)
