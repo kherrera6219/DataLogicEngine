@@ -206,7 +206,7 @@ def _desktop_session_messages(
         return messages
     transcript = (
         ChatMessage.query.filter_by(session_id=session.id)
-        .order_by(ChatMessage.created_at.asc())
+        .order_by(ChatMessage.created_at.asc(), ChatMessage.id.asc())
         .all()
     )
     return [
