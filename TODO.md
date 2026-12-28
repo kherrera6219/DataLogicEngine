@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-005 |
 | Title | Open production work and release blockers |
-| Document version | v1.39.3 |
+| Document version | v1.39.4 |
 | Last updated | 2026-12-28 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -59,6 +59,9 @@ the original open status.
       Hosted checks passed at `c8d403d9`. The next source phase verifies
       pending gateway objects, live SQL revisions, retention across
       processes, lost workers, shutdown receipts and HTTP 202 clients.
+- [x] Reproduce the Windows ingestion race at `68aebbb5`, commit the
+      [sync status and outbox together](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-ingestion-status-correction)
+      and verify the first visible result without changing the original test.
 - [ ] Verify hosted Windows, Linux, combined coverage, Docker and security
       checks for the exact head under review. Keep PR #153 a draft.
       [The three required GitHub Actions checks](docs/VERIFICATION_VALIDATION_REPORT.md#branch-checks-and-hosted-suites)

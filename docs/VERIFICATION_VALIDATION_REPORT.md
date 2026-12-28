@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ASR-002 |
 | Title | Verification and validation plan and report |
-| Document version | v1.9.3 |
+| Document version | v1.9.4 |
 | Last updated | 2026-12-28 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -19,6 +19,40 @@
 | Last reviewed | 2026-11-25 |
 | Next-review trigger | Requirement, test method/result, candidate artifact, finding, risk acceptance, or release decision change |
 | Requirements and evidence | Requirements traceability, test suites, CI/release workflows, Phase 0-16 reports, and final release record |
+
+## PR90 ingestion status correction
+
+**December 28, 2026.** At `68aebbb5`, [Windows](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52254399216/job/161592952675)
+had 5,092 passes, 19 skips and one failure with no collection or setup
+errors. [Linux](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52254399216/job/161592952524) had 5,086 passes and 26 skips.
+GitHub skipped coverage and Docker. The [original test](../tests/unit/test_ki_local_ingestion.py#L509)
+correctly expected `pending_outbox` when synchronization was requested
+and new chunks were recorded.
+
+A disposable Windows probe paused the worker at its final progress
+callback. SQL already exposed `materialization_pending`, two new chunks
+and two Neo4j events. The sync field was null. Releasing the worker
+published `pending_outbox` in a second transaction. This confirmed an
+application race. The original assertion and polling interval stand.
+
+At `d77ff79c` the [ingestion service](../backend/ingestion/local_ingestion.py)
+saves the sync outcome with the job status, attempt and outbox. The
+[worker](../backend/ingestion/jobs.py) still cleans up staging and reports
+the result. It no longer rewrites the summary. At `3a5f5810` the
+[new tests](../tests/unit/test_phase9_ingestion_jobs.py) check a separate
+reader at the first committed result. Requested sync with new chunks
+reports pending. Disabled sync, duplicate content and a queued job
+without a sync option retain explicit nulls. Direct synchronous history
+keeps its previous shape.
+
+On Windows, Python 3.11.14 passed all 155 focused ingestion, worker,
+authority, ownership, outbox and backup tests with zero failures,
+skips or errors. JUnit SHA-256 was
+`06e9a112ec2046243a9acfa5d153beb8b6aba07bbecc8ca6f9bd48adb16bd540`.
+Ruff, formatting and the zero-error mypy check passed. The fixture
+checked queued events without contacting Neo4j. Kevin authorized one
+corrected draft push. Check the [hosted results](https://github.com/kherrera6219/DataLogicEngine/pull/153/checks)
+for its exact revision. No new full local run was authorized or used.
 
 ## PR90 recovery and client checks
 

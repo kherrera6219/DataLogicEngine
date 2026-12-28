@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-006 |
 | Title | Current checkpoint and next action |
-| Document version | v1.41.3 |
+| Document version | v1.41.4 |
 | Last updated | 2026-12-28 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -54,10 +54,17 @@ at `c8d403d9` passed both hosted suites, coverage, packaging, Docker and
 security checks. Both local full-run approvals and the corrected push
 have been used. Preserve the separate decision for any further retry.
 
-The next phase checked recovery after interrupted jobs and shutdown,
+The recovery phase checked interrupted jobs and shutdown,
 the stored retention policy and queued SDK receipts. Backup and restore
 now reject mismatched pending results and stale SQL knowledge revisions
-in disposable fixtures. Check the [current revision on GitHub](https://github.com/kherrera6219/DataLogicEngine/pull/153/checks)
+in disposable fixtures.
+
+At `68aebbb5` hosted Windows exposed an ingestion race. The
+[correction](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-ingestion-status-correction)
+publishes the requested Neo4j sync status with the outbox. All 155
+focused Windows cases passed. This checkpoint accompanies Kevin's
+approved single follow-up push. No additional local full run, hosted
+retry or release is authorized. Check the [current revision on GitHub](https://github.com/kherrera6219/DataLogicEngine/pull/153/checks)
 before relying on the earlier green runs. Continue with the remaining
 [qualification work](TODO.md#pr90-follow-up), including the five-service
 recovery drill on an authorized environment and the separate steps 5–8
