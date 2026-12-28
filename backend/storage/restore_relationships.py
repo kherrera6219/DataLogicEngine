@@ -3,8 +3,12 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from itertools import groupby
+from operator import attrgetter
 from typing import Literal
 from uuid import UUID
+
+from sqlalchemy import func
 
 from backend.storage.chat_index_recovery import source_revision
 from backend.storage.chroma_security import safe_get_collection
@@ -33,28 +37,55 @@ def _verify_vector(client, collection, uid, content):
     return metadata[0]
 
 
-def _verify_deleted_knowledge(session, state, chroma, graph):
-    """A SQL deletion receipt does not prove the restored copies are absent."""
-    from models import CrossStoreMaterializationState
+def verify_knowledge_deletion_receipts(
+    session, *, operation: Literal["backup", "restore"]
+) -> None:
+    """A delivery batch may finish between the two destinations for one node."""
+    from models import CrossStoreMaterializationState as State, KnowledgeGraphNode
 
-    peer = {"chroma": "neo4j", "neo4j": "chroma"}.get(state.destination)
-    if not peer or not state.source_revision.removeprefix("delete:").strip():
-        raise CoordinatedBackupError("restore_deleted_knowledge_receipt_invalid")
-    other = (
-        session.query(CrossStoreMaterializationState)
-        .filter_by(
-            entity_type=state.entity_type,
-            entity_id=state.entity_id,
-            destination=peer,
-            state="succeeded",
-            source_revision=state.source_revision,
-            observed_revision=state.source_revision,
+    # Fully pending work remains portable. Once either destination succeeds,
+    # require the matching pair and SQL reconciliation before exporting.
+    receipts = (
+        session.query(
+            State.entity_id,
+            State.destination,
+            State.source_revision,
+            State.observed_revision,
+            KnowledgeGraphNode.uid,
         )
-        .one_or_none()
+        .outerjoin(KnowledgeGraphNode, KnowledgeGraphNode.uid == State.entity_id)
+        .filter(
+            State.entity_type == "knowledge_graph_node",
+            State.state == "succeeded",
+            func.substr(State.source_revision, 1, len("delete:")) == "delete:",
+        )
+        .order_by(State.entity_id)
+        .yield_per(100)
     )
-    if other is None:
-        raise CoordinatedBackupError("restore_deleted_knowledge_receipt_mismatch")
+    reason = f"{operation}_deleted_knowledge_receipt"
+    required = {"chroma", "neo4j"}
+    for _, rows in groupby(receipts, key=attrgetter("entity_id")):
+        revisions = {}
+        for row in rows:
+            if row.uid is not None:
+                raise CoordinatedBackupError(f"{reason}_conflict")
+            if (
+                row.destination not in required
+                or row.destination in revisions
+                or not row.source_revision.removeprefix("delete:").strip()
+            ):
+                raise CoordinatedBackupError(f"{reason}_invalid")
+            if row.observed_revision != row.source_revision:
+                raise CoordinatedBackupError(
+                    f"{operation}_materialization_revision_mismatch"
+                )
+            revisions[row.destination] = row.source_revision
+        if revisions.keys() != required or revisions["chroma"] != revisions["neo4j"]:
+            raise CoordinatedBackupError(f"{reason}_mismatch")
 
+
+def _verify_deleted_knowledge(state, chroma, graph):
+    """A SQL deletion receipt does not prove the restored copies are absent."""
     if state.destination == "chroma":
         collection = safe_get_collection(chroma, name="knowledge_nodes")
         # Legacy vectors can lack parent metadata. Check both the UID itself
@@ -92,14 +123,12 @@ def _verify_deleted_knowledge(session, state, chroma, graph):
 def _verify_knowledge(session, state, chroma, graph):
     from models import KnowledgeGraphNode
 
+    if state.source_revision.startswith("delete:"):
+        _verify_deleted_knowledge(state, chroma, graph)
+        return
     node = (
         session.query(KnowledgeGraphNode).filter_by(uid=state.entity_id).one_or_none()
     )
-    if state.source_revision.startswith("delete:"):
-        if node is not None:
-            raise CoordinatedBackupError("restore_deleted_knowledge_receipt_conflict")
-        _verify_deleted_knowledge(session, state, chroma, graph)
-        return
     if node is None:
         raise CoordinatedBackupError("restore_knowledge_authority_missing")
     if state.destination == "chroma":
@@ -161,6 +190,7 @@ def verify_restored_relationships(
     if pending.count() != outstanding:
         raise CoordinatedBackupError("restore_outstanding_work_mismatch")
     verify_portable_events(pending, operation="restore")
+    verify_knowledge_deletion_receipts(session, operation="restore")
     for job in (
         session.query(GatewayAsyncRun)
         .filter_by(response_storage="minio_ciphertext")
