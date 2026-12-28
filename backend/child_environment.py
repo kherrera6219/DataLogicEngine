@@ -1,4 +1,4 @@
-"""Environment for local OS helpers that do not consume application secrets."""
+"""Environment for local OS helpers, independent of runtime initialization."""
 
 import os
 

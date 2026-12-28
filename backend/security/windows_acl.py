@@ -9,7 +9,7 @@ import platform
 import subprocess
 from pathlib import Path
 
-from backend.runtime.child_environment import helper_environment
+from backend.child_environment import helper_environment
 
 
 SYSTEM_SID = "S-1-5-18"

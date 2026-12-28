@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
+from backend.child_environment import helper_environment
 from core.security.egress_guard import (
     EgressDenied,
     GuardedHTTPError,
@@ -27,7 +28,6 @@ from core.security.egress_guard import (
     loopback_s3_client,
 )
 
-from .child_environment import helper_environment
 from .data_plane_delivery import (
     DataPlaneCredentialVault,
     DataPlaneDeliveryError,

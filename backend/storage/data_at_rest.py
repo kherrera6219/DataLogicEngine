@@ -9,7 +9,7 @@ from pathlib import Path
 import subprocess
 from typing import Callable
 
-from backend.runtime.child_environment import helper_environment
+from backend.child_environment import helper_environment
 
 
 AT_REST_POLICY_VERSION = "2026.07.13-v1"
