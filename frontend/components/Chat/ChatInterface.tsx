@@ -227,6 +227,7 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
   const freshSessionIdsRef = useRef<Set<string>>(new Set());
   const viewGenerationRef = useRef(0);
   const activeRequestRef = useRef<string | null>(null);
+  const pendingSendRef = useRef<{ id: string; prompt: string; cancelled: boolean } | null>(null);
   const visibleSessionRef = useRef<string | null>(null);
   const pendingHistoryRefreshRef = useRef<Set<string>>(new Set());
 
@@ -490,13 +491,19 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
     activeRequestRef.current = requestId;
     const generation = viewGenerationRef.current;
     const isCurrentView = () => viewGenerationRef.current === generation && activeRequestRef.current === requestId;
-    setActiveRequestId(requestId);
+    const pending = { id: requestId, prompt: normalizedInput, cancelled: false };
+    pendingSendRef.current = pending;
     let sessionId = currentSessionId ?? undefined;
     const gatewayMessages = buildGatewayMessages(messages, userMsg);
     const sentMode = mode === 'quad' ? 'enhanced' : 'standard';
 
     try {
-      sessionId = await ensureCurrentSession(generation);
+      // A later send can share this session promise. Cancel only this turn.
+      sessionId = await ensureCurrentSession(generation).finally(() => {
+        if (pendingSendRef.current === pending) pendingSendRef.current = null;
+      });
+      if (pending.cancelled) return;
+      if (isCurrentView()) setActiveRequestId(requestId);
       // Use the centralized API
       const data = await api.chat.sendMessage({
         messages: gatewayMessages,
@@ -575,6 +582,7 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
       }
 
     } catch (error) {
+      if (pending.cancelled) return;
       reportClientError(error, {
         module: 'ChatInterface',
         action: 'sendMessage',
@@ -653,11 +661,23 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
         setActiveRequestId(null);
       }
     } finally {
-      setBudgetRevision(value => value + 1);
+      if (!pending.cancelled) setBudgetRevision(value => value + 1);
     }
   };
 
   const handleCancel = async () => {
+    const pending = pendingSendRef.current;
+    if (pending && pending.id === activeRequestRef.current) {
+      pending.cancelled = true;
+      pendingSendRef.current = null;
+      activeRequestRef.current = null;
+      setMessages(current => current.filter(message => message.id !== pending.id));
+      setInputValue(current => current || pending.prompt);
+      setIsLoading(false);
+      composerRef.current?.focus();
+      toast('Message cancelled before sending.', 'info');
+      return;
+    }
     if (!activeRequestId) return;
     await request(`/gateway/requests/${activeRequestId}/cancel`, { method: 'POST' })
       .then(() => toast('Cancellation requested.', 'info', 2500))
@@ -931,6 +951,7 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
          </div>
 
          {uploading && <p className="px-6 py-2" role="status">Processing attachment…</p>}
+         {isLoading && !activeRequestId && <p className="px-6 py-2" role="status">Preparing conversation…</p>}
          {loadingHistory && <p className="px-6 py-2" role="status">Loading conversation…</p>}
          {!loadingHistory && historyError && (
            <div className="px-6 py-2" role="alert">
