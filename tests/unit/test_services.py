@@ -2,6 +2,7 @@
 
 import pytest
 from unittest.mock import MagicMock, patch
+from base64 import b64decode
 import sys
 import logging
 
@@ -85,19 +86,21 @@ def test_document_processor_pdf_mock():
         assert result["text"] == "PDF Content"
 
 
-@patch("backend.services.document_processor.io.BytesIO")
-def test_document_processor_image_mock(mock_bytes_io):
-    mock_pil = MagicMock()
-    mock_tesseract = MagicMock()
-    mock_tesseract.image_to_string.return_value = "OCR Text"
-
-    with patch.dict(
-        sys.modules,
-        {"PIL": mock_pil, "PIL.Image": mock_pil, "pytesseract": mock_tesseract},
-    ):
-        dp = DocumentProcessor()
-        result = dp.process_file(b"fake_img", "test.png", "image/png")
-        assert result["text"] == "OCR Text"
+@patch("backend.services.image_ocr._recognize", return_value="OCR Text")
+def test_document_processor_image_mock(mock_ocr):
+    image = b64decode(
+        "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAGCAYAAAD+Bd/7AAAAI0lEQVQIHX3BMQEAAACCML3o"
+        "31gSuBXlKMpRlKMoR1GOohwDTaMAr+SZMigAAAAASUVORK5CYII="
+    )
+    result = DocumentProcessor().process_file(image, "test.png", "image/png")
+    mock_ocr.assert_called_once()
+    assert result["text"] == "OCR Text"
+    assert result["metadata"] == {
+        "type": "image",
+        "format": "PNG",
+        "mode": "RGBA",
+        "size": (8, 6),
+    }
 
 
 @patch("backend.services.document_processor.io.BytesIO")

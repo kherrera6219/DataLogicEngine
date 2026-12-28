@@ -1,40 +1,55 @@
-"""Check the OCR path for use of Pillow ImageMath (CVE-2026-137940)."""
+"""Verify local OCR boundaries, including no Pillow ImageMath (CVE-2026-137940)."""
 
-import tempfile
+import builtins
+import struct
+import subprocess
+import sys
 from io import BytesIO
 from pathlib import Path
+from unittest.mock import Mock
 
+import cv2
+import numpy as np
 import pytest
-from PIL import Image, ImageMath
-from pytesseract import pytesseract
 
+from backend.services import image_ocr
 from backend.services.document_processor import DocumentProcessor
 
 
 def _image_bytes(image_format, mode):
-    with Image.new(mode, (8, 6), color=7) as image, BytesIO() as buffer:
-        image.save(buffer, format=image_format)
-        return buffer.getvalue()
+    shape = {"RGBA": (6, 8, 4), "RGB": (6, 8, 3), "L": (6, 8), "I": (6, 8)}
+    pixels = np.full(shape[mode], 7, dtype=np.int32 if mode == "I" else np.uint8)
+    ok, encoded = cv2.imencode("." + image_format.lower(), pixels)
+    assert ok
+    return encoded.tobytes()
 
 
 @pytest.fixture
-def ocr_handoff(monkeypatch, tmp_path):
-    """Keep real decoding and pytesseract preparation, stopping before native OCR."""
+def ocr_handoff(monkeypatch):
+    """Check the actual image bytes handed to OCR and forbid the removed stack."""
     prepared = []
+    original_import = builtins.__import__
 
-    def reject_math(*args, **kwargs):
-        pytest.fail("The OCR path entered a Pillow ImageMath evaluator")
+    def reject_pillow(name, *args, **kwargs):
+        if name.split(".")[0] in {"PIL", "pytesseract"}:
+            pytest.fail(f"The OCR path imported {name}")
+        return original_import(name, *args, **kwargs)
 
-    def record_input(*, input_filename, output_filename_base, extension, **kwargs):
-        with Image.open(input_filename) as image:
-            image.load()
-            prepared.append((image.format, image.mode, image.size))
-        Path(f"{output_filename_base}.{extension}").write_text("OCR sample", "utf-8")
+    def record_input(scan):
+        if scan.startswith(b"\x89PNG\r\n\x1a\n"):
+            image_format = "PNG"
+        else:
+            assert scan.startswith(b"\xff\xd8\xff")
+            image_format = "JPEG"
+        pixels = cv2.imdecode(np.frombuffer(scan, np.uint8), cv2.IMREAD_UNCHANGED)
+        assert pixels.dtype == np.uint8
+        assert pixels.ndim == 2 or pixels.shape[2] == 3
+        mode = "L" if pixels.ndim == 2 else "RGB"
+        prepared.append((image_format, mode, pixels.shape[1::-1]))
+        return "OCR sample"
 
-    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
-    monkeypatch.setattr(ImageMath, "lambda_eval", reject_math)
-    monkeypatch.setattr(ImageMath, "unsafe_eval", reject_math)
-    monkeypatch.setattr(pytesseract, "run_tesseract", record_input)
+    monkeypatch.setattr(builtins, "__import__", reject_pillow)
+    monkeypatch.setattr(image_ocr, "_recognize", record_input)
     return prepared
 
 
@@ -57,29 +72,15 @@ def test_ocr_prepares_images_without_imagemath(
     assert result["text"] == "OCR sample"
     assert result["metadata"]["format"] == image_format
     assert result["metadata"]["mode"] == mode
+    assert result["metadata"]["size"] == (8, 6)
 
 
 def test_direct_mislabeled_tiff_cannot_reach_imagemath(ocr_handoff):
-    """A direct caller can omit the Flask upload policy. Allow stricter validation."""
+    """Enforce the PNG/JPEG boundary even outside the Flask upload policy."""
     data = _image_bytes("TIFF", "I")
-    try:
-        result = DocumentProcessor().process_file(data, "scan.png", "image/png")
-    except ValueError as exc:
-        assert ocr_handoff == []
-        assert any(
-            phrase in str(exc).lower()
-            for phrase in (
-                "unsupported file type",
-                "unsupported image format",
-                "does not match",
-                "format mismatch",
-            )
-        )
-    else:
-        assert ocr_handoff == [("TIFF", "I", (8, 6))]
-        assert result["text"] == "OCR sample"
-        assert result["metadata"]["format"] == "TIFF"
-        assert result["metadata"]["mode"] == "I"
+    with pytest.raises(ValueError, match="Unsupported image format"):
+        DocumentProcessor().process_file(data, "scan.png", "image/png")
+    assert ocr_handoff == []
 
 
 def test_declared_tiff_is_rejected_before_ocr(ocr_handoff):
@@ -134,3 +135,155 @@ def test_authenticated_upload_prepares_png_without_imagemath(
     assert response.status_code == 200
     assert response.get_json()["result"]["text"] == "OCR sample"
     assert ocr_handoff == [("PNG", "RGB", (8, 6))]
+
+
+def test_scan_flattens_alpha_and_strips_trailing_data(monkeypatch):
+    pixels = np.zeros((1, 3, 4), dtype=np.uint8)
+    pixels[0, :, 3] = [0, 128, 255]
+    ok, encoded = cv2.imencode(".png", pixels)
+    assert ok
+
+    def inspect_scan(scan):
+        assert b"private trailer" not in scan
+        rgb = cv2.imdecode(np.frombuffer(scan, np.uint8), cv2.IMREAD_UNCHANGED)
+        assert rgb.tolist() == [[[255] * 3, [127] * 3, [0] * 3]]
+        return "Sample"
+
+    monkeypatch.setattr(image_ocr, "_recognize", inspect_scan)
+    result = DocumentProcessor().process_file(
+        encoded.tobytes() + b"private trailer", "scan.png", "image/png"
+    )
+    assert result["metadata"]["mode"] == "RGBA"
+
+
+@pytest.mark.parametrize("mode", ["PNG", "JPEG"])
+def test_oversized_scan_is_blocked_before_decoding(mode, monkeypatch, ocr_handoff):
+    data = bytearray(_image_bytes(mode, "RGB"))
+    if mode == "PNG":
+        struct.pack_into(">II", data, 16, 8000, 8000)
+    else:
+        struct.pack_into(">HH", data, data.index(b"\xff\xc0") + 5, 8000, 8000)
+    decode = Mock(side_effect=AssertionError("Unbounded decode"))
+    monkeypatch.setattr(cv2, "imdecode", decode)
+    with pytest.raises(ValueError, match="dimensions"):
+        DocumentProcessor().process_file(bytes(data), "scan", "image/" + mode.lower())
+    decode.assert_not_called()
+    assert ocr_handoff == []
+
+
+def test_direct_processor_checks_encoded_size_before_ocr(ocr_handoff):
+    data = _image_bytes("PNG", "L") + b"x" * (10 * 1024 * 1024)
+    with pytest.raises(ValueError, match="10 MiB"):
+        DocumentProcessor().process_file(data, "scan.png", "image/png")
+    assert not ocr_handoff
+
+
+def test_high_depth_scan_preserves_original_metadata(ocr_handoff):
+    ok, encoded = cv2.imencode(".png", np.full((6, 8), 35000, dtype=np.uint16))
+    assert ok
+    result = DocumentProcessor().process_file(
+        encoded.tobytes(), "scan.png", "image/png"
+    )
+    assert result["metadata"]["mode"] == "I;16"
+    assert ocr_handoff == [("PNG", "L", (8, 6))]
+
+
+def test_source_ocr_cannot_select_executables_from_the_working_directory(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(
+        image_ocr, "__file__", str(tmp_path / "backend/services/image_ocr.py")
+    )
+    monkeypatch.setattr(sys, "frozen", False, raising=False)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("PATH", ".")
+    for name in ("tesseract.exe", "tesseract", "tesseract.cmd"):
+        (tmp_path / name).touch(mode=0o755)
+    run = Mock(side_effect=AssertionError("Executed an untrusted program"))
+    monkeypatch.setattr(subprocess, "run", run)
+    with pytest.raises(ValueError, match="executable is unavailable"):
+        DocumentProcessor().process_file(
+            _image_bytes("PNG", "L"), "scan.png", "image/png"
+        )
+    run.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("data", "mime", "message"),
+    [
+        (b"\xff\xd8\xff\xe0\x00\x01", "image/jpeg", "Invalid JPEG"),
+        (b"\xff\xd8\xff\xc0\x00\xff", "image/jpeg", "Invalid JPEG"),
+        (_image_bytes("PNG", "RGB"), "image/jpeg", "does not match"),
+        (_image_bytes("JPEG", "RGB"), "image/png", "does not match"),
+        (_image_bytes("PNG", "RGB")[:33], "image/png", "Image OCR failed"),
+    ],
+)
+def test_rejects_malformed_or_mismatched_scan(data, mime, message, ocr_handoff):
+    with pytest.raises(ValueError, match=message):
+        DocumentProcessor().process_file(data, "scan", mime)
+    assert ocr_handoff == []
+
+
+@pytest.fixture
+def frozen_engine(monkeypatch, tmp_path):
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(sys, "executable", str(tmp_path / "DataLogic_Backend.exe"))
+    directory = tmp_path / "ocr"
+    (directory / "tessdata").mkdir(parents=True)
+    (directory / "tesseract.exe").touch()
+    (directory / "tessdata" / "eng.traineddata").touch()
+    return directory
+
+
+@pytest.mark.parametrize("missing", ["tesseract.exe", "tessdata/eng.traineddata"])
+def test_frozen_ocr_never_falls_back_to_path(frozen_engine, monkeypatch, missing):
+    (frozen_engine / missing).unlink()
+    monkeypatch.setattr(
+        image_ocr.shutil, "which", Mock(side_effect=AssertionError("PATH fallback"))
+    )
+    with pytest.raises(ValueError, match="engine or English language data is missing"):
+        DocumentProcessor().process_file(
+            _image_bytes("PNG", "L"), "scan.png", "image/png"
+        )
+
+
+def test_frozen_ocr_accepts_only_scan_bytes_on_stdin(frozen_engine, monkeypatch):
+    run = Mock(
+        return_value=subprocess.CompletedProcess([], 0, stdout="Sample €".encode())
+    )
+    monkeypatch.setattr(subprocess, "run", run)
+    result = DocumentProcessor().process_file(
+        _image_bytes("PNG", "L"), "private path & name.png", "image/png"
+    )
+    assert result["text"] == "Sample €"
+    run.assert_called_once()
+    args, options = run.call_args
+    command = args[0]
+    assert Path(command[0]) == frozen_engine / "tesseract.exe"
+    assert command[1:3] == ["stdin", "stdout"]
+    assert (
+        Path(command[command.index("--tessdata-dir") + 1]) == frozen_engine / "tessdata"
+    )
+    assert "private" not in repr(command)
+    assert options["input"].startswith(b"\x89PNG")
+    assert not options.get("shell")
+    assert 0 < options["timeout"] <= 60
+    assert options["check"]
+
+
+@pytest.mark.parametrize(
+    ("failure", "message"),
+    [
+        (subprocess.TimeoutExpired("ocr", 30), "timed out"),
+        (subprocess.CalledProcessError(1, "ocr"), "execution failed"),
+        (OSError("launch failed"), "execution failed"),
+    ],
+)
+def test_ocr_engine_failure_is_not_returned_as_text(
+    frozen_engine, monkeypatch, failure, message
+):
+    monkeypatch.setattr(subprocess, "run", Mock(side_effect=failure))
+    with pytest.raises(ValueError, match=message):
+        DocumentProcessor().process_file(
+            _image_bytes("PNG", "L"), "scan.png", "image/png"
+        )
