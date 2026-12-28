@@ -506,6 +506,80 @@ describe('ChatInterface', () => {
     });
   });
 
+  function deferSessionCreation(outcome: 'succeeds' | 'fails') {
+    let finish!: () => void;
+    vi.mocked(api.chat.createSession).mockImplementationOnce(({ session_id }) => new Promise((resolve, reject) => {
+      finish = () => outcome === 'fails' ? reject(new Error('creation failed')) : resolve({
+        created: true,
+        session: { id: session_id, user_id: 1, title: null, created_at: '2026-12-27', updated_at: '2026-12-27' },
+      });
+    }));
+    return () => finish();
+  }
+
+  it.each(['succeeds', 'fails'] as const)('cancels before dispatch even if session creation later %s', async outcome => {
+    const finish = deferSessionCreation(outcome);
+    renderChatInterface();
+    await screen.findByText('Session 1');
+    fireEvent.click(screen.getByTestId('new-chat-button'));
+    await sendTestQuestion('Do not send this');
+    expect(api.chat.createSession).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('Preparing conversation…')).toBeInTheDocument();
+    expect(screen.getByTestId('trace-panel')).toHaveTextContent('No selected run');
+    const composer = screen.getByRole('textbox', { name: /message composer/i });
+    if (outcome === 'fails') fireEvent.change(composer, { target: { value: 'Newer draft' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel active request' }));
+    expect(screen.queryByText('Preparing conversation…')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Send message' })).toBeEnabled();
+    await act(async () => finish());
+
+    expect(api.chat.sendMessage).not.toHaveBeenCalled();
+    expect(request).not.toHaveBeenCalledWith(expect.stringMatching(/\/cancel$/), expect.anything());
+    expect(request).not.toHaveBeenCalledWith('/gateway/offline-queue', expect.objectContaining({ method: 'POST' }));
+    expect(screen.getByText(/message cancelled before sending/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Send message' })).toBeEnabled();
+    expect(screen.getByTestId('messages-container')).toBeEmptyDOMElement();
+    expect(composer).toHaveValue(outcome === 'fails' ? 'Newer draft' : 'Do not send this');
+    expect(composer).toHaveFocus();
+    await sendTestQuestion('Only this turn');
+    await screen.findByText('Core Response');
+    expect(api.chat.sendMessage).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(api.chat.sendMessage).mock.calls[0][0].messages).toEqual([{ role: 'user', content: 'Only this turn' }]);
+  });
+
+  it('sends only the replacement turn when it shares pending session creation with a cancelled turn', async () => {
+    const finish = deferSessionCreation('succeeds');
+    renderChatInterface();
+    await screen.findByText('Session 1');
+    fireEvent.click(screen.getByTestId('new-chat-button'));
+    await sendTestQuestion('Cancelled turn');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel active request' }));
+    await sendTestQuestion('Replacement turn');
+    expect(api.chat.createSession).toHaveBeenCalledTimes(1);
+    await act(async () => finish());
+    expect(api.chat.sendMessage).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(api.chat.sendMessage).mock.calls[0][0].messages).toEqual([{ role: 'user', content: 'Replacement turn' }]);
+    expect(screen.getByText('Core Response')).toBeInTheDocument();
+  });
+
+  it('routes cancellation to the gateway once the message has been dispatched', async () => {
+    let finish!: () => void;
+    vi.mocked(api.chat.sendMessage).mockImplementationOnce(() => new Promise(resolve => {
+      finish = () => resolve({ response: 'Already completed' });
+    }));
+    renderChatInterface();
+    await screen.findByText('Session 1');
+    await sendTestQuestion('Dispatched turn');
+    await waitFor(() => expect(api.chat.sendMessage).toHaveBeenCalledTimes(1));
+    const { request_id } = vi.mocked(api.chat.sendMessage).mock.calls[0][0];
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel active request' }));
+    expect(request).toHaveBeenCalledWith('/gateway/requests/' + request_id + '/cancel', { method: 'POST' });
+    expect(await screen.findByText('Cancellation requested.')).toBeInTheDocument();
+    await act(async () => finish());
+    expect(screen.getByText('Already completed')).toBeInTheDocument();
+    expect(api.chat.sendMessage).toHaveBeenCalledTimes(1);
+  });
+
   it('clears the selected run for a new draft and restores a saved session run', async () => {
     (api.chat.getSessionMessages as ReturnType<typeof vi.fn>).mockResolvedValue({
       messages: [{ id: 'm1', role: 'assistant', content: 'Saved response', run_id: 'saved-run' }],
