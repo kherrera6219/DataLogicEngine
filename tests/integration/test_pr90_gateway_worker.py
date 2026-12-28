@@ -1,6 +1,6 @@
 """Exercise durable SQL state, dispatch recovery and sanitized worker context."""
 
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from threading import Barrier
 from unittest.mock import AsyncMock, Mock
@@ -57,6 +57,98 @@ def runner(app, monkeypatch):
         yield worker
     finally:
         worker.stop()
+
+
+def test_worker_overflow_stays_durable_until_reconciliation(runner, monkeypatch):
+    ids = [_queue(f"overflow-{n}") for n in range(6)]
+    provider = AsyncMock(return_value=({"response": "ok"}, 200))
+    monkeypatch.setattr(api, "execute_gateway_job_payload", provider)
+    pending = []
+
+    def hold(call, identifier):
+        future = Future()
+        pending.append((call, identifier, future))
+        return future
+
+    def drain():
+        while pending:
+            call, identifier, future = pending.pop(0)
+            future.set_result(call(identifier))
+
+    monkeypatch.setattr(runner._executor, "submit", hold)
+    for uid in ids:
+        runner.submit(str(uid))
+    runner._reconcile_queued_once()
+    assert len(pending) == 4  # Two workers with one batch waiting.
+    drain()
+    assert provider.await_count == 4
+    assert runner._reconcile_wake.is_set(), (
+        "The backlog must not wait for a polling tick"
+    )
+    for uid in ids[4:]:
+        record = db.session.get(GatewayAsyncRun, uid)
+        assert record.status == "queued" and record.attempt_count == 0
+    db.session.remove()
+    runner._reconcile_queued_once()
+    assert {identifier for _, identifier, _ in pending} == {str(uid) for uid in ids[4:]}
+    drain()
+    runner._reconcile_queued_once()
+    assert not pending
+    assert provider.await_count == 6
+    assert (
+        GatewayAsyncRun.query.filter_by(status="completed", attempt_count=1).count()
+        == 6
+    )
+
+
+def test_new_submission_cannot_take_a_slot_from_older_overflow(runner, monkeypatch):
+    ids = [_queue(f"backlog-{n}") for n in range(5)]
+    pending = {}
+
+    def hold(call, identifier):
+        pending[identifier] = Future()
+        return pending[identifier]
+
+    monkeypatch.setattr(runner._executor, "submit", hold)
+    for uid in ids:
+        runner.submit(str(uid))
+    assert len(pending) == 4
+    # Simulate finishing the first item between reconciliation ticks.
+    first = db.session.get(GatewayAsyncRun, ids[0])
+    first.status = "completed"
+    db.session.commit()
+    db.session.remove()
+    pending.pop(str(ids[0])).set_result(None)
+    latest = str(_queue("new-arrival"))
+    runner.submit(latest)
+    assert latest not in pending
+    runner._reconcile_queued_once()
+    assert str(ids[4]) in pending
+    assert latest not in pending
+
+
+def test_full_batch_without_coordination_does_not_spin(runner, monkeypatch):
+    for index in range(5):
+        _queue(f"lease-unavailable-{index}")
+    coordinator = Mock()
+    coordinator.acquire.side_effect = GatewayJobCoordinatorUnavailable()
+    runner._coordinator = coordinator
+    provider = AsyncMock()
+    monkeypatch.setattr(api, "execute_gateway_job_payload", provider)
+
+    def immediate(call, identifier):
+        future = Future()
+        future.set_result(call(identifier))
+        return future
+
+    monkeypatch.setattr(runner._executor, "submit", immediate)
+    runner._reconcile_queued_once()
+    assert coordinator.acquire.call_count == 4
+    assert not runner._reconcile_wake.is_set()
+    provider.assert_not_awaited()
+    assert (
+        GatewayAsyncRun.query.filter_by(status="queued", attempt_count=0).count() == 5
+    )
 
 
 def test_bad_payload_stays_terminal_across_restart(runner, monkeypatch, caplog):
