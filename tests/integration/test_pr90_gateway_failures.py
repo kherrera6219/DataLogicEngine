@@ -121,6 +121,22 @@ def test_missing_messages_prevents_execution(spec, caller, no_work, path):
     _error(spec, reply, path, 400, "MESSAGES_REQUIRED")
 
 
+@pytest.mark.parametrize("path", [CHAT, STREAM])
+@pytest.mark.parametrize("malformed", [b"{broken", b"", b"[1,"])
+def test_unparseable_chat_body_preserves_bad_request(
+    spec, caller, no_work, path, malformed
+):
+    reply = caller.post(PREFIX + path, data=malformed, content_type="application/json")
+    body = _error(spec, reply, path, 400, "MESSAGES_REQUIRED")
+    assert body["error"] == "messages required"
+
+
+@pytest.mark.parametrize("path", NATIVE)
+def test_json_null_is_valid_json_but_not_an_object(spec, caller, no_work, path):
+    reply = caller.post(PREFIX + path, data=b"null", content_type="application/json")
+    _error(spec, reply, path, 422, "VALIDATION_ERROR")
+
+
 @pytest.mark.parametrize(
     "extra,status,code,param",
     [
