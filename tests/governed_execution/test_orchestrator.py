@@ -1980,6 +1980,36 @@ async def test_promoted_vertex_waits_for_trace_before_recall_or_strengthening(
 
 @pytest.mark.asyncio
 @pytest.mark.usefixtures("app")
+async def test_terminal_publication_failure_withdraws_staged_memory(
+    tmp_path, monkeypatch
+):
+    from backend.governed_execution.knowledge_lifecycle import (
+        LifecycleTransitionPublisher,
+    )
+    from backend.memory.unified_memory_service import UnifiedMemoryService
+
+    publish = LifecycleTransitionPublisher.publish_stage
+
+    def interrupt(self, trace_id, stage):
+        if stage.name == "persistence" and stage.status.value == "completed":
+            raise OSError("synthetic publication failure")
+        return publish(self, trace_id, stage)
+
+    monkeypatch.setattr(LifecycleTransitionPublisher, "publish_stage", interrupt)
+    result, memory, path, _ = await _run_retention_case(
+        tmp_path, monkeypatch, "control"
+    )
+    assert not result.ok and not result.answer
+    assert result.failure.code == "LIFECYCLE_PUBLICATION_FAILURE"
+    assert "trace_persistence_failed" not in result.warnings
+    assert result.metadata["memory_lifecycle"]["state"] == "rolled_back"
+    assert result.metadata["memory_lifecycle"]["content"] == ""
+    assert not memory.graph.vertices
+    assert not UnifiedMemoryService(storage_path=path, strict=True).graph.vertices
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("app")
 async def test_successfully_logged_failure_cannot_confirm_pending_memory(
     tmp_path, monkeypatch
 ):

@@ -7,12 +7,17 @@ from uuid import UUID
 import pytest
 from sqlalchemy.orm import Session
 
+from backend.dataset_exporter.runtime_capture import (
+    build_capture_row,
+    capture_payload_from_run,
+)
 from backend.governed_execution import orchestrator, trace_persistence
 from backend.governed_execution.contracts import EvidenceRecord, GovernedMode
 from backend.llm_gateway.gateway import LLMGateway
 from extensions import db
 from models import (
     LLMProviderUsage,
+    TraceClaim,
     TracePolicyDecision,
     TraceRun,
     TraceStage,
@@ -342,6 +347,126 @@ def _check_paid_once(result):
     assert _spend(row) == (10, 5, 0.001)
 
 
+@pytest.mark.parametrize(
+    "fault",
+    [
+        ("provider_execution", "completed"),
+        ("persistence", "running"),
+        ("persistence", "completed"),
+        None,
+    ],
+)
+@pytest.mark.parametrize("session_id", ["fixture", None])
+async def test_internal_publication_gates_release_before_terminal_notification(
+    gateway, monkeypatch, fault, session_id
+):
+    runner = _orchestrator(gateway)
+    publish = runner.transition_publisher.publish_stage
+    observations = []
+
+    def record_internal(trace_id, stage):
+        pair = (stage.name, stage.status.value)
+        if pair == ("persistence", "completed"):
+            with Session(db.engine) as reader:
+                observations.append(("publish", reader.query(TraceRun).count()))
+        if pair == fault:
+            raise OSError("private publisher exception")
+        return publish(trace_id, stage)
+
+    def record_client(trace_id, event):
+        if event["stage_type"] == "persistence" and event["status"] == "completed":
+            with Session(db.engine) as reader:
+                stored = reader.get(TraceRun, UUID(trace_id))
+                observations.append(("notify", stored.status if stored else "missing"))
+
+    monkeypatch.setattr(runner.transition_publisher, "publish_stage", record_internal)
+    runner.event_sink = record_client
+    request = _standard()
+    request.session_id = session_id
+    result = await runner.execute(request)
+    terminal = "internal_failure" if fault else "completed"
+    assert observations == [("publish", 0), ("notify", terminal)]
+    if fault != ("persistence", "completed"):
+        assert (
+            runner.transition_publisher.truth_link.message_queue[-1]["payload"][
+                "status"
+            ]
+            == "prepared"
+        )
+    _check_paid_once(result)
+    _check_trace(result, _completed(_THROUGH_RELEASE))
+    run = TraceRun.query.one()
+    assert run.status == run.data_snapshot["governed_status"] == terminal
+    assert TracePolicyDecision.query.count() == 4
+    assert "trace_persistence_failed" not in result.warnings
+    if session_id and (fault is None or fault[0] == "persistence"):
+        assert run.data_snapshot["quarantine"] is True
+        assert run.data_snapshot["containment_class"] == "never_persist"
+        assert run.security_pass is False
+    if fault is None:
+        assert result.ok and run.final_answer == "Answer from alpha evidence [S1]"
+        if session_id:
+            assert build_capture_row(capture_payload_from_run(run)) is None
+            assert gateway.events == [*_PAID, "chat:assistant"]
+        else:
+            assert build_capture_row(capture_payload_from_run(run)) is not None
+            assert gateway.events == _PAID[1:]
+        return
+
+    assert not result.ok and not result.answer and not run.final_answer
+    assert result.failure.code == "LIFECYCLE_PUBLICATION_FAILURE"
+    assert run.data_snapshot["failure"]["code"] == result.failure.code
+    assert "lifecycle_transition_publication_failed" in run.data_snapshot["warnings"]
+    assert result.warnings.count("lifecycle_transition_publication_failed") == 1
+    assert [
+        (f["stage_name"], f["status"]) for f in result.metadata["lifecycle_failures"]
+    ] == [fault]
+    before_trace = _PAID[:-1] if session_id else _PAID[1:-1]
+    assert gateway.events == [*before_trace, "trace:internal_failure"]
+    assert build_capture_row(capture_payload_from_run(run)) is None
+    assert TraceClaim.query.count() == 0
+    snapshots = [(s.inputs, s.outputs) for s in TraceStage.query.all()]
+    for value in [run.data_snapshot, snapshots, result.to_dict()]:
+        assert "Answer from alpha evidence" not in str(value)
+        assert "private publisher exception" not in str(value)
+
+
+async def test_publication_failure_with_policy_block_omits_candidate(
+    gateway, monkeypatch
+):
+    from backend.governed_execution import ten_layers
+
+    monkeypatch.setattr(
+        ten_layers,
+        "evaluate_model_screening",
+        lambda *args, **kwargs: {"allowed": False, "action": "block"},
+    )
+    runner = _orchestrator(gateway)
+    publish = runner.transition_publisher.publish_stage
+
+    def interrupt(trace_id, stage):
+        if stage.name == "persistence" and stage.status.value == "completed":
+            raise OSError("synthetic publication fault")
+        return publish(trace_id, stage)
+
+    monkeypatch.setattr(runner.transition_publisher, "publish_stage", interrupt)
+    result = await runner.execute(_standard())
+    run = TraceRun.query.one()
+    assert not result.ok and not result.answer and not run.final_answer
+    assert run.status == result.status == "policy_block"
+    assert (
+        run.data_snapshot["failure"]["code"]
+        == result.failure.code
+        == "L8_TRUST_POLICY_BLOCK"
+    )
+    assert "lifecycle_transition_publication_failed" in result.warnings
+    assert "trace_persistence_failed" not in result.warnings
+    assert build_capture_row(capture_payload_from_run(run)) is None
+    assert TraceClaim.query.count() == 0
+    assert "Answer from alpha evidence" not in str(run.data_snapshot)
+    assert "Answer from alpha evidence" not in str(result.to_dict())
+
+
 async def test_trace_rollback_preserves_settled_usage_and_prevents_release(gateway):
     flushed = []
 
@@ -356,8 +481,11 @@ async def test_trace_rollback_preserves_settled_usage_and_prevents_release(gatew
         )
         raise OSError("synthetic commit failure")
 
+    runner = _orchestrator(gateway)
+    notifications = []
+    runner.event_sink = lambda trace_id, event: notifications.append(event)
     with patch.object(db.session, "commit", fail_commit):
-        result = await _orchestrator(gateway).execute(_standard())
+        result = await runner.execute(_standard())
     assert not result.ok and not result.answer
     assert result.failure.code == "TRACE_PERSISTENCE_FAILURE"
     assert "trace_persistence_failed" in result.warnings
@@ -365,6 +493,16 @@ async def test_trace_rollback_preserves_settled_usage_and_prevents_release(gatew
     expected = [*_completed(_THROUGH_RELEASE), ("persistence", "failed")]
     assert [(s.name, s.status.value) for s in result.stages] == expected
     assert flushed == [(1, len(expected), 4)]
+    assert [
+        msg["payload"]["status"]
+        for msg in runner.transition_publisher.truth_link.message_queue
+        if msg["payload"].get("stage_name") == "persistence"
+    ] == ["running", "prepared", "failed"]
+    assert [
+        event["status"]
+        for event in notifications
+        if event["stage_type"] == "persistence"
+    ] == ["running", "failed"]
     for table in (TraceRun, TraceStage, TracePolicyDecision):
         assert table.query.count() == 0
     _check_paid_once(result)
