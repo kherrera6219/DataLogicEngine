@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from contextlib import nullcontext
+from graphlib import CycleError, TopologicalSorter
 import json
 import os
 from pathlib import Path
@@ -12,6 +13,12 @@ from typing import Any
 from sqlalchemy import delete, or_, select, update
 
 from backend.storage.chroma_security import safe_get_collection
+from backend.storage.gateway_result_deletion import (
+    RESULT_BUCKET,
+    RESULT_ENTITY,
+    TERMINAL_STATES,
+    verified_gateway_result_keys,
+)
 from backend.storage.knowledge_ownership import (
     build_knowledge_ownership_plan,
     ownership_matches,
@@ -45,9 +52,10 @@ REQUIRED_DELETE_STORES = (
 
 
 class PostgreSQLUserDeletionAdapter:
-    def __init__(self, session, metadata):
+    def __init__(self, session, metadata, *, result_store=None):
         self.session = session
         self.metadata = metadata
+        self.result_store = result_store
 
     @staticmethod
     def _primary_key(table):
@@ -58,11 +66,9 @@ class PostgreSQLUserDeletionAdapter:
         subject = scoped_deletion_subject(subject)
         knowledge = build_knowledge_ownership_plan(self.session, self.metadata, subject)
         selected: dict[Any, set[Any]] = {}
-        depth: dict[Any, int] = {}
         if knowledge.primary_ids:
             table = self.metadata.tables["ukg_knowledge_nodes"]
             selected[table] = set(knowledge.primary_ids)
-            depth[table] = 0
         for table in self.metadata.tables.values():
             if table.name in AUDIT_RETENTION_TABLES:
                 continue
@@ -85,7 +91,6 @@ class PostgreSQLUserDeletionAdapter:
             )
             if values:
                 selected.setdefault(table, set()).update(values)
-                depth[table] = 0
 
         changed = True
         while changed:
@@ -118,18 +123,82 @@ class PostgreSQLUserDeletionAdapter:
                         ).scalars()
                     )
                     existing = selected.setdefault(child, set())
+                    if (
+                        subject.subject_type == "user"
+                        and "user_id" in child.c
+                        and child_ids - existing
+                    ):
+                        # A foreign key to an owned row cannot grant authority
+                        # over a dependent carrying a different user's ID.
+                        conflict = self.session.scalar(
+                            select(child_pk)
+                            .where(
+                                child_pk.in_(child_ids - existing),
+                                child.c.user_id != subject.subject_id,
+                            )
+                            .limit(1)
+                        )
+                        if conflict is not None:
+                            raise RetentionDeleteError("deletion_principal_conflict")
                     before = len(existing)
                     existing.update(child_ids)
                     if len(existing) != before:
-                        depth[child] = max(
-                            depth.get(child, 0), depth.get(parent, 0) + 1
-                        )
                         changed = True
-        return selected, depth
+        return {table: ids for table, ids in selected.items() if ids}
+
+    @staticmethod
+    def _deletion_order(selected):
+        # A child may already be in the initial user_id selection. Determine
+        # dependency order from the non-null FKs, not from discovery order.
+        order = TopologicalSorter()
+        for child in selected:
+            order.add(child)
+            for fk in child.foreign_keys:
+                parent = fk.column.table
+                if (
+                    parent in selected
+                    and parent is not child
+                    and not fk.parent.nullable
+                ):
+                    order.add(parent, child)
+        try:
+            return tuple(order.static_order())
+        except CycleError as exc:
+            raise RetentionDeleteError("deletion_dependency_cycle") from exc
 
     def delete(self, subject: DeletionSubject) -> DeleteResult:
         subject = scoped_deletion_subject(subject)
-        selected, depth = self._targets(subject)
+        if self.result_store is not None and subject.subject_type == "user":
+            from models import User
+
+            self.session.query(User.id).filter_by(
+                id=subject.subject_id
+            ).with_for_update().one()
+            if self.result_store.gateway_objects(subject):
+                raise RetentionDeleteError("gateway_results_still_present")
+        selected = self._targets(subject)
+        jobs = self.metadata.tables.get("gateway_async_runs")
+        if (
+            subject.subject_type == "user"
+            and self.result_store is None
+            and jobs in selected
+        ):
+            unverified = self.session.scalar(
+                select(jobs.c.id)
+                .where(
+                    jobs.c.id.in_(selected[jobs]),
+                    or_(
+                        jobs.c.status.not_in(TERMINAL_STATES),
+                        jobs.c.response_storage != "postgresql_ciphertext",
+                        jobs.c.response_object_key.is_not(None),
+                        jobs.c.response_object_bucket.is_not(None),
+                    ),
+                )
+                .limit(1)
+            )
+            if unverified is not None:
+                raise RetentionDeleteError("gateway_result_authority_unavailable")
+        order = self._deletion_order(selected)
         deleted_count = 0
 
         # Audit records retain only their policy-approved content; detach any
@@ -161,7 +230,11 @@ class PostgreSQLUserDeletionAdapter:
 
         # Remove cross-store envelopes whose entity IDs refer to deleted rows.
         entity_ids: set[str] = set()
+        job_ids: set[str] = set()
         for table, ids in selected.items():
+            if subject.subject_type == "user" and table.name == "gateway_async_runs":
+                job_ids.update(str(value) for value in ids)
+                continue
             primary_key = self._primary_key(table)
             candidate_columns = [
                 column
@@ -176,20 +249,22 @@ class PostgreSQLUserDeletionAdapter:
                 select(*candidate_columns).where(primary_key.in_(ids))
             ):
                 entity_ids.update(str(value) for value in row if value is not None)
-        if entity_ids:
+        if entity_ids or job_ids:
             for name in (
                 "cross_store_materialization_states",
                 "cross_store_outbox_events",
             ):
                 table = self.metadata.tables[name]
-                result = self.session.execute(
-                    delete(table).where(table.c.entity_id.in_(entity_ids))
-                )
+                matches = table.c.entity_id.in_(entity_ids)
+                if subject.subject_type == "user" and "entity_type" in table.c:
+                    gateway = table.c.entity_type == RESULT_ENTITY
+                    matches = or_(
+                        ~gateway & matches, gateway & table.c.entity_id.in_(job_ids)
+                    )
+                result = self.session.execute(delete(table).where(matches))
                 deleted_count += int(result.rowcount or 0)
 
-        for table in sorted(
-            selected, key=lambda item: depth.get(item, 0), reverse=True
-        ):
+        for table in order:
             primary_key = self._primary_key(table)
             result = self.session.execute(
                 delete(table).where(primary_key.in_(selected[table]))
@@ -198,7 +273,7 @@ class PostgreSQLUserDeletionAdapter:
         return DeleteResult(deleted_count)
 
     def remnant_count(self, subject: DeletionSubject) -> int:
-        selected, _depth = self._targets(subject)
+        selected = self._targets(subject)
         return sum(len(values) for values in selected.values())
 
 
@@ -371,13 +446,31 @@ class RedisUserDeletionAdapter:
 
 
 class MinIOUserDeletionAdapter:
-    def __init__(self, store, buckets):
+    def __init__(self, store, buckets, *, session=None):
         self.store = store
         self.buckets = tuple(buckets)
+        self.session = session
+
+    def gateway_objects(self, subject):
+        if (
+            subject.subject_type != "user"
+            or self.session is None
+            or self.buckets.count(RESULT_BUCKET) != 1
+        ):
+            raise RetentionDeleteError("gateway_result_authority_unavailable")
+        try:
+            return verified_gateway_result_keys(self.session, self.store, subject)
+        except RetentionDeleteError:
+            raise
+        except Exception as exc:
+            raise RetentionDeleteError("gateway_result_verification_failed") from exc
 
     def _objects(self, subject):
         found = []
         for bucket in self.buckets:
+            if bucket == RESULT_BUCKET and subject.subject_type == "user":
+                found.extend((bucket, key) for key in self.gateway_objects(subject))
+                continue
             for item in self.store.list(bucket):
                 info = self.store.get_info(bucket, item.key)
                 if info is None:
@@ -585,6 +678,15 @@ def _run_user_deletion_locked(app, subject: DeletionSubject):
             from backend.storage.object_store import get_object_store
 
             settings = app.extensions["dle_data_plane_manager"].connection_settings()
+            objects = MinIOUserDeletionAdapter(
+                get_object_store(), settings["object_buckets"], session=db.session
+            )
+            if subject.subject_type == "user":
+                # Refuse ambiguous targets before the first external mutation.
+                objects.gateway_objects(subject)
+                adapters["postgresql"] = PostgreSQLUserDeletionAdapter(
+                    db.session, db.metadata, result_store=objects
+                )
             adapters.update(
                 {
                     "redis": RedisUserDeletionAdapter(
@@ -611,9 +713,7 @@ def _run_user_deletion_locked(app, subject: DeletionSubject):
                         ),
                         knowledge_uids=knowledge.uids,
                     ),
-                    "minio": MinIOUserDeletionAdapter(
-                        get_object_store(), settings["object_buckets"]
-                    ),
+                    "minio": objects,
                 }
             )
         else:
