@@ -39,8 +39,12 @@ class GatewayJobRunner(DurableWorkerRegistry):
         self._stopping = False
         self._stopped = False
         self._reconcile_stop = Event()
+        self._reconcile_wake = Event()
         self._reconcile_thread: Thread | None = None
         self._reconcile_limit = max(1, min(16, int(max_workers))) * 2
+        self._backlogged = False
+        self._scan_ids: set[str] = set()
+        self._finished: set[str] = set()
         self._coordination_retention = max(
             3600,
             int(app.config.get("DLE_GATEWAY_JOB_RETENTION_HOURS", 24)) * 3600,
@@ -57,6 +61,10 @@ class GatewayJobRunner(DurableWorkerRegistry):
             self._coordinator = RedisGatewayJobCoordinator.from_url(redis_url)
 
     def _record_coordination_state(self, job_id: str, state: str) -> None:
+        if state in {"completed", "cancelled", "expired", "failed"}:
+            with self._lock:
+                if job_id in self._futures:
+                    self._finished.add(job_id)
         if self._coordinator is None:
             return
         try:
@@ -96,8 +104,18 @@ class GatewayJobRunner(DurableWorkerRegistry):
             )
             self._reconcile_thread.start()
 
+    def _forget_resources(self, job_id: str) -> None:
+        # The registry has just freed a slot under its lock. Refill after
+        # durable progress, but keep the normal poll interval on lease failure.
+        if job_id in self._finished:
+            self._finished.remove(job_id)
+            if self._backlogged:
+                self._reconcile_wake.set()
+
     def _reconcile_loop(self) -> None:
-        while not self._reconcile_stop.wait(5.0):
+        while not self._reconcile_stop.is_set():
+            self._reconcile_wake.wait(5.0)
+            self._reconcile_wake.clear()
             if not self._maintenance.acquire(blocking=False):
                 continue
             try:
@@ -132,10 +150,20 @@ class GatewayJobRunner(DurableWorkerRegistry):
                 .limit(self._reconcile_limit)
                 .all()
             )
-        for (job_id,) in queued:
-            if not self._can_dispatch():
-                break
-            self.submit(str(job_id))
+        batch = [str(job_id) for (job_id,) in queued]
+        with self._lock:
+            # Reserve newly free slots for the oldest waiting rows. A full
+            # page can have successors beyond this bounded SQL selection.
+            self._scan_ids = set(batch)
+            self._backlogged = len(batch) == self._reconcile_limit
+        try:
+            for job_id in batch:
+                if not self._can_dispatch():
+                    break
+                self.submit(job_id)
+        finally:
+            with self._lock:
+                self._scan_ids.clear()
 
     def submit(self, job_id: str) -> None:
         normalized = str(uuid.UUID(str(job_id)))
@@ -145,6 +173,15 @@ class GatewayJobRunner(DurableWorkerRegistry):
                 raise RuntimeError("Gateway job runner is stopping")
             existing = self._futures.get(normalized)
             if existing is not None and not existing.done():
+                return
+            # Cancellation releases SQL admission before an executor thread
+            # can drain the old work item. Bound both paths under this lock.
+            # Overflow stays in SQL for the oldest-first queued-job scan.
+            if len(self._futures) >= self._reconcile_limit or (
+                (self._backlogged or self._scan_ids)
+                and normalized not in self._scan_ids
+            ):
+                self._backlogged = True
                 return
             future = self._executor.submit(self._run, normalized)
             self._futures[normalized] = future
@@ -419,6 +456,7 @@ class GatewayJobRunner(DurableWorkerRegistry):
             self._stopping = True
             futures = list(self._futures.values())
         self._reconcile_stop.set()
+        self._reconcile_wake.set()
         if self._reconcile_thread is not None:
             self._reconcile_thread.join(timeout=5)
         with self.app.app_context():
