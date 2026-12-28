@@ -87,12 +87,18 @@ def _check_deliveries(session, references, owner):
     ).filter(
         or_(
             Event.entity_type == RESULT_ENTITY,
-            Event.payload["bucket"].as_string() == RESULT_BUCKET,
+            Event.destination == "minio",
         )
     )
     for row in rows.yield_per(500):
-        reference = references.get(row.object_key)
-        if reference is None and row.bucket == RESULT_BUCKET:
+        # The dispatcher trims both fields. Look up the effective target,
+        # then require its stored address to be canonical and unambiguous.
+        bucket = str(row.bucket or "").strip()
+        key = str(row.object_key or "").strip()
+        if bucket != RESULT_BUCKET and row.entity_type != RESULT_ENTITY:
+            continue
+        reference = references.get(key)
+        if reference is None and bucket == RESULT_BUCKET:
             raise RetentionDeleteError("gateway_result_delivery_unattributed")
         if row.entity_id not in owned and (not reference or reference[1] != owner):
             continue
@@ -101,15 +107,18 @@ def _check_deliveries(session, references, owner):
             or row.destination != "minio"
             or row.operation != "put_object"
             or row.bucket != RESULT_BUCKET
+            or row.object_key != key
             or row.status != "succeeded"
             or reference != (row.entity_id, owner, row.digest)
             or row.source_revision != f"sha256:{row.digest}"
+            or not re.fullmatch(r"[0-9a-f]{64}", row.payload_sha256 or "")
             or row.entity_id in receipts
         ):
             raise RetentionDeleteError("gateway_result_delivery_unverified")
         receipts[row.entity_id] = row.payload_sha256
     if receipts.keys() != owned.keys():
         raise RetentionDeleteError("gateway_result_delivery_missing")
+    verified = {}
     states = session.query(State).filter_by(entity_type=RESULT_ENTITY)
     for state in states.yield_per(500):
         if state.entity_id not in owned:
@@ -122,8 +131,10 @@ def _check_deliveries(session, references, owner):
             or receipts.pop(state.entity_id, None) != state.payload_sha256
         ):
             raise RetentionDeleteError("gateway_result_receipt_unverified")
+        verified[state.entity_id] = state.payload_sha256
     if receipts:
         raise RetentionDeleteError("gateway_result_receipt_missing")
+    return verified
 
 
 def _confirm_absent(store, key):
@@ -152,7 +163,7 @@ def _confirm_absent(store, key):
 def verified_gateway_result_keys(session, store, subject):
     """Return only verified live keys. A completed retry can find none left."""
     references = _references(session, subject.subject_id)
-    _check_deliveries(session, references, subject.subject_id)
+    receipts = _check_deliveries(session, references, subject.subject_id)
     found = []
     seen = set()
     listing = store.list(RESULT_BUCKET)
@@ -163,7 +174,7 @@ def verified_gateway_result_keys(session, store, subject):
         if reference is None or item.key in seen:
             raise RetentionDeleteError("gateway_result_ownership_unverified")
         seen.add(item.key)
-        _, owner, digest = reference
+        uid, owner, digest = reference
         info = store.get_info(RESULT_BUCKET, item.key)
         if info is None or info.key != item.key or not isinstance(info.metadata, dict):
             raise RetentionDeleteError("gateway_result_metadata_unavailable")
@@ -171,6 +182,11 @@ def verified_gateway_result_keys(session, store, subject):
         if ownership_matches(info.metadata, subject, authoritative=owned) != owned:
             raise RetentionDeleteError("gateway_result_ownership_conflict")
         if owned:
+            if (
+                info.metadata.get("payload_sha256") != receipts[uid]
+                or info.metadata.get("source_revision") != f"sha256:{digest}"
+            ):
+                raise RetentionDeleteError("gateway_result_metadata_conflict")
             if object_sha256(store, RESULT_BUCKET, item.key) != digest:
                 raise RetentionDeleteError("gateway_result_digest_mismatch")
             found.append(item.key)
