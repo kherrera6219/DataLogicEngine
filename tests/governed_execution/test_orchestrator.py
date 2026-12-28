@@ -386,6 +386,7 @@ def _request(**kwargs):
         "rate limit",
     ],
 )
+@pytest.mark.usefixtures("app")
 async def test_desktop_fallback_uses_other_provider_and_records_attempts(
     monkeypatch, primary, alternate, error
 ):
@@ -455,6 +456,7 @@ async def test_desktop_fallback_uses_other_provider_and_records_attempts(
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("app")
 async def test_desktop_fallback_does_not_bypass_policy_failure(monkeypatch):
     import backend.governed_execution.orchestrator as module
 
@@ -511,6 +513,7 @@ async def test_desktop_fallback_does_not_bypass_policy_failure(monkeypatch):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("case", ["disabled", "external", "one_call_limit"])
+@pytest.mark.usefixtures("app")
 async def test_fallback_respects_opt_in_client_and_request_limit(monkeypatch, case):
     import backend.governed_execution.orchestrator as module
 
@@ -569,6 +572,7 @@ async def test_fallback_respects_opt_in_client_and_request_limit(monkeypatch, ca
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("app")
 async def test_index_failure_is_visible_while_transcript_remains_available(monkeypatch):
     import backend.governed_execution.orchestrator as module
 
@@ -1652,6 +1656,7 @@ async def _run_retention_case(tmp_path, monkeypatch, case):
         "local_wrong",
     ],
 )
+@pytest.mark.usefixtures("app")
 async def test_governed_memory_requires_independent_proof(tmp_path, monkeypatch, case):
     from backend.memory.unified_memory_service import UnifiedMemoryService
 
@@ -1699,6 +1704,7 @@ async def test_governed_memory_requires_independent_proof(tmp_path, monkeypatch,
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("case", ["trace_failure", "cancel_trace"])
+@pytest.mark.usefixtures("app")
 async def test_governed_memory_retracts_interrupted_promotion(
     tmp_path, monkeypatch, case
 ):
@@ -1732,6 +1738,7 @@ async def test_governed_memory_retracts_interrupted_promotion(
         ("over_limit", "insufficient"),
     ],
 )
+@pytest.mark.usefixtures("app")
 async def test_rejected_claim_never_reappears_at_release(
     tmp_path, monkeypatch, case, expected
 ):
@@ -1859,6 +1866,7 @@ async def test_standard_answer_cannot_attach_an_uncited_factual_tail(monkeypatch
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("app")
 async def test_abstention_never_bypasses_screening_or_high_risk_policy(
     monkeypatch, tmp_path
 ):
@@ -1924,6 +1932,7 @@ async def test_abstention_redacts_rejected_claim_and_saved_trace(monkeypatch):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("trace_succeeds", [True, False])
+@pytest.mark.usefixtures("app")
 async def test_promoted_vertex_waits_for_trace_before_recall_or_strengthening(
     tmp_path, monkeypatch, trace_succeeds
 ):
@@ -1970,6 +1979,7 @@ async def test_promoted_vertex_waits_for_trace_before_recall_or_strengthening(
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("app")
 async def test_successfully_logged_failure_cannot_confirm_pending_memory(
     tmp_path, monkeypatch
 ):
@@ -1992,6 +2002,7 @@ async def test_successfully_logged_failure_cannot_confirm_pending_memory(
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("app")
 async def test_failed_confirmation_cannot_publish_a_pending_vertex_after_reboot(
     tmp_path, monkeypatch
 ):

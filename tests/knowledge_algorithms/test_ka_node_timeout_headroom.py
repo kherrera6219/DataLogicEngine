@@ -76,6 +76,7 @@ def test_hard_timeout_keeps_bounded_headroom_over_the_estimate(estimate, expecte
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("app")
 async def test_stall_beyond_the_estimate_does_not_fail_governed_execution(monkeypatch):
     # KA-030's estimate is 250 ms; a 400 ms stall used to fail the request.
     _with_evidence(monkeypatch)
@@ -85,6 +86,7 @@ async def test_stall_beyond_the_estimate_does_not_fail_governed_execution(monkey
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("app")
 async def test_stall_beyond_the_hard_limit_still_fails_closed(monkeypatch):
     monkeypatch.setattr(selection, "NODE_TIMEOUT_HEADROOM_FACTOR", 1)
     monkeypatch.setattr(selection, "NODE_TIMEOUT_FLOOR_MS", 100)

@@ -19,7 +19,7 @@ from backend.llm_gateway import api
 from backend.llm_gateway.gateway import LLMGateway
 from backend.llm_gateway.jobs import GatewayJobRunner
 from extensions import db
-from models import GatewayAsyncRun, LLMProviderUsage, TraceRun
+from models import GatewayAsyncRun, LLMProviderUsage, TraceRun, UserAIPreferences
 from tests.governed_execution.test_orchestrator import (
     _DMRF,
     _DSQP,
@@ -305,6 +305,40 @@ def test_stream_does_not_expose_an_unrecognized_failure_code(
     )
     assert end["failure_code"] == "POLICY_BLOCK"
     assert "PRIVATE_FIXTURE" not in json.dumps(end)
+
+
+@pytest.mark.parametrize("fault", ["account"])
+@pytest.mark.parametrize("transport", ["chat", "job", "stream"])
+def test_unreadable_preferences_refuse_all_native_transports(
+    app, caller, monkeypatch, stages, transport
+):
+    calls, _ = stages
+    query = Mock()
+    query.filter_by.side_effect = OSError(PRIVATE)
+    monkeypatch.setattr(UserAIPreferences, "query", query)
+    payload = {
+        "messages": [{"role": "user", "content": "Assess the evidence"}],
+        "virtual_model": "dle-standard",
+        "request_id": "account-preferences-fixture",
+        "max_tokens": 128,
+    }
+    if transport == "stream":
+        end = _stream(caller, payload, False)
+        assert end["code"] == "GATEWAY_STREAM_FAILED"
+        assert end["failure_code"] == "GATEWAY_INTERNAL_ERROR"
+    else:
+        payload["idempotency_key"] = "account-preferences-fixture"
+        if transport == "job":
+            reply = _job(app, caller, monkeypatch, payload, False)
+        else:
+            reply = caller.post(ROOT + "/chat", json=payload)
+        assert reply.status_code == 500
+        assert reply.get_json()["code"] == "GOVERNED_INTERNAL_FAILURE"
+        assert PRIVATE not in reply.get_data(as_text=True)
+    calls.assert_not_called()
+    assert query.filter_by.called
+    assert TraceRun.query.one().status == "internal_failure"
+    assert LLMProviderUsage.query.count() == 0
 
 
 @pytest.mark.parametrize("fault", ["disconnect"])

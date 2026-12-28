@@ -1,7 +1,7 @@
 """QUA-01/02. Check standard-run decisions against real ledger and trace transactions."""
 
 import asyncio
-from unittest.mock import Mock, patch
+from unittest.mock import AsyncMock, Mock, patch
 from uuid import UUID
 
 import pytest
@@ -11,7 +11,14 @@ from backend.governed_execution import orchestrator, trace_persistence
 from backend.governed_execution.contracts import EvidenceRecord, GovernedMode
 from backend.llm_gateway.gateway import LLMGateway
 from extensions import db
-from models import LLMProviderUsage, TracePolicyDecision, TraceRun, TraceStage
+from models import (
+    LLMProviderUsage,
+    TracePolicyDecision,
+    TraceRun,
+    TraceStage,
+    UserAIPreferences,
+)
+from tests.conftest import create_test_user
 from tests.governed_execution.test_orchestrator import _Gateway, _orchestrator, _request
 
 pytestmark = pytest.mark.asyncio
@@ -123,6 +130,70 @@ def gateway(app, tmp_path, monkeypatch):
 
 def _standard(**metadata):
     return _request(mode=GovernedMode.STANDARD, session_id="fixture", metadata=metadata)
+
+
+@pytest.mark.parametrize("personas", ["false", "true"])
+async def test_unavailable_account_preferences_stop_before_provider_selection(
+    gateway, monkeypatch, caplog, personas
+):
+    monkeypatch.setenv("DSQP_DYNAMIC_PERSONAS", personas)
+    request = _standard()
+    request.user_id = create_test_user(password=None)
+    query = Mock()
+    query.filter_by.side_effect = OSError("private preference fixture")
+    monkeypatch.setattr(UserAIPreferences, "query", query)
+    select = AsyncMock(wraps=gateway._get_eligible_providers)
+    monkeypatch.setattr(gateway, "_get_eligible_providers", select)
+
+    result = await _orchestrator(gateway).execute(request)
+
+    query.filter_by.assert_called_once_with(user_id=request.user_id)
+    select.assert_not_awaited()
+    assert not result.ok and not result.answer
+    assert result.failure.code == "GOVERNED_INTERNAL_FAILURE"
+    assert (
+        result.failure.message
+        == "Account AI preferences could not be verified. Try again later."
+    )
+    assert "private preference fixture" not in caplog.text + str(result.to_dict())
+    assert gateway.events == ["trace:internal_failure"]
+    assert LLMProviderUsage.query.count() == 0
+    assert TraceRun.query.one().status == "internal_failure"
+
+
+@pytest.mark.parametrize(
+    "processing,history", [(False, True), (True, False), (True, True), (None, None)]
+)
+async def test_account_decisions_and_absent_preferences(
+    gateway, monkeypatch, processing, history
+):
+    request = _standard()
+    request.user_id = create_test_user(password=None)
+    if processing is not None:
+        db.session.add(
+            UserAIPreferences(
+                user_id=request.user_id,
+                ai_processing_enabled=processing,
+                store_chat_history=history,
+            )
+        )
+        db.session.commit()
+    if processing is False:
+        monkeypatch.setenv("DSQP_DYNAMIC_PERSONAS", "true")
+    select = AsyncMock(wraps=gateway._get_eligible_providers)
+    monkeypatch.setattr(gateway, "_get_eligible_providers", select)
+    result = await _orchestrator(gateway).execute(request)
+    if processing is False:
+        assert not result.ok and not result.answer
+        select.assert_not_awaited()
+        assert gateway.events == ["trace:provider_failure"]
+        assert LLMProviderUsage.query.count() == 0
+    else:
+        assert result.ok and result.answer
+        select.assert_awaited_once()
+        assert LLMProviderUsage.query.one().status == "completed"
+        writes = [event for event in gateway.events if event.startswith("chat:")]
+        assert writes == ([] if history is False else ["chat:user", "chat:assistant"])
 
 
 async def test_policy_refusal_keeps_the_reason_without_spend(gateway):
