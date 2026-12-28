@@ -110,13 +110,28 @@ class GatewayJob(BaseModel):
     cancel_url: str
 
 
-class GatewayRunPage(BaseModel):
+class _GatewayRunList(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     jobs: list[GatewayJob]
-    next_cursor: str | None = Field(default=None, min_length=1)
 
 
-def _runs_url(limit: int, cursor: str | None, status: str | None) -> str:
+class GatewayRunPage(_GatewayRunList):
+    # An absent cursor means the server did not honor pagination. Only an
+    # explicit null proves that the client reached the final page.
+    next_cursor: str | None = Field(min_length=1)
+
+
+def _runs_url(
+    limit: int,
+    *,
+    include_cursor: bool = False,
+    cursor: str | None = None,
+    status: str | None = None,
+) -> str:
     params = {"limit": str(max(1, min(limit, 200)))}
+    if include_cursor:
+        params["include_cursor"] = "true"
     if cursor is not None:
         params["cursor"] = cursor
     if status is not None:
@@ -229,14 +244,13 @@ class GatewayClient:
         )
 
     def runs(self, *, limit: int = 50) -> list[GatewayJob]:
-        return self.runs_page(limit=limit).jobs
+        return _GatewayRunList.model_validate(self._client.get(_runs_url(limit))).jobs
 
     def runs_page(
         self, *, limit: int = 50, cursor: str | None = None, status: str | None = None
     ) -> GatewayRunPage:
-        return GatewayRunPage.model_validate(
-            self._client.get(_runs_url(limit, cursor, status))
-        )
+        path = _runs_url(limit, include_cursor=True, cursor=cursor, status=status)
+        return GatewayRunPage.model_validate(self._client.get(path))
 
     def run(self, job_id: str) -> GatewayJob:
         return GatewayJob.model_validate(self._client.get(f"/gateway/runs/{job_id}"))
@@ -342,14 +356,14 @@ class AsyncGatewayClient:
         )
 
     async def runs(self, *, limit: int = 50) -> list[GatewayJob]:
-        return (await self.runs_page(limit=limit)).jobs
+        payload = await self._client.get(_runs_url(limit))
+        return _GatewayRunList.model_validate(payload).jobs
 
     async def runs_page(
         self, *, limit: int = 50, cursor: str | None = None, status: str | None = None
     ) -> GatewayRunPage:
-        return GatewayRunPage.model_validate(
-            await self._client.get(_runs_url(limit, cursor, status))
-        )
+        path = _runs_url(limit, include_cursor=True, cursor=cursor, status=status)
+        return GatewayRunPage.model_validate(await self._client.get(path))
 
     async def run(self, job_id: str) -> GatewayJob:
         return GatewayJob.model_validate(

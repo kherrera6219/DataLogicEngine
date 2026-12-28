@@ -1,5 +1,15 @@
 {
   "contract_version": "dle-gateway.v1",
+  "query_parameters": {
+    "/gateway/runs": {
+      "get": {
+        "limit": {"type": "integer", "minimum": 1, "maximum": 200, "default": 50},
+        "include_cursor": {"type": "boolean", "default": false},
+        "cursor": {"type": "string", "minLength": 1},
+        "status": {"type": "string", "enum": ["queued", "running", "completed", "failed", "cancelled", "expired"]}
+      }
+    }
+  },
   "operations": {
     "/gateway/chat": {
       "post": {
@@ -49,7 +59,27 @@
     "/gateway/runs": {
       "get": {
         "400": {"application/json": {"$ref": "#/components/schemas/GatewayError"}},
-        "200": {"application/json": {"type": "object", "required": ["jobs"], "additionalProperties": false, "properties": {"jobs": {"type": "array", "items": {"$ref": "#/components/schemas/GatewayJob"}}, "next_cursor": {"type": "string"}}}}
+        "200": {"application/json": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": ["jobs"],
+              "additionalProperties": false,
+              "properties": {
+                "jobs": {"type": "array", "items": {"$ref": "#/components/schemas/GatewayJob"}}
+              }
+            },
+            {
+              "type": "object",
+              "required": ["jobs", "next_cursor"],
+              "additionalProperties": false,
+              "properties": {
+                "jobs": {"type": "array", "items": {"$ref": "#/components/schemas/GatewayJob"}},
+                "next_cursor": {"type": "string", "minLength": 1, "nullable": true}
+              }
+            }
+          ]
+        }}
       },
       "post": {
         "202": {"application/json": {"$ref": "#/components/schemas/GatewayJob"}},

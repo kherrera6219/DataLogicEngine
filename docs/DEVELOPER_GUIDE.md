@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ENG-006 |
 | Title | Developer build, test, packaging, and reproducibility guide |
-| Document version | v3.10.2 |
+| Document version | v3.10.3 |
 | Last updated | 2026-12-27 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -168,12 +168,17 @@ purge and confers no retention or legal hold guarantee. Retry an interrupted
 submission with the same idempotency key and identical inputs. A different
 request with that key receives 409.
 
-For `GET /api/v1/gateway/runs`, keep the optional `status` filter constant.
-Pass `next_cursor` back unchanged as the URL-encoded `cursor` parameter.
-Stop on null or absent. Each page has at most 200 jobs, in descending
-creation time and ID order. This is a live listing. Refresh from the first
-page to observe later changes. The SDK's `runs()` still returns a list.
-Use `runs_page()` for traversal. A queued receipt carries a job reference.
+For `GET /api/v1/gateway/runs`, a plain or `limit`-only request returns
+only `jobs`. The Python SDK's `runs()` returns this list. Use
+`runs_page()` or `include_cursor=true` to start pagination. Supplying a
+`status` filter or a `cursor` also requests a page. Keep the same credentials
+and filter, passing each `next_cursor` back unchanged as the URL-encoded
+`cursor` parameter. Stop on an explicit null. A missing cursor field on a
+paged request means the server did not supply a valid page. Each page has
+at most 200 jobs in descending creation time and ID order. Refresh from
+the beginning to see newer jobs.
+
+A queued receipt carries a job reference.
 Wait for completion and fetch its result before displaying an answer.
 
 Clients should use the native `code` to distinguish `AUTHENTICATION_REQUIRED`

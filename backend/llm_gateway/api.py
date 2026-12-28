@@ -2001,6 +2001,11 @@ def list_gateway_runs():
         if not scope_allows(scopes, "run:read"):
             return _api_key_scope_error("run:read")
     limit = max(1, min(request.args.get("limit", 50, type=int), 200))
+    include_cursor = request.args.get("include_cursor", "false")
+    if include_cursor not in {"true", "false"}:
+        return jsonify(
+            {"error": "Invalid include_cursor", "code": "INVALID_INCLUDE_CURSOR"}
+        ), 400
     query = GatewayAsyncRun.query.filter_by(user_id=g.user_id)
     if api_key:
         query = query.filter_by(api_key_id=api_key.id)
@@ -2033,21 +2038,22 @@ def list_gateway_runs():
                 & (GatewayAsyncRun.id < boundary_id)
             )
         )
+    # v1 has a closed jobs-only response. Pagination and filtering opt into
+    # the second envelope, even when there are no more rows.
+    paged = include_cursor == "true" or status is not None or cursor is not None
     jobs = (
         query.order_by(GatewayAsyncRun.created_at.desc(), GatewayAsyncRun.id.desc())
-        .limit(limit + 1)
+        .limit(limit + 1 if paged else limit)
         .all()
     )
+    items = [_gateway_job_envelope(job) for job in jobs[:limit]]
+    if not paged:
+        return jsonify({"jobs": items})
     next_cursor = None
     if len(jobs) > limit:
         last = jobs[limit - 1]
         next_cursor = f"{last.created_at.isoformat()}|{last.id}"
-    return jsonify(
-        {
-            "jobs": [_gateway_job_envelope(job) for job in jobs[:limit]],
-            "next_cursor": next_cursor,
-        }
-    )
+    return jsonify({"jobs": items, "next_cursor": next_cursor})
 
 
 @gateway_bp.route("/runs/<job_id>", methods=["GET"])

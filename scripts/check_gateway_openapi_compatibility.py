@@ -40,9 +40,33 @@ def _check_shape(
     if not isinstance(actual, dict):
         findings.append(f"removed schema or property: {name}")
         return
-    for key in ("type", "$ref"):
+    for key in (
+        "type",
+        "$ref",
+        "minLength",
+        "minimum",
+        "maximum",
+        "default",
+        "nullable",
+    ):
         if key in expected and expected[key] != actual.get(key):
             findings.append(f"changed {key}: {name}")
+    if "oneOf" in expected:
+        variants = actual.get("oneOf")
+        if not isinstance(variants, list) or len(variants) != len(expected["oneOf"]):
+            findings.append(f"changed response alternatives: {name}")
+            return
+        # Match each published envelope exactly once, independently of order.
+        remaining = list(variants)
+        for index, published in enumerate(expected["oneOf"]):
+            for variant in remaining:
+                errors: list[str] = []
+                _check_shape(name, published, variant, errors, output=output)
+                if not errors:
+                    remaining.remove(variant)
+                    break
+            else:
+                findings.append(f"lost response alternative: {name}.oneOf[{index}]")
     required = set(expected.get("required", []))
     current = set(actual.get("required", []))
     if output and required - current:
@@ -90,6 +114,26 @@ def find_breaking_changes(spec: dict[str, Any], baseline: dict[str, Any]) -> lis
             if not isinstance(operation, dict):
                 findings.append(f"removed operation: {label}")
                 continue
+            published_query = (
+                baseline.get("query_parameters", {}).get(path, {}).get(method)
+            )
+            if published_query is not None:
+                query = {
+                    param["name"]: param
+                    for param in operation.get("parameters", [])
+                    if param.get("in") == "query"
+                }
+                for key, param in query.items():
+                    if param.get("required"):
+                        findings.append(f"new required query parameter: {label} {key}")
+                for key, expected in published_query.items():
+                    _check_shape(
+                        f"{label} query {key}",
+                        expected,
+                        query.get(key, {}).get("schema"),
+                        findings,
+                        output=False,
+                    )
             for status, formats in statuses.items():
                 response = operation.get("responses", {}).get(status)
                 name = f"{label} {status}"

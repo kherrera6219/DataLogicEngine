@@ -1506,6 +1506,14 @@ paths:
               schema: {$ref: "#/components/schemas/GatewayError"}
     get:
       summary: List jobs visible to the authenticated principal
+      description: >
+        With no parameters or only limit, the response contains only jobs.
+        Set include_cursor=true to request the first page. Supplying status
+        or cursor also requests a page, even if include_cursor is false.
+        To continue, pass next_cursor unchanged as the URL-encoded cursor
+        with the same credentials and status filter. Null ends traversal.
+        Jobs sort by creation time and then ID, both descending. Newer
+        entries ahead of the cursor appear on a fresh traversal.
       tags: [LLM Gateway]
       security:
         - clientBearer: []
@@ -1515,6 +1523,10 @@ paths:
         - name: limit
           in: query
           schema: {type: integer, minimum: 1, maximum: 200, default: 50}
+        - name: include_cursor
+          in: query
+          description: Use true or false. Only true requests a page without a filter or cursor.
+          schema: {type: boolean, default: false}
         - name: cursor
           in: query
           description: Opaque continuation returned by the previous page. Keep the same client and filter.
@@ -1524,26 +1536,37 @@ paths:
           schema: {type: string, enum: [queued, running, completed, failed, cancelled, expired]}
       responses:
         "400":
-          description: Invalid cursor or status filter.
+          description: Invalid include_cursor flag, cursor or status filter.
           content:
             application/json:
               schema: {$ref: "#/components/schemas/GatewayError"}
         "200":
-          description: Content-free job metadata in newest-first order.
+          description: Job metadata in the requested response format.
           content:
             application/json:
               schema:
-                type: object
-                required: [jobs]
-                properties:
-                  jobs:
-                    type: array
-                    items: {$ref: "#/components/schemas/GatewayJob"}
-                  next_cursor:
-                    type: string
-                    nullable: true
-                    description: Pass as cursor for the next page. Null or absent ends traversal.
-                additionalProperties: false
+                oneOf:
+                  - title: Default v1 list
+                    type: object
+                    required: [jobs]
+                    properties:
+                      jobs:
+                        type: array
+                        items: {$ref: "#/components/schemas/GatewayJob"}
+                    additionalProperties: false
+                  - title: Cursor page
+                    type: object
+                    required: [jobs, next_cursor]
+                    properties:
+                      jobs:
+                        type: array
+                        items: {$ref: "#/components/schemas/GatewayJob"}
+                      next_cursor:
+                        type: string
+                        minLength: 1
+                        nullable: true
+                        description: Opaque continuation or null on the final page.
+                    additionalProperties: false
 
   /gateway/runs/{job_id}:
     get:

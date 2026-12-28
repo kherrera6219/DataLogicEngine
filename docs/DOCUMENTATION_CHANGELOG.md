@@ -6,17 +6,36 @@
 |---|---|
 | Document ID | DLE-00-005 |
 | Title | Documentation collection changelog |
-| Document version | v1.0.10 |
+| Document version | v1.0.11 |
 | Last updated | 2026-12-27 |
 | Status | Reference |
 | Owner | Platform Engineering |
 | Audience | Readers, maintainers and reviewers |
 | Product version | 4.6.0 |
-| Collection release | 2026.12.27.5 |
+| Collection release | 2026.12.27.6 |
 
 Generated from the [document register](document-register.json).
 
 See the [application changelog](../CHANGELOG.md) for product changes.
+
+## 2026.12.27.6 · Application 4.6.0
+
+Preserve the jobs-only gateway v1 list and document explicit cursor pagination under PR90 API-04 and API-05.
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.11 | Document register |
+| DLE-00-004 | 1.0.11 | Master documentation index |
+| DLE-00-005 | 1.0.11 | Documentation collection changelog |
+| DLE-00-006 | 1.0.11 | Documentation portal |
+| DLE-00-007 | 2.20.12 | Collection version |
+| DLE-00-008 | 1.0.11 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.10 | Governed trace explorer |
+| DLE-05-001 | 1.1.0 | OpenAPI contract |
+| DLE-05-002 | 1.1.0 | Gateway compatibility contract |
+| DLE-90-002 | 1.0.11 | Documentation bill of materials |
+| DLE-90-003 | 1.0.11 | Documentation disposition crosswalk |
+| DLE-ENG-006 | 3.10.3 | Developer build, test, packaging, and reproducibility guide |
 
 ## 2026.12.27.5 · Application 4.6.0
 
