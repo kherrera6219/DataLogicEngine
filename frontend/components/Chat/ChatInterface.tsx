@@ -595,9 +595,7 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
         return;
       }
 
-      // Rate-limit errors from the gateway (HTTP 429) must not be silently
-      // queued offline — the provider is reachable, just throttled.  Show the
-      // user a clear, actionable message instead.
+      // Explain local contention and provider limits without queuing a replay.
       if (error instanceof ApiError && error.status === 429) {
         const rateLimitMsg: ChatMessage = {
           id: crypto.randomUUID(),

@@ -62,5 +62,6 @@ export function quotaMessage(code?: string, retryAfter?: string): string {
   if (code?.startsWith('DAILY_')) return 'Daily provider allowance exhausted. Check usage before the 00:00 UTC reset.';
   if (code?.startsWith('MONTHLY_')) return 'Monthly provider allowance exhausted. Review usage before the next UTC month.';
   const delay = retryAfter && /^\d+$/.test(retryAfter) ? ' Retry after ' + retryAfter + ' seconds.' : ' Please wait a moment and try again.';
+  if (code === 'OWNER_BUSY') return 'Another local operation is using this resource.' + delay;
   return 'The AI provider is currently rate limited.' + delay;
 }
