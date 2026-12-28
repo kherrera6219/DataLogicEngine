@@ -28,6 +28,7 @@ logger = logging.getLogger(__name__)
 
 _client_lock = Lock()
 _embedding_clients: dict[str, Any] = {}
+_PROJECTION_REVISION = "local-sha256-projection-v1"
 
 
 @atexit.register
@@ -103,7 +104,7 @@ class RAGService:
             embedding_revision
             or os.environ.get("DLE_EMBEDDING_REVISION")
             or (
-                "local-sha256-projection-v1"
+                _PROJECTION_REVISION
                 if embedding_provider is None
                 else "configured-embedding-provider-v1"
             )
@@ -138,7 +139,9 @@ class RAGService:
         Cloud embeddings are never implicit. A workflow that needs them must
         inject an explicitly budgeted and disclosed provider function.
         """
-        cache_key = self._embedding_cache_key(text, self.embedding_dimensions)
+        cache_key = self._embedding_cache_key(
+            text, self.embedding_dimensions, self.embedding_revision
+        )
         cached_embedding = self._get_cached_embedding(cache_key)
         if cached_embedding is not None:
             return cached_embedding
@@ -148,8 +151,13 @@ class RAGService:
         return embedding
 
     @staticmethod
-    def _embedding_cache_key(text: str, dimensions: int = 384) -> str:
-        return f"embedding:projection-v1:{dimensions}:{hashlib.sha256(text.encode()).hexdigest()}"
+    def _embedding_cache_key(
+        text: str, dimensions: int = 384, revision: str = _PROJECTION_REVISION
+    ) -> str:
+        # Older entries lack revision provenance. Let them expire normally.
+        revision_id = hashlib.sha256(revision.encode()).hexdigest()
+        text_id = hashlib.sha256(text.encode()).hexdigest()
+        return f"embedding:projection-v1:{dimensions}:{revision_id}:{text_id}"
 
     @staticmethod
     def _redis_embedding_client():
