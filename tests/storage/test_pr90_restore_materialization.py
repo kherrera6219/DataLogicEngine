@@ -3,7 +3,7 @@
 from datetime import UTC, datetime
 from hashlib import sha256
 import json
-from unittest.mock import Mock
+from unittest.mock import MagicMock, Mock
 import uuid
 
 import pytest
@@ -25,6 +25,7 @@ from backend.storage.materialization_dispatcher import (
     CrossStoreMaterializationDispatcher,
 )
 from backend.storage.object_store import LocalFileBackend, ObjectStore
+from backend.storage.outbox import CrossStoreOutbox
 from backend.storage.restore_relationships import verify_restored_relationships
 from extensions import db
 from models import (
@@ -34,6 +35,7 @@ from models import (
     GatewayAsyncRun,
     IngestionJob,
     IngestionFile,
+    KnowledgeGraphNode,
 )
 from tests.conftest import create_test_user
 from tests.storage.test_managed_backup_adapters import (
@@ -104,6 +106,64 @@ def test_restored_references_have_matching_content_and_owner(app):
     job.response_object_key = "jobs/swapped/result.enc"
     with pytest.raises(
         CoordinatedBackupError, match="restore_job_result_reference_mismatch"
+    ):
+        verify()
+
+
+@pytest.mark.parametrize(
+    "destination,operation",
+    [("chroma", "upsert_knowledge_node"), ("neo4j", "merge_knowledge_node")],
+)
+@pytest.mark.parametrize("encoded", [False, True])
+def test_receipt_and_store_cannot_override_sql_knowledge_revision(
+    app, destination, operation, encoded
+):
+    def metadata(revision):
+        values = {"user_id": "42"}
+        if revision is not None:
+            values["source_revision"] = revision
+        return json.dumps(values) if encoded else values
+
+    node = KnowledgeGraphNode(
+        uid="fixture", content="same text", node_metadata=metadata(None)
+    )
+    db.session.add(node)
+    outbox = CrossStoreOutbox(db.session)
+    item = outbox.enqueue(
+        entity_type="knowledge_graph_node",
+        entity_id=node.uid,
+        destination=destination,
+        operation=operation,
+        schema_version="knowledge-node.v1",
+        source_revision="revision-1",
+        payload={"node_uid": node.uid},
+        correlation_id="fixture",
+    )
+    outbox.mark_succeeded(item, observed_revision="revision-1")
+    db.session.commit()
+    chroma, graph = Mock(), MagicMock()
+    stored = {"source_revision": "revision-1", "user_id": "42"}
+    chroma.get_collection.return_value.get.return_value = {
+        "ids": [node.uid],
+        "documents": [node.content],
+        "metadatas": [stored],
+    }
+    reader = graph.session.return_value.__enter__.return_value
+    reader.run.return_value = [{"props": {**stored, "content": node.content}}]
+
+    def verify():
+        verify_restored_relationships(
+            db.session, store=Mock(), chroma=chroma, graph=graph, outstanding=0
+        )
+
+    verify()  # Historical rows can lack an explicit revision.
+    node.node_metadata = metadata("revision-1")
+    db.session.commit()
+    verify()
+    node.node_metadata = metadata("revision-2")
+    db.session.commit()
+    with pytest.raises(
+        CoordinatedBackupError, match="restore_knowledge_revision_mismatch"
     ):
         verify()
 
