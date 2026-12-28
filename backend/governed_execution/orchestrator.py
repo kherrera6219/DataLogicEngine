@@ -2863,6 +2863,61 @@ class GovernedExecutionOrchestrator:
         await self._persist(context, result)
         return result
 
+    def _withhold_unpublished_result(
+        self, context: GovernedContext, result: GovernedResult
+    ) -> None:
+        """Keep a failure receipt without staging an unpublished answer."""
+        self._withdraw_memory(context)
+        if result.ok:
+            result.ok = False
+            result.status = GovernedFailureKind.INTERNAL_FAILURE.value
+            result.failure = GovernedFailure(
+                kind=GovernedFailureKind.INTERNAL_FAILURE,
+                code="LIFECYCLE_PUBLICATION_FAILURE",
+                message="The governed result was not released because lifecycle publication failed",
+                stage="persistence",
+                retryable=False,
+                details={"failure_count": len(context.lifecycle_failures)},
+            )
+        elif result.failure is not None:
+            # A prior refusal keeps its code and stage. Its detailed policy
+            # outputs may contain the rejected candidate.
+            result.failure.details = {"failure_count": len(context.lifecycle_failures)}
+        result.answer = ""
+        result.claims = []
+        result.citations = []
+        result.evidence = []
+        result.validators = []
+        result.completion = None
+        result.convergence = None
+        result.warnings = context.warnings
+        # Intermediate layers, claims and policy outputs can contain the
+        # full candidate even when the final answer field is empty.
+        for stage in context.stages:
+            stage.inputs = {}
+            stage.outputs = {}
+        result.metadata = {
+            "contract_version": context.request.contract_version,
+            "request_id": context.request.request_id,
+            "source": context.request.source,
+            "principal_kind": context.request.principal_kind,
+            "lifecycle_failures": list(context.lifecycle_failures),
+            "provider_call_count": context.provider_call_count,
+            "provider_call_budget": result.metadata.get("provider_call_budget"),
+            "memory_lifecycle": context.memory_proposal.to_dict()
+            if context.memory_proposal is not None
+            else None,
+            "policy_decisions": [
+                {
+                    "stage": decision.stage,
+                    "policy_id": decision.policy_id,
+                    "rule_id": decision.rule_id,
+                    "decision": decision.decision,
+                }
+                for decision in context.policy_decisions
+            ],
+        }
+
     async def _persist(self, context: GovernedContext, result: GovernedResult) -> bool:
         persistence = self._begin(
             context,
@@ -2874,21 +2929,31 @@ class GovernedExecutionOrchestrator:
             },
         )
         try:
-            # Finalize before writing so the durable row never captures this
-            # stage as running. Emit the terminal event only after the same
-            # terminal state has committed.
+            # Internal lifecycle publication gates the answer. Client
+            # notification must wait for the SQL transaction to commit.
             persistence.finish(
                 GovernedStageStatus.COMPLETED,
                 outputs={"trace_id": context.trace_id},
             )
-            payload = result.to_dict()
+            self._publish_transition(context, persistence)
+            if context.lifecycle_failures:
+                from backend.governed_execution.trace_persistence import (
+                    extract_release_governance,
+                )
+
+                # Retain containment decisions without their candidate-bearing KA outputs.
+                restrictions = extract_release_governance({"metadata": result.metadata})
+                self._withhold_unpublished_result(context, result)
+                payload = {**result.to_dict(), **restrictions}
+            else:
+                payload = result.to_dict()
+                payload["metadata"] = self._metadata(context, **result.metadata)
             payload["trace"] = [stage.to_dict() for stage in context.stages]
             payload["latency_ms"] = sum(
                 stage.duration_ms or 0
                 for stage in context.stages
                 if stage is not persistence
             )
-            payload["metadata"] = self._metadata(context, **result.metadata)
             persisted = await self.gateway._create_trace_run(
                 payload,
                 context.query or context.request.query_text(),
@@ -2901,9 +2966,7 @@ class GovernedExecutionOrchestrator:
             )
             if not persisted:
                 raise RuntimeError("governed trace transaction did not commit")
-            self._emit(context, persistence)
-            if context.lifecycle_failures:
-                raise RuntimeError("lifecycle transition publication did not commit")
+            self._notify_stage(context, persistence)
             if (
                 result.ok
                 and context.memory_proposal is not None
@@ -3089,14 +3152,13 @@ class GovernedExecutionOrchestrator:
         self._emit(context, stage)
 
     def _emit(self, context: GovernedContext, stage: GovernedStage) -> None:
+        self._publish_transition(context, stage)
+        self._notify_stage(context, stage)
+
+    def _publish_transition(
+        self, context: GovernedContext, stage: GovernedStage
+    ) -> None:
         trace_id = context.trace_id
-        context.trace_event_sequence += 1
-        stage.metrics["trace_sequence"] = context.trace_event_sequence
-        payload = present_stage_event(
-            trace_id,
-            stage,
-            sequence=context.trace_event_sequence,
-        )
         try:
             transition = self.transition_publisher.publish_stage(trace_id, stage)
             context.lifecycle_transitions.append(
@@ -3121,6 +3183,16 @@ class GovernedExecutionOrchestrator:
                 context.lifecycle_failures.append(failure)
             if "lifecycle_transition_publication_failed" not in context.warnings:
                 context.warnings.append("lifecycle_transition_publication_failed")
+
+    def _notify_stage(self, context: GovernedContext, stage: GovernedStage) -> None:
+        trace_id = context.trace_id
+        context.trace_event_sequence += 1
+        stage.metrics["trace_sequence"] = context.trace_event_sequence
+        payload = present_stage_event(
+            trace_id,
+            stage,
+            sequence=context.trace_event_sequence,
+        )
         if self.event_sink is not None:
             self.event_sink(trace_id, payload)
             return
