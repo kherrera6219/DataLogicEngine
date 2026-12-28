@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ASR-007 |
 | Title | SBOM, licensing, redistribution, and notices index |
-| Document version | v1.2.2 |
+| Document version | v1.2.3 |
 | Last updated | 2026-12-27 |
 | Product version | 4.5.0 |
 | Status | In Review |
@@ -23,11 +23,11 @@
 ## Current disposition
 
 This index is an engineering inventory, not legal advice, redistribution
-approval, a complete notice bundle, or a SLSA conformance claim. Product 4.4.6
-remains release-blocked: ten legal/distribution actions, final exact-artifact
-SBOM/notices reconciliation, publisher/signing, vulnerability/malware scans,
-service redistribution, installed object-store acceptance, export/region review,
-and owner/independent approvals remain open.
+approval, a complete notice bundle, or a SLSA conformance claim. Product 4.5.0
+remains release-blocked. Open items include legal and distribution reviews,
+reconciling the SBOM and notices with the final artifact, publisher signing,
+vulnerability and malware scans, service redistribution, installed object-store
+acceptance, export and region review, and owner and independent approvals.
 
 At the historical CP19-L checkpoint, the governed Python and Node locks passed
 local vulnerability audits and the candidate passed payload/integrity checks.
@@ -48,6 +48,12 @@ Prior scheduled secret-scan evidence does not replace final exact-candidate
 scans.
 
 ## Dependency authorities
+
+The October 26 repair (`1b1665d7`) recorded 82 direct pins and
+274 universal hash-locked packages. The December 27 document processing
+update (`14a319c7`) has 81 direct pins and 279 distinct packages in the
+universal Python lock. Each target environment selects the packages that
+match its Python version and operating system.
 
 | Ecosystem | Reviewed input | Exact release authority | Build/runtime boundary |
 |---|---|---|---|
