@@ -37,6 +37,7 @@ class GatewayJobRunner(DurableWorkerRegistry):
             thread_name_prefix="dle-gateway-job",
         )
         self._stopping = False
+        self._stopped = False
         self._reconcile_stop = Event()
         self._reconcile_thread: Thread | None = None
         self._reconcile_limit = max(1, min(16, int(max_workers))) * 2
@@ -107,10 +108,18 @@ class GatewayJobRunner(DurableWorkerRegistry):
             finally:
                 self._maintenance.release()
 
+    def _can_dispatch(self) -> bool:
+        """Apply the same admission rule as a newly submitted gateway run."""
+        return not self._stopping and self.app.extensions["dle_runtime"].admits_request(
+            "POST", "/api/v1/gateway/runs"
+        )
+
     def _reconcile_queued_once(self) -> None:
         """Recover committed dispatch intent only. Never replay started jobs."""
         from models import GatewayAsyncRun
 
+        if not self._can_dispatch():
+            return
         with self._lock:
             available = self._reconcile_limit - len(self._futures)
         if available <= 0:
@@ -124,7 +133,7 @@ class GatewayJobRunner(DurableWorkerRegistry):
                 .all()
             )
         for (job_id,) in queued:
-            if self._reconcile_stop.is_set():
+            if not self._can_dispatch():
                 break
             self.submit(str(job_id))
 
@@ -144,6 +153,9 @@ class GatewayJobRunner(DurableWorkerRegistry):
         future.add_done_callback(lambda done: self._forget(normalized, done))
 
     def _run(self, job_id: str) -> None:
+        # A future can wait in the pool across a shutdown or service failure.
+        if not self._can_dispatch():
+            return
         with bound_observation_context(job_id, job_id=job_id):
             worker_id = str(uuid.uuid4())
             if self._coordinator is not None:
@@ -252,6 +264,11 @@ class GatewayJobRunner(DurableWorkerRegistry):
                 "Gateway job request could not be decoded safely.",
             )
             return
+        # Lease acquisition and payload recovery can outlive readiness. Leave
+        # untouched work eligible for the next healthy reconciliation pass.
+        if not self._can_dispatch():
+            db.session.rollback()
+            return
         job.status = "running"
         job.started_at = now
         job.attempt_count = 1
@@ -268,6 +285,15 @@ class GatewayJobRunner(DurableWorkerRegistry):
             )
             return
         self._record_coordination_state(job_id, "running")
+        if not self._can_dispatch():
+            # Never reset a durable attempt to queued, even when admission
+            # closed while the coordination acknowledgement was in flight.
+            self._fail_job(
+                job_id,
+                "JOB_INTERRUPTED_RETRY_UNSAFE",
+                "Gateway execution was interrupted after the job was claimed.",
+            )
+            return
         try:
             from backend.llm_gateway.api import execute_gateway_job_payload
 
@@ -411,11 +437,20 @@ class GatewayJobRunner(DurableWorkerRegistry):
         for future in futures:
             future.cancel()
         self._executor.shutdown(wait=True, cancel_futures=True)
+        self._stopped = True
 
 
 def get_gateway_job_runner(app) -> GatewayJobRunner:
+    from backend.runtime.models import RuntimePhase
+
     runner = app.extensions.get("dle_gateway_job_runner")
-    if runner is None:
+    # A runtime can restart on the same Flask instance. Replace a fully
+    # stopped pool only during startup or lazy initialization after readiness.
+    if runner is None or (
+        runner._stopped
+        and app.extensions["dle_runtime"].phase
+        in {RuntimePhase.ROUTES_AND_WORKERS, RuntimePhase.READY}
+    ):
         runner = GatewayJobRunner(
             app,
             max_workers=int(app.config.get("DLE_GATEWAY_JOB_WORKERS", 4)),
