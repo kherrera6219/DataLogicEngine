@@ -54,6 +54,9 @@ def stages(monkeypatch, app, fault):
     monkeypatch.setattr("backend.websocket.emit_trace_stage_update", Mock())
     monkeypatch.setattr(api, "get_offline_queue_enabled", lambda: False)
     monkeypatch.setenv("PROVIDER_WEB_SEARCH_ENABLED", "false")
+    if fault == "unknown_price":
+        monkeypatch.setenv("PROVIDER_WEB_SEARCH_ENABLED", "true")
+        monkeypatch.setenv("AI_PROVIDER_SPEND_USD_PER_MONTH", "10")
     monkeypatch.setenv("DSQP_DYNAMIC_PERSONAS", "false")
     evidence = EvidenceRecord(
         source_id="test-source", citation_label="S1", text="alpha evidence"
@@ -174,6 +177,13 @@ def _stream(caller, payload, success):
     [
         ("policy", 403, "TRUTH_GATE_BLOCK", None, "policy_block"),
         ("reservation", 403, "BUDGET_LEDGER_UNAVAILABLE", None, "provider_failure"),
+        (
+            "unknown_price",
+            403,
+            "MONTHLY_SPEND_USD_PRICE_UNKNOWN",
+            None,
+            "provider_failure",
+        ),
         ("credentials", 401, "INVALID_API_KEY", "failed", "provider_failure"),
         ("outage", 503, "PROVIDER_OUTAGE", "failed", "provider_failure"),
         ("settlement", 500, "PERSISTENCE_FAILED", "reserved", "provider_failure"),
@@ -183,6 +193,7 @@ def _stream(caller, payload, success):
     ids=[
         "policy",
         "reservation",
+        "unknown_price",
         "credentials",
         "outage",
         "settlement",
