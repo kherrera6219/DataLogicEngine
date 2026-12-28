@@ -8,7 +8,7 @@ from unittest.mock import Mock
 import pytest
 
 from scripts import stage_windows_ocr as stage
-from scripts.verify_release_payload import REQUIRED_BACKEND_FILES
+from scripts.verify_release_payload import REQUIRED_BACKEND_FILES, verify_payload
 
 
 def test_ocr_runtime_lock_covers_release_payload():
@@ -22,6 +22,26 @@ def test_ocr_runtime_lock_covers_release_payload():
     assert "ocr/THIRD-PARTY-NOTICES.txt" in REQUIRED_BACKEND_FILES
     assert all(len(bytes.fromhex(digest)) == 32 for digest in files.values())
     assert (stage.ROOT / "deploy/ocr/THIRD-PARTY-NOTICES.txt").is_file()
+
+
+def test_native_binding_without_opencv_loader_fails_packaging(tmp_path):
+    backend = tmp_path / "backend"
+    frontend = tmp_path / "frontend"
+    frontend.mkdir()
+    (frontend / "main.js").write_bytes(b"entry")
+    for relative in REQUIRED_BACKEND_FILES:
+        path = backend / relative
+        path.parent.mkdir(exist_ok=True, parents=True)
+        path.write_bytes(b"fixture")
+    loader = "_internal/cv2/__init__.py"
+    (backend / loader).unlink()
+    assert (backend / "_internal/cv2/cv2.pyd").exists()
+    result = verify_payload(backend, frontend)
+    assert result["status"] == "fail"
+    assert any(
+        item["path"] == loader and item["check"] == "required_runtime_asset"
+        for item in result["issues"]
+    )
 
 
 @pytest.mark.parametrize("change", ["missing", "substituted", "extra"])
