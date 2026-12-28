@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ASR-002 |
 | Title | Verification and validation plan and report |
-| Document version | v1.9.0 |
+| Document version | v1.9.1 |
 | Last updated | 2026-12-27 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -19,6 +19,135 @@
 | Last reviewed | 2026-11-25 |
 | Next-review trigger | Requirement, test method/result, candidate artifact, finding, risk acceptance, or release decision change |
 | Requirements and evidence | Requirements traceability, test suites, CI/release workflows, Phase 0-16 reports, and final release record |
+
+## PR90 gateway fixture follow-up
+
+On December 27, 2026 (Pacific time), Kevin authorized focused diagnosis,
+then a local fixture repair and checkpoint documentation. The three-run
+stop remains in effect. No fourth full run, push or merge was authorized.
+
+### TST-02 and ERR-06
+
+At `ac1b859d` on Windows x64 with Python 3.11.14, two tests reproduced
+the [original failure](#december-27-engineering-verification). In a fresh
+process, running [the sessions test](../tests/integration_routes/test_api_routers.py)
+before [the readiness test](../tests/unit/test_pr90_runtime.py) produced one
+pass and one failure at line 269. Reversing the order gave two passes.
+Both orders had zero skips and zero setup or collection errors.
+
+The defect is in `router_app_client`. The fixture removes
+`backend.llm_gateway.api` from `sys.modules` and imports it with mock
+dependencies. Observation at setup and teardown showed the cache returning
+to the original module while the package attribute still referenced the
+module containing a mocked `LLMGateway`. The two fixtures repaired in
+`a8aa70ec` restored both bindings in a separate three-test control.
+Keep the readiness assertions for module identity, one registration call
+and the exact `required_api_unavailable:gateway` error.
+
+The local change wraps the mock import in a package attribute patch
+outside the cache patch. The test input was `ac1b859d` with only
+`tests/integration_routes/test_api_routers.py` replaced by Git blob
+`35d72ee69189fc3143eae020989c197a49b507c0`. A syntax tree comparison
+confirmed that only the fixture changed and all ten assertions stayed
+intact. Each process used a disposable source copy, profile, runtime and
+SQLite database. The installer was unused.
+
+| Focused Windows check after repair | Observed result |
+|---|---|
+| `test_gateway_sessions` and `test_missing_gateway_routes_fail_before_readiness` | Both orders passed, two tests per process. Both bindings returned to the original object. |
+| `test_gateway_api_coverage.py`, `test_gateway_extended.py`, `test_api_routers.py` and `test_pr90_runtime.py`, in that order | 59 passed, including all three router cases. The same selection passed with coverage enabled. |
+| Routers followed by PR90 gateway and worker, async runs, chat sessions and the readiness case, without the observation plugin | 27 passed. This overlaps the 59 cases. |
+| Separate fixture probes | The original bindings survived an injected setup error, an exception at the yield and ordinary close. |
+
+The repaired pytest selections used `-p scripts.gateway_failure_diagnostics`,
+`--strict-markers -q --tb=short -rEf` and JUnit output. Each had zero
+skips, failures, setup or collection errors. Installed package versions
+matched all applicable runtime, Chroma test and type-check pins.
+Dependency consistency, Ruff lint, Ruff formatting and the zero-error
+mypy baseline passed.
+
+An initial diagnostic shell lacked the Windows user name and failed at
+runtime lock setup. A socket guard then blocked Python's local asyncio
+socket pair. The reported comparisons retain the user name and allow the
+standard library's loopback socket pair. The guard blocked a loopback
+Redis lookup in the diagnostics case. These are focused test results only.
+
+### ARC-01
+
+In fresh interpreters at `2ab5866e`, both import orders succeeded.
+At `ac1b859d` importing `app` then `backend.llm_gateway.api` succeeds.
+Importing the gateway API first fails through `runtime_settings`,
+[`windows_acl`](../backend/security/windows_acl.py), `runtime.__init__`,
+`podman_data_plane` and `data_plane_delivery`. The last import requests
+`ensure_restricted_user_acl` while `windows_acl` is still initializing.
+This remains open independently of the fixture repair.
+
+### Review of draft PR #153
+
+The [draft](https://github.com/kherrera6219/DataLogicEngine/pull/153)
+at `ac1b859d` targets `main` at `2ab5866e`. Hosted checks for that head
+exclude the local fixture repair. The effective [main rules](https://github.com/kherrera6219/DataLogicEngine/settings/rules)
+blocked force pushes and required no status checks. TST-01 and Phase A
+remain open. The 80% combined gate depends on both backend suites.
+
+The existing [CI run](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52235635664)
+tested GitHub's temporary merge commit `dca91a9d`. Both jobs failed only
+at the module identity assertion in `test_pr90_runtime.py` line 269.
+Each reported 36 warnings and zero setup or collection errors.
+
+| Hosted suite before the repair | Passed | Skipped | Failed |
+|---|---:|---:|---:|
+| [Windows](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52235635664/job/161533194323) | 4,869 | 19 | 1 |
+| [Linux](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52235635664/job/161533194230) | 4,862 | 26 | 1 |
+
+GitHub skipped combined coverage and the Docker build. Windows packaging
+and visual checks, PostgreSQL metering and receipt races, frontend build,
+documentation, governance, lint and mypy passed.
+
+The [CodeQL check](https://github.com/kherrera6219/DataLogicEngine/runs/161533694712)
+reported [#689](https://github.com/kherrera6219/DataLogicEngine/security/code-scanning/689)
+on fragment lookup in the [interactive report](../reports/production-readiness/2026/pr90/Production-readiness.html) and
+[#690](https://github.com/kherrera6219/DataLogicEngine/security/code-scanning/690)
+on the [video error response](../backend/routes/multimodal_routes.py).
+Both need owner review. The report helper
+calls `getElementById` and the current `VideoAnalysisError` sites supply
+fixed messages. The alerts remain open.
+
+For API-04 and API-05, authenticated Flask clients with disposable empty
+databases called [`GET /api/v1/gateway/runs`](../backend/llm_gateway/api.py).
+Both returned HTTP 200. The [previous v1 schema](https://github.com/kherrera6219/DataLogicEngine/blob/2ab5866e577e2e054c85a07dd5832bcb1b1948b9/docs/openapi.yaml#L1491-L1499)
+accepted `{"jobs":[]}` from `2ab5866e` and rejected
+`{"jobs":[],"next_cursor":null}` from `ac1b859d`. The [PR checker](../scripts/check_gateway_openapi_compatibility.py)
+reports an added field against the previous closed schema. Its
+[updated baseline](contracts/gateway-v1-compatibility.json) already
+includes the field and passes. Kevin must decide the compatibility
+transition for strict v1 consumers. No previous SDK wheel was run.
+
+Additional source review identified scenarios for disposable qualification.
+These observations have no installed acceptance status.
+
+- **DAT-05 and OPS-05.** [Backup](../backend/storage/managed_backup.py)
+  counts outstanding deliveries. [Restore](../backend/storage/restore_relationships.py)
+  refuses a pending file path or a failed event. Verify backup admission
+  and recovery together before relying on an archive integrity result.
+- **DAT-04, DAT-06 and PRV-02.** [Large job results](../backend/llm_gateway/jobs.py)
+  carry encryption and request metadata. The [object deletion adapter](../backend/storage/user_deletion.py)
+  looks for owner or tenant metadata to find and recount objects. Check
+  for uncounted copies with a synthetic owner and a second owner as a
+  control. Retain execution-only expiry and require a separate disposal decision.
+- **CON-04 and OPS-04.** The [queue poller](../backend/llm_gateway/jobs.py)
+  can submit previously committed work outside [HTTP admission](../backend/runtime/application.py).
+  Verify dispatch during drain and required-service failure with a provider
+  double. Never replay potentially charged requests.
+- **TST-03 and OPS-06.** [Upgrade](../backend/runtime/ownership.py) advances
+  the installation file and in-memory identity. The on-disk runtime owner
+  record still carries the version from lock acquisition. Check the
+  [soak observer](../backend/observability/soak.py) in the first upgraded
+  session, when it requires both versions to match.
+- **SEC-09 and UX-02.** [Chat](../frontend/components/Chat/ChatInterface.tsx)
+  sends HTTP 429 to [quotaMessage](../frontend/components/Chat/chatOperations.ts).
+  The local `OWNER_BUSY` response currently gets provider throttling copy.
+  Verify the distinction while retaining retry guidance and navigation.
 
 ## December 27 engineering verification
 

@@ -8,6 +8,8 @@ import sys
 
 @pytest.fixture
 def router_app_client():
+    import backend.llm_gateway as gateway_package
+
     mock_db = MagicMock()
     mock_cache = MagicMock()
     mock_limiter = MagicMock()
@@ -38,29 +40,29 @@ def router_app_client():
     mock_fje = MagicMock()
     mock_fje.JWTManager = MagicMock()
 
-    # Patches
-    with patch.dict(
-        sys.modules,
-        {
-            "extensions": MagicMock(db=mock_db, cache=mock_cache, limiter=mock_limiter),
-            "models": mock_models,
-            "backend.llm_gateway.gateway": MagicMock(
-                LLMGateway=mock_gateway_cls, GatewayRequest=MagicMock()
-            ),
-            "backend.utils.responses": MagicMock(
-                api_response=lambda x: (jsonify(x), 200)
-            ),
-            "jwt": mock_jwt,
-            "flask_jwt_extended": mock_fje,
-        },
+    # Importing the child also assigns gateway_package.api. Restore that
+    # binding after the module cache, even if fixture setup or the test fails.
+    with (
+        patch.object(gateway_package, "api", create=True),
+        patch.dict(
+            sys.modules,
+            {
+                "extensions": MagicMock(
+                    db=mock_db, cache=mock_cache, limiter=mock_limiter
+                ),
+                "models": mock_models,
+                "backend.llm_gateway.gateway": MagicMock(
+                    LLMGateway=mock_gateway_cls, GatewayRequest=MagicMock()
+                ),
+                "backend.utils.responses": MagicMock(
+                    api_response=lambda x: (jsonify(x), 200)
+                ),
+                "jwt": mock_jwt,
+                "flask_jwt_extended": mock_fje,
+            },
+        ),
     ):
-        # Import blueprints
-        # We need to import them INSIDE the patch to pick up mocked models/extensions
-        # FORCE RELOAD to ensure they pick up the patched sys.modules
-        for mod in ["backend.llm_gateway.api"]:
-            if mod in sys.modules:
-                del sys.modules[mod]
-
+        sys.modules.pop("backend.llm_gateway.api", None)
         from backend.llm_gateway.api import gateway_bp, admin_bp
 
         app = Flask(__name__)

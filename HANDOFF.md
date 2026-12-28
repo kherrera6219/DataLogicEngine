@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-006 |
 | Title | Current checkpoint and next action |
-| Document version | v1.41.0 |
+| Document version | v1.41.1 |
 | Last updated | 2026-12-27 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -30,14 +30,31 @@
 
 ## December 27 restart point
 
-**Resume the 4.6.0 review on `remediation/production-readiness-90`. The draft PR is blocked.**
+**[Draft PR #153](https://github.com/kherrera6219/DataLogicEngine/pull/153)
+is blocked. The gateway fixture repair is local.** Keep the review on
+`remediation/production-readiness-90`. Leave `main` unchanged.
 
-**Stop at the Windows gate.** After three failed full runs, Kevin chose to keep
-the fixes on a blocked draft PR and leave `main` unchanged. No fourth run.
+**Stop at the Windows gate.** Kevin retained the changes after three failed
+full runs. He subsequently authorized focused diagnosis, the local router
+fixture repair, focused checks and this checkpoint. Obtain a new decision
+before another full run or a push that would trigger CI. No merge,
+repository settings change, installation, provider call or release is authorized.
+
+The [local follow-up](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-gateway-fixture-follow-up)
+reproduced the failure on the published head `ac1b859d`. Running
+`test_gateway_sessions` first left a mocked API on the gateway package.
+The repaired fixture restores it. Both orders passed and all 59 focused
+cases passed with zero skips or errors. The readiness test is unchanged.
+The existing [hosted checks](docs/VERIFICATION_VALIDATION_REPORT.md#review-of-draft-pr-153)
+failed at the same assertion on Windows and Linux before the repair.
+Combined coverage and Docker were skipped. Two CodeQL alerts and a v1
+compatibility issue also require review.
+
+**Original Windows result at `a8aa70ec`.**
 At [test_pr90_runtime.py line 269](https://github.com/kherrera6219/DataLogicEngine/blob/a8aa70ec0537a9258b06f05c74416985dc6d8358/tests/unit/test_pr90_runtime.py#L269)
 the package attribute and imported gateway API were different objects from
 the same file. The full suite stopped that case before the readiness check.
-All 56 focused cases passed. The cause of the remaining mismatch is open.
+The earlier 56 focused cases passed. The full gate remains open.
 See [TST-02](reports/production-readiness/2026/pr90/README.md#tst-02) and [ERR-06](reports/production-readiness/2026/pr90/README.md#err-06).
 
 The [full PR90 report](reports/production-readiness/2026/pr90/README.md) covers all 90 findings. Use the
@@ -59,17 +76,18 @@ before deciding whether a finding is still open.
 3. Read [AGENTS.md](AGENTS.md) and the [compliance index](docs/compliance/README.md).
    PR90 is the owner's separate review work order. Its identifier refers
    to the 90 findings. The existing compliance phases and approval gates stand.
-4. Read the [failed Windows gate](docs/VERIFICATION_VALIDATION_REPORT.md#december-27-engineering-verification)
-   and retain the three-run stop. Ask Kevin for a new disposition before
-   resuming diagnosis or rerunning that gate. No test may be skipped or weakened.
+4. Compare the [local repair](docs/VERIFICATION_VALIDATION_REPORT.md#tst-02-and-err-06)
+   with the [failed Windows gate](docs/VERIFICATION_VALIDATION_REPORT.md#december-27-engineering-verification).
+   Keep the three-run stop. Obtain Kevin's disposition before further work
+   on that gate. No test may be skipped or weakened.
 5. Follow the [prioritized roadmap](reports/production-readiness/2026/pr90/README.md#prioritized-roadmap).
    Keep [OPS-01](reports/production-readiness/2026/pr90/README.md#ops-01) and [OPS-02](reports/production-readiness/2026/pr90/README.md#ops-02)
    blocked. A separate import-order issue is recorded under [ARC-01](reports/production-readiness/2026/pr90/README.md#arc-01).
    A clean interpreter importing `backend.llm_gateway.api` before `app`
    hits a circular import through Windows ACL and runtime initialization.
-   Reproduce in a disposable test environment. Compare both import orders
-   before changing module boundaries. The normal app-first path passed
-   the gateway checks.
+   [Both import orders](docs/VERIFICATION_VALIDATION_REPORT.md#arc-01)
+   were checked in disposable environments. The app-first import succeeds.
+   Runtime code remains unchanged.
 
 ### What the evidence covers
 

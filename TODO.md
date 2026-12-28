@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-005 |
 | Title | Open production work and release blockers |
-| Document version | v1.39.0 |
+| Document version | v1.39.1 |
 | Last updated | 2026-12-27 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -40,14 +40,22 @@ requiring qualification. Use the [original PDF](reports/production-readiness/202
 for the review at `2ab5866e`. The initial register deliberately retains
 the original open status.
 
+- [x] Reproduce the gateway fixture leak from `ac1b859d` and apply the
+      [owner-approved local repair](docs/VERIFICATION_VALIDATION_REPORT.md#tst-02-and-err-06).
+      Both orders and all 59 focused cases passed. No assertion changed.
 - [ ] Resolve the [failed Windows gate](docs/VERIFICATION_VALIDATION_REPORT.md#december-27-engineering-verification)
       under [TST-02](reports/production-readiness/2026/pr90/README.md#tst-02) and [ERR-06](reports/production-readiness/2026/pr90/README.md#err-06).
-      The third full run failed in `test_missing_gateway_routes_fail_before_readiness`.
-      All 56 focused cases passed. Stop retries under AGENTS.md §4 until Kevin
-      gives a new disposition. Retain the exact registration and error assertions.
-- [ ] Inspect checks for the current `remediation/production-readiness-90` PR head.
-      Verify hosted Windows and Linux results, combined coverage and required
-      branch checks. Keep the PR open for owner review. No merge is authorized.
+      Keep the three-run stop under AGENTS.md §4. Obtain Kevin's decision
+      before another full run or push. Keep the exact registration and
+      error assertions. No merge is authorized.
+- [x] Inspect the [existing hosted run](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52235635664)
+      for `ac1b859d`. Windows and Linux each failed only at the same
+      identity assertion. GitHub skipped combined coverage and Docker.
+- [ ] Review [PR #153 checks and open issues](docs/VERIFICATION_VALIDATION_REPORT.md#review-of-draft-pr-153)
+      with Kevin. Resolve CodeQL alerts #689 and #690 and the API-04/API-05
+      closed v1 response issue. Require both hosted backend suites and
+      combined coverage on the repaired revision. The Windows check
+      remains optional on `main`. Phase A still requires owner disposition.
 - [ ] Keep [OPS-01](reports/production-readiness/2026/pr90/README.md#ops-01) and [OPS-02](reports/production-readiness/2026/pr90/README.md#ops-02)
       blocked. Require owner approval of the five service identities, provenance,
       digests and redistribution rights. Obtain trusted signing, timestamp
@@ -55,8 +63,10 @@ the original open status.
 - [ ] Follow [steps 1–4](reports/production-readiness/2026/pr90/README.md#prioritized-roadmap) for key custody,
       recovery, worker interruption, queued receipts and client compatibility.
       Confirm the approved egress boundary. Exercise disposable data only.
-- [ ] Work through steps 5–8. Reproduce [ARC-01](reports/production-readiness/2026/pr90/README.md#arc-01) in a fresh
-      interpreter. Check the native OCR inventory and unresolved frozen imports,
+- [x] Compare both [ARC-01 import orders](docs/VERIFICATION_VALIDATION_REPORT.md#arc-01)
+      in fresh interpreters. The gateway-first circular import reproduced.
+- [ ] Work through steps 5–8. Resolve [ARC-01](reports/production-readiness/2026/pr90/README.md#arc-01)
+      separately. Check the native OCR inventory and unresolved frozen imports,
       PostgreSQL conflicts and restore, cancellation, concurrent pagination,
       error schemas and correlation, and independent Linux visual review. Preserve the Windows references.
 - [ ] Complete steps 9–11 on an authorized signed build. Include two clean hosts,
