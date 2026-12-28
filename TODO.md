@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-005 |
 | Title | Open production work and release blockers |
-| Document version | v1.39.4 |
+| Document version | v1.39.5 |
 | Last updated | 2026-12-28 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -56,12 +56,19 @@ the original open status.
       Use [confirmed-deletion evidence](docs/VERIFICATION_VALIDATION_REPORT.md#confirmed-profile-deletion)
       for the scope of DAT-06.
 - [x] Verify the [corrected push and recovery checks](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-recovery-and-client-checks).
-      Hosted checks passed at `c8d403d9`. The next source phase verifies
+      Hosted checks passed at `c8d403d9`. The recovery phase checked
       pending gateway objects, live SQL revisions, retention across
       processes, lost workers, shutdown receipts and HTTP 202 clients.
 - [x] Reproduce the Windows ingestion race at `68aebbb5`, commit the
       [sync status and outbox together](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-ingestion-status-correction)
       and verify the first visible result without changing the original test.
+- [x] Confirm hosted correction `1c9c4c53` and run the [local boundary checks](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-local-boundaries).
+      Verify session rotation, configuration, authority, path controls,
+      offline provider fields and approved document error responses.
+- [ ] Qualify step 5 on the installed candidate. Include concurrent
+      sessions, revocation and recovery with Redis, all roles and aliases,
+      key recovery, ACLs, packaged origins, parser memory and provider
+      disclosures. Obtain separate authorization for live operations.
 - [ ] Verify hosted Windows, Linux, combined coverage, Docker and security
       checks for the exact head under review. Keep PR #153 a draft.
       [The three required GitHub Actions checks](docs/VERIFICATION_VALIDATION_REPORT.md#branch-checks-and-hosted-suites)
@@ -82,7 +89,7 @@ the original open status.
       after removing the Windows helper cycle. Keep the remaining
       [ARC-01](reports/production-readiness/2026/pr90/README.md#arc-01)
       dependency review separate.
-- [ ] Complete steps 5–8. Resolve native OCR redistribution and frozen
+- [ ] Complete steps 6–8. Resolve native OCR redistribution and frozen
       import questions. Verify PostgreSQL user concurrency, restore
       and admission under load, cancellation after dispatch and installed
       error correlation. Review the [skip register](docs/VERIFICATION_VALIDATION_REPORT.md#skip-register).

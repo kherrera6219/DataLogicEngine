@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ASR-002 |
 | Title | Verification and validation plan and report |
-| Document version | v1.9.4 |
+| Document version | v1.9.5 |
 | Last updated | 2026-12-28 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -19,6 +19,91 @@
 | Last reviewed | 2026-11-25 |
 | Next-review trigger | Requirement, test method/result, candidate artifact, finding, risk acceptance, or release decision change |
 | Requirements and evidence | Requirements traceability, test suites, CI/release workflows, Phase 0-16 reports, and final release record |
+
+## PR90 local boundaries
+
+**December 28, 2026 · 4.6.0 · Draft only.** The preceding ingestion
+correction at [`1c9c4c53`](https://github.com/kherrera6219/DataLogicEngine/commit/1c9c4c53300d681282496acbdec95a184fa58cd6)
+passed [Windows](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52310399842/job/161779274681) with 5,097 passes
+and 19 skips and [Linux](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52310399842/job/161779274541) with
+5,090 passes and 26 skips. Each collected 5,116 tests with zero failures
+and zero collection or setup errors. [Coverage](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52310399842/job/161794867812)
+reached 83.94% backend, 82.94% backend/security and 81.42% core.
+[CI](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52310399842) and [security](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52310399758) passed.
+GitHub reported 20 successes. Signing and the crash reporting probe
+did not run. Check the [new draft head](https://github.com/kherrera6219/DataLogicEngine/pull/153/checks)
+separately.
+
+A disposable Windows checkout with the source and tests through
+`dbdab111` passed **364 focused cases** with Python 3.11.14, strict
+markers, no skips, no failures and no collection or setup errors. There
+were 31 warnings from Flask-Session and SQLAlchemy. JUnit SHA-256 was
+`15878d1e28c1ce1e247332f1ea37a78cf532d1954e3126fc65e15661b7158953`.
+Ruff, formatting, the zero-error mypy check, ESLint and frontend
+type checking passed. No further full local run took place.
+
+### Session and configuration checks
+
+- **SEC-02.** At `1c9c4c53`, a ten-minute-old rotation timestamp
+  advanced for `user_id` but the storage ID stayed the same. The
+  Flask-Login `_user_id` case missed the timer entirely. Neither case
+  deleted the old record. Kevin approved the bounded
+  [rotation repair](../backend/security/session_manager.py) at
+  `f030f989`. The existing Flask-Session interface now regenerates
+  the ID for both identity forms. [Tests](../tests/unit/test_pr90_config.py)
+  at `dbdab111` used an in-memory Redis double. The old record
+  disappeared, session values survived, and a failed deletion raised
+  without advancing the timer. Cookie policy, login, remember-me and
+  timeouts stayed unchanged.
+- **CFG-02, CFG-03, CFG-05, SEC-04.** Preflight and runtime configuration
+  agreed on valid declarations. A configured file took precedence over
+  a JSON store. A missing or empty file with a usable secondary value
+  failed runtime validation. Reports omitted the synthetic values.
+  Replacing the signing key invalidated the old cookie without changing
+  the policy fingerprint. The test observed the 30-minute Flask default
+  and the 15-minute effective session manager default. Desktop HTTP
+  and same-host HTTPS produced the expected cookie flags, local content
+  policy and no-store responses on success and refusal. Experimental
+  flags did not grant verified status.
+- **SEC-01, SEC-03, SEC-06.** Existing checks covered
+  [desktop identity](../tests/integration_routes/test_gateway_keys_desktop_auth.py),
+  [session origins and tokens](../tests/security/test_session_security.py),
+  [gateway clients](../tests/integration/test_gateway_client_csrf.py),
+  [key authorization](../tests/integration_routes/test_ka_route_auth_boundaries.py),
+  [Windows connector permissions](../tests/security/test_connector_acl_preservation.py),
+  [staged inputs](../tests/unit/test_phase9_secure_acquisition.py) and
+  [linked logs](../tests/unit/test_pr90_support.py).
+
+Confirm real Redis behavior during simultaneous requests, sign-out,
+sleep, restart and revocation. Check all packaged roles and aliases,
+Electron pages, least privilege, ACLs across upgrade, key recovery
+and the signed configuration matrix on an authorized host.
+
+### Document limits and provider fields
+
+- **API-06, SEC-05.** At `1c9c4c53` ordinary text, Word and PDF
+  fixtures above reduced parser limits returned generic HTTP 500.
+  Kevin approved the [four specific HTTP 422 refusals](INTERFACE_INTEGRATION.md#document-processing-errors)
+  at `0de2f2e6`. [Tests](../tests/integration/test_pr90_document_budgets.py)
+  at `96343497` covered all six picker extensions, exact and
+  over-budget inputs, HTTP 413 before parsing and the retained generic
+  responses for encrypted PDFs, OCR and unexpected errors. Four
+  ingestion refusals covered parser timeout, pages, entries and expanded
+  bytes. The worker exited, the input survived and the rejection left
+  no staged file, indexed chunks or outbox work. Verify packaged request
+  limits, native OCR, peak memory and process termination separately.
+- **PRV-01.** At `f48300f3`, six [offline cases](../tests/governed_execution/test_pr90_provider_disclosure.py)
+  exercised the locked OpenAI, Google and Anthropic SDKs with hosted
+  search enabled and disabled. The transport intercepted each serialized
+  request before transmission. Instructions, prior turns, selected
+  evidence, persona and tool output appeared in provider inputs.
+  Synthetic credentials appeared only in the expected header. Local
+  session and trace identifiers and private metadata stayed out of the
+  request. SQL usage and effect receipts excluded the content markers.
+  The index double received a title and URL with search citations,
+  plus the returned quote for Anthropic. It received nothing with search
+  disabled. These cases establish no live consent, retention, remote
+  execution or independent egress evidence.
 
 ## PR90 ingestion status correction
 

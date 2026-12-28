@@ -6,8 +6,8 @@
 |---|---|
 | Document ID | DLE-ENG-003 |
 | Title | Interface and client-integration specification |
-| Document version | v1.11.2 |
-| Last updated | 2026-12-27 |
+| Document version | v1.11.3 |
+| Last updated | 2026-12-28 |
 | Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | active |
@@ -176,6 +176,28 @@ New JSON/API routes use the API-native authentication decorator and return JSON
 errors rather than redirects. Owner/admin routes require explicit owner checks;
 single-owner mode does not justify omitting authorization. Caller-supplied user,
 tenant, provider, policy, trace, store, connector, or tool authority is rejected.
+
+## Document processing errors
+
+Send one multipart `file` to `POST /api/v1/multimodal/document/process`
+with an authenticated application session. The [picker policy](../frontend/lib/chat-upload-policy.json)
+lists the supported extensions and media types. Keep the total request
+within the server limit as well as the per-file limit.
+
+| Response | Client action |
+|---|---|
+| 200 | Read the processed document in `result`. |
+| 413 | Reduce the upload. A file over 10 MiB triggers the file check, which returns `max_size_bytes`. The server can also reject the entire multipart request. |
+| 415 | Check the file type and content against the supported formats. |
+| 422 with `code` equal to `DOCUMENT_LIMIT_EXCEEDED` | Display `error`. Reduce the indicated part of the document before resubmitting. |
+
+The owner approved moving four known refusals from HTTP 500 to 422.
+The [reader](../backend/services/document_processor.py) limits PDFs to
+500 pages, Word archives to 10,000 entries and 100 MiB expanded, and
+extracted text to four million characters. The [route](../backend/routes/multimodal_routes.py)
+returns fixed instructions. Encrypted PDFs, OCR failures and unexpected
+processing errors keep the existing generic 500 response. See the
+[request tests](../tests/integration/test_pr90_document_budgets.py).
 
 ## Governed request contract
 

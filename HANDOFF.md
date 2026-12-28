@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-006 |
 | Title | Current checkpoint and next action |
-| Document version | v1.41.4 |
+| Document version | v1.41.5 |
 | Last updated | 2026-12-28 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -62,20 +62,29 @@ in disposable fixtures.
 At `68aebbb5` hosted Windows exposed an ingestion race. The
 [correction](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-ingestion-status-correction)
 publishes the requested Neo4j sync status with the outbox. All 155
-focused Windows cases passed. This checkpoint accompanies Kevin's
-approved single follow-up push. No additional local full run, hosted
-retry or release is authorized. Check the [current revision on GitHub](https://github.com/kherrera6219/DataLogicEngine/pull/153/checks)
-before relying on the earlier green runs. Continue with the remaining
-[qualification work](TODO.md#pr90-follow-up), including the five-service
-recovery drill on an authorized environment and the separate steps 5–8
-checks that can run with synthetic inputs.
+focused Windows cases passed. The approved correction at `1c9c4c53`
+passed both hosted suites and all three required checks.
+
+For [local boundaries](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-local-boundaries),
+Kevin approved two further repairs. Recognized document processing
+limits now return HTTP 422 with a fixed instruction. Timed rotation
+now replaces the server-side session ID for both supported identity
+forms. At `dbdab111`, 364 focused Windows tests passed. The checks
+used disposable files, a Redis double and intercepted SDK requests.
+They did not exercise a live provider, installed client or service stack.
+
+Verify the [current draft checks](https://github.com/kherrera6219/DataLogicEngine/pull/153/checks)
+for the new phase. No additional local full run, hosted retry or release
+is authorized. Continue with the remaining [qualification work](TODO.md#pr90-follow-up).
+Prioritize the synthetic steps 6–8 checks and keep the five-service
+recovery drill for an authorized environment.
 
 [Main-only ruleset 30682441](https://github.com/kherrera6219/DataLogicEngine/settings/rules/30682441)
 requires Windows Backend Tests, backend-test and Python Coverage Gate
 from GitHub Actions. Kevin approved these three checks. The existing
 force-push block remains in place. The [report follow-up](reports/production-readiness/2026/pr90/README.md#follow-up-by-roadmap-step)
-points to updated evidence for 41 findings. Check the [draft checks](https://github.com/kherrera6219/DataLogicEngine/pull/153/checks)
-for the revision under review.
+points to updated evidence for 52 findings. This count includes checks
+with remaining qualification work.
 
 See the [verification record](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-phased-repairs)
 and the [open gates](TODO.md#pr90-follow-up). The [90-finding review](reports/production-readiness/2026/pr90/README.md)
