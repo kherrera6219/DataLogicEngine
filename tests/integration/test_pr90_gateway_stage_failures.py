@@ -1,12 +1,18 @@
 """ARC-02. Public answer, usage, trace and replay through the native transports."""
 
+import asyncio
 from functools import partial
 import json
-from unittest.mock import Mock
+from unittest.mock import Mock, call
+from uuid import UUID
 
 import pytest
 from sqlalchemy import event
 
+from backend.dataset_exporter.runtime_capture import (
+    build_capture_row,
+    capture_payload_from_run,
+)
 from backend.governed_execution import orchestrator
 from backend.governed_execution.contracts import EvidenceRecord
 from backend.llm_gateway import api
@@ -299,3 +305,66 @@ def test_stream_does_not_expose_an_unrecognized_failure_code(
     )
     assert end["failure_code"] == "POLICY_BLOCK"
     assert "PRIVATE_FIXTURE" not in json.dumps(end)
+
+
+@pytest.mark.parametrize("fault", ["disconnect"])
+def test_close_live_stream_before_dispatch_then_retry(caller, stages, monkeypatch):
+    """UX-04. An interrupted turn must never supply the next turn's answer."""
+    calls, eligibility_check = stages
+    capture = Mock()
+
+    def check_release(run_id):
+        # All committed traces reach the eligibility check. Keep writes mocked.
+        row = db.session.get(TraceRun, UUID(run_id))
+        if build_capture_row(capture_payload_from_run(row)) is not None:
+            capture(run_id)
+
+    eligibility_check.side_effect = check_release
+    payload = {
+        "messages": [{"role": "user", "content": "Assess the evidence"}],
+        "virtual_model": "dle-standard",
+        "request_id": "interruption-case",
+        "max_tokens": 128,
+    }
+
+    async def hold_provider_selection(*args, **kwargs):
+        await asyncio.wait_for(asyncio.Event().wait(), timeout=10)
+        pytest.fail("Stream closure did not interrupt provider selection")
+
+    interrupted = None
+    with monkeypatch.context() as gate:
+        gate.setattr(_Gateway, "_get_eligible_providers", hold_provider_selection)
+        with caller.post(ROOT + "/chat/stream", json=payload, buffered=False) as reply:
+            assert reply.status_code == 200 and reply.mimetype == "text/event-stream"
+            for chunk in reply.response:
+                event = json.loads(chunk.removeprefix(b"data: "))
+                assert event["type"] not in {"error", "done", "chunk"}
+                if event.get("stage", {}).get("stage_type") == "provider":
+                    assert event["stage"]["status"] == "running"
+                    interrupted = event["run_id"]
+                    break
+    assert interrupted
+    db.session.remove()
+    saved = TraceRun.query.one()
+    assert str(saved.run_id) == interrupted
+    assert saved.status == "cancelled" and not saved.final_answer
+    assert build_capture_row(capture_payload_from_run(saved)) is None
+    eligibility_check.assert_called_once_with(interrupted)
+    assert LLMProviderUsage.query.count() == 0
+    calls.assert_not_called()
+    capture.assert_not_called()
+
+    retry = _stream(caller, {**payload, "request_id": "interruption-resubmit"}, True)
+    assert retry["run_id"] != interrupted
+    calls.assert_called_once()
+    assert eligibility_check.call_args_list == [
+        call(interrupted),
+        call(retry["run_id"]),
+    ]
+    capture.assert_called_once_with(retry["run_id"])
+    db.session.remove()
+    assert {str(row.run_id): row.status for row in TraceRun.query.all()} == {
+        interrupted: "cancelled",
+        retry["run_id"]: "completed",
+    }
+    assert str(LLMProviderUsage.query.one().run_id) == retry["run_id"]
