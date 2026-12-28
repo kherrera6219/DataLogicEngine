@@ -12,6 +12,7 @@ import zipfile
 from functools import partial
 from typing import Dict, Any, cast
 from datetime import datetime
+from enum import Enum
 from flask import current_app, has_app_context
 from werkzeug.local import LocalProxy
 
@@ -28,6 +29,21 @@ class DocumentProcessingError(ValueError):
     """A bounded, content-free failure suitable for the requesting owner."""
 
 
+class DocumentLimit(Enum):
+    ENTRIES = "Document entry limit exceeded"
+    EXPANSION = "Document expansion limit exceeded"
+    TEXT = "Document text limit exceeded"
+    PAGES = "Document is encrypted or exceeds the page limit"
+
+
+class DocumentLimitExceeded(DocumentProcessingError):
+    """Distinguish a known budget refusal from a parser or OCR failure."""
+
+    def __init__(self, limit: DocumentLimit):
+        super().__init__(limit.value)
+        self.limit = limit
+
+
 def _validate_word_archive(body: bytes):
     # Non-archives are rejected by the DOCX reader. Preflight actual ZIP
     # containers before it can expand XML, images or embedded objects.
@@ -37,7 +53,7 @@ def _validate_word_archive(body: bytes):
     with zipfile.ZipFile(stream) as archive:
         members = archive.infolist()
         if len(members) > MAX_ENTRIES:
-            raise DocumentProcessingError("Document entry limit exceeded")
+            raise DocumentLimitExceeded(DocumentLimit.ENTRIES)
         expanded = 0
         for entry in members:
             path = PureWindowsPath(entry.filename)
@@ -50,7 +66,7 @@ def _validate_word_archive(body: bytes):
                 raise DocumentProcessingError("Unsupported document member")
             expanded += entry.file_size
             if expanded > MAX_EXPANDED_BYTES:
-                raise DocumentProcessingError("Document expansion limit exceeded")
+                raise DocumentLimitExceeded(DocumentLimit.EXPANSION)
 
 
 def _bounded_text(parts, separator):
@@ -61,7 +77,7 @@ def _bounded_text(parts, separator):
             continue
         total += len(part) + (len(separator) if accepted else 0)
         if total > MAX_TEXT_CHARS:
-            raise DocumentProcessingError("Document text limit exceeded")
+            raise DocumentLimitExceeded(DocumentLimit.TEXT)
         accepted.append(part)
     return separator.join(accepted)
 
@@ -109,7 +125,7 @@ class DocumentProcessor:
             processor = self.supported_types[mime_type]
             result = processor(file_bytes, filename)
             if len(result["text"]) > MAX_TEXT_CHARS:
-                raise DocumentProcessingError("Document text limit exceeded")
+                raise DocumentLimitExceeded(DocumentLimit.TEXT)
             result["processed_at"] = datetime.now().isoformat()
             result["filename"] = filename
             result["mime_type"] = mime_type
@@ -141,10 +157,12 @@ class DocumentProcessor:
             pdf_file = io.BytesIO(file_bytes)
             pdf_reader = pdf_reader_cls(pdf_file)
 
-            if pdf_reader.is_encrypted or len(pdf_reader.pages) > MAX_PAGES:
+            if pdf_reader.is_encrypted:
                 raise DocumentProcessingError(
                     "Document is encrypted or exceeds the page limit"
                 )
+            if len(pdf_reader.pages) > MAX_PAGES:
+                raise DocumentLimitExceeded(DocumentLimit.PAGES)
             full_text = _bounded_text(
                 (page.extract_text() for page in pdf_reader.pages), "\n\n"
             )
