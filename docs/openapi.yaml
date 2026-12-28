@@ -781,6 +781,12 @@ components:
             expires_at: {type: string, format: date-time}
     GatewayError:
       type: object
+      description: >
+        Native submissions always expose a top-level code. For schema errors
+        VALIDATION_ERROR also appears inside error alongside validation details.
+        Chat and stream use MESSAGES_REQUIRED for a missing or empty message list.
+        Client key policy denials include PROVIDER_NOT_ALLOWED, MODEL_NOT_ALLOWED
+        and MAX_TOKENS_EXCEEDED.
       required: [error, code]
       properties:
         error:
@@ -1259,6 +1265,11 @@ paths:
           content:
             application/json:
               schema: {$ref: "#/components/schemas/GatewayQueuedReceipt"}
+        "400":
+          description: Messages are missing or the request exceeds the client key policy.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/GatewayError"}
         "401":
           description: Client key or desktop session is missing or invalid.
           content:
@@ -1330,6 +1341,11 @@ paths:
             text/event-stream:
               schema:
                 type: string
+        "400":
+          description: Messages are missing or the request exceeds the client key policy.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/GatewayError"}
         "401":
           description: Client key or desktop session is missing or invalid.
           content:
@@ -1489,6 +1505,26 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/GatewayJob"
+        "400":
+          description: The request violates client key token or execution policy.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/GatewayError"}
+        "401":
+          description: Client key or desktop session is missing or invalid.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/GatewayError"}
+        "403":
+          description: The client lacks run creation scope or the requested routing is not allowed.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/GatewayError"}
+        "413":
+          description: The request body exceeds the configured pre-execution limit.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/GatewayError"}
         "409":
           description: Idempotency conflict.
           content:
@@ -1501,6 +1537,11 @@ paths:
               schema: {$ref: "#/components/schemas/GatewayError"}
         "429":
           description: Client job queue is full.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/GatewayError"}
+        "503":
+          description: Required admission state is unavailable.
           content:
             application/json:
               schema: {$ref: "#/components/schemas/GatewayError"}

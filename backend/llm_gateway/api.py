@@ -470,6 +470,14 @@ def _complete_gateway_idempotency(record, result, *, run_id=None, failed=False):
     return result
 
 
+def _key_policy_denial(message: str, code: str, status: int, **details):
+    """The compatibility facade historically maps these denials to a null code."""
+    body = {"error": message, **details}
+    if request.blueprint == gateway_bp.name:
+        body["code"] = code
+    return jsonify(body), status
+
+
 def _apply_api_key_request_policy(payload: dict, *, required_scope: str = "chat"):
     """
     Enforce API key policy controls on gateway requests.
@@ -502,15 +510,17 @@ def _apply_api_key_request_policy(payload: dict, *, required_scope: str = "chat"
 
     allowed_providers = _normalize_allowlist(api_key.allowed_providers)
     if requested_provider and requested_provider not in allowed_providers:
-        return jsonify(
-            {"error": "Requested provider is not allowed for this API key"}
-        ), 403
+        return _key_policy_denial(
+            "Requested provider is not allowed for this API key",
+            "PROVIDER_NOT_ALLOWED",
+            403,
+        )
 
     allowed_models = _normalize_allowlist(api_key.allowed_models)
     if requested_model and requested_model not in allowed_models:
-        return jsonify(
-            {"error": "Requested model is not allowed for this API key"}
-        ), 403
+        return _key_policy_denial(
+            "Requested model is not allowed for this API key", "MODEL_NOT_ALLOWED", 403
+        )
 
     max_tokens_allowed = _positive_int(api_key.max_tokens_per_request)
     max_tokens_requested = payload.get("max_tokens")
@@ -518,14 +528,16 @@ def _apply_api_key_request_policy(payload: dict, *, required_scope: str = "chat"
         try:
             parsed_max_tokens = int(max_tokens_requested)
         except (TypeError, ValueError):
-            return jsonify({"error": "max_tokens must be an integer"}), 400
+            return _key_policy_denial(
+                "max_tokens must be an integer", "INVALID_MAX_TOKENS", 400
+            )
         if parsed_max_tokens > max_tokens_allowed:
-            return jsonify(
-                {
-                    "error": "Requested max_tokens exceeds API key policy",
-                    "max_tokens_per_request": max_tokens_allowed,
-                }
-            ), 400
+            return _key_policy_denial(
+                "Requested max_tokens exceeds API key policy",
+                "MAX_TOKENS_EXCEEDED",
+                400,
+                max_tokens_per_request=max_tokens_allowed,
+            )
 
     meta = payload.get("meta")
     if not isinstance(meta, dict):
@@ -1586,6 +1598,32 @@ async def openai_compatible_chat_completions():
     )
 
 
+def _validate_native_submission(*, job: bool = False):
+    """Preserve validation details and expose the required GatewayError code."""
+    raw = request.get_json(silent=True)
+    schema: type[GatewayChatRequest] | type[DesktopGatewayChatRequest]
+    if job:
+        schema = GatewayAsyncRunCreate
+    else:
+        if isinstance(raw, dict) and not raw.get("messages"):
+            return None, (
+                jsonify({"error": "messages required", "code": "MESSAGES_REQUIRED"}),
+                400,
+            )
+        schema = (
+            GatewayChatRequest
+            if getattr(g, "api_key", None)
+            else DesktopGatewayChatRequest
+        )
+    validated, failure = validate_pydantic_payload(schema, raw)
+    if not failure:
+        return validated, None
+    response, status = failure
+    body = response.get_json()
+    body["code"] = body["error"]["code"]
+    return None, (jsonify(body), status)
+
+
 @gateway_bp.route("/chat", methods=["POST"])
 @api_key_required
 async def gateway_chat():
@@ -1595,16 +1633,7 @@ async def gateway_chat():
     size_error = _gateway_request_size_error()
     if size_error:
         return size_error
-    raw_data = request.get_json(silent=True) or {}
-    if not raw_data.get("messages"):
-        return jsonify({"error": "messages required"}), 400
-
-    validated_payload, validation_error_response = validate_pydantic_payload(
-        GatewayChatRequest
-        if getattr(g, "api_key", None)
-        else DesktopGatewayChatRequest,
-        raw_data,
-    )
+    validated_payload, validation_error_response = _validate_native_submission()
     if validation_error_response:
         return validation_error_response
 
@@ -1881,10 +1910,7 @@ def create_gateway_run():
     size_error = _gateway_request_size_error()
     if size_error:
         return size_error
-    validated, validation_error = validate_pydantic_payload(
-        GatewayAsyncRunCreate,
-        request.get_json(silent=True) or {},
-    )
+    validated, validation_error = _validate_native_submission(job=True)
     if validation_error:
         return validation_error
     data = validated.model_dump()
@@ -2573,16 +2599,7 @@ async def gateway_chat_stream():
     size_error = _gateway_request_size_error()
     if size_error:
         return size_error
-    raw_data = request.get_json(silent=True) or {}
-    if not raw_data.get("messages"):
-        return jsonify({"error": "messages required"}), 400
-
-    validated_payload, validation_error_response = validate_pydantic_payload(
-        GatewayChatRequest
-        if getattr(g, "api_key", None)
-        else DesktopGatewayChatRequest,
-        raw_data,
-    )
+    validated_payload, validation_error_response = _validate_native_submission()
     if validation_error_response:
         return validation_error_response
 
