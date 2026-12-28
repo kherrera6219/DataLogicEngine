@@ -591,8 +591,9 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
       const blocked = policyBlockReason(errorPayload?.failure);
       const code = (errorPayload as { code?: string } | undefined)?.code;
       const keyRejected = error instanceof ApiError && error.status === 401 && code === 'INVALID_API_KEY';
+      const requestCancelled = error instanceof ApiError && error.status === 409 && code === 'REQUEST_CANCELLED';
       const needsConfirmation = error instanceof ApiError && error.status === 409 && code === 'BUDGET_WARNING_CONFIRMATION_REQUIRED';
-      const failureClass = blocked || keyRejected || needsConfirmation ? null : replayableFailureClass(error, errorPayload);
+      const failureClass = blocked || keyRejected || requestCancelled || needsConfirmation ? null : replayableFailureClass(error, errorPayload);
       if (needsConfirmation && isCurrentView()) {
         setMessages(current => current.filter(message => message.id !== userMsg.id));
         setConfirmation({ prompt: normalizedInput, mode });
@@ -641,14 +642,24 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
       }
       const queuedLocally = receipt?.queued === true;
       if (queuedLocally) setQueueRevision((value) => value + 1);
+      let content: string;
+      if (requestCancelled) {
+        content = 'The request was cancelled. Check the trace and provider usage before resubmitting.';
+      } else if (keyRejected) {
+        content = 'The model provider rejected its API key. Check the provider key in Settings before sending again.';
+      } else if (blocked) {
+        content = blocked;
+      } else if (queuedLocally) {
+        content = 'Your request could not be completed and was added to the encrypted local replay queue.';
+      } else if (failureClass) {
+        content = 'Your request could not be completed. Encrypted replay is disabled or unavailable, so it was not queued.';
+      } else {
+        content = 'Your request could not be completed. This failure is not safe to replay automatically.';
+      }
       const errorMsg: ChatMessage = {
         id: crypto.randomUUID(),
         role: 'assistant',
-        content: keyRejected ? 'The model provider rejected its API key. Check the provider key in Settings before sending again.' : blocked ?? (queuedLocally
-          ? 'Your request could not be completed and was added to the encrypted local replay queue.'
-          : failureClass
-            ? 'Your request could not be completed. Encrypted replay is disabled or unavailable, so it was not queued.'
-            : 'Your request could not be completed. This failure is not safe to replay automatically.'),
+        content,
         notice: queuedLocally ? { kind: 'queued', queueId: queueReceipt(receipt?.queue_item).queueId } : { kind: blocked ? 'blocked' : 'failed' },
         governedMode: sentMode,
         timestamp: formatMessageTimestamp(new Date().toISOString()),
