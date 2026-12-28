@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Literal
 from uuid import UUID
 
@@ -32,16 +33,74 @@ def _verify_vector(client, collection, uid, content):
     return metadata[0]
 
 
+def _verify_deleted_knowledge(session, state, chroma, graph):
+    """A SQL deletion receipt does not prove the restored copies are absent."""
+    from models import CrossStoreMaterializationState
+
+    peer = {"chroma": "neo4j", "neo4j": "chroma"}.get(state.destination)
+    if not peer or not state.source_revision.removeprefix("delete:").strip():
+        raise CoordinatedBackupError("restore_deleted_knowledge_receipt_invalid")
+    other = (
+        session.query(CrossStoreMaterializationState)
+        .filter_by(
+            entity_type=state.entity_type,
+            entity_id=state.entity_id,
+            destination=peer,
+            state="succeeded",
+            source_revision=state.source_revision,
+            observed_revision=state.source_revision,
+        )
+        .one_or_none()
+    )
+    if other is None:
+        raise CoordinatedBackupError("restore_deleted_knowledge_receipt_mismatch")
+
+    if state.destination == "chroma":
+        collection = safe_get_collection(chroma, name="knowledge_nodes")
+        # Legacy vectors can lack parent metadata. Check both the UID itself
+        # and the indexed family of chunks belonging to a local-model vector.
+        for selector in (
+            {"ids": [state.entity_id]},
+            {"where": {"vector_parent_id": {"$eq": state.entity_id}}},
+        ):
+            page = collection.get(**selector, limit=1, include=["metadatas"])
+            if (
+                not isinstance(page, dict)
+                or page.get("ids") != []
+                or page.get("metadatas") != []
+            ):
+                raise CoordinatedBackupError(
+                    "restore_deleted_knowledge_vector_unverified"
+                )
+    else:
+        with graph.session() as reader:
+            rows = list(
+                reader.run(
+                    "MATCH (n:KnowledgeNode {uid:$uid}) RETURN count(n) AS remaining",
+                    uid=state.entity_id,
+                )
+            )
+        if (
+            len(rows) != 1
+            or not isinstance(rows[0], Mapping)
+            or type(rows[0].get("remaining")) is not int
+            or rows[0]["remaining"] != 0
+        ):
+            raise CoordinatedBackupError("restore_deleted_knowledge_graph_unverified")
+
+
 def _verify_knowledge(session, state, chroma, graph):
     from models import KnowledgeGraphNode
 
     node = (
         session.query(KnowledgeGraphNode).filter_by(uid=state.entity_id).one_or_none()
     )
+    if state.source_revision.startswith("delete:"):
+        if node is not None:
+            raise CoordinatedBackupError("restore_deleted_knowledge_receipt_conflict")
+        _verify_deleted_knowledge(session, state, chroma, graph)
+        return
     if node is None:
-        # A successful delete has a receipt but no remaining source row.
-        if state.source_revision.startswith("delete:"):
-            return
         raise CoordinatedBackupError("restore_knowledge_authority_missing")
     if state.destination == "chroma":
         metadata = _verify_vector(chroma, "knowledge_nodes", node.uid, node.content)
