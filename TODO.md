@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-005 |
 | Title | Open production work and release blockers |
-| Document version | v1.39.7 |
+| Document version | v1.39.8 |
 | Last updated | 2026-12-28 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -92,19 +92,21 @@ the original open status.
 - [x] Verify the hosted boundary phase at `99ee70bb` and the [synthetic load checks](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-load-and-recovery).
       Cover queue pressure, dispatch fairness, cancellation after dispatch,
       retry timing, cache isolation, history, cleanup and interrupted restore.
-- [ ] Resolve the [Linux setup error](docs/VERIFICATION_VALIDATION_REPORT.md#hosted-checks-at-89dd61be)
-      on the draft at `89dd61be`. Obtain Kevin's decision on the portable
-      ORM UUID mapping and a corrected push. Verify the numeric and
-      exponent-shaped cases, foreign keys and unchanged PostgreSQL type.
-      Preserve the original deletion assertions. Do not modify existing data.
+- [x] Reproduce the [Linux setup error](docs/VERIFICATION_VALIDATION_REPORT.md#hosted-checks-at-89dd61be)
+      at `89dd61be`. With Kevin's approval, [repair UUID storage](docs/VERIFICATION_VALIDATION_REPORT.md#uuid-storage-in-new-tables)
+      for new ORM tables. Verify numeric and exponent-shaped values,
+      foreign keys and native PostgreSQL type compilation. Preserve the
+      deletion assertions and all existing data. One corrected push approved.
 - [x] Run [step 7 and 8 source checks](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-keyboard-and-quality-checks)
       through `696c6e2f`. Verify keyboard focus, interrupted streaming and deliberate retry,
       interleaved and recovered jobs, audit storage faults, transaction
       order, four worker lifecycles and the registered installer hash.
-- [ ] Obtain decisions on account preference lookup failures and the
-      distinction between trace commit and lifecycle publication failure.
-      Keep [the observed outcomes](docs/VERIFICATION_VALIDATION_REPORT.md#decision-order-and-exception-handling)
-      visible until each has a disposition.
+- [x] Implement Kevin's [account and publication decisions](docs/VERIFICATION_VALIDATION_REPORT.md#account-and-publication-decisions).
+      Verify unreadable preferences, opt-out during persona work, withheld
+      results, rollback, capture exclusion and withdrawal of pending memory.
+- [x] Run [step 9 source checks](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-operational-checks)
+      for ARC-03, ARC-05, OBS-05, PER-06, SEC-08, TST-05, CFG-06 and OBS-06.
+      Keep synthetic measurements separate from installed qualification.
 - [ ] Complete the steps 6–8 qualification. Measure PostgreSQL user
       concurrency and rows scanned, maximum-size restores, Redis key
       growth, rendering of long histories and sustained service load.

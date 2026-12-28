@@ -5,8 +5,10 @@
 **Follow-up for [draft PR #153](https://github.com/kherrera6219/DataLogicEngine/pull/153).**
 The original gateway assertion now passes on hosted Windows and Linux.
 The [Linux setup error](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#hosted-checks-at-89dd61be)
-at `89dd61be` blocked the later load revision. The subsequent keyboard
-and quality checks have local evidence only.
+at `89dd61be` blocked the later load revision. See the [approved correction
+and operational checks](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#pr90-operational-checks)
+and verify the [draft checks](https://github.com/kherrera6219/DataLogicEngine/pull/153/checks)
+against the current head.
 Read the [phased verification](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#pr90-phased-repairs)
 for the tested revisions, subsequent failures and fixes, approved
 contract changes and remaining qualifications. The register, counts
@@ -29,9 +31,10 @@ The December 27 follow-up covered 28 findings. The December 28
 brought that total to 41. The [local boundary checks](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#pr90-local-boundaries)
 covered 52 in total. The [load and recovery checks](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#pr90-load-and-recovery)
 covered 63. The [keyboard and quality checks](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#pr90-keyboard-and-quality-checks)
-bring the total with later evidence to **70 of the 90 findings**.
+brought the count to 70. The [operational checks](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#pr90-operational-checks)
+bring the total with later evidence to **78 of the 90 findings**.
 Each link in the second column opens the later verification. The other
-20 retain their recorded assessment. An entry here can be a repair,
+12 retain their recorded assessment. An entry here can be a repair,
 a check or a decision. Count release approvals separately. No installed
 qualification follows from a source check.
 
@@ -45,7 +48,7 @@ qualification follows from a source check.
 | 6 | [DAT-04](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#confirmed-profile-deletion), [ERR-06](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#local-windows-qualification), [OPS-04](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#source-repairs-and-regression-checks), [DAT-06](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#confirmed-profile-deletion), [CON-05](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#job-admission-and-history), [ERR-03](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#storage-and-provider-recovery), [PER-01](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#job-admission-and-history), [PER-02](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#job-admission-and-history), [PER-04](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#storage-and-provider-recovery), [CFG-04](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#storage-and-provider-recovery), [CON-06](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#job-admission-and-history), [ERR-02](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#storage-and-provider-recovery), [PER-03](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#job-admission-and-history), [PER-05](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#storage-and-provider-recovery) | — |
 | 7 | [API-05](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#gateway-client-and-database-evidence), [ARC-02](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#native-failure-handling), [UX-01](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#source-repairs-and-regression-checks), [UX-02](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#source-repairs-and-regression-checks), [API-03](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#native-failure-handling), [API-04](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#gateway-client-and-database-evidence), [QUA-04](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#source-repairs-and-regression-checks), [UX-03](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#storage-and-provider-recovery), [API-06](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#document-limits-and-provider-fields), [UX-04](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#keyboard-navigation-and-cancellation) | — |
 | 8 | [TST-02](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#local-windows-qualification), [TST-03](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#source-repairs-and-regression-checks), [ARC-01](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#source-repairs-and-regression-checks), [OBS-03](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#additional-qualification-evidence), [TST-04](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#additional-qualification-evidence), [OBS-04](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#storage-and-provider-recovery), [OBS-01](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#worker-correlation-and-receipts), [OBS-02](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#worker-correlation-and-receipts), [QUA-01](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#decision-order-and-exception-handling), [QUA-02](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#decision-order-and-exception-handling), [QUA-03](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#worker-correlation-and-receipts), [QUA-06](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#build-identity-and-local-qualification) | — |
-| 9 | [OPS-06](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#source-repairs-and-regression-checks) | [ARC-03](#arc-03), [ARC-05](#arc-05), [OBS-05](#obs-05), [PER-06](#per-06), [SEC-08](#sec-08), [TST-05](#tst-05), [CFG-06](#cfg-06), [OBS-06](#obs-06) |
+| 9 | [OPS-06](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#source-repairs-and-regression-checks), [ARC-03](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#dependency-and-connector-recovery), [ARC-05](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#dependency-and-connector-recovery), [OBS-05](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#support-and-operator-checks), [PER-06](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#synthetic-governed-queue), [SEC-08](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#storage-and-installer-preflight), [TST-05](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#storage-and-installer-preflight), [CFG-06](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#storage-and-installer-preflight), [OBS-06](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#support-and-operator-checks) | — |
 | 10 | — | [ARC-04](#arc-04), [ARC-06](#arc-06), [PRV-03](#prv-03), [PRV-04](#prv-04), [TST-06](#tst-06), [UX-05](#ux-05), [PRV-05](#prv-05), [PRV-06](#prv-06) |
 | 11 | [QUA-05](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#gateway-client-and-database-evidence) | [UX-06](#ux-06) |
 

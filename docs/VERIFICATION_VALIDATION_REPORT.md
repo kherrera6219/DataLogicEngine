@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ASR-002 |
 | Title | Verification and validation plan and report |
-| Document version | v1.9.7 |
+| Document version | v1.9.8 |
 | Last updated | 2026-12-28 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -19,6 +19,135 @@
 | Last reviewed | 2026-11-25 |
 | Next-review trigger | Requirement, test method/result, candidate artifact, finding, risk acceptance, or release decision change |
 | Requirements and evidence | Requirements traceability, test suites, CI/release workflows, Phase 0-16 reports, and final release record |
+
+## PR90 operational checks
+
+**December 28, 2026 · 4.6.0 · Draft PR #153.** Kevin approved a UUID
+repair for new ORM tables and one corrected push with the tested phases.
+He also approved refusal on unreadable preferences, separate lifecycle
+and SQL diagnostics, and a publication prerequisite for saving an answer.
+The following checks used disposable Windows fixtures and synthetic data.
+Production and public release remain **NO-GO**.
+
+### UUID storage in new tables
+
+**TST-02.** After the [Linux setup error](#hosted-checks-at-89dd61be),
+`c517b76f` switched [ORM declarations](../models.py) to SQLAlchemy's
+portable UUID type. At `9c1e500e`, [storage checks](../tests/storage/test_pr90_uuid_storage.py)
+round-tripped two exponent-shaped and two digits-only version 4 identifiers
+through a fresh session. SQLite stored four distinct text values and all
+three rotation links resolved. ORM UUID columns compiled to SQLite
+`CHAR(32)` and PostgreSQL `UUID`. The 65-case focused set included the
+original [confirmed deletion retry](../tests/storage/test_pr90_gateway_result_deletion.py)
+and upgrade cases. Existing SQLite schemas may retain numeric affinity.
+No migration or recovery of damaged values was attempted.
+
+### Account and publication decisions
+
+**QUA-02.** Before `508e4b35`, a synthetic preference read error allowed
+provider selection, one usage record and both chat writes. At `0e5036c5`,
+[preference checks](../tests/governed_execution/test_pr90_decision_order.py)
+and [gateway cases](../tests/integration/test_pr90_gateway_stage_failures.py)
+observed no provider selection, usage or chat writes on that error.
+Native chat and job results retained HTTP 500. Streaming retained HTTP
+200 with the failure event. Missing preference rows still used the
+existing defaults. Account tests that formerly triggered a missing
+application context now perform a real query against disposable SQL.
+A second session then demonstrated a stale preference between persona work
+and main provider selection. At `3703b721` and `e89c573a`, a fresh query
+for the four preference fields observed that opt-out and stopped the call.
+
+**QUA-01.** Earlier publisher failures produced a false trace-write warning.
+When the first failure occurred at persistence, SQL could also store a
+completed answer eligible for capture despite the caller receiving a
+failure. At `869fe55b` and `1b795c07`, [transaction checks](../tests/governed_execution/test_pr90_decision_order.py)
+verified internal publication before SQL commit. The internal transition
+records preparation. On rollback the client saw a failed stage without
+a completion event. On commit a separate reader could see the terminal
+row by the time the client received completion.
+
+- Failures during provider-stage publication and at both ends of
+  persistence produced a failure record with no answer, claims or
+  capture eligibility. A simultaneous Layer 8 refusal kept its policy
+  code and omitted candidate-bearing details. The settled usage receipt
+  remained intact. Session quarantine stayed in force.
+- `LIFECYCLE_PUBLICATION_FAILURE` and `lifecycle_transition_publication_failed`
+  identify publication failure on an otherwise successful run. Actual
+  rollback produced `TRACE_PERSISTENCE_FAILURE` and
+  `trace_persistence_failed`. A successful eligible control still
+  produced a capture row. A [memory test](../tests/governed_execution/test_orchestrator.py)
+  reopened storage after terminal publication failure and confirmed
+  withdrawal of the pending record. No historical records changed.
+
+### Dependency and connector recovery
+
+- **ARC-03 · `0212a044`.** [Dependency loss](../tests/integration/test_pr90_dependency_loss.py)
+  covered individual and combined outages, delayed startup and version
+  checks with simulated services. Liveness returned 200 and readiness
+  returned 503. Refused submissions reached neither SQL admission nor
+  dispatch. After two successful probes one request returned 202.
+  Simulated disk exhaustion preserved the migration ledger bytes.
+- **ARC-05 · `bae420e7`.** [Connector checks](../tests/mcp/test_pr90_connector_lifecycle.py)
+  preserved the read-only grant on restart, refused writes and blocked
+  revoked access across replacement. A failed stop prevented a second
+  start. The 1,024-byte untrusted result retained its digest. A 1,025-byte
+  result was rejected without its body. Real process isolation, expiry,
+  service permissions and the five-service recovery drill remain open.
+
+### Support and operator checks
+
+- **OBS-05 · `8c11d19c`.** [Rotated log checks](../tests/integration/test_pr90_support_rotation.py)
+  exercised text and JSON logs, chained exceptions, public traces, console
+  output, authenticated preview and ZIP export. Synthetic private markers
+  were absent. JSON retained correlation identifiers. Text had a more
+  limited diagnostic projection. Installed logs require separate review.
+- **OBS-06 · `a03f1cde`.** [Operator checks](../tests/integration/test_pr90_operator_recovery.py)
+  used the audit CLI against a lagging replica. Verification exited 1
+  at line 2, then exited 0 on the complete copy. Queue samples showed
+  1, 2, 3, 3, 1 and 0 outstanding jobs with one dispatch each after
+  recovery. Timed operator response and stale-backup detection remain open.
+
+### Synthetic governed queue
+
+**PER-06 · `a49192aa`.** The [workload](../tests/integration/test_pr90_governed_workload.py)
+used one HTTP submitter, two workers, two waiting places and six inputs
+per wave. Across three waves, six requests received 429 and were accepted
+after drain. All 18 jobs matched completed SQL traces and usage receipts.
+The Windows run measured 7.98 answers per second over 2.256 seconds.
+Submission to readback took 240.90 ms at the median and 483.79 ms at
+p95. Refusal took 3.37 ms at p95 across six attempts.
+Provider waits were controlled by the fixture. These timings cannot
+establish installed capacity, minimum hardware or sustained throughput.
+
+### Storage and installer preflight
+
+- **CFG-06 · `fefb79d8`.** [Volume cases](../tests/storage/test_pr90_volume_diagnostics.py)
+  simulated responses in four locales. Only the positive access check and
+  both required volume states passed. Partial, suspended and unknown
+  states refused production startup. Unknown numeric states still share
+  `not_protected`. Permission and timeout errors share `probe_failed`.
+- **SEC-08 · `aa260974`.** [Recovery cases](../tests/storage/test_pr90_recovery_residue.py)
+  exercised encrypted archives with six synthetic stores. After rejection
+  or success no plaintext markers were found outside expected restored
+  records. Abrupt interruption, physical volumes, key custody and a
+  second recovery host remain unverified.
+- **TST-05 · `2b207600`.** [Bootstrap cases](../tests/packaging/test_pr90_lifecycle_preflight.py)
+  refused missing or truncated checksums, wrong digests and mixed builds.
+  Configuration and ledger interruptions preserved retained bytes on
+  restart. Signed installation, upgrades, repair, rollback and removal
+  on two clean hosts remain open.
+
+### Scope of the Windows checks
+
+At `1b795c07`, 822 focused tests passed with zero failures, errors or
+skips. The local JUnit record has SHA-256
+`295e1d760304394c1eb74b442d0e9a4ee12855ab4e4a4085ca8b8b03a30c7816`.
+The 17 changed source and test files matched the disposable
+checkout after normalizing Git line endings. Ruff lint and formatting
+passed and the locked mypy ratchet reported zero errors. Both prior
+local full-run approvals remain spent. Check [GitHub](https://github.com/kherrera6219/DataLogicEngine/pull/153/checks)
+for the exact draft revision including this checkpoint. The eight step 9
+follow-ups add evidence without closing the installed acceptance gates.
 
 ## PR90 keyboard and quality checks
 
@@ -53,8 +182,8 @@ identifier with letters remained text and reloaded correctly.
 SQLAlchemy's portable `Uuid` compiled to SQLite `CHAR(32)` and native
 PostgreSQL `UUID` and preserved all three in memory. This comparison
 did not access an installed database or recover any earlier values.
-Kevin must approve a change to the mapping for new ORM tables and a
-corrected draft push. Keep existing schemas and migrations unchanged.
+Kevin later approved the [mapping change](#uuid-storage-in-new-tables)
+and one corrected draft push. Existing schemas and migrations remain unchanged.
 
 ### Keyboard navigation and cancellation
 
@@ -143,14 +272,14 @@ verified claim rollback, loss of commit acknowledgement and the fixed
 video error before and after global sanitization. Neither the counts
 nor these cases classify every handler.
 
-Two decisions remain open. The [preference lookup](../backend/governed_execution/orchestrator.py)
-logs an exception and proceeds to provider selection using the request's
-history default. Confirm refusal on lookup failure before changing data
-handling. Separately, a synthetic lifecycle publisher failure correctly
+Before the [approved corrections](#account-and-publication-decisions),
+the [preference lookup](../backend/governed_execution/orchestrator.py)
+logged an exception and proceeded to provider selection using the request's
+history default. Separately, a synthetic lifecycle publisher failure correctly
 blocked release with `LIFECYCLE_PUBLICATION_FAILURE`. The stored failure
 trace showed a completed persistence stage while the result reported
-`trace_persistence_failed`. Obtain a decision on the response before
-changing the diagnostic.
+`trace_persistence_failed`. The additional timing tests above cover
+publication failures that first occur during persistence.
 
 ### Build identity and local qualification
 

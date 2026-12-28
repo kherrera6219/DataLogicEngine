@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-006 |
 | Title | Current checkpoint and next action |
-| Document version | v1.41.7 |
+| Document version | v1.41.8 |
 | Last updated | 2026-12-28 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -83,16 +83,17 @@ including post-dispatch cancellation, interrupted recovery and service
 health transitions. The performance observations used disposable data
 and offline adapters.
 
-**Stop at the [Linux setup error](docs/VERIFICATION_VALIDATION_REPORT.md#hosted-checks-at-89dd61be).**
+**Previous stop at the [Linux setup error](docs/VERIFICATION_VALIDATION_REPORT.md#hosted-checks-at-89dd61be).**
 At `89dd61be`, hosted Windows passed 5,159 tests with 19 skips.
 Coverage and Docker were skipped after Linux recorded 5,151 passes,
 26 skips and one error before the confirmed deletion retry test could
 run. SQLite converted a valid UUID to a float. An in-memory check
 reproduced the failure.
-Kevin's decision is required before changing UUID storage for new ORM
-tables or pushing a correction. Preserve the deletion test, all existing
-databases and the migration history. No hosted retry, additional local
-full run, installation or release is authorized.
+Kevin approved the [mapping repair](docs/VERIFICATION_VALIDATION_REPORT.md#uuid-storage-in-new-tables)
+for new ORM tables, focused verification and **one corrected draft push**
+including the tested phases. The deletion assertions, existing databases
+and migration history are unchanged. Compare GitHub with the exact head
+before resuming. The approval does not cover a second push or a retry.
 
 The local [steps 7 and 8](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-keyboard-and-quality-checks)
 through `696c6e2f` restore dialog focus, identify cancelled requests and
@@ -102,8 +103,17 @@ component suites passed 82 and all six keyboard cases passed. Treat these
 as local results until the [draft checks](https://github.com/kherrera6219/DataLogicEngine/pull/153/checks)
 cover the same revision.
 
-Keep the [preference and diagnostic decisions](docs/VERIFICATION_VALIDATION_REPORT.md#decision-order-and-exception-handling)
-separate. The [generated index](docs/generated/PRODUCTION_CONTRACT_INDEX.md#product-and-installer)
+Kevin approved [preference refusal and the publication guard](docs/VERIFICATION_VALIDATION_REPORT.md#account-and-publication-decisions).
+An unreadable preference stops provider selection and chat writes.
+A publication failure now withholds the answer from both the caller
+and the stored trace. Keep the SQL and publication outcomes separate.
+At `1b795c07`, the [focused Windows checks](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-operational-checks)
+passed 822 cases with zero errors, failures or skips. Step 9 covered
+synthetic service outages, connector controls, logs, queue pressure,
+encrypted recovery, startup and audit recovery. Signed, installed
+qualification on clean hosts remains open.
+
+The [generated index](docs/generated/PRODUCTION_CONTRACT_INDEX.md#product-and-installer)
 identifies the recorded build and gives a read-only check. For the
 remaining [qualification work](TODO.md#pr90-follow-up), keep PostgreSQL
 user concurrency, sustained load, the five-service drill, installed
@@ -113,7 +123,7 @@ accessibility and independent review open.
 requires Windows Backend Tests, backend-test and Python Coverage Gate
 from GitHub Actions. Kevin approved these three checks. The existing
 force-push block remains in place. The [report follow-up](reports/production-readiness/2026/pr90/README.md#follow-up-by-roadmap-step)
-points to updated evidence for 70 findings. This count includes checks
+points to updated evidence for 78 findings. This count includes checks
 with remaining qualification work.
 
 See the [verification record](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-phased-repairs)
