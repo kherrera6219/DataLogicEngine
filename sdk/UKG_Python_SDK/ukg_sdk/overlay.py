@@ -15,15 +15,7 @@ import os
 import httpx
 
 from .egress import async_client
-from .gateway import GatewayQueuedReceipt
-
-
-def _governance_score(data: Dict[str, Any]) -> Optional[float]:
-    """Read governance_score, falling back to confidence_score from older gateways."""
-    score = data.get("governance_score")
-    if score is None:
-        score = data.get("confidence_score")
-    return score
+from .gateway import GatewayQueuedReceipt, _governance_score
 
 
 class UKGOverlay:
@@ -119,6 +111,7 @@ class UKGOverlay:
         if response.status_code == 202 or data.get("queued"):
             receipt = GatewayQueuedReceipt.model_validate(data)
             return {**receipt.model_dump(), "ok": False, "trace_id": receipt.run_id}
+        score = _governance_score(data)
         return {
             "ok": True,
             "answer": data.get("response", ""),
@@ -130,9 +123,9 @@ class UKGOverlay:
             "model_used": data.get("model_used"),
             "usage": data.get("usage", {}),
             "coordinate": data.get("coordinates"),
-            "governance_score": _governance_score(data),
+            "governance_score": score,
             # Deprecated alias of governance_score, kept for existing callers.
-            "confidence": _governance_score(data),
+            "confidence": score,
             "claims": data.get("claims", []),
             "evidence_count": data.get("evidence_count", 0),
             "trace": (data.get("trace_summary") or {}).get("steps", [])

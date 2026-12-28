@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ENG-006 |
 | Title | Developer build, test, packaging, and reproducibility guide |
-| Document version | v3.10.3 |
+| Document version | v3.10.4 |
 | Last updated | 2026-12-27 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -197,6 +197,13 @@ previous null authentication code. See the [OpenAPI contract](openapi.yaml).
 
 Preserve historical names in v1. No removal date or calibration claim is
 approved. A later contract change requires owner review and migration tests.
+
+The Python SDK treats `governance_score` and the older `confidence_score`
+as the same measurement. Either field can supply a value, including zero.
+If both are missing or null, the score remains unmeasured. Conflicting
+non-null scores raise a validation error. Check the original result
+and its trace before acting on it. Do not repeat a paid request to resolve
+an inconsistent measurement.
 
 ## Verify the gateway without a provider
 

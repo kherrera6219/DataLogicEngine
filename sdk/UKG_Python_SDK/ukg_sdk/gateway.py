@@ -13,8 +13,17 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 GATEWAY_CONTRACT_VERSION = "dle-gateway.v1"
 
 
+def _governance_score(data: dict[str, Any]) -> float | None:
+    """The v1 aliases describe one measurement, including a measured zero."""
+    current = data.get("governance_score")
+    legacy = data.get("confidence_score")
+    if current is not None and legacy is not None and current != legacy:
+        raise ValueError("Conflicting governance_score and confidence_score")
+    return current if current is not None else legacy
+
+
 class GatewayResult(BaseModel):
-    model_config = ConfigDict(extra="allow")
+    model_config = ConfigDict(extra="allow", hide_input_in_errors=True)
 
     request_id: str
     response: str
@@ -43,10 +52,9 @@ class GatewayResult(BaseModel):
         if not isinstance(data, dict):
             return data
         mirrored = dict(data)
-        if mirrored.get("governance_score") is None:
-            mirrored["governance_score"] = mirrored.get("confidence_score")
-        if mirrored.get("confidence_score") is None:
-            mirrored["confidence_score"] = mirrored.get("governance_score")
+        score = _governance_score(data)
+        mirrored["governance_score"] = score
+        mirrored["confidence_score"] = score
         if mirrored.get("governance_score_measurement") is None:
             mirrored["governance_score_measurement"] = mirrored.get(
                 "confidence_measurement"
@@ -185,6 +193,7 @@ def _parse_sse_line(line: str) -> dict[str, Any] | None:
     payload = json.loads(line.removeprefix("data:").strip())
     if not isinstance(payload, dict):
         raise ValueError("Gateway SSE event must be an object")
+    _governance_score(payload)
     return payload
 
 
@@ -256,7 +265,9 @@ class GatewayClient:
         return GatewayJob.model_validate(self._client.get(f"/gateway/runs/{job_id}"))
 
     def run_result(self, job_id: str) -> dict[str, Any]:
-        return self._client.get(f"/gateway/runs/{job_id}/result")
+        payload = self._client.get(f"/gateway/runs/{job_id}/result")
+        _governance_score(payload)
+        return payload
 
     def cancel_run(self, job_id: str) -> GatewayJob:
         return GatewayJob.model_validate(
@@ -371,7 +382,9 @@ class AsyncGatewayClient:
         )
 
     async def run_result(self, job_id: str) -> dict[str, Any]:
-        return await self._client.get(f"/gateway/runs/{job_id}/result")
+        payload = await self._client.get(f"/gateway/runs/{job_id}/result")
+        _governance_score(payload)
+        return payload
 
     async def cancel_run(self, job_id: str) -> GatewayJob:
         return GatewayJob.model_validate(
