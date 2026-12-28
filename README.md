@@ -24,11 +24,15 @@ run in Trace Explorer to compare individual claims with the passages the system
 retrieved, including evidence the model left out.
 
 > [!IMPORTANT]
-> **Engineering evaluation only.** The 4.6.0 changes are in source. The earlier
-> 4.5.0 installer is unsigned. Production
-> and public release remain [blocked](#project-status). Cloud models can receive
+> **Engineering evaluation only.** The 4.6.0 Windows installer is unsigned.
+> Production and public release remain [blocked](#project-status). Cloud models can receive
 > excerpts from local files. Review [what leaves the machine](#data-handling)
 > before adding documents.
+
+**Windows validation is blocked.** The [production readiness review](reports/production-readiness/2026/pr90/README.md) covers 90 findings across
+14 areas. See the [full PDF](reports/production-readiness/2026/pr90/Production-readiness-review.pdf),
+[4.6.0 status by finding](reports/production-readiness/2026/pr90/Remediation-status-4.6.0.csv) and
+[remaining work](TODO.md#pr90-follow-up).
 
 ## Evaluate an answer
 
@@ -103,7 +107,7 @@ for differences from an earlier installation.
 |---|---|
 | Document ID | DLE-ROOT-001 |
 | Title | Product entry point |
-| Document version | v3.2.2 |
+| Document version | v3.2.3 |
 | Last updated | 2026-12-27 |
 | Product version | 4.6.0 |
 | Status | In Review |

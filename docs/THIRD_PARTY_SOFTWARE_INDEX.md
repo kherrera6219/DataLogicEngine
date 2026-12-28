@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ASR-007 |
 | Title | SBOM, licensing, redistribution, and notices index |
-| Document version | v1.2.4 |
+| Document version | v1.2.5 |
 | Last updated | 2026-12-27 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -23,7 +23,7 @@
 ## Current disposition
 
 This index is an engineering inventory, not legal advice, redistribution
-approval, a complete notice bundle, or a SLSA conformance claim. Product 4.5.0
+approval, a complete notice bundle, or a SLSA conformance claim. Product 4.6.0
 remains release-blocked. Open items include legal and distribution reviews,
 reconciling the SBOM and notices with the final artifact, publisher signing,
 vulnerability and malware scans, service redistribution, installed object-store
@@ -61,7 +61,7 @@ match its Python version and operating system.
 | Windows OCR | [Native lock](../config/windows-ocr.json) | Tesseract 5.5.6 x64, English model and per-file hashes | Build-time staging with the [third-party notices](../deploy/ocr/THIRD-PARTY-NOTICES.txt) |
 | Node/Electron | `frontend/package.json` | `frontend/package-lock.json` v3 via `npm ci` | Node major 24; locked Electron 43.8.3 and Next.js 16.5.2 |
 | Internal services | `deploy/internal-data-plane.candidate-lock.json` | Exact image/runtime digests and platform selection | Engineering candidates only until redistribution/security/license approval |
-| Product/contracts | `config/product-versions.json` | Product 4.5.0, Windows 4.5.0.0, versioned public/gateway/governed/data contracts | Must match installer, binaries, UI/API/support, SDKs, manifests, and evidence |
+| Product/contracts | `config/product-versions.json` | Product 4.6.0, Windows 4.6.0.0, versioned public/gateway/governed/data contracts | Must match installer, binaries, UI/API/support, SDKs, manifests, and evidence |
 
 Package-manager license metadata is a discovery input, not authoritative legal
 permission. Exact source/license texts, notices, exceptions, linking/distribution

@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ENG-004 |
 | Title | Security architecture and threat model |
-| Document version | v1.6.2 |
+| Document version | v1.6.3 |
 | Last updated | 2026-12-27 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -191,7 +191,7 @@ disabled. A DSN or other setting cannot authorize egress.
 
 ## Release and update trust
 
-Product 4.4.6, Windows 4.4.6.0, exact Python/Node/Electron locks, immutable
+Product 4.6.0, Windows 4.6.0.0, exact Python/Node/Electron locks, immutable
 workflow actions, SBOMs, manifests, content inventories, attestations, publisher
 identity, signature/timestamp, malware/license review, and release authority form
 one promotion boundary. Candidate mode cannot authorize production.

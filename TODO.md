@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-005 |
 | Title | Open production work and release blockers |
-| Document version | v1.38.3 |
+| Document version | v1.39.0 |
 | Last updated | 2026-12-27 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -22,16 +22,58 @@
 | Active plan | `PRODUCTION_COMPLETION_PLAN_2026.md` v1.85.0 |
 | Supporting compliance program | `docs/compliance/REMEDIATION_PLAN.md` (CR-A0 … CR-G12); agent entry point `AGENTS.md` |
 | Completed phase | Phase 18 closed incomplete with all unresolved integration transferred without waiver |
-| Current phase | Phase 19 release program with compliance remediation Phases B and D in progress. Stage 4 integration is tracked in PR #150. Installed acceptance, signing, Phase A and CP19-M remain open. |
+| Current phase | Phase 19 release program with compliance remediation Phases B and D in progress. PR90 tracks the 4.6.0 engineering review on a separate branch. Installed acceptance, signing, Phase A and CP19-M remain open. |
 | Release decision | Production/public release: **NO-GO** |
 | Historical backlog | `docs/archive/session-history/TODO_through_2026-07-12.md`, `docs/archive/session-history/TODO_history_2026-07-13_through_2026-12-13.md`, and `docs/archive/session-history/TODO_history_2026-12-13_checkpoint.md` |
 
 This file contains current open work only. Detailed requirements, stop
 conditions, and exit gates remain authoritative in the active root plan.
 
+## PR90 follow-up
+
+**December 27, 2026 · 4.6.0 · Draft PR and release blocked.** Start at the
+[latest handoff](HANDOFF.md#december-27-restart-point). The [full report](reports/production-readiness/2026/pr90/README.md)
+contains all 14 areas, evidence, recommendations and acceptance checks.
+The [current register](reports/production-readiness/2026/pr90/Remediation-status-4.6.0.csv) records 25 locally
+verified cases, 49 partial responses, 3 recorded decisions and 13 items
+requiring qualification. Use the [original PDF](reports/production-readiness/2026/pr90/Production-readiness-review.pdf)
+for the review at `2ab5866e`. The initial register deliberately retains
+the original open status.
+
+- [ ] Resolve the [failed Windows gate](docs/VERIFICATION_VALIDATION_REPORT.md#december-27-engineering-verification)
+      under [TST-02](reports/production-readiness/2026/pr90/README.md#tst-02) and [ERR-06](reports/production-readiness/2026/pr90/README.md#err-06).
+      The third full run failed in `test_missing_gateway_routes_fail_before_readiness`.
+      All 56 focused cases passed. Stop retries under AGENTS.md §4 until Kevin
+      gives a new disposition. Retain the exact registration and error assertions.
+- [ ] Inspect checks for the current `remediation/production-readiness-90` PR head.
+      Verify hosted Windows and Linux results, combined coverage and required
+      branch checks. Keep the PR open for owner review. No merge is authorized.
+- [ ] Keep [OPS-01](reports/production-readiness/2026/pr90/README.md#ops-01) and [OPS-02](reports/production-readiness/2026/pr90/README.md#ops-02)
+      blocked. Require owner approval of the five service identities, provenance,
+      digests and redistribution rights. Obtain trusted signing, timestamp
+      and rollback evidence for one immutable candidate.
+- [ ] Follow [steps 1–4](reports/production-readiness/2026/pr90/README.md#prioritized-roadmap) for key custody,
+      recovery, worker interruption, queued receipts and client compatibility.
+      Confirm the approved egress boundary. Exercise disposable data only.
+- [ ] Work through steps 5–8. Reproduce [ARC-01](reports/production-readiness/2026/pr90/README.md#arc-01) in a fresh
+      interpreter. Check the native OCR inventory and unresolved frozen imports,
+      PostgreSQL conflicts and restore, cancellation, concurrent pagination,
+      error schemas and correlation, and independent Linux visual review. Preserve the Windows references.
+- [ ] Complete steps 9–11 on an authorized signed build. Include two clean hosts,
+      upgrades, repair and rollback, recovery drills, independent traffic
+      observation, resource and soak measurements, accessibility, provider
+      and blinded answer quality checks. Retain independent review and CP19-M.
+- [ ] For every follow-up, record the finding ID, tested revision, artifact
+      hash if applicable, observed result, remaining risk and disposition.
+      Preserve dated evidence and update the handoff. A local pass alone
+      cannot close a release gate.
+
+The December 26 checklist below is an earlier installation checkpoint.
+Its launch and upgrade instructions do not apply to this review.
+
 ## December 26 checkpoint
 
-Use the [current handoff](HANDOFF.md#december-26-restart-point) for the
+Use the [December 26 handoff](HANDOFF.md#december-26-restart-point) for the
 checkout, exact installer, evidence paths and decisions. Resume in this order.
 
 - [x] Rebuild 4.5.0 from the Stage 4 source. Verify the unsigned

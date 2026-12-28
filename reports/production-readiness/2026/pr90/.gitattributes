@@ -1,0 +1,2 @@
+# Preserve the PDF byte offsets when Git checks out text files with CRLF.
+*.pdf binary

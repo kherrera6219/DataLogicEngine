@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-EXT-003 |
 | Title | Independent review record |
-| Document version | v1.2.2 |
+| Document version | v1.2.3 |
 | Last updated | 2026-12-27 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -25,12 +25,12 @@
 No independent reviewer is assigned and no independent architecture, security,
 privacy, API, accessibility, usability, operations/recovery, AI assurance,
 licensing/supply-chain, or documentation review has been completed for the exact
-signed DataLogicEngine 4.5.0 release candidate. This record is `not_evaluated`.
+signed DataLogicEngine 4.6.0 release candidate. This record is `not_evaluated`.
 It does not claim endorsement, certification, audit opinion, or approval.
 
-The unsigned August 10 installed engineering candidate and the 4.4.6 and
-4.5.0 engineering installers are pre-review evidence only. Neither installer
-has recorded installed-mode acceptance. No independent gate is closed
+The unsigned August 10 installation, earlier 4.4.6 and 4.5.0 installers
+and the 4.6.0 engineering package are pre-review evidence only.
+The 4.6.0 installer has no installed-mode acceptance. No independent gate is closed
 until a reviewer binds work, findings, retests, and disposition to the exact
 signed candidate.
 
@@ -40,7 +40,7 @@ Populate only after the review coordinator verifies:
 
 | Field | Required value | Current value |
 |---|---|---|
-| Product/version | DataLogicEngine Desktop 4.5.0 / Windows 4.5.0.0 | Engineering target only |
+| Product/version | DataLogicEngine Desktop 4.6.0 / Windows 4.6.0.0 | Engineering target only |
 | Source commit/tag | Clean immutable release source | Not established |
 | Installer | Filename, size, SHA-256 | Unsigned qualification candidate is not final subject |
 | Signature | Publisher, chain, timestamp, revocation result | Not established |

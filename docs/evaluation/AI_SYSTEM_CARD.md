@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ASR-003 |
 | Title | AI system card and evaluation report |
-| Document version | v1.5.2 |
+| Document version | v1.5.3 |
 | Last updated | 2026-12-27 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -38,10 +38,10 @@ with explicit High reasoning, Google `gemini-4-carbon` and Anthropic
 `claude-opus-5-5`, and lets the owner select the other current models listed
 below. A forward migration
 advances known retained provider rows when the new build is installed. The
-available unsigned 4.4.6 engineering installer was built from `0f0d51d1` and
+earlier unsigned 4.4.6 engineering installer was built from `0f0d51d1` and
 includes the October dependency/chat repair. Its payload checks pass, but it
-has not passed installed-provider or corpus acceptance. Exact-artifact
-evaluation remains required.
+has not passed installed-provider or corpus acceptance. The 4.6.0 build still
+requires evaluation against the exact artifact.
 
 The supported product is the local Windows desktop application and its approved
 private client-gateway profile. Public multi-user web/cloud hosting, implicit

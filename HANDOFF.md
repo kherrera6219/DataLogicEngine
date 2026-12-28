@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-006 |
 | Title | Current checkpoint and next action |
-| Document version | v1.40.3 |
+| Document version | v1.41.0 |
 | Last updated | 2026-12-27 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -30,20 +30,79 @@
 
 ## December 27 restart point
 
-**4.6.0 is the current source version. Production and public release remain blocked.**
-Use the [generated contract index](docs/generated/PRODUCTION_CONTRACT_INDEX.md)
-and [release decision](docs/RELEASE_READINESS_RECORD.md#current-decision).
-Do not infer the installed version from the repository. The product version
-changed independently of v1 wire contracts and SDK release numbers.
+**Resume the 4.6.0 review on `remediation/production-readiness-90`. The draft PR is blocked.**
 
-The PR90 work order covers worker lifecycle and durable job delivery,
-retention and backup consistency, protected key recovery, API and SDK
-compatibility, preflight, support logging, accessibility and release evidence.
-See [changes](CHANGELOG.md#460-pre-production-source). The owner approved
-preserving access to completed jobs after the execution deadline, limiting
-expensive owner actions and replacing five reviewed Windows references.
-Earlier checkpoints identify other commits and installations. Their launch
-instructions and branch names apply only to those checkpoints.
+**Stop at the Windows gate.** After three failed full runs, Kevin chose to keep
+the fixes on a blocked draft PR and leave `main` unchanged. No fourth run.
+At [test_pr90_runtime.py line 269](https://github.com/kherrera6219/DataLogicEngine/blob/a8aa70ec0537a9258b06f05c74416985dc6d8358/tests/unit/test_pr90_runtime.py#L269)
+the package attribute and imported gateway API were different objects from
+the same file. The full suite stopped that case before the readiness check.
+All 56 focused cases passed. The cause of the remaining mismatch is open.
+See [TST-02](reports/production-readiness/2026/pr90/README.md#tst-02) and [ERR-06](reports/production-readiness/2026/pr90/README.md#err-06).
+
+The [full PR90 report](reports/production-readiness/2026/pr90/README.md) covers all 90 findings. Use the
+[open tasks](TODO.md#pr90-follow-up), [current register](reports/production-readiness/2026/pr90/Remediation-status-4.6.0.csv)
+and [validation record](reports/production-readiness/2026/pr90/Verification-4.6.0.json) together.
+The 36-page PDF describes the 4.5.0 baseline. Read the 4.6.0 response
+before deciding whether a finding is still open.
+
+### Start the next session
+
+1. Run `git worktree list` and use the checkout for `remediation/production-readiness-90`.
+   The local review worktree is `C:\workspace\DLE-PR90`. The primary checkout
+   remains on `main`. Confirm `git status -sb` and `git log -3 --oneline`.
+   Preserve unrelated local files. Do not switch or reset the primary checkout.
+2. Run `gh pr view remediation/production-readiness-90 --json url,headRefOid,baseRefName,isDraft,state,statusCheckRollup`.
+   Compare the remote head with `git rev-parse HEAD`. Inspect failures and
+   pending checks for that revision before using any older CI result.
+   The owner requested a review PR only. Leave `main` unchanged.
+3. Read [AGENTS.md](AGENTS.md) and the [compliance index](docs/compliance/README.md).
+   PR90 is the owner's separate review work order. Its identifier refers
+   to the 90 findings. The existing compliance phases and approval gates stand.
+4. Read the [failed Windows gate](docs/VERIFICATION_VALIDATION_REPORT.md#december-27-engineering-verification)
+   and retain the three-run stop. Ask Kevin for a new disposition before
+   resuming diagnosis or rerunning that gate. No test may be skipped or weakened.
+5. Follow the [prioritized roadmap](reports/production-readiness/2026/pr90/README.md#prioritized-roadmap).
+   Keep [OPS-01](reports/production-readiness/2026/pr90/README.md#ops-01) and [OPS-02](reports/production-readiness/2026/pr90/README.md#ops-02)
+   blocked. A separate import-order issue is recorded under [ARC-01](reports/production-readiness/2026/pr90/README.md#arc-01).
+   A clean interpreter importing `backend.llm_gateway.api` before `app`
+   hits a circular import through Windows ACL and runtime initialization.
+   Reproduce in a disposable test environment. Compare both import orders
+   before changing module boundaries. The normal app-first path passed
+   the gateway checks.
+
+### What the evidence covers
+
+- Review base `2ab5866e` is the merged Pillow removal. See the
+  [4.6.0 changes](CHANGELOG.md#460-pre-production-source) for the runtime,
+  gateway, key recovery, retention, worker, logging and desktop corrections.
+  API v1 and SDK release numbers are unchanged.
+- The [unsigned build](reports/production-readiness/2026/pr90/Engineering-build-4.6.0.json) came from
+  `b700ecff`. The later `a8aa70ec` change addressed two fixture leaks
+  and tightened the readiness assertion. Later report and documentation
+  edits do not imply another installer build. All 5,207 extracted files
+  matched. No install, application launch or provider check ran for this build.
+- The local package is `dist/PR90-b700ecff/installer/DataLogicEngine Setup 4.6.0.exe`.
+  Its SHA-256 is `a0bff46133075ab10ed839f1daa801090421029f478b30a90e021d6d23719cf8`. Check the
+  [build instructions](docs/INSTALLATION_GUIDE.md#identify-the-windows-build).
+  Keep the current application session and existing data untouched.
+- Windows recorded 4,869 passes, 19 skips, one failure and zero
+  setup or collection errors. Frontend, SDK and strict Windows visual checks
+  passed. Check the [validation report](docs/VERIFICATION_VALIDATION_REPORT.md#december-27-engineering-verification)
+  for coverage and exclusions.
+
+### Decisions to retain
+
+Use disposable fixtures only. Preserve unreadable keys, deny unsafe recovery
+and persist explicit retention choices. Job expiry stops execution. Authorized
+callers can still read saved results. Keep old client fields, including
+compatible errors. Expensive owner requests may receive a retryable HTTP 429.
+Navigation stays available. Only the five reviewed Windows references were
+approved. Do not generate missing Linux references implicitly.
+
+Release requires the [remaining qualification](docs/RELEASE_READINESS_RECORD.md#current-decision).
+Earlier installation and branch instructions below describe their dated
+checkpoints. Do not follow them for the current review.
 
 ## December 26 restart point
 

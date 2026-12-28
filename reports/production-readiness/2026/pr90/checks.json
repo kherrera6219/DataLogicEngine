@@ -1,0 +1,109 @@
+{
+  "retention": {
+    "initial": 90,
+    "set": 17,
+    "same_instance": 17,
+    "fresh_instance": 90
+  },
+  "sdk_202": [
+    [
+      [
+        "response"
+      ],
+      "missing"
+    ]
+  ],
+  "sdk_200_control": "test",
+  "GatewayJobRunner": {
+    "pending": {
+      "submit_returned": true,
+      "remaining_futures": 0,
+      "call_stack": []
+    },
+    "complete": {
+      "submit_returned": false,
+      "remaining_futures": 1,
+      "call_stack": [
+        "submit",
+        "add_done_callback",
+        "<lambda>",
+        "_forget"
+      ]
+    }
+  },
+  "IngestionJobRunner": {
+    "pending": {
+      "submit_returned": true,
+      "remaining_futures": 0,
+      "call_stack": []
+    },
+    "complete": {
+      "submit_returned": false,
+      "remaining_futures": 1,
+      "call_stack": [
+        "submit",
+        "add_done_callback",
+        "<lambda>",
+        "_forget"
+      ]
+    }
+  },
+  "SimulationJobRunner": {
+    "pending": {
+      "submit_returned": true,
+      "remaining_futures": 0,
+      "call_stack": []
+    },
+    "complete": {
+      "submit_returned": false,
+      "remaining_futures": 1,
+      "call_stack": [
+        "submit",
+        "add_done_callback",
+        "<lambda>",
+        "_forget"
+      ]
+    }
+  },
+  "KAProductRunRunner": {
+    "pending": {
+      "submit_returned": true,
+      "remaining_futures": 0,
+      "call_stack": []
+    },
+    "complete": {
+      "submit_returned": false,
+      "remaining_futures": 1,
+      "call_stack": [
+        "submit",
+        "add_done_callback",
+        "<lambda>",
+        "_forget"
+      ]
+    }
+  },
+  "sdk_discovery_control": "desktop_loopback",
+  "sdk_discovery": [
+    [
+      [
+        "generative_locality"
+      ],
+      "extra_forbidden"
+    ],
+    [
+      [
+        "local_model_acceleration"
+      ],
+      "extra_forbidden"
+    ]
+  ],
+  "worker_stop": {
+    "after_timeout_alive": true,
+    "after_restart_stop_requested": true
+  },
+  "shutdown_callback_raises": {
+    "callback_attempts": 1,
+    "stop_attempts": 1,
+    "final_phase": "STOPPED"
+  }
+}

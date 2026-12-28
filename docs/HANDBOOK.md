@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-00-002 |
 | Title | Engineering handbook |
-| Document version | v1.1.1 |
+| Document version | v1.1.2 |
 | Product version | 4.6.0 |
 | Status | Reference |
 | Assurance status | qualification_only |
@@ -22,13 +22,14 @@
 
 ## Choose a task
 
-DataLogicEngine 4.5.0 is for engineering evaluation. Check the
+DataLogicEngine 4.6.0 is for engineering evaluation. Check the
 [release decision](RELEASE_READINESS_RECORD.md#current-decision) before
 using a build. For a specific document, search the [Master Index](MASTER_INDEX.md)
 by title or ID.
 
 | I want to… | Start here | Check the result |
 |---|---|---|
+| Continue the 4.6.0 engineering review | [Read the handoff](../HANDOFF.md#december-27-restart-point) and [open work](../TODO.md#pr90-follow-up) | Match the finding ID to its [evidence and acceptance check](../reports/production-readiness/2026/pr90/README.md). |
 | Try a first task with the app closed | [Review a saved answer](USER_GUIDE.md#review-your-first-governed-answer) | Follow `S1` to the source. Distinguish a returned answer from a rejected candidate. |
 | Evaluate a Windows installer | [Identify the build](INSTALLATION_GUIDE.md#identify-the-windows-build) | Match the SHA-256 digest and source revision to the exact installer. |
 | Set up a first session | [Supervised first use](INSTALLATION_GUIDE.md#prepare-for-supervised-first-use) and [first run](USER_GUIDE.md#first-run-workflow) | Confirm a verified recovery point and owner presence before launch. Check readiness and the retained profile before making changes. |

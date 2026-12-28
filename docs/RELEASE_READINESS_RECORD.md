@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ASR-008 |
 | Title | Release readiness and go-no-go record |
-| Document version | v1.9.4 |
+| Document version | v1.9.5 |
 | Last updated | 2026-12-27 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -22,7 +22,14 @@
 
 ## Current decision
 
-**4.6.0 is a pre-production source revision.** The prior 4.5.0 package
+**4.6.0 is an unsigned engineering build.** The [production review](../reports/production-readiness/2026/pr90/README.md)
+records 90 findings and the [current status](../reports/production-readiness/2026/pr90/Remediation-status-4.6.0.csv).
+The [full Windows run](VERIFICATION_VALIDATION_REPORT.md#december-27-engineering-verification)
+failed a gateway readiness regression. The draft PR remains blocked.
+Production provisioning lacks authorization and publisher trust remains open.
+The [build check](../reports/production-readiness/2026/pr90/Engineering-build-4.6.0.json) compares extracted files only.
+
+The prior 4.5.0 package
 evidence remains tied to its own source and hash. An installed upgrade from
 4.5.0, cold recovery, clean install, repair, signed rollback, uninstall,
 accessibility evaluation, resource limits and operator response remain
@@ -51,7 +58,7 @@ The December 27 Python lock removes Pillow, pytesseract and ReportLab.
 The local Python dependency audit reported no known vulnerabilities.
 The [Windows OCR runtime](THIRD_PARTY_SOFTWARE_INDEX.md#material-runtime-components)
 has separate native dependencies. Their redistribution and security review,
-a signed 4.5.0 installer and installed qualification remain open.
+a signed 4.6.0 installer and installed qualification remain open.
 Same-host browsers remain engineering-only under the
 [client profile matrix](INTERFACE_INTEGRATION.md#client-gateway-profiles).
 The release decision still requires independent evidence, Phase A disposition,
@@ -191,8 +198,8 @@ keep the decision **NO-GO**.
 
 ## Candidate identity
 
-The installed historical qualification artifact, the current 4.5.0
-engineering build, and the previous 4.4.6 build are distinct. Evidence remains bound to its exact hash and
+The 4.6.0 build, earlier 4.5.0 and 4.4.6 engineering packages and the
+historical qualification artifact are distinct. Evidence remains bound to its exact hash and
 is never transferred between them.
 
 ### Last installed qualification artifact
@@ -221,8 +228,16 @@ accepted installed evidence. Different-hash artifacts are separate candidates.
 
 ### Current local engineering build
 
-Use the [Stage 4 setup check](INSTALLATION_GUIDE.md#identify-the-windows-build)
-and [contract index](generated/PRODUCTION_CONTRACT_INDEX.md#product-and-installer)
+The [contract index](generated/PRODUCTION_CONTRACT_INDEX.md#product-and-installer)
+identifies `DataLogicEngine Setup 4.6.0.exe` from `b700ecff` (363,248,853 bytes).
+SHA-256 is `a0bff46133075ab10ed839f1daa801090421029f478b30a90e021d6d23719cf8`. The unsigned
+installer passed static integrity checks. All 5,207 files matched by hash.
+Review the unresolved frozen imports in the [build record](../reports/production-readiness/2026/pr90/Engineering-build-4.6.0.json).
+No launch, upgrade, service provisioning or provider exercise ran for this package.
+
+#### Historical Stage 4 installation
+
+Use the [Stage 4 setup check](INSTALLATION_GUIDE.md#historical-stage-4-identification)
 to identify the 360,839,555-byte installer built from `16d1fc60`. Workflow
 payload verification passed. All 5,165 expected installed files matched.
 Those checks establish file identity only.

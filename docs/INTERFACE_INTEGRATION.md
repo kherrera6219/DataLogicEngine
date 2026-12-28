@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ENG-003 |
 | Title | Interface and client-integration specification |
-| Document version | v1.11.1 |
+| Document version | v1.11.2 |
 | Last updated | 2026-12-27 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -36,7 +36,7 @@ compatibility" below). Public-internet exposure is outside the contract.
 The December 21 review targeted 4.5.0 source at main `eeab648` with the
 data-rights and backup changes from #142 under evaluation. The October 26
 [installer evidence](audits/CI_CHAT_REPAIR_2026-10-26.md) applies only to the earlier
-build. The unsigned 4.5.0 engineering builds still require installed gateway,
+build. The unsigned 4.6.0 engineering build still requires installed gateway,
 provider, authenticated-client, load, lifecycle and two-machine qualification.
 Production and public release remain **NO-GO**.
 
@@ -214,7 +214,7 @@ raise the governance score.
 
 ## Client Gateway profiles
 
-| 4.5.0 profile | Client and evidence | Approval |
+| Gateway profile | Client and evidence | Approval |
 |---|---|---|
 | `desktop_loopback` | Built-in client, source and factory tests | Installed qualification open |
 | `same_host_gateway` | Local applications, native and compatible API fixtures | Engineering only |

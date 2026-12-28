@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ENG-005 |
 | Title | Software lifecycle and configuration-management plan |
-| Document version | v1.5.1 |
+| Document version | v1.5.2 |
 | Last updated | 2026-12-27 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -189,6 +189,6 @@ eligible for production support.
 
 ## Current status
 
-Product 4.5.0 is `release_blocked`. Check the [release record](RELEASE_READINESS_RECORD.md)
+Product 4.6.0 is `release_blocked`. Check the [release record](RELEASE_READINESS_RECORD.md)
 and [handoff](../HANDOFF.md) for current evidence. Signed clean-installed
 acceptance remains open. Production/public release remains **NO-GO**.

@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ASR-002 |
 | Title | Verification and validation plan and report |
-| Document version | v1.8.11 |
+| Document version | v1.9.0 |
 | Last updated | 2026-12-27 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -19,6 +19,48 @@
 | Last reviewed | 2026-11-25 |
 | Next-review trigger | Requirement, test method/result, candidate artifact, finding, risk acceptance, or release decision change |
 | Requirements and evidence | Requirements traceability, test suites, CI/release workflows, Phase 0-16 reports, and final release record |
+
+## December 27 engineering verification
+
+The [PR90 report](../reports/production-readiness/2026/pr90/README.md) compares baseline `2ab5866e` with the
+4.6.0 changes. Its [verification record](../reports/production-readiness/2026/pr90/Verification-4.6.0.json)
+distinguishes the package revision from the later test-only correction.
+
+The full Windows run on `a8aa70ec` collected 4,889 tests. **4,869 passed,
+19 skipped, one failed and zero setup or collection errors.** The run
+emitted 39 warnings. Sixteen concurrent-write cases require PostgreSQL.
+The other skips concern SQLite length limits, local Neo4j and Schemathesis.
+Use disposable services for those checks.
+
+The earlier run on `b700ecff` failed a readiness test when mocks leaked from
+two gateway fixtures. The follow-up restores both import bindings and
+requires exactly one registration call and refusal of a missing gateway.
+All 56 focused cases passed. The third full run failed earlier in that case,
+at [the module identity assertion](https://github.com/kherrera6219/DataLogicEngine/blob/a8aa70ec0537a9258b06f05c74416985dc6d8358/tests/unit/test_pr90_runtime.py#L269).
+The package attribute and the imported module named the same file but were
+different objects. The missing-registration behavior was not reached.
+This result leaves the complete gate open. It does not establish a production
+startup failure. The owner retained the changes in a blocked draft and
+stopped retries under AGENTS.md §4.
+
+The table reports coverage from that **failed** run. It measures executed
+statements independently of the test verdict.
+
+| Windows coverage | Covered statements | Result | Minimum |
+|---|---:|---:|---:|
+| `backend` | 44,350 / 53,131 | 83.47% | 80% |
+| `backend/security` | 1,990 / 2,409 | 82.61% | 80% |
+| `core` | 8,537 / 10,506 | 81.26% | 80% |
+
+All 698 frontend checks and 65 Python SDK cases passed. Windows matched all
+16 visual references with automatic updates disabled. Linux references are
+still missing. The 537 offline algorithm cases establish execution only.
+Independent quality assessment and the combined hosted coverage gate remain open.
+
+The [static installer check](../reports/production-readiness/2026/pr90/Engineering-build-4.6.0.json)
+matched all 5,207 extracted files against the unpacked application from
+`b700ecff`. It provides no evidence of installed behavior or code signing.
+See the [remaining gates](../TODO.md#pr90-follow-up).
 
 ## Purpose
 

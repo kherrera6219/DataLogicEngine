@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-USER-005 |
 | Title | Privacy, provider, retention, and AI limitations notice |
-| Document version | v1.3.3 |
+| Document version | v1.3.4 |
 | Last updated | 2026-12-27 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -28,9 +28,9 @@ clearly retaining installed, independent, legal, security, provider, deletion,
 backup/restore, and release evidence that remains open. It is not a claim of
 certification, regulatory approval, or legal suitability for a particular use.
 
-The available 4.5.0 engineering installer is unsigned, and no installed or
+The available 4.6.0 engineering installer is unsigned, and no installed or
 provider acceptance is recorded for it. Earlier 4.4.x Program Files evidence is
-historical and cannot establish 4.5.0 all-output redaction/no-egress, provider,
+historical and cannot establish 4.6.0 all-output redaction/no-egress, provider,
 deletion/recovery, independent privacy, lifecycle, or exact signed-artifact
 acceptance; those gates remain open. Source integration does not alter the
 production/public release **NO-GO**.

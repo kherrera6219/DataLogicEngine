@@ -6,17 +6,59 @@
 |---|---|
 | Document ID | DLE-00-005 |
 | Title | Documentation collection changelog |
-| Document version | v1.0.8 |
+| Document version | v1.0.9 |
 | Last updated | 2026-12-27 |
 | Status | Reference |
 | Owner | Platform Engineering |
 | Audience | Readers, maintainers and reviewers |
 | Product version | 4.6.0 |
-| Collection release | 2026.12.27.3 |
+| Collection release | 2026.12.27.4 |
 
 Generated from the [document register](document-register.json).
 
 See the [application changelog](../CHANGELOG.md) for product changes.
+
+## 2026.12.27.4 · Application 4.6.0
+
+Publish the PR90 review and current 90-item register, distinguish the unsigned 4.6.0 installer and record the next steps in TODO and HANDOFF.
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-002 | 1.1.2 | Engineering handbook |
+| DLE-00-003 | 1.0.9 | Document register |
+| DLE-00-004 | 1.0.9 | Master documentation index |
+| DLE-00-005 | 1.0.9 | Documentation collection changelog |
+| DLE-00-006 | 1.0.9 | Documentation portal |
+| DLE-00-007 | 2.20.10 | Collection version |
+| DLE-00-008 | 1.0.9 | Documentation authority compatibility view |
+| DLE-02-001 | 1.1.1 | Installation and setup |
+| DLE-04-002 | 1.0.8 | Governed trace explorer |
+| DLE-90-001 | 1.1.1 | Evidence index |
+| DLE-90-002 | 1.0.9 | Documentation bill of materials |
+| DLE-90-003 | 1.0.9 | Documentation disposition crosswalk |
+| DLE-90-006 | 1.1.2 | Production contract index |
+| DLE-ASR-001 | 1.4.5 | Requirements traceability matrix |
+| DLE-ASR-002 | 1.9.0 | Verification and validation plan and report |
+| DLE-ASR-003 | 1.5.3 | AI system card and evaluation report |
+| DLE-ASR-004 | 1.6.3 | KA and TruthCore validation dossier |
+| DLE-ASR-005 | 1.3.3 | Privacy impact assessment and data inventory |
+| DLE-ASR-006 | 1.2.3 | Accessibility conformance report |
+| DLE-ASR-007 | 1.2.5 | SBOM, licensing, redistribution, and notices index |
+| DLE-ASR-008 | 1.9.5 | Release readiness and go-no-go record |
+| DLE-ENG-003 | 1.11.2 | Interface and client-integration specification |
+| DLE-ENG-004 | 1.6.3 | Security architecture and threat model |
+| DLE-ENG-005 | 1.5.2 | Software lifecycle and configuration-management plan |
+| DLE-EXT-001 | 1.2.3 | Professional review index |
+| DLE-EXT-002 | 1.2.3 | Microsoft distribution and submission dossier |
+| DLE-EXT-003 | 1.2.3 | Independent review record |
+| DLE-PROD-001 | 1.6.3 | Product requirements and acceptance specification |
+| DLE-ROOT-001 | 3.2.3 | Product entry point |
+| DLE-ROOT-003 | 2.9.3 | Vulnerability reporting and disclosure policy |
+| DLE-ROOT-005 | 1.39.0 | Open production work and release blockers |
+| DLE-ROOT-006 | 1.41.0 | Current checkpoint and next action |
+| DLE-USER-001 | 4.6.5 | User guide |
+| DLE-USER-002 | 1.6.2 | Installation and lifecycle guide |
+| DLE-USER-005 | 1.3.4 | Privacy, provider, retention, and AI limitations notice |
 
 ## 2026.12.27.3 · Application 4.6.0
 

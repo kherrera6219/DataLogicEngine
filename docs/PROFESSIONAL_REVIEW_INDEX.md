@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-EXT-001 |
 | Title | Professional review index |
-| Document version | v1.2.2 |
+| Document version | v1.2.3 |
 | Last updated | 2026-12-27 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -38,7 +38,7 @@ must bind the exact signed artifact.
 
 The final review subject must bind:
 
-- DataLogicEngine Desktop 4.5.0 / Windows file version 4.5.0.0;
+- DataLogicEngine Desktop 4.6.0 / Windows file version 4.6.0.0;
 - one source commit/tag and clean build inputs;
 - canonical signed/timestamped installer filename, size, SHA-256, publisher, and
   timestamp chain;

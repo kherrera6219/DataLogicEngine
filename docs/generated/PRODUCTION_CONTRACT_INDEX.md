@@ -12,13 +12,13 @@
 | Windows file version | `4.6.0.0` |
 | Release channel | `pre-production` |
 | Installer artifact pattern | `DataLogicEngine Setup ${version}.${ext}` |
-| Package evidence version | `4.5.0` |
-| Package evidence applies to source version | `false` |
+| Package evidence version | `4.6.0` |
+| Package evidence applies to source version | `true` |
 | Production authorized | `false` |
-| Current local artifact | `DataLogicEngine Setup 4.5.0.exe` |
-| Current local artifact size | `363177409` bytes |
-| Current local artifact SHA-256 | `a9dc535ff464b483ed2d8bd08dd63ea220ea60074cc64cd1e557be7b5f218383` |
-| Current build source commit | `7692948ce57d8770b14824cede692e197b53f0bf` |
+| Current local artifact | `DataLogicEngine Setup 4.6.0.exe` |
+| Current local artifact size | `363248853` bytes |
+| Current local artifact SHA-256 | `a0bff46133075ab10ed839f1daa801090421029f478b30a90e021d6d23719cf8` |
+| Current build source commit | `b700ecff8d6673b59f5d56f9835b59551a3dfed8` |
 | Current artifact signature | `unsigned` |
 | Packaged payload check | `pass` |
 | Portable backend readiness | `not_run` |

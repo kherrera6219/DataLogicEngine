@@ -1,0 +1,121 @@
+{
+  "static_comparison": {
+    "source_commit": "b700ecff8d6673b59f5d56f9835b59551a3dfed8",
+    "version": "4.6.0",
+    "verified_utc": "2026-12-28T05:43:34.962326+00:00",
+    "scope": "Static unsigned engineering build and extracted NSIS payload comparison",
+    "production_authorized": false,
+    "installed": false,
+    "app_launched": false,
+    "signed": false,
+    "installer": "DataLogicEngine Setup 4.6.0.exe",
+    "installer_sha256": "a0bff46133075ab10ed839f1daa801090421029f478b30a90e021d6d23719cf8",
+    "installer_size_bytes": 363248853,
+    "blockmap_sha256": "2862d7b6abcffc2a9fe6e42a5fc7449c1d2cb275663cb06b0334cb8aad76922d",
+    "certificate_table_sizes": {
+      "DataLogicEngine Setup 4.6.0.exe": 0,
+      "DataLogicEngine Desktop.exe": 0,
+      "DataLogic_Backend.exe": 0
+    },
+    "verified_installer_files": 5207,
+    "matches_win_unpacked": true,
+    "verified_ocr_files": 36,
+    "tesseract": "5.5.6",
+    "ocr_language": "eng",
+    "frozen_modules": 12811,
+    "included_modules": [
+      "app",
+      "backend.runtime.application",
+      "backend.runtime.production_profile",
+      "backend.runtime.child_environment",
+      "backend.llm_gateway.api",
+      "backend.tracing.api",
+      "backend.middleware.owner_admission"
+    ],
+    "standalone_soak_tool_in_frozen_app": false,
+    "absent": [
+      "PIL",
+      "reportlab",
+      "pytesseract"
+    ],
+    "portable_normalized_sha256": "19b5cd9545b2731693ae231d689802cdd479093f642c570922dd59827ac3501b",
+    "extracted_normalized_sha256": "19b5cd9545b2731693ae231d689802cdd479093f642c570922dd59827ac3501b",
+    "smoke_test": "Not run. No application or installer was launched for validation.",
+    "limitations": [
+      "Missing langchain_community hidden import reported by PyInstaller, also present on prior 4.5.0 build.",
+      "First frontend attempt stopped by external socket guard. Offline CI retry completed with no additional guard events.",
+      "Runtime startup, installation, upgrades, uninstall and signing remain unverified."
+    ]
+  },
+  "build": {
+    "source_revision": "b700ecff8d6673b59f5d56f9835b59551a3dfed8",
+    "source_tree": "dd3b489c3b7a466f0ad5eb33ceff43d9b6f7c70e",
+    "build_type": "Unsigned Windows x64 engineering build",
+    "product_version": "4.6.0",
+    "python": "3.11.14",
+    "pyinstaller": "6.18.0",
+    "node": "24.14.0",
+    "electron_builder": "26.18.0",
+    "electron": "43.8.3",
+    "next": "16.5.2",
+    "local_tools": "7zip@1.0.0, icons@1.2.3, nsis-3.0.4.1, nsis-resources-3.4.1",
+    "extraction_tool": "7-Zip 26.06",
+    "packaging": "Unmodified frontend/electron-builder.yml with local unpacked Electron, npmRebuild=false, win.signExecutable=false and publish=never",
+    "inputs": "Preinstalled locked build environment, existing frontend/node_modules, locally verified Electron and builder tools, verified pinned Windows OCR",
+    "application_checks": "Static only. No installation or launch of the product.",
+    "verification": "Installer, unpacked package and frozen backend have 4.6.0 or 4.6.0.0 version metadata and empty PE certificate tables. All extracted files match the unpacked SHA-256 inventory.",
+    "offline_controls": [
+      "npm offline",
+      "PIP_NO_INDEX",
+      "HF_HUB_OFFLINE",
+      "TRANSFORMERS_OFFLINE",
+      "NEXT_TELEMETRY_DISABLED",
+      "CI=true",
+      "__NEXT_AGENT_UPGRADE=security",
+      "NEXT_IGNORE_INCORRECT_LOCKFILE",
+      "External socket guard on Node tool processes"
+    ],
+    "errors_and_recovery": [
+      "Node socket guard stopped the first Next build before connection. The offline CI retry completed without another guard event. The hostname of the first request was not recorded.",
+      "Backend freeze and OCR staging completed. A separate Git status check in the same shell failed because the isolated environment removed Git settings. The independent clean snapshot was verified.",
+      "CLI option parsing failed before packaging. The builder API loaded the original YAML and applied the same settings explicitly.",
+      "The local icon helper failed under the ESM network guard. The CommonJS guard allowed identical icon output. The complete package was regenerated successfully."
+    ],
+    "missing_hidden_imports": [
+      "langchain_community",
+      "mx.DateTime",
+      "pycparser.lextab",
+      "pycparser.yacctab",
+      "scipy.special._cdflib",
+      "pysqlite2",
+      "MySQLdb"
+    ],
+    "backend_metadata_excluded_by_builder": [
+      "_internal/ens/specs/.DS_Store"
+    ],
+    "release_authorized": false
+  },
+  "installer_integrity": {
+    "status": "pass",
+    "summary": {
+      "errors": 0,
+      "warnings": 0,
+      "total_issues": 0
+    },
+    "results": {
+      "expected_installer": "DataLogicEngine Setup 4.6.0.exe",
+      "source_commit": "b700ecff8d6673b59f5d56f9835b59551a3dfed8",
+      "installers": [
+        {
+          "artifact": "DataLogicEngine Setup 4.6.0.exe",
+          "size_bytes": 363248853,
+          "sha256": "a0bff46133075ab10ed839f1daa801090421029f478b30a90e021d6d23719cf8",
+          "checksum_file": "DataLogicEngine Setup 4.6.0.exe.sha256",
+          "blockmap_present": true,
+          "valid": true
+        }
+      ]
+    },
+    "issues": []
+  }
+}
