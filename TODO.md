@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-005 |
 | Title | Open production work and release blockers |
-| Document version | v1.39.5 |
+| Document version | v1.39.6 |
 | Last updated | 2026-12-28 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -89,10 +89,15 @@ the original open status.
       after removing the Windows helper cycle. Keep the remaining
       [ARC-01](reports/production-readiness/2026/pr90/README.md#arc-01)
       dependency review separate.
-- [ ] Complete steps 6–8. Resolve native OCR redistribution and frozen
-      import questions. Verify PostgreSQL user concurrency, restore
-      and admission under load, cancellation after dispatch and installed
-      error correlation. Review the [skip register](docs/VERIFICATION_VALIDATION_REPORT.md#skip-register).
+- [x] Verify the hosted boundary phase at `99ee70bb` and the [synthetic load checks](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-load-and-recovery).
+      Cover queue pressure, dispatch fairness, cancellation after dispatch,
+      retry timing, cache isolation, history, cleanup and interrupted restore.
+- [ ] Complete the steps 6–8 qualification. Measure PostgreSQL user
+      concurrency and rows scanned, maximum-size restores, Redis key
+      growth, rendering of long histories and sustained service load.
+      Verify keyboard navigation, installed cancellation and error
+      correlation. Resolve native OCR redistribution and frozen import
+      questions. Review the [skip register](docs/VERIFICATION_VALIDATION_REPORT.md#skip-register).
       Independent Linux visual review remains open. Keep the Windows references.
 - [ ] Complete steps 9–11 on an authorized signed build. Include two clean hosts,
       upgrades, repair and rollback, recovery drills, independent traffic

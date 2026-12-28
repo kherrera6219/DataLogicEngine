@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-006 |
 | Title | Current checkpoint and next action |
-| Document version | v1.41.5 |
+| Document version | v1.41.6 |
 | Last updated | 2026-12-28 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -72,18 +72,30 @@ now replaces the server-side session ID for both supported identity
 forms. At `dbdab111`, 364 focused Windows tests passed. The checks
 used disposable files, a Redis double and intercepted SDK requests.
 They did not exercise a live provider, installed client or service stack.
+The draft at `99ee70bb` then passed Windows, Linux, coverage, security,
+packaging, frontend, PostgreSQL admission and Docker checks.
+
+The [load and recovery phase](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-load-and-recovery)
+bounded in-process gateway dispatch, gave waiting jobs priority, aligned
+continuation with displayed history and separated local projection cache
+entries by revision. At `b4a7f4f1`, 412 focused Windows cases passed,
+including post-dispatch cancellation, interrupted recovery and service
+health transitions. The performance observations used disposable data
+and offline adapters.
 
 Verify the [current draft checks](https://github.com/kherrera6219/DataLogicEngine/pull/153/checks)
 for the new phase. No additional local full run, hosted retry or release
 is authorized. Continue with the remaining [qualification work](TODO.md#pr90-follow-up).
-Prioritize the synthetic steps 6–8 checks and keep the five-service
-recovery drill for an authorized environment.
+Continue with steps 7–8, especially keyboard navigation, diagnostic
+correlation and quality evidence. Keep PostgreSQL user concurrency,
+sustained load and the five-service drill open. Preserve the separate
+decision on installed testing and independent review.
 
 [Main-only ruleset 30682441](https://github.com/kherrera6219/DataLogicEngine/settings/rules/30682441)
 requires Windows Backend Tests, backend-test and Python Coverage Gate
 from GitHub Actions. Kevin approved these three checks. The existing
 force-push block remains in place. The [report follow-up](reports/production-readiness/2026/pr90/README.md#follow-up-by-roadmap-step)
-points to updated evidence for 52 findings. This count includes checks
+points to updated evidence for 63 findings. This count includes checks
 with remaining qualification work.
 
 See the [verification record](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-phased-repairs)

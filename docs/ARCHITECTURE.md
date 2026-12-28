@@ -6,8 +6,8 @@
 |---|---|
 | Document ID | DLE-ENG-001 |
 | Title | System architecture description |
-| Document version | v5.4.1 |
-| Last updated | 2026-12-27 |
+| Document version | v5.4.2 |
+| Last updated | 2026-12-28 |
 | Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | active |
@@ -679,6 +679,20 @@ Approved client + ukg_ key
   -> bounded LLMGateway provider execution when the virtual model permits
   -> governed result, validated-output SSE, or durable encrypted result
 ```
+
+The [gateway worker pool](../backend/llm_gateway/jobs.py) limits the sum
+of active and waiting tasks to twice its worker count. The SQL queue
+retains accepted work beyond this limit.
+The reconciler selects the oldest queued rows with no prior attempt,
+using the job ID to break timestamp ties. It can wake on completion.
+An unavailable coordination lease leaves the normal polling interval
+in place. Client admission, retry and idempotency rules still apply.
+
+The [chat API](../backend/llm_gateway/api.py) orders both saved history
+and the transcript for the next turn by creation time and message ID.
+The [local projection cache](../backend/services/rag_service.py) separates
+entries by revision, dimensions and input. Entries without a revision
+expire under their existing lifetime. See the [load and recovery checks](VERIFICATION_VALIDATION_REPORT.md#pr90-load-and-recovery).
 
 Client keys contain only protected verification material and are returned once.
 Provider keys remain a separate outbound provider boundary, managed in Settings > AI Models. Large

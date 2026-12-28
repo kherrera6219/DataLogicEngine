@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ASR-002 |
 | Title | Verification and validation plan and report |
-| Document version | v1.9.5 |
+| Document version | v1.9.6 |
 | Last updated | 2026-12-28 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -19,6 +19,114 @@
 | Last reviewed | 2026-11-25 |
 | Next-review trigger | Requirement, test method/result, candidate artifact, finding, risk acceptance, or release decision change |
 | Requirements and evidence | Requirements traceability, test suites, CI/release workflows, Phase 0-16 reports, and final release record |
+
+## PR90 load and recovery
+
+**December 28, 2026 · 4.6.0 · Draft only.** The preceding boundary
+phase at [`99ee70bb`](https://github.com/kherrera6219/DataLogicEngine/commit/99ee70bbfd6ac96953465a673c1d453b54ef7c59)
+passed [Windows](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52362780997/job/161958739627) with 5,134 passes
+and 19 skips and [Linux](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52362780997/job/161958739306) with
+5,127 passes and 26 skips. There were no failures or setup or collection
+errors. The skipped cases matched `1c9c4c53`. [Coverage](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52362780997/job/161974677076)
+reached 83.98% backend, 83.22% backend/security and 81.42% core.
+[CI](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52362780997) and [security](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52362781019) passed.
+The 20 successes included Windows packaging and portable launch.
+Signing and the crash reporting probe did not run.
+
+### Job admission and history
+
+- **CON-05.** With one blocked worker and two SQL slots, two queue
+  and cancel cycles left three unfinished tasks for one active job.
+  At `a3845156` the [runner](../backend/llm_gateway/jobs.py) caps
+  submitted work at twice the worker count. SQL holds the excess.
+  A cap alone would let new arrivals repeatedly take the next slot.
+  [Recovery checks](../tests/integration/test_pr90_gateway_worker.py)
+  at `c1884e71` verified priority for waiting rows, six jobs
+  completing once each, and no immediate retry on a failed lease.
+- **PER-01.** The [foreground test](../tests/integration/test_pr90_foreground_load.py)
+  delivered two events in each of 20 cycles per group. With 20 and 200
+  completed jobs, each cycle issued 22 SQL statements and loaded one
+  affected job. SQLite p95 cycle times were 8.88 and 6.93 ms. Commit
+  to handler p95 was 4.25 and 3.94 ms. Separately, all 20 excess
+  submissions returned HTTP 429 with retry guidance, p95 5.77 ms.
+  Replay, readiness, cancellation, refill and shutdown passed. SQL
+  connections checked out after shutdown returned to zero.
+- **PER-02, CON-06.** With tied timestamps, the next turn received
+  a different order from displayed history at 50, 500 and 5,000 pairs.
+  At `f9ff6b0a` [continuation](../backend/llm_gateway/api.py) uses
+  the same message ID tie-breaker. [Tests](../tests/integration/test_pr90_chat_history.py)
+  at `d7c807fa` verified all turns, isolation from another owner's trace
+  and batches of at most 400 trace IDs. The original probes used 1, 2
+  and 13 trace queries. An active owner saved a turn between two slow
+  deletions. The stale write left no indexed message. The lock was
+  available after cleanup. Full transcripts still grow with history.
+- **PER-03.** Changing the configured revision alone reused the
+  previous projection. At `db65344f` the [cache](../backend/services/rag_service.py)
+  includes the effective revision in the key. [Tests](../tests/unit/test_pr90_embedding_cache.py)
+  at `dec3e167` checked misses on revision and dimension changes,
+  one lookup per request, no pings, one shared client with an eight
+  connection limit and a one-hour expiry. Redis was a test double.
+
+### Storage and provider recovery
+
+- **PER-04, PER-05.** At `48c55c4d` [offline adapters](../tests/storage/test_pr90_recovery_load.py)
+  rejected interrupted graph exports. Fresh exports restored 64 and 640
+  synthetic nodes, as many edges, the schema marker, a constraint and
+  an index. Two concurrent object deliveries at each size detected a
+  same-length final-byte change. Both staged files remained available
+  before acknowledgement. Reclaiming the stale leases produced two
+  verified receipts and removed both files. A repeat scan claimed none.
+- **ERR-02, ERR-03.** At `ba853e34`, [controlled retries](../tests/unit/test_pr90_circuit_leases.py)
+  exercised staggered delays, a provider-directed delay and cancellation.
+  Invalid credentials, a delay beyond the deadline and an unconfirmed
+  usage receipt caused no second call. Of 20 callers at a recovering
+  circuit, one reached the adapter. The other 19 received an open-circuit
+  decision. Success closed the circuit and failure reopened it.
+- **UX-03.** The [authenticated cancellation check](../tests/integration/test_pr90_active_cancellation.py)
+  started two turns under one synthetic owner. Each cancellation returned
+  202 after dispatch, left a cancelled trace and returned 404 on repeat.
+  The second turn stayed active until separately cancelled. The test
+  shields each task from the observer's timeout. See the earlier
+  [pre-dispatch checks](#source-repairs-and-regression-checks) for
+  cancellation during session creation.
+- **CFG-04, OBS-04.** The [runtime checks](../tests/unit/test_pr90_runtime.py)
+  gave a simulated inspection 3.75 seconds of a four-second stop
+  budget. The remaining 0.25 seconds applied to a sleeping Python child,
+  which timed out. JSON and text files matched the reported formats.
+  With a required Redis probe down, readiness and diagnostics both
+  degraded. Both recovered on the second healthy probe.
+
+The separate Windows memory sample used `99ee70bb` and the recovery
+test file above. It measured traced Python allocations and sampled
+the process working set about every two milliseconds after warm-up.
+
+| Synthetic case | Final file bytes | Peak traced bytes | Sampled working-set increase in bytes |
+|---|---:|---:|---:|
+| Graph, 64 nodes | 1,059,065 | 146,652 | 0 |
+| Graph, 640 nodes | 10,588,841 | 145,326 | 36,864 |
+| Two 1 MiB objects | 2,097,152 | 4,579,360 | 712,704 |
+| Two 10 MiB objects | 20,971,520 | 4,577,485 | 2,453,504 |
+
+Sampling can miss peaks and reuse allocated memory. JUnit SHA-256 for
+the seven-case memory run was
+`176fc65eae6d8d0789d35071228266770da33203dbab7ceb38569bd5cf77599f`.
+Timings and memory measurements describe these fixtures only.
+
+On Windows with Python 3.11.14 and strict markers, the disposable
+checkout through `b4a7f4f1` passed **412 focused cases** with zero
+failures, skips, setup errors or collection errors. Flask-Session emitted
+one deprecation warning. JUnit SHA-256 was
+`aaf2057be2607b1097a4be64e11e5cbb48e7c47996c16d366cd7d7ce15fdc7ac`.
+Ruff, formatting, the zero-error mypy check, ESLint and frontend type
+checking passed. No full local run or live service was used. Check
+[GitHub](https://github.com/kherrera6219/DataLogicEngine/pull/153/checks)
+for the exact draft revision.
+
+Keep PostgreSQL row scans and user contention, Redis key-list growth,
+large individual records, maximum configured object sizes, long-history
+rendering, sustained resource use, service stop and real provider
+interruption open for qualification. The five-service restore drill
+requires a separately authorized environment.
 
 ## PR90 local boundaries
 
