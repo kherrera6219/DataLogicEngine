@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ASR-002 |
 | Title | Verification and validation plan and report |
-| Document version | v1.9.11 |
+| Document version | v1.9.12 |
 | Last updated | 2026-12-29 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -19,6 +19,72 @@
 | Last reviewed | 2026-11-25 |
 | Next-review trigger | Requirement, test method/result, candidate artifact, finding, risk acceptance, or release decision change |
 | Requirements and evidence | Requirements traceability, test suites, CI/release workflows, Phase 0-16 reports, and final release record |
+
+## Hosted verification at f3775f60
+
+**December 29, 2026 · [Draft #153](https://github.com/kherrera6219/DataLogicEngine/pull/153) · Release blocked.**
+The [source revision](https://github.com/kherrera6219/DataLogicEngine/commit/f3775f60806b1e73bc6709682f545889485680fa)
+passed the three required checks after the [transcript fixture correction](#windows-transcript-order).
+Both backend suites accounted for 5,347 tests. Neither reported a failure,
+collection error, setup error or teardown error.
+
+| GitHub Actions job | Result |
+|---|---|
+| [Windows Backend Tests](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52479696569/job/162350937387) | 5,328 passed, 19 skipped, 45 warnings |
+| [Linux backend](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52479696569/job/162350937370) | 5,321 passed, 26 skipped, 45 warnings. Separate API contract run had 47 passes and one skip. |
+| [Combined Python coverage](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52479696569/job/162364935484) | Backend 84.34%, backend security 83.58%, core 81.42%. Each scope requires 80%. |
+| [PostgreSQL](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52479696569/job/162350937438) | Nine metering and receipt cases and six queue admission cases passed. |
+| [Frontend](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52479696569/job/162350937538) | 708 tests across 107 files passed. Three browser groups passed 6, 50 and 35 cases. Linux screenshot references remain missing. |
+| [Windows visuals](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52479696569/job/162350937294) | All 16 comparisons passed. |
+
+The [skip register](#skip-register) describes the outstanding coverage,
+including schema generation, graph writes and database-specific behavior.
+[Windows packaging](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52479696569/job/162350937409),
+[Docker](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52479696569/job/162365052985)
+and [security](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52479696603)
+passed. GitHub reported 20 successes and two skips across the draft.
+The skipped jobs were artifact signing and the crash reporting probe.
+The draft had zero open code-scanning alerts at verification. High
+[Dependabot alert #798](https://github.com/kherrera6219/DataLogicEngine/security/dependabot/798)
+remained open on `main` for a manifest removed in the draft.
+No alert was dismissed.
+
+## Phase A review inputs
+
+**December 29, 2026 · Source `f3775f60` · Owner disposition open.**
+The [original baseline](../reports/remediation/BASELINE.md) had 3,553
+cases including 18 skips. The [December 24 diagnostic run](../reports/remediation/2026-12-24-CR-A0-local/BASELINE.md)
+had 4,101 cases. Neither run is evidence for an installed 4.6.0 build.
+
+**CR-A2.** The effective rules API returned [ruleset 30682441](https://github.com/kherrera6219/DataLogicEngine/settings/rules/30682441)
+as active for `refs/heads/main` only, with zero bypass actors. GitHub
+Actions must supply Windows Backend Tests, backend-test and Python
+Coverage Gate. Ruleset 10796575 still blocks force pushes on both
+branches. It was the only effective rule on the draft branch.
+All seven workflow files parsed. The [Windows job](../.github/workflows/ci.yml)
+uses strict markers, checks the test exit code and rejects error lines
+and missing passing summaries. [Pytest](../pyproject.toml) treats
+unraisable exception warnings as errors. The Linux job remains active.
+
+**CR-A3.** Each target in the [November triage](../reports/remediation/A3_TRIAGE.md)
+ran in a separate Python 3.11 process on Windows with disposable data.
+The counts below describe the current groups. The original review
+recorded 40 setup errors on an earlier revision.
+
+| Target | Passed |
+|---|---:|
+| [Anonymous mutation denial](../tests/security/test_phase1_anonymous_mutations.py) | 19 |
+| [Session security](../tests/security/test_session_security.py) | 5 |
+| [Secret boundaries](../tests/security/test_phase1_secret_boundaries.py) | 11 |
+| [Public error handling](../tests/security/test_phase1_public_error_sentinels.py) | 3 |
+| [Profile export class](../tests/compliance/test_gdpr_comprehensive.py) | 11 |
+| [Knowledge input cases](../tests/security/test_fuzzing.py) | 20 |
+
+All 69 cases passed without failures, errors or skips. The combined
+CR-A3 gate repeated the first four groups and passed all 38. Session
+checks reported a Flask-Session deprecation warning for `use_signer`.
+No new defect surfaced in these groups. The profile export test name
+is historical. US-only scope remains unchanged.
 
 ## PR90 December 29 verification
 

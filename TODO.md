@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-005 |
 | Title | Open production work and release blockers |
-| Document version | v1.39.11 |
+| Document version | v1.39.12 |
 | Last updated | 2026-12-29 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -124,9 +124,11 @@ the original open status.
       explicit bounds and dated evidence on every PDF page.
 - [x] Verify [UX-06](docs/VERIFICATION_VALIDATION_REPORT.md#chat-time-display)
       through a clock change and recheck the [three release safeguards and QUA-05](docs/VERIFICATION_VALIDATION_REPORT.md#release-safeguards-and-score-compatibility).
-- [ ] Check the corrected draft's Windows, Linux and coverage results
-      together. Keep large export memory usage, live zone changes,
-      translated labels and installed qualification open.
+- [x] Verify [Windows, Linux and coverage at `f3775f60`](docs/VERIFICATION_VALIDATION_REPORT.md#hosted-verification-at-f3775f60).
+      Both platforms accounted for all 5,347 tests. The 19 Windows and
+      26 Linux skips are recorded separately.
+- [ ] Measure peak memory during large audit exports. Check live time
+      zone changes and long translated labels on the installed client.
 - [ ] **PRV-03.** Decide whether an export above 100,000 matching events
       should return HTTP 422 with a request to shorten the period.
       The [overflow check](docs/VERIFICATION_VALIDATION_REPORT.md#owner-audit-exports-and-dated-evidence)
@@ -1389,12 +1391,15 @@ are removed from the compliance roadmap.
 authorized Phase B to proceed first; Phases C and D have since been worked
 under the same sequencing. No exit gate is waived.
 
-- [ ] **Phase A (CR-A0 – CR-A3) — owner disposition:** the baseline
-      (`reports/remediation/BASELINE.md`), the test triage
-      (`reports/remediation/A3_TRIAGE.md`) and the **Windows Backend Tests** CI
-      job merged in PR #108. Still open: the owner must make **Windows Backend
-      Tests** a required check on `main` (on December 13 the ruleset only
-      blocked force-pushes) and record the Phase A disposition.
+- [x] Confirm the [three required checks on main](docs/VERIFICATION_VALIDATION_REPORT.md#phase-a-review-inputs)
+      and run all six CR-A3 groups in isolation at `f3775f60`.
+      The [baseline](reports/remediation/BASELINE.md) and
+      [original triage](reports/remediation/A3_TRIAGE.md) retain their
+      November results.
+- [ ] **Phase A (CR-A0 – CR-A3).** Kevin to review the Windows run,
+      collection count, setup errors, skips and individual triage
+      results and record his disposition. Keep the Phase B sequencing
+      decision and its independent evidence requirements in force.
 - [ ] **CR-B0 – CR-B6 — egress proof:** source work is merged. The egress
       inventory is `reports/remediation/EGRESS_INVENTORY.md`; the default-deny
       guard is `core/security/egress_guard.py`; connector calls route through

@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-006 |
 | Title | Current checkpoint and next action |
-| Document version | v1.41.11 |
+| Document version | v1.41.12 |
 | Last updated | 2026-12-29 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -35,11 +35,19 @@ remains blocked for owner review. Production and public release are NO-GO.**
 Use `remediation/production-readiness-90` in `C:\workspace\DLE-PR90`.
 Keep the primary checkout on `main` and preserve unrelated local files.
 
-**Check the [current draft revision](https://github.com/kherrera6219/DataLogicEngine/pull/153/checks)
-before resuming.** After the [passing checks at `4e65ec25`](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-hosted-verification-at-4e65ec25),
+**[All three required checks passed at `f3775f60`](docs/VERIFICATION_VALIDATION_REPORT.md#hosted-verification-at-f3775f60).**
+Windows passed 5,328 with 19 skips. Linux passed 5,321 with 26 skips.
+Neither run reported failures or errors. Match any later commit to
+[its own checks](https://github.com/kherrera6219/DataLogicEngine/pull/153/checks).
+The [Phase A evidence](docs/VERIFICATION_VALIDATION_REPORT.md#phase-a-review-inputs)
+includes all six targeted groups and the effective rules on `main`.
+Phase A still requires Kevin's disposition.
+
+After the [passing checks at `4e65ec25`](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-hosted-verification-at-4e65ec25),
 Windows failed on the same [transcript fixture](docs/VERIFICATION_VALIDATION_REPORT.md#windows-transcript-order)
 at `17712b02` and `17b4c281`. Kevin approved the repair and the
 corrected draft push. The fixture now supplies chronological UTC times.
+The corrected hosted run passed with all original assertions.
 The product keeps its shared timestamp and UUID order. Preserve both
 failed runs and the original assertions. Do not start a further retry
 without a new decision.

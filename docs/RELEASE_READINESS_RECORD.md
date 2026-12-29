@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ASR-008 |
 | Title | Release readiness and go-no-go record |
-| Document version | v1.9.9 |
+| Document version | v1.9.10 |
 | Last updated | 2026-12-29 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -25,16 +25,17 @@
 **4.6.0 is an unsigned engineering build.** The [production review](../reports/production-readiness/2026/pr90/README.md)
 records 90 findings and [responses at `a8aa70ec`](../reports/production-readiness/2026/pr90/Remediation-status-4.6.0.csv).
 The [original Windows failure](VERIFICATION_VALIDATION_REPORT.md#december-27-engineering-verification)
-was reproduced and repaired. The [hosted suites and coverage gate](VERIFICATION_VALIDATION_REPORT.md#pr90-hosted-verification-at-4e65ec25)
-passed at `4e65ec25`. GitHub skipped artifact signing and the crash
+was reproduced and repaired. The [hosted suites and coverage gate](VERIFICATION_VALIDATION_REPORT.md#hosted-verification-at-f3775f60)
+passed at `f3775f60`. GitHub skipped artifact signing and the crash
 reporting probe. Linux visual comparison still lacks reviewed references.
 The fixes postdate the installer. PR #153 remains a
 draft pending owner review. Phase A disposition is still outstanding.
 Production provisioning lacks authorization and publisher trust remains open.
 The [build check](../reports/production-readiness/2026/pr90/Engineering-build-4.6.0.json) compares extracted files only.
 
-The [later Windows runs](VERIFICATION_VALIDATION_REPORT.md#windows-transcript-order)
-at `17712b02` and `17b4c281` failed on transcript order. Review the
+Two [earlier Windows runs](VERIFICATION_VALIDATION_REPORT.md#windows-transcript-order)
+at `17712b02` and `17b4c281` failed on transcript order. The fixture
+correction preserved the test assertions and product order. Review the
 [December 29 corrections](VERIFICATION_VALIDATION_REPORT.md#pr90-december-29-verification)
 and [current draft checks](https://github.com/kherrera6219/DataLogicEngine/pull/153/checks)
 together. The short retrieval transaction, owner audit export, reporting
@@ -110,8 +111,10 @@ The dependency repair in [PR #112](https://github.com/kherrera6219/DataLogicEngi
 passed locked Python audit, full Windows/Linux backend suites, and
 installer/portable launch smoke at `b9fe82e1`. It merged at `c18ae6a9`
 with passing post-merge CI. The patched artifact still needs installed acceptance,
-coordinated backup and restore proof, and signing. Phase A remains open until
-the owner sets the required Windows check on `main` and records disposition.
+coordinated backup and restore proof, and signing. At that checkpoint the
+required Windows check was outstanding. GitHub now enforces it on `main`.
+See the [Phase A review inputs](VERIFICATION_VALIDATION_REPORT.md#phase-a-review-inputs)
+for the current rule and the separate owner decision.
 
 The owner-requested chat/provider candidate remains under source and installed
 validation. Its optional cross-provider fallback and presentation changes do
