@@ -6,8 +6,8 @@
 |---|---|
 | Document ID | DLE-ASR-008 |
 | Title | Release readiness and go-no-go record |
-| Document version | v1.9.6 |
-| Last updated | 2026-12-27 |
+| Document version | v1.9.7 |
+| Last updated | 2026-12-28 |
 | Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | release_blocked |
@@ -25,9 +25,10 @@
 **4.6.0 is an unsigned engineering build.** The [production review](../reports/production-readiness/2026/pr90/README.md)
 records 90 findings and [responses at `a8aa70ec`](../reports/production-readiness/2026/pr90/Remediation-status-4.6.0.csv).
 The [original Windows failure](VERIFICATION_VALIDATION_REPORT.md#december-27-engineering-verification)
-was reproduced and repaired. See the [follow-up verification](VERIFICATION_VALIDATION_REPORT.md#pr90-phased-repairs)
-for the exact revisions, local failures, hosted checks and remaining
-qualifications. The fixes postdate the installer. PR #153 remains a
+was reproduced and repaired. The [hosted suites and coverage gate](VERIFICATION_VALIDATION_REPORT.md#pr90-hosted-verification-at-4e65ec25)
+passed at `4e65ec25`. GitHub skipped artifact signing and the crash
+reporting probe. Linux visual comparison still lacks reviewed references.
+The fixes postdate the installer. PR #153 remains a
 draft pending owner review. Phase A disposition is still outstanding.
 Production provisioning lacks authorization and publisher trust remains open.
 The [build check](../reports/production-readiness/2026/pr90/Engineering-build-4.6.0.json) compares extracted files only.

@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ASR-002 |
 | Title | Verification and validation plan and report |
-| Document version | v1.9.8 |
+| Document version | v1.9.9 |
 | Last updated | 2026-12-28 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -19,6 +19,61 @@
 | Last reviewed | 2026-11-25 |
 | Next-review trigger | Requirement, test method/result, candidate artifact, finding, risk acceptance, or release decision change |
 | Requirements and evidence | Requirements traceability, test suites, CI/release workflows, Phase 0-16 reports, and final release record |
+
+## PR90 hosted verification at 4e65ec25
+
+**December 28, 2026, Pacific time · Draft PR #153.** All three required
+checks passed at [`4e65ec25`](https://github.com/kherrera6219/DataLogicEngine/commit/4e65ec2555345feb28fc92e793a0de8032d6ad95).
+The [CI pipeline](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52412706737)
+and [security workflow](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52412706754)
+completed successfully. GitHub reported 20 successful checks and two
+skips, artifact signing and the crash reporting probe. Keep the release
+decision at **NO-GO**. A later commit needs its own check results.
+
+| Hosted backend suite | Passed | Skipped | Failed | Setup or collection errors | Warnings |
+|---|---:|---:|---:|---:|---:|
+| [Windows](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52412706737/job/162128446636) | 5,266 | 19 | 0 | 0 | 45 |
+| [Linux](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52412706737/job/162128446572) | 5,259 | 26 | 0 | 0 | 45 |
+
+The [combined coverage gate](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52412706737/job/162142728402)
+required 80% for each scope. Backend reached 84.30%, backend security
+83.26% and core 81.42%. PostgreSQL metering and concurrent admission,
+Windows visual checks, all 704 frontend component tests, Docker and
+[Windows packaging](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52412706737/job/162128446712)
+passed. Packaging exercised the installer build and portable launch.
+The [frontend job](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52412706737/job/162128446584)
+reported missing Linux screenshot references. Independent visual review
+and signed installation remain open.
+
+The draft had no open code-scanning alerts at verification. The high
+[Dependabot alert #798](https://github.com/kherrera6219/DataLogicEngine/security/dependabot/798)
+remained open on `main` for a manifest removed in the draft.
+No alert was dismissed.
+
+### Algorithm evidence refresh
+
+At [`c2176c76`](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52390083179)
+the [SQLite setup error](#hosted-checks-at-89dd61be) had cleared. Windows
+passed 5,263 tests and Linux passed 5,256. Both failed the same three
+CR-D5 checks. The recorded observations predated changes to
+`orchestrator.py`, `knowledge_lifecycle.py` and `test_orchestrator.py`.
+
+Kevin authorized one evidence-only correction if classifications matched.
+The [offline workflow](../evals/README.md#algorithm-usage-evidence) ran
+537 tests at the exact source revision and regenerated the
+[observations](../reports/evals/algorithm_observations.json) and
+[usage matrix](../reports/evals/algorithm_matrix.json). The same 213
+algorithms kept their classifications. The default workflow exercised
+36, 175 ran conditionally and two remained disabled. All test IDs,
+selection reasons, execution states and trace relationships matched.
+Only the three expected inputs changed among 248 recorded digests.
+
+All 34 distinct focused checks passed with zero skips or errors. The four
+classification cases were part of the 33-case CR-D5 suite. The additional
+runtime authority case also passed. The evidence commit changed only the
+two generated files and their source reference. No full local suite ran.
+Usage counts establish which code executed. Measuring answer quality and
+the contribution of each stage still requires the step 10 review.
 
 ## PR90 operational checks
 

@@ -6,8 +6,8 @@
 |---|---|
 | Document ID | DLE-ROOT-002 |
 | Title | Product change log |
-| Document version | v1.17.4 |
-| Last updated | 2026-12-27 |
+| Document version | v1.17.5 |
+| Last updated | 2026-12-28 |
 | Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | active |
@@ -40,6 +40,19 @@ upgrade and rollback still need qualification.
   strengthened restore validation. See the [retention record](docs/PRIVACY_AI_NOTICE.md#retention).
 - Separated visual comparisons from reference generation, strengthened
   installed soak evidence and added native OCR inventory verification.
+
+### December 28 review follow-up
+
+- New SQLite tables preserve numeric-looking UUIDs. Existing databases and
+  migrations are unchanged. PostgreSQL keeps its native UUID type.
+- Unreadable account preferences stop provider selection and chat writes.
+  A failed lifecycle publication withholds the answer from both the caller
+  and the saved trace. The trace distinguishes that failure from SQL rollback.
+- Recognized document processing limits return HTTP 422. Timed session
+  rotation replaces the server-side session ID for both identity forms.
+- The [hosted checks](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-hosted-verification-at-4e65ec25)
+  passed after refreshing the algorithm observations. The unsigned
+  engineering installer predates these changes.
 
 ### December 27 review follow-up
 

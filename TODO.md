@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-005 |
 | Title | Open production work and release blockers |
-| Document version | v1.39.8 |
+| Document version | v1.39.9 |
 | Last updated | 2026-12-28 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -69,8 +69,10 @@ the original open status.
       sessions, revocation and recovery with Redis, all roles and aliases,
       key recovery, ACLs, packaged origins, parser memory and provider
       disclosures. Obtain separate authorization for live operations.
-- [ ] Verify hosted Windows, Linux, combined coverage, Docker and security
-      checks for the exact head under review. Keep PR #153 a draft.
+- [x] Verify [the hosted correction at `4e65ec25`](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-hosted-verification-at-4e65ec25).
+      Both backend suites, combined coverage, Docker and security passed
+      after the CR-D5 evidence refresh. All 213 classifications matched.
+- [ ] Check each later draft head against its own results. Keep PR #153 a draft.
       [The three required GitHub Actions checks](docs/VERIFICATION_VALIDATION_REPORT.md#branch-checks-and-hosted-suites)
       now apply to `main` only. Phase A disposition remains separate.
 - [ ] Qualify recovery, service stops and explicitly confirmed deletion
@@ -107,6 +109,10 @@ the original open status.
 - [x] Run [step 9 source checks](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-operational-checks)
       for ARC-03, ARC-05, OBS-05, PER-06, SEC-08, TST-05, CFG-06 and OBS-06.
       Keep synthetic measurements separate from installed qualification.
+- [ ] Prepare step 10 evidence for retrieval trust (ARC-04), stage effects
+      and answer quality (ARC-06, TST-06), audit custody and deployment
+      boundaries (PRV-03 through PRV-06) and accessibility (UX-05).
+      Record missing approvals, evidence and reviewer decisions separately.
 - [ ] Complete the steps 6–8 qualification. Measure PostgreSQL user
       concurrency and rows scanned, maximum-size restores, Redis key
       growth, rendering of long histories and sustained service load.
@@ -1428,14 +1434,11 @@ under the same sequencing. No exit gate is waived.
       FIPS-*validated module*; same question for Windows DPAPI as used here.
       Make the provider pluggable, report it at startup, document without
       overclaiming. **Owner decision required: which validated module.**
-- [ ] **CR-F1 - CR-F5 — measurement:** no `evals/` directory exists and the tree
-      has zero hits for `brier`, `ECE`, or `calibration_error`.
-      `hallucination_rate` exists only as a key in a `METRIC_DEFINITIONS` dict.
-      Build the harness, a labeled held-out set, ECE/Brier with a reliability
-      diagram, a real hallucination-rate computation, and a system card
-      generated from code. **The only item in this program a buyer would
-      notice**, and it also satisfies the Colorado ADMTA developer-documentation
-      duty effective 2027-01-01.
+- [ ] **CR-F1 through CR-F5**. The [offline evaluation harness](evals/README.md)
+      exercises a controlled corpus. Keep the owner-approved labels,
+      source rights, held-out split and evaluation criteria open. Require
+      blinded measurements, calibration, unsupported-claim rates and a
+      system card tied to the evaluated candidate before making quality claims.
 - [ ] **CR-G1 - CR-G12 — product security package:** CVD policy and
       `security.txt` (routine priority; no CRA duty), US incident reporting
       runbook (DFARS 252.204-7012, CIRCIA when final, customer contractual

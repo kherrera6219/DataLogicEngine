@@ -29,9 +29,11 @@ retrieved, including evidence the model left out.
 > excerpts from local files. Review [what leaves the machine](#data-handling)
 > before adding documents.
 
-**Windows validation is blocked.** The [production readiness review](reports/production-readiness/2026/pr90/README.md) covers 90 findings across
-14 areas. See the [full PDF](reports/production-readiness/2026/pr90/Production-readiness-review.pdf),
-[4.6.0 status by finding](reports/production-readiness/2026/pr90/Remediation-status-4.6.0.csv) and
+**Windows, Linux and coverage passed at [`4e65ec25`](#verification-snapshot).**
+Signed installation and independent review remain open. The
+[production readiness review](reports/production-readiness/2026/pr90/README.md)
+covers 90 findings across 14 areas. See the [full PDF](reports/production-readiness/2026/pr90/Production-readiness-review.pdf),
+[December 27 register](reports/production-readiness/2026/pr90/Remediation-status-4.6.0.csv) and
 [remaining work](TODO.md#pr90-follow-up).
 
 ## Evaluate an answer
@@ -107,8 +109,8 @@ for differences from an earlier installation.
 |---|---|
 | Document ID | DLE-ROOT-001 |
 | Title | Product entry point |
-| Document version | v3.2.3 |
-| Last updated | 2026-12-27 |
+| Document version | v3.2.4 |
+| Last updated | 2026-12-28 |
 | Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | release_blocked |
@@ -462,6 +464,18 @@ owner-controlled Windows VM, with a loopback gateway. There is no supported
 public gateway, multi-tenant service or macOS/Linux desktop package.
 
 ### Verification snapshot
+
+The [December 28 source checks](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-hosted-verification-at-4e65ec25)
+passed at `4e65ec25` on [draft PR #153](https://github.com/kherrera6219/DataLogicEngine/pull/153).
+The unsigned installer predates those changes.
+
+| GitHub check | Result at `4e65ec25` |
+|---|---|
+| [Windows](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52412706737/job/162128446636) | 5,266 passed, 19 skipped, zero failures or errors |
+| [Linux](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52412706737/job/162128446572) | 5,259 passed, 26 skipped, zero failures or errors |
+| [Python coverage](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52412706737/job/162142728402) | Backend 84.30%, backend security 83.26%, core 81.42% |
+
+### Earlier engineering checkpoints
 
 The [December 26 installation record](HANDOFF.md#windows-installation-evidence)
 reports that all 5,165 expected files matched the unsigned Stage 4 build.

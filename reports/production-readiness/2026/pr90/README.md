@@ -3,12 +3,10 @@
 **High risk. Production and public release remain blocked.** The production service bundle still lacks authorization ([OPS-01](#ops-01)). The installer has no publisher signature ([OPS-02](#ops-02)). Keep provisioning disabled. Kevin Herrera retains the release decision.
 
 **Follow-up for [draft PR #153](https://github.com/kherrera6219/DataLogicEngine/pull/153).**
-The original gateway assertion now passes on hosted Windows and Linux.
-The [Linux setup error](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#hosted-checks-at-89dd61be)
-at `89dd61be` blocked the later load revision. See the [approved correction
-and operational checks](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#pr90-operational-checks)
-and verify the [draft checks](https://github.com/kherrera6219/DataLogicEngine/pull/153/checks)
-against the current head.
+The [hosted suites and coverage gate](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#pr90-hosted-verification-at-4e65ec25)
+passed at `4e65ec25` after the SQLite repair and CR-D5 evidence refresh.
+Check [later revisions](https://github.com/kherrera6219/DataLogicEngine/pull/153/checks)
+separately. Signed installation and independent review remain open.
 Read the [phased verification](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#pr90-phased-repairs)
 for the tested revisions, subsequent failures and fixes, approved
 contract changes and remaining qualifications. The register, counts

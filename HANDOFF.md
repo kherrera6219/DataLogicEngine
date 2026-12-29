@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-006 |
 | Title | Current checkpoint and next action |
-| Document version | v1.41.8 |
+| Document version | v1.41.9 |
 | Last updated | 2026-12-28 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -34,6 +34,17 @@
 remains blocked for owner review. Production and public release are NO-GO.**
 Use `remediation/production-readiness-90` in `C:\workspace\DLE-PR90`.
 Keep the primary checkout on `main` and preserve unrelated local files.
+
+**The three required GitHub checks passed at [`4e65ec25`](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-hosted-verification-at-4e65ec25).**
+The [CR-D5 evidence refresh](docs/VERIFICATION_VALIDATION_REPORT.md#algorithm-evidence-refresh)
+resolved the three failures at `c2176c76` on both platforms. All 213
+classifications stayed the same. The approved evidence push is complete.
+Match later results to the [current draft head](https://github.com/kherrera6219/DataLogicEngine/pull/153/checks).
+
+Next, prepare [step 10](TODO.md#pr90-follow-up) with disposable data.
+Separate offline evaluation, audit and accessibility checks from
+independent review. Preserve the owner decisions on labels, provider
+use, signing, production services and acceptance.
 
 Kevin authorized phased pushes to the draft, compatible v1 pagination,
 native error codes, SDK score validation, two CodeQL fixes and a bounded
@@ -99,9 +110,8 @@ The local [steps 7 and 8](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-keyboard-a
 through `696c6e2f` restore dialog focus, identify cancelled requests and
 verify worker correlation, receipt failure handling, decision order and
 build identity. The focused Windows runs passed 410 distinct cases, the chat
-component suites passed 82 and all six keyboard cases passed. Treat these
-as local results until the [draft checks](https://github.com/kherrera6219/DataLogicEngine/pull/153/checks)
-cover the same revision.
+component suites passed 82 and all six keyboard cases passed. The later
+hosted suites include these source changes.
 
 Kevin approved [preference refusal and the publication guard](docs/VERIFICATION_VALIDATION_REPORT.md#account-and-publication-decisions).
 An unreadable preference stops provider selection and chat writes.
