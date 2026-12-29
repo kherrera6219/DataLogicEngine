@@ -6,8 +6,8 @@
 |---|---|
 | Document ID | DLE-ROOT-006 |
 | Title | Current checkpoint and next action |
-| Document version | v1.41.10 |
-| Last updated | 2026-12-28 |
+| Document version | v1.41.11 |
+| Last updated | 2026-12-29 |
 | Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | active |
@@ -28,14 +28,38 @@
 | Release verdict | Production/public release: **NO-GO** |
 | Historical handoff | `docs/archive/session-history/HANDOFF_2026-12-11_through_2026-12-13.md`, `docs/archive/session-history/HANDOFF_2026-07-13_through_2026-12-10.md` and `docs/archive/session-history/HANDOFF_through_2026-07-12.md` |
 
-## December 28 restart point
+## December 29 restart point
 
 **[Draft PR #153](https://github.com/kherrera6219/DataLogicEngine/pull/153)
 remains blocked for owner review. Production and public release are NO-GO.**
 Use `remediation/production-readiness-90` in `C:\workspace\DLE-PR90`.
 Keep the primary checkout on `main` and preserve unrelated local files.
 
-**The three required GitHub checks passed at [`4e65ec25`](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-hosted-verification-at-4e65ec25).**
+**Check the [current draft revision](https://github.com/kherrera6219/DataLogicEngine/pull/153/checks)
+before resuming.** After the [passing checks at `4e65ec25`](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-hosted-verification-at-4e65ec25),
+Windows failed on the same [transcript fixture](docs/VERIFICATION_VALIDATION_REPORT.md#windows-transcript-order)
+at `17712b02` and `17b4c281`. Kevin approved the repair and the
+corrected draft push. The fixture now supplies chronological UTC times.
+The product keeps its shared timestamp and UUID order. Preserve both
+failed runs and the original assertions. Do not start a further retry
+without a new decision.
+
+**[December 29 source checks](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-december-29-verification).**
+All 376 focused cases passed together at `fc704a98`. Kevin approved
+the short access transaction, owner audit CSV repair and report
+interval checks. The real SQLite ledger admitted the
+synthetic request. Audit export now uses the active application log.
+Self-assessment PDFs show observation bounds and execution times.
+Chat distinguishes repeated local hours by offset. The production
+bundle, signing, updates and distribution remain blocked. Confirm the
+[remaining work](TODO.md#pr90-follow-up) before any qualification.
+
+**Decision still open.** The [audit export limit](docs/VERIFICATION_VALIDATION_REPORT.md#owner-audit-exports-and-dated-evidence)
+can omit matching events above 100,000 without a warning. A response
+change needs Kevin's decision. No real records were used.
+
+### December 28 evidence
+
 The [CR-D5 evidence refresh](docs/VERIFICATION_VALIDATION_REPORT.md#algorithm-evidence-refresh)
 resolved the three failures at `c2176c76` on both platforms. All 213
 classifications stayed the same. The approved evidence push is complete.
@@ -47,12 +71,6 @@ decisions with zero measured scores. High zoom and forced colors now
 keep keyboard focus and the privacy export result visible in Chromium.
 Signed installation, screen reader testing, provider trials, blinded
 review and acceptance still require separate evidence and approval.
-
-**Next decisions for Kevin.** The [SQLite retrieval check](docs/VERIFICATION_VALIDATION_REPORT.md#source-trust-and-the-budget-ledger)
-found a lock during budget reservation. [Audit and reporting checks](docs/VERIFICATION_VALIDATION_REPORT.md#audit-custody-and-report-periods)
-found a failed nonempty owner CSV export and misleading report periods.
-The [open tasks](TODO.md#pr90-follow-up) record the proposed repairs.
-Do not infer approval from the passing synthetic controls.
 
 Kevin authorized phased pushes to the draft, compatible v1 pagination,
 native error codes, SDK score validation, two CodeQL fixes and a bounded
@@ -141,8 +159,8 @@ accessibility and independent review open.
 requires Windows Backend Tests, backend-test and Python Coverage Gate
 from GitHub Actions. Kevin approved these three checks. The existing
 force-push block remains in place. The [report follow-up](reports/production-readiness/2026/pr90/README.md#follow-up-by-roadmap-step)
-points to updated evidence for 86 findings. This count includes checks
-with remaining qualification work.
+points to follow-up evidence for all 90 findings. Several checks confirm
+that production work remains blocked. This count does not measure closure.
 
 See the [verification record](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-phased-repairs)
 and the [open gates](TODO.md#pr90-follow-up). The [90-finding review](reports/production-readiness/2026/pr90/README.md)
@@ -167,7 +185,7 @@ CP19-M remain open.
 
 ## Earlier December 27 fixture checkpoint
 
-This section preserves the earlier stop. Use the [current instructions](#december-28-restart-point)
+This section preserves the earlier stop. Use the [current instructions](#december-29-restart-point)
 for later approvals and verification.
 
 **[Draft PR #153](https://github.com/kherrera6219/DataLogicEngine/pull/153)

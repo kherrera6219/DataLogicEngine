@@ -6,8 +6,8 @@
 |---|---|
 | Document ID | DLE-ROOT-002 |
 | Title | Product change log |
-| Document version | v1.17.6 |
-| Last updated | 2026-12-28 |
+| Document version | v1.17.7 |
+| Last updated | 2026-12-29 |
 | Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | active |
@@ -40,6 +40,18 @@ upgrade and rollback still need qualification.
   strengthened restore validation. See the [retention record](docs/PRIVACY_AI_NOTICE.md#retention).
 - Separated visual comparisons from reference generation, strengthened
   installed soak evidence and added native OCR inventory verification.
+
+### December 29 review follow-up
+
+- Retrieval records authorized file access in a short transaction before
+  the usage ledger reserves a provider call. The budget check stays active.
+- Owner audit CSV downloads use the application's verified log and UTC
+  dates. Temporary CSV files are removed even if a write fails.
+- Self-assessment PDFs show the observation interval and execution times.
+  Reports with an explicit period reject records outside it.
+- Chat timestamps show the local UTC offset so the repeated hour at the
+  end of daylight saving time is distinguishable. Older clock-only values
+  remain unchanged. See the [source checks](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-december-29-verification).
 
 ### December 28 review follow-up
 

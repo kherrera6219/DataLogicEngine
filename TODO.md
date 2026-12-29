@@ -6,8 +6,8 @@
 |---|---|
 | Document ID | DLE-ROOT-005 |
 | Title | Open production work and release blockers |
-| Document version | v1.39.10 |
-| Last updated | 2026-12-28 |
+| Document version | v1.39.11 |
+| Last updated | 2026-12-29 |
 | Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | release_blocked |
@@ -31,8 +31,8 @@ conditions, and exit gates remain authoritative in the active root plan.
 
 ## PR90 follow-up
 
-**December 28, 2026 · 4.6.0 · Draft PR and release blocked.** Start at the
-[latest handoff](HANDOFF.md#december-28-restart-point). The [full report](reports/production-readiness/2026/pr90/README.md)
+**December 29, 2026 · 4.6.0 · Draft PR and release blocked.** Start at the
+[latest handoff](HANDOFF.md#december-29-restart-point). The [full report](reports/production-readiness/2026/pr90/README.md)
 contains all 14 areas, evidence, recommendations and acceptance checks.
 The [register at `a8aa70ec`](reports/production-readiness/2026/pr90/Remediation-status-4.6.0.csv) records 25 locally
 verified cases, 49 partial responses, 3 recorded decisions and 13 items
@@ -114,15 +114,24 @@ the original open status.
       and answer quality (ARC-06, TST-06), audit custody and deployment
       boundaries (PRV-03 through PRV-06) and accessibility (UX-05).
       Record missing approvals, evidence and reviewer decisions separately.
-- [ ] **ARC-04.** Obtain Kevin's decision on a short transaction for
-      retrieval access metadata. Verify concurrent SQLite budget admission,
-      unrelated rollback, source ownership and durable usage receipts.
-- [ ] **PRV-03.** Obtain approval for the application-owned audit logger,
-      UTC bounds and temporary CSV cleanup. Exercise a verified nonempty
-      owner export and preserve every access and integrity check.
-- [ ] **PRV-05.** Obtain a decision on rejecting out-of-period records,
-      deriving the route's period from submitted observations and printing
-      the interval and timestamps. Do not claim operating-period assurance.
+- [x] Repair the [Windows fixture](docs/VERIFICATION_VALIDATION_REPORT.md#windows-transcript-order)
+      at `655cd34e`. Preserve all assertions and product ordering.
+- [x] Verify [ARC-04](docs/VERIFICATION_VALIDATION_REPORT.md#retrieval-and-budget-admission)
+      with a real SQLite budget ledger, matched ownership, concurrent
+      admission, durable receipts and an unrelated rollback.
+- [x] Check [PRV-03 and PRV-05](docs/VERIFICATION_VALIDATION_REPORT.md#owner-audit-exports-and-dated-evidence)
+      with a nonempty owner export, temporary cleanup, rejection outside
+      explicit bounds and dated evidence on every PDF page.
+- [x] Verify [UX-06](docs/VERIFICATION_VALIDATION_REPORT.md#chat-time-display)
+      through a clock change and recheck the [three release safeguards and QUA-05](docs/VERIFICATION_VALIDATION_REPORT.md#release-safeguards-and-score-compatibility).
+- [ ] Check the corrected draft's Windows, Linux and coverage results
+      together. Keep large export memory usage, live zone changes,
+      translated labels and installed qualification open.
+- [ ] **PRV-03.** Decide whether an export above 100,000 matching events
+      should return HTTP 422 with a request to shorten the period.
+      The [overflow check](docs/VERIFICATION_VALIDATION_REPORT.md#owner-audit-exports-and-dated-evidence)
+      returned only the first 100,000 of 100,001 synthetic records.
+      Do not use a capped download as proof of completeness.
 - [ ] Complete the independent parts of step 10. Establish audit custody
       and the support window. Confirm use-case and supplier review, agree
       on the labeled set and split, and run the approved paired and blinded

@@ -6,8 +6,8 @@
 |---|---|
 | Document ID | DLE-ASR-002 |
 | Title | Verification and validation plan and report |
-| Document version | v1.9.10 |
-| Last updated | 2026-12-28 |
+| Document version | v1.9.11 |
+| Last updated | 2026-12-29 |
 | Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | release_blocked |
@@ -20,14 +20,147 @@
 | Next-review trigger | Requirement, test method/result, candidate artifact, finding, risk acceptance, or release decision change |
 | Requirements and evidence | Requirements traceability, test suites, CI/release workflows, Phase 0-16 reports, and final release record |
 
+## PR90 December 29 verification
+
+**4.6.0 · Draft #153 · Release blocked.** These checks used disposable
+Windows data. Match the [GitHub checks](https://github.com/kherrera6219/DataLogicEngine/pull/153/checks)
+to the commit under review. The unsigned installer predates this work.
+
+At `fc704a98`, 376 focused backend cases passed together with no skips,
+failures or errors. This run combined the audit, reporting, retrieval,
+transcript and release safeguard suites. The individual totals below
+overlap. The documentation and authority checks passed 41 cases.
+Ruff, formatting and the locked mypy baseline passed with zero errors.
+Both previously approved local full-suite runs were already used.
+
+### Windows transcript order
+
+The [December 28 passing revision](#pr90-hosted-verification-at-4e65ec25)
+cleared the original readiness error. Two later revisions failed the same
+[stale-history assertion](../tests/integration/test_gateway_chat_sessions.py).
+Each run reported zero setup or collection errors. Both pushes were
+already on GitHub when the first failure became known.
+
+| Revision and Windows log | Passed | Skipped | Failed | Linux | Coverage and Docker |
+|---|---:|---:|---:|---|---|
+| [17712b02](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52450557330/job/162255354337) | 5,265 | 19 | 1 | 5,259 passed, 26 skipped | Skipped |
+| [17b4c281](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52452210270/job/162260827188) | 5,301 | 19 | 1 | 5,295 passed, 26 skipped | Skipped |
+
+**TST-02 and PER-02.** The reply appeared before the question.
+The fixture saved both messages in one flush, with default times and
+random IDs. The [reader](../backend/llm_gateway/api.py) breaks timestamp
+ties by UUID. In one synthetic batch, 198 of 200 pairs tied and 98 of
+those had a lower assistant ID. Equal timestamps and a lower assistant
+ID reproduced the failure. A one-microsecond separation restored the
+expected order with either ID order. Neither runner logged stored times
+or IDs. Production writes save messages separately.
+
+At `655cd34e` the fixture supplies UTC times one second apart.
+All 35 assertions in that file were unchanged. All 38 focused cases
+passed, including the original readiness test and [tied histories](../tests/integration/test_pr90_chat_history.py)
+of 50, 500 and 5,000 pairs. The display and continuation queries retain
+their shared tie rule. That rule cannot infer arrival order for a tie.
+
+### Retrieval and budget admission
+
+**ARC-04.** At `17b4c281` the [retrieval write](#source-trust-and-the-budget-ledger)
+blocked a second SQLite connection before dispatch. At `ebff1a14`
+[source validation](../backend/governed_execution/retrieval.py) reads the
+committed authority and completes the access write in a short session.
+A memory recheck stays read-only. The budget ledger still reserves
+usage independently. When a shared SQLite connection is already writing,
+retrieval refuses the source and leaves that transaction to its owner.
+
+All 137 focused checks passed at `28d0601d` with zero failures, errors
+or skips. [Nine new cases](../tests/governed_execution/test_pr90_retrieval_budget.py)
+include a real SQLite usage reservation and a simulated provider.
+The file access record was visible at dispatch. The completed receipt
+matched the run and owner. Two concurrent requests for the last slot
+produced one reservation and one denial. Unrelated pending changes
+rolled back independently. Changed ownership, the wrong tenant and
+an injected write failure prevented access. This run used no live
+provider, PostgreSQL service or customer data.
+
+### Owner audit exports and dated evidence
+
+**PRV-03.** A fresh logger could return an empty result for a populated
+application log. Using naive bounds against aware events produced HTTP
+500. At `414e3703` the [CSV route](../backend/routes/compliance_routes.py)
+uses the active application's verified logger, UTC bounds and an isolated
+temporary directory per export. It removes the temporary file before
+returning the attachment. [Owner checks](../tests/integration/test_pr90_audit_custody.py)
+at `5192682c` included both endpoints, excluded records just outside,
+refused a damaged replica and verified cleanup after a partial write.
+
+The initial repair still missed events when the local file date differed
+from the UTC day. At `3ba39af3` the [reader](../backend/security/audit_logger.py)
+also examines adjacent files. It verifies integrity before applying the
+exact UTC bounds. At `fc704a98`, 84 checks passed with zero skips or
+errors, including negative and positive offsets and delayed midnight
+rotation. A JUnit warning concerned test metadata in the MCP case.
+
+**Export completeness remains open.** A synthetic reader supplied
+100,001 events and the existing export returned 100,000 CSV rows.
+The CSV does not signal truncation. A download at that limit cannot
+establish completeness. Kevin must decide how an oversized request
+should be reported. The attachment is buffered in memory. Peak memory at
+the limit remains unqualified.
+
+**PRV-05.** At `7e3b6168` the [generator](../backend/reports/compliance.py)
+rejects records outside an explicit inclusive interval before writing
+a file. The authenticated PDF route uses the earliest and latest
+observations. Empty input records only the generation instant and remains
+unmeasured. The [PDF](../backend/reports/pdf_evidence.py) prints both
+bounds on each page and repeats execution times on continued records.
+[Tests](../tests/unit/test_pr90_assurance_boundaries.py) at `1c743074`
+covered offsets, missing zones, a repeated hour and microsecond bounds.
+A separate 1,000-record check recovered all timestamps and control IDs
+across 92 pages. Neither the interval nor the results establish an
+independently audited operating period.
+
+The focused audit suites passed 27 cases and the reporting suites passed
+50. Both runs had zero errors, skips or failures. They share route checks.
+
+### Chat time display
+
+**UX-06.** Before `72809f80`, 08:30 and 09:30 UTC on November 1, 2026
+both displayed as 1:30 AM in Los Angeles. The [formatter](../frontend/components/Chat/chatOperations.ts)
+now includes the local offset for full instants. Those labels ended
+in GMT-7 and GMT-8. Clock-only legacy values retain their original text.
+The [regression checks](../frontend/components/Chat/chatOperations.test.ts)
+at `d268dbbd` ran with the chat suite. All 174 cases passed.
+
+Chromium reloaded five saved instants expressed first in UTC, then with
+equivalent offsets. All 40 pairs matched across Los Angeles, New York,
+Phoenix and Honolulu in en-US and es-US. At widths of 320, 390, 1,024
+and 1,450 CSS pixels, all 160 timestamp positions stayed inside their
+rows and the English OCR notice stayed in view. These checks used a
+mock gateway without a live socket service. Translation review,
+in-session system time-zone changes and installed accessibility remain open.
+
+### Release safeguards and score compatibility
+
+At `655cd34e`, 72 focused source checks passed without errors or skips.
+
+| Finding | Observed result | Evidence still needed |
+|---|---|---|
+| [OPS-01](../tests/unit/test_data_plane_delivery.py) | The candidate lock refused production planning. The [Podman tests](../tests/unit/test_podman_data_plane.py) checked all five service definitions and stopped failed preflight before mutation. | Approved service identities, rights and digests, then signed clean-host acceptance |
+| [OPS-02](../tests/unit/test_release_trust_policy.py) | The [policy check](../scripts/verify_release_trust_policy.py) accepted the schema and reported signing, updates and distribution blocked. The [integrity tests](../tests/unit/test_installer_integrity.py) rejected a stale alias and missing version authority. | Approved publisher and timestamp, distribution authority, installation, upgrade and interrupted rollback on the same signed build |
+| [SEC-10](../tests/security/test_airgap_mode.py) | A governed request reached a loopback mock. [Configuration](../tests/security/test_egress_configuration.py) and [guard](../tests/security/test_egress_guard.py) checks exercised restrictions in process. | Independent traffic and DNS observation, child processes, approved provider matrix, hosted search, denial and disconnected runs |
+
+**QUA-05.** At `655cd34e` the [SDK client](../sdk/UKG_Python_SDK/tests/test_gateway_client.py)
+and [score compatibility](../sdk/UKG_Python_SDK/tests/test_pr90_score_aliases.py)
+suites passed 23 cases, including conflicting values, missing values
+and zero. The approved aliases and scoring formulas remain unchanged.
+
 ## PR90 step 10 assurance checks
 
 **December 28, 2026 · 4.6.0 · Draft only.** The step 10 work started
 from [`17712b02`](https://github.com/kherrera6219/DataLogicEngine/commit/17712b02c5ba582bc1216fa6188a332afed3a3c2).
 The checks below used disposable Windows fixtures. Each result applies
 to a single source run. No deployment operating period was evaluated.
-Three new findings need owner decisions. Production and public release
-remain **NO-GO**.
+The three findings below led to the [December 29 repairs](#pr90-december-29-verification).
+Production and public release remain **NO-GO**.
 
 ### Source trust and the budget ledger
 
@@ -49,8 +182,8 @@ flushed the file access time and trace ID. Before that transaction
 committed, [budget reservation](../backend/llm_gateway/provider_budget.py)
 on a second connection failed at `BEGIN IMMEDIATE` with
 `database is locked`. The synthetic comparison does not clear that
-failure. Obtain a decision on isolating the access record, then verify
-the two transactions together with unchanged owner and budget checks.
+failure. The [December 29 checks](#pr90-december-29-verification) cover
+the subsequent repair with the budget ledger enabled.
 
 ### Evaluation scope and missing measurements
 
@@ -95,8 +228,8 @@ A separate owner request for a nonempty [audit export](../backend/routes/complia
 returned HTTP 500. The route passed local timestamps without offsets to
 a reader comparing UTC-aware events. The direct UTC control returned one
 record. The route also constructs a logger from the working directory.
-Confirm use of the application-owned logger, UTC bounds and temporary
-export cleanup before changing the route.
+See the [owner export repair](#owner-audit-exports-and-dated-evidence)
+for the later result.
 
 **PRV-05 and PRV-06.** [Framework checks](../tests/unit/test_pr90_assurance_boundaries.py)
 at `2de62363` covered all five existing maps. Generated reports and PDFs
@@ -108,8 +241,8 @@ A separate interval check found that [the report generator](../backend/reports/c
 counted a passing observation one second before the declared start or
 one second after the end. The PDF omitted the period and execution times.
 The route supplies the generation instant for both bounds. Do not use
-these reports as operating-period evidence. The treatment of out-of-period
-records and the PDF interval need an owner decision.
+these reports as operating-period evidence. The [interval repair](#owner-audit-exports-and-dated-evidence)
+addresses the later source revision.
 
 ### Synthetic privacy and deployment review
 

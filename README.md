@@ -29,8 +29,10 @@ retrieved, including evidence the model left out.
 > excerpts from local files. Review [what leaves the machine](#data-handling)
 > before adding documents.
 
-**Windows, Linux and coverage passed at [`4e65ec25`](#verification-snapshot).**
-Signed installation and independent review remain open. The
+**[Draft #153](https://github.com/kherrera6219/DataLogicEngine/pull/153) remains blocked for review.**
+Check the [verification history](#verification-snapshot) and
+[current GitHub checks](https://github.com/kherrera6219/DataLogicEngine/pull/153/checks)
+before evaluating a revision. The
 [production readiness review](reports/production-readiness/2026/pr90/README.md)
 covers 90 findings across 14 areas. See the [full PDF](reports/production-readiness/2026/pr90/Production-readiness-review.pdf),
 [December 27 register](reports/production-readiness/2026/pr90/Remediation-status-4.6.0.csv) and
@@ -109,8 +111,8 @@ for differences from an earlier installation.
 |---|---|
 | Document ID | DLE-ROOT-001 |
 | Title | Product entry point |
-| Document version | v3.2.4 |
-| Last updated | 2026-12-28 |
+| Document version | v3.2.5 |
+| Last updated | 2026-12-29 |
 | Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | release_blocked |
@@ -465,9 +467,15 @@ public gateway, multi-tenant service or macOS/Linux desktop package.
 
 ### Verification snapshot
 
+Two Windows runs after `4e65ec25` returned the reply before its question
+in a test that saved both messages without explicit times. The
+[December 29 checks](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-december-29-verification)
+cover the corrected fixture, retrieval with budget enforcement, owner
+audit exports, reporting periods and time display. The unsigned build
+predates these repairs. Signed installation and independent review remain open.
+
 The [December 28 source checks](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-hosted-verification-at-4e65ec25)
 passed at `4e65ec25` on [draft PR #153](https://github.com/kherrera6219/DataLogicEngine/pull/153).
-The unsigned installer predates those changes.
 
 | GitHub check | Result at `4e65ec25` |
 |---|---|

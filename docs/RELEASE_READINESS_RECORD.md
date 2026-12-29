@@ -6,8 +6,8 @@
 |---|---|
 | Document ID | DLE-ASR-008 |
 | Title | Release readiness and go-no-go record |
-| Document version | v1.9.8 |
-| Last updated | 2026-12-28 |
+| Document version | v1.9.9 |
+| Last updated | 2026-12-29 |
 | Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | release_blocked |
@@ -33,10 +33,15 @@ draft pending owner review. Phase A disposition is still outstanding.
 Production provisioning lacks authorization and publisher trust remains open.
 The [build check](../reports/production-readiness/2026/pr90/Engineering-build-4.6.0.json) compares extracted files only.
 
-The [step 10 checks](VERIFICATION_VALIDATION_REPORT.md#pr90-step-10-assurance-checks)
-document three pending decisions on SQLite retrieval and budget admission,
-owner audit export and report periods. The ten synthetic evaluation cases
-had no measured scores. No independently reviewed operating period,
+The [later Windows runs](VERIFICATION_VALIDATION_REPORT.md#windows-transcript-order)
+at `17712b02` and `17b4c281` failed on transcript order. Review the
+[December 29 corrections](VERIFICATION_VALIDATION_REPORT.md#pr90-december-29-verification)
+and [current draft checks](https://github.com/kherrera6219/DataLogicEngine/pull/153/checks)
+together. The short retrieval transaction, owner audit export, reporting
+period and timestamp display were checked with synthetic data.
+Audit export completeness above 100,000 matching events remains unresolved.
+The [step 10 evaluation](VERIFICATION_VALIDATION_REPORT.md#evaluation-scope-and-missing-measurements)
+covered ten cases without measured scores. No independently reviewed operating period,
 installed provider evaluation or accessibility acceptance follows from
 these results.
 
