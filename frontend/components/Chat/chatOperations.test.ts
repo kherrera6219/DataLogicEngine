@@ -25,6 +25,20 @@ describe('Chat upload contracts', () => {
 });
 
 describe('Chat history', () => {
+  it('shows the local offset for each occurrence of a repeated hour', () => {
+    const zone = new Intl.DateTimeFormat([], { timeZoneName: 'shortOffset' });
+    const labels = ['2026-11-01T01:30:00-07:00', '2026-11-01T01:30:00-08:00'].map(value => {
+      const instant = new Date(value);
+      const label = formatMessageTimestamp(value);
+      const offset = zone.formatToParts(instant).find(part => part.type === 'timeZoneName');
+      expect(offset).toBeDefined();
+      expect(label).toContain(offset?.value);
+      expect(label).toBe(formatMessageTimestamp(instant.toISOString()));
+      return label;
+    });
+    expect(labels[0]).not.toBe(labels[1]);
+  });
+
   it('displays the same instant across midnight and the daylight-saving boundary', () => {
     expect(formatMessageTimestamp('2026-12-27T00:30:00Z')).toBe(formatMessageTimestamp('2026-12-26T16:30:00-08:00'));
     expect(formatMessageTimestamp('2026-03-08T03:00:00-07:00')).toBe(formatMessageTimestamp('2026-03-08T10:00:00Z'));
