@@ -1,5 +1,6 @@
 import uuid
 from contextlib import contextmanager
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -142,14 +143,22 @@ def test_desktop_continuation_uses_owner_transcript_even_if_client_history_is_st
         session_id = uuid.uuid4()
         session = ChatSession(id=session_id, user_id=owner_id, mode="standard")
         db.session.add(session)
+        # A single flush can give both messages the same time and order them by UUID.
+        asked_at = datetime(2026, 1, 1, tzinfo=UTC)
         db.session.add_all(
             [
                 ChatMessage(
                     session_id=session_id,
                     role="user",
                     content="What is the capital of France?",
+                    created_at=asked_at,
                 ),
-                ChatMessage(session_id=session_id, role="assistant", content="Paris."),
+                ChatMessage(
+                    session_id=session_id,
+                    role="assistant",
+                    content="Paris.",
+                    created_at=asked_at + timedelta(seconds=1),
+                ),
             ]
         )
         db.session.commit()
