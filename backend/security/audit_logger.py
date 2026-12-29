@@ -881,11 +881,22 @@ class AuditLogger:
         detected, but a removed record is not.
         """
         if start_time and end_time:
-            days = []
-            current_date = start_time.date()
-            while current_date <= end_time.date():
-                days.append(current_date.strftime("%Y%m%d"))
-                current_date = current_date + timedelta(days=1)
+            # The writer rotates by local date, up to an hour after midnight.
+            # Look in adjacent partitions too. Exact event times still decide
+            # inclusion after each partition has passed integrity verification.
+            first = start_time.astimezone(UTC).date()
+            last = end_time.astimezone(UTC).date()
+            if first > datetime.min.date():
+                first -= timedelta(days=1)
+            if last < datetime.max.date():
+                last += timedelta(days=1)
+            lower, upper = first.strftime("%Y%m%d"), last.strftime("%Y%m%d")
+            days = sorted(
+                match[1]
+                for name in os.listdir(self.log_dir)
+                if (match := re.fullmatch(r"audit_([0-9]{8})\.jsonl", name))
+                and lower <= match[1] <= upper
+            )
         else:
             days = [self.current_date]
 
