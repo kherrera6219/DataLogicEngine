@@ -185,7 +185,6 @@ def test_audit_csv_and_compliance_pdf_exports(monkeypatch, tmp_path):
     import flask
     import backend.routes.compliance_routes as module
     import backend.reports.compliance as report_module
-    import backend.security.audit_logger as audit_module
 
     app = Flask(__name__)
     monkeypatch.chdir(tmp_path)
@@ -195,19 +194,22 @@ def test_audit_csv_and_compliance_pdf_exports(monkeypatch, tmp_path):
 
     class AuditLogger:
         count = 0
+        log_dir = tmp_path
 
         def export_to_csv(self, filepath, **_values):
             path = Path(filepath)
             path.write_text("event\n", encoding="utf-8")
             return self.count
 
-    monkeypatch.setattr(audit_module, "AuditLogger", AuditLogger)
+    app.extensions["dle_audit_logger"] = AuditLogger()
     with app.test_request_context("/audit/export?days=7"):
         body = _route(module.export_audit_logs_route).get_json()
         assert body["count"] == 0
+        assert not list(tmp_path.iterdir())
     AuditLogger.count = 1
     with app.test_request_context("/audit/export"):
         assert _route(module.export_audit_logs_route).status_code == 200
+        assert not list(tmp_path.iterdir())
 
     pdf = tmp_path / "report.pdf"
     pdf.write_bytes(b"%PDF-test")

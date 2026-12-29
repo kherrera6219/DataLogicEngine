@@ -4,11 +4,13 @@ import csv
 from datetime import UTC, datetime, timedelta
 import io
 import json
+import mimetypes
 from pathlib import Path
 import shutil
 
 import pytest
 
+from backend.routes import compliance_routes
 from backend.security import audit_logger, audit_verify_cli
 from tests.conftest import seed_login_session
 from tests.security.test_audit_chain_verification import _logger
@@ -163,9 +165,10 @@ def test_gateway_reader_and_anonymous_client_cannot_export_owner_audit(
 
     def open_audit(*args, **kwargs):
         opened.append(True)
-        return audit
+        return audit.export_to_csv(*args, **kwargs)
 
-    monkeypatch.setattr(audit_logger, "AuditLogger", open_audit)
+    # Keep the middleware's request events separate from the empty export.
+    monkeypatch.setattr(app.extensions["dle_audit_logger"], "export_to_csv", open_audit)
     for headers in ({}, bearer):
         with app.app_context(), reader.get(destination, headers=headers) as denied:
             assert denied.status_code == 401
@@ -175,3 +178,79 @@ def test_gateway_reader_and_anonymous_client_cannot_export_owner_audit(
         assert owner.status_code == 200 and owner.get_json()["count"] == 0
     assert opened == [True]
     assert not list(tmp_path.rglob("*.csv"))
+    assert not (tmp_path / "logs").exists()
+
+
+def test_owner_receives_verified_application_events_with_inclusive_utc_bounds(
+    app, client, monkeypatch, tmp_path, audit_clock
+):
+    seed_login_session(client, app)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(compliance_routes, "datetime", audit_clock)
+    end = audit_clock.instant
+    start = end - timedelta(days=1)
+    tick = timedelta(microseconds=1)
+    audit_clock.instant = start - tick
+    audit = _logger(tmp_path / "application")
+    monkeypatch.setitem(app.extensions, "dle_audit_logger", audit)
+    ids = []
+    for instant in (start - tick, start, end, end + tick):
+        audit_clock.instant = instant
+        ids.append(audit.log_audit_event("data_access", action="synthetic-read"))
+    audit_clock.instant = end
+    assert list(audit.verify_replica_chain().values()) == ids
+    with client.get("/api/v1/compliance/audit/export?days=1") as response:
+        assert response.status_code == 200
+        # Preserve Flask's filename-based CSV type, which varies by OS.
+        assert response.mimetype == mimetypes.guess_type("audit_export.csv")[0]
+        assert response.headers["Content-Disposition"] == (
+            "attachment; filename=audit_export_20261212120000.csv"
+        )
+        assert not list(tmp_path.rglob("*.csv"))
+        rows = list(csv.DictReader(io.StringIO(response.get_data(as_text=True))))
+        assert [row["id"] for row in rows] == ids[1:3]
+        assert [row["timestamp"] for row in rows] == [
+            start.isoformat(),
+            end.isoformat(),
+        ]
+    assert not (tmp_path / "logs").exists()
+
+
+def test_owner_export_refuses_a_broken_replica(app, client, tmp_path, monkeypatch):
+    seed_login_session(client, app)
+    audit = _logger(tmp_path)
+    monkeypatch.setitem(app.extensions, "dle_audit_logger", audit)
+    marker = audit.log_audit_event("data_access", action="synthetic-read")
+    replica = Path(audit._immutable_log_file_path())
+    replica.write_bytes(b"")
+    with client.get("/api/v1/compliance/audit/export") as response:
+        assert response.status_code == 500
+        assert response.get_json()["status"] == "error"
+        assert marker not in response.get_data(as_text=True)
+        assert "Content-Disposition" not in response.headers
+    assert not list(tmp_path.rglob("*.csv"))
+
+
+def test_owner_export_removes_partial_csv_on_write_error(
+    app, client, tmp_path, monkeypatch
+):
+    seed_login_session(client, app)
+    audit = _logger(tmp_path)
+    monkeypatch.setitem(app.extensions, "dle_audit_logger", audit)
+    partial = []
+
+    def interrupted_write(filepath, **kwargs):
+        path = Path(filepath)
+        path.write_bytes(b"private-partial-output")
+        partial.append(path)
+        raise OSError("synthetic write failure")
+
+    monkeypatch.setattr(audit, "export_to_csv", interrupted_write)
+    with client.get("/api/v1/compliance/audit/export") as response:
+        assert response.status_code == 500
+        assert response.get_json()["status"] == "error"
+        assert "Content-Disposition" not in response.headers
+        assert b"private-partial-output" not in response.data
+    assert len(partial) == 1
+    assert partial[0].is_relative_to(Path(audit.log_dir))
+    assert not partial[0].parent.exists()
