@@ -54,7 +54,7 @@ class _Page:
         self.commands: list[str] = []
         self.number = number
         self.has_records = False
-        self.top = 652
+        self.top = 640
         self.text(36, 747, "DataLogicEngine", "Bold", 11)
         self.text(522, 747, f"Page {number}")
         self.text(
@@ -71,6 +71,9 @@ class _Page:
             677,
             "This application-generated report is not an independent audit, attestation, or certification.",
         )
+        period = report["period"]
+        self.text(_LEFT, 658, f"Period start {period['start']}", "Mono", _BODY_SIZE)
+        self.text(312, 658, f"Period end {period['end']}", "Mono", _BODY_SIZE)
         if number == 1:
             self.summary(report)
             self.top -= 16
@@ -103,8 +106,10 @@ class _Page:
             self.row((name, str(value)), _SUMMARY_WIDTHS)
 
     @property
-    def available_lines(self) -> int:
-        return (self.top - _BOTTOM - 2 * _PADDING) // _LEADING
+    def available_record_lines(self) -> int:
+        # Reserve a full-width execution row with each record, including continuations.
+        execution_height = _LEADING + 2 * _PADDING
+        return (self.top - _BOTTOM - execution_height - 2 * _PADDING) // _LEADING
 
     def row(
         self,
@@ -161,12 +166,16 @@ def write_evidence_pdf(report: dict[str, Any], stream: IO[bytes]) -> None:
             for field, width in zip(_FIELDS, _EVIDENCE_WIDTHS, strict=True)
         ]
         length = max(map(len, columns))
-        if page.has_records and length > page.available_lines:
+        if page.has_records and length > page.available_record_lines:
             page.append_to(writer)
             page = _Page(report, page.number + 1)
         offset = 0
         while offset < length:
-            end = min(length, offset + page.available_lines)
+            end = min(length, offset + page.available_record_lines)
+            page.row(
+                (f"Executed {record['executed_at']}",),
+                (sum(_EVIDENCE_WIDTHS),),
+            )
             page.row([c[offset:end] for c in columns], _EVIDENCE_WIDTHS)
             page.has_records = True
             offset = end

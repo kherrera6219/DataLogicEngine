@@ -5,7 +5,7 @@ This module provides API endpoints for managing and accessing compliance standar
 in the Universal Knowledge Graph (UKG) system.
 """
 
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from flask import Blueprint, request, jsonify, current_app
 
 from backend.auth.api_decorators import api_login_required, api_admin_required
@@ -351,13 +351,11 @@ def export_compliance_report():
         framework_val = payload.framework
         framework = ComplianceFramework(framework_val)
 
-        data_points = payload.data_points
-
         report = compliance_reporter.generate_report(
             framework=framework,
-            start_date=datetime.now(UTC),
-            end_date=datetime.now(UTC),
-            data_points=data_points,
+            start_date=None,
+            end_date=None,
+            data_points=payload.data_points,
         )
 
         pdf_path = report.get("pdf_export_path")
