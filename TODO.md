@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-005 |
 | Title | Open production work and release blockers |
-| Document version | v1.39.9 |
+| Document version | v1.39.10 |
 | Last updated | 2026-12-28 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -109,10 +109,24 @@ the original open status.
 - [x] Run [step 9 source checks](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-operational-checks)
       for ARC-03, ARC-05, OBS-05, PER-06, SEC-08, TST-05, CFG-06 and OBS-06.
       Keep synthetic measurements separate from installed qualification.
-- [ ] Prepare step 10 evidence for retrieval trust (ARC-04), stage effects
+- [x] Prepare [step 10 source evidence](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-step-10-assurance-checks)
+      for retrieval trust (ARC-04), stage effects
       and answer quality (ARC-06, TST-06), audit custody and deployment
       boundaries (PRV-03 through PRV-06) and accessibility (UX-05).
       Record missing approvals, evidence and reviewer decisions separately.
+- [ ] **ARC-04.** Obtain Kevin's decision on a short transaction for
+      retrieval access metadata. Verify concurrent SQLite budget admission,
+      unrelated rollback, source ownership and durable usage receipts.
+- [ ] **PRV-03.** Obtain approval for the application-owned audit logger,
+      UTC bounds and temporary CSV cleanup. Exercise a verified nonempty
+      owner export and preserve every access and integrity check.
+- [ ] **PRV-05.** Obtain a decision on rejecting out-of-period records,
+      deriving the route's period from submitted observations and printing
+      the interval and timestamps. Do not claim operating-period assurance.
+- [ ] Complete the independent parts of step 10. Establish audit custody
+      and the support window. Confirm use-case and supplier review, agree
+      on the labeled set and split, and run the approved paired and blinded
+      comparisons. Retain signed-build and Windows accessibility requirements.
 - [ ] Complete the steps 6–8 qualification. Measure PostgreSQL user
       concurrency and rows scanned, maximum-size restores, Redis key
       growth, rendering of long histories and sustained service load.

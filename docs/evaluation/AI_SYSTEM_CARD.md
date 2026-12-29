@@ -6,8 +6,8 @@
 |---|---|
 | Document ID | DLE-ASR-003 |
 | Title | AI system card and evaluation report |
-| Document version | v1.5.3 |
-| Last updated | 2026-12-27 |
+| Document version | v1.5.4 |
+| Last updated | 2026-12-28 |
 | Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | release_blocked |
@@ -32,7 +32,7 @@ judgment.
 At their recorded checkpoints, CP19-K qualified all 213 KAs and CP19-L passed
 clean-source verification; representative governed KAs executed from an
 installed frozen backend. These results do not close later source regressions.
-Installed OpenAI/Google corpus rows, blinded-human review, and owner approval
+Installed OpenAI, Google and Anthropic corpus rows, blinded human review and owner approval
 remain open. The current source manifest defaults to OpenAI `gpt-6.3-astra`
 with explicit High reasoning, Google `gemini-4-carbon` and Anthropic
 `claude-opus-5-5`, and lets the owner select the other current models listed
@@ -190,10 +190,18 @@ output or a numeric score as truth.
 
 ## Current assurance disposition
 
+The [December 28 offline evaluation](../../reports/evals/pr90-preflight-17712b02.json)
+at `17712b02` matched ten expected decisions using a controlled model.
+Three completed, four abstained and three stopped at policy, validation
+or provider checks. None had a measured governance score. The
+[step 10 record](../VERIFICATION_VALIDATION_REPORT.md#evaluation-scope-and-missing-measurements)
+explains the missing comparisons and the difference between exercising
+a stage and measuring its contribution.
+
 The deterministic local contract suite and corpus schema are automated. The
 historical Linux refinement failure and NLTK audit failure are retained as
 negative evidence; the replacement refinement suite and dependency scans pass
-after the NLTK path was removed. Rebuilt-installed OpenAI and Google rows, representative-corpus
+after the NLTK path was removed. Installed OpenAI, Google and Anthropic rows, representative-corpus
 results, provider quota/latency/cancellation/restart reconciliation, and the
 blinded human acceptance sample are retained release gates. Until the source
 and remaining security findings, exact-artifact results, and final independent/owner

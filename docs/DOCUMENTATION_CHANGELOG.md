@@ -6,17 +6,40 @@
 |---|---|
 | Document ID | DLE-00-005 |
 | Title | Documentation collection changelog |
-| Document version | v1.0.22 |
+| Document version | v1.0.23 |
 | Last updated | 2026-12-28 |
 | Status | Reference |
 | Owner | Platform Engineering |
 | Audience | Readers, maintainers and reviewers |
 | Product version | 4.6.0 |
-| Collection release | 2026.12.28.7 |
+| Collection release | 2026.12.28.8 |
 
 Generated from the [document register](document-register.json).
 
 See the [application changelog](../CHANGELOG.md) for product changes.
+
+## 2026.12.28.8 · Application 4.6.0
+
+Record PR90 step 10 source checks, offline evaluation and keyboard repairs. Track open retrieval, audit and reporting decisions.
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.23 | Document register |
+| DLE-00-004 | 1.0.23 | Master documentation index |
+| DLE-00-005 | 1.0.23 | Documentation collection changelog |
+| DLE-00-006 | 1.0.23 | Documentation portal |
+| DLE-00-007 | 2.20.24 | Collection version |
+| DLE-00-008 | 1.0.23 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.22 | Governed trace explorer |
+| DLE-90-002 | 1.0.23 | Documentation bill of materials |
+| DLE-90-003 | 1.0.23 | Documentation disposition crosswalk |
+| DLE-ASR-002 | 1.9.10 | Verification and validation plan and report |
+| DLE-ASR-003 | 1.5.4 | AI system card and evaluation report |
+| DLE-ASR-008 | 1.9.8 | Release readiness and go-no-go record |
+| DLE-ROOT-002 | 1.17.6 | Product change log |
+| DLE-ROOT-005 | 1.39.10 | Open production work and release blockers |
+| DLE-ROOT-006 | 1.41.10 | Current checkpoint and next action |
+| DLE-USER-005 | 1.3.5 | Privacy, provider, retention, and AI limitations notice |
 
 ## 2026.12.28.7 · Application 4.6.0
 

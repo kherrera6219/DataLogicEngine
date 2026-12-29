@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-006 |
 | Title | Current checkpoint and next action |
-| Document version | v1.41.9 |
+| Document version | v1.41.10 |
 | Last updated | 2026-12-28 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -41,10 +41,18 @@ resolved the three failures at `c2176c76` on both platforms. All 213
 classifications stayed the same. The approved evidence push is complete.
 Match later results to the [current draft head](https://github.com/kherrera6219/DataLogicEngine/pull/153/checks).
 
-Next, prepare [step 10](TODO.md#pr90-follow-up) with disposable data.
-Separate offline evaluation, audit and accessibility checks from
-independent review. Preserve the owner decisions on labels, provider
-use, signing, production services and acceptance.
+The [step 10 source checks](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-step-10-assurance-checks)
+used disposable data. The offline corpus matched all ten expected
+decisions with zero measured scores. High zoom and forced colors now
+keep keyboard focus and the privacy export result visible in Chromium.
+Signed installation, screen reader testing, provider trials, blinded
+review and acceptance still require separate evidence and approval.
+
+**Next decisions for Kevin.** The [SQLite retrieval check](docs/VERIFICATION_VALIDATION_REPORT.md#source-trust-and-the-budget-ledger)
+found a lock during budget reservation. [Audit and reporting checks](docs/VERIFICATION_VALIDATION_REPORT.md#audit-custody-and-report-periods)
+found a failed nonempty owner CSV export and misleading report periods.
+The [open tasks](TODO.md#pr90-follow-up) record the proposed repairs.
+Do not infer approval from the passing synthetic controls.
 
 Kevin authorized phased pushes to the draft, compatible v1 pagination,
 native error codes, SDK score validation, two CodeQL fixes and a bounded
@@ -133,7 +141,7 @@ accessibility and independent review open.
 requires Windows Backend Tests, backend-test and Python Coverage Gate
 from GitHub Actions. Kevin approved these three checks. The existing
 force-push block remains in place. The [report follow-up](reports/production-readiness/2026/pr90/README.md#follow-up-by-roadmap-step)
-points to updated evidence for 78 findings. This count includes checks
+points to updated evidence for 86 findings. This count includes checks
 with remaining qualification work.
 
 See the [verification record](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-phased-repairs)

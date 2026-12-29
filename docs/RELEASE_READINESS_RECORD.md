@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ASR-008 |
 | Title | Release readiness and go-no-go record |
-| Document version | v1.9.7 |
+| Document version | v1.9.8 |
 | Last updated | 2026-12-28 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -32,6 +32,13 @@ The fixes postdate the installer. PR #153 remains a
 draft pending owner review. Phase A disposition is still outstanding.
 Production provisioning lacks authorization and publisher trust remains open.
 The [build check](../reports/production-readiness/2026/pr90/Engineering-build-4.6.0.json) compares extracted files only.
+
+The [step 10 checks](VERIFICATION_VALIDATION_REPORT.md#pr90-step-10-assurance-checks)
+document three pending decisions on SQLite retrieval and budget admission,
+owner audit export and report periods. The ten synthetic evaluation cases
+had no measured scores. No independently reviewed operating period,
+installed provider evaluation or accessibility acceptance follows from
+these results.
 
 The prior 4.5.0 package
 evidence remains tied to its own source and hash. An installed upgrade from

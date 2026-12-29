@@ -6,8 +6,8 @@
 |---|---|
 | Document ID | DLE-USER-005 |
 | Title | Privacy, provider, retention, and AI limitations notice |
-| Document version | v1.3.4 |
-| Last updated | 2026-12-27 |
+| Document version | v1.3.5 |
+| Last updated | 2026-12-28 |
 | Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | release_blocked |
@@ -91,6 +91,18 @@ Production use remains disabled until installed privacy/security acceptance.
 Keep real patient information outside evaluation. Review third-party terms,
 obligations, incident response, data location and support access before any
 change of use. The supported market remains the United States.
+
+The [synthetic privacy checks](VERIFICATION_VALIDATION_REPORT.md#synthetic-privacy-and-deployment-review)
+used two fictional profiles. They cover specific export and support
+paths in a test fixture. Installed access, screenshots, incident response
+and supplier handling still need review. Do not use patient records to
+repeat these checks.
+
+Framework names in self-assessment reports are reference labels.
+They do not establish certification, independent review or approval for
+a deployment. The [reporting-period check](VERIFICATION_VALIDATION_REPORT.md#audit-custody-and-report-periods)
+found that out-of-period observations can count toward a pass rate.
+Verify each source record and its execution time before using a report.
 
 ## OpenAI, Google, and Anthropic processing
 

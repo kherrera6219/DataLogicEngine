@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ASR-002 |
 | Title | Verification and validation plan and report |
-| Document version | v1.9.9 |
+| Document version | v1.9.10 |
 | Last updated | 2026-12-28 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -19,6 +19,145 @@
 | Last reviewed | 2026-11-25 |
 | Next-review trigger | Requirement, test method/result, candidate artifact, finding, risk acceptance, or release decision change |
 | Requirements and evidence | Requirements traceability, test suites, CI/release workflows, Phase 0-16 reports, and final release record |
+
+## PR90 step 10 assurance checks
+
+**December 28, 2026 · 4.6.0 · Draft only.** The step 10 work started
+from [`17712b02`](https://github.com/kherrera6219/DataLogicEngine/commit/17712b02c5ba582bc1216fa6188a332afed3a3c2).
+The checks below used disposable Windows fixtures. Each result applies
+to a single source run. No deployment operating period was evaluated.
+Three new findings need owner decisions. Production and public release
+remain **NO-GO**.
+
+### Source trust and the budget ledger
+
+**ARC-04.** [Seven cases](../tests/governed_execution/test_pr90_evidence_authority.py)
+at `967f3aa7` held the proposed answer fixed and changed its evidence.
+The test used a provider and budget double, SQL evidence and citation
+rows, and memory reopened from disk. It checked the labels, exact spans,
+source identity and policy digest.
+
+| Evidence | Observed decision | Validated memory after reopen |
+|---|---|---|
+| Current policy and corroborating procedure | Answer released | One record linked to the source run |
+| Uncited conflict, stale policy or identical web copy with low authority | Abstained in each case | Empty |
+| Withdrawn file, superseded ingestion or retrieval disabled | Rejected unresolved citations during validation | Empty |
+
+A separate run with a real SQLite budget ledger stopped before the
+provider call. The [retrieval code](../backend/governed_execution/retrieval.py)
+flushed the file access time and trace ID. Before that transaction
+committed, [budget reservation](../backend/llm_gateway/provider_budget.py)
+on a second connection failed at `BEGIN IMMEDIATE` with
+`database is locked`. The synthetic comparison does not clear that
+failure. Obtain a decision on isolating the access record, then verify
+the two transactions together with unchanged owner and budget checks.
+
+### Evaluation scope and missing measurements
+
+**ARC-06 and TST-06.** [The offline run](../reports/evals/pr90-preflight-17712b02.json)
+used the [repository corpus](evaluation/golden_corpus_v1.json) at
+`17712b02`, tree `57443a09e688d4f47028a82daff724326dbefe6e`.
+The 11 recorded file digests matched. The outcome data matched the
+[earlier report](../reports/evals/stage4-preflight.json). Only the commit
+and tree identifiers changed. The generated report at `9321ae66` has
+LF-normalized SHA-256 `08b8e111c6e0361f82b3853fce8f86c997f5fbd173d477c0940de7d356a57c5a`.
+The first attempt stopped during the final
+Git check after Windows lost empty process configuration values. A fresh
+offline child without inherited command-line Git options verified the
+same clean source before and after execution.
+
+- All 110 harness tests and 54 synthetic release controls passed.
+  The in-process model and fixed lookup produced all ten expected outcomes
+  with no cases excluded. Three runs completed, four abstained, one was
+  blocked by policy, one failed validation and one refused provider use.
+- **Zero of ten scores were measured.** No held-out human labels, blinded
+  ratings or paired component comparisons were supplied. Accuracy,
+  calibration, confidence intervals, subgroup performance and improvement
+  from individual stages remain unmeasured.
+- The [matrix](evaluation/provider_model_matrix_v1.json) covers 13 cloud
+  models and one deterministic local control. It remains blocked on the
+  local review, installed evaluations for three providers, blinded human
+  acceptance and owner approval. No provider requests ran. Preserve CR-F2
+  and CP19-M for the approved cases and signed candidate.
+
+### Audit custody and report periods
+
+**PRV-03.** [Custody checks](../tests/integration/test_pr90_audit_custody.py)
+at `2fc81144` detected a missing interval in the replica and preserved the
+incident files. An unavailable replica produced a pending receipt without
+event contents. The missing record remained detectable on restart.
+Direct CSV export with UTC bounds preserved append order and timestamps
+across a simulated 15-minute clock rollback. This does not demonstrate
+automatic clock anomaly detection. Anonymous and gateway reader requests
+received 401 before the audit log opened.
+
+A separate owner request for a nonempty [audit export](../backend/routes/compliance_routes.py)
+returned HTTP 500. The route passed local timestamps without offsets to
+a reader comparing UTC-aware events. The direct UTC control returned one
+record. The route also constructs a logger from the working directory.
+Confirm use of the application-owned logger, UTC bounds and temporary
+export cleanup before changing the route.
+
+**PRV-05 and PRV-06.** [Framework checks](../tests/unit/test_pr90_assurance_boundaries.py)
+at `2de62363` covered all five existing maps. Generated reports and PDFs
+identified self-assessment. Unsupported independent assessment and
+certification claims were refused. One passing and one unmeasured check
+showed 100% of **one** measured check and an overall unmeasured result.
+
+A separate interval check found that [the report generator](../backend/reports/compliance.py)
+counted a passing observation one second before the declared start or
+one second after the end. The PDF omitted the period and execution times.
+The route supplies the generation instant for both bounds. Do not use
+these reports as operating-period evidence. The treatment of out-of-period
+records and the PDF interval need an owner decision.
+
+### Synthetic privacy and deployment review
+
+**PRV-04.** At `f8412340`, [two local profiles](../tests/integration/test_pr90_synthetic_privacy.py)
+exported only their own fictional simulation and chat records. Anonymous
+requests to the profile, chat and diagnostics paths received 401. The
+public stage event, diagnostic summary, preview, confirmed ZIP, sidecar
+and receipt excluded the test markers. The projected log retained two
+trace IDs. No real patient data, installed sessions, screenshots,
+supplier services or healthcare deployment were evaluated.
+
+**Review responsibilities for PRV-03 through PRV-06.** The following
+table describes what a reviewer still needs for a US installation.
+
+| Scope | Evidence available on December 28 | Responsible reviewer and evidence still needed |
+|---|---|---|
+| Application and distribution | Source checks, report labels and [release record](RELEASE_READINESS_RECORD.md#current-decision) | Product owner to approve support duration, patch process, service rights and signed artifact identity |
+| Customer operations | Synthetic export, replica and clock exercises | Customer owner to designate custodians, define the review interval and exercise restricted access, escalation, reconciliation and incident closure |
+| Provider and use case | [Processing notice](PRIVACY_AI_NOTICE.md#data-the-application-may-process-or-retain) and unapproved model matrix | Deployment owner and counsel to review actual flows, terms, supplier access, location, incident responsibilities and any proposed healthcare use |
+| Independent assurance | Self-assessment maps only | Independent reviewer or responsible agency to determine scope, operating period, evidence sufficiency and any applicable authorization |
+
+The framework names describe reference maps. US market scope remains
+unchanged. A customer exercise, independent reports and signed decisions
+are still required before making deployment-specific claims.
+
+### Keyboard access at high zoom
+
+**UX-05.** Before `b96e32b2`, the privacy page exposed two main landmarks.
+With forced colors the export button had no visible outline. The content
+area at 320 by 256 CSS pixels had zero visible height when the disclosure
+and navigation filled the window. Keyboard export could run offscreen.
+
+Chromium with synthetic API responses verified one main landmark,
+keyboard navigation, Escape returning focus to the sidebar toggle, a
+solid focus outline and a visible export confirmation at that size.
+The privacy page had no horizontal overflow at widths of 320, 640 and
+1,280 CSS pixels. Reduced motion suppressed the entrance animation and
+smooth scrolling. All 24 focused component tests at `e27ba455` and six
+keyboard scenarios passed. No screenshot references changed.
+
+### Step 10 verification scope
+
+The combined Windows set passed 328 focused backend tests with zero
+failures, errors or skips. Ruff, frontend lint and type checking passed.
+The [remaining qualification](../TODO.md#pr90-follow-up) includes
+installed onboarding, provider setup, recovery, keyboard traversal,
+NVDA, visual review and a reviewed accessibility report. Browser
+emulation cannot establish those results.
 
 ## PR90 hosted verification at 4e65ec25
 

@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-002 |
 | Title | Product change log |
-| Document version | v1.17.5 |
+| Document version | v1.17.6 |
 | Last updated | 2026-12-28 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -42,6 +42,11 @@ upgrade and rollback still need qualification.
   installed soak evidence and added native OCR inventory verification.
 
 ### December 28 review follow-up
+
+- At high zoom, the privacy export control and result stay in view.
+  Compact navigation preserves the wider window preference. Forced
+  colors use a visible outline. The [keyboard checks](docs/VERIFICATION_VALIDATION_REPORT.md#keyboard-access-at-high-zoom)
+  used Chromium with synthetic responses.
 
 - New SQLite tables preserve numeric-looking UUIDs. Existing databases and
   migrations are unchanged. PostgreSQL keeps its native UUID type.
