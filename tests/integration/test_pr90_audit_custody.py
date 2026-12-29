@@ -254,3 +254,44 @@ def test_owner_export_removes_partial_csv_on_write_error(
     assert len(partial) == 1
     assert partial[0].is_relative_to(Path(audit.log_dir))
     assert not partial[0].parent.exists()
+
+
+@pytest.mark.parametrize(
+    ("local_offset", "end_hour", "at_start", "partition"),
+    [(-8, 1, True, "20261211"), (10, 19, False, "20261214"), (0, 0, True, "20261211")],
+)
+def test_owner_export_filters_utc_across_local_rotation(
+    app, client, monkeypatch, tmp_path, local_offset, end_hour, at_start, partition
+):
+    seed_login_session(client, app)
+    end = datetime(2026, 12, 13, end_hour, 20, tzinfo=UTC)
+    start = end - timedelta(days=1)
+    included = start if at_start else end
+    outside = timedelta(microseconds=-1 if at_start else 1)
+
+    class Clock(datetime):
+        # The writer can still be on yesterday's file until its hourly rotation.
+        instant = included - timedelta(minutes=30)
+
+        @classmethod
+        def now(cls, tz=None):
+            if tz is not None:
+                return cls.instant.astimezone(tz)
+            return (cls.instant + timedelta(hours=local_offset)).replace(tzinfo=None)
+
+    monkeypatch.setattr(audit_logger, "datetime", Clock)
+    monkeypatch.setattr(compliance_routes, "datetime", Clock)
+    audit = _logger(tmp_path)
+    monkeypatch.setitem(app.extensions, "dle_audit_logger", audit)
+    assert audit.current_date == partition
+    Clock.instant = included
+    wanted = audit.log_audit_event("data_access", action="included")
+    Clock.instant = included + outside
+    audit.log_audit_event("data_access", action="excluded")
+    Clock.instant = end
+    with client.get("/api/v1/compliance/audit/export?days=1") as response:
+        assert response.status_code == 200
+        assert "attachment" in response.headers.get("Content-Disposition", "")
+        rows = list(csv.DictReader(io.StringIO(response.get_data(as_text=True))))
+    assert [row["id"] for row in rows] == [wanted]
+    assert not list(tmp_path.rglob("*.csv"))
