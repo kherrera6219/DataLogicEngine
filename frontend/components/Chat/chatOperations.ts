@@ -44,7 +44,11 @@ export function formatMessageTimestamp(value?: string | null): string {
   if (/^\d{2}:\d{2}$/.test(value)) return value;
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return 'Time unavailable';
-  return parsed.toLocaleString([], { dateStyle: 'short', timeStyle: 'short' });
+  // A local clock reading can occur twice when daylight saving time ends.
+  return parsed.toLocaleString([], {
+    year: 'numeric', month: 'numeric', day: 'numeric',
+    hour: 'numeric', minute: '2-digit', timeZoneName: 'shortOffset',
+  });
 }
 
 export function reconcileHistory(history: ChatMessage[], current: ChatMessage[]): ChatMessage[] {
