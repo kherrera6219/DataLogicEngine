@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { act, render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { AppSidebar } from './AppSidebar';
 import { useAuth } from '@/contexts/AuthContext';
@@ -107,5 +107,34 @@ describe('AppSidebar', () => {
     expect(screen.queryByText(/UKG/i)).not.toBeInTheDocument();
     expect(screen.queryByText('Dashboard')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /expand sidebar/i })).toBeInTheDocument();
+  });
+
+  it('keeps navigation named at high zoom and preserves the wide-window preference', () => {
+    const media = Object.assign(new EventTarget(), { matches: true });
+    vi.stubGlobal('matchMedia', () => media);
+    try {
+      const { unmount } = render(<AppSidebar />);
+      const toggle = screen.getByRole('button', { name: 'Expand sidebar' });
+      const chat = screen.getByRole('link', { name: 'Governed Chat' });
+      expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      fireEvent.click(toggle);
+      expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      chat.focus();
+      fireEvent.keyDown(chat, { key: 'Escape' });
+      expect(toggle).toHaveFocus();
+      expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      fireEvent.click(toggle);
+      fireEvent.blur(toggle, { relatedTarget: document.body });
+      expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      expect(window.localStorage.getItem('ukg.sidebar.collapsed')).toBeNull();
+      act(() => {
+        media.matches = false;
+        media.dispatchEvent(new Event('change'));
+      });
+      expect(toggle).toHaveAccessibleName('Collapse sidebar');
+      unmount();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
