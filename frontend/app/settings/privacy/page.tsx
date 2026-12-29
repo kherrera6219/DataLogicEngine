@@ -18,8 +18,17 @@ export default function PrivacySettingsPage() {
   const [isExporting, setIsExporting] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error' | 'warning', text: string } | null>(null);
+  const feedback = React.useRef<HTMLDivElement>(null);
+  const initiator = React.useRef<Element | null>(null);
+
+  React.useEffect(() => {
+    if (message && (document.activeElement === document.body || document.activeElement === initiator.current)) {
+      feedback.current?.focus();
+    }
+  }, [message]);
 
   const handleExport = async () => {
+    initiator.current = document.activeElement;
     setIsExporting(true);
     setMessage(null);
     try {
@@ -35,6 +44,7 @@ export default function PrivacySettingsPage() {
       a.download = `ukg_data_export_${user?.username || 'user'}.json`;
       document.body.appendChild(a);
       a.click();
+      a.remove();
       window.URL.revokeObjectURL(url);
       
       const reference = response.headers.get('X-DLE-Audit-Reference');
@@ -53,6 +63,7 @@ export default function PrivacySettingsPage() {
       return;
     }
 
+    initiator.current = document.activeElement;
     setIsDeleting(true);
     setMessage(null);
     try {
@@ -80,12 +91,13 @@ export default function PrivacySettingsPage() {
   return (
     <PageLayout
       title="Privacy & Data Management"
+      containerClassName="[overflow-wrap:anywhere]"
       description="Manage your local information and exercise your data rights."
       breadcrumbs={[{ label: "Dashboard", href: "/dashboard" }, { label: "Settings", href: "/settings" }, { label: "Privacy" }]}
     >
 
       {message && (
-        <Alert variant={message.type === 'success' ? 'default' : 'destructive'} className={message.type === 'success' ? 'border-green-500/50 bg-green-500/10' : ''}>
+        <Alert ref={feedback} tabIndex={-1} variant={message.type === 'success' ? 'default' : 'destructive'} className={message.type === 'success' ? 'border-green-500/50 bg-green-500/10' : ''}>
           {message.type === 'success' ? <CheckCircle className="h-4 w-4" /> : <AlertTriangle className="h-4 w-4" />}
           <AlertTitle>{message.type === 'success' ? 'Success' : message.type === 'warning' ? 'Audit warning' : 'Error'}</AlertTitle>
           <AlertDescription>{message.text}</AlertDescription>
@@ -100,7 +112,7 @@ export default function PrivacySettingsPage() {
             <CardDescription>Download your local profile and simulation results as JSON.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="flex items-start gap-4 p-4 rounded-xl bg-muted/50 border border-border">
+            <div className="flex flex-wrap sm:flex-nowrap items-start gap-4 p-4 rounded-xl bg-muted/50 border border-border">
               <FileJson className="h-10 w-10 text-blue-500 shrink-0" />
               <div className="space-y-1">
                 <p className="font-bold text-sm">JSON Format Export</p>
@@ -112,7 +124,7 @@ export default function PrivacySettingsPage() {
             <Button 
               onClick={handleExport} 
               disabled={isExporting}
-              className="w-full sm:w-auto gap-2"
+              className="w-full sm:w-auto h-auto min-h-10 whitespace-normal gap-2"
             >
               {isExporting ? 'Preparing Export...' : <><Download className="h-4 w-4" /> Export My Data (profile and results)</>}
             </Button>
@@ -137,7 +149,7 @@ export default function PrivacySettingsPage() {
               variant="destructive" 
               onClick={handleDelete}
               disabled={isDeleting}
-              className="gap-2"
+              className="max-w-full h-auto min-h-10 whitespace-normal gap-2"
             >
               <Trash2 className="h-4 w-4" /> 
               {isDeleting ? 'Deleting...' : 'Delete My Account & Data'}

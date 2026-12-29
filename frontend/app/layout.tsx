@@ -64,7 +64,7 @@ export default function RootLayout({
                     <ApiErrorBoundary moduleName="UKG Root">
                       <div className="flex h-screen w-full bg-background text-foreground overflow-hidden">
                         <AppSidebar />
-                        <div className="flex-1 flex flex-col min-w-0">
+                        <div className="workspace-column flex-1 flex flex-col min-w-0">
                           <FeatureFlagGate flag="cloudDisclosureBanner">
                             <aside aria-label="Cloud Dependency">
                               <CloudDisclosureBanner />
