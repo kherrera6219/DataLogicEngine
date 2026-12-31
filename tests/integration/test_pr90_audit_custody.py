@@ -216,6 +216,63 @@ def test_owner_receives_verified_application_events_with_inclusive_utc_bounds(
     assert not (tmp_path / "logs").exists()
 
 
+def test_csv_limit_never_overwrites_a_prior_export(tmp_path, audit_clock, monkeypatch):
+    audit = _logger(tmp_path)
+    audit.log_audit_event("data_access", action="read")
+    # Exercise the actual limit without generating 100,000 replica records in CI.
+    rows = audit.get_audit_events() * 100_000
+    monkeypatch.setattr(audit, "_verified_day_events", lambda day: rows)
+    destination = tmp_path / "review.csv"
+    assert audit.export_to_csv(str(destination)) == 100_000
+    with destination.open(newline="", encoding="utf-8") as stream:
+        assert sum(1 for _ in csv.reader(stream)) == 100_001  # includes the header
+    destination.write_bytes(b"preserve earlier export")
+    rows.append(rows[0])
+    with pytest.raises(audit_logger.AuditExportLimitExceeded):
+        audit.export_to_csv(str(destination))
+    assert destination.read_bytes() == b"preserve earlier export"
+
+
+def test_owner_export_counts_only_matching_rows_and_verifies_after_overflow(
+    app, client, tmp_path, monkeypatch, audit_clock
+):
+    seed_login_session(client, app)
+    monkeypatch.setattr(compliance_routes, "datetime", audit_clock)
+    monkeypatch.setattr(audit_logger, "AUDIT_CSV_MAX_EVENTS", 2)
+    audit = _logger(tmp_path)
+    monkeypatch.setitem(app.extensions, "dle_audit_logger", audit)
+    end = audit_clock.instant
+    audit_clock.instant = end - timedelta(days=1, microseconds=1)
+    audit.log_audit_event("data_access", action="excluded")
+    audit_clock.instant = end - timedelta(days=1)
+    first = audit.log_audit_event("data_access", action="first")
+    audit_clock.instant = end
+    last = audit.log_audit_event("data_access", action="last")
+    url = "/api/v1/compliance/audit/export?days=1"
+    with client.get(url) as response:
+        assert response.status_code == 200
+        rows = csv.DictReader(io.StringIO(response.get_data(as_text=True)))
+        assert [row["id"] for row in rows] == [first, last]
+
+    audit.log_audit_event("data_access", action="one more")
+    with client.get(url) as response:
+        assert response.status_code == 422
+        assert response.get_json() == {
+            "status": "error",
+            "message": "More than 100,000 audit events match. Choose a shorter date range.",
+        }
+        assert "Content-Disposition" not in response.headers
+    assert not list(tmp_path.rglob("*.csv"))
+
+    # An overflow must never mask a later integrity failure.
+    (Path(audit.log_dir) / "audit_20261213.jsonl").write_bytes(b"broken\n")
+    with client.get(url) as response:
+        assert response.status_code == 500
+        assert response.get_json()["status"] == "error"
+        assert "Content-Disposition" not in response.headers
+    assert not list(tmp_path.rglob("*.csv"))
+
+
 def test_owner_export_refuses_a_broken_replica(app, client, tmp_path, monkeypatch):
     seed_login_session(client, app)
     audit = _logger(tmp_path)
