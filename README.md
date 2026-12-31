@@ -29,12 +29,12 @@ retrieved, including evidence the model left out.
 > excerpts from local files. Review [what leaves the machine](#data-handling)
 > before adding documents.
 
-**Windows, Linux and coverage passed at [`7d0b13b3`](#verification-snapshot).**
-[Draft #153](https://github.com/kherrera6219/DataLogicEngine/pull/153)
-remains blocked for owner review. Review the
-[current GitHub results](https://github.com/kherrera6219/DataLogicEngine/pull/153/checks)
-for each later revision. The
-[production readiness review](reports/production-readiness/2026/pr90/README.md)
+**Windows, Linux and coverage passed at [`572b26d6`](#verification-snapshot).**
+[PR #153](https://github.com/kherrera6219/DataLogicEngine/pull/153)
+includes the audit download, installer comparison and dependency repairs.
+Review the [latest checks on main](https://github.com/kherrera6219/DataLogicEngine/actions?query=branch%3Amain)
+and the [security and license policy](docs/VULNERABILITY_MANAGEMENT.md).
+The [production readiness review](reports/production-readiness/2026/pr90/README.md)
 covers 90 findings across 14 areas. See the [full PDF](reports/production-readiness/2026/pr90/Production-readiness-review.pdf),
 [December 27 register](reports/production-readiness/2026/pr90/Remediation-status-4.6.0.csv) and
 [remaining work](TODO.md#pr90-follow-up).
@@ -112,7 +112,7 @@ for differences from an earlier installation.
 |---|---|
 | Document ID | DLE-ROOT-001 |
 | Title | Product entry point |
-| Document version | v3.2.7 |
+| Document version | v3.2.8 |
 | Last updated | 2026-12-30 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -476,11 +476,11 @@ cover the export limit and incomplete installer inventories. The unsigned
 installer predates those changes. Signed installation and independent
 review remain open.
 
-| GitHub check | Result at `7d0b13b3` |
+| GitHub check | Result at `572b26d6` |
 |---|---|
-| [Windows](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52485185774/job/162369278200) | 5,328 passed, 19 skipped, zero failures or errors |
-| [Linux](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52485185774/job/162369278714) | 5,321 passed, 26 skipped, zero failures or errors |
-| [Python coverage](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52485185774/job/162382430743) | Backend 84.34%, backend security 83.58%, core 81.42% |
+| [Windows](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52905916414/job/163791564006) | 5,364 passed, 19 skipped, zero failures or errors |
+| [Linux](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52905916414/job/163791564210) | 5,357 passed, 26 skipped, zero failures or errors |
+| [Python coverage](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52905916414/job/163801419789) | Backend 84.35%, backend security 83.62%, core 81.42% |
 
 ### Earlier engineering checkpoints
 

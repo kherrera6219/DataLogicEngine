@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ASR-002 |
 | Title | Verification and validation plan and report |
-| Document version | v1.9.14 |
+| Document version | v1.9.15 |
 | Last updated | 2026-12-30 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -19,6 +19,34 @@
 | Last reviewed | 2026-11-25 |
 | Next-review trigger | Requirement, test method/result, candidate artifact, finding, risk acceptance, or release decision change |
 | Requirements and evidence | Requirements traceability, test suites, CI/release workflows, Phase 0-16 reports, and final release record |
+
+## PR90 integration checks
+
+**December 30, 2026 · Source integration only.** [PR #153](https://github.com/kherrera6219/DataLogicEngine/pull/153)
+merged at [`8a96f6b4`](https://github.com/kherrera6219/DataLogicEngine/commit/8a96f6b4cb386bfb1d8c7526f526a3c5ab0c0d73).
+Its Git tree matched the reviewed head `572b26d6`. GitHub recorded 20
+successful checks. The crash probe and artifact signing were skipped.
+The [skip register](#skip-register) and installed qualification gates remain open.
+
+| Hosted check | Result at `572b26d6` |
+|---|---|
+| [Windows](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52905916414/job/163791564006) | 5,364 passed, 19 skipped and 45 warnings |
+| [Linux](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52905916414/job/163791564210) | 5,357 passed, 26 skipped and 45 warnings |
+| [Python coverage](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52905916414/job/163801419789) | Backend 84.35%, backend security 83.62% and core 81.42% |
+| [Frontend](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52905916414/job/163791564068) | 712 tests in 107 files and three browser groups of 6, 50 and 35 passes |
+| [Windows packaging](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52905916414/job/163791564013) | Installer build, portable launch and resource checks passed |
+| [Security](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52905916418) | Zero npm audit findings and no open code scanning alerts on the PR at verification |
+
+Both suites accounted for 5,383 tests with no failures, setup errors
+or collection errors. Both additional local Windows runs were already
+used. The [owner download measurements](https://github.com/kherrera6219/DataLogicEngine/blob/572b26d67375500f72010c3221d120fcfe1767ba/reports/production-readiness/2026/pr90/README.md#owner-audit-downloads-on-december-30)
+include the earlier probes. Two overlapping requests received HTTP 429
+while the client held the 100,000-event response open. A shorter retry
+returned 50,000 events. A longer range returned HTTP 422. These synthetic
+checks leave sustained load, installed behavior and independent review open.
+
+The [Phase E checks](VULNERABILITY_MANAGEMENT.md#december-30-engineering-checks)
+ran separately. Recheck alerts and workflows on the actual integrated commit.
 
 ## Frontend dependency audit
 
@@ -39,8 +67,8 @@ The new graph removed the nested `path-scurry` copy of `lru-cache`.
 `minipass` 7.1.3 became optional. A clean Windows install in a disposable
 Node 26.1.0 and npm 11.13.0 environment passed dependency resolution
 and `npm audit --audit-level=high` with zero findings at every severity.
-Hosted Node 24, the packaged payload and default branch alerts require
-their own verification.
+See [PR90 integration checks](#pr90-integration-checks) for hosted
+verification. Inspect the final payload and default branch alerts separately.
 
 The [lock](../frontend/package-lock.json) has SHA-256
 `c615151d3ba610ec203109b085f53e4ec453e151824098822d7d3a3acc29aa08`
@@ -76,8 +104,8 @@ The effective rules on `main` still require those three test and coverage
 checks from GitHub Actions. The [six groups and original triage](#phase-a-review-inputs)
 remain available. Retain the [skip register](#skip-register), the November
 sequencing decision and separate Phase B proof. Later revisions require
-their own checks. Installed acceptance, independent review, merge and
-release still require separate decisions.
+their own checks. Kevin subsequently approved source integration.
+Installed acceptance, independent review and release still require separate decisions.
 
 ## December 30 source checks
 

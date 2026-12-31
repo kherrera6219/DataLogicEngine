@@ -6,17 +6,40 @@
 |---|---|
 | Document ID | DLE-00-005 |
 | Title | Documentation collection changelog |
-| Document version | v1.0.28 |
+| Document version | v1.0.29 |
 | Last updated | 2026-12-30 |
 | Status | Reference |
 | Owner | Platform Engineering |
 | Audience | Readers, maintainers and reviewers |
 | Product version | 4.6.0 |
-| Collection release | 2026.12.30.3 |
+| Collection release | 2026.12.30.4 |
 
 Generated from the [document register](document-register.json).
 
 See the [application changelog](../CHANGELOG.md) for product changes.
+
+## 2026.12.30.4 · Application 4.6.0
+
+Record PR90 integration, the Windows and Linux results, Phase E verification and the next offline evaluation gate.
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.29 | Document register |
+| DLE-00-004 | 1.0.29 | Master documentation index |
+| DLE-00-005 | 1.0.29 | Documentation collection changelog |
+| DLE-00-006 | 1.0.29 | Documentation portal |
+| DLE-00-007 | 2.20.30 | Collection version |
+| DLE-00-008 | 1.0.29 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.28 | Governed trace explorer |
+| DLE-06-014 | 1.0.1 | Vulnerability management |
+| DLE-09-024 | 1.0.4 | compliance index |
+| DLE-90-002 | 1.0.29 | Documentation bill of materials |
+| DLE-90-003 | 1.0.29 | Documentation disposition crosswalk |
+| DLE-ASR-002 | 1.9.15 | Verification and validation plan and report |
+| DLE-ASR-008 | 1.9.12 | Release readiness and go-no-go record |
+| DLE-ROOT-001 | 3.2.8 | Product entry point |
+| DLE-ROOT-005 | 1.39.16 | Open production work and release blockers |
+| DLE-ROOT-006 | 1.41.16 | Current checkpoint and next action |
 
 ## 2026.12.30.3 · Application 4.6.0
 

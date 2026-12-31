@@ -41,8 +41,8 @@ jobs:
           git cat-file -e "$TIP^{commit}"
           if [[ "$BASE" =~ ^0+$ ]]; then
             if [[ "$GITHUB_REF" == refs/heads/remediation/phase-e ]]; then
-              # The initial Phase E push branches from the PR90 draft.
-              BASE=$(git merge-base "$TIP" refs/remotes/origin/remediation/production-readiness-90)
+              # A new Phase E branch starts from the integrated main branch.
+              BASE=$(git merge-base "$TIP" refs/remotes/origin/main)
               [[ "$BASE" != "$TIP" ]]
             else
               # Newly created integration branches have no previous tip.

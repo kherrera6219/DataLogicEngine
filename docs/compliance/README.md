@@ -21,7 +21,7 @@ Generated evidence goes in `/reports/remediation/`, never here. This directory i
 
 ## Phase E checks · December 30, 2026
 
-On `remediation/phase-e`, use [Vulnerability management](../VULNERABILITY_MANAGEMENT.md)
+Use [Vulnerability management](../VULNERABILITY_MANAGEMENT.md)
 for failure thresholds, evidence and owner decisions. The
 [workflow](../../.github/workflows/supply-chain.yml) covers introduced
 commits and offline metadata checks. Branch protection, license clearance,
@@ -33,8 +33,9 @@ Kevin directed work to proceed with the [source testing disposition](../VERIFICA
 The three required checks passed on `7d0b13b3`. This supersedes older
 open Phase A status notes for source testing. Keep the installed
 qualification requirements, November sequencing decision, Phase B
-proof and metric stop. CR-E2 work proceeds separately on
-`remediation/phase-e`. Production release remains blocked.
+proof and metric stop. After [source integration](../../HANDOFF.md#december-30-restart-point),
+verify [CR-F1](../../evals/README.md) with the mock corpus. The labeled
+evaluation set requires owner review. Production release remains blocked.
 
 ## Required checks · December 27, 2026
 

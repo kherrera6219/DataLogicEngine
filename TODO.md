@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-005 |
 | Title | Open production work and release blockers |
-| Document version | v1.39.15 |
+| Document version | v1.39.16 |
 | Last updated | 2026-12-30 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -22,7 +22,7 @@
 | Active plan | `PRODUCTION_COMPLETION_PLAN_2026.md` v1.85.0 |
 | Supporting compliance program | `docs/compliance/REMEDIATION_PLAN.md` (CR-A0 … CR-G12); agent entry point `AGENTS.md` |
 | Completed phase | Phase 18 closed incomplete with all unresolved integration transferred without waiver |
-| Current phase | Phase 19 release program with compliance remediation Phases B, D and E in progress. PR90 tracks the 4.6.0 engineering review on a separate branch. Installed acceptance, signing and CP19-M remain open. |
+| Current phase | Phase 19 release program with compliance remediation Phases B, D and E in progress. Verify the Phase F evaluation harness on integrated 4.6.0 source. Installed acceptance, signing and CP19-M remain open. |
 | Release decision | Production/public release: **NO-GO** |
 | Historical backlog | `docs/archive/session-history/TODO_through_2026-07-12.md`, `docs/archive/session-history/TODO_history_2026-07-13_through_2026-12-13.md`, and `docs/archive/session-history/TODO_history_2026-12-13_checkpoint.md` |
 
@@ -31,7 +31,7 @@ conditions, and exit gates remain authoritative in the active root plan.
 
 ## PR90 follow-up
 
-**December 30, 2026 · 4.6.0 · Draft PR and release blocked.** Start at the
+**December 30, 2026 · 4.6.0 · Source integration authorized. Release blocked.** Start at the
 [latest handoff](HANDOFF.md#december-30-restart-point). The [full report](reports/production-readiness/2026/pr90/README.md)
 contains all 14 areas, evidence, recommendations and acceptance checks.
 The [register at `a8aa70ec`](reports/production-readiness/2026/pr90/Remediation-status-4.6.0.csv) records 25 locally
@@ -42,9 +42,10 @@ the original open status.
 
 - [x] Record the [failed npm audit and approved correction](docs/VERIFICATION_VALIDATION_REPORT.md#frontend-dependency-audit).
       Check both runtime and development dependencies without exclusions.
-- [ ] Confirm the corrected hosted audit, Windows packaging and both
-      suites on the same revision. Reconcile default branch alerts after
-      authorized integration. Keep alert and branch decisions separate.
+- [x] Confirm the corrected hosted audit, Windows packaging and both
+      suites [on the same revision](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-integration-checks).
+- [ ] Reconcile default branch alerts and scan results on each change.
+      Keep alert and branch decisions separate.
 - [x] Restore both gateway bindings, keep the readiness assertions and
       [verify the approved source changes](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-phased-repairs).
       Both additional local Windows runs have been used. The second
@@ -77,7 +78,7 @@ the original open status.
 - [x] Verify [the hosted correction at `4e65ec25`](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-hosted-verification-at-4e65ec25).
       Both backend suites, combined coverage, Docker and security passed
       after the CR-D5 evidence refresh. All 213 classifications matched.
-- [ ] Check each later draft head against its own results. Keep PR #153 a draft.
+- [x] Check the final PR #153 revision `572b26d6` against its own results.
       [The three required GitHub Actions checks](docs/VERIFICATION_VALIDATION_REPORT.md#branch-checks-and-hosted-suites)
       now apply to `main` only.
 - [ ] Qualify recovery, service stops and explicitly confirmed deletion
@@ -1461,7 +1462,7 @@ November 16 sequencing decision and independent Phase B exit criteria.
       drills. Owner signing authority (G-SIGN) remains separate and deferred.
 - [x] **CR-E2.** Add [Gitleaks and offline license checks](.github/workflows/supply-chain.yml)
       on `remediation/phase-e` and document [security thresholds and review](docs/VULNERABILITY_MANAGEMENT.md).
-- [ ] **CR-E2.** Review the four controls on the proposed integration,
+- [ ] **CR-E2.** Review the four controls on each change,
       including CodeQL alerts and the existing dependency scans. Reconcile
       the ten missing Python license files, conflicting metadata and
       release notices. Obtain a separate decision on required checks.
@@ -1472,7 +1473,9 @@ November 16 sequencing decision and independent Phase B exit criteria.
       FIPS-*validated module*; same question for Windows DPAPI as used here.
       Make the provider pluggable, report it at startup, document without
       overclaiming. **Owner decision required: which validated module.**
-- [ ] **CR-F1 through CR-F5**. The [offline evaluation harness](evals/README.md)
+- [ ] **CR-F1.** Run the fixed mock corpus from a clean integrated checkout.
+      Verify commit, tree, configuration, provenance and any missing measurements.
+- [ ] **CR-F2 through CR-F5**. The [offline evaluation harness](evals/README.md)
       exercises a controlled corpus. Keep the owner-approved labels,
       source rights, held-out split and evaluation criteria open. Require
       blinded measurements, calibration, unsupported-claim rates and a
