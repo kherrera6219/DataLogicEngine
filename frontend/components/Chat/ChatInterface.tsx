@@ -16,6 +16,8 @@ import { ApiChatMessage, ChatSession } from '@/lib/api/chat';
 import { api, request, ApiError } from '@/lib/api';
 import type { ChatResponse, Message as GatewayMessage, TraceStage } from '@/lib/api/types';
 import { policyBlockReason, releasedAnswer } from '@/lib/traceEvidence';
+import { explainAbstention, needsAbstentionCheck, savedAbstention, searchExplanation } from '@/lib/abstention';
+import { useMessageViewport } from './useMessageViewport';
 import { socketClient, useSocket } from '@/lib/socket';
 import {
   sanitizeFileName,
@@ -200,6 +202,7 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
   const [providerBudget, setProviderBudget] = useState<ProviderBudgetSnapshot | null>(null);
   const [mode, setMode] = useState<'chat' | 'quad'>('chat');
   const [currentSessionId, setCurrentSessionId] = useState<string | null>(null);
+  const messageViewport = useMessageViewport(messages, currentSessionId);
   const [historyRefresh, setHistoryRefresh] = useState(0);
   const [queueRevision, setQueueRevision] = useState(0);
   const [historyError, setHistoryError] = useState(false);
@@ -245,6 +248,7 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
           role: 'assistant',
           content: data.response,
           finalAnswer: data.response,
+          abstention: explainAbstention(data),
           timestamp: formatMessageTimestamp(new Date().toISOString()),
           governedMode: data.mode,
           confidenceDisplay: data.confidence_display,
@@ -321,37 +325,50 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
               : message
           ));
           setMessages(current => reconcileHistory(history, current));
-          const runIds = [...new Set(history.filter((message) => message.modelStatus === 'loading').map((message) => message.runId!))];
+          const runIds = [...new Set(history.filter((message) =>
+            message.role === 'assistant' && message.runId && !message.notice &&
+            (message.modelStatus === 'loading' || needsAbstentionCheck(message.content))
+          ).map((message) => message.runId!))];
           // Bound concurrent local requests for long conversations.
           let nextRun = 0;
-          const loadModels = async () => {
+          const loadTraceMetadata = async () => {
             while (!cancelled && nextRun < runIds.length) {
               const runId = runIds[nextRun++];
               try {
                 const trace = await api.trace.get(runId);
                 if (cancelled) return;
                 // Older records can omit the ID. Never attribute another run's metadata.
-                if (trace.run_id != null && trace.run_id !== runId) {
+                if ((trace.run_id != null && trace.run_id !== runId)
+                  || (trace.session_id != null && trace.session_id !== currentSessionId)) {
                   throw new Error('Saved answer trace identity mismatch');
                 }
                 const model = trace.model_name?.trim();
                 const available = model && !['unknown', 'none', 'offline-queue'].includes(model.toLowerCase());
-                setMessages((current) => current.map((message) => (
-                  message.role === 'assistant' && message.runId === runId
-                    ? { ...message, modelUsed: available ? model : undefined, providerUsed: available ? trace.provider_used || undefined : undefined, modelStatus: available ? undefined : 'unavailable', unsupportedClaimCount: unsupportedClaimCount(trace.data_snapshot?.convergence), warnings: Array.isArray(trace.data_snapshot?.warnings) ? trace.data_snapshot.warnings.filter((warning): warning is string => typeof warning === 'string') : undefined }
-                    : message
-                )));
+                setMessages((current) => current.map((message) => {
+                  if (message.role !== 'assistant' || message.runId !== runId || message.notice) return message;
+                  const matches = trace.run_id === runId && releasedAnswer(trace) === message.content;
+                  const metadata = message.modelStatus === 'loading' ? {
+                    modelUsed: available ? model : undefined,
+                    providerUsed: available ? trace.provider_used || undefined : undefined,
+                    modelStatus: available ? undefined : 'unavailable' as const,
+                    unsupportedClaimCount: unsupportedClaimCount(trace.data_snapshot?.convergence) ?? message.unsupportedClaimCount,
+                    warnings: Array.isArray(trace.data_snapshot?.warnings)
+                      ? trace.data_snapshot.warnings.filter((warning): warning is string => typeof warning === 'string')
+                      : message.warnings,
+                  } : {};
+                  return { ...message, ...metadata, abstention: matches ? savedAbstention(trace) : message.abstention };
+                }));
               } catch {
                 if (cancelled) return;
                 setMessages((current) => current.map((message) => (
-                  message.role === 'assistant' && message.runId === runId
+                  message.role === 'assistant' && message.runId === runId && message.modelStatus === 'loading'
                     ? { ...message, modelStatus: 'unavailable' }
                     : message
                 )));
               }
             }
           };
-          void Promise.all(Array.from({ length: Math.min(4, runIds.length) }, () => loadModels()));
+          void Promise.all(Array.from({ length: Math.min(4, runIds.length) }, () => loadTraceMetadata()));
         }
       } catch (err) {
         if (cancelled) return;
@@ -421,6 +438,7 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
         role: 'assistant',
         content: answer,
         finalAnswer: answer,
+        abstention: savedAbstention(trace),
         timestamp: formatMessageTimestamp(trace.completed_at ?? undefined),
         runId,
         modelUsed: trace.model_name ?? undefined,
@@ -521,6 +539,7 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
           role: 'assistant',
           content: data.response,
           finalAnswer: data.response,
+          abstention: explainAbstention(data),
           timestamp: formatMessageTimestamp(new Date().toISOString()),
           governedMode: data.mode,
           traces: data.trace_summary as TracePipeline | undefined,
@@ -829,6 +848,7 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
     [messages]
   );
   const selectedTraceId = activeRequestId || [...messages].reverse().find((message) => message.runId)?.runId || null;
+  const searchNote = searchExplanation(recordedTrace?.stages, recordedTrace?.runId);
 
   useEffect(() => {
     let cancelled = false;
@@ -971,13 +991,13 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
            </div>
          )}
          {/* Messages */}
-         <div className="flex-1 overflow-y-auto p-6 space-y-6" data-testid="messages-container" aria-live="polite" aria-busy={isLoading}>
+         <div ref={messageViewport} className="min-h-0 flex-1 overflow-y-auto p-6 space-y-6" data-testid="messages-container" aria-live="polite" aria-busy={isLoading}>
             {messages.map((msg) => (
                 <div key={msg.id} data-testid="message-item" className={`flex gap-4 animate-in ...`}>
                    <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 shadow-lg ${msg.role === 'assistant' ? 'bg-blue-600' : 'bg-slate-200 dark:bg-[#2a2a2a] border border-slate-300/70 dark:border-white/10'}`}>
                       {msg.role === 'assistant' ? <Bot className="h-4 w-4 text-white" /> : <User className="h-4 w-4 text-slate-600 dark:text-gray-300" />}
                    </div>
-                   <div className="flex-1 space-y-2">
+                   <div className="min-w-0 flex-1 space-y-2 [overflow-wrap:anywhere]">
                       <div className="flex items-center justify-between">
                          <span className="font-bold text-sm text-slate-900 dark:text-gray-200">{msg.notice ? 'Request status' : msg.role === 'assistant' ? 'UKG Assistant' : 'User'}</span>
                          <span className="text-xs text-slate-500 dark:text-gray-400">{msg.timestamp}</span>
@@ -998,7 +1018,7 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
                          <div className="flex items-center gap-1.5 text-xs text-violet-700 dark:text-violet-300 bg-violet-500/10 px-2 py-1 rounded-md w-fit mb-2 border border-violet-500/20 font-mono">
                             <Target className="h-3 w-3 shrink-0" />
                             <span>
-                              {msg.notice ? 'Attempted model' : 'Answered by'} {msg.providerUsed ? `${msg.providerUsed} · ` : ''}{msg.modelUsed}
+                              {msg.notice || msg.abstention ? 'Attempted model' : 'Answered by'} {msg.providerUsed ? `${msg.providerUsed} · ` : ''}{msg.modelUsed}
                             </span>
                          </div>
                       )}
@@ -1009,7 +1029,7 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
                         <p className="text-xs text-slate-500">Queue: offline-queue (no model has answered yet).</p>
                       )}
 
-                      <div className="text-sm leading-relaxed text-slate-700 dark:text-gray-300">
+                      <div data-message-body className="text-sm leading-relaxed text-slate-700 dark:text-gray-300">
                          {msg.notice ? (
                             <div className="space-y-3">
                               <div role="status" className="rounded-md border border-amber-500/50 bg-amber-500/10 p-3">
@@ -1022,21 +1042,28 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
                             </div>
                          ) : msg.role === 'assistant' ? (
                             <div className="space-y-4">
-                               <AnswerContent text={msg.finalAnswer || msg.content} />
+                               {msg.abstention ? (
+                                 <div role="status" className="space-y-2 rounded-lg border border-amber-500/50 bg-amber-500/10 p-3 text-amber-950 dark:text-amber-100">
+                                   <strong>Answer withheld</strong>
+                                   <p>{msg.abstention.explanation}</p>
+                                   {msg.abstention.noSources && recordedTrace?.runId === msg.runId && searchNote && <p>{searchNote}</p>}
+                                   {msg.runId && <Link className="inline-block underline" href={'/runs/view?id=' + encodeURIComponent(msg.runId)}>Review this trace</Link>}
+                                 </div>
+                               ) : <AnswerContent text={msg.finalAnswer || msg.content} />}
                                <button type="button" className="text-xs underline" onClick={() => {
                                  if (!navigator.clipboard?.writeText) {
                                    toast('Could not copy the answer.', 'error');
                                    return;
                                  }
-                                 void navigator.clipboard.writeText(msg.finalAnswer || msg.content).then(
-                                   () => toast('Answer copied.', 'success'),
+                                 void navigator.clipboard.writeText(msg.abstention?.explanation || msg.finalAnswer || msg.content).then(
+                                   () => toast(msg.abstention ? 'Explanation copied.' : 'Answer copied.', 'success'),
                                    () => toast('Could not copy the answer.', 'error'),
                                  );
-                               }}>Copy answer</button>
+                               }}>{msg.abstention ? 'Copy explanation' : 'Copy answer'}</button>
                                {typeof msg.unsupportedClaimCount === 'number' && msg.unsupportedClaimCount > 0 && (
                                  <p role="status" className="text-xs text-amber-700 dark:text-amber-300">Evidence support was not established for {msg.unsupportedClaimCount} identified claims. This does not mean those claims are false.</p>
                                )}
-                               {msg.runId && <AnswerSources runId={msg.runId} />}
+                               {msg.runId && !msg.abstention?.noSources && <AnswerSources runId={msg.runId} />}
                                {msg.warnings?.includes('provider_fallback_used') && (
                                  <p role="status" className="text-xs text-amber-700 dark:text-amber-300">{fallbackDescription(msg.warnings)}</p>
                                )}
@@ -1112,7 +1139,7 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
          </div>
 
          {/* Input Area */}
-         <div className="p-4 border-t border-white/5 fluent-acrylic z-20">
+         <div className="max-h-[50%] shrink-0 overflow-y-auto p-4 border-t border-white/5 fluent-acrylic z-20">
             <div className="max-w-4xl mx-auto bg-white/80 dark:bg-black/40 border border-slate-300/70 dark:border-white/10 rounded-2xl p-2 relative shadow-2xl backdrop-blur-md transition-all focus-within:ring-1 focus-within:ring-blue-500/30 focus-within:bg-white dark:focus-within:bg-black/60">
                {confirmation && (
                  <div className="p-2" role="alert">

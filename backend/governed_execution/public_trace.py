@@ -212,6 +212,15 @@ def _narrative(
         text = "Applied the governed release decision."
     else:
         text = f"Completed {name}."
+        search = outputs.get("web_search")
+        if (
+            name == "Provider execution"
+            and status == "completed"
+            and isinstance(search, dict)
+            and search.get("requested") is True
+            and search.get("status") == "no_grounding_returned"
+        ):
+            text += " Web search was requested, but the provider returned no usable search references."
     return text[:MAX_PUBLIC_TRACE_NARRATIVE_CHARS]
 
 
