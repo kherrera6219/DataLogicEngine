@@ -19,6 +19,15 @@ Generated evidence goes in `/reports/remediation/`, never here. This directory i
 
 ---
 
+## Phase A source testing · December 30, 2026
+
+Kevin directed work to proceed with the [source testing disposition](../VERIFICATION_VALIDATION_REPORT.md#phase-a-source-testing).
+The three required checks passed on `7d0b13b3`. This supersedes older
+open Phase A status notes for source testing. Keep the installed
+qualification requirements, November sequencing decision, Phase B
+proof and metric stop. CR-E2 work proceeds separately on
+`remediation/phase-e`. Production release remains blocked.
+
 ## Required checks · December 27, 2026
 
 Kevin authorized [three required checks](../VERIFICATION_VALIDATION_REPORT.md#branch-checks-and-hosted-suites)

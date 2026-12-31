@@ -6,8 +6,8 @@
 |---|---|
 | Document ID | DLE-ROOT-002 |
 | Title | Product change log |
-| Document version | v1.17.7 |
-| Last updated | 2026-12-29 |
+| Document version | v1.17.8 |
+| Last updated | 2026-12-30 |
 | Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | active |
@@ -21,6 +21,14 @@
 | Requirements and evidence | Commit history and `reports/production-readiness/2026/` |
 
 ## 4.6.0 pre-production source
+
+December 30, 2026. [Verified on the source branch](docs/VERIFICATION_VALIDATION_REPORT.md#december-30-source-checks).
+
+- Audit CSV requests above 100,000 matching events now return HTTP 422
+  without an attachment. The compliance dashboard offers a one-day range
+  and explains what to do if that still exceeds the limit.
+- The build comparison rejects missing or inconsistent payloads even
+  when the two generated inventories describe the same failure.
 
 December 27, 2026. Engineering evaluation remains restricted to synthetic
 data. The product version is 4.6.0 and Windows file metadata is 4.6.0.0.

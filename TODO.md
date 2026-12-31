@@ -6,8 +6,8 @@
 |---|---|
 | Document ID | DLE-ROOT-005 |
 | Title | Open production work and release blockers |
-| Document version | v1.39.12 |
-| Last updated | 2026-12-29 |
+| Document version | v1.39.13 |
+| Last updated | 2026-12-30 |
 | Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | release_blocked |
@@ -22,7 +22,7 @@
 | Active plan | `PRODUCTION_COMPLETION_PLAN_2026.md` v1.85.0 |
 | Supporting compliance program | `docs/compliance/REMEDIATION_PLAN.md` (CR-A0 … CR-G12); agent entry point `AGENTS.md` |
 | Completed phase | Phase 18 closed incomplete with all unresolved integration transferred without waiver |
-| Current phase | Phase 19 release program with compliance remediation Phases B and D in progress. PR90 tracks the 4.6.0 engineering review on a separate branch. Installed acceptance, signing, Phase A and CP19-M remain open. |
+| Current phase | Phase 19 release program with compliance remediation Phases B, D and E in progress. PR90 tracks the 4.6.0 engineering review on a separate branch. Installed acceptance, signing and CP19-M remain open. |
 | Release decision | Production/public release: **NO-GO** |
 | Historical backlog | `docs/archive/session-history/TODO_through_2026-07-12.md`, `docs/archive/session-history/TODO_history_2026-07-13_through_2026-12-13.md`, and `docs/archive/session-history/TODO_history_2026-12-13_checkpoint.md` |
 
@@ -31,8 +31,8 @@ conditions, and exit gates remain authoritative in the active root plan.
 
 ## PR90 follow-up
 
-**December 29, 2026 · 4.6.0 · Draft PR and release blocked.** Start at the
-[latest handoff](HANDOFF.md#december-29-restart-point). The [full report](reports/production-readiness/2026/pr90/README.md)
+**December 30, 2026 · 4.6.0 · Draft PR and release blocked.** Start at the
+[latest handoff](HANDOFF.md#december-30-restart-point). The [full report](reports/production-readiness/2026/pr90/README.md)
 contains all 14 areas, evidence, recommendations and acceptance checks.
 The [register at `a8aa70ec`](reports/production-readiness/2026/pr90/Remediation-status-4.6.0.csv) records 25 locally
 verified cases, 49 partial responses, 3 recorded decisions and 13 items
@@ -74,7 +74,7 @@ the original open status.
       after the CR-D5 evidence refresh. All 213 classifications matched.
 - [ ] Check each later draft head against its own results. Keep PR #153 a draft.
       [The three required GitHub Actions checks](docs/VERIFICATION_VALIDATION_REPORT.md#branch-checks-and-hosted-suites)
-      now apply to `main` only. Phase A disposition remains separate.
+      now apply to `main` only.
 - [ ] Qualify recovery, service stops and explicitly confirmed deletion
       with disposable data on the real five-service stack. Preserve
       uncertain results and the second owner. Obtain a separate decision
@@ -127,13 +127,16 @@ the original open status.
 - [x] Verify [Windows, Linux and coverage at `f3775f60`](docs/VERIFICATION_VALIDATION_REPORT.md#hosted-verification-at-f3775f60).
       Both platforms accounted for all 5,347 tests. The 19 Windows and
       26 Linux skips are recorded separately.
-- [ ] Measure peak memory during large audit exports. Check live time
-      zone changes and long translated labels on the installed client.
-- [ ] **PRV-03.** Decide whether an export above 100,000 matching events
-      should return HTTP 422 with a request to shorten the period.
-      The [overflow check](docs/VERIFICATION_VALIDATION_REPORT.md#owner-audit-exports-and-dated-evidence)
-      returned only the first 100,000 of 100,001 synthetic records.
-      Do not use a capped download as proof of completeness.
+- [x] **PRV-03.** [Verify 100,000 and 100,001 events](docs/VERIFICATION_VALIDATION_REPORT.md#december-30-source-checks)
+      and measure peak working set. Confirm HTTP 422 on overflow, the
+      manual one-day retry and refusal on damaged custody records.
+- [ ] Repeat on minimum supported hardware with multiple days, variable
+      record sizes and concurrent exports. Check live time zone changes
+      and long translated labels on the installed client.
+- [x] **CR-E3.** Reject incomplete generated inventories in the comparator.
+- [ ] Follow the [installer qualification checklist](docs/RELEASE_READINESS_RECORD.md#installer-qualification-checklist).
+      Two isolated builds, a signed candidate and independent lifecycle
+      testing still require evidence and authorization.
 - [ ] Complete the independent parts of step 10. Establish audit custody
       and the support window. Confirm use-case and supplier review, agree
       on the labeled set and split, and run the approved paired and blinded
@@ -265,8 +268,8 @@ checkout, exact installer, evidence paths and decisions. Resume in this order.
       with the approved locks and isolated services. Run the full patched
       suite with zero failures and zero setup or collection errors. Preserve
       the 4,534 cases collected after the trace checks and justify changes.
-- [ ] Verify the effective Windows Backend Tests requirement on main at
-      integration time. Record CR-A3 disposition and Kevin's Phase A decision.
+- [ ] Recheck the effective Windows Backend Tests requirement on main at
+      integration time. Retain the [source testing decision](docs/VERIFICATION_VALIDATION_REPORT.md#phase-a-source-testing).
 - [x] Compare the 30-day control, 90-day substitution, duplicate sources,
       local title review and failed trace with a separate process after
       restart. See the [CP19-H results](reports/remediation/2026-12-24-CP19-H-local/memory_checks.json).
@@ -376,9 +379,8 @@ checkpoint is archived in
       build.
 
 ## Remaining release gates
-- [ ] Require **Windows Backend Tests** on `main`, verify the effective rule,
-      and record the owner's Phase A disposition. PR #108's post-merge CI/CD,
-      Deploy, and Security runs passed. [Phase A checkpoint](docs/compliance/README.md)
+- [x] Require **Windows Backend Tests** on `main`, verify the effective rule
+      and record the [Phase A source testing disposition](docs/compliance/README.md).
 - [ ] Verify a current recovery point for the installed 4.4.6 retained data
       before replacement. Bind the patched engineering candidate to its
       source commit and digest, then execute installed acceptance for provider,
@@ -563,7 +565,7 @@ documentation checkpoint adds no migration runtime code.
       gates and rebuild.
 - [ ] Disposition the unchanged main-branch unrestricted Ruff and formatting
       findings and unavailable `mypy` separately from this repair. The existing
-      Phase A and CP19-M release gates remain open.
+      CP19-M release gate remains open.
 - [x] Verify PR #98 checks after the Authlib 1.9.1 update. The local audit and
       final PR checks pass; main security, CI/CD, and Deploy also pass at
       `f82e0a86`.
@@ -1387,19 +1389,17 @@ owner-configured model endpoints, and CR-B must still prove that enforcement;
 DORA are out of scope. FedRAMP and SOC 2 do not apply to installed software and
 are removed from the compliance roadmap.
 
-**Phase A is still awaiting formal disposition.** On 2026-11-16 the owner
-authorized Phase B to proceed first; Phases C and D have since been worked
-under the same sequencing. No exit gate is waived.
+**Phase A accepted for source testing on December 30.** Preserve the
+November 16 sequencing decision and independent Phase B exit criteria.
 
 - [x] Confirm the [three required checks on main](docs/VERIFICATION_VALIDATION_REPORT.md#phase-a-review-inputs)
       and run all six CR-A3 groups in isolation at `f3775f60`.
       The [baseline](reports/remediation/BASELINE.md) and
       [original triage](reports/remediation/A3_TRIAGE.md) retain their
       November results.
-- [ ] **Phase A (CR-A0 – CR-A3).** Kevin to review the Windows run,
-      collection count, setup errors, skips and individual triage
-      results and record his disposition. Keep the Phase B sequencing
-      decision and its independent evidence requirements in force.
+- [x] **Phase A (CR-A0 – CR-A3).** Record the [owner-directed source testing decision](docs/VERIFICATION_VALIDATION_REPORT.md#phase-a-source-testing),
+      Windows counts, skips, triage and the required checks. Keep the
+      remaining installed and independent evidence requirements in force.
 - [ ] **CR-B0 – CR-B6 — egress proof:** source work is merged. The egress
       inventory is `reports/remediation/EGRESS_INVENTORY.md`; the default-deny
       guard is `core/security/egress_guard.py`; connector calls route through

@@ -6,8 +6,8 @@
 |---|---|
 | Document ID | DLE-ASR-008 |
 | Title | Release readiness and go-no-go record |
-| Document version | v1.9.10 |
-| Last updated | 2026-12-29 |
+| Document version | v1.9.11 |
+| Last updated | 2026-12-30 |
 | Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | release_blocked |
@@ -29,7 +29,8 @@ was reproduced and repaired. The [hosted suites and coverage gate](VERIFICATION_
 passed at `f3775f60`. GitHub skipped artifact signing and the crash
 reporting probe. Linux visual comparison still lacks reviewed references.
 The fixes postdate the installer. PR #153 remains a
-draft pending owner review. Phase A disposition is still outstanding.
+draft pending owner review. [Phase A source testing](VERIFICATION_VALIDATION_REPORT.md#phase-a-source-testing)
+was accepted on December 30 using the hosted checks at `7d0b13b3`.
 Production provisioning lacks authorization and publisher trust remains open.
 The [build check](../reports/production-readiness/2026/pr90/Engineering-build-4.6.0.json) compares extracted files only.
 
@@ -40,7 +41,9 @@ correction preserved the test assertions and product order. Review the
 and [current draft checks](https://github.com/kherrera6219/DataLogicEngine/pull/153/checks)
 together. The short retrieval transaction, owner audit export, reporting
 period and timestamp display were checked with synthetic data.
-Audit export completeness above 100,000 matching events remains unresolved.
+The [December 30 checks](VERIFICATION_VALIDATION_REPORT.md#december-30-source-checks)
+verified rejection above 100,000 matching events and rejection of incomplete
+generated inventories. The last installer contains neither repair.
 The [step 10 evaluation](VERIFICATION_VALIDATION_REPORT.md#evaluation-scope-and-missing-measurements)
 covered ten cases without measured scores. No independently reviewed operating period,
 installed provider evaluation or accessibility acceptance follows from
@@ -78,8 +81,33 @@ has separate native dependencies. Their redistribution and security review,
 a signed 4.6.0 installer and installed qualification remain open.
 Same-host browsers remain engineering-only under the
 [client profile matrix](INTERFACE_INTEGRATION.md#client-gateway-profiles).
-The release decision still requires independent evidence, Phase A disposition,
+The release decision still requires independent evidence,
 remaining Phase B proof, provider qualification and explicit owner approval.
+
+### Installer qualification checklist
+
+**Blocked before build.** The [earlier engineering package](../reports/production-readiness/2026/pr90/Engineering-build-4.6.0.json)
+predates the current source. Keep these steps tied to the same candidate.
+
+1. Record owner authorization, immutable source, version, toolchain, lock
+   digests and validated recovery point. Resolve redistribution and
+   provenance for the five services and native OCR dependencies. Retain
+   the provisioning, signing and update restrictions until approved.
+2. Preserve [generated inventories](../scripts/generate_release_content_inventory.py)
+   from two clean isolated builds with networking disabled. Require all
+   three payloads, the [comparison report](../scripts/compare_release_content_inventories.py)
+   and an explanation for each differing byte. A compact summary alone
+   cannot establish reproducibility. Keep unsigned and signed hashes separate.
+3. Bind the installer digest, SBOMs, provenance, trusted publisher,
+   timestamp and signature verification to the approved candidate. Retain
+   the rollback package and verify recovery on a second clean host.
+4. On disposable Windows hosts record fresh install and first launch,
+   upgrade from the retained version, repair, interrupted operations,
+   rollback, service restart and removal. Check data custody and access
+   under standard-user and service identities after each transition.
+5. Attach the independently reviewed results, skip dispositions and
+   installed provider, egress, performance and accessibility evidence to
+   CP19-M. Obtain Kevin's explicit release decision before distribution.
 
 ### Historical checkpoints
 

@@ -6,8 +6,8 @@
 |---|---|
 | Document ID | DLE-ROOT-006 |
 | Title | Current checkpoint and next action |
-| Document version | v1.41.12 |
-| Last updated | 2026-12-29 |
+| Document version | v1.41.13 |
+| Last updated | 2026-12-30 |
 | Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | active |
@@ -20,28 +20,36 @@
 | Next-review trigger | Every checkpoint, handoff, blocker, or release-decision change |
 | Requirements and evidence | Active plan, open-work ledger, and `reports/production-readiness/2026/` |
 | Active plan | `PRODUCTION_COMPLETION_PLAN_2026.md` v1.85.0 (release program) |
-| Supporting compliance program | `docs/compliance/REMEDIATION_PLAN.md` (CR-A0 … CR-G12). Phase A remains open; owner authorized Phase B to proceed before its disposition on 2026-11-16. Phase C source work and CR-D1/CR-D2 are merged. Agent entry point: `AGENTS.md`. |
+| Supporting compliance program | `docs/compliance/REMEDIATION_PLAN.md` (CR-A0 … CR-G12). Phase A accepted for source testing. Phase B proof remains open. Phase C source work and CR-D1/CR-D2 are merged. See `AGENTS.md` for agent instructions. |
 | Supporting update plan | `docs/audits/DataLogicEngine_Consolidated_Update_Plan_2026-08-18.md` (CU-2 4.4.3 exact-source portable engineering rebuild is complete while fresh-installed/provider/signing proof remains open; CU-3 deferred to post-release maintenance; CU-4 copy-only scope owner-approved and deferred until after CU-2; CU-5 source/publication partial) |
 | Supporting installed-chat repair plan | `docs/audits/INSTALLED_GOVERNED_CHAT_REPAIR_PLAN_2026-08-26.md` (source work through CHAT-QC-05 and the 4.4.6 clean-commit engineering rebuild are complete; installed CHAT-QC-06 acceptance remains open) |
 | Completed phase | Phase 18 closed incomplete with unresolved integration transferred without waiver |
-| Current phase | Phase 19 release program with compliance remediation Phases B and D in progress. Version 4.6.0 is the pre-production source. The December 26 installation record is historical. Installed acceptance, signing, lifecycle, Phase A and CP19-M remain open. |
+| Current phase | Phase 19 release program with compliance remediation Phases B, D and E in progress. Version 4.6.0 is the pre-production source. The December 26 installation record is historical. Installed acceptance, signing, lifecycle and CP19-M remain open. |
 | Release verdict | Production/public release: **NO-GO** |
 | Historical handoff | `docs/archive/session-history/HANDOFF_2026-12-11_through_2026-12-13.md`, `docs/archive/session-history/HANDOFF_2026-07-13_through_2026-12-10.md` and `docs/archive/session-history/HANDOFF_through_2026-07-12.md` |
 
-## December 29 restart point
+## December 30 restart point
 
 **[Draft PR #153](https://github.com/kherrera6219/DataLogicEngine/pull/153)
 remains blocked for owner review. Production and public release are NO-GO.**
 Use `remediation/production-readiness-90` in `C:\workspace\DLE-PR90`.
 Keep the primary checkout on `main` and preserve unrelated local files.
 
-**[All three required checks passed at `f3775f60`](docs/VERIFICATION_VALIDATION_REPORT.md#hosted-verification-at-f3775f60).**
-Windows passed 5,328 with 19 skips. Linux passed 5,321 with 26 skips.
-Neither run reported failures or errors. Match any later commit to
-[its own checks](https://github.com/kherrera6219/DataLogicEngine/pull/153/checks).
-The [Phase A evidence](docs/VERIFICATION_VALIDATION_REPORT.md#phase-a-review-inputs)
-includes all six targeted groups and the effective rules on `main`.
-Phase A still requires Kevin's disposition.
+**[Phase A accepted for source testing](docs/VERIFICATION_VALIDATION_REPORT.md#phase-a-source-testing).**
+All three required checks passed at `7d0b13b3`. Check [the current draft](https://github.com/kherrera6219/DataLogicEngine/pull/153/checks)
+against its own revision. Both extra local Windows runs are spent.
+Keep the November sequencing decision, the skip register and the
+separate installed, provider and release gates.
+
+**[December 30 source checks](docs/VERIFICATION_VALIDATION_REPORT.md#december-30-source-checks).**
+The owner export refuses more than 100,000 matching events with HTTP 422.
+The installer comparator rejects failed and incomplete generated inventories.
+Use the [qualification checklist](docs/RELEASE_READINESS_RECORD.md#installer-qualification-checklist)
+before requesting a new build. Kevin authorized separate CR-E2 work on
+`remediation/phase-e` for CI secret scanning and offline license evidence.
+Keep settings, signing, deployment and legal decisions separate.
+
+### December 29 evidence
 
 After the [passing checks at `4e65ec25`](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-hosted-verification-at-4e65ec25),
 Windows failed on the same [transcript fixture](docs/VERIFICATION_VALIDATION_REPORT.md#windows-transcript-order)
@@ -61,10 +69,6 @@ Self-assessment PDFs show observation bounds and execution times.
 Chat distinguishes repeated local hours by offset. The production
 bundle, signing, updates and distribution remain blocked. Confirm the
 [remaining work](TODO.md#pr90-follow-up) before any qualification.
-
-**Decision still open.** The [audit export limit](docs/VERIFICATION_VALIDATION_REPORT.md#owner-audit-exports-and-dated-evidence)
-can omit matching events above 100,000 without a warning. A response
-change needs Kevin's decision. No real records were used.
 
 ### December 28 evidence
 
@@ -193,7 +197,7 @@ CP19-M remain open.
 
 ## Earlier December 27 fixture checkpoint
 
-This section preserves the earlier stop. Use the [current instructions](#december-29-restart-point)
+This section preserves the earlier stop. Use the [current instructions](#december-30-restart-point)
 for later approvals and verification.
 
 **[Draft PR #153](https://github.com/kherrera6219/DataLogicEngine/pull/153)

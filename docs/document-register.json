@@ -1,7 +1,7 @@
 {
   "schema_version": "dle.document-register.v1",
   "product_version": "4.6.0",
-  "collection_release": "2026.12.29.2",
+  "collection_release": "2026.12.30.1",
   "sections": {
     "24": "Architecture decisions",
     "25": "Application change history",
@@ -453,29 +453,29 @@
       "id": "DLE-ROOT-001",
       "path": "README.md",
       "title": "Product entry point",
-      "revision": "3.2.6",
+      "revision": "3.2.7",
       "status": "In Review",
       "owner": "Product Engineering",
-      "last_updated": "2026-12-29",
+      "last_updated": "2026-12-30",
       "section": "01",
       "kind": "explanation",
       "class": "product_public",
       "assurance_status": "release_blocked",
-      "sha256": "99252cf0b15886fe6494678047259dd02d54d6dd1b9198272ea2b0d6738aab69"
+      "sha256": "b637f608db4d6641da2ecd5478502b9bd03454a60673ea50f12a349752b6ce34"
     },
     "DLE-ROOT-002": {
       "id": "DLE-ROOT-002",
       "path": "CHANGELOG.md",
       "title": "Product change log",
-      "revision": "1.17.7",
+      "revision": "1.17.8",
       "status": "In Review",
       "owner": "Release Engineering",
-      "last_updated": "2026-12-29",
+      "last_updated": "2026-12-30",
       "section": "25",
       "kind": "reference",
       "class": "product_public",
       "assurance_status": "active",
-      "sha256": "79978fe435b64a6f02226caa77bca68accc966021b2c8c63714b6c550b755bb8"
+      "sha256": "d7ab82bb65c5820e61140335ce9eb91cef33f9e9754975d691416006a318b6e2"
     },
     "DLE-ROOT-003": {
       "id": "DLE-ROOT-003",
@@ -512,29 +512,29 @@
       "id": "DLE-ROOT-005",
       "path": "TODO.md",
       "title": "Open production work and release blockers",
-      "revision": "1.39.12",
+      "revision": "1.39.13",
       "status": "In Review",
       "owner": "Production Program Owner",
-      "last_updated": "2026-12-29",
+      "last_updated": "2026-12-30",
       "section": "09",
       "kind": "record",
       "class": "engineering_maintenance",
       "assurance_status": "release_blocked",
-      "sha256": "8f7108159632febbea8db96dce10ce2ef414d1b26ddc0e652c2df01a2b522782"
+      "sha256": "6de96d01ed3b8b43f9adf33188d0ec47f67083a6db9f0b359245fee277420e3b"
     },
     "DLE-ROOT-006": {
       "id": "DLE-ROOT-006",
       "path": "HANDOFF.md",
       "title": "Current checkpoint and next action",
-      "revision": "1.41.12",
+      "revision": "1.41.13",
       "status": "In Review",
       "owner": "Production Program Owner",
-      "last_updated": "2026-12-29",
+      "last_updated": "2026-12-30",
       "section": "09",
       "kind": "record",
       "class": "engineering_maintenance",
       "assurance_status": "active",
-      "sha256": "5c81b599fe0863e9afe9412a9ad1e9e81364523dd7d7ff59715e1a0332e5ded6"
+      "sha256": "57dfebde36cd1bc5c7a31eee2897dc6565a38d4ba96ad80ca868757b3264d999"
     },
     "DLE-PROD-001": {
       "id": "DLE-PROD-001",
@@ -815,10 +815,10 @@
       "id": "DLE-ASR-002",
       "path": "docs/VERIFICATION_VALIDATION_REPORT.md",
       "title": "Verification and validation plan and report",
-      "revision": "1.9.12",
+      "revision": "1.9.13",
       "status": "In Review",
       "owner": "Quality Engineering",
-      "last_updated": "2026-12-29",
+      "last_updated": "2026-12-30",
       "section": "08",
       "kind": "record",
       "class": "assurance_release_external",
@@ -830,7 +830,7 @@
         "DLE-99-124",
         "DLE-99-129"
       ],
-      "sha256": "78dccf765644f091473154ebe462162d17562e95b140a18f5be0656d18d4af3c"
+      "sha256": "587f3dcda8b3517f6a38d11b44c3863b7901c81a3ed2a85f837be2695f42ba92"
     },
     "DLE-ASR-003": {
       "id": "DLE-ASR-003",
@@ -924,10 +924,10 @@
       "id": "DLE-ASR-008",
       "path": "docs/RELEASE_READINESS_RECORD.md",
       "title": "Release readiness and go-no-go record",
-      "revision": "1.9.10",
+      "revision": "1.9.11",
       "status": "In Review",
       "owner": "Release Authority",
-      "last_updated": "2026-12-29",
+      "last_updated": "2026-12-30",
       "section": "09",
       "kind": "record",
       "class": "assurance_release_external",
@@ -935,7 +935,7 @@
       "supersedes": [
         "DLE-99-093"
       ],
-      "sha256": "5275e241baffc13c786c30c69a0b013d9b58ad3e72bb69aae3e34f6ebf4d2668"
+      "sha256": "3ceae8a1a0380dc790d6ea44c53da2012c89bfeaed2b44905ad3906bda5a497b"
     },
     "DLE-EXT-001": {
       "id": "DLE-EXT-001",
@@ -1000,24 +1000,24 @@
       "id": "DLE-00-002",
       "path": "docs/HANDBOOK.md",
       "title": "Engineering handbook",
-      "revision": "1.1.4",
+      "revision": "1.1.5",
       "status": "Reference",
       "owner": "Product Engineering",
-      "last_updated": "2026-12-29",
+      "last_updated": "2026-12-30",
       "section": "00",
       "kind": "how-to",
       "class": "engineering_maintenance",
       "assurance_status": "qualification_only",
-      "sha256": "59a127dfb244f8794602746745fddc7826fe590a8dff6558378861490baf30ce"
+      "sha256": "5a28bfa26148f2dfff310d2c02b8224e7e7c408017a374f974574fe1ddb9ba46"
     },
     "DLE-00-003": {
       "id": "DLE-00-003",
       "path": "docs/document-register.json",
       "title": "Document register",
-      "revision": "1.0.25",
+      "revision": "1.0.26",
       "status": "Reference",
       "owner": "Platform Engineering",
-      "last_updated": "2026-12-29",
+      "last_updated": "2026-12-30",
       "section": "00",
       "kind": "reference"
     },
@@ -1025,10 +1025,10 @@
       "id": "DLE-00-004",
       "path": "docs/MASTER_INDEX.md",
       "title": "Master documentation index",
-      "revision": "1.0.25",
+      "revision": "1.0.26",
       "status": "Reference",
       "owner": "Platform Engineering",
-      "last_updated": "2026-12-29",
+      "last_updated": "2026-12-30",
       "section": "00",
       "kind": "reference"
     },
@@ -1036,10 +1036,10 @@
       "id": "DLE-00-005",
       "path": "docs/DOCUMENTATION_CHANGELOG.md",
       "title": "Documentation collection changelog",
-      "revision": "1.0.25",
+      "revision": "1.0.26",
       "status": "Reference",
       "owner": "Platform Engineering",
-      "last_updated": "2026-12-29",
+      "last_updated": "2026-12-30",
       "section": "00",
       "kind": "reference"
     },
@@ -1047,10 +1047,10 @@
       "id": "DLE-00-006",
       "path": "docs/README.md",
       "title": "Documentation portal",
-      "revision": "1.0.25",
+      "revision": "1.0.26",
       "status": "Reference",
       "owner": "Platform Engineering",
-      "last_updated": "2026-12-29",
+      "last_updated": "2026-12-30",
       "section": "00",
       "kind": "reference"
     },
@@ -1058,10 +1058,10 @@
       "id": "DLE-00-007",
       "path": "docs/DOCS_VERSION.json",
       "title": "Collection version",
-      "revision": "2.20.26",
+      "revision": "2.20.27",
       "status": "Reference",
       "owner": "Platform Engineering",
-      "last_updated": "2026-12-29",
+      "last_updated": "2026-12-30",
       "section": "00",
       "kind": "reference"
     },
@@ -1153,10 +1153,10 @@
       "id": "DLE-00-008",
       "path": "config/documentation-authority.json",
       "title": "Documentation authority compatibility view",
-      "revision": "1.0.25",
+      "revision": "1.0.26",
       "status": "Reference",
       "owner": "Platform Engineering",
-      "last_updated": "2026-12-29",
+      "last_updated": "2026-12-30",
       "section": "00",
       "kind": "reference"
     },
@@ -1176,10 +1176,10 @@
       "id": "DLE-90-002",
       "path": "docs/DOCUMENTATION_BOM.md",
       "title": "Documentation bill of materials",
-      "revision": "1.0.25",
+      "revision": "1.0.26",
       "status": "Reference",
       "owner": "Platform Engineering",
-      "last_updated": "2026-12-29",
+      "last_updated": "2026-12-30",
       "section": "90",
       "kind": "reference"
     },
@@ -1187,10 +1187,10 @@
       "id": "DLE-90-003",
       "path": "docs/DOCUMENTATION_CROSSWALK.md",
       "title": "Documentation disposition crosswalk",
-      "revision": "1.0.25",
+      "revision": "1.0.26",
       "status": "Reference",
       "owner": "Platform Engineering",
-      "last_updated": "2026-12-29",
+      "last_updated": "2026-12-30",
       "section": "90",
       "kind": "reference"
     },
@@ -1358,11 +1358,11 @@
       "id": "DLE-04-002",
       "path": "docs/atlas/index.html",
       "title": "Governed trace explorer",
-      "revision": "1.0.24",
+      "revision": "1.0.25",
       "status": "Reference",
       "assurance_status": "qualification_only",
       "owner": "Architecture",
-      "last_updated": "2026-12-29",
+      "last_updated": "2026-12-30",
       "section": "04",
       "kind": "reference",
       "report_sha256_lf": "c6cfe1adebe835ba7c6e35b562601688b65c5c8f07096b76d7907c92305be6ff"
@@ -4140,13 +4140,13 @@
       "id": "DLE-09-024",
       "path": "docs/compliance/README.md",
       "title": "compliance index",
-      "revision": "1.0.1",
+      "revision": "1.0.2",
       "status": "Reference",
       "owner": "Production Program Owner",
-      "last_updated": "2026-12-27",
+      "last_updated": "2026-12-30",
       "section": "09",
       "kind": "record",
-      "sha256": "7c0b8bbf2a883b6bb0bafd33e05bf4bbb4ecbc34eddcff1742559e88b98c894c"
+      "sha256": "0808191ceaf3f54a075b6c86852b4a26d79c2485473a59a2f3dfeed8cd668d0a"
     },
     "DLE-09-025": {
       "id": "DLE-09-025",
@@ -8463,6 +8463,115 @@
           "title": "Governed trace explorer",
           "revision": "1.0.24",
           "fingerprint": "bc0700ffd5bc85224e98025bf891671be1e5a5fa0e269cb8694e0184e9727f51"
+        }
+      }
+    },
+    {
+      "release": "2026.12.30.1",
+      "product_version": "4.6.0",
+      "note": "Record Phase A source testing, audit export capacity, installer comparison and qualification requirements",
+      "changes": {
+        "DLE-ROOT-001": {
+          "path": "README.md",
+          "title": "Product entry point",
+          "revision": "3.2.7",
+          "fingerprint": "8c395d05bbce955b1f624a03001c1cebe73cc9e37161d08c2fd6b2807aa3e8a1"
+        },
+        "DLE-ROOT-002": {
+          "path": "CHANGELOG.md",
+          "title": "Product change log",
+          "revision": "1.17.8",
+          "fingerprint": "563d578ab38d93e8ef19c575e364c85ffe823ef16b033fc23e8788c962a715d9"
+        },
+        "DLE-ROOT-005": {
+          "path": "TODO.md",
+          "title": "Open production work and release blockers",
+          "revision": "1.39.13",
+          "fingerprint": "20dc187a82d3aa91db00caa366341d35acf860818087f6a569a80e1d178affec"
+        },
+        "DLE-ROOT-006": {
+          "path": "HANDOFF.md",
+          "title": "Current checkpoint and next action",
+          "revision": "1.41.13",
+          "fingerprint": "a860724058f1e4662fa0716367db04431ae02cf6c5c519ae7e6b652191130c47"
+        },
+        "DLE-ASR-002": {
+          "path": "docs/VERIFICATION_VALIDATION_REPORT.md",
+          "title": "Verification and validation plan and report",
+          "revision": "1.9.13",
+          "fingerprint": "4a13c72597278b0d0be37ae31fc6ae5224566ffef6f8bca1eb0d45af78a51d05"
+        },
+        "DLE-ASR-008": {
+          "path": "docs/RELEASE_READINESS_RECORD.md",
+          "title": "Release readiness and go-no-go record",
+          "revision": "1.9.11",
+          "fingerprint": "c1a2af9cc688709c3672d3ddbbe62a5ef033d079f806c8879473b287ed965025"
+        },
+        "DLE-00-002": {
+          "path": "docs/HANDBOOK.md",
+          "title": "Engineering handbook",
+          "revision": "1.1.5",
+          "fingerprint": "8bbb93221e646d61f688e91613041eb966602932e99af4a0c9bb96d05ea29ac5"
+        },
+        "DLE-00-003": {
+          "path": "docs/document-register.json",
+          "title": "Document register",
+          "revision": "1.0.26",
+          "fingerprint": "7fbfeeaf7531688a8b19a0e8cb6847d9a6ca39ccfa9d7718b96660c606bb477d"
+        },
+        "DLE-00-004": {
+          "path": "docs/MASTER_INDEX.md",
+          "title": "Master documentation index",
+          "revision": "1.0.26",
+          "fingerprint": "d420de10a9b548401d071a12d0659fe25ebef466f4d61d5d20cad6a5c5a6e516"
+        },
+        "DLE-00-005": {
+          "path": "docs/DOCUMENTATION_CHANGELOG.md",
+          "title": "Documentation collection changelog",
+          "revision": "1.0.26",
+          "fingerprint": "8cd9fe775ab7ea5f716b31f450da82a7075a1d707556403137a05bb2b16ca529"
+        },
+        "DLE-00-006": {
+          "path": "docs/README.md",
+          "title": "Documentation portal",
+          "revision": "1.0.26",
+          "fingerprint": "ef1f35622cf77f64503709931555bc3eae4c1c11d5d7ceff100b8157602f7d38"
+        },
+        "DLE-00-007": {
+          "path": "docs/DOCS_VERSION.json",
+          "title": "Collection version",
+          "revision": "2.20.27",
+          "fingerprint": "e6c4dfd991910678530f361b6e93f63c9e46ec8eea12e77365d9348b22128816"
+        },
+        "DLE-00-008": {
+          "path": "config/documentation-authority.json",
+          "title": "Documentation authority compatibility view",
+          "revision": "1.0.26",
+          "fingerprint": "b50a12fb37c31c7b61d88611e689da0ffa4d40ac88720e619c073e65928f1d5b"
+        },
+        "DLE-90-002": {
+          "path": "docs/DOCUMENTATION_BOM.md",
+          "title": "Documentation bill of materials",
+          "revision": "1.0.26",
+          "fingerprint": "cdd1b9a29b25dfdcd611f89e47f15cba425a6ac88939a883a456922cc95ded29"
+        },
+        "DLE-90-003": {
+          "path": "docs/DOCUMENTATION_CROSSWALK.md",
+          "title": "Documentation disposition crosswalk",
+          "revision": "1.0.26",
+          "fingerprint": "b1173014b0c46ab0f108a757602069416f976151f0189b8c24522489db06422b"
+        },
+        "DLE-04-002": {
+          "path": "docs/atlas/index.html",
+          "title": "Governed trace explorer",
+          "revision": "1.0.25",
+          "fingerprint": "7195fc95e7b7064ff234e7b7dd2770b29610ef65b4bb6401aa8d1b9546ed31ea"
+        },
+        "DLE-09-024": {
+          "path": "docs/compliance/README.md",
+          "title": "compliance index",
+          "revision": "1.0.2",
+          "fingerprint": "963a2ff3158df829517a7f591f1adf202f508d7976e8a986b6098088df90164a"
         }
       }
     }

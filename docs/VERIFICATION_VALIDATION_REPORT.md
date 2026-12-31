@@ -6,8 +6,8 @@
 |---|---|
 | Document ID | DLE-ASR-002 |
 | Title | Verification and validation plan and report |
-| Document version | v1.9.12 |
-| Last updated | 2026-12-29 |
+| Document version | v1.9.13 |
+| Last updated | 2026-12-30 |
 | Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | release_blocked |
@@ -19,6 +19,92 @@
 | Last reviewed | 2026-11-25 |
 | Next-review trigger | Requirement, test method/result, candidate artifact, finding, risk acceptance, or release decision change |
 | Requirements and evidence | Requirements traceability, test suites, CI/release workflows, Phase 0-16 reports, and final release record |
+
+## Phase A source testing
+
+**December 30, 2026 · CR-A0 through CR-A3 · Accepted for source testing.**
+Kevin directed work to proceed with the recommended source disposition.
+The [hosted run at `7d0b13b3`](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52485185774)
+accounted for 5,347 cases on each platform, above both prior baselines.
+[Windows](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52485185774/job/162369278200)
+passed 5,328 and skipped 19. [Linux](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52485185774/job/162369278714)
+passed 5,321 and skipped 26. Both had zero failures and zero collection
+or setup errors. [Combined coverage](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52485185774/job/162382430743)
+passed at 84.34% for backend, 83.58% for backend security and 81.42% for core.
+The [security run](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52485185768)
+also passed. Artifact signing and the crash probe were skipped.
+
+The effective rules on `main` still require those three test and coverage
+checks from GitHub Actions. The [six groups and original triage](#phase-a-review-inputs)
+remain available. Retain the [skip register](#skip-register), the November
+sequencing decision and separate Phase B proof. Later revisions require
+their own checks. Installed acceptance, independent review, merge and
+release still require separate decisions.
+
+## December 30 source checks
+
+**PR90 · Windows · Synthetic data.** At `f8b73aac`, 228 focused cases
+passed together with no failures, skips, collection errors or setup errors.
+The selection covered audit custody, documentation, algorithm authority,
+load, recovery, packaging and dependency controls. Its JUnit SHA-256 was
+`fe044337e11009d656446779565d19c29ec93968ce596201cc4f8631a1d843e2`.
+The narrower checks below overlap. Neither additional full local Windows
+run remains available.
+
+### Audit export capacity
+
+**PRV-03.** The [earlier incident](#owner-audit-exports-and-dated-evidence)
+reproduced on `7d0b13b3` with authenticated HTTP, a synthetic primary log
+and its verified replica. The exporter used a capped query as evidence
+that every match was present. The [CSV writer](../backend/security/audit_logger.py)
+now reads one additional match and verifies all candidate partitions.
+At `73a47607` it refuses overflow before opening a destination. The
+[route](../backend/routes/compliance_routes.py) returns HTTP 422 and
+`{"status":"error","message":"More than 100,000 audit events match. Choose a shorter date range."}`.
+The [regression tests](../tests/integration/test_pr90_audit_custody.py)
+followed separately at `87ba15e2`. All 86 audit checks passed. A later
+corrupt partition still produces a custody failure.
+
+| One-day matches | Result | Response time | Peak process working set |
+|---:|---|---:|---:|
+| 100,001 before | HTTP 200, only 100,000 rows | 4.032 s | 432,377,856 bytes |
+| 100,000 after | HTTP 200, 100,000 ordered rows, 22,600,083 CSV bytes | 4.142 s | 432,631,808 bytes |
+| 100,001 after | HTTP 422, 98 JSON bytes, no attachment | 2.870 s | 432,705,536 bytes |
+
+Each measurement used a separate Windows process with fixed-size synthetic
+details. Timings include the response body and exclude CSV parsing. Neither
+repaired request left a CSV. Process peaks include the application and test
+harness. Larger records, full-day verification and simultaneous downloads
+can raise memory use. These observations do not establish a memory bound.
+
+The [dashboard](../frontend/app/admin/compliance/page.tsx) at `f22d491c`
+offers a one-day interval. At `0013929f`, 13 focused client and dashboard
+checks passed. Three additional disposable cases exercised the real client
+and dashboard against simulated HTTP responses. Refusal started no download
+or automatic retry. Manual retry preserved the CSV for both observed MIME
+types. A one-day refusal directed the owner to support.
+
+### Installer comparison and dependency checks
+
+**CR-E3.** Two failed inventories with a missing portable payload had
+compared equal because both counts and missing digests matched. Kevin
+approved the [comparator correction](../scripts/compare_release_content_inventories.py)
+at `fd4919e1` and [separate tests](../tests/unit/test_release_reproducibility.py)
+at `f8b73aac`. The CLI accepted equal complete inventories and refused
+missing, empty and changed payloads. The 53 focused cases included
+28 new regressions. The compact summary format remains available for
+comparison only. No clean build pair or signed candidate was produced.
+
+At `7d0b13b3`, 36 preflight and load checks and 55 dependency and
+governance checks passed in separate selections. Three synthetic waves
+with two workers completed 18 jobs at 6.39 jobs/s. Submit to readback
+took 536.22 ms at p95. Six recovery cases took 258.17 ms at p95.
+The history probes used 22 SQL statements per cycle at both 20 and
+200 rows. This sample cannot establish sustained installed capacity.
+Checks covered 15 lock controls, 96 pinned action references and 26
+release governance controls. The service SBOM listed six components.
+Redistribution and production provisioning remain unapproved. Follow
+the [installer checklist](RELEASE_READINESS_RECORD.md#installer-qualification-checklist).
 
 ## Hosted verification at f3775f60
 
@@ -165,12 +251,11 @@ exact UTC bounds. At `fc704a98`, 84 checks passed with zero skips or
 errors, including negative and positive offsets and delayed midnight
 rotation. A JUnit warning concerned test metadata in the MCP case.
 
-**Export completeness remains open.** A synthetic reader supplied
+**Initial overflow observation.** A synthetic reader supplied
 100,001 events and the existing export returned 100,000 CSV rows.
 The CSV does not signal truncation. A download at that limit cannot
-establish completeness. Kevin must decide how an oversized request
-should be reported. The attachment is buffered in memory. Peak memory at
-the limit remains unqualified.
+establish completeness on that revision. See the [subsequent correction
+and measurements](#audit-export-capacity). The attachment is buffered in memory.
 
 **PRV-05.** At `7e3b6168` the [generator](../backend/reports/compliance.py)
 rejects records outside an explicit inclusive interval before writing
