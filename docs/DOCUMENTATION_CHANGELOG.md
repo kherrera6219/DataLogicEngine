@@ -6,17 +6,35 @@
 |---|---|
 | Document ID | DLE-00-005 |
 | Title | Documentation collection changelog |
-| Document version | v1.0.37 |
+| Document version | v1.0.38 |
 | Last updated | 2026-12-31 |
 | Status | Reference |
 | Owner | Platform Engineering |
 | Audience | Readers, maintainers and reviewers |
 | Product version | 4.6.0 |
-| Collection release | 2026.12.31.5 |
+| Collection release | 2026.12.31.6 |
 
 Generated from the [document register](document-register.json).
 
 See the [application changelog](../CHANGELOG.md) for product changes.
+
+## 2026.12.31.6 · Application 4.6.0
+
+Remove superseded legacy config files (axis_14_17_governance_schema.yaml, master_orchestration_registry.yaml, config/config.env), clean empty docs directories and local clutter, and refresh file inventory
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.38 | Document register |
+| DLE-00-004 | 1.0.38 | Master documentation index |
+| DLE-00-005 | 1.0.38 | Documentation collection changelog |
+| DLE-00-006 | 1.0.38 | Documentation portal |
+| DLE-00-007 | 2.20.39 | Collection version |
+| DLE-00-008 | 1.0.38 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.37 | Governed trace explorer |
+| DLE-90-002 | 1.0.38 | Documentation bill of materials |
+| DLE-90-003 | 1.0.38 | Documentation disposition crosswalk |
+| DLE-90-004 | 1.3.0 | File inventory |
+| DLE-90-005 | 1.3.0 | Repository structure |
 
 ## 2026.12.31.5 · Application 4.6.0
 
