@@ -2,7 +2,7 @@
 
 from threading import BoundedSemaphore, Lock
 
-from flask import current_app, jsonify, request
+from flask import current_app, jsonify, request, request_finished
 
 # Each app owns a finite set of pools. GETs used for navigation and polling
 # never borrow execution slots. Aliases resolve to the same view function.
@@ -40,6 +40,38 @@ GROUPS = {
 }
 VIEW_GROUP = {name: group for group, (_, names) in GROUPS.items() for name in names}
 _LEASE = "dle.owner_admission"
+_PENDING_STREAM = "dle.owner_admission.stream"
+
+
+def _transfer_stream_lease(sender, response, **kwargs):
+    """Wrap delivery only after ETag and compression have processed the body."""
+    environ = request.environ
+    pending = environ.get(_PENDING_STREAM)
+    if pending is None or pending[0] is not response:
+        return
+    original = pending[1]
+    if (
+        response.is_streamed
+        and original is not response.response
+        and hasattr(original, "close")
+    ):
+        # A streaming compressor can replace the iterable without taking
+        # ownership of its close callback. Buffered responses retain it.
+        response.call_on_close(original.close)
+    if response.status_code in (204, 304) or request.method == "HEAD":
+        del environ[_PENDING_STREAM]
+        return
+    # A buffered iterable would otherwise lose Werkzeug's automatic length
+    # when we wrap it in the delivery generator.
+    if (
+        response.is_sequence
+        and response.content_length is None
+        and response.automatically_set_content_length
+    ):
+        response.content_length = response.calculate_content_length()
+    _hold_stream(response, environ[_LEASE])
+    del environ[_PENDING_STREAM]
+    del environ[_LEASE]
 
 
 def _hold_stream(response, pool):
@@ -106,17 +138,23 @@ def install_owner_admission(app, is_owner):
         return None
 
     @app.after_request
-    def transfer_stream_lease(response):
-        if response.is_streamed:
-            pool = request.environ.pop(_LEASE, None)
-            if pool is not None:
-                # send_file normally bypasses Response.close. Keep the iterable
-                # streaming through Werkzeug so a disconnect also frees its slot.
-                _hold_stream(response, pool)
+    def prepare_stream(response):
+        if _LEASE in request.environ and response.is_streamed:
+            # Let middleware read send_file responses without treating those
+            # reads as delivery. Preserve the original for 304 or error cleanup.
+            response.direct_passthrough = False
+            request.environ[_PENDING_STREAM] = (response, response.response)
         return response
+
+    request_finished.connect(_transfer_stream_lease, sender=app)
 
     @app.teardown_request
     def release_owner_slot(_error):
+        pending = request.environ.pop(_PENDING_STREAM, None)
         pool = request.environ.pop(_LEASE, None)
         if pool is not None:
-            pool.release()
+            try:
+                if pending is not None:
+                    pending[0].close()
+            finally:
+                pool.release()
