@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-005 |
 | Title | Open production work and release blockers |
-| Document version | v1.39.13 |
+| Document version | v1.39.14 |
 | Last updated | 2026-12-30 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -40,6 +40,11 @@ requiring qualification. Use the [original PDF](reports/production-readiness/202
 for the review at `2ab5866e`. The initial register deliberately retains
 the original open status.
 
+- [x] Record the [failed npm audit and approved correction](docs/VERIFICATION_VALIDATION_REPORT.md#frontend-dependency-audit).
+      Check both runtime and development dependencies without exclusions.
+- [ ] Confirm the corrected hosted audit, Windows packaging and both
+      suites on the same revision. Reconcile default branch alerts after
+      authorized integration. Keep alert and branch decisions separate.
 - [x] Restore both gateway bindings, keep the readiness assertions and
       [verify the approved source changes](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-phased-repairs).
       Both additional local Windows runs have been used. The second

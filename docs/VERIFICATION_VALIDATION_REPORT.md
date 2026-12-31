@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ASR-002 |
 | Title | Verification and validation plan and report |
-| Document version | v1.9.13 |
+| Document version | v1.9.14 |
 | Last updated | 2026-12-30 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -19,6 +19,44 @@
 | Last reviewed | 2026-11-25 |
 | Next-review trigger | Requirement, test method/result, candidate artifact, finding, risk acceptance, or release decision change |
 | Requirements and evidence | Requirements traceability, test suites, CI/release workflows, Phase 0-16 reports, and final release record |
+
+## Frontend dependency audit
+
+**December 30 · PR90 · `448356e1`.** The [hosted npm audit](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52903184302/job/163782633770)
+failed on `182aadaa` with three high and ten moderate entries, including
+affected parents. Dependabot alerts [804](https://github.com/kherrera6219/DataLogicEngine/security/dependabot/804)
+and [805](https://github.com/kherrera6219/DataLogicEngine/security/dependabot/805)
+alone did not explain the failure. Kevin approved a combined correction
+with no new direct dependencies or audit exceptions.
+
+| Dependency path | Locked correction |
+|---|---|
+| Runtime and tooling | `js-yaml` 4.3.3, `ws` 8.23.4 and the bundle analyzer's `ws` 7.5.16 |
+| Development glob override | `glob` 15.0.14 requires `minimatch` 11.0.26 or newer. The lock uses 11.0.26, `path-scurry` 4.1.5, `brace-expansion` 5.1.6 and `@isaacs/nonrecursive-glob-match` 1.1.13. |
+| Archive tooling | `tar` 8.2.3. The intermediate 8.2.1 audit still reported a low [Windows extraction finding](https://github.com/advisories/GHSA-h4px-73qx-fmc4). |
+
+The new graph removed the nested `path-scurry` copy of `lru-cache`.
+`minipass` 7.1.3 became optional. A clean Windows install in a disposable
+Node 26.1.0 and npm 11.13.0 environment passed dependency resolution
+and `npm audit --audit-level=high` with zero findings at every severity.
+Hosted Node 24, the packaged payload and default branch alerts require
+their own verification.
+
+The [lock](../frontend/package-lock.json) has SHA-256
+`c615151d3ba610ec203109b085f53e4ec453e151824098822d7d3a3acc29aa08`
+for the committed bytes. Lint, type checking, Electron compilation and
+the static desktop build passed. The first Vitest run inherited desktop
+authentication and failed one browser redirect assertion. With the
+runtime override unset as in CI, all 12 API tests and then all 712 cases
+across 107 files passed unchanged. The build still warns about React 18
+deprecation and static export rewrites.
+
+NSIS governance and 70 focused release and packaging checks passed.
+The existing postinstall helper warned that the old rename patch no
+longer matched. The locked `app-builder-lib` 26.18.0 already retries.
+A synthetic archive extracted correctly after injected EPERM and EBUSY
+failures. The third rename succeeded and glob selected the expected file.
+The helper, installer and signing policy stayed unchanged.
 
 ## Phase A source testing
 

@@ -6,8 +6,8 @@
 |---|---|
 | Document ID | DLE-ASR-007 |
 | Title | SBOM, licensing, redistribution, and notices index |
-| Document version | v1.2.5 |
-| Last updated | 2026-12-27 |
+| Document version | v1.2.6 |
+| Last updated | 2026-12-30 |
 | Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | release_blocked |
@@ -48,6 +48,13 @@ Prior scheduled secret-scan evidence does not replace final exact-candidate
 scans.
 
 ## Dependency authorities
+
+The December 30 [audit correction](VERIFICATION_VALIDATION_REPORT.md#frontend-dependency-audit)
+updates nine transitive versions in the [frontend lock](../frontend/package-lock.json)
+and the existing development glob override. The corrected local audit
+reported zero findings across runtime and development dependencies.
+Reconcile the exact packaged dependencies, licenses and notices with
+the next candidate. Earlier SBOMs retain their original scope.
 
 The October 26 repair (`1b1665d7`) recorded 82 direct pins and
 274 universal hash-locked packages. The December 27 document processing

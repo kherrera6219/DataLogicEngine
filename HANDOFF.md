@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-006 |
 | Title | Current checkpoint and next action |
-| Document version | v1.41.13 |
+| Document version | v1.41.14 |
 | Last updated | 2026-12-30 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -34,6 +34,12 @@
 remains blocked for owner review. Production and public release are NO-GO.**
 Use `remediation/production-readiness-90` in `C:\workspace\DLE-PR90`.
 Keep the primary checkout on `main` and preserve unrelated local files.
+
+**[npm audit correction](docs/VERIFICATION_VALIDATION_REPORT.md#frontend-dependency-audit).**
+The security job failed at `182aadaa`. Kevin approved one combined
+correction. The updated lock at `448356e1` passed the local audit with
+zero findings. Review [the new hosted results](https://github.com/kherrera6219/DataLogicEngine/pull/153/checks)
+before relying on this change. Dependabot reports on `main` remain separate.
 
 **[Phase A accepted for source testing](docs/VERIFICATION_VALIDATION_REPORT.md#phase-a-source-testing).**
 All three required checks passed at `7d0b13b3`. Check [the current draft](https://github.com/kherrera6219/DataLogicEngine/pull/153/checks)

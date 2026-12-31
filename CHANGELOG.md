@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-002 |
 | Title | Product change log |
-| Document version | v1.17.8 |
+| Document version | v1.17.9 |
 | Last updated | 2026-12-30 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -29,6 +29,9 @@ December 30, 2026. [Verified on the source branch](docs/VERIFICATION_VALIDATION_
   and explains what to do if that still exceeds the limit.
 - The build comparison rejects missing or inconsistent payloads even
   when the two generated inventories describe the same failure.
+- Updated the [frontend lock and development glob override](docs/VERIFICATION_VALIDATION_REPORT.md#frontend-dependency-audit)
+  after the hosted npm audit failed. Direct dependencies and audit
+  thresholds stayed unchanged.
 
 December 27, 2026. Engineering evaluation remains restricted to synthetic
 data. The product version is 4.6.0 and Windows file metadata is 4.6.0.0.
