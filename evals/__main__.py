@@ -18,7 +18,11 @@ OUTPUT = ROOT / "reports/evals/stage4-preflight.json"
 
 
 def _git(*args):
-    return subprocess.check_output(["git", "-C", str(ROOT), *args], text=True).strip()
+    # After the offline scope exits, Windows can drop empty Git config
+    # values from the native environment while os.environ retains them.
+    return subprocess.check_output(
+        ["git", "-C", str(ROOT), *args], text=True, env=os.environ.copy()
+    ).strip()
 
 
 def _provenance():
