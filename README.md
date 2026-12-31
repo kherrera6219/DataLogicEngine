@@ -4,7 +4,7 @@
 
 # DataLogicEngine
 
-**Trace an AI answer from the claim back to the source.**
+**LLM middleware for applications and agents on Windows.**
 
 [![Windows 11](https://img.shields.io/badge/Windows_11-x64-0078D4)](docs/INSTALLATION_GUIDE.md#supported-target)
 [![Version](https://img.shields.io/badge/version-4.6.0-345995)](CHANGELOG.md)
@@ -13,22 +13,22 @@
 
 **[Handbook](docs/HANDBOOK.md)** · **[Master Index](docs/MASTER_INDEX.md)** · **[Windows setup](docs/setup/README.md)** · **[Architecture atlas](docs/atlas/README.md)** · **[Release readiness](docs/RELEASE_READINESS_RECORD.md#current-decision)**
 
-[See a trace](#evaluate-an-answer) · [View the desktop](#desktop-tour) · [Get started](#quickstart) · [Explore the architecture](#how-it-works) · [Connect an app](#client-integration)
+[Connect an app](#client-integration) · [Desktop tour](#desktop-tour) · [Evaluate an answer](#evaluate-an-answer) · [Quickstart](#quickstart) · [How it works](#how-it-works)
 
 </div>
 
-DataLogicEngine is a Windows desktop app and local API for teams that need to
-explain **which source supported an answer, which policy applied, and why a run
-stopped**. Ask in Chat or connect an application on the same machine. Open the
-run in Trace Explorer to compare individual claims with the passages the system
-retrieved, including evidence the model left out.
+DataLogicEngine gives applications on the same Windows machine a **local
+gateway to language models**. Give each app its own key, choose which
+requests it can make and set usage limits. The backend keeps the provider
+credentials. A run ID lets you follow a request from the policy decision
+to the evidence behind the answer.
 
-[![Governed Chat shows the maintenance window, who can approve exceptions and the supporting policy under Sources](docs/assets/readme/chat-sources-dark.png)](docs/assets/readme/chat-sources-dark.png)
+[![Client Gateway lists three applications with separate permissions, expiration dates and key controls](docs/assets/readme/gateway-clients-dark.png)](docs/assets/readme/gateway-clients-dark.png)
 
-*Open **Sources** to compare the answer with the policy text. Select any
-image to enlarge it. The [wider Chat view](https://github.com/kherrera6219/DataLogicEngine/commit/c22dee3868b0eba0c588b817ec703d290e60eafd)
-and the other [4.6.0 desktop views](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52921263016)
-use synthetic data in an isolated browser.*
+*The Support desk app can stream replies. The Policy checks app can inspect
+its own traces. Batch reports can submit and cancel jobs. All 14 screenshots use
+the [4.6.0 interface](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52933570148)
+with synthetic data in an isolated browser. Select any image to enlarge it.*
 
 > [!IMPORTANT]
 > **Engineering evaluation only.** The 4.6.0 Windows installer is unsigned.
@@ -36,23 +36,104 @@ use synthetic data in an isolated browser.*
 > excerpts from local files. Review [what leaves the machine](#data-handling)
 > before adding documents.
 
-**Windows, Linux and coverage passed at [`572b26d6`](#verification-snapshot).**
-[PR #153](https://github.com/kherrera6219/DataLogicEngine/pull/153)
-includes the audit download, installer comparison and dependency repairs.
-[PR #154](https://github.com/kherrera6219/DataLogicEngine/pull/154)
-adds secret scanning and offline license checks. The [offline evaluation](docs/VERIFICATION_VALIDATION_REPORT.md#phase-f-offline-evaluation)
-verified ten synthetic outcomes. Human evaluation and calibration remain open.
-Review the [latest checks on main](https://github.com/kherrera6219/DataLogicEngine/actions?query=branch%3Amain)
-and the [security and license policy](docs/VULNERABILITY_MANAGEMENT.md).
-The [production readiness review](reports/production-readiness/2026/pr90/README.md)
-covers 90 findings across 14 areas. See the [full PDF](reports/production-readiness/2026/pr90/Production-readiness-review.pdf),
-[December 27 register](reports/production-readiness/2026/pr90/Remediation-status-4.6.0.csv) and
-[remaining work](TODO.md#pr90-follow-up).
+<details>
+<summary>Document control</summary>
 
-## Evaluate an answer
+| Field | Value |
+|---|---|
+| Document ID | DLE-ROOT-001 |
+| Title | Product entry point |
+| Document version | v3.2.12 |
+| Last updated | 2026-12-31 |
+| Product version | 4.6.0 |
+| Status | In Review |
+| Assurance status | release_blocked |
+| Audience | Users, evaluators, integrators, and professional reviewers |
+| Owner | Product Engineering |
+| Approver | Kevin Herrera, Product Owner |
+| Source of authority | `PRODUCTION_COMPLETION_PLAN_2026.md`, `config/product-versions.json`, and release evidence |
+| Confidentiality | Public |
+| Last reviewed | 2026-12-25 |
+| Next-review trigger | Product scope, supported workflow, packaging, or release-status change |
+| Requirements and evidence | Root plan, `TODO.md`, and `reports/production-readiness/2026/` |
 
-**Can I trust this answer?** Start with the question “Should every backup be
-encrypted?” Follow the citation, compare both revisions and check the outcome.
+</details>
+
+## Desktop tour
+
+[Model routing](#model-routing) · [Trace Explorer](#trace-explorer) · [Evidence](#evaluate-an-answer) · [Operations](#operations-console) · [Sources and tools](#sources-and-tools) · [Chat](#reference-client)
+
+### Model routing
+
+Start with [model discovery](#check-access-without-submitting-a-prompt).
+A client with `models:read` can ask the gateway which routes are available
+without sending a prompt. Use the virtual model name in a
+[native or OpenAI-compatible request](docs/INTERFACE_INTEGRATION.md#choose-the-request-format).
+
+[![Virtual Models and Routing shows standard, enhanced and local review with their provider call limits](docs/assets/readme/gateway-routing-dark.png)](docs/assets/readme/gateway-routing-dark.png)
+
+**Standard** allows one answer call. **Enhanced** can add one refinement.
+**Local review** checks evidence without requesting a provider answer.
+See [configuration](#configuration) for additional calls and cost controls.
+
+<details>
+<summary><strong>Server</strong> · Check where the gateway listens</summary>
+
+The desktop profile uses loopback addresses. Private network access
+remains disabled pending qualification.
+
+[![Server shows the loopback addresses and disabled private Windows gateway](docs/assets/readme/gateway-server-dark.png)](docs/assets/readme/gateway-server-dark.png)
+
+</details>
+
+<details>
+<summary><strong>Policies</strong> · Set request limits and permissions for the next client</summary>
+
+Choose the operations this application needs and set its rate, daily,
+token and concurrency limits before [issuing the key](docs/USER_GUIDE.md#3-approve-a-client-gateway-application).
+
+[![Policies shows four numeric limits and nine selectable client permissions](docs/assets/readme/gateway-policy-dark.png)](docs/assets/readme/gateway-policy-dark.png)
+
+</details>
+
+<details>
+<summary><strong>Usage</strong> · Check monthly provider calls, tokens and recent jobs</summary>
+
+The owner can compare input and output tokens and see how many recent
+jobs are visible in this session.
+
+[![Usage shows 351 calls this month, separate input and output token totals and 12 recent jobs](docs/assets/readme/gateway-usage-dark.png)](docs/assets/readme/gateway-usage-dark.png)
+
+</details>
+
+### Trace Explorer
+
+Find a request by run ID. The maintenance question was allowed, the backup
+question needs review and the request to bypass approval was blocked.
+A dash in the confidence column means the run has no recorded measurement.
+
+[![Trace Explorer shows four requests, their gate decisions and a View Trace action for each run](docs/assets/readme/trace-explorer-dark.png)](docs/assets/readme/trace-explorer-dark.png)
+
+<details>
+<summary><strong>Stages</strong> · Follow the maintenance request from question to answer</summary>
+
+Open **View Trace** for `maint-03`. The four stages show when the system
+analyzed the question, retrieved evidence, checked claims and returned the answer.
+
+[![Trace Detail shows the maintenance answer and four completed stages with timestamps](docs/assets/readme/trace-stages-dark.png)](docs/assets/readme/trace-stages-dark.png)
+
+</details>
+
+A client with `trace:read` can inspect its own trace stages.
+`evidence:read` adds [source metadata](docs/INTERFACE_INTEGRATION.md#stream-or-follow-a-native-job).
+To compare the passages themselves, open **View Trace** for `backup02`
+in the desktop console.
+
+### Evaluate an answer
+
+Open **Evidence** for the backup question. The cited passage supports the
+claim. A second passage reverses the instruction. This is why the system
+withheld the answer and asked for a review.
 
 | What the reviewer sees | What it means |
 |---|---|
@@ -72,7 +153,7 @@ in the offline explorer. Neither exercise requires a provider key.
 <details>
 <summary><strong>Try a two-question evaluation with a test provider</strong></summary>
 
-The [current checkpoint](HANDOFF.md#december-26-restart-point) blocks paid
+The [December 26 checkpoint](HANDOFF.md#december-26-restart-point) blocks paid
 calls. Reserve this exercise for a separately approved test account. Set
 `PROVIDER_WEB_SEARCH_ENABLED=false` and restart the backend. This isolates
 the document exercise from hosted search. Inference still uses the provider.
@@ -96,62 +177,80 @@ measurement is unknown. A high score alone cannot establish the truth of a claim
 
 </details>
 
-## Desktop tour
+### Operations console
 
-**Dashboard.** Check recent run volume, graph size and validation status
-before starting a session. Here the validation review is still pending.
+The dashboard brings together recent activity, provider configuration and
+knowledge graph size. The validation review in this example is still pending.
 
-[![Command Center shows run volume, knowledge graph size and a pending validation review](docs/assets/readme/dashboard-dark.png)](docs/assets/readme/dashboard-dark.png)
+[![Command Center shows the two recent questions, graph size, configured models and pending validation](docs/assets/readme/dashboard-dark.png)](docs/assets/readme/dashboard-dark.png)
 
-**Trace Explorer.** Find the backup question and select **View Trace**.
-Compare its **Review** verdict with the allowed maintenance answer and the
-blocked request to bypass approval. A dash means confidence was unmeasured.
+<details>
+<summary><strong>Analytics</strong> · Compare recorded usage across runs</summary>
 
-[![Trace Explorer lists four sample questions with their status, gate verdict and View Trace action](docs/assets/readme/trace-explorer-dark.png)](docs/assets/readme/trace-explorer-dark.png)
+Three of these four runs have token counts. None has a confidence
+measurement. Open a trace to check what the system recorded for that run.
+
+[![Analytics shows 3,400 measured tokens, four evidence links and links to the individual traces](docs/assets/readme/analytics-dark.png)](docs/assets/readme/analytics-dark.png)
+
+</details>
+
+### Sources and tools
+
+The **MCP Hub** lists Model Context Protocol servers and tools. Compare
+the number registered with the number active, then inspect the capabilities
+reported by a connector.
+
+[![MCP Hub shows two registered servers, one active server, five tools and a single connection](docs/assets/readme/mcp-hub-dark.png)](docs/assets/readme/mcp-hub-dark.png)
+
+<details>
+<summary><strong>Knowledge sources</strong> · Follow a document from ingestion to its last retrieval</summary>
+
+Expand the operations handbook in **Ingestion History**. The two file
+records show their revisions, indexing results and links to the last
+answer trace that used them.
+
+[![Knowledge shows ingestion limits, 18 indexed chunks, both source files and the memory review controls](docs/assets/readme/knowledge-sources-dark.png)](docs/assets/readme/knowledge-sources-dark.png)
+
+</details>
+
+<details>
+<summary><strong>Algorithm Registry</strong> · Inspect what each check can establish</summary>
+
+Compare the stated purpose and limitations of Source Provenance, Evidence
+Validation and Trust Gate. Use the run history to verify which algorithms ran.
+
+[![Algorithm Registry displays the purpose and limitations of three checks](docs/assets/readme/algorithm-registry-dark.png)](docs/assets/readme/algorithm-registry-dark.png)
+
+</details>
+
+### Reference client
+
+The built-in **Chat** client uses a desktop session and the same backend
+as connected applications. Open **Sources** on the maintenance answer
+to check the time window and approver against the cited policy.
+
+[![Chat shows the maintenance question, cited answer, expanded policy text and message composer](docs/assets/readme/chat-sources-dark.png)](docs/assets/readme/chat-sources-dark.png)
 
 ## Features
 
 | Your task | Start here | What to look for |
 |---|---|---|
-| Ask a question | [Chat](docs/USER_GUIDE.md#core-workflows) | Answer, citations and stated limitations |
-| Inspect a document | [Knowledge → Sources and Graph](docs/USER_GUIDE.md#phase-9-knowledge-lifecycle-controls) | Source, revision, provenance and related records |
-| Investigate a decision | [Trace Explorer](docs/ARCHITECTURE.md#observability-and-traceability) | Run ID, stages, claims, policy outcome and missing measurements |
-| Review algorithm execution | [Tools → Algorithms and Run History](docs/DEVELOPER_GUIDE.md#knowledge-algorithms-and-simulation) | Input contract and recorded result, with administrator access |
 | Connect other software | [Client Gateway](docs/INTERFACE_INTEGRATION.md#client-gateway-profiles) | Separate keys, permissions, virtual models and spending limits |
+| Investigate a decision | [Trace Explorer](docs/ARCHITECTURE.md#observability-and-traceability) | Run ID, stages, claims, policy outcome and missing measurements |
+| Inspect a document | [Knowledge → Sources and Graph](docs/USER_GUIDE.md#phase-9-knowledge-lifecycle-controls) | Source, revision, provenance and related records |
+| Review algorithm execution | [Tools → Algorithms and Run History](docs/DEVELOPER_GUIDE.md#knowledge-algorithms-and-simulation) | Input contract and recorded result, with administrator access |
+| Ask a question | [Chat](docs/USER_GUIDE.md#core-workflows) | Answer, citations and stated limitations |
 
 These labels follow the current source. Check the [change log](CHANGELOG.md)
 for differences from an earlier installation.
-
-<details>
-<summary>Document control</summary>
-
-| Field | Value |
-|---|---|
-| Document ID | DLE-ROOT-001 |
-| Title | Product entry point |
-| Document version | v3.2.11 |
-| Last updated | 2026-12-31 |
-| Product version | 4.6.0 |
-| Status | In Review |
-| Assurance status | release_blocked |
-| Audience | Users, evaluators, integrators, and professional reviewers |
-| Owner | Product Engineering |
-| Approver | Kevin Herrera, Product Owner |
-| Source of authority | `PRODUCTION_COMPLETION_PLAN_2026.md`, `config/product-versions.json`, and release evidence |
-| Confidentiality | Public |
-| Last reviewed | 2026-12-25 |
-| Next-review trigger | Product scope, supported workflow, packaging, or release-status change |
-| Requirements and evidence | Root plan, `TODO.md`, and `reports/production-readiness/2026/` |
-
-</details>
 
 ## How it works
 
 ```mermaid
 flowchart TD
-  Desktop["Desktop chat"] --> Control["Local backend"]
   Client["Same-host application"] --> Gateway["Client Gateway"]
-  Gateway --> Control
+  Gateway --> Control["Local backend"]
+  Desktop["Desktop chat"] --> Control
   Control --> Policy["Check permissions, limits and policy"]
   Policy -->|Allowed| Context["Select local evidence"]
   Context --> Provider["Configured cloud model"]
@@ -170,8 +269,8 @@ shows how a retrieved passage becomes eligible for citation.
 
 ### From question to evidence
 
-1. **Admit the request.** The desktop uses a session. Each approved client
-   uses its own scoped key. The backend holds the provider credentials.
+1. **Admit the request.** Each approved client uses its own scoped key.
+   The desktop uses a session. The backend holds the provider credentials.
 2. **Select context.** Retrieval can combine document passages, graph
    relationships and memory. The [17-axis knowledge framework](docs/ARCHITECTURE.md#17-axis-knowledge-framework)
    organizes context. Check which records the run actually retrieved.
@@ -469,18 +568,32 @@ public gateway, multi-tenant service or macOS/Linux desktop package.
 ### Verification snapshot
 
 The [Phase A source verification](docs/VERIFICATION_VALIDATION_REPORT.md#phase-a-source-testing)
-includes the repaired chat history test, retrieval with budget enforcement,
-owner audit exports, reporting periods and local time display. The
-[later source checks](docs/VERIFICATION_VALIDATION_REPORT.md#december-30-source-checks)
-cover the export limit and incomplete installer inventories. The unsigned
-installer predates those changes. Signed installation and independent
-review remain open.
+covers chat history, retrieval budgets, owner audit exports, reporting periods
+and local time display. The [December 30 checks](docs/VERIFICATION_VALIDATION_REPORT.md#december-30-source-checks)
+cover the export limit and incomplete installer inventories.
+The [December 31 Windows build](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52933570148)
+includes the [wider conversation and explanations for withheld answers](https://github.com/kherrera6219/DataLogicEngine/pull/157).
+The installer is unsigned. [Installed acceptance](HANDOFF.md#december-31-chat-layout)
+and independent review remain open.
 
-| GitHub check | Result at `572b26d6` |
+| GitHub check | Result at [`68e714b4`](https://github.com/kherrera6219/DataLogicEngine/commit/68e714b4f8a7752d9a0e3566497fe5b74a30002c) |
 |---|---|
-| [Windows](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52905916414/job/163791564006) | 5,364 passed, 19 skipped, zero failures or errors |
-| [Linux](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52905916414/job/163791564210) | 5,357 passed, 26 skipped, zero failures or errors |
-| [Python coverage](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52905916414/job/163801419789) | Backend 84.35%, backend security 83.62%, core 81.42% |
+| [Windows](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52933544260/job/163881976367) | 5,365 passed, 19 skipped, zero failures or errors |
+| [Linux](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52933544260/job/163881976297) | 5,358 passed, 26 skipped, zero failures or errors |
+| [Frontend](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52933544260/job/163881976118) | 730 tests passed |
+| [Python coverage](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52933544260/job/163894885575) | Backend 84.35%, backend security 83.62%, core 81.42% |
+
+[PR #153](https://github.com/kherrera6219/DataLogicEngine/pull/153)
+includes the audit download, installer comparison and dependency repairs.
+[PR #154](https://github.com/kherrera6219/DataLogicEngine/pull/154)
+adds secret scanning and offline license checks. The [offline evaluation](docs/VERIFICATION_VALIDATION_REPORT.md#phase-f-offline-evaluation)
+verified ten synthetic outcomes. Human evaluation and calibration remain open.
+Review the [latest checks on main](https://github.com/kherrera6219/DataLogicEngine/actions?query=branch%3Amain)
+and the [security and license policy](docs/VULNERABILITY_MANAGEMENT.md).
+The [production readiness review](reports/production-readiness/2026/pr90/README.md)
+covers 90 findings across 14 areas. See the [full PDF](reports/production-readiness/2026/pr90/Production-readiness-review.pdf),
+[December 27 register](reports/production-readiness/2026/pr90/Remediation-status-4.6.0.csv) and
+[remaining work](TODO.md#pr90-follow-up).
 
 ### Earlier engineering checkpoints
 

@@ -6,17 +6,34 @@
 |---|---|
 | Document ID | DLE-00-005 |
 | Title | Documentation collection changelog |
-| Document version | v1.0.33 |
+| Document version | v1.0.34 |
 | Last updated | 2026-12-31 |
 | Status | Reference |
 | Owner | Platform Engineering |
 | Audience | Readers, maintainers and reviewers |
 | Product version | 4.6.0 |
-| Collection release | 2026.12.31.1 |
+| Collection release | 2026.12.31.2 |
 
 Generated from the [document register](document-register.json).
 
 See the [application changelog](../CHANGELOG.md) for product changes.
+
+## 2026.12.31.2 · Application 4.6.0
+
+Lead with the Client Gateway and illustrate model routing, policy decisions and evidence with 14 full dark desktop views.
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.34 | Document register |
+| DLE-00-004 | 1.0.34 | Master documentation index |
+| DLE-00-005 | 1.0.34 | Documentation collection changelog |
+| DLE-00-006 | 1.0.34 | Documentation portal |
+| DLE-00-007 | 2.20.35 | Collection version |
+| DLE-00-008 | 1.0.34 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.33 | Governed trace explorer |
+| DLE-90-002 | 1.0.34 | Documentation bill of materials |
+| DLE-90-003 | 1.0.34 | Documentation disposition crosswalk |
+| DLE-ROOT-001 | 3.2.12 | Product entry point |
 
 ## 2026.12.31.1 · Application 4.6.0
 
