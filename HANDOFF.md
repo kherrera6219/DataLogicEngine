@@ -6,8 +6,8 @@
 |---|---|
 | Document ID | DLE-ROOT-006 |
 | Title | Current checkpoint and next action |
-| Document version | v1.41.17 |
-| Last updated | 2026-12-30 |
+| Document version | v1.41.19 |
+| Last updated | 2026-12-31 |
 | Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | active |
@@ -28,7 +28,39 @@
 | Release verdict | Production/public release: **NO-GO** |
 | Historical handoff | `docs/archive/session-history/HANDOFF_2026-12-11_through_2026-12-13.md`, `docs/archive/session-history/HANDOFF_2026-07-13_through_2026-12-10.md` and `docs/archive/session-history/HANDOFF_through_2026-07-12.md` |
 
+## December 31 chat layout
+
+The [wider conversation](https://github.com/kherrera6219/DataLogicEngine/pull/157)
+at `c22dee38` increased the message pane from 384 × 156 to 1,024 × 328
+at 1,280 × 720 with the disclosure visible. Kevin approved replacing the
+two Windows chat references and the dark Chat example in the README.
+All 730 frontend tests, 16 unchanged-threshold screenshot comparisons,
+three chat keyboard checks and 28 synthetic browser cases passed. Use
+the [guide](docs/USER_GUIDE.md#2-start-governed-ai-chat) for the controls.
+Keep the test installer separate from production approval. Wait for the
+owner to confirm the encrypted backup and app closure before opening
+visible Setup. Never request the recovery passphrase.
+
 ## December 30 restart point
+
+**Installed chat follow-up · CHAT-QC-06.** [PR #155](https://github.com/kherrera6219/DataLogicEngine/pull/155)
+merged. Both branches reached `74ff3e10`. The owner authorized a test
+installation of the [unsigned Windows candidate](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52921263016).
+Setup SHA-256 was `39bdd5a8b4157b4077d548d14cf4b3ea7e84494eca5cd395077e5a538ed67127`.
+All 5,207 expected files matched and core readiness passed. Silent setup
+showed no progress. Use the visible wizard for the next test installation.
+That candidate predates the chat fix.
+
+At `16fa3173`, Chat brings new results into view and explains why an
+answer was withheld. Kevin approved a fixed sentence in the existing
+provider stage description when search was requested and no usable
+references came back. No draft, query or provider payload is added.
+The source checks passed 725 frontend tests, 21 focused backend tests
+and 24 synthetic browser cases across six window sizes. Check the
+corrected Windows package separately. Keep installed acceptance, provider
+qualification, signing and public release open.
+
+### Earlier integration checkpoints
 
 **[PR #153](https://github.com/kherrera6219/DataLogicEngine/pull/153)
 and [PR #154](https://github.com/kherrera6219/DataLogicEngine/pull/154)
@@ -38,8 +70,7 @@ and `backup` both pointed to [`8580658e`](https://github.com/kherrera6219/DataLo
 All seven retired GitHub branch tips were ancestors of that commit.
 This supersedes the earlier draft and merge holds for these changes.
 Kevin also authorized a temporary PR for the Windows evaluation repair.
-After verification and integration, keep `backup` synchronized with
-`main` and retire the temporary branch.
+Keep `backup` synchronized with `main` and retire merged temporary branches.
 
 **Phase E.** The [supply chain checks](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52914104442)
 and [security scan](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52914104419)

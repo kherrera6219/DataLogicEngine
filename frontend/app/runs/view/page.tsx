@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { api } from '@/lib/api';
 import { belongsToRun, isRecord, matchesExport, policyBlockReason, releasedAnswer } from '@/lib/traceEvidence';
+import { needsAbstentionCheck, savedAbstention } from '@/lib/abstention';
 import { AbstentionReason, ClaimEvidence } from './ClaimEvidence';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge, type BadgeProps } from '@/components/ui/badge';
@@ -271,6 +272,12 @@ function RunDetails({ runId }: { runId: string }) {
   const axes = bundle.axes || bundle.coordinate || null;
   const stages = bundle.stages?.length ? bundle.stages : arrayOrEmpty(bundle.frost_layers);
   const evidence = bundle.evidence_sources?.length ? bundle.evidence_sources : arrayOrEmpty(bundle.evidence);
+  // Historical traces may omit both arrays. A missing count cannot establish zero sources.
+  const evidenceCount = Array.isArray(bundle.evidence_sources) || Array.isArray(bundle.evidence)
+    ? evidence.length : undefined;
+  const abstention = bundle.run && bundle.status === trace.status
+    ? savedAbstention(trace, evidenceCount, bundle.citations) : undefined;
+  const missingSources = abstention?.noSources ? abstention.explanation : undefined;
   const kas = bundle.ka_invocations?.length ? bundle.ka_invocations : arrayOrEmpty(bundle.kas);
   const policyDecisions = arrayOrEmpty(bundle.policy_decisions);
   const memoryEvents = arrayOrEmpty(bundle.memory_events);
@@ -292,7 +299,12 @@ function RunDetails({ runId }: { runId: string }) {
       </header>
       {exportError && <div role="alert" className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{exportError}</div>}
 
-      {answer ? (
+      {answer && needsAbstentionCheck(answer) && missingSources ? (
+        <details className="rounded-lg border p-4">
+          <summary className="cursor-pointer font-medium">Original abstention message</summary>
+          <AnswerContent text={answer} />
+        </details>
+      ) : answer ? (
         <section aria-labelledby="saved-response" className="space-y-3 rounded-lg border p-5">
           <h2 id="saved-response" className="text-xl font-semibold">
             {trace.status === 'abstained' ? 'Abstention message' : trace.status === 'completed' ? 'Final answer' : 'Partial answer'}
@@ -306,7 +318,7 @@ function RunDetails({ runId }: { runId: string }) {
           {blocked ? <><strong>Request blocked</strong> {blocked}</> : 'No written answer is available for this run.'}
         </p>
       )}
-      <AbstentionReason bundle={bundle} />
+      <AbstentionReason bundle={bundle} missingSources={missingSources} />
       <RefinementDispositionCard
         disposition={trace.data_snapshot?.refinement_disposition}
       />

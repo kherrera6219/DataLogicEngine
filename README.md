@@ -23,11 +23,12 @@ stopped**. Ask in Chat or connect an application on the same machine. Open the
 run in Trace Explorer to compare individual claims with the passages the system
 retrieved, including evidence the model left out.
 
-[![Governed Chat shows a maintenance window, the cited policy under Sources and four completed stages in Trace Explorer](docs/assets/readme/chat-sources-dark.png)](docs/assets/readme/chat-sources-dark.png)
+[![Governed Chat shows the maintenance window, who can approve exceptions and the supporting policy under Sources](docs/assets/readme/chat-sources-dark.png)](docs/assets/readme/chat-sources-dark.png)
 
-*Open **Sources** to compare the answer with the policy text. These dark-mode
-views use the [4.6.0 desktop interface](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52921263016)
-with synthetic data in an isolated browser. Select any image to enlarge it.*
+*Open **Sources** to compare the answer with the policy text. Select any
+image to enlarge it. The [wider Chat view](https://github.com/kherrera6219/DataLogicEngine/commit/c22dee3868b0eba0c588b817ec703d290e60eafd)
+and the other [4.6.0 desktop views](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52921263016)
+use synthetic data in an isolated browser.*
 
 > [!IMPORTANT]
 > **Engineering evaluation only.** The 4.6.0 Windows installer is unsigned.
@@ -128,8 +129,8 @@ for differences from an earlier installation.
 |---|---|
 | Document ID | DLE-ROOT-001 |
 | Title | Product entry point |
-| Document version | v3.2.10 |
-| Last updated | 2026-12-30 |
+| Document version | v3.2.11 |
+| Last updated | 2026-12-31 |
 | Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | release_blocked |

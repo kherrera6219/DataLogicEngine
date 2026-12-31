@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   Plus, Search, Calendar,
-  Settings, Mic, Paperclip, Zap, ArrowRight, Target, Bot, User, X,
+  Settings, Paperclip, Zap, ArrowUp, ArrowDown, Target, Bot, X,
   PanelRightClose, PanelRightOpen
 } from "lucide-react";
 import { ChatMessage, TracePipeline } from './types';
@@ -16,6 +16,8 @@ import { ApiChatMessage, ChatSession } from '@/lib/api/chat';
 import { api, request, ApiError } from '@/lib/api';
 import type { ChatResponse, Message as GatewayMessage, TraceStage } from '@/lib/api/types';
 import { policyBlockReason, releasedAnswer } from '@/lib/traceEvidence';
+import { explainAbstention, needsAbstentionCheck, savedAbstention, searchExplanation } from '@/lib/abstention';
+import { useMessageViewport } from './useMessageViewport';
 import { socketClient, useSocket } from '@/lib/socket';
 import {
   sanitizeFileName,
@@ -176,7 +178,8 @@ function normalizeApiMessage(message: ApiChatMessage): ChatMessage {
   };
 }
 
-const WIDE_VIEWPORT_QUERY = '(min-width: 1280px)';
+// Keep a full reading column when both side panels are docked.
+const WIDE_VIEWPORT_QUERY = '(min-width: 1800px)';
 
 function subscribeToWideViewport(onChange: () => void): () => void {
   if (typeof window.matchMedia !== 'function') return () => {};
@@ -200,6 +203,7 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
   const [providerBudget, setProviderBudget] = useState<ProviderBudgetSnapshot | null>(null);
   const [mode, setMode] = useState<'chat' | 'quad'>('chat');
   const [currentSessionId, setCurrentSessionId] = useState<string | null>(null);
+  const { viewport: messageViewport, showJumpToLatest, jumpToLatest } = useMessageViewport(messages, currentSessionId);
   const [historyRefresh, setHistoryRefresh] = useState(0);
   const [queueRevision, setQueueRevision] = useState(0);
   const [historyError, setHistoryError] = useState(false);
@@ -216,9 +220,10 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
   const [recordedTrace, setRecordedTrace] = useState<{ runId: string; trace: TracePipeline | null; stages?: TraceStage[]; unavailable: boolean } | null>(null);
   const [sessions, setSessions] = useState<ChatSession[]>([]);
   const [sessionSearch, setSessionSearch] = useState('');
-  // Below the xl breakpoint the trace explorer overlays the conversation rather
-  // than sharing the row with it, so it starts closed there unless the user opens it.
-  const isWideViewport = useSyncExternalStore(subscribeToWideViewport, readWideViewport, () => true);
+  const isWideViewport = useSyncExternalStore(subscribeToWideViewport, readWideViewport, () => false);
+  const [sessionsOpen, setSessionsOpen] = useState(false);
+  const sessionField = useRef<HTMLInputElement>(null);
+  const traceToggle = useRef<HTMLButtonElement>(null);
   const [tracePanePreference, setTracePanePreference] = useState<boolean | null>(null);
   const tracePaneOpen = tracePanePreference ?? isWideViewport;
   const composerRef = useRef<HTMLTextAreaElement>(null);
@@ -245,6 +250,7 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
           role: 'assistant',
           content: data.response,
           finalAnswer: data.response,
+          abstention: explainAbstention(data),
           timestamp: formatMessageTimestamp(new Date().toISOString()),
           governedMode: data.mode,
           confidenceDisplay: data.confidence_display,
@@ -321,37 +327,50 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
               : message
           ));
           setMessages(current => reconcileHistory(history, current));
-          const runIds = [...new Set(history.filter((message) => message.modelStatus === 'loading').map((message) => message.runId!))];
+          const runIds = [...new Set(history.filter((message) =>
+            message.role === 'assistant' && message.runId && !message.notice &&
+            (message.modelStatus === 'loading' || needsAbstentionCheck(message.content))
+          ).map((message) => message.runId!))];
           // Bound concurrent local requests for long conversations.
           let nextRun = 0;
-          const loadModels = async () => {
+          const loadTraceMetadata = async () => {
             while (!cancelled && nextRun < runIds.length) {
               const runId = runIds[nextRun++];
               try {
                 const trace = await api.trace.get(runId);
                 if (cancelled) return;
                 // Older records can omit the ID. Never attribute another run's metadata.
-                if (trace.run_id != null && trace.run_id !== runId) {
+                if ((trace.run_id != null && trace.run_id !== runId)
+                  || (trace.session_id != null && trace.session_id !== currentSessionId)) {
                   throw new Error('Saved answer trace identity mismatch');
                 }
                 const model = trace.model_name?.trim();
                 const available = model && !['unknown', 'none', 'offline-queue'].includes(model.toLowerCase());
-                setMessages((current) => current.map((message) => (
-                  message.role === 'assistant' && message.runId === runId
-                    ? { ...message, modelUsed: available ? model : undefined, providerUsed: available ? trace.provider_used || undefined : undefined, modelStatus: available ? undefined : 'unavailable', unsupportedClaimCount: unsupportedClaimCount(trace.data_snapshot?.convergence), warnings: Array.isArray(trace.data_snapshot?.warnings) ? trace.data_snapshot.warnings.filter((warning): warning is string => typeof warning === 'string') : undefined }
-                    : message
-                )));
+                setMessages((current) => current.map((message) => {
+                  if (message.role !== 'assistant' || message.runId !== runId || message.notice) return message;
+                  const matches = trace.run_id === runId && releasedAnswer(trace) === message.content;
+                  const metadata = message.modelStatus === 'loading' ? {
+                    modelUsed: available ? model : undefined,
+                    providerUsed: available ? trace.provider_used || undefined : undefined,
+                    modelStatus: available ? undefined : 'unavailable' as const,
+                    unsupportedClaimCount: unsupportedClaimCount(trace.data_snapshot?.convergence) ?? message.unsupportedClaimCount,
+                    warnings: Array.isArray(trace.data_snapshot?.warnings)
+                      ? trace.data_snapshot.warnings.filter((warning): warning is string => typeof warning === 'string')
+                      : message.warnings,
+                  } : {};
+                  return { ...message, ...metadata, abstention: matches ? savedAbstention(trace) : message.abstention };
+                }));
               } catch {
                 if (cancelled) return;
                 setMessages((current) => current.map((message) => (
-                  message.role === 'assistant' && message.runId === runId
+                  message.role === 'assistant' && message.runId === runId && message.modelStatus === 'loading'
                     ? { ...message, modelStatus: 'unavailable' }
                     : message
                 )));
               }
             }
           };
-          void Promise.all(Array.from({ length: Math.min(4, runIds.length) }, () => loadModels()));
+          void Promise.all(Array.from({ length: Math.min(4, runIds.length) }, () => loadTraceMetadata()));
         }
       } catch (err) {
         if (cancelled) return;
@@ -421,6 +440,7 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
         role: 'assistant',
         content: answer,
         finalAnswer: answer,
+        abstention: savedAbstention(trace),
         timestamp: formatMessageTimestamp(trace.completed_at ?? undefined),
         runId,
         modelUsed: trace.model_name ?? undefined,
@@ -521,6 +541,7 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
           role: 'assistant',
           content: data.response,
           finalAnswer: data.response,
+          abstention: explainAbstention(data),
           timestamp: formatMessageTimestamp(new Date().toISOString()),
           governedMode: data.mode,
           traces: data.trace_summary as TracePipeline | undefined,
@@ -829,6 +850,7 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
     [messages]
   );
   const selectedTraceId = activeRequestId || [...messages].reverse().find((message) => message.runId)?.runId || null;
+  const searchNote = searchExplanation(recordedTrace?.stages, recordedTrace?.runId);
 
   useEffect(() => {
     let cancelled = false;
@@ -855,32 +877,49 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
     return () => { cancelled = true; };
   }, [selectedTraceId, activeRequestId]);
 
-  return (
-    <div className="flex h-full text-gray-900 dark:text-white font-sans overflow-hidden">
-      
-      {/* ðŸ“ Conversational Sidebar */}
-      <aside className="hidden w-64 shrink-0 border-r border-white/5 md:flex flex-col fluent-acrylic z-20" aria-label="Recent chat sessions">
-         <div className="p-4 border-b border-white/5 space-y-4">
-            <Button 
-              className="w-full justify-start gap-2 bg-blue-600 hover:bg-blue-700 shadow-lg shadow-blue-900/20"
-              onClick={handleNewChat}
-              data-testid="new-chat-button"
-            >
-               <Plus className="h-4 w-4" /> New Chat
-            </Button>
-            <div className="relative">
-               <Search className="absolute left-2 top-2.5 h-4 w-4 text-slate-500 dark:text-gray-400" aria-hidden="true" />
-               <Input
-                 placeholder="Search..."
-                 aria-label="Search chat sessions"
-                  value={sessionSearch}
-                  onChange={(event) => setSessionSearch(event.target.value)}
-                 className="pl-8 bg-white/80 dark:bg-black/20 border-slate-300/70 dark:border-white/5 h-9 focus:bg-white dark:focus:bg-black/40 transition-colors"
-               />
-            </div>
+  const sessionPicker = (
+    <aside
+      className={isWideViewport
+        ? 'flex w-56 shrink-0 flex-col border-r border-slate-200 dark:border-white/10'
+        : 'relative flex min-w-0 flex-wrap items-center gap-2'}
+      aria-label="Recent chat sessions"
+      onBlur={event => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setSessionsOpen(false);
+      }}
+      onKeyDown={event => {
+        if (!isWideViewport && event.key === 'Escape' && sessionsOpen) {
+          sessionField.current?.focus();
+          setSessionsOpen(false);
+        }
+      }}
+    >
+         <Button
+           className={cn('h-9 gap-2 rounded-xl bg-blue-600 px-3 text-white hover:bg-blue-700', isWideViewport && 'mx-3 mt-3')}
+           onClick={() => { setSessionsOpen(false); void handleNewChat(); }}
+           data-testid="new-chat-button"
+         >
+            <Plus className="h-4 w-4" /> New Chat
+         </Button>
+         <div className={cn('relative', isWideViewport ? 'm-3' : 'min-w-0 flex-1 basis-40')}>
+            <Search className="pointer-events-none absolute left-2.5 top-2.5 z-10 h-4 w-4 text-slate-500 dark:text-gray-400" aria-hidden="true" />
+            <Input
+              ref={sessionField}
+              placeholder="Recent chats"
+              aria-label="Search chat sessions"
+              aria-controls="chat-session-list"
+              value={sessionSearch}
+              onFocus={() => setSessionsOpen(true)}
+              onClick={() => setSessionsOpen(true)}
+              onChange={event => { setSessionSearch(event.target.value); setSessionsOpen(true); }}
+              className="h-9 rounded-xl border-slate-300 bg-transparent pl-8 dark:border-white/15"
+            />
          </div>
-         
-         <ScrollArea className="flex-1">
+         <div
+           id="chat-session-list"
+           hidden={!isWideViewport && !sessionsOpen}
+           className={isWideViewport ? 'min-h-0 flex-1' : 'absolute left-0 top-full z-40 mt-2 h-[min(24rem,55vh)] w-[min(21rem,100%)] rounded-xl border border-slate-200 bg-white shadow-xl dark:border-white/15 dark:bg-slate-900'}
+         >
+         <ScrollArea className="h-full">
             <div className="p-4 space-y-6">
                <div>
                   <h3 className="text-xs font-bold text-slate-500 dark:text-gray-400 uppercase tracking-wider mb-2 flex items-center gap-2">
@@ -907,7 +946,11 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
                             currentSessionId === s.id ? "bg-slate-200 dark:bg-white/10 text-slate-900 dark:text-white font-medium border border-slate-300/70 dark:border-white/5" : "text-slate-600 dark:text-gray-400"
                           )}
                           aria-current={s.id === currentSessionId ? 'true' : undefined}
-                          onClick={() => selectSession(s.id)}
+                          onClick={() => {
+                            selectSession(s.id);
+                            setSessionsOpen(false);
+                            composerRef.current?.focus();
+                          }}
                         >
                            {s.title || "Untitled Session"}
                         </Button>
@@ -919,29 +962,33 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
                </div>
             </div>
          </ScrollArea>
-         
-      </aside>
+         </div>
+    </aside>
+  );
 
-      {/* ðŸ’¬ Main Chat Area */}
-      <ChatArea className="min-w-0 flex-1 flex flex-col relative z-10 bg-transparent" data-testid="main-chat-area" aria-label="Chat interface">
-         {/* Header */}
-         <div className="min-h-14 shrink-0 border-b border-white/5 flex flex-wrap items-center justify-between gap-2 px-3 py-2 fluent-acrylic sticky top-0 z-30">
-            <h1 className="min-w-0 truncate font-bold text-sm tracking-wide flex items-center gap-2 text-slate-900 dark:text-gray-100" data-testid="app-header">
-               <Target className="h-4 w-4 shrink-0 text-blue-500" /> <span className="truncate">UKG Enterprise AI Assistant</span>
+  return (
+    <div className="relative flex h-full overflow-hidden font-sans text-gray-900 dark:text-white">
+      {isWideViewport && sessionPicker}
+      <ChatArea className="relative flex min-w-0 flex-1 flex-col" data-testid="main-chat-area" aria-label="Chat interface">
+         <div className="relative z-30 flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-3 py-2 dark:border-white/10">
+            {!isWideViewport && sessionPicker}
+            <h1 className="flex min-w-0 flex-wrap items-center gap-2 text-sm font-semibold text-slate-900 dark:text-gray-100" data-testid="app-header">
+               <span>UKG Enterprise AI Assistant</span>
             </h1>
-             <div className="flex min-w-0 flex-wrap items-center gap-2">
-               <span className="hidden whitespace-nowrap text-xs text-slate-600 dark:text-gray-400 xl:inline">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+               <span className="sr-only">
                  {currentSessionId ? `Session ${currentSessionId.slice(0, 8)}` : 'No active session'}
                </span>
                <Button asChild variant="ghost" size="sm" className="h-8 gap-2 border border-slate-300/70 dark:border-white/10 hover:bg-slate-200/70 dark:hover:bg-white/5 text-slate-700 dark:text-gray-300">
-                  <Link href="/settings"><Settings className="h-3.5 w-3.5" /> Settings</Link>
+                  <Link href="/settings" title="Settings"><Settings className="h-4 w-4" /><span className="sr-only">Settings</span></Link>
                </Button>
                <Button
                  type="button"
                  variant="ghost"
                  size="icon"
-                 className="h-8 w-8 border border-slate-300/70 dark:border-white/10"
+                 className="h-8 w-auto gap-1.5 border border-slate-300/70 px-2 text-xs dark:border-white/10"
                  aria-label={tracePaneOpen ? 'Hide trace explorer' : 'Show trace explorer'}
+                 ref={traceToggle}
                  aria-controls="chat-trace-explorer-pane"
                  aria-expanded={tracePaneOpen}
                  onClick={() => setTracePanePreference(!tracePaneOpen)}
@@ -949,14 +996,8 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
                  {tracePaneOpen
                    ? <PanelRightClose className="h-4 w-4" aria-hidden="true" />
                    : <PanelRightOpen className="h-4 w-4" aria-hidden="true" />}
+                 Trace
                </Button>
-                <span
-                 className="flex h-8 items-center gap-2 rounded-md border border-slate-300/70 px-2 text-[10px] text-slate-600 dark:border-white/10 dark:text-gray-400"
-                 title={providerBudget ? 'The durable provider usage ledger is available.' : 'Provider usage status is unavailable.'}
-               >
-                 <span className={`h-2 w-2 rounded-full ${providerBudget ? 'bg-green-500' : 'bg-amber-500'}`} aria-hidden="true" />
-                  {providerBudget ? 'Usage available' : 'Usage unavailable'}
-                </span>
                 <OfflineQueueManager refreshKey={queueRevision} onReplayed={showReplayAnswer} />
              </div>
          </div>
@@ -971,20 +1012,25 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
            </div>
          )}
          {/* Messages */}
-         <div className="flex-1 overflow-y-auto p-6 space-y-6" data-testid="messages-container" aria-live="polite" aria-busy={isLoading}>
+         {!messages.length && !loadingHistory && !historyError && !isLoading && (
+              <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 overflow-auto px-3 text-center">
+                <Bot className="h-10 w-10 rounded-2xl bg-blue-600 p-2 text-white" aria-hidden="true" />
+                <p className="text-2xl font-semibold tracking-tight">What can I help you with?</p>
+                <p className="max-w-md text-sm text-slate-600 dark:text-slate-400">Ask a question or attach a document to review.</p>
+              </div>
+         )}
+         <div ref={messageViewport} className={cn('min-h-0 space-y-6 overflow-y-auto overscroll-contain px-4 sm:px-6', messages.length ? 'flex-1 py-5' : 'h-0')} data-testid="messages-container" aria-live="polite" aria-busy={isLoading}>
             {messages.map((msg) => (
-                <div key={msg.id} data-testid="message-item" className={`flex gap-4 animate-in ...`}>
-                   <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 shadow-lg ${msg.role === 'assistant' ? 'bg-blue-600' : 'bg-slate-200 dark:bg-[#2a2a2a] border border-slate-300/70 dark:border-white/10'}`}>
-                      {msg.role === 'assistant' ? <Bot className="h-4 w-4 text-white" /> : <User className="h-4 w-4 text-slate-600 dark:text-gray-300" />}
-                   </div>
-                   <div className="flex-1 space-y-2">
-                      <div className="flex items-center justify-between">
-                         <span className="font-bold text-sm text-slate-900 dark:text-gray-200">{msg.notice ? 'Request status' : msg.role === 'assistant' ? 'UKG Assistant' : 'User'}</span>
+                <div key={msg.id} data-testid="message-item" className="mx-auto flex max-w-4xl gap-3">
+                   <div className={cn('min-w-0 space-y-2 [overflow-wrap:anywhere]', msg.role === 'user'
+                     ? 'ml-auto max-w-[85%] rounded-2xl rounded-br-md bg-blue-50 px-4 py-3 dark:bg-blue-950/60'
+                     : 'flex-1')}>
+                      <div className="flex flex-wrap items-center gap-2">
+                         {msg.role === 'assistant' && <Bot className="h-6 w-6 rounded-lg bg-blue-600 p-1 text-white" aria-hidden="true" />}
+                         <span className="text-sm font-semibold text-slate-900 dark:text-gray-200">{msg.notice ? 'Request status' : msg.role === 'assistant' ? 'UKG Assistant' : 'User'}</span>
                          <span className="text-xs text-slate-500 dark:text-gray-400">{msg.timestamp}</span>
-                      </div>
-                      
                       {msg.role === 'assistant' && msg.governedMode && (
-                         <div className="flex items-center gap-2 text-xs text-blue-600 dark:text-blue-400 bg-blue-500/10 px-2 py-1 rounded-md w-fit mb-2 border border-blue-500/20">
+                         <div className="flex items-center gap-2 text-xs text-blue-600 dark:text-blue-400 bg-blue-500/10 px-2 py-1 rounded-md max-w-full border border-blue-500/20">
                             <Zap className="h-3 w-3" />
                             {msg.governedMode === 'enhanced'
                               ? 'Enhanced Mode'
@@ -995,10 +1041,10 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
                       )}
 
                       {msg.role === 'assistant' && msg.modelUsed && !['unknown', 'none', 'offline-queue'].includes(msg.modelUsed.toLowerCase()) && (
-                         <div className="flex items-center gap-1.5 text-xs text-violet-700 dark:text-violet-300 bg-violet-500/10 px-2 py-1 rounded-md w-fit mb-2 border border-violet-500/20 font-mono">
+                         <div className="flex items-center gap-1.5 text-xs text-violet-700 dark:text-violet-300 bg-violet-500/10 px-2 py-1 rounded-md min-w-0 max-w-full border border-violet-500/20">
                             <Target className="h-3 w-3 shrink-0" />
                             <span>
-                              {msg.notice ? 'Attempted model' : 'Answered by'} {msg.providerUsed ? `${msg.providerUsed} · ` : ''}{msg.modelUsed}
+                              {msg.notice || msg.abstention ? 'Attempted model' : 'Answered by'} {msg.providerUsed ? `${msg.providerUsed} · ` : ''}{msg.modelUsed}
                             </span>
                          </div>
                       )}
@@ -1009,7 +1055,8 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
                         <p className="text-xs text-slate-500">Queue: offline-queue (no model has answered yet).</p>
                       )}
 
-                      <div className="text-sm leading-relaxed text-slate-700 dark:text-gray-300">
+                      </div>
+                      <div data-message-body className={cn('text-base leading-relaxed text-slate-800 dark:text-slate-200', msg.role === 'user' && 'whitespace-pre-wrap')}>
                          {msg.notice ? (
                             <div className="space-y-3">
                               <div role="status" className="rounded-md border border-amber-500/50 bg-amber-500/10 p-3">
@@ -1022,21 +1069,36 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
                             </div>
                          ) : msg.role === 'assistant' ? (
                             <div className="space-y-4">
-                               <AnswerContent text={msg.finalAnswer || msg.content} />
+                               {msg.abstention ? (
+                                 <div role="status" className="space-y-2 rounded-lg border border-amber-500/50 bg-amber-500/10 p-3 text-amber-950 dark:text-amber-100">
+                                   <strong>Answer withheld</strong>
+                                   <p>{msg.abstention.explanation}</p>
+                                   {msg.abstention.noSources && recordedTrace?.runId === msg.runId && searchNote && <p>{searchNote}</p>}
+                                   <div className="flex flex-wrap gap-4 text-sm font-medium">
+                                     {msg.abstention.noSources && (
+                                       <button type="button" className="inline-flex items-center gap-1 underline underline-offset-4" disabled={isLoading || uploading}
+                                         aria-describedby="chat-upload-guidance" onClick={() => fileInputRef.current?.click()}>
+                                         <Paperclip className="h-4 w-4" aria-hidden="true" /> Attach a document
+                                       </button>
+                                     )}
+                                     {msg.runId && <Link className="underline underline-offset-4" href={'/runs/view?id=' + encodeURIComponent(msg.runId)}>Review this trace</Link>}
+                                   </div>
+                                 </div>
+                               ) : <AnswerContent text={msg.finalAnswer || msg.content} />}
                                <button type="button" className="text-xs underline" onClick={() => {
                                  if (!navigator.clipboard?.writeText) {
                                    toast('Could not copy the answer.', 'error');
                                    return;
                                  }
-                                 void navigator.clipboard.writeText(msg.finalAnswer || msg.content).then(
-                                   () => toast('Answer copied.', 'success'),
+                                 void navigator.clipboard.writeText(msg.abstention?.explanation || msg.finalAnswer || msg.content).then(
+                                   () => toast(msg.abstention ? 'Explanation copied.' : 'Answer copied.', 'success'),
                                    () => toast('Could not copy the answer.', 'error'),
                                  );
-                               }}>Copy answer</button>
+                               }}>{msg.abstention ? 'Copy explanation' : 'Copy answer'}</button>
                                {typeof msg.unsupportedClaimCount === 'number' && msg.unsupportedClaimCount > 0 && (
                                  <p role="status" className="text-xs text-amber-700 dark:text-amber-300">Evidence support was not established for {msg.unsupportedClaimCount} identified claims. This does not mean those claims are false.</p>
                                )}
-                               {msg.runId && <AnswerSources runId={msg.runId} />}
+                               {msg.runId && !msg.abstention?.noSources && <AnswerSources runId={msg.runId} />}
                                {msg.warnings?.includes('provider_fallback_used') && (
                                  <p role="status" className="text-xs text-amber-700 dark:text-amber-300">{fallbackDescription(msg.warnings)}</p>
                                )}
@@ -1070,7 +1132,7 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
                                  <ConfidenceDisplayCard display={msg.confidenceDisplay} compact />
                                )}
 
-                               {msg.completion?.disposition === 'length_limited' && (
+                               {!msg.abstention && msg.completion?.disposition === 'length_limited' && (
                                  <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-amber-800 dark:text-amber-200">
                                    <p className="font-medium">Answer reached the provider output limit.</p>
                                    <p className="mt-1 text-xs">
@@ -1089,7 +1151,7 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
                                  </div>
                                )}
 
-                               {msg.completion?.disposition === 'provider_incomplete' && (
+                               {!msg.abstention && msg.completion?.disposition === 'provider_incomplete' && (
                                  <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-200">
                                    The provider returned content but did not confirm that the response completed normally.
                                  </div>
@@ -1111,9 +1173,20 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
             ))}
          </div>
 
+         {showJumpToLatest && (
+           <button type="button"
+             className="mx-auto mb-1 inline-flex shrink-0 items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium shadow-sm dark:border-slate-600 dark:bg-slate-800"
+             onClick={event => {
+               jumpToLatest();
+               if (event.detail === 0) composerRef.current?.focus({ preventScroll: true });
+             }}>
+             <ArrowDown aria-hidden="true" className="h-4 w-4" /> Jump to latest
+           </button>
+         )}
+
          {/* Input Area */}
-         <div className="p-4 border-t border-white/5 fluent-acrylic z-20">
-            <div className="max-w-4xl mx-auto bg-white/80 dark:bg-black/40 border border-slate-300/70 dark:border-white/10 rounded-2xl p-2 relative shadow-2xl backdrop-blur-md transition-all focus-within:ring-1 focus-within:ring-blue-500/30 focus-within:bg-white dark:focus-within:bg-black/60">
+         <div className="max-h-[50%] shrink-0 overflow-y-auto px-3 pb-2 pt-1 sm:px-6">
+            <div className="relative mx-auto max-w-4xl rounded-2xl border border-slate-300 bg-white p-2 shadow-sm focus-within:border-blue-500 focus-within:ring-1 focus-within:ring-blue-500/40 dark:border-slate-700 dark:bg-[#15181e] dark:focus-within:border-blue-400">
                {confirmation && (
                  <div className="p-2" role="alert">
                    Provider usage will reach the warning threshold. Check the remaining allowance below. Daily limits reset at 00:00 UTC.
@@ -1127,7 +1200,8 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
                )}
                <textarea 
                   ref={composerRef}
-                  className="w-full bg-transparent border-none focus:ring-0 text-slate-900 dark:text-gray-200 text-sm block p-2 min-h-14 resize-none placeholder:text-slate-400 dark:placeholder:text-gray-600"
+                  rows={1}
+                  className="block max-h-28 min-h-9 w-full resize-none border-none bg-transparent px-2 py-1 text-base leading-6 text-slate-900 placeholder:text-slate-500 focus:ring-0 dark:text-gray-100 dark:placeholder:text-slate-400 [field-sizing:content]"
                   placeholder="Ask a compliance question..."
                   aria-label="Message composer"
                   aria-keyshortcuts="Control+Enter Meta+Enter"
@@ -1171,16 +1245,6 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
                   </Button>
                   <Button 
                     variant="ghost" 
-                    size="icon" 
-                    className="h-8 w-8 text-slate-600 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-white/5 rounded-lg"
-                    disabled
-                    title="Voice input is not available in this deployment."
-                    aria-label="Voice input unavailable"
-                  >
-                    <Mic className="h-4 w-4" />
-                  </Button>
-                  <Button 
-                    variant="ghost" 
                     size="sm"
                     className={`h-8 gap-1.5 rounded-lg px-2 text-xs transition-colors ${mode === 'quad' ? 'text-amber-700 dark:text-yellow-400 bg-yellow-400/10' : 'text-amber-700 dark:text-yellow-500/80 hover:text-amber-800 dark:hover:text-yellow-400 hover:bg-yellow-400/10'}`}
                     onClick={() => setMode(prev => prev === 'chat' ? 'quad' : 'chat')}
@@ -1192,41 +1256,60 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
                     <Zap className="h-4 w-4" /> {mode === 'quad' ? 'Enhanced' : 'Standard'}
                   </Button>
                   <Button
-                    className="ml-auto bg-blue-600 hover:bg-blue-500 h-8 px-4 text-xs font-bold gap-2 rounded-lg shadow-lg shadow-blue-900/20 transition-all hover:scale-105"
+                    className="ml-auto h-9 gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700"
                     disabled={uploading || !!confirmation}
                     onClick={() => void (isLoading ? handleCancel() : handleSend())}
                     aria-label={isLoading ? 'Cancel active request' : 'Send message'}
                   >
-                    {isLoading ? 'Cancel' : 'Send'} {isLoading ? <X className="h-3 w-3" /> : <ArrowRight className="h-3 w-3" />}
+                    {isLoading ? 'Cancel' : 'Send'} {isLoading ? <X className="h-3 w-3" /> : <ArrowUp className="h-4 w-4" />}
                   </Button>
                 </div>
             </div>
             
-            <p className="max-w-4xl mx-auto mt-2 text-[11px] leading-relaxed text-slate-500 dark:text-gray-400">
-                <span id="chat-upload-guidance">{uploadHints.description}</span>{' '}
-                External data preflight: this request sends your prompt and may include attachments, selected retrieved text, persona context, and tool results. {mode === 'quad' ? 'Enhanced mode permits one conditional refinement cycle and at most 2 counted provider attempts.' : 'Standard chat permits 1 counted provider attempt; refinement is not enabled.'} When enabled, dynamic personas can add four short provider calls. Provider-hosted search may derive queries from your request. Review cited pages under Sources.
-            </p>
-            <p className="max-w-4xl mx-auto mt-1 text-[11px] leading-relaxed text-slate-500 dark:text-gray-400">
-              Graph relationships are used when an eligible local source is retrieved. Saved chats are not automatically verified graph facts.
-            </p>
-            <p className="max-w-4xl mx-auto mt-1 text-[11px] leading-relaxed text-slate-500 dark:text-gray-400">
-              {providerBudget
-                ? `Today: ${providerBudget.daily.calls}/${providerBudget.limits.daily_calls} calls and ${providerBudget.daily.tokens_total.toLocaleString()}/${providerBudget.limits.daily_tokens.toLocaleString()} tokens. ${providerBudget.remaining.daily_calls} calls remain. Pricing is ${providerBudget.pricing_status}; unknown price is never represented as zero.`
-                : 'Usage budget is unavailable in the renderer; the server still fails closed if its durable budget ledger cannot be read.'}
-              {' '}Verify generated responses before critical use.
-            </p>
-
-            <div className="text-center text-[10px] text-slate-500 dark:text-gray-400 mt-2 font-mono">DataLogicEngine AI workspace</div>
+            <div className="mx-auto mt-2 max-w-4xl space-y-1 text-xs leading-4 text-slate-600 dark:text-slate-400">
+              <p>
+                Your provider receives your prompt and may receive attachments, retrieved text, persona context and tool results.
+                {' '}{mode === 'quad' ? 'Enhanced mode permits one conditional refinement cycle and at most 2 counted provider attempts.' : 'Standard chat permits 1 counted provider attempt without refinement.'}
+                {' '}Dynamic personas can add four calls. Hosted search may use queries derived from your request.
+              </p>
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                <p className="flex min-w-0 items-center gap-1.5">
+                  <span className={cn('h-2 w-2 shrink-0 rounded-full', providerBudget ? 'bg-emerald-500' : 'bg-amber-500')} aria-hidden="true" />
+                  {providerBudget
+                    ? `Today · ${providerBudget.remaining.daily_calls} calls remain · ${providerBudget.daily.tokens_total.toLocaleString()}/${providerBudget.limits.daily_tokens.toLocaleString()} tokens · Pricing ${providerBudget.pricing_status}`
+                    : 'Usage unavailable. Requests stop if the server cannot verify the budget.'}
+                </p>
+                <details className="group grow">
+                  <summary className="cursor-pointer text-right font-medium text-blue-700 dark:text-blue-300">Usage and file limits</summary>
+                  <div className="mt-2 space-y-1 rounded-xl bg-slate-100 p-3 dark:bg-slate-900">
+                    {providerBudget && <p>Today you have used {providerBudget.daily.calls} of {providerBudget.limits.daily_calls} calls. Unknown pricing does not mean zero cost.</p>}
+                    <p id="chat-upload-guidance">{uploadHints.description}</p>
+                    <p>Graph relationships are used when an eligible local source is retrieved. Saved chats are not automatically verified graph facts.</p>
+                    <p>Review cited pages under Sources. Verify generated responses before critical use.</p>
+                  </div>
+                </details>
+              </div>
+            </div>
          </div>
       </ChatArea>
 
       {tracePaneOpen && (
         <aside
           id="chat-trace-explorer-pane"
-          className="fixed inset-y-0 right-0 z-40 flex w-[min(90vw,24rem)] min-w-80 max-w-[90vw] shrink-0 flex-col overflow-auto border-l border-white/5 fluent-acrylic xl:static xl:z-20 xl:max-w-[50vw]"
+          className="absolute inset-y-0 right-0 z-40 flex w-[min(100%,24rem)] max-w-full shrink-0 flex-col overflow-auto border-l border-slate-200 bg-white dark:border-white/10 dark:bg-[#11141a] xl:static xl:min-w-80 xl:max-w-[32vw]"
+          onKeyDown={event => {
+            if (event.key === 'Escape' && !event.defaultPrevented) {
+              setTracePanePreference(false);
+              traceToggle.current?.focus();
+            }
+          }}
           style={{ resize: 'horizontal' }}
           aria-label="Trace explorer pane"
         >
+          <button type="button" className="flex items-center justify-end gap-1 p-2 text-sm xl:hidden"
+            onClick={() => { setTracePanePreference(false); traceToggle.current?.focus(); }}>
+            <X className="h-4 w-4" aria-hidden="true" /> Close trace
+          </button>
           <div className="border-b border-white/5 p-3">
             <TraceVisualizer trace={recordedTrace?.runId === selectedTraceId && !activeRequestId ? recordedTrace.trace : null} hasExecutedQuery={hasExecutedQuery} loadState={activeRequestId ? 'loading' : selectedTraceId ? recordedTrace?.runId !== selectedTraceId ? 'loading' : recordedTrace.unavailable ? 'unavailable' : undefined : undefined} />
           </div>

@@ -44,6 +44,7 @@ export interface ChatMessage {
   personas?: PersonaOutput[];
   metrics?: ValidationMetric[];
   finalAnswer?: string;
+  abstention?: { explanation: string; noSources: boolean };
   notice?: { kind: 'queued' | 'failed' | 'blocked'; queueId?: string };
   isEnhanced?: boolean;
   providerUsed?: string;

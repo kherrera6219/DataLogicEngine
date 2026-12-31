@@ -132,6 +132,128 @@ describe('ChatInterface', () => {
     expect(screen.getByText(/Graph relationships are used when an eligible local source is retrieved/i)).toBeInTheDocument();
   });
 
+  it('gives the conversation the full row on a laptop and preserves a draft across panel toggles', async () => {
+    vi.mocked(api.chat.getSessionMessages).mockResolvedValueOnce({ messages: [
+      { id: 'saved', role: 'assistant', content: 'Session History', timestamp: '13:00' },
+    ] });
+    vi.stubGlobal('matchMedia', vi.fn((query: string) => ({
+      matches: query === '(min-width: 1280px)', media: query,
+      addEventListener: vi.fn(), removeEventListener: vi.fn(),
+    })));
+    try {
+      renderChatInterface();
+      await screen.findByText('Session History');
+      const composer = screen.getByRole('textbox', { name: 'Message composer' });
+      fireEvent.change(composer, { target: { value: 'Draft in progress' } });
+      const search = screen.getByRole('textbox', { name: 'Search chat sessions' });
+      expect(screen.queryByRole('button', { name: 'Session 2' })).not.toBeInTheDocument();
+      fireEvent.focus(search);
+      expect(screen.getByRole('button', { name: 'Session 2' })).toBeVisible();
+      fireEvent.keyDown(search, { key: 'Escape' });
+      expect(screen.queryByRole('button', { name: 'Session 2' })).not.toBeInTheDocument();
+      const toggle = screen.getByRole('button', { name: 'Show trace explorer' });
+      expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      fireEvent.click(toggle);
+      const trace = screen.getByRole('complementary', { name: 'Trace explorer pane' });
+      expect(trace).toBeVisible();
+      fireEvent.keyDown(trace, { key: 'Escape' });
+      expect(toggle).toHaveFocus();
+      expect(trace).not.toBeInTheDocument();
+      expect(composer).toHaveValue('Draft in progress');
+      expect(api.chat.sendMessage).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  const stockNotice = 'DataLogicEngine could not produce an evidence-supported answer from the available sources. Review the cited evidence or provide additional sources.';
+  const noSources = {
+    action: 'abstain', reason: 'evidence_insufficient_or_contradicted',
+    unsupported_claim_ids: Array.from({ length: 66 }, (_, i) => 'claim-' + i),
+    contradicted_claim_ids: [],
+  };
+
+  it('explains an unsupported enhanced reply without offering missing sources or resubmitting', async () => {
+    vi.mocked(api.chat.getSessionMessages).mockResolvedValueOnce({ messages: [] });
+    vi.mocked(api.chat.sendMessage).mockResolvedValueOnce({
+      run_id: 'check-1', status: 'abstained', response: stockNotice, model_used: 'example',
+      mode: 'enhanced', evidence_count: 0, source_ids: [], citations: [], convergence: noSources,
+    });
+    vi.mocked(api.trace.getStages).mockResolvedValueOnce({ stages: [{
+      stage_id: 'provider', name: 'Provider execution', run_id: 'check-1', status: 'completed',
+      narrative: 'Completed Provider execution. Web search was requested, but the provider returned no usable search references.',
+    }] });
+    renderChatInterface();
+    await screen.findByText('Session 1');
+    fireEvent.change(screen.getByRole('textbox', { name: /message composer/i }), { target: { value: 'Explain the water cycle' } });
+    fireEvent.click(screen.getByRole('button', { name: /send message/i }));
+    expect(await screen.findByText('Answer withheld')).toBeVisible();
+    expect(screen.getByText(/Enhanced mode requires supporting evidence.*no supporting sources/i)).toBeVisible();
+    expect(await screen.findByText(/provider returned no usable search references/i)).toBeVisible();
+    expect(screen.getByText(/66 identified claims/)).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Review this trace' })).toHaveAttribute('href', '/runs/view?id=check-1');
+    expect(screen.getByText('Attempted model example')).toBeVisible();
+    expect(screen.queryByText(/Review the cited evidence/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Sources' })).not.toBeInTheDocument();
+    const picker = vi.spyOn(screen.getByLabelText('Upload file for analysis'), 'click');
+    fireEvent.click(screen.getByRole('button', { name: 'Attach a document' }));
+    expect(picker).toHaveBeenCalledOnce();
+    picker.mockRestore();
+    expect(api.chat.sendMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['length_limited', 'provider_incomplete'] as const)(
+    'does not present a withheld %s draft as a partial answer', async (disposition) => {
+      vi.mocked(api.chat.getSessionMessages).mockResolvedValueOnce({ messages: [] });
+      vi.mocked(api.chat.sendMessage).mockResolvedValueOnce({
+        run_id: 'held-draft', status: 'abstained', response: stockNotice,
+        completion: { disposition }, mode: 'enhanced', source_ids: [], convergence: noSources,
+      });
+      renderChatInterface();
+      await screen.findByText('Session 1');
+      fireEvent.change(screen.getByRole('textbox', { name: /message composer/i }), { target: { value: 'How do clouds form?' } });
+      fireEvent.click(screen.getByRole('button', { name: /send message/i }));
+      expect(await screen.findByText('Answer withheld')).toBeVisible();
+      expect(screen.queryByText(/answer reached the provider output limit/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/did not confirm that the response completed normally/i)).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /prepare continuation/i })).not.toBeInTheDocument();
+      expect(api.chat.sendMessage).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('checks a saved notice against the matching run even with recorded model metadata', async () => {
+    vi.mocked(api.chat.getSessionMessages).mockResolvedValueOnce({ messages: [
+      { id: 'held', role: 'assistant', content: stockNotice, run_id: 'old-run', model_used: 'saved-model', timestamp: '13:00' },
+    ] });
+    vi.mocked(api.trace.get).mockResolvedValueOnce({
+      run_id: 'old-run', session_id: 'session-1', status: 'abstained', final_answer: stockNotice, created_at: null,
+      data_snapshot: { governed_mode: 'enhanced', source_ids: [], convergence: noSources },
+    });
+    renderChatInterface();
+    expect(await screen.findByText(/no supporting sources/i)).toBeVisible();
+    expect(screen.getByText('Attempted model saved-model')).toBeVisible();
+    expect(screen.queryByText(/Web search was requested/)).not.toBeInTheDocument();
+    expect(api.chat.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { run_id: 'another-run' }, { session_id: 'another-session' },
+    { final_answer: 'Other message' }, { status: 'completed' },
+  ])('does not infer a saved abstention from a notice alone when trace metadata differs %j', async (change) => {
+    vi.mocked(api.chat.getSessionMessages).mockResolvedValueOnce({ messages: [
+      { id: 'msg', role: 'assistant', content: stockNotice, run_id: 'saved', timestamp: '13:00', model_used: 'model' },
+    ] });
+    vi.mocked(api.trace.get).mockResolvedValueOnce({
+      run_id: 'saved', session_id: 'session-1', status: 'abstained', final_answer: stockNotice, created_at: null,
+      data_snapshot: { source_ids: [], convergence: noSources }, ...change,
+    });
+    renderChatInterface();
+    await waitFor(() => expect(api.trace.get).toHaveBeenCalledWith('saved'));
+    expect(screen.queryByText('Answer withheld')).not.toBeInTheDocument();
+    expect(screen.queryByText(/no supporting sources/i)).not.toBeInTheDocument();
+    expect(screen.getByText('Answered by model')).toBeVisible();
+  });
+
   it('restores the recorded model for each saved answer', async () => {
     (api.chat.getSessionMessages as ReturnType<typeof vi.fn>).mockResolvedValue({
       messages: [{ id: 'answer-1', role: 'assistant', content: 'Saved answer', run_id: 'run-1' }],
