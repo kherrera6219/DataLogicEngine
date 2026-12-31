@@ -1,7 +1,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import type { TraceBundle, TraceEvidenceSource } from '@/lib/api/types';
 import { isRecord, providerPassage, resolveSource } from '@/lib/traceEvidence';
-import { savedAbstention, searchExplanation } from '@/lib/abstention';
+import { searchExplanation } from '@/lib/abstention';
 
 type Row = Record<string, unknown>;
 
@@ -9,21 +9,18 @@ function text(value: unknown) {
   return typeof value === 'string' && value.trim() ? value : undefined;
 }
 
-export function AbstentionReason({ bundle }: { bundle: TraceBundle }) {
+export function AbstentionReason({ bundle, missingSources }: { bundle: TraceBundle; missingSources?: string }) {
   const decision = bundle.run?.data_snapshot?.convergence;
   const saved = bundle.quality_decisions?.find((row) =>
     row.decision_type === 'convergence' && row.terminal === true && row.status === 'abstain');
   if (bundle.run?.status !== 'abstained' && bundle.status !== 'abstained' && decision?.action !== 'abstain' && !saved) return null;
   const reason = decision?.action === 'abstain' ? text(decision.reason) : undefined;
-  const evidence = bundle.evidence_sources?.length ? bundle.evidence_sources : bundle.evidence;
-  const explanation = bundle.run && bundle.status === bundle.run.status
-    ? savedAbstention(bundle.run, evidence?.length, bundle.citations) : undefined;
-  const search = explanation?.noSources && searchExplanation(bundle.stages?.length ? bundle.stages : bundle.frost_layers, bundle.run_id);
+  const search = missingSources && searchExplanation(bundle.stages?.length ? bundle.stages : bundle.frost_layers, bundle.run_id);
   return (
     <section aria-label="Abstention" className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
       <h2 className="font-semibold">Why the system abstained</h2>
       <p className="mt-1 whitespace-pre-wrap text-sm">
-        {explanation?.noSources ? explanation.explanation : reason ?? text(saved?.rationale) ?? 'Reason unavailable for this run.'}
+        {missingSources ?? reason ?? text(saved?.rationale) ?? 'Reason unavailable for this run.'}
       </p>
       {search && <p className="mt-1 text-sm">{search}</p>}
     </section>

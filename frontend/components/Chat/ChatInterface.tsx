@@ -1097,7 +1097,7 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
                                  <ConfidenceDisplayCard display={msg.confidenceDisplay} compact />
                                )}
 
-                               {msg.completion?.disposition === 'length_limited' && (
+                               {!msg.abstention && msg.completion?.disposition === 'length_limited' && (
                                  <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-amber-800 dark:text-amber-200">
                                    <p className="font-medium">Answer reached the provider output limit.</p>
                                    <p className="mt-1 text-xs">
@@ -1116,7 +1116,7 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
                                  </div>
                                )}
 
-                               {msg.completion?.disposition === 'provider_incomplete' && (
+                               {!msg.abstention && msg.completion?.disposition === 'provider_incomplete' && (
                                  <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-200">
                                    The provider returned content but did not confirm that the response completed normally.
                                  </div>
