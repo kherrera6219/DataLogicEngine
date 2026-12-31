@@ -132,6 +132,40 @@ describe('ChatInterface', () => {
     expect(screen.getByText(/Graph relationships are used when an eligible local source is retrieved/i)).toBeInTheDocument();
   });
 
+  it('gives the conversation the full row on a laptop and preserves a draft across panel toggles', async () => {
+    vi.mocked(api.chat.getSessionMessages).mockResolvedValueOnce({ messages: [
+      { id: 'saved', role: 'assistant', content: 'Session History', timestamp: '13:00' },
+    ] });
+    vi.stubGlobal('matchMedia', vi.fn((query: string) => ({
+      matches: query === '(min-width: 1280px)', media: query,
+      addEventListener: vi.fn(), removeEventListener: vi.fn(),
+    })));
+    try {
+      renderChatInterface();
+      await screen.findByText('Session History');
+      const composer = screen.getByRole('textbox', { name: 'Message composer' });
+      fireEvent.change(composer, { target: { value: 'Draft in progress' } });
+      const search = screen.getByRole('textbox', { name: 'Search chat sessions' });
+      expect(screen.queryByRole('button', { name: 'Session 2' })).not.toBeInTheDocument();
+      fireEvent.focus(search);
+      expect(screen.getByRole('button', { name: 'Session 2' })).toBeVisible();
+      fireEvent.keyDown(search, { key: 'Escape' });
+      expect(screen.queryByRole('button', { name: 'Session 2' })).not.toBeInTheDocument();
+      const toggle = screen.getByRole('button', { name: 'Show trace explorer' });
+      expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      fireEvent.click(toggle);
+      const trace = screen.getByRole('complementary', { name: 'Trace explorer pane' });
+      expect(trace).toBeVisible();
+      fireEvent.keyDown(trace, { key: 'Escape' });
+      expect(toggle).toHaveFocus();
+      expect(trace).not.toBeInTheDocument();
+      expect(composer).toHaveValue('Draft in progress');
+      expect(api.chat.sendMessage).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   const stockNotice = 'DataLogicEngine could not produce an evidence-supported answer from the available sources. Review the cited evidence or provide additional sources.';
   const noSources = {
     action: 'abstain', reason: 'evidence_insufficient_or_contradicted',
@@ -161,6 +195,10 @@ describe('ChatInterface', () => {
     expect(screen.getByText('Attempted model example')).toBeVisible();
     expect(screen.queryByText(/Review the cited evidence/i)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Sources' })).not.toBeInTheDocument();
+    const picker = vi.spyOn(screen.getByLabelText('Upload file for analysis'), 'click');
+    fireEvent.click(screen.getByRole('button', { name: 'Attach a document' }));
+    expect(picker).toHaveBeenCalledOnce();
+    picker.mockRestore();
     expect(api.chat.sendMessage).toHaveBeenCalledTimes(1);
   });
 

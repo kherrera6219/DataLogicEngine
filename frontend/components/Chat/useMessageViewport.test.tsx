@@ -11,16 +11,20 @@ function reply(id: string, top: number, height: number): Turn {
 }
 
 function Conversation({ turns, session = 'one' }: { turns: Turn[]; session?: string }) {
-  const ref = useMessageViewport(turns, session);
+  const { viewport, showJumpToLatest, jumpToLatest } = useMessageViewport(turns, session);
   return (
-    <div data-testid="pane" ref={ref}>
-      {turns.map(turn => (
-        <div key={turn.id} data-testid="message-item">
-          <span>Model and status</span>
-          <div data-message-body data-top={turn.top} data-height={turn.height}>{turn.content}</div>
-        </div>
-      ))}
-    </div>
+    <>
+      <div data-testid="pane" ref={viewport}>
+        {turns.map(turn => (
+          <div key={turn.id} data-testid="message-item">
+            <span>Model and status</span>
+            <div data-message-body data-top={turn.top} data-height={turn.height}>{turn.content}</div>
+          </div>
+        ))}
+      </div>
+      {showJumpToLatest && <button type="button" onClick={jumpToLatest}>Jump to latest</button>}
+      <textarea aria-label="Composer" />
+    </>
   );
 }
 
@@ -66,14 +70,43 @@ describe('message viewport', () => {
     const pane = screen.getByTestId('pane');
     pane.scrollTop = 145;
     fireEvent.scroll(pane);
+    expect(screen.getByRole('button', { name: 'Jump to latest' })).toBeVisible();
     const next = reply('second', 1350, 150);
     rerender(<Conversation turns={[first, next]} />);
     expect(pane.scrollTop).toBe(145);
     pane.scrollTop = pane.scrollHeight - pane.clientHeight;
     fireEvent.scroll(pane);
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
     vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(2050);
     rerender(<Conversation turns={[first, next, reply('third', 1880, 60)]} />);
     expect(screen.getByText('third').getBoundingClientRect().bottom).toBe(368);
+  });
+
+  it('jumps to the bottom on request, keeps focus and reveals the start of the next long reply', () => {
+    const first = reply('first', 320, 800);
+    const { rerender } = render(<Conversation turns={[first]} />);
+    const pane = screen.getByTestId('pane');
+    const input = screen.getByRole('textbox');
+    input.focus();
+    fireEvent.scroll(pane);
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    pane.scrollTop = 90;
+    fireEvent.scroll(pane);
+    const latest = reply('latest', 1200, 580);
+    rerender(<Conversation turns={[first, latest]} />);
+    expect(pane.scrollTop).toBe(90);
+    expect(input).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: 'Jump to latest' }));
+    expect(pane.scrollTop).toBe(1600);
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(input).toHaveFocus();
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(1850);
+    rerender(<Conversation turns={[first, { ...latest, modelUsed: 'recorded-model' }]} />);
+    expect(pane.scrollTop).toBe(1650);
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(2930);
+    rerender(<Conversation turns={[first, latest, reply('new answer', 1910, 1000)]} />);
+    expect(screen.getByText('new answer').getBoundingClientRect().top).toBe(192);
+    expect(input).toHaveFocus();
   });
 
   it('resets follow mode on session change and locates the last saved reply after delayed hydration', () => {
@@ -81,7 +114,9 @@ describe('message viewport', () => {
     const pane = screen.getByTestId('pane');
     pane.scrollTop = 48;
     fireEvent.scroll(pane);
+    expect(screen.getByRole('button', { name: 'Jump to latest' })).toBeVisible();
     rerender(<Conversation session="two" turns={[]} />);
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
     const pending: Turn = { ...reply('pending', 1270, 40), role: 'user' };
     rerender(<Conversation session="two" turns={[reply('older', 100, 40), reply('latest', 470, 690), pending]} />);
     expect(screen.getByText('latest').getBoundingClientRect().top).toBe(192);
