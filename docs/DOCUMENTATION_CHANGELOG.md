@@ -6,17 +6,36 @@
 |---|---|
 | Document ID | DLE-00-005 |
 | Title | Documentation collection changelog |
-| Document version | v1.0.31 |
+| Document version | v1.0.32 |
 | Last updated | 2026-12-30 |
 | Status | Reference |
 | Owner | Platform Engineering |
 | Audience | Readers, maintainers and reviewers |
 | Product version | 4.6.0 |
-| Collection release | 2026.12.30.6 |
+| Collection release | 2026.12.30.7 |
 
 Generated from the [document register](document-register.json).
 
 See the [application changelog](../CHANGELOG.md) for product changes.
+
+## 2026.12.30.7 · Application 4.6.0
+
+Explain missing evidence in Chat and Trace Explorer and record the Windows test installation.
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.32 | Document register |
+| DLE-00-004 | 1.0.32 | Master documentation index |
+| DLE-00-005 | 1.0.32 | Documentation collection changelog |
+| DLE-00-006 | 1.0.32 | Documentation portal |
+| DLE-00-007 | 2.20.33 | Collection version |
+| DLE-00-008 | 1.0.32 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.31 | Governed trace explorer |
+| DLE-90-002 | 1.0.32 | Documentation bill of materials |
+| DLE-90-003 | 1.0.32 | Documentation disposition crosswalk |
+| DLE-ROOT-005 | 1.39.18 | Open production work and release blockers |
+| DLE-ROOT-006 | 1.41.18 | Current checkpoint and next action |
+| DLE-USER-001 | 4.6.6 | User guide |
 
 ## 2026.12.30.6 · Application 4.6.0
 

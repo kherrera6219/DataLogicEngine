@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-005 |
 | Title | Open production work and release blockers |
-| Document version | v1.39.17 |
+| Document version | v1.39.18 |
 | Last updated | 2026-12-30 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -40,6 +40,10 @@ requiring qualification. Use the [original PDF](reports/production-readiness/202
 for the review at `2ab5866e`. The initial register deliberately retains
 the original open status.
 
+- [ ] **CHAT-QC-06** Verify the corrected Windows artifact by hash. With
+      synthetic data, check that new and reopened withheld answers show
+      the reason, errors stay visible and long replies begin in view.
+      Keep live provider and installed acceptance evidence separate.
 - [x] Record the [failed npm audit and approved correction](docs/VERIFICATION_VALIDATION_REPORT.md#frontend-dependency-audit).
       Check both runtime and development dependencies without exclusions.
 - [x] Confirm the corrected hosted audit, Windows packaging and both

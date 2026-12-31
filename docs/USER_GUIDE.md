@@ -6,8 +6,8 @@
 |---|---|
 | Document ID | DLE-USER-001 |
 | Title | User guide |
-| Document version | v4.6.5 |
-| Last updated | 2026-12-27 |
+| Document version | v4.6.6 |
+| Last updated | 2026-12-30 |
 | Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | release_blocked |
@@ -293,16 +293,25 @@ data classes and spending limit before sending any content.
    ceiling cannot be bypassed from the app.
 6. Use **Cancel request** to cancel an active client request. The request keeps
    one stable request/trace identity and finalizes as cancelled.
-7. Review the answer.
+7. Review the answer. Chat shows the start of the latest reply. If you
+   scroll up to read earlier messages, scroll back down to see new results.
 8. Follow run/session links to inspect trace details.
 9. Open the **Sources** panel to see each cited source once. `[S#]` markers in
    the answer point to local sources or to web pages found by the provider's
    hosted web search. Web pages are marked provider-reported, open in your
    default browser, and cannot raise the governance score.
 
-Provider web search is on by default; an administrator can turn it off with
-`PROVIDER_WEB_SEARCH_ENABLED=false`. When it is on, the provider receives
-search queries derived from your prompt.
+**Answer withheld** means the app could not verify the proposed answer.
+Select **Review this trace** to see the reason and the original notice.
+Enhanced mode requires supporting evidence. If no sources were recorded,
+attach a relevant document or add one in Knowledge before asking again.
+Another request may incur provider charges.
+
+Provider web search is on by default. An administrator can turn it off
+with `PROVIDER_WEB_SEARCH_ENABLED=false`. The provider may use search
+queries derived from your prompt. If Chat says the provider returned no
+usable search references, the request alone cannot tell you whether a
+search ran.
 
 Behind the scenes, governed requests pass through the single `governed.v1`
 path. The trace shows real sources/evidence, claims, citations, validators,

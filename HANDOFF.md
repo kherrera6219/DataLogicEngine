@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-006 |
 | Title | Current checkpoint and next action |
-| Document version | v1.41.17 |
+| Document version | v1.41.18 |
 | Last updated | 2026-12-30 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -30,6 +30,25 @@
 
 ## December 30 restart point
 
+**Installed chat follow-up · CHAT-QC-06.** [PR #155](https://github.com/kherrera6219/DataLogicEngine/pull/155)
+merged. Both branches reached `74ff3e10`. The owner authorized a test
+installation of the [unsigned Windows candidate](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52921263016).
+Setup SHA-256 was `39bdd5a8b4157b4077d548d14cf4b3ea7e84494eca5cd395077e5a538ed67127`.
+All 5,207 expected files matched and core readiness passed. Silent setup
+showed no progress. Use the visible wizard for the next test installation.
+That candidate predates the chat fix.
+
+At `16fa3173`, Chat brings new results into view and explains why an
+answer was withheld. Kevin approved a fixed sentence in the existing
+provider stage description when search was requested and no usable
+references came back. No draft, query or provider payload is added.
+The source checks passed 725 frontend tests, 21 focused backend tests
+and 24 synthetic browser cases across six window sizes. Check the
+corrected Windows package separately. Keep installed acceptance, provider
+qualification, signing and public release open.
+
+### Earlier integration checkpoints
+
 **[PR #153](https://github.com/kherrera6219/DataLogicEngine/pull/153)
 and [PR #154](https://github.com/kherrera6219/DataLogicEngine/pull/154)
 merged. Production and public release remain NO-GO.**
@@ -38,8 +57,7 @@ and `backup` both pointed to [`8580658e`](https://github.com/kherrera6219/DataLo
 All seven retired GitHub branch tips were ancestors of that commit.
 This supersedes the earlier draft and merge holds for these changes.
 Kevin also authorized a temporary PR for the Windows evaluation repair.
-After verification and integration, keep `backup` synchronized with
-`main` and retire the temporary branch.
+Keep `backup` synchronized with `main` and retire merged temporary branches.
 
 **Phase E.** The [supply chain checks](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52914104442)
 and [security scan](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52914104419)
