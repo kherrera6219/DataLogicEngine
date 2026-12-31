@@ -227,6 +227,7 @@ The 72-route controlled archive is authorized only by the passing CP16-F closure
 | `docs/user/README.md` | `engineering_maintenance` | authoritative input | `docs/user/README.md` | navigation and reference companion outside the canonical cap |
 | `docs/USER_GUIDE.md` | `user_admin_support` | authoritative input | `docs/USER_GUIDE.md` | selected canonical document |
 | `docs/VERIFICATION_VALIDATION_REPORT.md` | `assurance_release_external` | authoritative input | `docs/VERIFICATION_VALIDATION_REPORT.md` | selected canonical document |
+| `docs/VULNERABILITY_MANAGEMENT.md` | `supporting_review` | supporting review input | `PRODUCTION_COMPLETION_PLAN_2026.md` | current findings or work queue; does not supersede canonical phase authority |
 | `HANDOFF.md` | `engineering_maintenance` | authoritative input | `HANDOFF.md` | selected canonical document |
 | `PRODUCTION_COMPLETION_PLAN_2026.md` | `engineering_maintenance` | authoritative input | `PRODUCTION_COMPLETION_PLAN_2026.md` | policy, decision or program record outside the canonical cap |
 | `README.md` | `product_public` | authoritative input | `README.md` | selected canonical document |

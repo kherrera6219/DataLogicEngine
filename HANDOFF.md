@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-006 |
 | Title | Current checkpoint and next action |
-| Document version | v1.41.14 |
+| Document version | v1.41.15 |
 | Last updated | 2026-12-30 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -29,6 +29,13 @@
 | Historical handoff | `docs/archive/session-history/HANDOFF_2026-12-11_through_2026-12-13.md`, `docs/archive/session-history/HANDOFF_2026-07-13_through_2026-12-10.md` and `docs/archive/session-history/HANDOFF_through_2026-07-12.md` |
 
 ## December 30 restart point
+
+**Phase E branch.** This checkout adds [CR-E2](docs/VULNERABILITY_MANAGEMENT.md)
+to draft revision `35d27106`. Use `remediation/phase-e` for the new
+workflow and policy. Check its [separate runs](https://github.com/kherrera6219/DataLogicEngine/actions/workflows/supply-chain.yml)
+for Gitleaks and the offline license inventory. These jobs cover the
+Phase E changes. They do not change the required checks on `main`.
+Keep both branches separate pending Kevin's review.
 
 **[Draft PR #153](https://github.com/kherrera6219/DataLogicEngine/pull/153)
 remains blocked for owner review. Production and public release are NO-GO.**

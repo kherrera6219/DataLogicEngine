@@ -19,6 +19,14 @@ Generated evidence goes in `/reports/remediation/`, never here. This directory i
 
 ---
 
+## Phase E checks · December 30, 2026
+
+On `remediation/phase-e`, use [Vulnerability management](../VULNERABILITY_MANAGEMENT.md)
+for failure thresholds, evidence and owner decisions. The
+[workflow](../../.github/workflows/supply-chain.yml) covers introduced
+commits and offline metadata checks. Branch protection, license clearance,
+reproducible builds and release approval remain separate.
+
 ## Phase A source testing · December 30, 2026
 
 Kevin directed work to proceed with the [source testing disposition](../VERIFICATION_VALIDATION_REPORT.md#phase-a-source-testing).

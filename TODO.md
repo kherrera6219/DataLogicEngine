@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-005 |
 | Title | Open production work and release blockers |
-| Document version | v1.39.14 |
+| Document version | v1.39.15 |
 | Last updated | 2026-12-30 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -1459,9 +1459,14 @@ November 16 sequencing decision and independent Phase B exit criteria.
       build, secret validation, PFX decode, and signing, and
       `code-signing-governance.yml` runs certificate rotation and revocation
       drills. Owner signing authority (G-SIGN) remains separate and deferred.
-- [ ] **CR-E2/CR-E3/CR-E5 — remaining supply chain:** SAST/SCA/secret/license
-      gates with a documented severity policy, hermetic reproducible build,
-      SLSA Build L3 provenance attestations over the existing signing pipeline.
+- [x] **CR-E2.** Add [Gitleaks and offline license checks](.github/workflows/supply-chain.yml)
+      on `remediation/phase-e` and document [security thresholds and review](docs/VULNERABILITY_MANAGEMENT.md).
+- [ ] **CR-E2.** Review the four controls on the proposed integration,
+      including CodeQL alerts and the existing dependency scans. Reconcile
+      the ten missing Python license files, conflicting metadata and
+      release notices. Obtain a separate decision on required checks.
+- [ ] **CR-E3 and CR-E5.** Prove hermetic reproducibility, then verify
+      SLSA Build L3 provenance over the approved signing pipeline.
 - [ ] **CR-E6 — FIPS-capable crypto abstraction:** AES-256-GCM is a FIPS
       *approved algorithm*, but the default `cryptography` build is not a
       FIPS-*validated module*; same question for Windows DPAPI as used here.
