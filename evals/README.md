@@ -15,6 +15,12 @@ The first command checks the test apparatus and known regressions. The second ru
 
 Use the [private dataset tools](datasets/README.md) for human-labeled cases. They never consume this preflight as ground truth.
 
+### Windows provenance checks
+
+The runner checks Git before and after the offline cases. On Windows, restoring the process environment can drop empty Git settings. The runner passes the restored settings to Git explicitly. If either check fails, keep the previous report separate and investigate the failing command. Do not remove a Git setting to make an evidence check pass.
+
+The [December 30 report](../reports/evals/cr-f1-preflight-c86fbb3d.json) records the clean run at `c86fbb3d`. Its provenance includes the Git tree and 12 file digests. Recompute those digests on the recorded revision after replacing CRLF with LF. Use a fresh report for later revisions.
+
 ## What the report measures
 
 - The mock reads the first retrieved passage from the actual provider prompt. Without evidence it returns a fixed unsupported claim. The adapter never receives the expected answer. Routing tier, personas, source lookup and persistence use controlled test doubles. No provider credentials are needed.

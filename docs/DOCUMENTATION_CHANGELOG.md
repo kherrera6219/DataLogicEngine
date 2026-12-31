@@ -6,17 +6,37 @@
 |---|---|
 | Document ID | DLE-00-005 |
 | Title | Documentation collection changelog |
-| Document version | v1.0.29 |
+| Document version | v1.0.30 |
 | Last updated | 2026-12-30 |
 | Status | Reference |
 | Owner | Platform Engineering |
 | Audience | Readers, maintainers and reviewers |
 | Product version | 4.6.0 |
-| Collection release | 2026.12.30.4 |
+| Collection release | 2026.12.30.5 |
 
 Generated from the [document register](document-register.json).
 
 See the [application changelog](../CHANGELOG.md) for product changes.
+
+## 2026.12.30.5 · Application 4.6.0
+
+Record Phase E integration, the Windows evaluation repair, verified mock outcomes and the owner decision required for CR-F2.
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.30 | Document register |
+| DLE-00-004 | 1.0.30 | Master documentation index |
+| DLE-00-005 | 1.0.30 | Documentation collection changelog |
+| DLE-00-006 | 1.0.30 | Documentation portal |
+| DLE-00-007 | 2.20.31 | Collection version |
+| DLE-00-008 | 1.0.30 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.29 | Governed trace explorer |
+| DLE-90-002 | 1.0.30 | Documentation bill of materials |
+| DLE-90-003 | 1.0.30 | Documentation disposition crosswalk |
+| DLE-ASR-002 | 1.9.16 | Verification and validation plan and report |
+| DLE-ROOT-001 | 3.2.9 | Product entry point |
+| DLE-ROOT-005 | 1.39.17 | Open production work and release blockers |
+| DLE-ROOT-006 | 1.41.17 | Current checkpoint and next action |
 
 ## 2026.12.30.4 · Application 4.6.0
 

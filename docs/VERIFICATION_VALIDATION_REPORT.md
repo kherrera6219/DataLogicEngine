@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ASR-002 |
 | Title | Verification and validation plan and report |
-| Document version | v1.9.15 |
+| Document version | v1.9.16 |
 | Last updated | 2026-12-30 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -19,6 +19,43 @@
 | Last reviewed | 2026-11-25 |
 | Next-review trigger | Requirement, test method/result, candidate artifact, finding, risk acceptance, or release decision change |
 | Requirements and evidence | Requirements traceability, test suites, CI/release workflows, Phase 0-16 reports, and final release record |
+
+## Phase F offline evaluation
+
+**December 30, 2026 · CR-F1.** [Phase E](https://github.com/kherrera6219/DataLogicEngine/pull/154)
+merged at `8580658e` after 24 checks passed. The artifact signing and
+crash jobs were skipped on the PR. The [security run on main](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52914104419)
+and the [supply chain run](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52914104442)
+passed. The npm and Python audit reports contained zero findings.
+The license inventory matched the local output after normalizing line
+endings. The [outstanding license questions](VULNERABILITY_MANAGEMENT.md#december-30-engineering-checks)
+still require separate review.
+
+On Windows with CPython 3.11.14, all 110 evaluation tests passed at
+`8580658e`. The first end-to-end run stopped at the second provenance
+check. After environment restoration, Git inherited a configuration
+count without its empty values and exited 128. An isolated child without
+the host overrides completed the baseline run. A separate three-value
+fixture reproduced the missing middle entry.
+
+The [repair](https://github.com/kherrera6219/DataLogicEngine/commit/fbdcdb05a07fe73795391f8d5c9b7a902ce6a517)
+passes the restored environment to Git. The original command succeeded
+with the host settings intact. At [`c86fbb3d`](https://github.com/kherrera6219/DataLogicEngine/commit/c86fbb3dd997607be7d506d620d044ba0900db11),
+`python -m pytest tests/evaluation evals --no-cov -q --tb=short -rE`
+passed 111 tests with no failures, errors or skips. `python -m evals`
+produced the [synthetic report](../reports/evals/cr-f1-preflight-c86fbb3d.json). The commit,
+tree and all 12 normalized source digests matched. The harness was clean.
+Case results, configuration and controls matched the isolated baseline.
+
+| Check | Observed result |
+|---|---|
+| Fixed mock corpus | 10 of 10 expected outcomes, with three answers, four abstentions and three blocks |
+| Synthetic release controls | 54 of 54 matched. The live matrix retained six blockers. |
+| Governance scores | Zero measured and ten missing. No calibration estimate. |
+
+No provider was contacted. CR-F2 requires owner-approved human labels,
+source rights, rubric and a held-out split. The existing persona coverage
+threshold cannot substitute for [labeled evidence](../evals/datasets/README.md).
 
 ## PR90 integration checks
 

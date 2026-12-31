@@ -97,10 +97,11 @@ The focused suite passed 246 tests without errors, failures or skips.
 JUnit SHA-256 was `35f9a322fe122f481921e4ff274ee3c76e564fd6dd1eb9d925eb39e7a589e440`.
 The earlier disposable probes logged a database sink failure during
 teardown. The export measurements cover primary and replica files only.
-Compare the [current draft checks](https://github.com/kherrera6219/DataLogicEngine/pull/153/checks)
+Compare the [final PR90 checks](https://github.com/kherrera6219/DataLogicEngine/pull/153/checks)
 with their own commit. The [Phase E checks](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52904731061)
-passed separately at `c71cb57d` from base `35d27106`. Neither result
-authorizes a merge or release.
+passed separately at `c71cb57d` from base `35d27106`. Kevin subsequently
+approved source integration. See [Phase E and the offline evaluation](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#phase-f-offline-evaluation)
+for the next evidence and the remaining approval requirements.
 
 ## How to read current status
 

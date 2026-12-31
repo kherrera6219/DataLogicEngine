@@ -32,6 +32,9 @@ retrieved, including evidence the model left out.
 **Windows, Linux and coverage passed at [`572b26d6`](#verification-snapshot).**
 [PR #153](https://github.com/kherrera6219/DataLogicEngine/pull/153)
 includes the audit download, installer comparison and dependency repairs.
+[PR #154](https://github.com/kherrera6219/DataLogicEngine/pull/154)
+adds secret scanning and offline license checks. The [offline evaluation](docs/VERIFICATION_VALIDATION_REPORT.md#phase-f-offline-evaluation)
+verified ten synthetic outcomes. Human evaluation and calibration remain open.
 Review the [latest checks on main](https://github.com/kherrera6219/DataLogicEngine/actions?query=branch%3Amain)
 and the [security and license policy](docs/VULNERABILITY_MANAGEMENT.md).
 The [production readiness review](reports/production-readiness/2026/pr90/README.md)
@@ -112,7 +115,7 @@ for differences from an earlier installation.
 |---|---|
 | Document ID | DLE-ROOT-001 |
 | Title | Product entry point |
-| Document version | v3.2.8 |
+| Document version | v3.2.9 |
 | Last updated | 2026-12-30 |
 | Product version | 4.6.0 |
 | Status | In Review |
