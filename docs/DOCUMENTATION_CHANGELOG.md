@@ -6,17 +6,37 @@
 |---|---|
 | Document ID | DLE-00-005 |
 | Title | Documentation collection changelog |
-| Document version | v1.0.32 |
-| Last updated | 2026-12-30 |
+| Document version | v1.0.33 |
+| Last updated | 2026-12-31 |
 | Status | Reference |
 | Owner | Platform Engineering |
 | Audience | Readers, maintainers and reviewers |
 | Product version | 4.6.0 |
-| Collection release | 2026.12.30.7 |
+| Collection release | 2026.12.31.1 |
 
 Generated from the [document register](document-register.json).
 
 See the [application changelog](../CHANGELOG.md) for product changes.
+
+## 2026.12.31.1 · Application 4.6.0
+
+Show the wider Chat view and document recent chats, trace access and reply navigation.
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.33 | Document register |
+| DLE-00-004 | 1.0.33 | Master documentation index |
+| DLE-00-005 | 1.0.33 | Documentation collection changelog |
+| DLE-00-006 | 1.0.33 | Documentation portal |
+| DLE-00-007 | 2.20.34 | Collection version |
+| DLE-00-008 | 1.0.33 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.32 | Governed trace explorer |
+| DLE-90-002 | 1.0.33 | Documentation bill of materials |
+| DLE-90-003 | 1.0.33 | Documentation disposition crosswalk |
+| DLE-ROOT-001 | 3.2.11 | Product entry point |
+| DLE-ROOT-005 | 1.39.19 | Open production work and release blockers |
+| DLE-ROOT-006 | 1.41.19 | Current checkpoint and next action |
+| DLE-USER-001 | 4.6.7 | User guide |
 
 ## 2026.12.30.7 · Application 4.6.0
 

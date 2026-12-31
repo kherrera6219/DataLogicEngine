@@ -6,8 +6,8 @@
 |---|---|
 | Document ID | DLE-USER-001 |
 | Title | User guide |
-| Document version | v4.6.6 |
-| Last updated | 2026-12-30 |
+| Document version | v4.6.7 |
+| Last updated | 2026-12-31 |
 | Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | release_blocked |
@@ -284,7 +284,9 @@ and the [provider manifest](../config/provider_manifest.v1.json).
 Use this procedure only for an authorized test. Check the provider, approved
 data classes and spending limit before sending any content.
 
-1. Open `/chat`.
+1. Open `/chat`. Select **New Chat** or use **Recent chats** to find a
+   conversation. In a smaller window, select **Trace** to open the trace
+   panel beside or over the conversation.
 2. Enter a prompt.
 3. Attach supported files where available.
 4. Send the request.
@@ -294,7 +296,8 @@ data classes and spending limit before sending any content.
 6. Use **Cancel request** to cancel an active client request. The request keeps
    one stable request/trace identity and finalizes as cancelled.
 7. Review the answer. Chat shows the start of the latest reply. If you
-   scroll up to read earlier messages, scroll back down to see new results.
+   scroll up to read earlier messages, use **Jump to latest** to return
+   to the end. Expand **Usage and file limits** for the upload rules.
 8. Follow run/session links to inspect trace details.
 9. Open the **Sources** panel to see each cited source once. `[S#]` markers in
    the answer point to local sources or to web pages found by the provider's
@@ -304,8 +307,8 @@ data classes and spending limit before sending any content.
 **Answer withheld** means the app could not verify the proposed answer.
 Select **Review this trace** to see the reason and the original notice.
 Enhanced mode requires supporting evidence. If no sources were recorded,
-attach a relevant document or add one in Knowledge before asking again.
-Another request may incur provider charges.
+select **Attach a document** or add one in Knowledge. Review the result
+before sending another request, which may incur provider charges.
 
 Provider web search is on by default. An administrator can turn it off
 with `PROVIDER_WEB_SEARCH_ENABLED=false`. The provider may use search

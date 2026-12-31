@@ -6,8 +6,8 @@
 |---|---|
 | Document ID | DLE-ROOT-006 |
 | Title | Current checkpoint and next action |
-| Document version | v1.41.18 |
-| Last updated | 2026-12-30 |
+| Document version | v1.41.19 |
+| Last updated | 2026-12-31 |
 | Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | active |
@@ -27,6 +27,19 @@
 | Current phase | Phase 19 release program with compliance remediation Phases B, D and E in progress. Version 4.6.0 is the pre-production source. The December 26 installation record is historical. Installed acceptance, signing, lifecycle and CP19-M remain open. |
 | Release verdict | Production/public release: **NO-GO** |
 | Historical handoff | `docs/archive/session-history/HANDOFF_2026-12-11_through_2026-12-13.md`, `docs/archive/session-history/HANDOFF_2026-07-13_through_2026-12-10.md` and `docs/archive/session-history/HANDOFF_through_2026-07-12.md` |
+
+## December 31 chat layout
+
+The [wider conversation](https://github.com/kherrera6219/DataLogicEngine/pull/157)
+at `c22dee38` increased the message pane from 384 × 156 to 1,024 × 328
+at 1,280 × 720 with the disclosure visible. Kevin approved replacing the
+two Windows chat references and the dark Chat example in the README.
+All 730 frontend tests, 16 unchanged-threshold screenshot comparisons,
+three chat keyboard checks and 28 synthetic browser cases passed. Use
+the [guide](docs/USER_GUIDE.md#2-start-governed-ai-chat) for the controls.
+Keep the test installer separate from production approval. Wait for the
+owner to confirm the encrypted backup and app closure before opening
+visible Setup. Never request the recovery passphrase.
 
 ## December 30 restart point
 

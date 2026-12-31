@@ -6,8 +6,8 @@
 |---|---|
 | Document ID | DLE-ROOT-005 |
 | Title | Open production work and release blockers |
-| Document version | v1.39.18 |
-| Last updated | 2026-12-30 |
+| Document version | v1.39.19 |
+| Last updated | 2026-12-31 |
 | Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | release_blocked |
@@ -31,8 +31,8 @@ conditions, and exit gates remain authoritative in the active root plan.
 
 ## PR90 follow-up
 
-**December 30, 2026 · 4.6.0 · Source integration authorized. Release blocked.** Start at the
-[latest handoff](HANDOFF.md#december-30-restart-point). The [full report](reports/production-readiness/2026/pr90/README.md)
+**December 31, 2026 · 4.6.0 · Source integration authorized. Release blocked.** Start at the
+[latest handoff](HANDOFF.md#december-31-chat-layout). The [full report](reports/production-readiness/2026/pr90/README.md)
 contains all 14 areas, evidence, recommendations and acceptance checks.
 The [register at `a8aa70ec`](reports/production-readiness/2026/pr90/Remediation-status-4.6.0.csv) records 25 locally
 verified cases, 49 partial responses, 3 recorded decisions and 13 items
@@ -43,6 +43,7 @@ the original open status.
 - [ ] **CHAT-QC-06** Verify the corrected Windows artifact by hash. With
       synthetic data, check that new and reopened withheld answers show
       the reason, errors stay visible and long replies begin in view.
+      Check the wider view, recent chats, trace access and scrollback.
       Keep live provider and installed acceptance evidence separate.
 - [x] Record the [failed npm audit and approved correction](docs/VERIFICATION_VALIDATION_REPORT.md#frontend-dependency-audit).
       Check both runtime and development dependencies without exclusions.
