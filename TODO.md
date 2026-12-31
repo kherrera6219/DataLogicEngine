@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-005 |
 | Title | Open production work and release blockers |
-| Document version | v1.39.20 |
+| Document version | v1.39.21 |
 | Last updated | 2026-12-31 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -1553,11 +1553,14 @@ November 16 sequencing decision and independent Phase B exit criteria.
 - [x] **CR-E1 — SBOM generation:** already satisfied. Implemented 2026-02-16 in
       `.github/workflows/release-installer-signing.yml` ("Generate release
       SBOMs and normalized content inventory").
-- [x] **CR-E4 — signed installer and update path:** already satisfied.
-      Implemented 2026-02-16; `release-installer-signing.yml` performs unsigned
-      build, secret validation, PFX decode, and signing, and
-      `code-signing-governance.yml` runs certificate rotation and revocation
-      drills. Owner signing authority (G-SIGN) remains separate and deferred.
+- [ ] **CR-E4 — signed installer and update path:** **OPEN.**
+      Workflow scaffolding exists in `.github/workflows/release-installer-signing.yml`
+      and `.github/workflows/code-signing-governance.yml`, but
+      `config/release-trust-policy.json` has `"production_authorized": false`
+      and `DataLogicEngine Setup 4.6.0.exe` is unsigned. `HD-5` resolved
+      2026-12-31: Azure Trusted Signing (OIDC cloud Authenticode) + Sigstore
+      cosign; `production_authorized` remains gated on Azure account enrollment
+      and signed artifact verification.
 - [x] **CR-E2.** Add [Gitleaks and offline license checks](.github/workflows/supply-chain.yml)
       on `remediation/phase-e` and document [security thresholds and review](docs/VULNERABILITY_MANAGEMENT.md).
 - [ ] **CR-E2.** Review the four controls on each change,

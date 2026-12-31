@@ -6,8 +6,8 @@
 |---|---|
 | Document ID | DLE-ASR-001 |
 | Title | Requirements traceability matrix |
-| Document version | v1.4.5 |
-| Last updated | 2026-12-27 |
+| Document version | v1.4.6 |
+| Last updated | 2026-12-31 |
 | Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | release_blocked |
@@ -29,9 +29,12 @@ implemented/verified evidence exists but one or more named acceptance gates are
 retained. `Open` means required evidence or authority is absent. Only the release
 record can promote the exact artifact to `Pass` for production.
 
-Historical evidence includes CP19-K at 213/213, CP19-L clean-source
-qualification, and an August 10 unsigned installed engineering smoke with
-retained data. The unsigned 4.4.6 engineering installer is bound to source
+Historical evidence includes CP19-K registry counts in
+`docs/spec-exports/ka_registry_213.yaml` (`207` at
+`cp19_*_production_qualified` and `6` at `cp19_b_contract_parity`: `KA-001`,
+`KA-004`, `KA-009`, `KA-033`, `KA-061`, `KA-Master`; `211` production-enabled),
+CP19-L clean-source qualification, and an August 10 unsigned installed
+engineering smoke with retained data. The unsigned 4.4.6 engineering installer is bound to source
 commit `0f0d51d1` and passes payload checks, but has no installed acceptance.
 The full-history secret-scan finding was closed by a clean rerun, but final
 candidate scans remain required. The 4.4.6 source removed the historical NLTK
@@ -54,7 +57,7 @@ review, providers, lifecycle, pilot, or soak remain `Partial` or `Open`.
 | DLE-FR-008 | Authoritative simulation lifecycle/budget/checkpoint/artifact/result | Simulation contract/failure tests; Phase 10 evidence | Partial: installed provider/restart/UI/artifact acceptance retained |
 | DLE-FR-009 | MCP registry/fingerprint/scope/consent, process loop, Job Object, result governance | MCP policy/lifecycle/hostile fixture tests; Phase 11 evidence | Partial: installed OS containment/Electron lifecycle retained |
 | DLE-FR-010 | Client-key verifier, scopes/limits/jobs/idempotency/trace ownership/SDKs | Gateway auth/isolation/SDK/compatibility tests; Phase 8 evidence | Partial: signed installed same-host/private acceptance retained |
-| DLE-FR-011 | Retained Phase 18 canonical manifest/crosswalk/controller plus Phase 19 owner matrix, selector/DAG, ten-layer/persona/refinement stages, authoritative service ports, API/SDK/desktop workflow, and causal execution records | One named functional test, positive/negative selector fixture, real owner-path assertion, limitation, trace proof, and applicable effect/security/performance evidence per KA; cross-subsystem and rebuilt-installed acceptance | Partial: CP19-A through CP19-J passed owner authority, typed parity, 213 positive/negative fixtures, bounded acyclic execution, typed L1-L10, fail-closed L9/L10, causal axes 8-11 personas, one 12-step workflow, owning-subsystem integration, and the principal-owned product workflow. CP19-K qualified all 213 KAs; the current manifest enables 211 with 112 acyclic edges. CP19-L passed at its source checkpoint. The replacement Linux refinement module passes; CP19-M exact rebuilt-installed qualification remains open |
+| DLE-FR-011 | Retained Phase 18 canonical manifest/crosswalk/controller plus Phase 19 owner matrix, selector/DAG, ten-layer/persona/refinement stages, authoritative service ports, API/SDK/desktop workflow, and causal execution records | One named functional test, positive/negative selector fixture, real owner-path assertion, limitation, trace proof, and applicable effect/security/performance evidence per KA; cross-subsystem and rebuilt-installed acceptance | Partial: CP19-A through CP19-J passed owner authority, typed parity, 213 positive/negative fixtures, bounded acyclic execution, typed L1-L10, fail-closed L9/L10, causal axes 8-11 personas, one 12-step workflow, owning-subsystem integration, and the principal-owned product workflow. CP19-K records 207/213 KAs at `cp19_*_production_qualified` (`cp19_e`: 14, `cp19_f`: 5, `cp19_g`: 4, `cp19_h`: 63, `cp19_i`: 54, `cp19_k`: 67) and 6 at `cp19_b_contract_parity` (`KA-001`, `KA-004`, `KA-009`, `KA-033`, `KA-061`, `KA-Master`); the current manifest enables 211 (`KA-033` and `KA-Master` disabled) with 112 acyclic edges. CP19-L passed at its source checkpoint. The replacement Linux refinement module passes; CP19-M exact rebuilt-installed qualification remains open |
 
 ## Data and lifecycle requirements
 
