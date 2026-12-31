@@ -1,6 +1,7 @@
 """Prove observable rejection, resource cleanup and bounded work without live providers."""
 
 import asyncio
+import hashlib
 import io
 import json
 import zipfile
@@ -14,6 +15,7 @@ from flask import Flask, jsonify, Response, send_file
 import pytest
 
 from backend.llm_gateway.gateway import CircuitBreaker
+from backend.middleware.etag import etag_middleware
 from backend.middleware.owner_admission import install_owner_admission
 from backend.observability.latency_slo import latency_slo_prometheus_lines
 from backend.security.security_headers import SecurityHeadersMiddleware
@@ -86,6 +88,138 @@ def test_export_file_can_be_closed_early_and_requested_again():
             assert client.get("/export").status_code == 429
         finally:
             reply.close()
+
+
+def test_owner_download_etag_conditional_cleanup_and_disconnect():
+    app = Flask(__name__)
+    app.after_request(etag_middleware())
+    install_owner_admission(app, lambda: True)
+    payload = b"data" * 8192
+    files = []
+
+    @app.get("/export")
+    def export_audit_logs_route():
+        files.append(io.BytesIO(payload))
+        return send_file(files[-1], download_name="fixture.csv")
+
+    client = app.test_client()
+    digest = f'"{hashlib.sha256(payload).hexdigest()}"'
+    with client.get("/export", buffered=False) as pending:
+        assert pending.headers["ETag"] == digest
+        assert pending.content_length == len(payload)
+        with client.get("/export") as busy:
+            assert busy.status_code == 429
+            assert busy.headers["Retry-After"] == "2"
+            assert busy.get_json()["code"] == "OWNER_BUSY"
+    assert files[-1].closed
+    with client.get("/export", headers={"If-None-Match": digest}) as unchanged:
+        assert unchanged.status_code == 304
+        assert unchanged.get_data() == b""
+        assert files[-1].closed
+        with client.get("/export", headers={"If-None-Match": '"other"'}) as current:
+            assert current.status_code == 200
+            assert current.get_data() == payload
+            # Full consumption frees the slot even before close.
+            with client.get("/export") as following:
+                assert following.status_code == 200
+    assert len(files) == 4 and all(f.closed for f in files)
+
+
+def test_owner_stream_keeps_automatic_length_and_releases_on_bodyless_response():
+    app = Flask(__name__)
+    app.after_request(etag_middleware())
+    install_owner_admission(app, lambda: True)
+
+    @app.get("/export")
+    def export_dataset_endpoint():
+        return Response(iter([b"first", b"second"]))
+
+    @app.post("/empty")
+    def export_usage_ledger():
+        return Response(iter(()), status=204)
+
+    client = app.test_client()
+    with client.post("/empty") as empty:
+        assert empty.status_code == 204
+        with client.get("/export") as response:
+            assert response.content_length == len(b"firstsecond")
+            assert response.data == b"firstsecond"
+
+
+def test_owner_stream_releases_on_iterator_failure():
+    app = Flask(__name__)
+    install_owner_admission(app, lambda: True)
+
+    @app.post("/stream")
+    def gateway_chat_stream():
+        def parts():
+            yield b"first"
+            raise RuntimeError("delivery failed")
+
+        return Response(parts())
+
+    client = app.test_client()
+    with client.post("/stream") as response:
+        with pytest.raises(RuntimeError, match="delivery failed"):
+            response.get_data()
+        with client.post("/stream") as first, client.post("/stream") as second:
+            assert first.status_code == second.status_code == 200
+            with client.post("/stream") as third:
+                assert third.status_code == 429
+
+
+def test_owner_stream_processing_error_releases_file_and_slot():
+    app = Flask(__name__)
+    app.testing = True
+    files = []
+
+    @app.after_request
+    def stop_first_response(response):
+        if len(files) == 1:
+            raise RuntimeError("response processing failed")
+        return response
+
+    install_owner_admission(app, lambda: True)
+
+    @app.get("/export")
+    def export_audit_logs_route():
+        files.append(io.BytesIO(b"data" * 8192))
+        return send_file(files[-1], download_name="fixture.csv")
+
+    client = app.test_client()
+    with pytest.raises(RuntimeError, match="response processing failed"):
+        client.get("/export")
+    assert files[0].closed
+    with client.get("/export") as following:
+        assert following.status_code == 200
+    assert files[-1].closed
+
+
+def test_owner_stream_replacement_preserves_source_close_and_length():
+    app = Flask(__name__)
+    sources = []
+
+    @app.after_request
+    def encode(response):
+        if response.status_code == 200:
+            response.response = iter((b"encoded", b" stream"))
+            response.headers.pop("Content-Length", None)
+        return response
+
+    install_owner_admission(app, lambda: True)
+
+    @app.post("/export")
+    def export_dataset_endpoint():
+        sources.append(io.BytesIO(b"source"))
+        return send_file(sources[-1], download_name="fixture.csv")
+
+    client = app.test_client()
+    with client.post("/export") as pending:
+        assert pending.content_length is None
+        with client.post("/export") as busy:
+            assert busy.status_code == 429
+        assert pending.data == b"encoded stream"
+    assert sources[0].closed
 
 
 def test_propagated_request_error_releases_only_its_own_counter(app):

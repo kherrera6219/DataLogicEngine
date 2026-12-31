@@ -2,6 +2,7 @@
 
 import csv
 from datetime import UTC, datetime, timedelta
+import hashlib
 import io
 import json
 import mimetypes
@@ -270,6 +271,57 @@ def test_owner_export_counts_only_matching_rows_and_verifies_after_overflow(
         assert response.status_code == 500
         assert response.get_json()["status"] == "error"
         assert "Content-Disposition" not in response.headers
+    assert not list(tmp_path.rglob("*.csv"))
+
+
+def test_owner_csv_holds_slot_through_delivery_and_releases_on_close(
+    app, tmp_path, monkeypatch, audit_clock
+):
+    owner = app.test_client()
+    other = app.test_client()
+    seed_login_session(owner, app)
+    seed_login_session(other, app)
+
+    class ReviewWindow(audit_clock):
+        instant = audit_clock.instant
+
+    monkeypatch.setattr(compliance_routes, "datetime", ReviewWindow)
+    audit = _logger(tmp_path)
+    monkeypatch.setitem(app.extensions, "dle_audit_logger", audit)
+    ids = [
+        audit.log_audit_event("data_access", action="read", details={"item": "x" * 512})
+        for _ in range(36)
+    ]
+    # Each GET itself writes an audit record. Keep those new events after
+    # the inclusive review cutoff until the requested window advances.
+    audit_clock.instant += timedelta(microseconds=1)
+    url = "/api/v1/compliance/audit/export?days=1"
+    with owner.get(url, buffered=False) as download:
+        assert download.status_code == 200
+        assert download.content_length > 16_384
+        with other.get(url) as refused:
+            assert refused.status_code == 429
+            assert refused.get_json()["code"] == "OWNER_BUSY"
+            assert refused.headers["Retry-After"] == "2"
+            assert refused.headers["Cache-Control"] == (
+                "no-store, no-cache, must-revalidate, private"
+            )
+            assert "Content-Disposition" not in refused.headers
+        data = download.get_data()
+        tag = f'"{hashlib.sha256(data).hexdigest()}"'
+        assert download.headers["ETag"] == tag
+        assert [r["id"] for r in csv.DictReader(io.StringIO(data.decode()))] == ids
+        with other.get(url, headers={"If-None-Match": tag}) as unchanged:
+            assert unchanged.status_code == 304 and not unchanged.data
+    with other.get(url, buffered=False) as interrupted:
+        assert interrupted.status_code == 200
+    with owner.get(url) as retry:
+        assert retry.status_code == 200 and retry.get_data() == data
+    ReviewWindow.instant = audit_clock.instant
+    with owner.get(url, headers={"If-None-Match": tag}) as changed:
+        assert changed.status_code == 200 and changed.headers["ETag"] != tag
+        rows = list(csv.DictReader(io.StringIO(changed.get_data(as_text=True))))
+        assert any(r["event_type"] == "api_request" for r in rows[len(ids) :])
     assert not list(tmp_path.rglob("*.csv"))
 
 
