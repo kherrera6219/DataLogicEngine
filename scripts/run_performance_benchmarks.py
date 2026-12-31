@@ -126,17 +126,29 @@ def bench_dmrf_routing():
 
 
 def bench_confidence_calculator():
-    """Benchmark the ConfidenceCalculator formula."""
-    from backend.truth_engine.confidence_calculator import ConfidenceCalculator
+    """Benchmark the legacy GovernanceScoreCalculator formula."""
+    from types import SimpleNamespace
 
-    calc = ConfidenceCalculator()
-    inputs = {
-        "evidence_score": 0.85,
-        "ka_score": 0.78,
-        "persona_score": 0.92,
-        "gate_score": 0.88,
-    }
-    return _timed(lambda: calc.calculate(inputs))
+    from backend.truth_engine.confidence_calculator import GovernanceScoreCalculator
+
+    calc = GovernanceScoreCalculator()
+    run = SimpleNamespace(
+        evidence_items=[
+            SimpleNamespace(status="verified"),
+            SimpleNamespace(status="corroborated"),
+            SimpleNamespace(status="pass"),
+        ],
+        ka_invocations=[
+            SimpleNamespace(status="success"),
+            SimpleNamespace(status="pass"),
+        ],
+        personas=[
+            SimpleNamespace(consensus_reached=True),
+            SimpleNamespace(consensus_reached=True),
+        ],
+        truthgate_decision="allow",
+    )
+    return _timed(lambda: calc.calculate(run))
 
 
 def bench_injection_defense():
