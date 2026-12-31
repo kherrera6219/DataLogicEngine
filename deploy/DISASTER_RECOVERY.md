@@ -1,94 +1,63 @@
-# DataLogicEngine Disaster Recovery Runbook
+# Deployment disaster-recovery pointer
 
-## Document metadata
+## Document control
 
 | Field | Value |
 |---|---|
-| Document version | v2.0.2 |
-| Last updated | 2026-10-26 |
-| Status | Active engineering runbook; signed clean-machine drill pending |
+| Document ID | DLE-03-011 |
+| Title | Deployment disaster-recovery pointer |
+| Document version | v1.0.0 |
+| Last updated | 2026-12-31 |
+| Product version | 4.6.0 |
+| Status | Reference |
 | Owner | Platform Operations |
+| Audience | Owner/operator, platform and data engineering, support, and recovery reviewers |
 
-The instructions below describe engineering recovery design and do not mean
-the current 4.4.6 unsigned installer has passed a clean-machine restoration.
-It was packaged from source `0f0d51d1`; no installed 4.4.6 recovery or
-signed-release drill has been completed. Keep
-the current release verdict **NO-GO** until the exact artifact's retained-data,
-restoration, and independent gates pass.
+This file is a deployment-directory pointer only. Canonical backup, restore,
+rollback, and qualification procedures live in
+[`docs/MAINTENANCE_DISASTER_RECOVERY.md`](../docs/MAINTENANCE_DISASTER_RECOVERY.md)
+(`DLE-ENG-007`).
 
-## Recovery boundary
+## Active December 26 hold
 
-DataLogicEngine recovery is an offline, all-store operation. A production backup
-is one encrypted `.dlebackup` archive containing PostgreSQL, Redis durable state,
-Neo4j, ChromaDB, app-owned S3-compatible object store, and approved retained configuration/JSON components under
-one signed manifest. A per-store copy is not a supported recovery set.
+Product version **4.6.0** remains `release_blocked` and production/public
+recovery remains **NO-GO**. Per the canonical plan (`DLE-ENG-007`) and the
+[Windows installation record](../HANDOFF.md#windows-installation-evidence):
 
-The app-owned S3-compatible object-store capability remains the object
-authority. ADR-0010 selects SeaweedFS 4.40-dle.1 for rebuilt installed
-qualification; production use remains disabled until the installed recovery and
-independent gates pass.
+- The unsigned 4.5.0 Stage 4 installation passed file verification, but no
+  verified coordinated encrypted backup exists in the standard recovery
+  locations.
+- Recovery of the retained profile is unresolved. Keep the application closed
+  pending recovery readiness and Kevin's supervised first launch.
+- Do not use the retained profile for a recovery drill. Paid model runs remain
+  blocked.
+- Signed clean-machine restore, retained-data upgrade, supported-Windows
+  protection/ACL checks, object-store final selection, and independent recovery
+  review remain open.
 
-## Create a backup
+## Planned recovery boundary
 
-1. Open **Settings > Storage** in the desktop application.
-2. Choose a destination folder.
-3. Enter and confirm a recovery passphrase of at least 12 characters.
-4. Start the backup and wait for the integrity-verified completion result.
-5. Retain the passphrase separately. It is not stored in the archive or app.
+DataLogicEngine's designed recovery model (held pending qualification and
+clean-machine restore drills) is an offline, all-store operation producing a
+single AES-256-GCM encrypted `.dlebackup` archive containing six coordinated
+components under one signed manifest:
 
-The backend stops the materialization worker, verifies the migration ledger,
-exports all six components, records outstanding work, hashes and signs the
-manifest, encrypts the archive with AES-256-GCM, reads it back, and only then
-reports success.
+1. PostgreSQL
+2. Redis durable state
+3. Neo4j
+4. ChromaDB
+5. App-owned S3-compatible object store
+6. Approved retained configuration/JSON components
 
-## Restore to a clean root
+Per-store copies are not a supported recovery set.
 
-The application must be stopped. Never restore over a running installation.
+## Where to go for procedures
 
-```powershell
-python scripts/restore_managed_backup.py `
-  "D:\Backups\datalogic-<backup-id>.dlebackup" `
-  "$env:LOCALAPPDATA\DataLogicEngine-restored" `
-  --profile qualification
-```
-
-The command prompts locally for the recovery secret. It then:
-
-1. verifies the archive header, authentication tag, signed manifest, hashes,
-   component set, product compatibility, and safe paths;
-2. creates a new installation identity and recovery-only credentials;
-3. starts isolated services on isolated ports;
-4. restores and verifies all stores and retained files;
-5. checks cross-store state, including outstanding outbox work;
-6. atomically activates the restored root only after every check passes; and
-7. preserves the prior root for rollback.
-
-Restart the application against the restored root and verify readiness, storage
-status, a representative chat/trace, graph traversal, vector retrieval, and
-artifact readback before approving deletion of the prior root.
-
-## Failure and rollback
-
-- Authentication, compatibility, component, hash, path, capacity, or store
-  verification failure leaves the active root unchanged.
-- A failed post-swap validation restores the prior root.
-- Do not delete the prior root until owner-confirmed validation and retention
-  expiry.
-- Do not use Redis `FLUSHALL`, raw volume copying, Git checkout, or individual
-  database imports as a substitute for coordinated recovery.
-- Preserve the redacted failure result and diagnostic bundle for review.
-
-## Current qualification
-
-The Phase 4 populated engineering drill passed encrypted backup, clean-root
-isolated restore, restart activation, prior-root preservation, PostgreSQL user
-and pending-outbox recovery, Redis key recovery, Neo4j node recovery, Chroma
-record recovery, app-owned S3-compatible object store object-hash parity, retained JSON recovery, and
-cross-store deletion parity.
-
-Production/public recovery remains **NO-GO** until the signed installer completes
-the clean-machine restore drill, the supported 0.1.1 retained-data upgrade is
-proven, BitLocker/ACL checks pass on the supported Windows matrix, and an
-independent recovery review approves the result.
-
-Evidence: `reports/production-readiness/2026/phase-04/phase04_data_lifecycle_qualification.json`.
+- **Backup, receipt verification, isolated restore drill, and rollback:**
+  [`docs/MAINTENANCE_DISASTER_RECOVERY.md`](../docs/MAINTENANCE_DISASTER_RECOVERY.md) (`DLE-ENG-007`)
+- **Offline isolated drill entry point:**
+  [`scripts/restore_managed_backup.py`](../scripts/restore_managed_backup.py)
+  (use only with a separately authorized isolated drill root, never the live
+  root or retained profile)
+- **Operational readiness and incident handling:**
+  [`docs/ADMINISTRATOR_OPERATIONS_GUIDE.md`](../docs/ADMINISTRATOR_OPERATIONS_GUIDE.md) (`DLE-USER-003`)

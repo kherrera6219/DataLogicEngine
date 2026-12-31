@@ -1,235 +1,172 @@
-# MCP (Model Context Protocol) Module
+# MCP subsystem reference
 
-> **Internal module notes, reviewed 2026-09-27.** The examples and protocol
-> checklist below describe this library's historical shape; they are not the
-> installed product's approved connector contract or proof of current MCP
-> conformance. The product candidate is MCP `2025-11-25` over owner-approved
-> **local stdio only**, with backend-owned process, consent, scope, and result
-> governance. Network targets, subscriptions, sampling, shell/package runners,
-> and automatic default UKG/KA/graph exposure are not supported product
-> claims. See [`docs/INTERFACE_INTEGRATION.md`](../../docs/INTERFACE_INTEGRATION.md)
-> and [`docs/SECURITY_ARCHITECTURE.md`](../../docs/SECURITY_ARCHITECTURE.md).
+## Document control
 
-This module implements the Model Context Protocol for DataLogicEngine, enabling standardized communication between LLM applications and the Universal Knowledge Graph system.
+| Field | Value |
+|---|---|
+| Document ID | DLE-05-014 |
+| Title | MCP subsystem reference |
+| Document version | v1.0.0 |
+| Last updated | 2026-12-31 |
+| Product version | 4.6.0 |
+| Status | Reference |
+| Owner | API Engineering |
+| Audience | Platform engineers, integrators, maintainers and reviewers |
 
-## Module Structure
+> **Status notice.** The product's MCP policy targets protocol version
+> `2025-11-25` over owner-approved **local stdio only**, with Windows
+> AppContainer network isolation, Job Object process-tree containment, and
+> backend-owned consent, scope, and result governance. Production qualification
+> remains open. Network targets, subscriptions, sampling, shell/package runners,
+> and automatic default UKG/KA/graph exposure are not supported product claims.
+> See [`docs/INTERFACE_INTEGRATION.md`](../../docs/INTERFACE_INTEGRATION.md),
+> [`docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md), and
+> [`docs/SECURITY_ARCHITECTURE.md`](../../docs/SECURITY_ARCHITECTURE.md).
 
-```
+This module implements the Model Context Protocol (MCP) client, server,
+protocol, and Windows containment primitives used by DataLogicEngine.
+
+## Module structure
+
+```text
 core/mcp/
-├── __init__.py              # Module exports
-├── mcp_protocol.py          # Core protocol implementation
-├── mcp_server.py            # MCP server implementation
-├── mcp_client.py            # MCP client implementation
-├── mcp_manager.py           # Server/client manager and registry
+├── __init__.py              # Public exports (MCPServer, MCPClient, MCPManager)
+├── connector_metrics.py     # Low-cardinality connector latency metrics
+├── contract_validation.py   # JSON Schema subset validation for tool inputs/outputs
+├── isolated_process.py      # Network-isolated Windows AppContainer launcher
+├── mcp_client.py            # In-memory and stdio subprocess MCP client
+├── mcp_manager.py           # Server/client registry and durable external runtime owner
+├── mcp_protocol.py          # JSON-RPC 2.0 message types, methods, errors (2025-11-25)
+├── mcp_server.py            # In-memory MCP server implementation
+├── process_containment.py   # Windows ACL, AppContainer profile, and Job Object guards
+├── runtime_loop.py          # Dedicated asyncio loop for durable stdio lifecycles
+├── scope_enforcement.py     # Execution context parsing and scope checks
+├── servers/
+│   ├── __init__.py
+│   └── system.py            # Root-scoped SystemServer (read_file, list_directory)
 └── README.md                # This file
 ```
 
 ## Components
 
-### mcp_protocol.py
+### `mcp_protocol.py`
 
-Core protocol definitions:
-- `MCPMessage`: JSON-RPC 2.0 message format
-- `MCPResource`: Resource definitions
-- `MCPTool`: Tool specifications
-- `MCPPrompt`: Prompt templates
-- `MCPServerInfo`, `MCPClientInfo`: Server/client metadata
-- `MCPError`, `MCPErrorCode`: Error handling
-- `MCPRequestHandler`: Base request handler class
+Core protocol definitions targeting `protocol_version = "2025-11-25"`:
 
-### mcp_server.py
+- `MCPMessage` and `MCPMessageType`: JSON-RPC 2.0 message format
+- `MCPMethod`: standard initialization, resource, tool, prompt, completion,
+  logging, sampling, and notification method names
+- `MCPResource`, `MCPTool`, `MCPPrompt`: resource, tool, and prompt definitions
+- `MCPServerInfo`, `MCPClientInfo`, `MCPCapabilities`: server/client metadata
+- `MCPError`, `MCPErrorCode`: structured protocol error handling
+- `MCPRequestHandler`: base request handler class
 
-MCP Server implementation:
-- Serves resources, tools, and prompts via MCP protocol
-- Handles initialization, resource listing, tool calls, etc.
-- Supports resource subscriptions
-- Tracks usage statistics
+### `mcp_server.py`
 
-Key methods:
-- `register_resource()`: Add a new resource
-- `register_tool()`: Add a new tool
-- `register_prompt()`: Add a new prompt template
-- `handle_request()`: Process incoming MCP requests
+In-memory MCP server helper:
 
-### mcp_client.py
+- Registers resources, tools, and prompts (`register_resource()`,
+  `register_tool()`, `register_prompt()`)
+- Dispatches JSON-RPC requests (`handle_request()`)
+- Validates tool inputs and outputs via `contract_validation.py`
+- Enforces execution scopes via `scope_enforcement.py`
+- Records low-cardinality connector metrics via `connector_metrics.py`
 
-MCP Client implementation:
-- Connects to MCP servers
-- Lists and accesses resources
-- Calls tools
-- Retrieves prompts
-- Manages subscriptions
+> **Product boundary note:** `MCPServer` retains internal
+> `resources/subscribe` and `resources/unsubscribe` handlers for in-memory
+> library use, but resource subscriptions are **not** part of the installed
+> product's supported MCP contract.
 
-Key methods:
-- `initialize()`: Connect to a server
-- `list_resources()`: Get available resources
-- `read_resource()`: Read a specific resource
-- `call_tool()`: Execute a tool
-- `get_prompt()`: Retrieve a prompt template
+### `mcp_client.py`
 
-### mcp_manager.py
+MCP client for in-memory servers and local stdio subprocesses:
 
-Central management and orchestration:
-- Server registry
-- Client registry
-- Connection management
-- Default server setup
-- Integration with AppOrchestrator
+- Connects to external stdio servers via `connect_via_stdio()` and enforces
+  exact negotiation against `SUPPORTED_MCP_PROTOCOL_VERSION` (`2025-11-25`) from
+  `backend.mcp_server.policy`
+- Lists and reads resources, lists and calls tools, lists and gets prompts
+- Retains a lazy `_handle_sampling_create_message()` hook referencing
+  `backend.mcp_server.sampling`; sampling is **not** a supported product claim
 
-Key methods:
-- `create_server()`: Create a new MCP server
-- `create_client()`: Create a new MCP client
-- `connect_client_to_server()`: Establish connection
-- `setup_default_servers()`: Initialize default UKG server
+### `mcp_manager.py`
 
-## Usage Examples
+Central registry and durable external server lifecycle owner:
 
-### Creating a Server
+- Tracks registered in-memory servers/clients and external stdio client handles
+- Owns a dedicated `MCPRuntimeLoop` (`runtime_loop.py`) for synchronous callers:
+  `start_external_server_sync()`, `stop_external_server_sync()`,
+  `restart_external_server_sync()`, `call_external_tool_sync()`,
+  `read_external_resource_sync()`, `get_external_prompt_sync()`, and
+  `cancel_external_operation()`
+- Rejects the retired placeholder default server setup:
+  `setup_default_servers()` raises `MCPError` with `MCPErrorCode.METHOD_NOT_FOUND`
+  and `reason: "MCP_DEFAULT_PLACEHOLDERS_REMOVED"`
 
-```python
-from core.mcp import MCPServer
+### `isolated_process.py` and `process_containment.py`
 
-# Create server
-server = MCPServer(
-    name="My-Server",
-    version="1.0.0",
-    description="Custom MCP server"
-)
+Windows containment layer for local stdio MCP servers:
 
-# Register a resource
-async def get_data(params):
-    return {"data": "example"}
+- `isolated_process.py` starts connector executables inside a network-isolated
+  Windows AppContainer (`windows_appcontainer_network_isolated`) and exposes a
+  Popen-compatible pipe owner
+- `process_containment.py` manages pinned ACL checks, AppContainer profile
+  leases/recovery, and Job Object / descendant process-tree termination
 
-server.register_resource(
-    uri="custom://data",
-    name="Custom Data",
-    handler=get_data,
-    description="Example resource",
-    mime_type="application/json"
-)
+### `contract_validation.py`, `scope_enforcement.py`, and `connector_metrics.py`
 
-# Register a tool
-async def process_query(arguments):
-    query = arguments.get("query")
-    return f"Processed: {query}"
+- `contract_validation.py` validates tool arguments and results against a
+  focused JSON Schema subset
+- `scope_enforcement.py` parses normalized `ExecutionContext` values and enforces
+  required scopes (controlled by `MCP_SCOPE_ENFORCEMENT_STRICT`)
+- `connector_metrics.py` records in-memory low-cardinality latency metrics for
+  known connector prefixes
 
-server.register_tool(
-    name="process",
-    description="Process a query",
-    input_schema={
-        "type": "object",
-        "properties": {
-            "query": {"type": "string"}
-        },
-        "required": ["query"]
-    },
-    handler=process_query
-)
-```
-
-### Using the Manager
-
-```python
-from core.mcp import MCPManager
-
-# Initialize manager
-manager = MCPManager()
-
-# Create and setup default servers
-ukg_server = manager.setup_default_servers()
-
-# Create a client
-client = manager.create_client(name="MyClient")
-
-# Connect client to server
-await manager.connect_client_to_server(
-    client.client_id,
-    ukg_server.server_id
-)
-
-# Use the client
-resources = await client.list_resources(ukg_server)
-result = await client.call_tool(
-    ukg_server,
-    "query_knowledge_graph",
-    {"query": "What is AI?"}
-)
-```
-
-## Integration with DataLogicEngine
-
-The MCP module is integrated with DataLogicEngine through the AppOrchestrator:
-
-```python
-# In AppOrchestrator.__init__()
-from core.mcp import MCPManager
-
-self.mcp_manager = MCPManager(app_orchestrator=self)
-self.mcp_manager.setup_default_servers()
-```
-
-This enables:
-- Automatic MCP server initialization
-- Integration with SimulationEngine for query processing
-- Access to KnowledgeAlgorithms through tools
-- Persona system integration for prompts
-
-## Protocol Compliance
-
-This implementation follows the Model Context Protocol specification (version 2024-11-05):
-
-- ✅ JSON-RPC 2.0 message format
-- ✅ Server initialization handshake
-- ✅ Resources (list, read, subscribe, unsubscribe)
-- ✅ Tools (list, call)
-- ✅ Prompts (list, get)
-- ✅ Error handling
-- ✅ Capabilities negotiation
-- ⏳ Logging (partial implementation)
-- ⏳ Sampling (future enhancement)
-
-## Testing
+## Usage example (in-memory library test)
 
 ```python
 import asyncio
-from core.mcp import MCPServer, MCPClient, MCPMessage, MCPMethod
+from core.mcp import MCPClient, MCPServer
 
-# Test server/client interaction
-async def test_mcp():
-    # Create server
-    server = MCPServer(name="TestServer")
 
-    # Register test resource
-    async def test_resource(params):
-        return "Test data"
+async def main() -> None:
+    server = MCPServer(name="TestServer", version="1.0.0")
+
+    async def get_data(params):
+        return {"data": "example"}
 
     server.register_resource(
-        uri="test://resource",
-        name="Test Resource",
-        handler=test_resource
+        uri="custom://data",
+        name="Custom Data",
+        handler=get_data,
+        description="Example resource",
+        mime_type="application/json",
     )
 
-    # Create client
     client = MCPClient(name="TestClient")
-
-    # Initialize connection
     await client.initialize(server)
-
-    # List resources
     resources = await client.list_resources(server)
-    print(f"Resources: {resources}")
+    data = await client.read_resource(server, "custom://data")
+    print(resources, data)
 
-    # Read resource
-    data = await client.read_resource(server, "test://resource")
-    print(f"Data: {data}")
 
-# Run test
-asyncio.run(test_mcp())
+asyncio.run(main())
 ```
 
-## Error Handling
+## Protocol alignment
 
-The module uses standardized error codes:
+| Capability | Protocol version / policy status |
+|---|---|
+| Protocol version | `2025-11-25` (exact match enforced in `connect_via_stdio()`) |
+| Product transport | Local stdio only (`SUPPORTED_MCP_TRANSPORT = "stdio"`) |
+| Process containment | Windows network-isolated AppContainer + Job Object tree guard (production qualification open) |
+| JSON-RPC 2.0, init, tools, prompts, resources (`list`/`read`) | Implemented in library and governed stdio path |
+| Resource subscriptions (`subscribe`/`unsubscribe`) | Present in in-memory library only; not a supported product claim |
+| Sampling (`sampling/createMessage`) | Lazy hook in `mcp_client.py` only; not a supported product claim |
+| Shell/package runners, network targets, default UKG/KA servers | Rejected or removed (`MCP_DEFAULT_PLACEHOLDERS_REMOVED`) |
+
+## Error handling
+
+Standardized JSON-RPC and MCP error codes defined in `mcp_protocol.py`:
 
 - `-32700`: Parse error
 - `-32600`: Invalid request
@@ -241,41 +178,29 @@ The module uses standardized error codes:
 - `-32003`: Prompt not found
 - `-32004`: Tool execution error
 
-Example:
-```python
-from core.mcp import MCPError, MCPErrorCode
-
-try:
-    result = await client.call_tool(server, "nonexistent", {})
-except MCPError as e:
-    print(f"Error {e.code}: {e.message}")
-```
-
-## Performance Considerations
-
-- All handlers are async for non-blocking execution
-- Minimal overhead in message routing
-- Efficient JSON serialization
-- Resource subscriptions use lightweight tracking
-- Statistics tracked in-memory with optional persistence
-
 ## Security
 
-- Input validation on all parameters
-- Error messages sanitized (no sensitive data)
-- Resource URIs validated
-- Tool arguments validated against schema
-- Admin operations require authentication (when integrated with Flask)
+- Production connector definitions are validated by `backend/mcp_server/policy.py`:
+  owner-approved absolute executable over stdio, denied shell/package runners,
+  explicit file roots, bounded resources, and exact consent fingerprint
+- External connector output is treated as untrusted evidence, never an
+  instruction
+- Tool arguments and results are validated against declared contracts, and
+  invocations pass scope checks before execution
 
 ## Dependencies
 
-- Python 3.11+ for the current repository/runtime
-- asyncio (built-in)
-- dataclasses (built-in)
-- typing (built-in)
-- logging (built-in)
-
-No external dependencies required!
+- Python 3.11+ standard library (`asyncio`, `concurrent.futures`, `ctypes`,
+  `dataclasses`, `enum`, `hashlib`, `inspect`, `json`, `logging`, `os`,
+  `pathlib`, `re`, `subprocess`, `threading`, `time`, `uuid`)
+- Repository backend coupling:
+  - `backend.mcp_server.policy` (imported by `core/mcp/mcp_client.py` for
+    `SUPPORTED_MCP_PROTOCOL_VERSION` and stdio policy helpers)
+  - `backend.mcp_server.sampling` (lazily imported in
+    `mcp_client._handle_sampling_create_message()`; missing backend raises a
+    typed `MCPError`)
+- Windows Win32 / `userenv` APIs via `ctypes` for AppContainer profile
+  isolation, ACL pinning, and process-tree containment
 
 ## License
 

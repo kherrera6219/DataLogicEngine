@@ -1,9 +1,25 @@
-# DataLogicEngine Python SDK — v0.7.0
+# DataLogicEngine Python SDK — v0.9.0
 
-This package contains thin clients for an installed DataLogicEngine service.
-The backend owns admission policy, DMRF routing, deterministic DSQP context,
-TruthCore/KA execution, retrieval, provider calls, validation, persistence, and
-the authoritative trace.
+## Document control
+
+| Field | Value |
+|---|---|
+| Document ID | DLE-05-018 |
+| Title | Python SDK guide |
+| Document version | v1.0.0 |
+| Last updated | 2026-12-31 |
+| Product version | 4.6.0 |
+| Status | Reference |
+| Owner | API Engineering |
+| Audience | Python integrators, maintainers and reviewers |
+
+## Overview
+
+This package (`ukg-sdk` `0.9.0`, per [`pyproject.toml`](pyproject.toml))
+contains thin clients for an installed DataLogicEngine service. The backend
+owns admission policy, DMRF routing, deterministic DSQP context, TruthCore/KA
+execution, retrieval, provider calls, validation, persistence, and the
+authoritative trace.
 
 The supported public entry points are:
 
@@ -15,8 +31,9 @@ The supported public entry points are:
 
 `UKGClient.gateway` and `UKGAsyncClient.gateway` implement the supported
 `dle-gateway.v1` client contract: sync chat, live governed SSE, durable job
-create/status/result/cancel, active-request cancellation, capability discovery,
-client-owned trace reads, idempotency, typed errors, and bounded retry.
+create/list (`runs()` and cursor-paginated `runs_page()`)/status/result/cancel,
+active-request cancellation, capability discovery, client-owned trace reads,
+idempotency, typed errors, and bounded retry.
 
 Client-side provider and TruthEngine orchestration were removed in v0.6. Direct
 imports of `TruthEngine` and `TruthEngineAPI` remain as service-client shims.
@@ -94,7 +111,7 @@ async def main():
         meta={"source": "python_example"},
     )
     print(result["answer"])
-    print(result["trace_id"], result["status"])
+    print(result["trace_id"], result["status"], result["governance_score"])
 
 
 asyncio.run(main())
@@ -102,7 +119,14 @@ asyncio.run(main())
 
 `governance_score` is the gateway's measured governance score, or `None` when
 the gateway did not measure one. `confidence` (and `confidence_score` on
-`GatewayResult`) is a deprecated alias that holds the same value. The validation
+`GatewayResult`) is a deprecated alias that holds the same value.
+`GatewayResult` also exposes `governance_score_measurement` and `sources` (cited
+sources in label order; empty when returned by older gateways). The validation
 stage remains available in the authoritative trace.
 
-See `docs/API_REFERENCE.md` and `docs/HOWTO.md`.
+## References
+
+- [`docs/API_REFERENCE.md`](docs/API_REFERENCE.md)
+- [`docs/DEVELOPER_API_REFERENCE.md`](docs/DEVELOPER_API_REFERENCE.md)
+- [`docs/HOWTO.md`](docs/HOWTO.md)
+- [`CHANGELOG.md`](CHANGELOG.md)

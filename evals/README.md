@@ -1,5 +1,18 @@
 # Evaluating DataLogicEngine without a provider account
 
+## Document control
+
+| Field | Value |
+|---|---|
+| Document ID | DLE-08-016 |
+| Title | Offline evaluation harness guide |
+| Document version | v1.0.0 |
+| Last updated | 2026-12-31 |
+| Product version | 4.6.0 |
+| Status | Reference |
+| Owner | Platform Engineering |
+| Audience | Evaluation engineers, release reviewers, and maintainers |
+
 This directory contains the Stage 4.1 preflight for the [repository-authored corpus](../docs/evaluation/golden_corpus_v1.json). It tests the decisions made around a controlled answer. It cannot measure the quality of a hosted model or authorize distribution.
 
 ## Run from a clean checkout
@@ -19,7 +32,12 @@ Use the [private dataset tools](datasets/README.md) for human-labeled cases. The
 
 The runner checks Git before and after the offline cases. On Windows, restoring the process environment can drop empty Git settings. The runner passes the restored settings to Git explicitly. If either check fails, keep the previous report separate and investigate the failing command. Do not remove a Git setting to make an evidence check pass.
 
-The [December 30 report](../reports/evals/cr-f1-preflight-c86fbb3d.json) records the clean run at `c86fbb3d`. Its provenance includes the Git tree and 12 file digests. Recompute those digests on the recorded revision after replacing CRLF with LF. Use a fresh report for later revisions.
+Two checked-in preflight reports exist under `reports/evals/` for distinct revisions:
+
+- [`reports/evals/stage4-preflight.json`](../reports/evals/stage4-preflight.json) is the default output path written by `python -m evals`. The checked-in copy records commit `5b1e55e42a90fe04472923a87883feb2cfaab3ad` (Git tree `7c4658b2e8481da93a51376e3cc6138391ab695d`, 11 file digests, 10/10 passed) from before `evals/test_git_provenance.py` was added. Running `python -m evals` overwrites this path with the current checkout's output.
+- [`reports/evals/cr-f1-preflight-c86fbb3d.json`](../reports/evals/cr-f1-preflight-c86fbb3d.json) is the preserved December 30 CR-F1 snapshot recorded at commit `c86fbb3dd997607be7d506d620d044ba0900db11` (Git tree `a086cc9166f7f7c5701ca6f7f6f6a1382dbd9b74`, 12 file digests including `evals/test_git_provenance.py`, 10/10 passed).
+
+Recompute the recorded digests on each respective revision after replacing CRLF with LF. Always generate a fresh report when qualifying later revisions.
 
 ## What the report measures
 

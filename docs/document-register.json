@@ -1,7 +1,7 @@
 {
   "schema_version": "dle.document-register.v1",
   "product_version": "4.6.0",
-  "collection_release": "2026.12.31.3",
+  "collection_release": "2026.12.31.4",
   "sections": {
     "24": "Architecture decisions",
     "25": "Application change history",
@@ -454,7 +454,7 @@
       "id": "DLE-ROOT-001",
       "path": "README.md",
       "title": "Product entry point",
-      "revision": "3.2.12",
+      "revision": "3.3.0",
       "status": "In Review",
       "owner": "Product Engineering",
       "last_updated": "2026-12-31",
@@ -462,7 +462,7 @@
       "kind": "explanation",
       "class": "product_public",
       "assurance_status": "release_blocked",
-      "sha256": "9eac492761aa4729c6e3859eaf692345846368f218e7adf0274980ea1834397e"
+      "sha256": "1bfcaf62be751923ab1db063d7af75eed8d52b9fa5d45b59d93cbbd7457d6f4f"
     },
     "DLE-ROOT-002": {
       "id": "DLE-ROOT-002",
@@ -561,7 +561,7 @@
       "id": "DLE-USER-001",
       "path": "docs/USER_GUIDE.md",
       "title": "User guide",
-      "revision": "4.6.7",
+      "revision": "4.6.8",
       "status": "In Review",
       "owner": "Product Engineering",
       "last_updated": "2026-12-31",
@@ -572,7 +572,7 @@
       "secondary_kinds": [
         "tutorial"
       ],
-      "sha256": "276b44b8087657dc75b1e2569bf7d9b892696a24db2fb82be7a374be237e1b6e"
+      "sha256": "3b6039e5131946d47f5f64cc5ae1f12a55e94210518ab5f0a0c7d7991db816a9"
     },
     "DLE-USER-002": {
       "id": "DLE-USER-002",
@@ -648,10 +648,10 @@
       "id": "DLE-ENG-001",
       "path": "docs/ARCHITECTURE.md",
       "title": "System architecture description",
-      "revision": "5.4.2",
+      "revision": "5.4.3",
       "status": "In Review",
       "owner": "Architecture",
-      "last_updated": "2026-12-28",
+      "last_updated": "2026-12-31",
       "section": "04",
       "kind": "explanation",
       "class": "engineering_maintenance",
@@ -669,7 +669,7 @@
         "DLE-99-119",
         "DLE-99-122"
       ],
-      "sha256": "103dd67d28b9e263ad1b2bbec78398efac22bc52b871910d0c3880dac0e9da17"
+      "sha256": "89d47a707b7a4670c29937ff9bd579ca9d62483aad644c596801c22f0c82061a"
     },
     "DLE-ENG-002": {
       "id": "DLE-ENG-002",
@@ -699,10 +699,10 @@
       "id": "DLE-ENG-003",
       "path": "docs/INTERFACE_INTEGRATION.md",
       "title": "Interface and client-integration specification",
-      "revision": "1.11.3",
+      "revision": "1.11.4",
       "status": "In Review",
       "owner": "API Engineering",
-      "last_updated": "2026-12-28",
+      "last_updated": "2026-12-31",
       "section": "05",
       "kind": "reference",
       "class": "engineering_maintenance",
@@ -717,7 +717,7 @@
         "DLE-99-107",
         "DLE-99-110"
       ],
-      "sha256": "801e170ca541f0f8dd04d9a1b128876bbe92d8111a883333af0f72c6b89f4055"
+      "sha256": "6f5e563ca52498ce0cb46fd7cf7dde914e69d422a18b28abac20a2171793a6cc"
     },
     "DLE-ENG-004": {
       "id": "DLE-ENG-004",
@@ -1015,7 +1015,7 @@
       "id": "DLE-00-003",
       "path": "docs/document-register.json",
       "title": "Document register",
-      "revision": "1.0.35",
+      "revision": "1.0.36",
       "status": "Reference",
       "owner": "Platform Engineering",
       "last_updated": "2026-12-31",
@@ -1026,7 +1026,7 @@
       "id": "DLE-00-004",
       "path": "docs/MASTER_INDEX.md",
       "title": "Master documentation index",
-      "revision": "1.0.35",
+      "revision": "1.0.36",
       "status": "Reference",
       "owner": "Platform Engineering",
       "last_updated": "2026-12-31",
@@ -1037,7 +1037,7 @@
       "id": "DLE-00-005",
       "path": "docs/DOCUMENTATION_CHANGELOG.md",
       "title": "Documentation collection changelog",
-      "revision": "1.0.35",
+      "revision": "1.0.36",
       "status": "Reference",
       "owner": "Platform Engineering",
       "last_updated": "2026-12-31",
@@ -1048,7 +1048,7 @@
       "id": "DLE-00-006",
       "path": "docs/README.md",
       "title": "Documentation portal",
-      "revision": "1.0.35",
+      "revision": "1.0.36",
       "status": "Reference",
       "owner": "Platform Engineering",
       "last_updated": "2026-12-31",
@@ -1059,7 +1059,7 @@
       "id": "DLE-00-007",
       "path": "docs/DOCS_VERSION.json",
       "title": "Collection version",
-      "revision": "2.20.36",
+      "revision": "2.20.37",
       "status": "Reference",
       "owner": "Platform Engineering",
       "last_updated": "2026-12-31",
@@ -1154,7 +1154,7 @@
       "id": "DLE-00-008",
       "path": "config/documentation-authority.json",
       "title": "Documentation authority compatibility view",
-      "revision": "1.0.35",
+      "revision": "1.0.36",
       "status": "Reference",
       "owner": "Platform Engineering",
       "last_updated": "2026-12-31",
@@ -1177,7 +1177,7 @@
       "id": "DLE-90-002",
       "path": "docs/DOCUMENTATION_BOM.md",
       "title": "Documentation bill of materials",
-      "revision": "1.0.35",
+      "revision": "1.0.36",
       "status": "Reference",
       "owner": "Platform Engineering",
       "last_updated": "2026-12-31",
@@ -1188,7 +1188,7 @@
       "id": "DLE-90-003",
       "path": "docs/DOCUMENTATION_CROSSWALK.md",
       "title": "Documentation disposition crosswalk",
-      "revision": "1.0.35",
+      "revision": "1.0.36",
       "status": "Reference",
       "owner": "Platform Engineering",
       "last_updated": "2026-12-31",
@@ -1199,25 +1199,25 @@
       "id": "DLE-90-004",
       "path": "docs/FILE_INVENTORY.csv",
       "title": "File inventory",
-      "revision": "1.0.0",
+      "revision": "1.1.0",
       "status": "Reference",
       "owner": "Platform Engineering",
-      "last_updated": "2026-12-26",
+      "last_updated": "2026-12-31",
       "section": "90",
       "kind": "reference",
-      "sha256": "e06ca57810523b3f8c1825ea539aefc1692d2faef719f0b56d47ec0038ce54e1"
+      "sha256": "3bd8b2849bad45354de743806b214cb0f6a52f7cf6029a74a058aa65f9579567"
     },
     "DLE-90-005": {
       "id": "DLE-90-005",
       "path": "docs/GENERATED_STRUCTURE.md",
       "title": "Repository structure",
-      "revision": "1.0.0",
+      "revision": "1.1.0",
       "status": "Reference",
       "owner": "Platform Engineering",
-      "last_updated": "2026-12-26",
+      "last_updated": "2026-12-31",
       "section": "90",
       "kind": "reference",
-      "sha256": "409869afa83b9c60012ed0d2ae1be608ffe0f7f589a0689fc5220731d94a3d95"
+      "sha256": "81a9e1a9723dd9f9dd45c02c753b7608514550d2b6d7c1cf0b86a94a5e0a28d7"
     },
     "DLE-90-006": {
       "id": "DLE-90-006",
@@ -1286,13 +1286,13 @@
       "id": "DLE-06-011",
       "path": "docs/AUTH_SURFACE_MATRIX.md",
       "title": "AUTH SURFACE MATRIX",
-      "revision": "1.0.0",
+      "revision": "1.0.1",
       "status": "Reference",
       "owner": "Security Engineering",
-      "last_updated": "2026-12-26",
+      "last_updated": "2026-12-31",
       "section": "06",
       "kind": "reference",
-      "sha256": "10b92d54d02e8c81d73b7058dc6eb3f4889ca08dad8012d649969423a3f7be43"
+      "sha256": "ec0814f8b4dfc4ab36c03a4900f685b69fef9fe47ef1372895b134acea5bb4ee"
     },
     "DLE-07-013": {
       "id": "DLE-07-013",
@@ -1359,7 +1359,7 @@
       "id": "DLE-04-002",
       "path": "docs/atlas/index.html",
       "title": "Governed trace explorer",
-      "revision": "1.0.34",
+      "revision": "1.0.35",
       "status": "Reference",
       "assurance_status": "qualification_only",
       "owner": "Architecture",
@@ -1372,13 +1372,13 @@
       "id": "DLE-04-011",
       "path": "docs/DMRF_TRUTH_BOUNDARY.md",
       "title": "DMRF TRUTH BOUNDARY",
-      "revision": "1.0.0",
+      "revision": "1.0.1",
       "status": "Reference",
       "owner": "Platform Engineering",
-      "last_updated": "2026-12-26",
+      "last_updated": "2026-12-31",
       "section": "04",
       "kind": "reference",
-      "sha256": "ac232399a345389c065720147073971b5066e68a5156d3b312467932ed090da6"
+      "sha256": "140d1829497fa5dc2e8301b1a02352ec829cae2c49a32202c0022396ee2a5b75"
     },
     "DLE-04-012": {
       "id": "DLE-04-012",
@@ -4292,6 +4292,223 @@
       "section": "06",
       "kind": "policy",
       "sha256": "2115b667616238f6b793b231d27e3f86d6bd22c5a7e40419ca80830c6e0473e1"
+    },
+    "DLE-03-011": {
+      "id": "DLE-03-011",
+      "path": "deploy/DISASTER_RECOVERY.md",
+      "title": "Deployment disaster-recovery pointer",
+      "revision": "1.0.0",
+      "status": "Reference",
+      "owner": "Platform Operations",
+      "last_updated": "2026-12-31",
+      "section": "03",
+      "kind": "how-to",
+      "sha256": "c914f0dd58f881e02cdb88a89d978bad9fa2059398e8706067325f57ed323fb0"
+    },
+    "DLE-03-012": {
+      "id": "DLE-03-012",
+      "path": "deploy/UPTIME_MONITORING.md",
+      "title": "Local loopback uptime monitoring",
+      "revision": "1.0.0",
+      "status": "Reference",
+      "owner": "Platform Operations",
+      "last_updated": "2026-12-31",
+      "section": "03",
+      "kind": "how-to",
+      "sha256": "782b35a21a37c4d2baae768b5f8d5a774ecfb7b46bca99462c1608fb2992240c"
+    },
+    "DLE-05-014": {
+      "id": "DLE-05-014",
+      "path": "core/mcp/README.md",
+      "title": "MCP subsystem reference",
+      "revision": "1.0.0",
+      "status": "Reference",
+      "owner": "API Engineering",
+      "last_updated": "2026-12-31",
+      "section": "05",
+      "kind": "reference",
+      "sha256": "7edef3178490ae4f320af7f15f8511f41ecc510165b962ddf255e6883eced4ca"
+    },
+    "DLE-05-015": {
+      "id": "DLE-05-015",
+      "path": "examples/gateway/README.md",
+      "title": "Client Gateway integration examples",
+      "revision": "1.0.0",
+      "status": "Reference",
+      "owner": "API Engineering",
+      "last_updated": "2026-12-31",
+      "section": "05",
+      "kind": "how-to",
+      "sha256": "b87c5ab597f7bcd0b74296fdf4b8caede26a5e39a7c06c3daf2c3f9e03265475"
+    },
+    "DLE-05-016": {
+      "id": "DLE-05-016",
+      "path": "sdk/LICENSE_NOTICE.md",
+      "title": "SDK licensing notice",
+      "revision": "1.0.0",
+      "status": "Reference",
+      "owner": "Platform Engineering",
+      "last_updated": "2026-12-31",
+      "section": "05",
+      "kind": "policy",
+      "sha256": "6cbff88f45a69ec32392e2339f9471e03f8944fce4a0ba8eec530d20a25ee391"
+    },
+    "DLE-05-017": {
+      "id": "DLE-05-017",
+      "path": "sdk/DataLogicEngine_TypeScript_SDK/README.md",
+      "title": "TypeScript SDK guide",
+      "revision": "1.0.0",
+      "status": "Reference",
+      "owner": "API Engineering",
+      "last_updated": "2026-12-31",
+      "section": "05",
+      "kind": "how-to",
+      "sha256": "cc15d89c93aa085181fd25335c8e3e027322c4a8fba075bc6b72d0c05e635431"
+    },
+    "DLE-05-018": {
+      "id": "DLE-05-018",
+      "path": "sdk/UKG_Python_SDK/README.md",
+      "title": "Python SDK guide",
+      "revision": "1.0.0",
+      "status": "Reference",
+      "owner": "API Engineering",
+      "last_updated": "2026-12-31",
+      "section": "05",
+      "kind": "how-to",
+      "sha256": "6549f4d4f1d3a0728d837dbf6cce4f540138c7d00bc1870b7e0cdf0a4696e7a4"
+    },
+    "DLE-05-019": {
+      "id": "DLE-05-019",
+      "path": "sdk/UKG_Python_SDK/CHANGELOG.md",
+      "title": "Python SDK changelog",
+      "revision": "1.0.0",
+      "status": "Reference",
+      "owner": "API Engineering",
+      "last_updated": "2026-12-31",
+      "section": "05",
+      "kind": "reference",
+      "sha256": "850952c16664391f122908ea588d040bb6cd966cb8fd9a666ae06038f32cee1d"
+    },
+    "DLE-05-020": {
+      "id": "DLE-05-020",
+      "path": "sdk/UKG_Python_SDK/docs/API_REFERENCE.md",
+      "title": "Python SDK API reference",
+      "revision": "1.0.0",
+      "status": "Reference",
+      "owner": "API Engineering",
+      "last_updated": "2026-12-31",
+      "section": "05",
+      "kind": "reference",
+      "sha256": "5aba943778605663d6ab41c4cee3c7aa628e9e0b6101ad8bdda4175d7ee76b06"
+    },
+    "DLE-05-021": {
+      "id": "DLE-05-021",
+      "path": "sdk/UKG_Python_SDK/docs/DEVELOPER_API_REFERENCE.md",
+      "title": "Python SDK developer reference",
+      "revision": "1.0.0",
+      "status": "Reference",
+      "owner": "API Engineering",
+      "last_updated": "2026-12-31",
+      "section": "05",
+      "kind": "reference",
+      "sha256": "9d7d04724f4d5ce5f68b38c8746f653c8d773f2902797005137c159729a0849e"
+    },
+    "DLE-05-022": {
+      "id": "DLE-05-022",
+      "path": "sdk/UKG_Python_SDK/docs/HOWTO.md",
+      "title": "Python SDK how-to guide",
+      "revision": "1.0.0",
+      "status": "Reference",
+      "owner": "API Engineering",
+      "last_updated": "2026-12-31",
+      "section": "05",
+      "kind": "how-to",
+      "sha256": "223b1fb49622959731ebc61604a343108ef03061d5840567ef59eb6deb66e39d"
+    },
+    "DLE-07-015": {
+      "id": "DLE-07-015",
+      "path": "frontend/README.md",
+      "title": "Frontend engineering guide",
+      "revision": "1.0.0",
+      "status": "Reference",
+      "owner": "Product Engineering",
+      "last_updated": "2026-12-31",
+      "section": "07",
+      "kind": "how-to",
+      "sha256": "03098fae2b7f717e00a780897228844d60f39ac607ab90dfb47adab39b0c03e8"
+    },
+    "DLE-07-016": {
+      "id": "DLE-07-016",
+      "path": "scripts/demos/README.md",
+      "title": "Demonstration scripts guide",
+      "revision": "1.0.0",
+      "status": "Reference",
+      "owner": "Platform Engineering",
+      "last_updated": "2026-12-31",
+      "section": "07",
+      "kind": "how-to",
+      "sha256": "12a9c11ae66d093e20ebbb8aa6ee26e4dbddd748a29e769939732afe58cdca89"
+    },
+    "DLE-07-017": {
+      "id": "DLE-07-017",
+      "path": "tests/AGENTS.override.md",
+      "title": "Test suite agent instructions",
+      "revision": "1.0.0",
+      "status": "Reference",
+      "owner": "Platform Engineering",
+      "last_updated": "2026-12-31",
+      "section": "07",
+      "kind": "policy",
+      "sha256": "af5cb4dc07a1b7ede2ebe74db73f0b7610b169533f4ccbaa7fa06b030127d74c"
+    },
+    "DLE-07-018": {
+      "id": "DLE-07-018",
+      "path": ".githooks/README.md",
+      "title": "Git hooks setup reference",
+      "revision": "1.0.0",
+      "status": "Reference",
+      "owner": "Platform Engineering",
+      "last_updated": "2026-12-31",
+      "section": "07",
+      "kind": "how-to",
+      "sha256": "7b25fdc2cbb9d86978b7ccb1af1592b943c5abe49035564405629d4b3a470938"
+    },
+    "DLE-08-016": {
+      "id": "DLE-08-016",
+      "path": "evals/README.md",
+      "title": "Offline evaluation harness guide",
+      "revision": "1.0.0",
+      "status": "Reference",
+      "owner": "Platform Engineering",
+      "last_updated": "2026-12-31",
+      "section": "08",
+      "kind": "how-to",
+      "sha256": "28c4245e30012eba5ae0679deaeb9d051f39971f8b56ec0ec7e07395558ea53e"
+    },
+    "DLE-08-017": {
+      "id": "DLE-08-017",
+      "path": "evals/datasets/README.md",
+      "title": "Private evaluation dataset guide",
+      "revision": "1.0.0",
+      "status": "Reference",
+      "owner": "Platform Engineering",
+      "last_updated": "2026-12-31",
+      "section": "08",
+      "kind": "reference",
+      "sha256": "090fba2caeeef31b2e763b73ca16b3cf69ea94bffa409d2e9fc9726396ca07b1"
+    },
+    "DLE-99-209": {
+      "id": "DLE-99-209",
+      "path": "archive/core_simulation/README.md",
+      "title": "Archived legacy simulation package",
+      "revision": "1.0.0",
+      "status": "Archived",
+      "owner": "Platform Engineering",
+      "last_updated": "2026-12-31",
+      "section": "99",
+      "kind": "archive",
+      "assurance_status": "historical",
+      "sha256": "7cd76dfa4ff01363ec545c1748da8cc30d9c4d57563c692672af668536b27639"
     }
   },
   "history": [
@@ -9320,6 +9537,223 @@
           "title": "Governed trace explorer",
           "revision": "1.0.34",
           "fingerprint": "6ce1422d54a8e8a6791ac0b9088296c91cc0313c327573d062d588de89681a80"
+        }
+      }
+    },
+    {
+      "release": "2026.12.31.4",
+      "product_version": "4.6.0",
+      "note": "Consolidate subpackage and canonical documentation, apply DLE numbering and version control across 18 additional docs, refresh repository inventories, and update README documentation links",
+      "changes": {
+        "DLE-ROOT-001": {
+          "path": "README.md",
+          "title": "Product entry point",
+          "revision": "3.3.0",
+          "fingerprint": "7314937712c455371ddfb1b87dec9af7ce1ac0904590e35bbd536ce979656682"
+        },
+        "DLE-USER-001": {
+          "path": "docs/USER_GUIDE.md",
+          "title": "User guide",
+          "revision": "4.6.8",
+          "fingerprint": "0fa4d363e725780b3bd1847275b03790b8fc1b6e4e8cd6b0d185e4a936048ff5"
+        },
+        "DLE-ENG-001": {
+          "path": "docs/ARCHITECTURE.md",
+          "title": "System architecture description",
+          "revision": "5.4.3",
+          "fingerprint": "b4ba25842453ee0a409e54751f5af07cb26d299fa7baa02efd429b08cb746eb0"
+        },
+        "DLE-ENG-003": {
+          "path": "docs/INTERFACE_INTEGRATION.md",
+          "title": "Interface and client-integration specification",
+          "revision": "1.11.4",
+          "fingerprint": "ef3fd78491a452b59039b11e14b488985e5d436af91d2e859bf49ab1eac24a54"
+        },
+        "DLE-00-003": {
+          "path": "docs/document-register.json",
+          "title": "Document register",
+          "revision": "1.0.36",
+          "fingerprint": "b18070799cc2b4e0535d3e90f539e6ffd64174e7cc059c306bd9b29da82f5fed"
+        },
+        "DLE-00-004": {
+          "path": "docs/MASTER_INDEX.md",
+          "title": "Master documentation index",
+          "revision": "1.0.36",
+          "fingerprint": "a226f367c3768979ba22c2066127457a9d9add0f437d41474132f039f38cae22"
+        },
+        "DLE-00-005": {
+          "path": "docs/DOCUMENTATION_CHANGELOG.md",
+          "title": "Documentation collection changelog",
+          "revision": "1.0.36",
+          "fingerprint": "d4e988e8f36de260286f795febced97bd63f284dc63a2acc579daaf0598dc71d"
+        },
+        "DLE-00-006": {
+          "path": "docs/README.md",
+          "title": "Documentation portal",
+          "revision": "1.0.36",
+          "fingerprint": "c74e6edb53500d5983ea65db3f136948189bac851b3f04dfa5cba3829a0e4783"
+        },
+        "DLE-00-007": {
+          "path": "docs/DOCS_VERSION.json",
+          "title": "Collection version",
+          "revision": "2.20.37",
+          "fingerprint": "dedb45b05026a579b715e229f4fd4d831b4f5245545a4cd1314c7e58b101e2e6"
+        },
+        "DLE-00-008": {
+          "path": "config/documentation-authority.json",
+          "title": "Documentation authority compatibility view",
+          "revision": "1.0.36",
+          "fingerprint": "bb99fe030a1eb82cb0e713e770e7a75e9529a00f717f625443dd62177cdb6abc"
+        },
+        "DLE-90-002": {
+          "path": "docs/DOCUMENTATION_BOM.md",
+          "title": "Documentation bill of materials",
+          "revision": "1.0.36",
+          "fingerprint": "86ed2c893285d853abb54637727765a6f90553bff86e74d1bdf8cd9ba0efc35f"
+        },
+        "DLE-90-003": {
+          "path": "docs/DOCUMENTATION_CROSSWALK.md",
+          "title": "Documentation disposition crosswalk",
+          "revision": "1.0.36",
+          "fingerprint": "f256d42f7b8b38cc6a5148587b3e908dcd1f3a6825aee2fc2033b4e6a730b4a1"
+        },
+        "DLE-90-004": {
+          "path": "docs/FILE_INVENTORY.csv",
+          "title": "File inventory",
+          "revision": "1.1.0",
+          "fingerprint": "f9baf7dd0addf3798aa969c9bef8f3df34bf9aefd675b216a47d23fc51e35855"
+        },
+        "DLE-90-005": {
+          "path": "docs/GENERATED_STRUCTURE.md",
+          "title": "Repository structure",
+          "revision": "1.1.0",
+          "fingerprint": "cff2650897a9d17592a8161422a18b47019b0ce2d38ef94bd724b72b8fa8cd87"
+        },
+        "DLE-06-011": {
+          "path": "docs/AUTH_SURFACE_MATRIX.md",
+          "title": "AUTH SURFACE MATRIX",
+          "revision": "1.0.1",
+          "fingerprint": "ec3068d1fe802595cc49695d2134c52a2a6c669b122fb403a79aa0f1df4ef04e"
+        },
+        "DLE-04-002": {
+          "path": "docs/atlas/index.html",
+          "title": "Governed trace explorer",
+          "revision": "1.0.35",
+          "fingerprint": "27c2d6d2e5199c3e44bfc52fff0adb45fbfb06be5f428a1eae488c472a2b62d2"
+        },
+        "DLE-04-011": {
+          "path": "docs/DMRF_TRUTH_BOUNDARY.md",
+          "title": "DMRF TRUTH BOUNDARY",
+          "revision": "1.0.1",
+          "fingerprint": "b010c086753cc54205b17290ed99657bb66f85b09e8d8a0039741d4a09e1fece"
+        },
+        "DLE-03-011": {
+          "path": "deploy/DISASTER_RECOVERY.md",
+          "title": "Deployment disaster-recovery pointer",
+          "revision": "1.0.0",
+          "fingerprint": "51f05f03d8d3051b6af04ad031a957ef66f538704815adc4800e556095aeb45d"
+        },
+        "DLE-03-012": {
+          "path": "deploy/UPTIME_MONITORING.md",
+          "title": "Local loopback uptime monitoring",
+          "revision": "1.0.0",
+          "fingerprint": "3915c8d2aede861890f66f62f5b41c411ab4af80028b17007511983fcc6534ce"
+        },
+        "DLE-05-014": {
+          "path": "core/mcp/README.md",
+          "title": "MCP subsystem reference",
+          "revision": "1.0.0",
+          "fingerprint": "8580b08effa59f04649cf32c450bd4ffb58ef7398cd231b14e23c59a3c9dffb1"
+        },
+        "DLE-05-015": {
+          "path": "examples/gateway/README.md",
+          "title": "Client Gateway integration examples",
+          "revision": "1.0.0",
+          "fingerprint": "946902c254904b2a02b02aa53cc545f2496a3dc437c9103de1d61068692b0a3b"
+        },
+        "DLE-05-016": {
+          "path": "sdk/LICENSE_NOTICE.md",
+          "title": "SDK licensing notice",
+          "revision": "1.0.0",
+          "fingerprint": "6dce7e098d6be5eccd8cdf9dce7058be276cac1abec59f391b6fef4db20a38a7"
+        },
+        "DLE-05-017": {
+          "path": "sdk/DataLogicEngine_TypeScript_SDK/README.md",
+          "title": "TypeScript SDK guide",
+          "revision": "1.0.0",
+          "fingerprint": "6c2c0bb2a00c3d11ad1c5b463dba596ffba8f6c75822717851f3d1c5183fe415"
+        },
+        "DLE-05-018": {
+          "path": "sdk/UKG_Python_SDK/README.md",
+          "title": "Python SDK guide",
+          "revision": "1.0.0",
+          "fingerprint": "e25438e2a27e458b67769f0404080e704352dfdc382e1350bba2beb6c5625966"
+        },
+        "DLE-05-019": {
+          "path": "sdk/UKG_Python_SDK/CHANGELOG.md",
+          "title": "Python SDK changelog",
+          "revision": "1.0.0",
+          "fingerprint": "56265b442790837075192d13f72d164bf76413b48ab7516e583dd469c0c04a28"
+        },
+        "DLE-05-020": {
+          "path": "sdk/UKG_Python_SDK/docs/API_REFERENCE.md",
+          "title": "Python SDK API reference",
+          "revision": "1.0.0",
+          "fingerprint": "9ef88e0fe361e086a00390d93653c851d30e33a2d17aadad347389b8679680d4"
+        },
+        "DLE-05-021": {
+          "path": "sdk/UKG_Python_SDK/docs/DEVELOPER_API_REFERENCE.md",
+          "title": "Python SDK developer reference",
+          "revision": "1.0.0",
+          "fingerprint": "464888cb1ff1e54a74625e6f3cbe502a4dd86cb78a1214acc439c6261f313b2e"
+        },
+        "DLE-05-022": {
+          "path": "sdk/UKG_Python_SDK/docs/HOWTO.md",
+          "title": "Python SDK how-to guide",
+          "revision": "1.0.0",
+          "fingerprint": "bc572a308f092f95af5897392e736459808735a7132f796ca50571bd2716f51b"
+        },
+        "DLE-07-015": {
+          "path": "frontend/README.md",
+          "title": "Frontend engineering guide",
+          "revision": "1.0.0",
+          "fingerprint": "582ffb4b03b7b2196e84235b1362646515996cebb324e01364bfad12a2a13313"
+        },
+        "DLE-07-016": {
+          "path": "scripts/demos/README.md",
+          "title": "Demonstration scripts guide",
+          "revision": "1.0.0",
+          "fingerprint": "e15803143956bd4d61f0e0792e1ebe77c0259ed03a1727f11dfce80d383ab0f4"
+        },
+        "DLE-07-017": {
+          "path": "tests/AGENTS.override.md",
+          "title": "Test suite agent instructions",
+          "revision": "1.0.0",
+          "fingerprint": "88680bdd0e598a2c734cc93cd8169b16f895a98c3360f9da1d0c2df3384dc63b"
+        },
+        "DLE-07-018": {
+          "path": ".githooks/README.md",
+          "title": "Git hooks setup reference",
+          "revision": "1.0.0",
+          "fingerprint": "d9124e74b5f1a28cd4ae696268c98c624fa1a356a408575b961fc71cbc183c70"
+        },
+        "DLE-08-016": {
+          "path": "evals/README.md",
+          "title": "Offline evaluation harness guide",
+          "revision": "1.0.0",
+          "fingerprint": "9c685ddc0604a8d12f2033aa9356ff3c6fe85b41e211a9973d1e286cbd51cd7b"
+        },
+        "DLE-08-017": {
+          "path": "evals/datasets/README.md",
+          "title": "Private evaluation dataset guide",
+          "revision": "1.0.0",
+          "fingerprint": "0bbac94790dcc1d5c694b1d5d4987ba2402fb42d46a611f05903c5fb839f2448"
+        },
+        "DLE-99-209": {
+          "path": "archive/core_simulation/README.md",
+          "title": "Archived legacy simulation package",
+          "revision": "1.0.0",
+          "fingerprint": "4e5a2e45254614bfa50f102b3ce74eb018b1a64cd065e4dca94319502b0bbef4"
         }
       }
     }

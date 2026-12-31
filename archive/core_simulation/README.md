@@ -1,5 +1,19 @@
 # Legacy simulation archive
 
+## Document control
+
+| Field | Value |
+|---|---|
+| Document ID | DLE-99-209 |
+| Title | Archived legacy simulation package |
+| Document version | v1.0.0 |
+| Last updated | 2026-12-31 |
+| Product version | 4.6.0 |
+| Status | Archived |
+| Assurance status | historical |
+| Owner | Platform Engineering |
+| Audience | Maintainers and auditors reviewing archived legacy simulation code |
+
 CR-D3 moved these engines on 2026-12-25. The last live tree was
 `91e379e2e78eb91ef8f6e61508d1a6f0a83ca62c`. These implementations
 depended on missing algorithm infrastructure and could be mistaken for

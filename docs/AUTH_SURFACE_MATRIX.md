@@ -1,10 +1,19 @@
 # Auth surface matrix (desktop product)
 
+## Document control
+
 | Field | Value |
 |---|---|
-| Date | 2026-08-12 |
-| Product | Single-owner Windows desktop |
-| Status | Authoritative for Phase 4 remediation |
+| Document ID | DLE-06-011 |
+| Title | AUTH SURFACE MATRIX |
+| Document version | v1.0.1 |
+| Last updated | 2026-12-31 |
+| Product version | 4.6.0 |
+| Status | Reference |
+| Owner | Security Engineering |
+| Audience | Security engineers, API integrators, and reviewers |
+
+Scope: single-owner Windows desktop (`4.6.0`, loopback-only default boundary).
 
 ## Principals
 
@@ -30,5 +39,4 @@
 ## Explicitly not product auth
 
 - Multi-user password login / MFA / SSO (retired)
-- Replit auth (opt-in env only, not desktop default)
 - Provider API keys never appear on client-key responses (`provider_credentials_exposed: false`)
