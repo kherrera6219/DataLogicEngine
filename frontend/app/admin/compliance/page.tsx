@@ -11,6 +11,8 @@ import { ArrowLeft, Download, ShieldCheck, FileText } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/components/ui/use-toast';
 
+const AUDIT_EXPORT_LIMIT = 'More than 100,000 audit events match. Choose a shorter date range.';
+
 export default function ComplianceDashboard() {
   const router = useRouter();
   const { toast } = useToast();
@@ -47,6 +49,12 @@ export default function ComplianceDashboard() {
         toast(result.message, 'info');
       }
     } catch (e) {
+      if (e instanceof ApiError && e.status === 422 && e.message === AUDIT_EXPORT_LIMIT) {
+        toast(days === 1
+          ? 'More than 100,000 audit events match the last 24 hours. No CSV was saved. Contact support about the export limit.'
+          : AUDIT_EXPORT_LIMIT, 'error');
+        return;
+      }
       console.error('Export failed', e);
       toast('Failed to trigger export. Please try again.', 'error');
     } finally {
@@ -81,12 +89,15 @@ export default function ComplianceDashboard() {
           <CardContent className="space-y-4">
             <div className="flex items-center gap-4">
                <div className="flex flex-col gap-1">
-                 <label className="text-sm font-medium">Time Range</label>
-                 <select 
+                 <label htmlFor="audit-export-days" className="text-sm font-medium">Time Range</label>
+                 <select
+                   id="audit-export-days"
                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background"
                    value={days}
+                   disabled={exporting}
                    onChange={(e) => setDays(Number(e.target.value))}
                  >
+                   <option value={1}>Last 24 hours</option>
                    <option value={7}>Last 7 Days</option>
                    <option value={30}>Last 30 Days</option>
                    <option value={90}>Last 90 Days</option>
