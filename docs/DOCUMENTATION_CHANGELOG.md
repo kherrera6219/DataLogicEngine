@@ -6,17 +6,35 @@
 |---|---|
 | Document ID | DLE-00-005 |
 | Title | Documentation collection changelog |
-| Document version | v1.0.34 |
+| Document version | v1.0.35 |
 | Last updated | 2026-12-31 |
 | Status | Reference |
 | Owner | Platform Engineering |
 | Audience | Readers, maintainers and reviewers |
 | Product version | 4.6.0 |
-| Collection release | 2026.12.31.2 |
+| Collection release | 2026.12.31.3 |
 
 Generated from the [document register](document-register.json).
 
 See the [application changelog](../CHANGELOG.md) for product changes.
+
+## 2026.12.31.3 · Application 4.6.0
+
+Record the Gemini Orchestrator and Neon Swarm handoff, coding priorities, test build identity and outstanding owner decisions.
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.35 | Document register |
+| DLE-00-004 | 1.0.35 | Master documentation index |
+| DLE-00-005 | 1.0.35 | Documentation collection changelog |
+| DLE-00-006 | 1.0.35 | Documentation portal |
+| DLE-00-007 | 2.20.36 | Collection version |
+| DLE-00-008 | 1.0.35 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.34 | Governed trace explorer |
+| DLE-90-002 | 1.0.35 | Documentation bill of materials |
+| DLE-90-003 | 1.0.35 | Documentation disposition crosswalk |
+| DLE-ROOT-005 | 1.39.20 | Open production work and release blockers |
+| DLE-ROOT-006 | 1.41.20 | Current checkpoint and next action |
 
 ## 2026.12.31.2 · Application 4.6.0
 
