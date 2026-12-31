@@ -6,9 +6,9 @@
 |---|---|
 | Document ID | DLE-ENG-004 |
 | Title | Security architecture and threat model |
-| Document version | v1.6.1 |
-| Last updated | 2026-12-26 |
-| Product version | 4.5.0 |
+| Document version | v1.6.4 |
+| Last updated | 2026-12-28 |
+| Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | release_blocked |
 | Audience | Security/privacy engineers, architecture, platform operations, quality, incident responders, and independent reviewers |
@@ -81,6 +81,17 @@ Desktop local authentication binds a per-install secret, nonce/HMAC, timestamp
 skew, loopback/Electron policy, installation identity, and Windows owner context.
 Session routes retain CSRF/trusted-host/CORS/session controls. API routes use
 JSON-native authentication; admin operations require explicit owner checks.
+
+The desktop HTTP loopback profile uses an HttpOnly, SameSite=Lax cookie
+without Secure. The same-host HTTPS fixture uses HttpOnly, Secure and
+SameSite=Strict. The initial 30-minute Flask lifetime becomes 15 minutes
+when the [Redis session manager](../backend/security/session_manager.py)
+starts with no lifetime override. An authenticated request starts the
+rotation timer. After more than five minutes the next request asks
+Flask-Session to retire the previous storage key and issue a new ID.
+[Source checks](VERIFICATION_VALIDATION_REPORT.md#pr90-local-boundaries)
+use an in-memory Redis double. Verify concurrent requests, logout,
+suspend and restart separately on the installed system.
 
 Client keys are copy-once, scoped, bounded, expiring, revocable, and isolated by
 client ownership. Provider keys never reach clients or the renderer. MCP consent
@@ -191,7 +202,7 @@ disabled. A DSN or other setting cannot authorize egress.
 
 ## Release and update trust
 
-Product 4.4.6, Windows 4.4.6.0, exact Python/Node/Electron locks, immutable
+Product 4.6.0, Windows 4.6.0.0, exact Python/Node/Electron locks, immutable
 workflow actions, SBOMs, manifests, content inventories, attestations, publisher
 identity, signature/timestamp, malware/license review, and release authority form
 one promotion boundary. Candidate mode cannot authorize production.

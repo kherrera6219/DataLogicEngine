@@ -114,3 +114,33 @@ body {
   background: var(--background);
   color: var(--foreground);
 }
+
+/* Forced colors remove the shadow used by focus rings. */
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #main-content {
+    scroll-behavior: auto;
+  }
+}
+
+/* With high zoom the banner and navigation can fill the whole window.
+   Let them scroll away with the page so the focused control stays in view. */
+@media (max-height: 30rem) {
+  .workspace-column {
+    overflow-y: auto;
+  }
+  .workspace-column > header {
+    position: static;
+  }
+  .workspace-column > #main-content {
+    flex: none;
+    min-height: 100%;
+    overflow: visible;
+  }
+}

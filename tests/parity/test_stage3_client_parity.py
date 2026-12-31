@@ -489,3 +489,89 @@ def test_stage3_client_disconnect(parity, authenticated_client, monkeypatch, tra
     assert stored["accounting"] == [(stored["status"], 0)]
     assert stored["stages"][-1] == ("persistence", "completed")
     _record("disconnect", transport, res.status_code, probe, stored)
+
+
+@pytest.mark.parametrize("transport", ("sdk", "sdk-async"))
+def test_pr90_queued_chat_receipt(parity, authenticated_client, monkeypatch, transport):
+    """API-02: one SDK call must expose the queue entry from the real HTTP 202."""
+    from uuid import uuid4
+
+    from jsonschema import Draft4Validator
+    import yaml
+
+    from backend.desktop import offline_queue
+
+    root = Path(__file__).resolve().parents[2]
+    monkeypatch.syspath_prepend(str(root / "sdk" / "UKG_Python_SDK"))
+    from ukg_sdk import GatewayQueuedReceipt, api_client
+
+    probe, payload = parity("timeout", transport)
+    chat = unwrap(probe.app.view_functions["gateway.gateway_chat"])
+    monkeypatch.setitem(chat.__globals__, "get_offline_queue_enabled", lambda: True)
+    # Keep the encrypted test queue independent of the Windows user profile.
+    monkeypatch.setattr(offline_queue, "is_available", lambda: False)
+    monkeypatch.setenv("ENCRYPTION_KEK_SECRET", uuid4().hex)
+    key = probe.headers["Authorization"].removeprefix("Bearer ")
+    replies = []
+
+    def handle(req):
+        assert (req.method, req.url.path) == ("POST", "/api/v1/gateway/chat")
+        client = probe.app.test_client(use_cookies=False)
+        with client.post(
+            req.url.path,
+            data=req.content,
+            content_type=req.headers["Content-Type"],
+            headers={"Authorization": req.headers["Authorization"]},
+        ) as response:
+            assert response.status_code == 202
+            assert response.mimetype == "application/json"
+            replies.append(response.get_json())
+            return httpx.Response(response.status_code, content=response.get_data())
+
+    async def send(req):
+        return await asyncio.to_thread(handle, req)
+
+    async def async_chat():
+        async with api_client.UKGAsyncClient(api_key=key) as sdk:
+            return await sdk.gateway.chat(**payload)
+
+    if transport == "sdk-async":
+        monkeypatch.setattr(
+            api_client,
+            "async_client",
+            lambda *a, **kw: httpx.AsyncClient(transport=httpx.MockTransport(send)),
+        )
+        receipt = asyncio.run(async_chat())
+    else:
+        monkeypatch.setattr(
+            api_client,
+            "sync_client",
+            lambda *a, **kw: httpx.Client(transport=httpx.MockTransport(handle)),
+        )
+        with api_client.UKGClient(api_key=key) as sdk:
+            receipt = sdk.gateway.chat(**payload)
+
+    (body,) = replies
+    spec = yaml.safe_load((root / "docs/openapi.yaml").read_text(encoding="utf-8"))
+    accepted = spec["paths"]["/gateway/chat"]["post"]["responses"]["202"]
+    schema = accepted["content"]["application/json"]["schema"]
+    assert schema["$ref"] == "#/components/schemas/GatewayQueuedReceipt"
+    Draft4Validator({"components": spec["components"], **schema}).validate(body)
+    assert isinstance(receipt, GatewayQueuedReceipt)
+    assert receipt.queued is True and receipt.request_id == probe.request_id
+    assert "response" not in body and not hasattr(receipt, "response")
+    assert probe.starts == [_PROVIDER]
+    run_id, stored = _stored(probe)
+    assert receipt.run_id == run_id
+    assert receipt.status == stored["status"] == "provider_failure"
+    assert stored["answer"] == "" and stored["accounting"] == [("failed", 0)]
+
+    with authenticated_client.get("/api/v1/gateway/offline-queue") as response:
+        assert response.status_code == 200
+        (saved,) = response.get_json()["data"]["items"]
+    assert saved["id"] == receipt.queue_item.id == body["queue_item"]["id"]
+    assert saved["idempotency_key"] == receipt.request_id
+    assert saved["status"] == receipt.queue_item.status == "pending"
+    assert saved["failure_class"] == receipt.queue_item.failure_class == "timeout"
+    assert saved["encrypted"] is True and saved["attempts"] == 0
+    assert "payload" not in saved and "payload_ciphertext" not in saved

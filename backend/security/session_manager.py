@@ -49,6 +49,7 @@ class SessionManager:
         Args:
             app: Flask application instance
         """
+        self.app = app
         # Configure Redis connection
         if not self.redis_client:
             # init_app runs before a Flask application context exists. Resolve
@@ -83,7 +84,7 @@ class SessionManager:
         @app.before_request
         def check_session_rotation():
             """Check if session needs rotation"""
-            if "user_id" in session:
+            if "user_id" in session or "_user_id" in session:
                 last_rotation = session.get("last_rotation")
                 if last_rotation:
                     last_rotation = datetime.fromisoformat(last_rotation)
@@ -104,21 +105,14 @@ class SessionManager:
 
         This helps prevent session fixation attacks.
         """
-        # Get current session data
-        session_data = dict(session)
+        # Flask-Session owns the storage key outside the session dictionary.
+        # Retire it before advancing the timer so a failed deletion propagates.
+        if self.app is not None:
+            self.app.session_interface.regenerate(session)
+            logger.debug("Server-side session ID regenerated")
 
-        # Clear current session
-        session.clear()
-
-        # Restore session data with new session ID
-        for key, value in session_data.items():
-            session[key] = value
-
-        # Update rotation timestamp
         session["last_rotation"] = datetime.now(UTC).isoformat()
         session.modified = True
-
-        logger.debug("Session rotated successfully")
 
     def get_user_sessions(self, user_id: int) -> List[str]:
         """

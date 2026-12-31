@@ -163,6 +163,28 @@ class ManagedRestoreEnvironment:
         ]
         if failed:
             return {"status": "fail", "safe_reason": "restore_component_not_verified"}
+        from sqlalchemy import create_engine
+        from sqlalchemy.orm import Session
+        from backend.storage.restore_relationships import verify_restored_relationships
+
+        if self.manager is None:
+            raise CoordinatedBackupError("restore_authority_unavailable")
+        engine = create_engine(
+            self.manager.connection_settings()["database_url"], pool_pre_ping=True
+        )
+        try:
+            with Session(engine) as authority:
+                verify_restored_relationships(
+                    authority,
+                    store=self.adapters["minio"].store,
+                    chroma=self.adapters["chroma"].client,
+                    graph=self.adapters["neo4j"].driver,
+                    outstanding=int(
+                        components["postgresql"].get("outstanding_work") or 0
+                    ),
+                )
+        finally:
+            engine.dispose()
         return {
             "status": "pass",
             "verified_components": sorted(components),

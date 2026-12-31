@@ -6,9 +6,9 @@
 |---|---|
 | Document ID | DLE-ROOT-002 |
 | Title | Product change log |
-| Document version | v1.17.2 |
-| Last updated | 2026-12-26 |
-| Product version | 4.5.0 |
+| Document version | v1.17.9 |
+| Last updated | 2026-12-30 |
+| Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | active |
 | Audience | Users, operators, integrators, maintainers, and release reviewers |
@@ -20,7 +20,89 @@
 | Next-review trigger | Any user-visible, operational, security, migration, or compatibility change |
 | Requirements and evidence | Commit history and `reports/production-readiness/2026/` |
 
-## Unreleased source after 4.5.0
+## 4.6.0 pre-production source
+
+December 30, 2026. [Verified on the source branch](docs/VERIFICATION_VALIDATION_REPORT.md#december-30-source-checks).
+
+- Audit CSV requests above 100,000 matching events now return HTTP 422
+  without an attachment. The compliance dashboard offers a one-day range
+  and explains what to do if that still exceeds the limit.
+- The build comparison rejects missing or inconsistent payloads even
+  when the two generated inventories describe the same failure.
+- Updated the [frontend lock and development glob override](docs/VERIFICATION_VALIDATION_REPORT.md#frontend-dependency-audit)
+  after the hosted npm audit failed. Direct dependencies and audit
+  thresholds stayed unchanged.
+
+December 27, 2026. Engineering evaluation remains restricted to synthetic
+data. The product version is 4.6.0 and Windows file metadata is 4.6.0.0.
+The gateway stays on v1. The SDK release numbers and database migration
+head are unchanged. 4.5.0 is recognized as an upgrade source. An installed
+upgrade and rollback still need qualification.
+
+- Added compatible job paging, explicit native authentication codes and
+  typed queued receipts. OpenAI-compatible authentication errors keep
+  their original envelope. Saved chat history can carry UTC timestamps,
+  model, provider and evidence warnings.
+- Separated costly owner work from navigation, limited document expansion,
+  surfaced video failures and added single-probe provider recovery.
+- Coordinated job callbacks, local shutdown, drain and backup admission.
+  Preserved unreadable key material and rejected unsafe startup settings.
+- Saved explicit retention choices, added retryable cleanup receipts and
+  strengthened restore validation. See the [retention record](docs/PRIVACY_AI_NOTICE.md#retention).
+- Separated visual comparisons from reference generation, strengthened
+  installed soak evidence and added native OCR inventory verification.
+
+### December 29 review follow-up
+
+- Retrieval records authorized file access in a short transaction before
+  the usage ledger reserves a provider call. The budget check stays active.
+- Owner audit CSV downloads use the application's verified log and UTC
+  dates. Temporary CSV files are removed even if a write fails.
+- Self-assessment PDFs show the observation interval and execution times.
+  Reports with an explicit period reject records outside it.
+- Chat timestamps show the local UTC offset so the repeated hour at the
+  end of daylight saving time is distinguishable. Older clock-only values
+  remain unchanged. See the [source checks](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-december-29-verification).
+
+### December 28 review follow-up
+
+- At high zoom, the privacy export control and result stay in view.
+  Compact navigation preserves the wider window preference. Forced
+  colors use a visible outline. The [keyboard checks](docs/VERIFICATION_VALIDATION_REPORT.md#keyboard-access-at-high-zoom)
+  used Chromium with synthetic responses.
+
+- New SQLite tables preserve numeric-looking UUIDs. Existing databases and
+  migrations are unchanged. PostgreSQL keeps its native UUID type.
+- Unreadable account preferences stop provider selection and chat writes.
+  A failed lifecycle publication withholds the answer from both the caller
+  and the saved trace. The trace distinguishes that failure from SQL rollback.
+- Recognized document processing limits return HTTP 422. Timed session
+  rotation replaces the server-side session ID for both identity forms.
+- The [hosted checks](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-hosted-verification-at-4e65ec25)
+  passed after refreshing the algorithm observations. The unsigned
+  engineering installer predates these changes.
+
+### December 27 review follow-up
+
+- Original v1 job lists keep the `jobs` field alone. Request a cursor
+  with `include_cursor=true`, a status filter or a cursor. The Python
+  SDK rejects conflicting score aliases while preserving zero and
+  unmeasured results.
+- Native gateway errors carry policy and validation codes. A terminal
+  native stream error adds `failure_code`. The existing stream code and
+  OpenAI-compatible error format remain available.
+- Chat can cancel before session creation finishes. Local contention
+  and video errors give specific guidance. Windows tracking handles
+  local file URIs when MLflow is absent.
+- Recovered jobs wait for service readiness. Backup and restore check
+  pending work and deletion receipts. Explicitly confirmed profile
+  deletion verifies ownership and encrypted results before removing
+  dependent SQL records. Expiry still limits execution only.
+
+See the [source checks and limitations](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-phased-repairs).
+The unsigned installer predates these changes.
+
+### Earlier work since 4.5.0
 
 - December 26 chat recovery. Queued requests display a receipt. A verified
   retry keeps the original trace and displays the written response in the

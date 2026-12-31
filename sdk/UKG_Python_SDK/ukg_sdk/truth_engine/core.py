@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from typing import Any, Optional
 
 from ..api_client import UKGClient
+from ..gateway import _governance_score
 
 
 @dataclass
@@ -97,9 +98,7 @@ class TruthEngine:
         failure = (
             _raw_value if isinstance(_raw_value := data.get("failure"), dict) else None
         )
-        score = data.get("governance_score")
-        if score is None:
-            score = data.get("confidence_score")
+        score = _governance_score(data)
         return TruthResult(
             ok=status == "completed" and failure is None,
             verdict=status,

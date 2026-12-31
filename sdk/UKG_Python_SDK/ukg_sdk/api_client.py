@@ -48,6 +48,17 @@ logger = logging.getLogger("ukg_sdk")
 T = TypeVar("T")
 
 
+def _response_payload(path: str, response: httpx.Response) -> dict[str, Any]:
+    body = response.json()
+    if path == "/gateway/chat":
+        data = body.get("data", body) if isinstance(body, dict) else None
+        if not isinstance(data, dict):
+            raise ValueError("Gateway returned a non-object chat result")
+        if (response.status_code == 202) != (data.get("queued") is True):
+            raise ValueError("Gateway status and queue receipt disagree")
+    return body
+
+
 class BaseClient:
     """Base client with shared configuration."""
 
@@ -199,7 +210,7 @@ class UKGClient(BaseClient):
                 if response.status_code >= 400:
                     self._handle_error(response)
 
-                return response.json()
+                return _response_payload(path, response)
 
             except (httpx.TimeoutException, httpx.ConnectError) as e:
                 last_error = e
@@ -296,7 +307,7 @@ class UKGAsyncClient(BaseClient):
                 if response.status_code >= 400:
                     self._handle_error(response)
 
-                return response.json()
+                return _response_payload(path, response)
 
             except (httpx.TimeoutException, httpx.ConnectError) as e:
                 last_error = e

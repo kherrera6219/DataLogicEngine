@@ -6,9 +6,9 @@
 |---|---|
 | Document ID | DLE-ASR-005 |
 | Title | Privacy impact assessment and data inventory |
-| Document version | v1.3.1 |
-| Last updated | 2026-12-26 |
-| Product version | 4.5.0 |
+| Document version | v1.3.3 |
+| Last updated | 2026-12-27 |
+| Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | not_evaluated |
 | Audience | Product owner, privacy/security, data engineering, operations, legal reviewers, and release authority |
@@ -28,13 +28,13 @@ legal basis, jurisdiction, provider/connector contracts, retention periods,
 children/high-risk-use restrictions, installed no-egress/deletion/remnant proof,
 and independent privacy/legal review are not complete.
 
-The available 4.4.6 engineering installer is unsigned, built from source
+The earlier 4.4.6 engineering installer is unsigned, built from source
 `0f0d51d1`, and includes the October 26 dependency/chat repair. Its payload
 checks pass, but installed and provider acceptance have not run. The older
 4.4.3 Program Files loopback health/readiness observation does not establish 4.4.6 installed
 redaction/no-egress, provider, deletion/remnant, retention/legal-basis,
-lifecycle, or independent privacy review. The `not_evaluated` production
-status is unchanged.
+lifecycle, or independent privacy review. The 4.6.0 engineering installer still
+requires its own privacy checks. Production remains `not_evaluated`.
 
 The default product owner/vendor does not operate customer data or provider
 accounts as a multi-tenant SaaS. The customer/owner controls the Windows system

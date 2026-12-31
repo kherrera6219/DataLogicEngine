@@ -91,7 +91,7 @@ jobs:
         $testPython = "$env:RUNNER_TEMP\dle-windows-tests\Scripts\python.exe"
         $testLog = "$env:RUNNER_TEMP\windows-pytest.txt"
         $PSNativeCommandUseErrorActionPreference = $false
-        & $testPython -m pytest tests/ -p scripts.gateway_failure_diagnostics --cov=backend --cov=core "--cov-report=json:$env:RUNNER_TEMP\coverage-windows.json" -q --tb=short -rEf --strict-markers 2>&1 | Tee-Object -FilePath $testLog
+        & $testPython -m pytest tests/ -p scripts.gateway_failure_diagnostics --cov=backend --cov=core "--cov-report=json:$env:RUNNER_TEMP\coverage-windows.json" -q --tb=short -rEfs --strict-markers 2>&1 | Tee-Object -FilePath $testLog
         $testExit = $LASTEXITCODE
         if ($testExit -ne 0) { exit $testExit }
         if (Select-String -Path $testLog -Pattern '^ERROR\s') { throw 'Pytest reported setup or collection errors.' }
@@ -141,6 +141,20 @@ jobs:
         cases = ElementTree.parse(sys.argv[1]).findall(".//testcase")
         if len(cases) != 9 or any(case.find("skipped") is not None for case in cases):
             raise SystemExit("Expected all nine PostgreSQL metering cases")
+        PY
+    - name: Verify gateway queue admission under PostgreSQL contention
+      env:
+        FLASK_ENV: testing
+        PROVIDER_WEB_SEARCH_ENABLED: 'false'
+      run: |
+        "$RUNNER_TEMP/dle-pg-tests/bin/python" -m pytest scripts/verify_pr90_postgres_admission.py --no-cov -v -s --tb=short -rEf --strict-markers --junitxml="$RUNNER_TEMP/con03.xml"
+        python - "$RUNNER_TEMP/con03.xml" <<'PY'
+        import sys
+        from xml.etree import ElementTree
+
+        cases = ElementTree.parse(sys.argv[1]).findall(".//testcase")
+        if len(cases) != 6 or any(case.find("skipped") is not None for case in cases):
+            raise SystemExit("Expected all six PostgreSQL gateway admission cases")
         PY
 
   # Backend Tests
@@ -201,7 +215,7 @@ jobs:
         python -m venv "$RUNNER_TEMP/dle-isolated-tests"
         "$RUNNER_TEMP/dle-isolated-tests/bin/python" -m pip install --require-hashes -r requirements.lock -r requirements-test-chroma.lock
         "$RUNNER_TEMP/dle-isolated-tests/bin/python" -m pip check
-        "$RUNNER_TEMP/dle-isolated-tests/bin/python" -m pytest tests/ -p scripts.gateway_failure_diagnostics --cov=backend --cov=core --cov-report=json:coverage-python.json
+        "$RUNNER_TEMP/dle-isolated-tests/bin/python" -m pytest tests/ -p scripts.gateway_failure_diagnostics --cov=backend --cov=core --cov-report=json:coverage-python.json -rEfs --strict-markers
       env:
         PYTHONPATH: "."
         DATABASE_URL: "sqlite:///:memory:"
@@ -376,16 +390,61 @@ jobs:
       env:
         PLAYWRIGHT_CHANNEL: chromium
 
-    - name: Run Frontend Visual Regression Smoke (create missing baselines)
-      continue-on-error: true
+    - name: Validate both themes and route navigation on Linux
+      working-directory: frontend
+      env:
+        NEXT_TELEMETRY_DISABLED: '1'
       run: |
-        cd frontend
-        npm run test:e2e:visual -- --update-snapshots=missing
+        node --test scripts/check-visual-baselines.test.mjs
+        npm run test:e2e:visual -- tests/e2e/route-sidebar-smoke.spec.ts tests/e2e/app-readiness-evidence.spec.ts tests/e2e/keyboard-navigation-evidence.spec.ts tests/e2e/theme-navigation-smoke.spec.ts --update-snapshots=none
 
-    - name: Run Frontend Visual Regression Smoke (validate)
+    - name: Compare Linux visuals when references exist
+      working-directory: frontend
+      env:
+        NEXT_TELEMETRY_DISABLED: '1'
       run: |
-        cd frontend
-        npm run test:e2e:visual -- --update-snapshots=missing
+        if compgen -G 'tests/e2e/theme-visual-smoke.spec.ts-snapshots/*-chromium-linux.png' > /dev/null; then
+          npm run test:e2e:visual:validate
+        else
+          echo "::warning::Linux screenshot comparison unavailable. Missing Linux references block release validation."
+        fi
+
+    - name: Retain Linux visual failures
+      if: failure()
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      with:
+        name: linux-visual-failures
+        path: |
+          frontend/playwright-report-visual/
+          frontend/test-results/
+
+  windows-visual:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      CHROMEDRIVER_SKIP_DOWNLOAD: 'true'
+    steps:
+    - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+    - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      with:
+        node-version: '24'
+        cache: 'npm'
+        cache-dependency-path: frontend/package-lock.json
+    - run: npm ci
+    - name: Compare Windows screenshots without writing references
+      run: npm run test:e2e:visual:validate
+    - name: Retain Windows visual failures
+      if: failure()
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      with:
+        name: windows-visual-failures
+        path: |
+          frontend/playwright-report-visual/
+          frontend/test-results/
 
   windows-packaging-smoke:
     runs-on: windows-latest
@@ -404,6 +463,8 @@ jobs:
         cache: 'npm'
         cache-dependency-path: frontend/package-lock.json
 
+    - name: Check OCR download and failure handling offline
+      run: ./tests/windows/test_ocr_fetch.ps1
     - name: Build backend executable
       run: |
         $ErrorActionPreference = 'Stop'

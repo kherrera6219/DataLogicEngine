@@ -1,0 +1,213 @@
+{
+  "date_local": "2026-12-27",
+  "product": "DataLogicEngine",
+  "product_version": "4.6.0",
+  "windows_file_version": "4.6.0.0",
+  "work_order": "PR90",
+  "release_decision": "NO-GO",
+  "risk": "High",
+  "production_authorized": false,
+  "branch": "remediation/production-readiness-90",
+  "baseline": "2ab5866e577e2e054c85a07dd5832bcb1b1948b9",
+  "package_source": "b700ecff8d6673b59f5d56f9835b59551a3dfed8",
+  "windows_test_revision": "a8aa70ec0537a9258b06f05c74416985dc6d8358",
+  "difference_from_package": "Three gateway and runtime test files only. Application code unchanged.",
+  "pull_request_lookup": "https://github.com/kherrera6219/DataLogicEngine/pulls?q=is%3Apr+head%3Aremediation%2Fproduction-readiness-90",
+  "findings": {
+    "total": 90,
+    "areas": 14,
+    "severity": {
+      "Critical": 2,
+      "High": 58,
+      "Medium": 29,
+      "Low": 1
+    },
+    "current_disposition": {
+      "Qualification required": 13,
+      "Partially addressed": 49,
+      "Verified locally": 25,
+      "Decision recorded": 3
+    },
+    "critical_open": [
+      "OPS-01",
+      "OPS-02"
+    ]
+  },
+  "integration_status": "Blocked draft. Retain changes on the review branch only.",
+  "windows_pytest": {
+    "outcome": "failed",
+    "platform": "Windows x64",
+    "python": "3.11.14",
+    "command": "python -B -m pytest tests/ -p scripts.gateway_failure_diagnostics --cov=backend --cov=core --cov-report=json:coverage-final.json -q --tb=short -rEf --strict-markers --junitxml=windows-final.xml",
+    "run_started": "2026-12-27T21:43:49.820421-08:00",
+    "duration_seconds": 763.116,
+    "counts": {
+      "tests": 4889,
+      "failures": 1,
+      "skipped": 19,
+      "errors": 0,
+      "passed": 4869,
+      "warnings": 39
+    },
+    "skip_reasons": {
+      "Schemathesis not installed": 1,
+      "Local Neo4j not started": 1,
+      "SQLite does not enforce string length limits": 1,
+      "SQLite cannot run concurrent-write tests reliably": 16
+    },
+    "collection_errors": 0,
+    "setup_errors": 0,
+    "coverage_windows_only": {
+      "backend": {
+        "covered": 44350,
+        "statements": 53131,
+        "percent": 83.47
+      },
+      "backend/security": {
+        "covered": 1990,
+        "statements": 2409,
+        "percent": 82.61
+      },
+      "core": {
+        "covered": 8537,
+        "statements": 10506,
+        "percent": 81.26
+      }
+    },
+    "minimum_percent": 80,
+    "full_runs": [
+      {
+        "scope": "working tree during remediation",
+        "passed": 4658,
+        "failed": 140,
+        "skipped": 19,
+        "errors": 2
+      },
+      {
+        "revision": "b700ecff8d6673b59f5d56f9835b59551a3dfed8",
+        "passed": 4869,
+        "failed": 1,
+        "skipped": 19,
+        "errors": 0
+      },
+      {
+        "revision": "a8aa70ec0537a9258b06f05c74416985dc6d8358",
+        "tests": 4889,
+        "failures": 1,
+        "skipped": 19,
+        "errors": 0,
+        "passed": 4869,
+        "warnings": 39
+      }
+    ],
+    "focused_cases_passed": 56,
+    "failed_test": "tests/unit/test_pr90_runtime.py::test_missing_gateway_routes_fail_before_readiness",
+    "failure_observed": "At tests/unit/test_pr90_runtime.py:269, gateway_package.api and import_module(\"backend.llm_gateway.api\") referenced distinct module objects from the same file. The assertion failed before startup refusal was tested. The full-suite cause is unresolved.",
+    "fixture_regression": "Two integration fixtures left a stale module on the parent package. Both isolated teardown checks passed after the change. The full suite remains red. The residual cause has not been established.",
+    "disposition": "AGENTS.md section 4 stop reached. Owner directed preservation on a blocked draft PR. No fourth run or merge authorized."
+  },
+  "frontend": {
+    "windows_tests_passed": 698,
+    "vitest_files": 106,
+    "lint": "pass",
+    "typecheck": "pass",
+    "windows_visual_passed": 16,
+    "snapshot_updates": "none",
+    "retries": 0,
+    "owner_approved_windows_changes": {
+      "frontend/tests/e2e/theme-visual-smoke.spec.ts-snapshots/chat-dark-chromium-win32.png": "c3e1b5272ab781d792513633620117fe3daad3bf394b3432eac5a026dd0e15a8",
+      "frontend/tests/e2e/theme-visual-smoke.spec.ts-snapshots/chat-light-chromium-win32.png": "e7bbff81e240dca543c28255d6c0e4bc1e2290291680f5c84267bcc79fc93913",
+      "frontend/tests/e2e/theme-visual-smoke.spec.ts-snapshots/home-light-chromium-win32.png": "ba518572edb8d761c98a68f484d15d31ba5250409456ba7840d696c533703d3a",
+      "frontend/tests/e2e/theme-visual-smoke.spec.ts-snapshots/settings-dark-chromium-win32.png": "117da0a5e286a184811429a377e7a576a714f00833ac50f2d52fc0880ff8b29e",
+      "frontend/tests/e2e/theme-visual-smoke.spec.ts-snapshots/settings-light-chromium-win32.png": "831d4c2c8ffca02e023f2e07154edc59c915bacb35de4312df6abbb9a7764eae"
+    },
+    "linux_references": "missing"
+  },
+  "python_sdk": {
+    "passed": 65,
+    "previous_wheel_validation": "not run"
+  },
+  "offline_algorithm_observations": {
+    "measurement_source": "406e10e8fd411c4fe78ef005ea33243d293760c6",
+    "cases_passed": 537,
+    "source_digests_checked": 248,
+    "classifications": {
+      "default": 36,
+      "conditional": 175,
+      "disabled": 2
+    },
+    "classification_changes": 0,
+    "quality_assessment": "requires blinded evaluation"
+  },
+  "source_checks": {
+    "ruff_check": "pass",
+    "ruff_format": "pass",
+    "mypy_baseline_errors": 0,
+    "gateway_compatibility": "pass",
+    "version_parity": "pass",
+    "lockfile_consistency": "pass",
+    "ka_runtime_authority": "pass"
+  },
+  "documents": {
+    "register_size": 287,
+    "review_collection": "2026.12.27.4",
+    "report": "README.md",
+    "validation": "python scripts/document_control.py check --base 2ab5866e577e2e054c85a07dd5832bcb1b1948b9"
+  },
+  "route_inventory": {
+    "routes": 351,
+    "classifications": {
+      "authenticated-mutation": 88,
+      "authenticated-read": 177,
+      "desktop-only": 8,
+      "external-client-governed-execution": 6,
+      "external-client-read": 8,
+      "internal-only": 1,
+      "owner-admin-mutation": 59,
+      "public-health": 4
+    },
+    "unclassified": 0,
+    "mutations_without_auth_evidence": 0,
+    "graphql_operations": 12,
+    "ipc_channels": 19,
+    "mcp_methods": 3,
+    "file_capabilities": 5,
+    "network_surfaces": 5,
+    "unclassified_non_http_surfaces": 0,
+    "incomplete_ipc_channels": 0
+  },
+  "native_ocr": {
+    "binary_count": 31,
+    "file_count": 35,
+    "mapped_package_count": 26,
+    "release_authorized": false,
+    "runtime_hashes_verified": true
+  },
+  "engineering_build": {
+    "verification": "Engineering-build-4.6.0.json",
+    "artifact": "DataLogicEngine Setup 4.6.0.exe",
+    "sha256": "a0bff46133075ab10ed839f1daa801090421029f478b30a90e021d6d23719cf8",
+    "size_bytes": 363248853,
+    "extracted_file_matches": 5207,
+    "signed": false,
+    "installed": false,
+    "launched": false,
+    "provider_validation": false,
+    "missing_hidden_imports": [
+      "langchain_community",
+      "mx.DateTime",
+      "pycparser.lextab",
+      "pycparser.yacctab",
+      "scipy.special._cdflib",
+      "pysqlite2",
+      "MySQLdb"
+    ]
+  },
+  "limitations": [
+    "Local synthetic and disposable fixtures. No customer data cleanup, production service deployment or provider traffic authorized.",
+    "Source checks and static package comparison do not verify the installed application.",
+    "Hosted results and branch protection must be checked on the PR head. Linux reference images are missing.",
+    "The current refusal of production provisioning remains required. Signing, distribution rights, native dependencies, independent egress observation, recovery, operational soak, quality, accessibility and owner approval remain open.",
+    "A fresh Python process importing backend.llm_gateway.api before app encountered a circular import. See ARC-01."
+  ]
+}

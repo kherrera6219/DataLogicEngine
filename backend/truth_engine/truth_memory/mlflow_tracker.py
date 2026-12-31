@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 from typing import Any
 
+from backend.tracking_paths import local_tracking_directory
 from core.security.egress_guard import require_local_tracking_uri
 
 
@@ -61,9 +62,6 @@ class TruthMemoryMLflowTracker:
             return {"tracked": True, "backend": "jsonl", "path": str(path)}
 
     def _fallback_path(self) -> Path:
-        uri = (
-            self.tracking_uri[5:]
-            if self.tracking_uri.startswith("file:")
-            else self.tracking_uri
+        return (
+            local_tracking_directory(self.tracking_uri) / "truthmemory_sessions.jsonl"
         )
-        return Path(uri) / "truthmemory_sessions.jsonl"

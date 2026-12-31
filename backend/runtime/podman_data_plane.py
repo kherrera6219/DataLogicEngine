@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
+from backend.child_environment import helper_environment
 from core.security.egress_guard import (
     EgressDenied,
     GuardedHTTPError,
@@ -405,14 +406,26 @@ class PodmanDataPlaneManager:
             self._last_failure[service] = self._safe_reason(exc)
             return False
 
-    def stop_service(self, service: str) -> bool:
+    def stop_service(self, service: str, *, timeout_seconds: float = 15.0) -> bool:
         spec = self._require_spec(service)
-        inspected = self._inspect_container(spec.container_name)
-        if inspected is None or not inspected.get("State", {}).get("Running"):
+        deadline = time.monotonic() + timeout_seconds
+        # A failed inspect is not evidence of a stopped process. Check ownership
+        # again before operating on the named container.
+        inspected = self._inspect_container(spec.container_name, deadline=deadline)
+        if inspected is None:
+            self._last_failure[service] = "service_stop_inspect_failed"
+            return False
+        self._assert_owned_container(spec, inspected)
+        if not inspected.get("State", {}).get("Running"):
             return True
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            self._last_failure[service] = "service_stop_timeout"
+            return False
         result = self._run(
-            ["stop", "--time", "20", spec.container_name],
+            ["stop", "--time", str(max(0, int(remaining - 0.5))), spec.container_name],
             check=False,
+            deadline=deadline,
         )
         if result.returncode != 0:
             self._last_failure[service] = "service_stop_failed"
@@ -871,8 +884,10 @@ class PodmanDataPlaneManager:
         if created.returncode != 0:
             raise PodmanDataPlaneError(f"service_secret_creation_failed:{secret_type}")
 
-    def _inspect_container(self, name: str) -> dict[str, Any] | None:
-        result = self._run(["inspect", name], check=False)
+    def _inspect_container(
+        self, name: str, *, deadline: float | None = None
+    ) -> dict[str, Any] | None:
+        result = self._run(["inspect", name], check=False, deadline=deadline)
         if result.returncode != 0:
             return None
         try:
@@ -1006,17 +1021,26 @@ class PodmanDataPlaneManager:
         *,
         input_text: str | None = None,
         check: bool = True,
+        deadline: float | None = None,
     ) -> CommandResult:
+        timeout = (
+            self.command_timeout_seconds
+            if deadline is None
+            else deadline - time.monotonic()
+        )
+        if timeout <= 0:
+            raise PodmanDataPlaneError("service_stop_timeout")
         try:
             completed = subprocess.run(  # nosec B603 - fixed executable and typed argument list
                 [self.runtime, *arguments],
+                env=helper_environment(),
                 input=input_text,
                 capture_output=True,
                 check=False,
                 encoding="utf-8",
                 errors="replace",
                 shell=False,
-                timeout=self.command_timeout_seconds,
+                timeout=timeout,
             )
         except (OSError, subprocess.SubprocessError) as exc:
             raise PodmanDataPlaneError("container_runtime_execution_failed") from exc

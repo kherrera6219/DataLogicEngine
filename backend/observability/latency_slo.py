@@ -98,7 +98,7 @@ def evaluate_latency_slos(
                 if isinstance(item, dict) and "calls" in item
             )
         ),
-        "active": bool(connector_results),
+        "active": any(item["active"] for item in connector_results.values()),
         "p95_violation": any_p95,
         "p99_violation": any_p99,
     }
@@ -126,30 +126,30 @@ def latency_slo_prometheus_lines(prefix: str = "datalogicengine") -> list[str]:
         f"# HELP {prefix}_latency_slo_connector_p99_ms_target Configured connector latency SLO p99 threshold in milliseconds.",
         f"# TYPE {prefix}_latency_slo_connector_p99_ms_target gauge",
         f"{prefix}_latency_slo_connector_p99_ms_target {thresholds['connector_p99_ms']:.3f}",
-        f"# HELP {prefix}_ai_latency_slo_violation AI latency SLO violation flag (1=violation, 0=within target).",
+        f"# HELP {prefix}_ai_latency_slo_violation AI latency SLO violation flag (1=violation, 0=within target, NaN=insufficient samples).",
         f"# TYPE {prefix}_ai_latency_slo_violation gauge",
-        f"# HELP {prefix}_connector_latency_slo_violation Connector latency SLO violation flag (1=violation, 0=within target).",
+        f"# HELP {prefix}_connector_latency_slo_violation Connector latency SLO violation flag (1=violation, 0=within target, NaN=insufficient samples).",
         f"# TYPE {prefix}_connector_latency_slo_violation gauge",
     ]
 
     for provider, data in sorted(evaluation["ai"].items()):
         labels = f'{{provider="{provider}",percentile="p95"}}'
         lines.append(
-            f"{prefix}_ai_latency_slo_violation{labels} {1 if data['p95_violation'] else 0}"
+            f"{prefix}_ai_latency_slo_violation{labels} {int(data['p95_violation']) if data['active'] else 'NaN'}"
         )
         labels = f'{{provider="{provider}",percentile="p99"}}'
         lines.append(
-            f"{prefix}_ai_latency_slo_violation{labels} {1 if data['p99_violation'] else 0}"
+            f"{prefix}_ai_latency_slo_violation{labels} {int(data['p99_violation']) if data['active'] else 'NaN'}"
         )
 
     for connector, data in sorted(evaluation["connectors"].items()):
         labels = f'{{connector="{connector}",percentile="p95"}}'
         lines.append(
-            f"{prefix}_connector_latency_slo_violation{labels} {1 if data['p95_violation'] else 0}"
+            f"{prefix}_connector_latency_slo_violation{labels} {int(data['p95_violation']) if data['active'] else 'NaN'}"
         )
         labels = f'{{connector="{connector}",percentile="p99"}}'
         lines.append(
-            f"{prefix}_connector_latency_slo_violation{labels} {1 if data['p99_violation'] else 0}"
+            f"{prefix}_connector_latency_slo_violation{labels} {int(data['p99_violation']) if data['active'] else 'NaN'}"
         )
 
     return lines

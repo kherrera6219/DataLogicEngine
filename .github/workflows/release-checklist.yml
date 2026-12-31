@@ -7,6 +7,38 @@ on:
   workflow_dispatch:
 
 jobs:
+  visual-validation:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      CHROMEDRIVER_SKIP_DOWNLOAD: 'true'
+    steps:
+    - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+    - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      with:
+        node-version: '24'
+    - name: Require a complete set of committed visual references
+      run: node scripts/check-visual-baselines.mjs
+    - run: npm ci
+    - name: Compare release screenshots without updating references
+      run: npm run test:e2e:visual:validate
+    - name: Retain comparison failures
+      if: failure()
+      uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+      with:
+        name: release-visual-failures-${{ matrix.os }}
+        path: |
+          frontend/playwright-report-visual/
+          frontend/test-results/
+
   release-checklist:
     runs-on: ubuntu-latest
 

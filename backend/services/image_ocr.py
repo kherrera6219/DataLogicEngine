@@ -19,6 +19,14 @@ _OCR_TIMEOUT_SECONDS = 30
 _PNG_HEADER = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"
 
 
+class InvalidScan(ValueError):
+    """Constant validation messages safe to expose to the document service."""
+
+
+class OcrUnavailable(RuntimeError):
+    """Engine failures without CLI output or user paths."""
+
+
 def _jpeg_header(data: bytes) -> tuple[int, int, str]:
     """Read the frame dimensions, skipping length-delimited EXIF and other segments."""
     start = 2
@@ -43,29 +51,29 @@ def _jpeg_header(data: bytes) -> tuple[int, int, str]:
                 return width, height, mode
             break
         start += length
-    raise ValueError("Invalid JPEG frame")
+    raise InvalidScan("Invalid JPEG frame")
 
 
 def _image_header(data: bytes, expected_format: str) -> tuple[int, int, str]:
     if len(data) > _MAX_BYTES:
-        raise ValueError("Image exceeds the 10 MiB upload limit")
+        raise InvalidScan("Image exceeds the 10 MiB upload limit")
     if expected_format == "PNG" and data.startswith(_PNG_HEADER) and len(data) >= 33:
         width, height, depth, color = struct.unpack_from(">IIBB", data, 16)
         mode = {0: "L", 2: "RGB", 3: "P", 4: "LA", 6: "RGBA"}.get(color)
         if mode is None:
-            raise ValueError("Invalid PNG color type")
+            raise InvalidScan("Invalid PNG color type")
         if color == 0:
             mode = {1: "1", 16: "I;16"}.get(depth, mode)
     elif expected_format == "JPEG" and data.startswith(b"\xff\xd8\xff"):
         width, height, mode = _jpeg_header(data)
     else:
-        raise ValueError("Unsupported image format or MIME type does not match")
+        raise InvalidScan("Unsupported image format or MIME type does not match")
     if (
         min(width, height) < 1
         or max(width, height) > _MAX_SIDE
         or width * height > _MAX_PIXELS
     ):
-        raise ValueError("Image dimensions exceed the OCR limits")
+        raise InvalidScan("Image dimensions exceed the OCR limits")
     return width, height, mode
 
 
@@ -73,7 +81,7 @@ def _prepare_scan(data: bytes, image_format: str, width: int, height: int) -> by
     try:
         pixels = cv2.imdecode(np.frombuffer(data, dtype=np.uint8), cv2.IMREAD_UNCHANGED)
         if pixels is None or pixels.shape[:2] != (height, width):
-            raise ValueError("Invalid or incomplete image")
+            raise InvalidScan("Invalid or incomplete image")
         if pixels.dtype == np.uint16:
             pixels = cv2.convertScaleAbs(pixels, alpha=255 / 65535)
         if pixels.ndim == 3 and pixels.shape[2] == 4:
@@ -89,10 +97,10 @@ def _prepare_scan(data: bytes, image_format: str, width: int, height: int) -> by
         # and trailing data from the original upload never reach Tesseract.
         ok, encoded = cv2.imencode(".png" if image_format == "PNG" else ".jpg", pixels)
         if not ok:
-            raise ValueError("Image encoding failed")
+            raise InvalidScan("Image encoding failed")
         return encoded.tobytes()
     except cv2.error as exc:
-        raise ValueError("Image decoding or encoding failed") from exc
+        raise InvalidScan("Image decoding or encoding failed") from exc
 
 
 def _tesseract_command() -> list[str]:
@@ -105,7 +113,7 @@ def _tesseract_command() -> list[str]:
     if frozen or (sys.platform == "win32" and exe.is_file()):
         tessdata = directory / "tessdata"
         if not exe.is_file() or not (tessdata / "eng.traineddata").is_file():
-            raise RuntimeError(
+            raise OcrUnavailable(
                 "Local Tesseract engine or English language data is missing"
             )
         return [
@@ -124,7 +132,7 @@ def _tesseract_command() -> list[str]:
     for directory in map(Path, os.get_exec_path()):
         if directory.is_absolute() and shutil.which(str(directory / name)):
             return [str(directory / name), "stdin", "stdout", "-l", "eng"]
-    raise RuntimeError("Local Tesseract executable is unavailable")
+    raise OcrUnavailable("Local Tesseract executable is unavailable")
 
 
 def _recognize(scan: bytes) -> str:
@@ -140,9 +148,9 @@ def _recognize(scan: bytes) -> str:
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
     except subprocess.TimeoutExpired as exc:
-        raise RuntimeError("Local Tesseract timed out") from exc
+        raise OcrUnavailable("Local Tesseract timed out") from exc
     except (OSError, subprocess.CalledProcessError) as exc:
-        raise RuntimeError("Local Tesseract execution failed") from exc
+        raise OcrUnavailable("Local Tesseract execution failed") from exc
     return result.stdout.decode("utf-8")
 
 

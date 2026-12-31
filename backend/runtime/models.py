@@ -71,6 +71,16 @@ class ServiceStatus:
 
 
 @dataclass(frozen=True, slots=True)
+class ShutdownResult:
+    failures: tuple[str, ...]
+    forced: bool
+
+    @property
+    def success(self) -> bool:
+        return not self.failures and not self.forced
+
+
+@dataclass(frozen=True, slots=True)
 class LifecycleResult:
     service: str
     action: str

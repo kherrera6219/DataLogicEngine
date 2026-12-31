@@ -15,6 +15,8 @@ from .gateway import (
     GatewayClient,
     GatewayJob,
     GatewayResult,
+    GatewayQueuedReceipt,
+    GatewayRunPage,
 )
 from .coordinates17 import CoordinateResolver17, Coordinate17
 
@@ -31,6 +33,8 @@ __all__ = [
     "GatewayClient",
     "AsyncGatewayClient",
     "GatewayResult",
+    "GatewayQueuedReceipt",
+    "GatewayRunPage",
     "GatewayJob",
     "GatewayCapabilities",
     # Coordinates

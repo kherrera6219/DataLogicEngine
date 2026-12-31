@@ -13,7 +13,11 @@ from werkzeug.utils import secure_filename
 from backend.auth.api_decorators import api_login_required
 from backend.services.audio_service import AudioCapabilityUnavailable, audio_service
 from backend.services.video_service import video_service
-from backend.services.document_processor import document_processor
+from backend.services.document_processor import (
+    DocumentLimit,
+    DocumentLimitExceeded,
+    document_processor,
+)
 from backend.utils.error_normalization import normalize_public_error_message
 
 multimodal_bp = Blueprint("multimodal_api", __name__, url_prefix="/api/v1/multimodal")
@@ -103,15 +107,8 @@ def _read_validated_upload(
     if extension not in policy.extensions:
         return None, None, None, ({"error": "Unsupported file type"}, 415)
 
-    content_length = request.content_length
-    if content_length and content_length > policy.max_bytes:
-        return (
-            None,
-            None,
-            None,
-            ({"error": "File too large", "max_size_bytes": policy.max_bytes}, 413),
-        )
-
+    # The global HTTP limit covers multipart framing. The per-file limit
+    # applies only to this part, including files exactly at the byte limit.
     data = upload.stream.read(policy.max_bytes + 1)
     if len(data) > policy.max_bytes:
         return (
@@ -204,14 +201,34 @@ def analyze_video():
     if error:
         return jsonify(error[0]), error[1]
 
+    from backend.services.video_service import VideoAnalysisError
+
     try:
         analysis = asyncio.run(video_service.analyze_video(video_bytes))
+        if not isinstance(analysis, dict) or analysis.get("error"):
+            raise VideoAnalysisError(VideoAnalysisError.FAILED)
         return jsonify({"success": True, "analysis": analysis})
-    except Exception as e:
-        logger.error("Video analysis failed", exc_info=True)
+    except VideoAnalysisError as exc:
         return jsonify(
-            {"error": _public_error(e, "Internal video analysis error")}
+            {
+                "success": False,
+                "code": "VIDEO_ANALYSIS_FAILED",
+                "error": exc.public_message(),
+            }
+        ), 422
+    except Exception:
+        logger.error("Video analysis failed")
+        return jsonify(
+            {"success": False, "error": "Internal video analysis error"}
         ), 500
+
+
+_DOCUMENT_LIMIT_MESSAGES = {
+    DocumentLimit.ENTRIES: "Reduce the number of files in the document and try again.",
+    DocumentLimit.EXPANSION: "Reduce the expanded document size and try again.",
+    DocumentLimit.TEXT: "Reduce the document text and try again.",
+    DocumentLimit.PAGES: "Reduce the number of PDF pages and try again.",
+}
 
 
 @multimodal_bp.route("/document/process", methods=["POST"])
@@ -226,6 +243,13 @@ def process_document():
     try:
         result = document_processor.process_file(doc_bytes, filename, mime_type)
         return jsonify({"success": True, "result": result})
+    except DocumentLimitExceeded as exc:
+        return jsonify(
+            {
+                "code": "DOCUMENT_LIMIT_EXCEEDED",
+                "error": _DOCUMENT_LIMIT_MESSAGES[exc.limit],
+            }
+        ), 422
     except Exception as e:
         logger.error("Document processing failed", exc_info=True)
         return jsonify(

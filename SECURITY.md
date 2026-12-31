@@ -6,9 +6,9 @@
 |---|---|
 | Document ID | DLE-ROOT-003 |
 | Title | Vulnerability reporting and disclosure policy |
-| Document version | v2.9.1 |
-| Last updated | 2026-12-26 |
-| Product version | 4.5.0 |
+| Document version | v2.9.3 |
+| Last updated | 2026-12-27 |
+| Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | active |
 | Audience | Security researchers, users, maintainers, and release reviewers |
@@ -35,7 +35,8 @@ maintained line is not necessarily an approved production release.
 
 | Version | Supported | Notes |
 |---|---|---|
-| 4.5.x (current `main`) | Source maintenance | Version 4.5.0 is an engineering candidate; production/public release is **NO-GO**. Fixes land on `main`. |
+| 4.6.0 | Engineering review | The [unsigned installer](reports/production-readiness/2026/pr90/Engineering-build-4.6.0.json) has only static verification. Production release remains blocked. |
+| 4.5.x | Source maintenance | Version 4.5.0 is an engineering candidate; production/public release is **NO-GO**. Fixes land on `main`. |
 | 4.4.x and earlier | No | Upgrade to the current line. No backports are made. |
 
 ---
@@ -133,7 +134,7 @@ Current documentation may include mappings, roadmaps, and evidence-guided contro
 
 ## Known release caveats
 
-Version 4.5.0 is an unsigned engineering candidate. The
+The 4.6.0 engineering installer is unsigned. The
 [Security Scan workflow](.github/workflows/security.yml) runs dependency audits
 (`pip-audit` on the locked requirements and `npm audit`), a Bandit delta gate,
 TruffleHog secret scanning, CodeQL, and SBOM generation with Cosign-signed

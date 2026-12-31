@@ -126,21 +126,60 @@ class IngestionCorpusReconciler:
         user_id: int | None = None,
         repair: bool = False,
     ) -> dict[str, Any]:
-        query = IngestionJob.query.filter(
-            IngestionJob.status.in_(
-                (
-                    "materialization_pending",
-                    "deletion_pending",
-                    "completed",
-                    "failed",
-                )
-            )
-        )
+        query = self._eligible_jobs()
         if job_id is not None:
             query = query.filter(IngestionJob.id == UUID(str(job_id)))
         if user_id is not None:
             query = query.filter(IngestionJob.user_id == user_id)
-        jobs = query.order_by(IngestionJob.created_at).all()
+        return self._scan_jobs(
+            query.order_by(IngestionJob.created_at).all(), repair=repair
+        )
+
+    @staticmethod
+    def _eligible_jobs():
+        return IngestionJob.query.filter(
+            IngestionJob.status.in_(
+                ("materialization_pending", "deletion_pending", "completed", "failed")
+            )
+        )
+
+    def scan_changed(
+        self, *, node_uids: set[str], file_ids: set[UUID]
+    ) -> dict[str, Any]:
+        """Resolve every owner of a changed chunk, including shared references."""
+        affected: set[UUID] = set()
+        if node_uids:
+            affected.update(
+                row[0]
+                for row in db.session.query(IngestionChunk.job_id)
+                .filter(IngestionChunk.node_uid.in_(node_uids))
+                .distinct()
+            )
+        if file_ids:
+            affected.update(
+                row[0]
+                for row in db.session.query(IngestionFile.job_id)
+                .filter(IngestionFile.id.in_(file_ids))
+                .distinct()
+            )
+        jobs = (
+            self._eligible_jobs().filter(IngestionJob.id.in_(affected)).all()
+            if affected
+            else []
+        )
+        return self._scan_jobs(jobs, repair=False)
+
+    def sweep_page(self, *, after: UUID | None, limit: int = 10) -> UUID | None:
+        """Advance a keyset sweep independently of foreground delivery volume."""
+        query = self._eligible_jobs()
+        if after is not None:
+            query = query.filter(IngestionJob.id > after)
+        jobs = query.order_by(IngestionJob.id).limit(limit).all()
+        cursor = jobs[-1].id if jobs and len(jobs) == limit else None
+        self._scan_jobs(jobs, repair=False)
+        return cursor
+
+    def _scan_jobs(self, jobs: list[IngestionJob], *, repair: bool) -> dict[str, Any]:
         reports = [self._scan_job(job, repair=repair) for job in jobs]
         db.session.commit()
         divergence_count = sum(len(item["divergences"]) for item in reports)
@@ -160,6 +199,21 @@ class IngestionCorpusReconciler:
         chunks_by_file: dict[UUID, list[IngestionChunk]] = {}
         for chunk in chunks:
             chunks_by_file.setdefault(chunk.file_id, []).append(chunk)
+        # Load both destinations in bounded sets. Preserve the source and
+        # observed revision checks below so stale states stay visible.
+        uids = list({chunk.node_uid for chunk in chunks})
+        states = {}
+        for offset in range(0, len(uids), 500):
+            for state in CrossStoreMaterializationState.query.filter(
+                CrossStoreMaterializationState.entity_type == "knowledge_graph_node",
+                CrossStoreMaterializationState.destination.in_(
+                    self.REQUIRED_CHUNK_DESTINATIONS
+                ),
+                CrossStoreMaterializationState.entity_id.in_(
+                    uids[offset : offset + 500]
+                ),
+            ):
+                states[(state.entity_id, state.destination)] = state
         deletion_chunk_ids: set[UUID] = set()
 
         for source_file in files:
@@ -197,11 +251,7 @@ class IngestionCorpusReconciler:
                         continue
                     chunk_deleted = True
                     for destination in self.REQUIRED_CHUNK_DESTINATIONS:
-                        state = CrossStoreMaterializationState.query.filter_by(
-                            entity_type="knowledge_graph_node",
-                            entity_id=chunk.node_uid,
-                            destination=destination,
-                        ).one_or_none()
+                        state = states.get((chunk.node_uid, destination))
                         if (
                             state is None
                             or state.state != "succeeded"
@@ -276,11 +326,7 @@ class IngestionCorpusReconciler:
                 continue
             chunk_consistent = True
             for destination in self.REQUIRED_CHUNK_DESTINATIONS:
-                state = CrossStoreMaterializationState.query.filter_by(
-                    entity_type="knowledge_graph_node",
-                    entity_id=chunk.node_uid,
-                    destination=destination,
-                ).one_or_none()
+                state = states.get((chunk.node_uid, destination))
                 if state is None:
                     chunk_consistent = False
                     divergences.append(

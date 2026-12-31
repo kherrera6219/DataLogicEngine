@@ -6,9 +6,9 @@
 |---|---|
 | Document ID | DLE-ASR-007 |
 | Title | SBOM, licensing, redistribution, and notices index |
-| Document version | v1.2.3 |
-| Last updated | 2026-12-27 |
-| Product version | 4.5.0 |
+| Document version | v1.2.6 |
+| Last updated | 2026-12-30 |
+| Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | release_blocked |
 | Audience | Release/legal/security engineering, procurement, operators, independent reviewers, and release authority |
@@ -23,7 +23,7 @@
 ## Current disposition
 
 This index is an engineering inventory, not legal advice, redistribution
-approval, a complete notice bundle, or a SLSA conformance claim. Product 4.5.0
+approval, a complete notice bundle, or a SLSA conformance claim. Product 4.6.0
 remains release-blocked. Open items include legal and distribution reviews,
 reconciling the SBOM and notices with the final artifact, publisher signing,
 vulnerability and malware scans, service redistribution, installed object-store
@@ -49,6 +49,13 @@ scans.
 
 ## Dependency authorities
 
+The December 30 [audit correction](VERIFICATION_VALIDATION_REPORT.md#frontend-dependency-audit)
+updates nine transitive versions in the [frontend lock](../frontend/package-lock.json)
+and the existing development glob override. The corrected local audit
+reported zero findings across runtime and development dependencies.
+Reconcile the exact packaged dependencies, licenses and notices with
+the next candidate. Earlier SBOMs retain their original scope.
+
 The October 26 repair (`1b1665d7`) recorded 82 direct pins and
 274 universal hash-locked packages. The December 27 document processing
 update (`14a319c7`) has 81 direct pins and 279 distinct packages in the
@@ -61,7 +68,7 @@ match its Python version and operating system.
 | Windows OCR | [Native lock](../config/windows-ocr.json) | Tesseract 5.5.6 x64, English model and per-file hashes | Build-time staging with the [third-party notices](../deploy/ocr/THIRD-PARTY-NOTICES.txt) |
 | Node/Electron | `frontend/package.json` | `frontend/package-lock.json` v3 via `npm ci` | Node major 24; locked Electron 43.8.3 and Next.js 16.5.2 |
 | Internal services | `deploy/internal-data-plane.candidate-lock.json` | Exact image/runtime digests and platform selection | Engineering candidates only until redistribution/security/license approval |
-| Product/contracts | `config/product-versions.json` | Product 4.5.0, Windows 4.5.0.0, versioned public/gateway/governed/data contracts | Must match installer, binaries, UI/API/support, SDKs, manifests, and evidence |
+| Product/contracts | `config/product-versions.json` | Product 4.6.0, Windows 4.6.0.0, versioned public/gateway/governed/data contracts | Must match installer, binaries, UI/API/support, SDKs, manifests, and evidence |
 
 Package-manager license metadata is a discovery input, not authoritative legal
 permission. Exact source/license texts, notices, exceptions, linking/distribution
@@ -89,6 +96,20 @@ and an attestation-verification path. Regenerate all of them from the clean fina
 signed candidate; prior/different-hash candidate data is not final evidence.
 
 ## Material runtime components
+
+Use `python scripts/inspect_native_ocr.py --runtime .build-tools/ocr`
+on the verified staged subset. Preserve its JSON with the candidate hash.
+The pinned 5.5.6 subset includes 31 binaries across 26 direct SPDX packages.
+Five binaries lack a declared package license. File-level license conclusions
+remain unresolved. An owner must review the static links, notices, model
+license, provenance, patch responsibility and distribution rights.
+
+The [retired embedding inventory](../reports/offline-embedding-candidate-observations.json)
+preserves the earlier test-only package observations, including Transformers
+5.13.0. Do not install from that historical record. The current Python
+lock and the desktop inclusion rules govern new builds. Recheck advisories
+for each exact candidate.
+
 
 The December 27 document stack uses OpenCV for image decoding, a local
 Tesseract process for English OCR and pypdf for compliance reports.

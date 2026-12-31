@@ -6,9 +6,9 @@
 |---|---|
 | Document ID | DLE-ENG-003 |
 | Title | Interface and client-integration specification |
-| Document version | v1.11.0 |
-| Last updated | 2026-12-26 |
-| Product version | 4.5.0 |
+| Document version | v1.11.3 |
+| Last updated | 2026-12-28 |
+| Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | active |
 | Audience | API/client engineers, application integrators, security, quality, operators, and professional reviewers |
@@ -36,7 +36,7 @@ compatibility" below). Public-internet exposure is outside the contract.
 The December 21 review targeted 4.5.0 source at main `eeab648` with the
 data-rights and backup changes from #142 under evaluation. The October 26
 [installer evidence](audits/CI_CHAT_REPAIR_2026-10-26.md) applies only to the earlier
-build. The unsigned 4.5.0 engineering builds still require installed gateway,
+build. The unsigned 4.6.0 engineering build still requires installed gateway,
 provider, authenticated-client, load, lifecycle and two-machine qualification.
 Production and public release remain **NO-GO**.
 
@@ -177,6 +177,28 @@ errors rather than redirects. Owner/admin routes require explicit owner checks;
 single-owner mode does not justify omitting authorization. Caller-supplied user,
 tenant, provider, policy, trace, store, connector, or tool authority is rejected.
 
+## Document processing errors
+
+Send one multipart `file` to `POST /api/v1/multimodal/document/process`
+with an authenticated application session. The [picker policy](../frontend/lib/chat-upload-policy.json)
+lists the supported extensions and media types. Keep the total request
+within the server limit as well as the per-file limit.
+
+| Response | Client action |
+|---|---|
+| 200 | Read the processed document in `result`. |
+| 413 | Reduce the upload. A file over 10 MiB triggers the file check, which returns `max_size_bytes`. The server can also reject the entire multipart request. |
+| 415 | Check the file type and content against the supported formats. |
+| 422 with `code` equal to `DOCUMENT_LIMIT_EXCEEDED` | Display `error`. Reduce the indicated part of the document before resubmitting. |
+
+The owner approved moving four known refusals from HTTP 500 to 422.
+The [reader](../backend/services/document_processor.py) limits PDFs to
+500 pages, Word archives to 10,000 entries and 100 MiB expanded, and
+extracted text to four million characters. The [route](../backend/routes/multimodal_routes.py)
+returns fixed instructions. Encrypted PDFs, OCR failures and unexpected
+processing errors keep the existing generic 500 response. See the
+[request tests](../tests/integration/test_pr90_document_budgets.py).
+
 ## Governed request contract
 
 Every accepted AI request binds one causal identity through admission, policy,
@@ -214,7 +236,7 @@ raise the governance score.
 
 ## Client Gateway profiles
 
-| 4.5.0 profile | Client and evidence | Approval |
+| Gateway profile | Client and evidence | Approval |
 |---|---|---|
 | `desktop_loopback` | Built-in client, source and factory tests | Installed qualification open |
 | `same_host_gateway` | Local applications, native and compatible API fixtures | Engineering only |

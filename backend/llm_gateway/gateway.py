@@ -7,6 +7,9 @@ the legacy ``GatewayRequest``/``GatewayResponse`` transport adapter.
 """
 
 import asyncio
+from contextlib import ExitStack
+from contextvars import ContextVar
+from threading import Lock
 from backend.llm_gateway.score_fields import measured_score
 import logging
 import math
@@ -33,7 +36,10 @@ from backend.llm_gateway.governance import AIGovernanceEngine
 from backend.llm_gateway.model_defaults import (
     default_model_for_provider,
 )
-from backend.llm_gateway.provider_errors import classify_provider_failure
+from backend.llm_gateway.provider_errors import (
+    classify_provider_failure,
+    gateway_failure_http_status,
+)
 from backend.llm_gateway.provider_manifest import (
     PROVIDER_ALIASES,
     PROVIDERS,
@@ -164,8 +170,27 @@ class ChatMessagePersistenceResult:
     rag_status: str = "not_attempted"
 
 
+@dataclass
+class _CircuitAttempt:
+    """One admitted provider attempt. The breaker serializes its settlement."""
+
+    breaker: "CircuitBreaker"
+    generation: int
+    probing: bool
+    settled: bool = False
+
+    def record_success(self) -> None:
+        self.breaker._finish(self, True)
+
+    def record_failure(self) -> None:
+        self.breaker._finish(self, False)
+
+    def abandon(self) -> None:
+        self.breaker._finish(self, None)
+
+
 class CircuitBreaker:
-    """Simple Circuit Breaker for LLM Providers."""
+    """Reject late outcomes from before an outage or an earlier recovery probe."""
 
     def __init__(
         self, name: str, failure_threshold: int = 5, recovery_timeout: int = 60
@@ -174,33 +199,91 @@ class CircuitBreaker:
         self.failure_threshold = failure_threshold
         self.recovery_timeout = recovery_timeout
         self.failures = 0
-        self.state = "CLOSED"  # CLOSED, OPEN, HALF_OPEN
-        self.last_failure_time: Optional[datetime] = None
-
-    def can_execute(self) -> bool:
-        if self.state == "CLOSED":
-            return True
-        if self.state == "OPEN":
-            if (
-                self.last_failure_time
-                and (datetime.now(UTC) - self.last_failure_time).total_seconds()
-                > self.recovery_timeout
-            ):
-                self.state = "HALF_OPEN"
-                return True
-            return False
-        return True  # HALF_OPEN
-
-    def record_success(self):
-        self.failures = 0
         self.state = "CLOSED"
+        self.last_failure_time: Optional[datetime] = None
+        self._lock = Lock()
+        self._generation = 0
+        self._legacy_attempt: ContextVar[_CircuitAttempt | None] = ContextVar(
+            "legacy_circuit_attempt", default=None
+        )
+        self._legacy_probe: _CircuitAttempt | None = None
 
-    def record_failure(self):
-        self.failures += 1
-        self.last_failure_time = datetime.now(UTC)
-        if self.failures >= self.failure_threshold:
-            self.state = "OPEN"
-            logger.error(f"Circuit Breaker for {self.name} is now OPEN")
+    def acquire_attempt(self, stack: ExitStack) -> _CircuitAttempt | None:
+        """Admit one call and attach cleanup to that exact attempt."""
+        with self._lock:
+            attempt = self._admit()
+            if attempt is not None:
+                stack.callback(attempt.abandon)
+            return attempt
+
+    def _admit(self) -> _CircuitAttempt | None:
+        if self.state == "CLOSED":
+            return _CircuitAttempt(self, self._generation, False)
+        if (
+            self.state == "OPEN"
+            and self.last_failure_time
+            and (datetime.now(UTC) - self.last_failure_time).total_seconds()
+            > self.recovery_timeout
+        ):
+            self.state = "HALF_OPEN"
+            return _CircuitAttempt(self, self._generation, True)
+        return None
+
+    def _finish(self, attempt: _CircuitAttempt | None, success: bool | None) -> None:
+        with self._lock:
+            if attempt is None:
+                # Legacy callers can report a failure without a prior admission.
+                # They cannot resolve an outage or take over a leased probe.
+                if self.state != "CLOSED":
+                    return
+            else:
+                if attempt.settled or attempt.generation != self._generation:
+                    return
+                attempt.settled = True
+                if attempt is self._legacy_probe:
+                    self._legacy_probe = None
+                if success is None and not attempt.probing:
+                    return
+            if success:
+                if self.state == "HALF_OPEN":
+                    self._generation += 1
+                self.failures = 0
+                self.state = "CLOSED"
+                return
+            if success is False:
+                self.failures += 1
+            self.last_failure_time = datetime.now(UTC)
+            if self.state == "HALF_OPEN" or self.failures >= self.failure_threshold:
+                self._generation += 1
+                self.state = "OPEN"
+                logger.error("Provider circuit opened")
+
+    # Boolean admission is retained for existing synchronous callers. Governed
+    # execution always holds an explicit attempt, including across awaits.
+    def can_execute(self) -> bool:
+        with self._lock:
+            attempt = self._admit()
+            if attempt is None:
+                return False
+            self._legacy_attempt.set(attempt)
+            if attempt.probing:
+                self._legacy_probe = attempt
+            return True
+
+    def register_probe_cleanup(self, stack: ExitStack) -> bool:
+        with self._lock:
+            if self._legacy_probe is None:
+                return False
+            stack.callback(self._legacy_probe.abandon)
+            return True
+
+    def record_success(self) -> None:
+        self._finish(self._legacy_attempt.get(), True)
+        self._legacy_attempt.set(None)
+
+    def record_failure(self) -> None:
+        self._finish(self._legacy_attempt.get(), False)
+        self._legacy_attempt.set(None)
 
 
 class NetworkState:
@@ -302,6 +385,7 @@ class LLMGateway:
     """
 
     # Class-level circuit breaker state
+    _breaker_registry_lock = Lock()
     _circuit_breakers: dict[str, CircuitBreaker] = {}
     _last_quad_analysis_status: dict[str, Any] = {
         "pod_count": 0,
@@ -316,9 +400,10 @@ class LLMGateway:
         self._governance = AIGovernanceEngine(db_session)
 
     def _get_circuit_breaker(self, provider_id: str) -> CircuitBreaker:
-        if provider_id not in self._circuit_breakers:
-            self._circuit_breakers[provider_id] = CircuitBreaker(provider_id)
-        return self._circuit_breakers[provider_id]
+        with self._breaker_registry_lock:
+            if provider_id not in self._circuit_breakers:
+                self._circuit_breakers[provider_id] = CircuitBreaker(provider_id)
+            return self._circuit_breakers[provider_id]
 
     @classmethod
     def get_quad_analysis_status(cls) -> dict[str, Any]:
@@ -784,6 +869,7 @@ class LLMGateway:
             yield {
                 "type": "error",
                 "event": "stream.error",
+                "failure_code": gateway_failure_http_status(response, stream=True)[1],
                 "delivery_mode": "live_governed_stage",
                 "governance_score": measured_score(
                     response.confidence_measurement, response.confidence

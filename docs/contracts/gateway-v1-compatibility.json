@@ -1,23 +1,168 @@
 {
   "contract_version": "dle-gateway.v1",
+  "query_parameters": {
+    "/gateway/runs": {
+      "get": {
+        "limit": {"type": "integer", "minimum": 1, "maximum": 200, "default": 50},
+        "include_cursor": {"type": "boolean", "default": false},
+        "cursor": {"type": "string", "minLength": 1},
+        "status": {"type": "string", "enum": ["queued", "running", "completed", "failed", "cancelled", "expired"]}
+      }
+    }
+  },
   "operations": {
-    "/gateway/chat": {"methods": ["post"], "success_responses": ["200", "202"]},
-    "/gateway/chat/stream": {"methods": ["post"], "success_responses": ["200"]},
-    "/gateway/requests/{request_id}/cancel": {"methods": ["post"], "success_responses": ["202"]},
-    "/gateway/capabilities": {"methods": ["get"], "success_responses": ["200"]},
-    "/gateway/health": {"methods": ["get"], "success_responses": ["200"]},
-    "/gateway/runs": {"methods": ["get", "post"], "success_responses": ["200", "202"]},
-    "/gateway/runs/{job_id}": {"methods": ["get"], "success_responses": ["200"]},
-    "/gateway/runs/{job_id}/result": {"methods": ["get"], "success_responses": ["200", "202"]},
-    "/gateway/runs/{job_id}/cancel": {"methods": ["post"], "success_responses": ["202"]},
-    "/gateway/traces/{run_id}": {"methods": ["get"], "success_responses": ["200"]},
-    "/v1/models": {"methods": ["get"], "success_responses": ["200"]},
-    "/v1/chat/completions": {"methods": ["post"], "success_responses": ["200"]},
-    "/admin/gateway/api-keys": {"methods": ["get", "post"], "success_responses": ["200", "201"]},
-    "/admin/gateway/api-keys/{key_id}/rotate": {"methods": ["post"], "success_responses": ["201"]},
-    "/admin/gateway/api-keys/{key_id}/revoke": {"methods": ["post"], "success_responses": ["200"]},
-    "/admin/gateway/api-keys/{key_id}/expire": {"methods": ["post"], "success_responses": ["200"]},
-    "/admin/gateway/api-keys/{key_id}": {"methods": ["delete"], "success_responses": ["200"]}
+    "/gateway/chat": {
+      "post": {
+        "200": {"application/json": {"allOf": [{"$ref": "#/components/schemas/StandardResponse"}, {"type": "object", "properties": {"data": {"$ref": "#/components/schemas/ChatResponse"}}}]}},
+        "202": {"application/json": {"$ref": "#/components/schemas/GatewayQueuedReceipt"}},
+        "401": {"application/json": {"$ref": "#/components/schemas/GatewayError"}},
+        "403": {"application/json": {"$ref": "#/components/schemas/GatewayError"}},
+        "422": {"application/json": {"$ref": "#/components/schemas/GatewayError"}},
+        "413": {"application/json": {"$ref": "#/components/schemas/GatewayError"}},
+        "409": {"application/json": {"$ref": "#/components/schemas/GatewayError"}},
+        "429": {"application/json": {"$ref": "#/components/schemas/GatewayError"}},
+        "503": {"application/json": {"$ref": "#/components/schemas/GatewayError"}}
+      }
+    },
+    "/gateway/chat/stream": {
+      "post": {
+        "200": {"text/event-stream": {"type": "string"}, "x-event-types": ["stage", "warning", "heartbeat", "error", "evidence", "validation", "chunk", "done"]},
+        "401": {"application/json": {"$ref": "#/components/schemas/GatewayError"}},
+        "403": {"application/json": {"$ref": "#/components/schemas/GatewayError"}},
+        "422": {"application/json": {"$ref": "#/components/schemas/GatewayError"}},
+        "413": {"application/json": {"$ref": "#/components/schemas/GatewayError"}},
+        "429": {"application/json": {"$ref": "#/components/schemas/GatewayError"}},
+        "503": {"application/json": {"$ref": "#/components/schemas/GatewayError"}}
+      }
+    },
+    "/gateway/requests/{request_id}/cancel": {
+      "post": {
+        "202": {},
+        "401": {"application/json": {"$ref": "#/components/schemas/GatewayError"}},
+        "403": {"application/json": {"$ref": "#/components/schemas/GatewayError"}},
+        "404": {"application/json": {"$ref": "#/components/schemas/GatewayError"}}
+      }
+    },
+    "/gateway/capabilities": {
+      "get": {
+        "200": {"application/json": {"$ref": "#/components/schemas/GatewayCapabilities"}},
+        "401": {"application/json": {"$ref": "#/components/schemas/GatewayError"}},
+        "403": {"application/json": {"$ref": "#/components/schemas/GatewayError"}}
+      }
+    },
+    "/gateway/health": {
+      "get": {
+        "200": {},
+        "401": {}
+      }
+    },
+    "/gateway/runs": {
+      "get": {
+        "400": {"application/json": {"$ref": "#/components/schemas/GatewayError"}},
+        "200": {"application/json": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": ["jobs"],
+              "additionalProperties": false,
+              "properties": {
+                "jobs": {"type": "array", "items": {"$ref": "#/components/schemas/GatewayJob"}}
+              }
+            },
+            {
+              "type": "object",
+              "required": ["jobs", "next_cursor"],
+              "additionalProperties": false,
+              "properties": {
+                "jobs": {"type": "array", "items": {"$ref": "#/components/schemas/GatewayJob"}},
+                "next_cursor": {"type": "string", "minLength": 1, "nullable": true}
+              }
+            }
+          ]
+        }}
+      },
+      "post": {
+        "202": {"application/json": {"$ref": "#/components/schemas/GatewayJob"}},
+        "409": {"application/json": {"$ref": "#/components/schemas/GatewayError"}},
+        "422": {"application/json": {"$ref": "#/components/schemas/GatewayError"}},
+        "429": {"application/json": {"$ref": "#/components/schemas/GatewayError"}}
+      }
+    },
+    "/gateway/runs/{job_id}": {
+      "get": {
+        "200": {"application/json": {"$ref": "#/components/schemas/GatewayJob"}},
+        "404": {}
+      }
+    },
+    "/gateway/runs/{job_id}/result": {
+      "get": {
+        "200": {},
+        "202": {},
+        "409": {},
+        "404": {}
+      }
+    },
+    "/gateway/runs/{job_id}/cancel": {
+      "post": {
+        "202": {"application/json": {"$ref": "#/components/schemas/GatewayJob"}},
+        "409": {},
+        "404": {}
+      }
+    },
+    "/gateway/traces/{run_id}": {
+      "get": {
+        "200": {},
+        "403": {},
+        "404": {}
+      }
+    },
+    "/v1/models": {
+      "get": {
+        "200": {}
+      }
+    },
+    "/v1/chat/completions": {
+      "post": {
+        "200": {"application/json": {"type": "object", "properties": {"dle": {"type": "object"}, "usage": {"type": "object"}}}, "text/event-stream": {"type": "string"}},
+        "401": {},
+        "403": {},
+        "409": {},
+        "422": {},
+        "429": {},
+        "503": {}
+      }
+    },
+    "/admin/gateway/api-keys": {
+      "get": {
+        "200": {}
+      },
+      "post": {
+        "201": {},
+        "422": {}
+      }
+    },
+    "/admin/gateway/api-keys/{key_id}/rotate": {
+      "post": {
+        "201": {},
+        "409": {}
+      }
+    },
+    "/admin/gateway/api-keys/{key_id}/revoke": {
+      "post": {
+        "200": {}
+      }
+    },
+    "/admin/gateway/api-keys/{key_id}/expire": {
+      "post": {
+        "200": {}
+      }
+    },
+    "/admin/gateway/api-keys/{key_id}": {
+      "delete": {
+        "200": {},
+        "409": {}
+      }
+    }
   },
   "schemas": {
     "ChatRequest": {
@@ -40,13 +185,32 @@
       }
     },
     "GatewayJob": {
+      "type": "object",
       "required": ["job_id", "request_id", "status", "virtual_model", "gateway_contract_version", "status_url", "result_url", "cancel_url"],
       "additionalProperties": false,
+      "output": true,
       "properties": {
         "job_id": {"type": "string"},
         "request_id": {"type": "string"},
         "status": {"type": "string", "enum": ["queued", "running", "completed", "failed", "cancelled", "expired"]},
-        "virtual_model": {"type": "string", "enum": ["dle-standard", "dle-enhanced", "dle-local-review"]}
+        "virtual_model": {"type": "string", "enum": ["dle-standard", "dle-enhanced", "dle-local-review"]},
+        "run_id": {"type": "string"},
+        "response_status": {"type": "integer"},
+        "result_storage": {"type": "string", "enum": ["postgresql_ciphertext", "minio_ciphertext"]},
+        "result_size_bytes": {"type": "integer"},
+        "error_code": {"type": "string"},
+        "error_message": {"type": "string"},
+        "cancellation_requested": {"type": "boolean"},
+        "attempt_count": {"type": "integer"},
+        "created_at": {"type": "string"},
+        "updated_at": {"type": "string"},
+        "started_at": {"type": "string"},
+        "completed_at": {"type": "string"},
+        "expires_at": {"type": "string"},
+        "gateway_contract_version": {"type": "string", "enum": ["dle-gateway.v1"]},
+        "status_url": {"type": "string"},
+        "result_url": {"type": "string"},
+        "cancel_url": {"type": "string"}
       }
     },
     "OpenAIChatCompletionRequest": {
@@ -67,7 +231,78 @@
         "seed": {"type": "integer"},
         "stop": {},
         "logprobs": {"type": "boolean"},
-        "response_format": {"type": "object"}
+        "response_format": {"type": "object", "required": ["type"]}
+      }
+    },
+    "GatewayCapabilities": {
+      "type": "object",
+      "required": ["contract_version", "profile", "virtual_models", "scopes", "provider_credentials_exposed"],
+      "additionalProperties": false,
+      "output": true,
+      "properties": {
+        "contract_version": {"type": "string"},
+        "profile": {"type": "string", "enum": ["desktop_loopback", "same_host_gateway"]},
+        "virtual_models": {"type": "object"},
+        "scopes": {"type": "array"},
+        "provider_credentials_exposed": {"type": "boolean", "enum": [false]},
+        "generative_locality": {"type": "string", "enum": ["cloud_byok"]},
+        "local_model_acceleration": {"type": "boolean", "enum": [false]}
+      }
+    },
+    "ChatResponse": {
+      "type": "object",
+      "required": ["request_id", "response", "virtual_model", "contract_version", "gateway_contract_version", "status"],
+      "additionalProperties": true,
+      "output": true,
+      "properties": {
+        "request_id": {"type": "string"},
+        "response": {"type": "string"},
+        "run_id": {"type": "string"},
+        "provider_used": {"type": "string"},
+        "model_used": {"type": "string"},
+        "contract_version": {"type": "string"},
+        "gateway_contract_version": {"type": "string"},
+        "virtual_model": {"type": "string", "enum": ["dle-standard", "dle-enhanced", "dle-local-review"]},
+        "status": {"type": "string", "enum": ["completed", "abstained", "length_limited", "provider_incomplete", "policy_block", "validation_failure", "provider_failure", "cancelled", "internal_failure", "capability_unavailable"]},
+        "governance_score": {"type": "number"},
+        "governance_score_measurement": {"type": "object"},
+        "confidence_score": {"type": "number"},
+        "confidence_measurement": {"type": "object"},
+        "convergence": {"type": "object"},
+        "claims": {"type": "array"},
+        "citations": {"type": "array"},
+        "sources": {"type": "array", "items": {"$ref": "#/components/schemas/CitedSource"}},
+        "validators": {"type": "array"},
+        "source_ids": {"type": "array"}
+      }
+    },
+    "GatewayError": {
+      "type": "object",
+      "required": ["error", "code"],
+      "additionalProperties": true,
+      "output": true,
+      "properties": {
+        "error": {},
+        "code": {"type": "string"},
+        "limit": {"type": "integer"},
+        "remaining": {"type": "integer"},
+        "retry_after_seconds": {"type": "integer"}
+      }
+    },
+    "GatewayQueuedReceipt": {
+      "type": "object",
+      "required": ["queued", "code", "queue_item", "request_id", "status", "virtual_model", "contract_version", "gateway_contract_version"],
+      "output": true,
+      "properties": {
+        "queued": {"type": "boolean", "enum": [true]},
+        "code": {"type": "string", "enum": ["GATEWAY_QUEUED_OFFLINE"]},
+        "request_id": {"type": "string"},
+        "run_id": {"type": "string"},
+        "status": {"type": "string"},
+        "virtual_model": {"type": "string"},
+        "contract_version": {"type": "string"},
+        "gateway_contract_version": {"type": "string", "enum": ["dle-gateway.v1"]},
+        "queue_item": {"type": "object", "required": ["id", "status"], "properties": {"id": {"type": "string"}, "status": {"type": "string", "enum": ["pending", "review_required", "completed", "failed", "expired"]}, "failure_class": {"type": "string"}, "expires_at": {"type": "string"}}}
       }
     }
   }

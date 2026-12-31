@@ -8,20 +8,35 @@
 | Field | Authority value |
 |---|---|
 | Product | `DataLogicEngine Desktop` |
-| Product version | `4.5.0` |
-| Windows file version | `4.5.0.0` |
+| Product version | `4.6.0` |
+| Windows file version | `4.6.0.0` |
 | Release channel | `pre-production` |
 | Installer artifact pattern | `DataLogicEngine Setup ${version}.${ext}` |
-| Current local artifact | `DataLogicEngine Setup 4.5.0.exe` |
-| Current local artifact size | `360839555` bytes |
-| Current local artifact SHA-256 | `3dea4f85788f727594ca0e141cf0ee63c97327992389180ee89a4a130682b394` |
-| Current build source commit | `16d1fc6096a32c1e4a86029a2cd5703144e375d5` |
+| Package evidence version | `4.6.0` |
+| Package and source version strings match | `true` |
+| Production authorized for registered artifact | `false` |
+| Current local artifact | `DataLogicEngine Setup 4.6.0.exe` |
+| Current local artifact size | `363248853` bytes |
+| Current local artifact SHA-256 | `a0bff46133075ab10ed839f1daa801090421029f478b30a90e021d6d23719cf8` |
+| Current build source commit | `b700ecff8d6673b59f5d56f9835b59551a3dfed8` |
 | Current artifact signature | `unsigned` |
 | Packaged payload check | `pass` |
 | Portable backend readiness | `not_run` |
 | Portable readiness listener owned by package | `not_run` |
 | Installed-mode smoke accepted | `not_run` |
 | Live provider acceptance | `not_run` |
+
+Package evidence applies only to the build commit and SHA-256 above.
+Compare the commit with `git rev-parse HEAD` before testing a checkout.
+A later revision can retain the same product version.
+Review the [release decision](../RELEASE_READINESS_RECORD.md) and
+[open gates](../../TODO.md#pr90-follow-up) before any installation.
+
+From the repository root, supply the path to the installer for a read-only check.
+
+```text
+python scripts/generate_documentation_contract_index.py --check --verify-installer "<path-to-installer>"
+```
 
 ## Provider and model allowlist
 
@@ -49,7 +64,7 @@ Status: `engineering_candidates_not_production_approved`. Runtime: `podman 6.0.1
 |---|---|
 | OpenAPI format | `3.0.3` |
 | OpenAPI title | `DataLogicEngine API` |
-| OpenAPI document version | `4.5.0` |
+| OpenAPI document version | `4.6.0` |
 | OpenAPI path count | `67` |
 | Live Flask route count | `351` |
 | Unclassified live routes | `0` |

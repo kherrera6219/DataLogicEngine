@@ -8,7 +8,7 @@ info:
     sessions, CSRF protection, and copy-once client keys for the explicitly
     versioned gateway surface. Removed web login/register/MFA/SSO routes are intentionally
     not part of this contract.
-  version: 4.5.0
+  version: 4.6.0
   contact:
     name: DataLogicEngine Support
     url: https://github.com/kherrera6219/DataLogicEngine/issues
@@ -604,6 +604,7 @@ components:
         - messages
     ChatResponse:
       type: object
+      required: [request_id, response, virtual_model, contract_version, gateway_contract_version, status]
       properties:
         request_id:
           type: string
@@ -629,7 +630,7 @@ components:
           enum: [dle-standard, dle-enhanced, dle-local-review]
         status:
           type: string
-          enum: [completed, abstained, policy_block, validation_failure, provider_failure, cancelled, internal_failure, capability_unavailable]
+          enum: [completed, abstained, length_limited, provider_incomplete, policy_block, validation_failure, provider_failure, cancelled, internal_failure, capability_unavailable]
         governance_score:
           type: number
           format: float
@@ -754,8 +755,38 @@ components:
         independently_verified:
           type: boolean
           nullable: true
+    GatewayQueuedReceipt:
+      type: object
+      description: >
+        Accepted for local replay. The status describes the original attempt.
+        Use queue_item.id in the desktop owner's Replay Queue to review its state.
+        Do not resubmit automatically. A replay can incur a provider charge.
+      required: [queued, code, queue_item, request_id, status, virtual_model, contract_version, gateway_contract_version]
+      properties:
+        queued: {type: boolean, enum: [true]}
+        code: {type: string, enum: [GATEWAY_QUEUED_OFFLINE]}
+        request_id: {type: string, minLength: 1}
+        run_id: {type: string, nullable: true}
+        status: {type: string}
+        virtual_model: {type: string}
+        contract_version: {type: string}
+        gateway_contract_version: {type: string, enum: [dle-gateway.v1]}
+        queue_item:
+          type: object
+          required: [id, status]
+          properties:
+            id: {type: string, minLength: 1}
+            status: {type: string, enum: [pending, review_required, completed, failed, expired]}
+            failure_class: {type: string}
+            expires_at: {type: string, format: date-time}
     GatewayError:
       type: object
+      description: >
+        Native submissions always expose a top-level code. For schema errors
+        VALIDATION_ERROR also appears inside error alongside validation details.
+        Chat and stream use MESSAGES_REQUIRED for a missing or empty message list.
+        Client key policy denials include PROVIDER_NOT_ALLOWED, MODEL_NOT_ALLOWED
+        and MAX_TOKENS_EXCEEDED.
       required: [error, code]
       properties:
         error:
@@ -803,6 +834,8 @@ components:
         provider_credentials_exposed:
           type: boolean
           enum: [false]
+        generative_locality: {type: string, enum: [cloud_byok]}
+        local_model_acceleration: {type: boolean, enum: [false]}
       additionalProperties: false
     GatewayJob:
       type: object
@@ -1229,6 +1262,14 @@ paths:
                         $ref: "#/components/schemas/ChatResponse"
         "202":
           description: Request queued for offline replay when enabled and providers are unavailable.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/GatewayQueuedReceipt"}
+        "400":
+          description: Messages are missing or the request exceeds the client key policy.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/GatewayError"}
         "401":
           description: Client key or desktop session is missing or invalid.
           content:
@@ -1236,7 +1277,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/GatewayError"
         "403":
-          description: The authenticated client lacks chat scope or violates server-owned policy.
+          description: Scope or policy denied execution, or the budget ledger could not reserve a call (BUDGET_LEDGER_UNAVAILABLE).
           content:
             application/json:
               schema:
@@ -1265,6 +1306,11 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/GatewayError"
+        "500":
+          description: A required write failed or execution could not complete. An attempt may have occurred.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/GatewayError"}
         "503":
           description: Required admission state or provider execution is unavailable.
           content:
@@ -1279,6 +1325,10 @@ paths:
         Emits live governed stage, heartbeat, backpressure, evidence, validation,
         validated content-delta, completion, cancellation, and safe failure events.
         Provider text is withheld until output validation completes.
+        After streaming starts, a terminal error retains code GATEWAY_STREAM_FAILED.
+        Its failure_code identifies a public failure category such as PROVIDER_OUTAGE,
+        BUDGET_LEDGER_UNAVAILABLE or PERSISTENCE_FAILED. Unknown internal causes
+        use a generic category. A failure alone does not authorize replay.
       tags:
         - LLM Gateway
       security:
@@ -1295,10 +1345,16 @@ paths:
       responses:
         "200":
           description: Live governed SSE stage stream with validated output delivery.
+          x-event-types: [stage, warning, heartbeat, error, evidence, validation, chunk, done]
           content:
             text/event-stream:
               schema:
                 type: string
+        "400":
+          description: Messages are missing or the request exceeds the client key policy.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/GatewayError"}
         "401":
           description: Client key or desktop session is missing or invalid.
           content:
@@ -1458,6 +1514,26 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/GatewayJob"
+        "400":
+          description: The request violates client key token or execution policy.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/GatewayError"}
+        "401":
+          description: Client key or desktop session is missing or invalid.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/GatewayError"}
+        "403":
+          description: The client lacks run creation scope or the requested routing is not allowed.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/GatewayError"}
+        "413":
+          description: The request body exceeds the configured pre-execution limit.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/GatewayError"}
         "409":
           description: Idempotency conflict.
           content:
@@ -1473,8 +1549,21 @@ paths:
           content:
             application/json:
               schema: {$ref: "#/components/schemas/GatewayError"}
+        "503":
+          description: Required admission state is unavailable.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/GatewayError"}
     get:
       summary: List jobs visible to the authenticated principal
+      description: >
+        With no parameters or only limit, the response contains only jobs.
+        Set include_cursor=true to request the first page. Supplying status
+        or cursor also requests a page, even if include_cursor is false.
+        To continue, pass next_cursor unchanged as the URL-encoded cursor
+        with the same credentials and status filter. Null ends traversal.
+        Jobs sort by creation time and then ID, both descending. Newer
+        entries ahead of the cursor appear on a fresh traversal.
       tags: [LLM Gateway]
       security:
         - clientBearer: []
@@ -1484,19 +1573,50 @@ paths:
         - name: limit
           in: query
           schema: {type: integer, minimum: 1, maximum: 200, default: 50}
+        - name: include_cursor
+          in: query
+          description: Use true or false. Only true requests a page without a filter or cursor.
+          schema: {type: boolean, default: false}
+        - name: cursor
+          in: query
+          description: Opaque continuation returned by the previous page. Keep the same client and filter.
+          schema: {type: string, minLength: 1}
+        - name: status
+          in: query
+          schema: {type: string, enum: [queued, running, completed, failed, cancelled, expired]}
       responses:
+        "400":
+          description: Invalid include_cursor flag, cursor or status filter.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/GatewayError"}
         "200":
-          description: Content-free job metadata.
+          description: Job metadata in the requested response format.
           content:
             application/json:
               schema:
-                type: object
-                required: [jobs]
-                properties:
-                  jobs:
-                    type: array
-                    items: {$ref: "#/components/schemas/GatewayJob"}
-                additionalProperties: false
+                oneOf:
+                  - title: Default v1 list
+                    type: object
+                    required: [jobs]
+                    properties:
+                      jobs:
+                        type: array
+                        items: {$ref: "#/components/schemas/GatewayJob"}
+                    additionalProperties: false
+                  - title: Cursor page
+                    type: object
+                    required: [jobs, next_cursor]
+                    properties:
+                      jobs:
+                        type: array
+                        items: {$ref: "#/components/schemas/GatewayJob"}
+                      next_cursor:
+                        type: string
+                        minLength: 1
+                        nullable: true
+                        description: Opaque continuation or null on the final page.
+                    additionalProperties: false
 
   /gateway/runs/{job_id}:
     get:
@@ -1545,6 +1665,31 @@ paths:
           description: Terminal job has no result payload.
         "404":
           description: Job is absent or not visible to this principal.
+        "400":
+          description: The key token limit changed before the queued job started.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/GatewayError"}
+        "401":
+          description: The client key or provider credential was rejected.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/GatewayError"}
+        "403":
+          description: Scope, routing or policy denied the job, or the budget ledger could not reserve a call.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/GatewayError"}
+        "500":
+          description: Execution or a required write failed. An attempt may have occurred.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/GatewayError"}
+        "503":
+          description: The provider or verified result storage is unavailable.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/GatewayError"}
 
   /gateway/runs/{job_id}/cancel:
     post:

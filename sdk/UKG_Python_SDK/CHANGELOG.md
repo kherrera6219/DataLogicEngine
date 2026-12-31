@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Parse current and prior discovery responses. A successful offline acceptance
+  returns a typed queue receipt. Use the local owner's Replay Queue to review
+  the receipt before choosing whether to replay. A replay can incur a charge.
+- Added synchronous and asynchronous cursor traversal with `gateway.runs_page`.
+  Existing `gateway.runs` callers continue receiving a list.
+
 ## 0.9.0 (2026-12-17)
 
 - Added `sources` to `GatewayResult`: the sources the answer cites, in label

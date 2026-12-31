@@ -29,61 +29,135 @@ def _load_json(path: Path) -> dict[str, Any]:
     return value
 
 
+def _check_shape(
+    name: str,
+    expected: dict[str, Any],
+    actual: Any,
+    findings: list[str],
+    *,
+    output: bool,
+) -> None:
+    if not isinstance(actual, dict):
+        findings.append(f"removed schema or property: {name}")
+        return
+    for key in (
+        "type",
+        "$ref",
+        "minLength",
+        "minimum",
+        "maximum",
+        "default",
+        "nullable",
+    ):
+        if key in expected and expected[key] != actual.get(key):
+            findings.append(f"changed {key}: {name}")
+    if "oneOf" in expected:
+        variants = actual.get("oneOf")
+        if not isinstance(variants, list) or len(variants) != len(expected["oneOf"]):
+            findings.append(f"changed response alternatives: {name}")
+            return
+        # Match each published envelope exactly once, independently of order.
+        remaining = list(variants)
+        for index, published in enumerate(expected["oneOf"]):
+            for variant in remaining:
+                errors: list[str] = []
+                _check_shape(name, published, variant, errors, output=output)
+                if not errors:
+                    remaining.remove(variant)
+                    break
+            else:
+                findings.append(f"lost response alternative: {name}.oneOf[{index}]")
+    required = set(expected.get("required", []))
+    current = set(actual.get("required", []))
+    if output and required - current:
+        findings.append(f"removed required output: {name} {sorted(required - current)}")
+    if not output and current - required:
+        findings.append(f"new required input: {name} {sorted(current - required)}")
+    old_values = set(expected.get("enum", []))
+    new_values = set(actual.get("enum", []))
+    if old_values and (old_values - new_values or (output and new_values - old_values)):
+        findings.append(f"changed enum: {name}")
+    fields = actual.get("properties", {})
+    published = expected.get("properties", {})
+    if expected.get("additionalProperties") is False:
+        if actual.get("additionalProperties") is not False:
+            findings.append(f"{name} no longer rejects unknown fields")
+        if output and set(fields) - set(published):
+            findings.append(f"added field to closed response: {name}")
+    for key, previous in published.items():
+        _check_shape(
+            f"{name}.{key}", previous, fields.get(key), findings, output=output
+        )
+    if "items" in expected:
+        _check_shape(
+            f"{name}[]", expected["items"], actual.get("items"), findings, output=output
+        )
+    for i, component in enumerate(expected.get("allOf", [])):
+        parts = actual.get("allOf", [])
+        _check_shape(
+            f"{name}.allOf[{i}]",
+            component,
+            parts[i] if i < len(parts) else None,
+            findings,
+            output=output,
+        )
+
+
 def find_breaking_changes(spec: dict[str, Any], baseline: dict[str, Any]) -> list[str]:
-    """Return removals or restrictions that require a new gateway major version."""
+    """Compare each verb and response independently, including wire format."""
     findings: list[str] = []
     paths = spec.get("paths", {})
-    for path, expected in baseline.get("operations", {}).items():
-        operation_set = paths.get(path)
-        if not isinstance(operation_set, dict):
-            findings.append(f"removed path: {path}")
-            continue
-        for method in expected.get("methods", []):
-            if method not in operation_set:
-                findings.append(f"removed operation: {method.upper()} {path}")
-        actual_responses = {
-            str(code)
-            for method in expected.get("methods", [])
-            for code in operation_set.get(method, {}).get("responses", {})
-        }
-        for status in expected.get("success_responses", []):
-            if str(status) not in actual_responses:
-                findings.append(f"removed success response {status}: {path}")
-
-    schemas = spec.get("components", {}).get("schemas", {})
-    for name, expected in baseline.get("schemas", {}).items():
-        actual = schemas.get(name)
-        if not isinstance(actual, dict):
-            findings.append(f"removed schema: {name}")
-            continue
-        published_required = set(expected.get("required", []))
-        new_required = set(actual.get("required", [])) - published_required
-        if new_required:
-            findings.append(f"new required fields in {name}: {sorted(new_required)}")
-        if (
-            expected.get("additionalProperties") is False
-            and actual.get("additionalProperties") is not False
-        ):
-            findings.append(f"{name} no longer rejects unknown fields")
-        actual_properties = actual.get("properties", {})
-        for property_name, property_contract in expected.get("properties", {}).items():
-            current = actual_properties.get(property_name)
-            if not isinstance(current, dict):
-                findings.append(f"removed property: {name}.{property_name}")
+    for path, methods in baseline["operations"].items():
+        for method, statuses in methods.items():
+            operation = paths.get(path, {}).get(method)
+            label = f"{method.upper()} {path}"
+            if not isinstance(operation, dict):
+                findings.append(f"removed operation: {label}")
                 continue
-            expected_type = property_contract.get("type")
-            if expected_type and current.get("type") != expected_type:
-                findings.append(
-                    f"changed type: {name}.{property_name} "
-                    f"{expected_type}->{current.get('type')}"
-                )
-            missing_enum = set(property_contract.get("enum", [])) - set(
-                current.get("enum", [])
+            published_query = (
+                baseline.get("query_parameters", {}).get(path, {}).get(method)
             )
-            if missing_enum:
-                findings.append(
-                    f"removed enum values from {name}.{property_name}: {sorted(missing_enum)}"
-                )
+            if published_query is not None:
+                query = {
+                    param["name"]: param
+                    for param in operation.get("parameters", [])
+                    if param.get("in") == "query"
+                }
+                for key, param in query.items():
+                    if param.get("required"):
+                        findings.append(f"new required query parameter: {label} {key}")
+                for key, expected in published_query.items():
+                    _check_shape(
+                        f"{label} query {key}",
+                        expected,
+                        query.get(key, {}).get("schema"),
+                        findings,
+                        output=False,
+                    )
+            for status, formats in statuses.items():
+                response = operation.get("responses", {}).get(status)
+                name = f"{label} {status}"
+                if not isinstance(response, dict):
+                    findings.append(f"removed response: {name}")
+                    continue
+                for mime, contract in formats.items():
+                    if mime == "x-event-types":
+                        if set(contract) != set(response.get(mime, [])):
+                            findings.append(f"changed stream events: {name}")
+                        continue
+                    schema = response.get("content", {}).get(mime, {}).get("schema")
+                    _check_shape(
+                        f"{name} {mime}", contract, schema, findings, output=True
+                    )
+    schemas = spec.get("components", {}).get("schemas", {})
+    for name, expected in baseline["schemas"].items():
+        _check_shape(
+            name,
+            expected,
+            schemas.get(name),
+            findings,
+            output=expected.get("output", False),
+        )
     return findings
 
 

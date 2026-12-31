@@ -27,6 +27,7 @@ function SidebarItem({ icon: Icon, label, href, isActive, isCollapsed }: Sidebar
       href={href} 
       className={cn("w-full block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-lg", isCollapsed ? "flex justify-center" : "")}
       aria-current={isActive ? "page" : undefined}
+      aria-label={label}
       title={isCollapsed ? label : undefined}
     >
       <div className={cn(
@@ -63,11 +64,28 @@ function SectionLabel({ label, isCollapsed }: { label: string; isCollapsed?: boo
   );
 }
 
+const compactQuery = '(width < 40rem)';
+
+function subscribeToWidth(onChange: () => void) {
+  const media = window.matchMedia?.(compactQuery);
+  media?.addEventListener('change', onChange);
+  return () => media?.removeEventListener('change', onChange);
+}
+
 export function AppSidebar() {
   const pathname = usePathname();
   const { user } = useAuth();
   
-  const [isCollapsed, setIsCollapsed] = React.useState(() => {
+  // Zoom can leave too little room for both navigation and content.
+  // Opening labels temporarily must preserve the user's wide-window choice.
+  const compact = React.useSyncExternalStore(
+    subscribeToWidth,
+    () => window.matchMedia?.(compactQuery).matches ?? false,
+    () => false,
+  );
+  const [expanded, setExpanded] = React.useState(false);
+  const toggle = React.useRef<HTMLButtonElement>(null);
+  const [collapsedPreference, setCollapsedPreference] = React.useState(() => {
     if (typeof window !== 'undefined') {
       const stored = getLocalStorageItem('ukg.sidebar.collapsed');
       if (stored === 'true' || stored === 'false') {
@@ -77,15 +95,20 @@ export function AppSidebar() {
     return false;
   });
 
+  const isCollapsed = compact ? !expanded : collapsedPreference;
   const toggleSidebar = React.useCallback(() => {
-    setIsCollapsed((prev) => {
+    if (compact) {
+      setExpanded(prev => !prev);
+      return;
+    }
+    setCollapsedPreference((prev) => {
       const next = !prev;
       if (typeof window !== 'undefined') {
         setLocalStorageItem('ukg.sidebar.collapsed', String(next));
       }
       return next;
     });
-  }, []);
+  }, [compact]);
 
   const isAdmin = Boolean(user?.is_admin || user?.role === 'admin' || user?.role === 'owner');
   const initials = user?.username
@@ -112,15 +135,24 @@ export function AppSidebar() {
     <aside
       data-testid="app-sidebar"
       className={cn(
-      "h-screen bg-[#111827] border-r border-slate-700/70 flex flex-col transition-all duration-300 z-50 shadow-2xl shrink-0",
-      isCollapsed ? "w-20" : "w-64"
+      "h-screen bg-[#111827] border-r border-slate-700/70 flex flex-col motion-safe:transition-all motion-safe:duration-300 z-50 shadow-2xl shrink-0",
+      isCollapsed ? "w-20 max-sm:w-16" : "w-64 max-sm:fixed max-sm:inset-y-0 max-sm:left-0 max-sm:z-[60]"
     )}
       aria-label="Main application navigation"
+      onBlur={event => {
+        if (compact && !event.currentTarget.contains(event.relatedTarget)) setExpanded(false);
+      }}
+      onKeyDown={event => {
+        if (compact && expanded && event.key === 'Escape') {
+          setExpanded(false);
+          toggle.current?.focus();
+        }
+      }}
     >
       
       {/* Brand Header */}
       <div className="h-16 flex items-center justify-between px-4 border-b border-white/5" role="banner">
-        <div className="flex items-center gap-3 group">
+        <div className={cn("flex items-center gap-3 group", isCollapsed && "max-sm:hidden")}>
            <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center shrink-0 shadow-lg shadow-blue-900/20 group-hover:scale-105 transition-transform">
               <Hexagon className="h-5 w-5 text-white fill-white/20" aria-hidden="true" />
            </div>
@@ -133,6 +165,8 @@ export function AppSidebar() {
         </div>
         <Button
           data-testid="app-sidebar-toggle"
+          ref={toggle}
+          aria-expanded={!isCollapsed}
           variant="ghost"
           size="icon"
           className="h-8 w-8 text-gray-400 hover:text-white hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-blue-500"
@@ -148,6 +182,7 @@ export function AppSidebar() {
       {/* Navigation */}
       <nav 
         id="sidebar-nav"
+        onClick={() => setExpanded(false)}
         className="flex-1 py-6 px-3 space-y-1 overflow-y-auto custom-scrollbar"
         role="navigation"
         aria-label="Application sections"

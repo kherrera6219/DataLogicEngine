@@ -14,8 +14,12 @@ import logging
 import os
 
 from werkzeug.security import generate_password_hash, check_password_hash
-from sqlalchemy import Index, JSON, UUID, LargeBinary
+from sqlalchemy import Index, JSON, LargeBinary
 from sqlalchemy import JSON as JSONB
+
+# Portable UUIDs retain PostgreSQL's native type. SQLite needs text affinity
+# to keep digit-only and exponent-shaped identifiers intact on insert.
+from sqlalchemy import Uuid as UUID
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Mapped
 from cryptography.fernet import Fernet

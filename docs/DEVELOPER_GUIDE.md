@@ -6,9 +6,9 @@
 |---|---|
 | Document ID | DLE-ENG-006 |
 | Title | Developer build, test, packaging, and reproducibility guide |
-| Document version | v3.10.1 |
+| Document version | v3.10.4 |
 | Last updated | 2026-12-27 |
-| Product version | 4.5.0 |
+| Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | active |
 | Audience | Contributors, maintainers, quality engineers, release engineers, and reviewers |
@@ -24,7 +24,7 @@
 
 Provide the developer onboarding path and daily engineering workflow for DataLogicEngine.
 
-Version 4.5.0 is the current engineering candidate. Its source offers
+Version 4.6.0 is the current pre-production source. Its source offers
 owner-selected Google Gemini (default), OpenAI, and Anthropic Claude model
 lineups from `config/provider_manifest.v1.json`, provider-hosted web search with
 `[S#]` citations, and dynamic L4 personas. CI runs the full backend suite on
@@ -32,9 +32,8 @@ Linux and Windows, the frontend suite, ruff check and format, the mypy ratchet
 gate (zero errors), and the documentation reference check on every pull
 request. See [Documentation maintenance](#documentation-maintenance) for local
 checks. The [December 26 checkpoint](../HANDOFF.md#december-26-restart-point)
-records file verification of the unsigned 4.5.0 Windows installation. Keep
-the installed application closed pending supervised first launch. Paid
-model runs remain blocked. CP19-M still requires acceptance of the exact
+records file verification of an earlier unsigned 4.5.0 installation. It
+provides no installed evidence for this revision. Paid model runs remain blocked. CP19-M still requires acceptance of the exact
 signed artifact. Earlier 4.4.x results and evidence (for example
 `audits/CI_CHAT_REPAIR_2026-10-26.md`) belong to other artifacts.
 
@@ -162,6 +161,49 @@ exercising a limit. A value in `.env` alone does not configure the handler.
 |---|---|---|
 | `DLE_GATEWAY_JOB_QUEUE_LIMIT` | 100 jobs | Clamped to 1–10,000. Counts queued and running jobs for the client. At capacity, expect HTTP 429 `CLIENT_JOB_QUEUE_FULL` with `Retry-After: 5`. |
 | `DLE_GATEWAY_JOB_RETENTION_HOURS` | 24 hours | Clamped to 1–720. A new job's expiry is computed from creation time. |
+
+The deadline stops a queued job from starting. A completed result remains
+readable to its authorized caller after that time. The setting performs no
+purge and confers no retention or legal hold guarantee. Retry an interrupted
+submission with the same idempotency key and identical inputs. A different
+request with that key receives 409.
+
+For `GET /api/v1/gateway/runs`, a plain or `limit`-only request returns
+only `jobs`. The Python SDK's `runs()` returns this list. Use
+`runs_page()` or `include_cursor=true` to start pagination. Supplying a
+`status` filter or a `cursor` also requests a page. Keep the same credentials
+and filter, passing each `next_cursor` back unchanged as the URL-encoded
+`cursor` parameter. Stop on an explicit null. A missing cursor field on a
+paged request means the server did not supply a valid page. Each page has
+at most 200 jobs in descending creation time and ID order. Refresh from
+the beginning to see newer jobs.
+
+A queued receipt carries a job reference.
+Wait for completion and fetch its result before displaying an answer.
+
+Clients should use the native `code` to distinguish `AUTHENTICATION_REQUIRED`
+and `INVALID_CLIENT_KEY` from an upstream credential error. Do not sign
+the owner out for a provider error. The compatibility endpoint retains the
+previous null authentication code. See the [OpenAPI contract](openapi.yaml).
+
+### Interpreting the governance score
+
+| Field or term | Meaning on the v1 surface |
+|---|---|
+| Governance score | The [quality calculation](../backend/governed_execution/quality.py) combines applicable claim, evidence and validator measurements. A threshold is a decision rule, never a probability of correctness. |
+| `confidence_measurement` | Legacy measurement field. `dle-confidence.v1` identifies the persisted formula. A missing value means unmeasured. Preserve the reason and source evidence. |
+| `confidence_display` | Presentation metadata for the same measurement. Never infer a numeric value from the label or substitute zero for a missing measurement. |
+| `unsupported_claim_count` | Number of unsupported claim IDs on a saved trace when available. Absence supplies no evidence of complete support. |
+
+Preserve historical names in v1. No removal date or calibration claim is
+approved. A later contract change requires owner review and migration tests.
+
+The Python SDK treats `governance_score` and the older `confidence_score`
+as the same measurement. Either field can supply a value, including zero.
+If both are missing or null, the score remains unmeasured. Conflicting
+non-null scores raise a validation error. Check the original result
+and its trace before acting on it. Do not repeat a paid request to resolve
+an inconsistent measurement.
 
 ## Verify the gateway without a provider
 

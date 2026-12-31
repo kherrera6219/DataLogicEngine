@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import math
 import os
+from contextlib import closing, nullcontext
 from datetime import UTC, datetime
 from hashlib import sha256
 from typing import Any
@@ -513,6 +514,8 @@ def _validate_ingestion_authority(
         return {}, None
     try:
         from flask import has_app_context
+        from sqlalchemy.orm import Session
+        from sqlalchemy.pool import SingletonThreadPool, StaticPool
 
         if not has_app_context():
             return {}, "postgresql_authority_unavailable"
@@ -557,94 +560,122 @@ def _validate_ingestion_authority(
             ):
                 return {}, "source_span_invalid"
             span_start, span_end = int(start), int(end)
-        candidates = IngestionChunk.query.filter_by(node_uid=parent_id).all()
-        retired = False
-        for chunk in candidates:
-            if chunk.source_revision != vector_revision:
-                continue
-            source_file = db.session.get(IngestionFile, chunk.file_id)
-            job = db.session.get(IngestionJob, chunk.job_id)
-            if source_file is None or job is None:
-                continue
-            if not record_access and (
-                source_file.status in {"deletion_pending", "deleted"}
-                or job.status == "superseded"
-            ):
-                retired = True
-                continue
-            if job.status != "completed":
-                continue
-            if source_file.status not in {"ready", "duplicate"}:
-                continue
-            if (
-                source_file.object_status != "ready"
-                or source_file.normalized_object_status != "ready"
-                or chunk.materialization_state != "ready"
-            ):
-                continue
-            defense = _json_object(source_file.defense_result)
-            if defense.get("policy_version") != "content-defense.v1" or not defense.get(
-                "safe_for_retrieval"
-            ):
-                return {}, "content_defense_not_approved"
-            if is_span:
-                node = KnowledgeGraphNode.query.filter_by(uid=parent_id).one_or_none()
-                if node is None or not isinstance(node.content, str):
-                    return {}, "source_parent_unavailable"
-                parent_text = node.content
-                parent_hash = sha256(parent_text.encode("utf-8")).hexdigest()
-                if (
-                    parent_hash != chunk.chunk_sha256
-                    or metadata.get("source_parent_sha256") != parent_hash
+        # The ledger reserves usage on another connection before dispatch.
+        # Finish the access write without flushing or committing caller work.
+        pool = db.engine.pool
+        if (
+            record_access
+            and db.engine.dialect.name == "sqlite"
+            and isinstance(pool, (StaticPool, SingletonThreadPool))
+        ):
+            # In-memory SQLite can share a driver even with another session.
+            # Inspect the shared connection without starting a request transaction.
+            shared = (
+                nullcontext(pool.connection)
+                if isinstance(pool, StaticPool)
+                else closing(pool.connect())
+            )
+            with shared as connection:
+                driver = connection.driver_connection
+                if driver is None or driver.in_transaction:
+                    return {}, "postgresql_authority_unavailable"
+        # Memory rechecks stay read-only within the caller's no-autoflush scope.
+        scope = Session(db.engine) if record_access else nullcontext(db.session())
+        with scope as session:
+            candidates = (
+                session.query(IngestionChunk).filter_by(node_uid=parent_id).all()
+            )
+            retired = False
+            for chunk in candidates:
+                if chunk.source_revision != vector_revision:
+                    continue
+                source_file = session.get(IngestionFile, chunk.file_id)
+                job = session.get(IngestionJob, chunk.job_id)
+                if source_file is None or job is None:
+                    continue
+                if not record_access and (
+                    source_file.status in {"deletion_pending", "deleted"}
+                    or job.status == "superseded"
                 ):
+                    retired = True
+                    continue
+                if job.status != "completed":
+                    continue
+                if source_file.status not in {"ready", "duplicate"}:
+                    continue
+                if (
+                    source_file.object_status != "ready"
+                    or source_file.normalized_object_status != "ready"
+                    or chunk.materialization_state != "ready"
+                ):
+                    continue
+                defense = _json_object(source_file.defense_result)
+                if defense.get(
+                    "policy_version"
+                ) != "content-defense.v1" or not defense.get("safe_for_retrieval"):
+                    return {}, "content_defense_not_approved"
+                if is_span:
+                    node = (
+                        session.query(KnowledgeGraphNode)
+                        .filter_by(uid=parent_id)
+                        .one_or_none()
+                    )
+                    if node is None or not isinstance(node.content, str):
+                        return {}, "source_parent_unavailable"
+                    parent_text = node.content
+                    parent_hash = sha256(parent_text.encode("utf-8")).hexdigest()
+                    if (
+                        parent_hash != chunk.chunk_sha256
+                        or metadata.get("source_parent_sha256") != parent_hash
+                    ):
+                        return {}, "content_hash_mismatch"
+                    if (
+                        span_end > len(parent_text)
+                        or parent_text[span_start:span_end] != text
+                        or metadata.get("source_span_sha256")
+                        != sha256(text.encode("utf-8")).hexdigest()
+                    ):
+                        return {}, "source_span_mismatch"
+                elif sha256(text.encode("utf-8")).hexdigest() != chunk.chunk_sha256:
                     return {}, "content_hash_mismatch"
-                if (
-                    span_end > len(parent_text)
-                    or parent_text[span_start:span_end] != text
-                    or metadata.get("source_span_sha256")
-                    != sha256(text.encode("utf-8")).hexdigest()
-                ):
-                    return {}, "source_span_mismatch"
-            elif sha256(text.encode("utf-8")).hexdigest() != chunk.chunk_sha256:
-                return {}, "content_hash_mismatch"
-            if job.user_id is not None and request.user_id != job.user_id:
-                return {}, "owner_permission_denied"
-            request_tenant = request.metadata.get("tenant_id")
-            if job.tenant_id and str(request_tenant or "") != str(job.tenant_id):
-                return {}, "tenant_permission_denied"
-            if record_access:
-                source_file.last_retrieved_at = datetime.now(UTC)
-                source_file.last_retrieval_trace_id = (
-                    str(request.metadata.get("_trace_id") or "") or None
-                )
-                db.session.flush()
-            authority = {
-                "source_revision": chunk.source_revision,
-                "document_uid": source_file.document_uid,
-                "retention_class": "ingested_content",
-                "content_defense": defense,
-                "permissions": {
-                    "owner_user_id": job.user_id,
-                    "tenant_id": job.tenant_id,
-                },
-            }
-            if is_span and node is not None:
-                authority["_authority_content_hash"] = chunk.content_sha256
-                authority["_authority_source_path"] = source_file.relative_path
-                authority["_authority_title"] = (
-                    node.title or node.label or source_file.relative_path
-                )
-                authority["_authority_ingestion_id"] = str(job.id)
-                authority["_authority_locator"] = {
-                    "chunk_index": chunk.chunk_index,
-                    "chunk_count": chunk.chunk_count,
-                    "node_id": node.node_id,
-                    "uid": node.uid,
-                    "parent_source_id": parent_id,
-                    "source_span_start": span_start,
-                    "source_span_end": span_end,
+                if job.user_id is not None and request.user_id != job.user_id:
+                    return {}, "owner_permission_denied"
+                request_tenant = request.metadata.get("tenant_id")
+                if job.tenant_id and str(request_tenant or "") != str(job.tenant_id):
+                    return {}, "tenant_permission_denied"
+                authority = {
+                    "source_revision": chunk.source_revision,
+                    "document_uid": source_file.document_uid,
+                    "retention_class": "ingested_content",
+                    "content_defense": defense,
+                    "permissions": {
+                        "owner_user_id": job.user_id,
+                        "tenant_id": job.tenant_id,
+                    },
                 }
-            return authority, None
+                if is_span and node is not None:
+                    authority["_authority_content_hash"] = chunk.content_sha256
+                    authority["_authority_source_path"] = source_file.relative_path
+                    authority["_authority_title"] = (
+                        node.title or node.label or source_file.relative_path
+                    )
+                    authority["_authority_ingestion_id"] = str(job.id)
+                    authority["_authority_locator"] = {
+                        "chunk_index": chunk.chunk_index,
+                        "chunk_count": chunk.chunk_count,
+                        "node_id": node.node_id,
+                        "uid": node.uid,
+                        "parent_source_id": parent_id,
+                        "source_span_start": span_start,
+                        "source_span_end": span_end,
+                    }
+                if record_access:
+                    source_file.last_retrieved_at = datetime.now(UTC)
+                    source_file.last_retrieval_trace_id = (
+                        str(request.metadata.get("_trace_id") or "") or None
+                    )
+                    session.commit()
+                return authority, None
         if retired:
             return {}, "memory_source_retired"
         return {}, "postgresql_revision_not_eligible"

@@ -6,9 +6,9 @@
 |---|---|
 | Document ID | DLE-ENG-002 |
 | Title | Data architecture and schema specification |
-| Document version | v1.2.5 |
-| Last updated | 2026-12-26 |
-| Product version | 4.5.0 |
+| Document version | v1.2.6 |
+| Last updated | 2026-12-27 |
+| Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | active |
 | Audience | Data, platform, security, privacy, quality, operations, and professional reviewers |

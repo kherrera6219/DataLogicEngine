@@ -6,9 +6,9 @@
 |---|---|
 | Document ID | DLE-PROD-001 |
 | Title | Product requirements and acceptance specification |
-| Document version | v1.6.1 |
-| Last updated | 2026-12-26 |
-| Product version | 4.5.0 |
+| Document version | v1.6.3 |
+| Last updated | 2026-12-27 |
+| Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | active |
 | Audience | Product owner, engineering, quality, assurance, operators, and professional reviewers |
@@ -22,14 +22,14 @@
 
 ## Purpose
 
-Define the approved product contract for DataLogicEngine 4.5.0 and the evidence
+Define the approved product contract for DataLogicEngine 4.6.0 and the evidence
 needed to claim that contract is satisfied. This document states requirements;
 it does not convert an engineering checkpoint into production approval.
 
 CP19-L passed on 2026-08-10 and an older clean unsigned candidate installed and
-reached readiness with retained app-owned data. The two 4.5.0 engineering
-builds are distinct unsigned artifacts. Neither has recorded installed or
-provider acceptance. CP19-M signed installed and all retained acceptance
+reached readiness with retained app-owned data. Earlier 4.5.0 engineering
+builds have separate records. The unsigned 4.6.0 package comparison does
+not establish installed or provider acceptance. CP19-M signed installed and all retained acceptance
 requirements remain binding for the exact final artifact; source integration
 does not authorize release.
 
@@ -68,7 +68,7 @@ acceptance passes.
 
 ## Explicit exclusions
 
-The 4.5.0 production boundary excludes public-internet gateway exposure, public
+The 4.6.0 production boundary excludes public-internet gateway exposure, public
 self-registration, multi-tenancy, vendor-hosted customer data or API spend,
 Kubernetes, managed cloud databases as production authorities, mobile clients,
 and macOS or Linux packaging. Same-host browser access to /v1 with client keys and no cookies is an engineering checkpoint only. Production browser access, remote clients and network MCP connectors remain outside the approved boundary.

@@ -6,17 +6,477 @@
 |---|---|
 | Document ID | DLE-00-005 |
 | Title | Documentation collection changelog |
-| Document version | v1.0.7 |
-| Last updated | 2026-12-27 |
+| Document version | v1.0.27 |
+| Last updated | 2026-12-30 |
 | Status | Reference |
 | Owner | Platform Engineering |
 | Audience | Readers, maintainers and reviewers |
-| Product version | 4.5.0 |
-| Collection release | 2026.12.27.2 |
+| Product version | 4.6.0 |
+| Collection release | 2026.12.30.2 |
 
 Generated from the [document register](document-register.json).
 
 See the [application changelog](../CHANGELOG.md) for product changes.
+
+## 2026.12.30.2 · Application 4.6.0
+
+Record the failed npm audit, approved transitive updates and Windows frontend and packaging verification
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.27 | Document register |
+| DLE-00-004 | 1.0.27 | Master documentation index |
+| DLE-00-005 | 1.0.27 | Documentation collection changelog |
+| DLE-00-006 | 1.0.27 | Documentation portal |
+| DLE-00-007 | 2.20.28 | Collection version |
+| DLE-00-008 | 1.0.27 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.26 | Governed trace explorer |
+| DLE-90-002 | 1.0.27 | Documentation bill of materials |
+| DLE-90-003 | 1.0.27 | Documentation disposition crosswalk |
+| DLE-ASR-002 | 1.9.14 | Verification and validation plan and report |
+| DLE-ASR-007 | 1.2.6 | SBOM, licensing, redistribution, and notices index |
+| DLE-ROOT-002 | 1.17.9 | Product change log |
+| DLE-ROOT-005 | 1.39.14 | Open production work and release blockers |
+| DLE-ROOT-006 | 1.41.14 | Current checkpoint and next action |
+
+## 2026.12.30.1 · Application 4.6.0
+
+Record Phase A source testing, audit export capacity, installer comparison and qualification requirements
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-002 | 1.1.5 | Engineering handbook |
+| DLE-00-003 | 1.0.26 | Document register |
+| DLE-00-004 | 1.0.26 | Master documentation index |
+| DLE-00-005 | 1.0.26 | Documentation collection changelog |
+| DLE-00-006 | 1.0.26 | Documentation portal |
+| DLE-00-007 | 2.20.27 | Collection version |
+| DLE-00-008 | 1.0.26 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.25 | Governed trace explorer |
+| DLE-09-024 | 1.0.2 | compliance index |
+| DLE-90-002 | 1.0.26 | Documentation bill of materials |
+| DLE-90-003 | 1.0.26 | Documentation disposition crosswalk |
+| DLE-ASR-002 | 1.9.13 | Verification and validation plan and report |
+| DLE-ASR-008 | 1.9.11 | Release readiness and go-no-go record |
+| DLE-ROOT-001 | 3.2.7 | Product entry point |
+| DLE-ROOT-002 | 1.17.8 | Product change log |
+| DLE-ROOT-005 | 1.39.13 | Open production work and release blockers |
+| DLE-ROOT-006 | 1.41.13 | Current checkpoint and next action |
+
+## 2026.12.29.2 · Application 4.6.0
+
+Record the passing Windows, Linux and coverage results at f3775f60 and the six Phase A test groups for owner review
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.25 | Document register |
+| DLE-00-004 | 1.0.25 | Master documentation index |
+| DLE-00-005 | 1.0.25 | Documentation collection changelog |
+| DLE-00-006 | 1.0.25 | Documentation portal |
+| DLE-00-007 | 2.20.26 | Collection version |
+| DLE-00-008 | 1.0.25 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.24 | Governed trace explorer |
+| DLE-90-002 | 1.0.25 | Documentation bill of materials |
+| DLE-90-003 | 1.0.25 | Documentation disposition crosswalk |
+| DLE-ASR-002 | 1.9.12 | Verification and validation plan and report |
+| DLE-ASR-008 | 1.9.10 | Release readiness and go-no-go record |
+| DLE-ROOT-001 | 3.2.6 | Product entry point |
+| DLE-ROOT-005 | 1.39.12 | Open production work and release blockers |
+| DLE-ROOT-006 | 1.41.12 | Current checkpoint and next action |
+
+## 2026.12.29.1 · Application 4.6.0
+
+Record the Windows fixture and retrieval repairs, audit exports, dated reports, chat offsets and release safeguards across all 90 findings
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-002 | 1.1.4 | Engineering handbook |
+| DLE-00-003 | 1.0.24 | Document register |
+| DLE-00-004 | 1.0.24 | Master documentation index |
+| DLE-00-005 | 1.0.24 | Documentation collection changelog |
+| DLE-00-006 | 1.0.24 | Documentation portal |
+| DLE-00-007 | 2.20.25 | Collection version |
+| DLE-00-008 | 1.0.24 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.23 | Governed trace explorer |
+| DLE-90-002 | 1.0.24 | Documentation bill of materials |
+| DLE-90-003 | 1.0.24 | Documentation disposition crosswalk |
+| DLE-ASR-002 | 1.9.11 | Verification and validation plan and report |
+| DLE-ASR-008 | 1.9.9 | Release readiness and go-no-go record |
+| DLE-ROOT-001 | 3.2.5 | Product entry point |
+| DLE-ROOT-002 | 1.17.7 | Product change log |
+| DLE-ROOT-005 | 1.39.11 | Open production work and release blockers |
+| DLE-ROOT-006 | 1.41.11 | Current checkpoint and next action |
+
+## 2026.12.28.8 · Application 4.6.0
+
+Record PR90 step 10 source checks, offline evaluation and keyboard repairs. Track open retrieval, audit and reporting decisions.
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.23 | Document register |
+| DLE-00-004 | 1.0.23 | Master documentation index |
+| DLE-00-005 | 1.0.23 | Documentation collection changelog |
+| DLE-00-006 | 1.0.23 | Documentation portal |
+| DLE-00-007 | 2.20.24 | Collection version |
+| DLE-00-008 | 1.0.23 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.22 | Governed trace explorer |
+| DLE-90-002 | 1.0.23 | Documentation bill of materials |
+| DLE-90-003 | 1.0.23 | Documentation disposition crosswalk |
+| DLE-ASR-002 | 1.9.10 | Verification and validation plan and report |
+| DLE-ASR-003 | 1.5.4 | AI system card and evaluation report |
+| DLE-ASR-008 | 1.9.8 | Release readiness and go-no-go record |
+| DLE-ROOT-002 | 1.17.6 | Product change log |
+| DLE-ROOT-005 | 1.39.10 | Open production work and release blockers |
+| DLE-ROOT-006 | 1.41.10 | Current checkpoint and next action |
+| DLE-USER-005 | 1.3.5 | Privacy, provider, retention, and AI limitations notice |
+
+## 2026.12.28.7 · Application 4.6.0
+
+Record the PR90 hosted checks and CR-D5 evidence refresh at 4e65ec25. Distinguish source results from installed acceptance and prepare step 10.
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.22 | Document register |
+| DLE-00-004 | 1.0.22 | Master documentation index |
+| DLE-00-005 | 1.0.22 | Documentation collection changelog |
+| DLE-00-006 | 1.0.22 | Documentation portal |
+| DLE-00-007 | 2.20.23 | Collection version |
+| DLE-00-008 | 1.0.22 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.21 | Governed trace explorer |
+| DLE-90-002 | 1.0.22 | Documentation bill of materials |
+| DLE-90-003 | 1.0.22 | Documentation disposition crosswalk |
+| DLE-ASR-002 | 1.9.9 | Verification and validation plan and report |
+| DLE-ASR-008 | 1.9.7 | Release readiness and go-no-go record |
+| DLE-ROOT-001 | 3.2.4 | Product entry point |
+| DLE-ROOT-002 | 1.17.5 | Product change log |
+| DLE-ROOT-005 | 1.39.9 | Open production work and release blockers |
+| DLE-ROOT-006 | 1.41.9 | Current checkpoint and next action |
+
+## 2026.12.28.6 · Application 4.6.0
+
+Record the approved UUID and publication corrections, account preference checks and PR90 step 9 operational evidence.
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.21 | Document register |
+| DLE-00-004 | 1.0.21 | Master documentation index |
+| DLE-00-005 | 1.0.21 | Documentation collection changelog |
+| DLE-00-006 | 1.0.21 | Documentation portal |
+| DLE-00-007 | 2.20.22 | Collection version |
+| DLE-00-008 | 1.0.21 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.20 | Governed trace explorer |
+| DLE-90-002 | 1.0.21 | Documentation bill of materials |
+| DLE-90-003 | 1.0.21 | Documentation disposition crosswalk |
+| DLE-ASR-002 | 1.9.8 | Verification and validation plan and report |
+| DLE-ROOT-005 | 1.39.8 | Open production work and release blockers |
+| DLE-ROOT-006 | 1.41.8 | Current checkpoint and next action |
+
+## 2026.12.28.5 · Application 4.6.0
+
+Record PR90 keyboard, worker, receipt and installer checks. Preserve the Linux UUID setup stop and pending owner decisions.
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.20 | Document register |
+| DLE-00-004 | 1.0.20 | Master documentation index |
+| DLE-00-005 | 1.0.20 | Documentation collection changelog |
+| DLE-00-006 | 1.0.20 | Documentation portal |
+| DLE-00-007 | 2.20.21 | Collection version |
+| DLE-00-008 | 1.0.20 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.19 | Governed trace explorer |
+| DLE-90-002 | 1.0.20 | Documentation bill of materials |
+| DLE-90-003 | 1.0.20 | Documentation disposition crosswalk |
+| DLE-90-006 | 1.1.3 | Production contract index |
+| DLE-ASR-002 | 1.9.7 | Verification and validation plan and report |
+| DLE-ROOT-005 | 1.39.7 | Open production work and release blockers |
+| DLE-ROOT-006 | 1.41.7 | Current checkpoint and next action |
+
+## 2026.12.28.4 · Application 4.6.0
+
+Record PR90 dispatch limits, history ordering, projection caching and recovery checks.
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.19 | Document register |
+| DLE-00-004 | 1.0.19 | Master documentation index |
+| DLE-00-005 | 1.0.19 | Documentation collection changelog |
+| DLE-00-006 | 1.0.19 | Documentation portal |
+| DLE-00-007 | 2.20.20 | Collection version |
+| DLE-00-008 | 1.0.19 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.18 | Governed trace explorer |
+| DLE-90-002 | 1.0.19 | Documentation bill of materials |
+| DLE-90-003 | 1.0.19 | Documentation disposition crosswalk |
+| DLE-ASR-002 | 1.9.6 | Verification and validation plan and report |
+| DLE-ENG-001 | 5.4.2 | System architecture description |
+| DLE-ROOT-005 | 1.39.6 | Open production work and release blockers |
+| DLE-ROOT-006 | 1.41.6 | Current checkpoint and next action |
+
+## 2026.12.28.3 · Application 4.6.0
+
+Record PR90 session rotation, document limit responses and offline provider checks.
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.18 | Document register |
+| DLE-00-004 | 1.0.18 | Master documentation index |
+| DLE-00-005 | 1.0.18 | Documentation collection changelog |
+| DLE-00-006 | 1.0.18 | Documentation portal |
+| DLE-00-007 | 2.20.19 | Collection version |
+| DLE-00-008 | 1.0.18 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.17 | Governed trace explorer |
+| DLE-90-002 | 1.0.18 | Documentation bill of materials |
+| DLE-90-003 | 1.0.18 | Documentation disposition crosswalk |
+| DLE-ASR-002 | 1.9.5 | Verification and validation plan and report |
+| DLE-ENG-003 | 1.11.3 | Interface and client-integration specification |
+| DLE-ENG-004 | 1.6.4 | Security architecture and threat model |
+| DLE-ROOT-005 | 1.39.5 | Open production work and release blockers |
+| DLE-ROOT-006 | 1.41.5 | Current checkpoint and next action |
+
+## 2026.12.28.2 · Application 4.6.0
+
+Record the PR90 Windows ingestion race, atomic status repair and focused verification
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.17 | Document register |
+| DLE-00-004 | 1.0.17 | Master documentation index |
+| DLE-00-005 | 1.0.17 | Documentation collection changelog |
+| DLE-00-006 | 1.0.17 | Documentation portal |
+| DLE-00-007 | 2.20.18 | Collection version |
+| DLE-00-008 | 1.0.17 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.16 | Governed trace explorer |
+| DLE-90-002 | 1.0.17 | Documentation bill of materials |
+| DLE-90-003 | 1.0.17 | Documentation disposition crosswalk |
+| DLE-ASR-002 | 1.9.4 | Verification and validation plan and report |
+| DLE-ROOT-005 | 1.39.4 | Open production work and release blockers |
+| DLE-ROOT-006 | 1.41.4 | Current checkpoint and next action |
+
+## 2026.12.28.1 · Application 4.6.0
+
+Record PR90 recovery checks, queued SDK receipts and verified hosted results for c8d403d9
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-002 | 1.1.3 | Engineering handbook |
+| DLE-00-003 | 1.0.16 | Document register |
+| DLE-00-004 | 1.0.16 | Master documentation index |
+| DLE-00-005 | 1.0.16 | Documentation collection changelog |
+| DLE-00-006 | 1.0.16 | Documentation portal |
+| DLE-00-007 | 2.20.17 | Collection version |
+| DLE-00-008 | 1.0.16 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.15 | Governed trace explorer |
+| DLE-90-002 | 1.0.16 | Documentation bill of materials |
+| DLE-90-003 | 1.0.16 | Documentation disposition crosswalk |
+| DLE-ASR-002 | 1.9.3 | Verification and validation plan and report |
+| DLE-ROOT-005 | 1.39.3 | Open production work and release blockers |
+| DLE-ROOT-006 | 1.41.3 | Current checkpoint and next action |
+
+## 2026.12.27.10 · Application 4.6.0
+
+Record PR90 repairs, Windows test results, required checks and remaining qualification decisions.
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.15 | Document register |
+| DLE-00-004 | 1.0.15 | Master documentation index |
+| DLE-00-005 | 1.0.15 | Documentation collection changelog |
+| DLE-00-006 | 1.0.15 | Documentation portal |
+| DLE-00-007 | 2.20.16 | Collection version |
+| DLE-00-008 | 1.0.15 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.14 | Governed trace explorer |
+| DLE-09-024 | 1.0.1 | compliance index |
+| DLE-90-002 | 1.0.15 | Documentation bill of materials |
+| DLE-90-003 | 1.0.15 | Documentation disposition crosswalk |
+| DLE-ASR-002 | 1.9.2 | Verification and validation plan and report |
+| DLE-ASR-008 | 1.9.6 | Release readiness and go-no-go record |
+| DLE-ROOT-002 | 1.17.4 | Product change log |
+| DLE-ROOT-005 | 1.39.2 | Open production work and release blockers |
+| DLE-ROOT-006 | 1.41.2 | Current checkpoint and next action |
+
+## 2026.12.27.9 · Application 4.6.0
+
+Define Python SDK validation for conflicting non-null v1 score aliases while retaining both names.
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.14 | Document register |
+| DLE-00-004 | 1.0.14 | Master documentation index |
+| DLE-00-005 | 1.0.14 | Documentation collection changelog |
+| DLE-00-006 | 1.0.14 | Documentation portal |
+| DLE-00-007 | 2.20.15 | Collection version |
+| DLE-00-008 | 1.0.14 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.13 | Governed trace explorer |
+| DLE-90-002 | 1.0.14 | Documentation bill of materials |
+| DLE-90-003 | 1.0.14 | Documentation disposition crosswalk |
+| DLE-ENG-006 | 3.10.4 | Developer build, test, packaging, and reproducibility guide |
+
+## 2026.12.27.8 · Application 4.6.0
+
+Document native streaming and durable job failure codes with unchanged HTTP statuses.
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.13 | Document register |
+| DLE-00-004 | 1.0.13 | Master documentation index |
+| DLE-00-005 | 1.0.13 | Documentation collection changelog |
+| DLE-00-006 | 1.0.13 | Documentation portal |
+| DLE-00-007 | 2.20.14 | Collection version |
+| DLE-00-008 | 1.0.13 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.12 | Governed trace explorer |
+| DLE-05-001 | 1.3.0 | OpenAPI contract |
+| DLE-90-002 | 1.0.13 | Documentation bill of materials |
+| DLE-90-003 | 1.0.13 | Documentation disposition crosswalk |
+
+## 2026.12.27.7 · Application 4.6.0
+
+Align native gateway submission errors with the published v1 contract and record tested HTTP statuses.
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.12 | Document register |
+| DLE-00-004 | 1.0.12 | Master documentation index |
+| DLE-00-005 | 1.0.12 | Documentation collection changelog |
+| DLE-00-006 | 1.0.12 | Documentation portal |
+| DLE-00-007 | 2.20.13 | Collection version |
+| DLE-00-008 | 1.0.12 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.11 | Governed trace explorer |
+| DLE-05-001 | 1.2.0 | OpenAPI contract |
+| DLE-90-002 | 1.0.12 | Documentation bill of materials |
+| DLE-90-003 | 1.0.12 | Documentation disposition crosswalk |
+
+## 2026.12.27.6 · Application 4.6.0
+
+Preserve the jobs-only gateway v1 list and document explicit cursor pagination under PR90 API-04 and API-05.
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.11 | Document register |
+| DLE-00-004 | 1.0.11 | Master documentation index |
+| DLE-00-005 | 1.0.11 | Documentation collection changelog |
+| DLE-00-006 | 1.0.11 | Documentation portal |
+| DLE-00-007 | 2.20.12 | Collection version |
+| DLE-00-008 | 1.0.11 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.10 | Governed trace explorer |
+| DLE-05-001 | 1.1.0 | OpenAPI contract |
+| DLE-05-002 | 1.1.0 | Gateway compatibility contract |
+| DLE-90-002 | 1.0.11 | Documentation bill of materials |
+| DLE-90-003 | 1.0.11 | Documentation disposition crosswalk |
+| DLE-ENG-006 | 3.10.3 | Developer build, test, packaging, and reproducibility guide |
+
+## 2026.12.27.5 · Application 4.6.0
+
+Record the PR90 gateway fixture repair, focused Windows checks and blocked draft PR #153 review.
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.10 | Document register |
+| DLE-00-004 | 1.0.10 | Master documentation index |
+| DLE-00-005 | 1.0.10 | Documentation collection changelog |
+| DLE-00-006 | 1.0.10 | Documentation portal |
+| DLE-00-007 | 2.20.11 | Collection version |
+| DLE-00-008 | 1.0.10 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.9 | Governed trace explorer |
+| DLE-90-002 | 1.0.10 | Documentation bill of materials |
+| DLE-90-003 | 1.0.10 | Documentation disposition crosswalk |
+| DLE-ASR-002 | 1.9.1 | Verification and validation plan and report |
+| DLE-ROOT-005 | 1.39.1 | Open production work and release blockers |
+| DLE-ROOT-006 | 1.41.1 | Current checkpoint and next action |
+
+## 2026.12.27.4 · Application 4.6.0
+
+Publish the PR90 review and current 90-item register, distinguish the unsigned 4.6.0 installer and record the next steps in TODO and HANDOFF.
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-002 | 1.1.2 | Engineering handbook |
+| DLE-00-003 | 1.0.9 | Document register |
+| DLE-00-004 | 1.0.9 | Master documentation index |
+| DLE-00-005 | 1.0.9 | Documentation collection changelog |
+| DLE-00-006 | 1.0.9 | Documentation portal |
+| DLE-00-007 | 2.20.10 | Collection version |
+| DLE-00-008 | 1.0.9 | Documentation authority compatibility view |
+| DLE-02-001 | 1.1.1 | Installation and setup |
+| DLE-04-002 | 1.0.8 | Governed trace explorer |
+| DLE-90-001 | 1.1.1 | Evidence index |
+| DLE-90-002 | 1.0.9 | Documentation bill of materials |
+| DLE-90-003 | 1.0.9 | Documentation disposition crosswalk |
+| DLE-90-006 | 1.1.2 | Production contract index |
+| DLE-ASR-001 | 1.4.5 | Requirements traceability matrix |
+| DLE-ASR-002 | 1.9.0 | Verification and validation plan and report |
+| DLE-ASR-003 | 1.5.3 | AI system card and evaluation report |
+| DLE-ASR-004 | 1.6.3 | KA and TruthCore validation dossier |
+| DLE-ASR-005 | 1.3.3 | Privacy impact assessment and data inventory |
+| DLE-ASR-006 | 1.2.3 | Accessibility conformance report |
+| DLE-ASR-007 | 1.2.5 | SBOM, licensing, redistribution, and notices index |
+| DLE-ASR-008 | 1.9.5 | Release readiness and go-no-go record |
+| DLE-ENG-003 | 1.11.2 | Interface and client-integration specification |
+| DLE-ENG-004 | 1.6.3 | Security architecture and threat model |
+| DLE-ENG-005 | 1.5.2 | Software lifecycle and configuration-management plan |
+| DLE-EXT-001 | 1.2.3 | Professional review index |
+| DLE-EXT-002 | 1.2.3 | Microsoft distribution and submission dossier |
+| DLE-EXT-003 | 1.2.3 | Independent review record |
+| DLE-PROD-001 | 1.6.3 | Product requirements and acceptance specification |
+| DLE-ROOT-001 | 3.2.3 | Product entry point |
+| DLE-ROOT-003 | 2.9.3 | Vulnerability reporting and disclosure policy |
+| DLE-ROOT-005 | 1.39.0 | Open production work and release blockers |
+| DLE-ROOT-006 | 1.41.0 | Current checkpoint and next action |
+| DLE-USER-001 | 4.6.5 | User guide |
+| DLE-USER-002 | 1.6.2 | Installation and lifecycle guide |
+| DLE-USER-005 | 1.3.4 | Privacy, provider, retention, and AI limitations notice |
+
+## 2026.12.27.3 · Application 4.6.0
+
+Track 4.6.0 source, gateway compatibility, operator limits, retention and upstream OCR evidence separately from earlier package approval.
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-001 | 1.1.2 | Documentation standards |
+| DLE-00-002 | 1.1.1 | Engineering handbook |
+| DLE-00-003 | 1.0.8 | Document register |
+| DLE-00-004 | 1.0.8 | Master documentation index |
+| DLE-00-005 | 1.0.8 | Documentation collection changelog |
+| DLE-00-006 | 1.0.8 | Documentation portal |
+| DLE-00-007 | 2.20.9 | Collection version |
+| DLE-00-008 | 1.0.8 | Documentation authority compatibility view |
+| DLE-00-009 | 1.0.1 | DataLogicEngine agent instructions |
+| DLE-04-001 | 1.0.1 | Architecture atlas |
+| DLE-04-002 | 1.0.7 | Governed trace explorer |
+| DLE-05-001 | 1.0.1 | OpenAPI contract |
+| DLE-05-002 | 1.0.1 | Gateway compatibility contract |
+| DLE-06-012 | 1.0.1 | DEPLOYMENT HARDENING |
+| DLE-90-002 | 1.0.8 | Documentation bill of materials |
+| DLE-90-003 | 1.0.8 | Documentation disposition crosswalk |
+| DLE-90-006 | 1.1.1 | Production contract index |
+| DLE-ASR-001 | 1.4.4 | Requirements traceability matrix |
+| DLE-ASR-002 | 1.8.11 | Verification and validation plan and report |
+| DLE-ASR-003 | 1.5.2 | AI system card and evaluation report |
+| DLE-ASR-004 | 1.6.2 | KA and TruthCore validation dossier |
+| DLE-ASR-005 | 1.3.2 | Privacy impact assessment and data inventory |
+| DLE-ASR-006 | 1.2.2 | Accessibility conformance report |
+| DLE-ASR-007 | 1.2.4 | SBOM, licensing, redistribution, and notices index |
+| DLE-ASR-008 | 1.9.4 | Release readiness and go-no-go record |
+| DLE-ENG-001 | 5.4.1 | System architecture description |
+| DLE-ENG-002 | 1.2.6 | Data architecture and schema specification |
+| DLE-ENG-003 | 1.11.1 | Interface and client-integration specification |
+| DLE-ENG-004 | 1.6.2 | Security architecture and threat model |
+| DLE-ENG-005 | 1.5.1 | Software lifecycle and configuration-management plan |
+| DLE-ENG-006 | 3.10.2 | Developer build, test, packaging, and reproducibility guide |
+| DLE-ENG-007 | 1.4.1 | Maintenance and disaster-recovery plan |
+| DLE-EXT-001 | 1.2.2 | Professional review index |
+| DLE-EXT-002 | 1.2.2 | Microsoft distribution and submission dossier |
+| DLE-EXT-003 | 1.2.2 | Independent review record |
+| DLE-PROD-001 | 1.6.2 | Product requirements and acceptance specification |
+| DLE-ROOT-001 | 3.2.2 | Product entry point |
+| DLE-ROOT-002 | 1.17.3 | Product change log |
+| DLE-ROOT-003 | 2.9.2 | Vulnerability reporting and disclosure policy |
+| DLE-ROOT-004 | 1.3.2 | Contribution controls |
+| DLE-ROOT-005 | 1.38.3 | Open production work and release blockers |
+| DLE-ROOT-006 | 1.40.3 | Current checkpoint and next action |
+| DLE-USER-001 | 4.6.4 | User guide |
+| DLE-USER-002 | 1.6.1 | Installation and lifecycle guide |
+| DLE-USER-003 | 1.5.1 | Administrator and operations guide |
+| DLE-USER-004 | 1.5.1 | Troubleshooting and support guide |
+| DLE-USER-005 | 1.3.3 | Privacy, provider, retention, and AI limitations notice |
 
 ## 2026.12.27.2 · Application 4.5.0
 

@@ -55,21 +55,28 @@ from backend.runtime import (
 )
 from backend.axis_runtime import install_axis_system
 from backend.runtime.application import default_runtime_root
-from backend.storage.retained_data import discover_retained_data
-from backend.security.secret_resolver import (
-    is_secure_secret_source,
-    resolve_runtime_secret,
+from backend.runtime.production_profile import assess_production_profile
+from backend.runtime.startup_contract import (
+    RUNTIME_TIMEOUT_DEFAULTS,
+    normalize_required_services,
+    normalize_runtime_timeouts,
 )
+from backend.storage.retained_data import discover_retained_data
+from backend.security.secret_resolver import resolve_runtime_secret
 from extensions import limiter
 
 logger = logging.getLogger(__name__)
 core_bp = Blueprint("dle_core", __name__)
 
 
-# Security: Warn about default credentials in production
 def validate_production_security(app: Flask) -> None:
-    """Validate that no default/insecure credentials are in use in production."""
-    is_production = bool(app.config.get("DLE_PRODUCTION_MODE"))
+    """Enforce the same offline profile before secret access and runtime start."""
+    if app.config.get("DLE_PRODUCTION_MODE"):
+        decision = assess_production_profile(os.environ, app.config)
+        app.extensions["dle_production_profile"] = decision
+        if not decision["accepted"]:
+            raise RuntimeError(", ".join(decision["issues"]))
+        return
 
     # Check for default admin credentials
     admin_user = os.environ.get("ADMIN_USERNAME", "")
@@ -86,37 +93,14 @@ def validate_production_security(app: Flask) -> None:
         "root",
     }
 
-    if is_production:
-        issues = []
-        if admin_user and admin_user.lower() in insecure_usernames:
-            issues.append("Default admin username detected")
-        if admin_pass and (admin_pass in insecure_passwords or len(admin_pass) < 12):
-            issues.append("Insecure admin password (use min 12 chars)")
-        if not app.secret_key:
-            issues.append("SESSION_SECRET not set")
-        elif not is_secure_secret_source(
-            app.config.get("DLE_SESSION_SECRET_SOURCE", "missing")
-        ):
-            issues.append(
-                "SESSION_SECRET is not vault-backed "
-                f"(source={app.config.get('DLE_SESSION_SECRET_SOURCE', 'missing')})"
-            )
-
-        if issues:
-            logger.error(f"SECURITY: Production security issues: {', '.join(issues)}")
-            logger.error(
-                "SECURITY: Please fix these issues before deploying to production!"
-            )
-    else:
-        # Development warnings only
-        if admin_user and admin_user.lower() in insecure_usernames:
-            logger.warning(
-                "SECURITY WARNING: Using default admin username. Change before deployment!"
-            )
-        if admin_pass and admin_pass in insecure_passwords:
-            logger.warning(
-                "SECURITY WARNING: Using default admin password. Change before deployment!"
-            )
+    if admin_user and admin_user.lower() in insecure_usernames:
+        logger.warning(
+            "SECURITY WARNING: Using default admin username. Change before deployment!"
+        )
+    if admin_pass and admin_pass in insecure_passwords:
+        logger.warning(
+            "SECURITY WARNING: Using default admin password. Change before deployment!"
+        )
 
 
 # Server configuration remains a constant default; each entry point resolves its
@@ -160,6 +144,7 @@ def _current_correlation_id() -> str | None:
 def track_request_metrics_start():
     """Track aggregate request counts for lightweight operational metrics."""
     g.request_started_at = time.perf_counter()
+    request.environ["dle.metrics_started"] = g.request_started_at
     get_application_runtime().metrics.begin_request()
 
 
@@ -182,21 +167,26 @@ def enforce_runtime_admission():
 @core_bp.after_app_request
 def track_request_metrics_end(response):
     """Ensure in-flight counter is decremented for all completed responses."""
-    route_label = _metric_route_label()
-    method = request.method.upper()
-    duration_ms = max(
-        0.0,
-        (time.perf_counter() - getattr(g, "request_started_at", time.perf_counter()))
-        * 1000.0,
-    )
-
-    get_application_runtime().metrics.record_request(
-        method,
-        route_label,
-        response.status_code,
-        duration_ms,
-    )
+    _finish_request_metrics(response.status_code)
     return response
+
+
+@core_bp.teardown_app_request
+def release_aborted_request(_error):
+    """Flask bypasses after_request when an exception propagates."""
+    _finish_request_metrics(500)
+
+
+def _finish_request_metrics(status_code):
+    started = request.environ.pop("dle.metrics_started", None)
+    if started is None:
+        return
+    get_application_runtime().metrics.record_request(
+        request.method.upper(),
+        _metric_route_label(),
+        status_code,
+        max(0.0, (time.perf_counter() - started) * 1000.0),
+    )
 
 
 def _sanitize_server_error_payload(payload: dict) -> tuple[dict, bool]:
@@ -332,12 +322,9 @@ def validate_desktop_origin():
     if not origin:
         return None
 
-    allowed_origins = {
-        "app://-",
-        "app://dashboard",
-        "http://localhost:3000",
-        "http://127.0.0.1:3000",
-    }
+    allowed_origins = {"app://-", "app://dashboard"}
+    if not current_app.config.get("DLE_PRODUCTION_MODE"):
+        allowed_origins.update({"http://localhost:3000", "http://127.0.0.1:3000"})
     if origin not in allowed_origins:
         return jsonify(
             {
@@ -475,13 +462,6 @@ def _request_uses_session_cookie() -> bool:
     )
 
 
-def _request_uses_stateless_auth() -> bool:
-    auth_header = request.headers.get("Authorization", "")
-    return bool(
-        request.headers.get("X-API-Key") or auth_header.lower().startswith("bearer ")
-    )
-
-
 def _request_uses_signed_desktop_auth() -> bool:
     desktop_auth, _ = auth_api_decorators.check_desktop_request_auth()
     return desktop_auth
@@ -529,7 +509,15 @@ def csrf_for_forms_only():
     # rather than the HTML form CSRF check.
     is_api_like_request = request.path.startswith(("/api/", "/graphql", "/v1/"))
     if is_api_like_request:
-        if _request_uses_session_cookie() and not _request_uses_stateless_auth():
+        # Presence of an additional API header does not prove that it is the
+        # authenticated principal. Preserve CSRF checks for cookie-bearing calls.
+        if _request_uses_session_cookie():
+            view = current_app.view_functions.get(request.endpoint)
+            if getattr(view, "__dle_auth_guard__", "") == "gateway-api-key-or-session":
+                from backend.llm_gateway.api import _verified_client_key
+
+                if _verified_client_key() is not None:
+                    return None
             if _request_uses_signed_desktop_auth():
                 return None
             if not _is_trusted_origin_request():
@@ -792,8 +780,8 @@ def _register_application_routes(app: Flask) -> None:
 
         app.register_blueprint(trace_bp)
         logger.info("Trace API blueprint registered at /api/v1/trace")
-    except ImportError as e:
-        logger.warning(f"Could not register Trace API blueprint: {e}")
+    except ImportError as exc:
+        raise RuntimeError("required_api_unavailable:trace") from exc
 
     try:
         from backend.llm_gateway.api import register_gateway_routes
@@ -802,8 +790,8 @@ def _register_application_routes(app: Flask) -> None:
         logger.info(
             "LLM Gateway API registered at /api/v1/gateway and /api/v1/admin/gateway"
         )
-    except ImportError as e:
-        logger.warning(f"Could not register LLM Gateway API: {e}")
+    except ImportError as exc:
+        raise RuntimeError("required_api_unavailable:gateway") from exc
 
     try:
         from backend.routes.analytics_routes import analytics_bp
@@ -852,6 +840,22 @@ def _register_application_routes(app: Flask) -> None:
     from backend.routes import register_routes
 
     register_routes(app)
+    _verify_required_apis(app)
+
+
+def _verify_required_apis(app: Flask) -> None:
+    required = {
+        ("POST", "/api/v1/gateway/chat"): "gateway",
+        ("GET", "/api/v1/trace/runs"): "trace",
+        ("POST", "/v1/chat/completions"): "openai_compat",
+    }
+    for rule in app.url_map.iter_rules():
+        if not callable(app.view_functions.get(rule.endpoint)):
+            continue
+        for method in rule.methods or ():
+            required.pop((method, rule.rule), None)
+    if required:
+        raise RuntimeError(f"required_api_unavailable:{next(iter(required.values()))}")
 
 
 def _initialize_storage_collections(app: Flask) -> dict[str, bool]:
@@ -1290,16 +1294,18 @@ def _diagnostics_summary() -> dict:
     init_error = crash_state.get("init_error")
     config_state = _config_health()
     database_state = _database_health()
+    runtime_state = runtime.capabilities()
     diagnostic_status = (
         "ok"
-        if database_state.get("status") == "ok"
+        if runtime_state["ready"]
+        and database_state.get("status") == "ok"
         and config_state.get("secret_key") != "missing"
         else "degraded"
     )
     diagnostics = {
         "schema_version": "dle.diagnostics.v1",
         "status": diagnostic_status,
-        "runtime": runtime.capabilities(),
+        "runtime": runtime_state,
         "config": config_state,
         "database": database_state,
         "requests": {
@@ -1309,7 +1315,7 @@ def _diagnostics_summary() -> dict:
         },
         "logging": {
             "schema_version": "dle.log.v1",
-            "format": "json",
+            "format": _effective_log_format(current_app),
             "app_max_bytes": 10 * 1024 * 1024,
             "app_backup_count": 5,
             "security_backup_count": 10,
@@ -1506,7 +1512,10 @@ def system_lifecycle_event() -> tuple:
     payload = request.get_json(silent=True) or {}
     event = payload.get("event")
     try:
-        get_application_runtime().handle_system_event(str(event or ""))
+        runtime = get_application_runtime()
+        runtime.handle_system_event(str(event or ""))
+        if runtime.shutdown_forced:
+            raise RuntimeError("shutdown_incomplete")
     except ValueError:
         return jsonify(
             {
@@ -1654,6 +1663,11 @@ def _env_bool(name: str, default: bool = False) -> bool:
     return raw_value.strip().lower() in {"1", "true", "yes", "on"}
 
 
+def _effective_log_format(app: Flask) -> str:
+    value = app.config.get("LOG_FORMAT") or os.environ.get("LOG_FORMAT", "json")
+    return "json" if str(value).lower() == "json" else "text"
+
+
 def _service_names(value) -> tuple[str, ...]:
     if not value:
         return ()
@@ -1668,6 +1682,8 @@ def _configure_application(
     app: Flask,
     config_name=None,
     config_overrides: dict | None = None,
+    *,
+    start_runtime: bool | None = None,
 ) -> None:
     """Load and validate configuration without starting process resources."""
     load_dotenv(override=False)
@@ -1682,7 +1698,6 @@ def _configure_application(
     production = environment == "production" and not testing
     desktop = _env_bool("IS_DESKTOP_APP")
     database_url = os.environ.get("DATABASE_URL", "sqlite:///ukg_database.db")
-    required_default = "postgresql,redis,neo4j,minio,chroma" if production else ""
     data_plane_driver = (
         os.environ.get(
             "DLE_DATA_PLANE_DRIVER",
@@ -1701,6 +1716,10 @@ def _configure_application(
     )
 
     app.config.from_mapping(
+        {
+            key: os.environ.get(key, str(value))
+            for key, value in RUNTIME_TIMEOUT_DEFAULTS.items()
+        },
         ENV=environment,
         TESTING=testing,
         DLE_ENVIRONMENT=environment,
@@ -1712,7 +1731,7 @@ def _configure_application(
         DLE_INITIALIZE_SCHEMA=_env_bool("AUTO_CREATE_SCHEMA"),
         DLE_INITIALIZE_STORES=not testing,
         DLE_START_BACKGROUND_WORKERS=not testing,
-        DLE_REQUIRED_SERVICES=os.environ.get("DLE_REQUIRED_SERVICES", required_default),
+        DLE_REQUIRED_SERVICES=os.environ.get("DLE_REQUIRED_SERVICES"),
         DLE_DATA_PLANE_DRIVER=data_plane_driver,
         DLE_DATA_PLANE_PROFILE=data_plane_profile,
         DLE_MCP_CONNECTORS_QUALIFIED=_env_bool("DLE_MCP_CONNECTORS_QUALIFIED"),
@@ -1727,15 +1746,6 @@ def _configure_application(
         ),
         DLE_RUNTIME_ROOT=os.environ.get("DLE_RUNTIME_ROOT"),
         DLE_CONFIGURE_LOGGING=not testing,
-        DLE_SERVICE_START_TIMEOUT_SECONDS=float(
-            os.environ.get("DLE_SERVICE_START_TIMEOUT_SECONDS", "30")
-        ),
-        DLE_SERVICE_STOP_TIMEOUT_SECONDS=float(
-            os.environ.get("DLE_SERVICE_STOP_TIMEOUT_SECONDS", "15")
-        ),
-        DLE_DRAIN_TIMEOUT_SECONDS=float(
-            os.environ.get("DLE_DRAIN_TIMEOUT_SECONDS", "5")
-        ),
         DLE_FAIL_STARTUP_PHASE=os.environ.get("DLE_FAIL_STARTUP_PHASE", ""),
         DB_C_AUTO_INDEX_ON_STARTUP=os.environ.get("DB_C_AUTO_INDEX_ON_STARTUP"),
         PORT=int(os.environ.get("PORT", DEFAULT_PORT)),
@@ -1767,6 +1777,25 @@ def _configure_application(
             WTF_CSRF_ENABLED=False,
             RATELIMIT_ENABLED=False,
         )
+
+    production = bool(app.config.get("DLE_PRODUCTION_MODE"))
+    validate_on_start = production and (
+        app.config.get("DLE_START_RUNTIME") if start_runtime is None else start_runtime
+    )
+    if validate_on_start:
+        validate_production_security(app)
+    selection = app.config.get("DLE_REQUIRED_SERVICES")
+    if (
+        production
+        and not app.config.get("DLE_START_MANAGED_SERVICES")
+        and selection == ""
+    ):
+        # Configuration-only inspection still receives the full production manifest.
+        selection = None
+    app.config["DLE_REQUIRED_SERVICES"] = normalize_required_services(
+        selection, production=production
+    )
+    app.config.update(normalize_runtime_timeouts(app.config))
 
     if app.config.get("DLE_PRODUCTION_MODE") and app.config.get(
         "DLE_INITIALIZE_SCHEMA"
@@ -1814,6 +1843,15 @@ def _configure_application(
         secret_source = "ephemeral"
     app.secret_key = resolved_secret
     app.config["DLE_SESSION_SECRET_SOURCE"] = secret_source
+    if validate_on_start:
+        validate_production_security(app)
+    if (
+        production
+        and app.config.get("DLE_DESKTOP_MODE")
+        and getattr(sys, "frozen", False)
+        and secret_source != "desktop_handoff"
+    ):
+        raise RuntimeError("packaged_desktop_secret_handoff_required")
 
     trust_proxy_headers = _env_bool("TRUST_PROXY_HEADERS")
     if app.config.get("DLE_DESKTOP_MODE") and trust_proxy_headers:
@@ -1891,6 +1929,8 @@ def _configure_caching_and_extensions(app: Flask) -> None:
         raise RuntimeError(
             "CORS_ORIGINS must be explicitly configured in production (wildcard is disallowed)"
         )
+    if app.config.get("DLE_PRODUCTION_MODE") and app.config.get("DLE_DESKTOP_MODE"):
+        cors_origins = ["app://dashboard", "app://-"]
     if not cors_origins:
         cors_origins = ["http://localhost:3000", "http://127.0.0.1:3000", "app://-"]
     gateway_cors_origins = _gateway_cors_origins(
@@ -2075,11 +2115,21 @@ def _configure_runtime_services(app: Flask, runtime: ApplicationRuntime) -> None
                 )
                 return LifecycleResult(service, "start", False, state, reason)
 
+            def supervised_podman_stop(service: str = service) -> bool:
+                remaining = runtime.remaining_shutdown_time(stop_timeout)
+                logger.info(
+                    "Stopping managed service %s (configured %.2fs, remaining %.2fs)",
+                    service,
+                    stop_timeout,
+                    remaining,
+                )
+                return manager.stop_service(service, timeout_seconds=remaining)
+
             runtime.supervisor.register(
                 service,
                 required=service in required_services,
                 start=supervised_podman_start,
-                stop=partial(manager.stop_service, service),
+                stop=supervised_podman_stop,
                 probe=partial(manager.probe_service, service),
                 endpoint=manager.endpoint(service),
                 expected_identity=manager.expected_identity(service),
@@ -2274,6 +2324,7 @@ def _register_runtime_callbacks(app: Flask, runtime: ApplicationRuntime) -> None
                 "AUDIT_LOG_FILE",
                 str(active_runtime.runtime_root / "logs" / "audit.log"),
             )
+            app.config["LOG_FORMAT"] = _effective_log_format(app)
             configure_structured_logging(app)
 
     def supervisor_phase(active_runtime: ApplicationRuntime) -> None:
@@ -2381,6 +2432,7 @@ def _register_runtime_callbacks(app: Flask, runtime: ApplicationRuntime) -> None
             )
 
     def readiness_phase(active_runtime: ApplicationRuntime) -> None:
+        _verify_required_apis(app)
         if (
             app.config.get("DLE_PRODUCTION_MODE")
             and active_runtime.supervisor.required_blockers()
@@ -2388,67 +2440,32 @@ def _register_runtime_callbacks(app: Flask, runtime: ApplicationRuntime) -> None
             raise RuntimeError("required_services_not_ready")
 
     def shutdown_phase(_runtime: ApplicationRuntime) -> None:
-        audit_logger = app.extensions.get("dle_audit_logger")
-        if audit_logger is not None:
+        # Stop writers before checkpointing. Keep the installation lock until
+        # service cleanup and the final shutdown receipt are complete.
+        for extension, method in (
+            ("dle_gateway_job_runner", "stop"),
+            ("dle_ingestion_job_runner", "stop"),
+            ("dle_simulation_job_runner", "stop"),
+            ("dle_ka_product_runner", "stop"),
+            ("dle_materialization_worker", "stop"),
+            ("dle_unified_memory_service", "save"),
+            ("dle_graph_store", "close"),
+            ("dle_mcp_manager", "shutdown"),
+            ("dle_audit_logger", "stop_log_rotation"),
+        ):
+            component = app.extensions.get(extension)
+            if component is None:
+                continue
             try:
-                audit_logger.stop_log_rotation()
+                result = getattr(component, method)()
+                if result is False:
+                    _runtime.record_shutdown_failure(f"cleanup_failed:{extension}")
             except Exception:
-                logger.exception("Audit logger shutdown failed")
-        memory_service = app.extensions.get("dle_unified_memory_service")
-        if memory_service is not None:
-            try:
-                memory_service.save()
-            except Exception:
-                logger.exception("Memory checkpoint during shutdown failed")
-        materializer = app.extensions.get("dle_materialization_worker")
-        if materializer is not None:
-            try:
-                materializer.stop()
-            except Exception:
-                logger.exception("Cross-store materializer shutdown failed")
-        gateway_job_runner = app.extensions.get("dle_gateway_job_runner")
-        if gateway_job_runner is not None:
-            try:
-                gateway_job_runner.stop()
-            except Exception:
-                logger.exception("Gateway job runner shutdown failed")
-        ingestion_job_runner = app.extensions.get("dle_ingestion_job_runner")
-        if ingestion_job_runner is not None:
-            try:
-                ingestion_job_runner.stop()
-            except Exception:
-                logger.exception("Ingestion job runner shutdown failed")
-        simulation_job_runner = app.extensions.get("dle_simulation_job_runner")
-        if simulation_job_runner is not None:
-            try:
-                simulation_job_runner.stop()
-            except Exception:
-                logger.exception("Simulation job runner shutdown failed")
-        ka_product_runner = app.extensions.get("dle_ka_product_runner")
-        if ka_product_runner is not None:
-            try:
-                ka_product_runner.stop()
-            except Exception:
-                logger.exception("KA product runner shutdown failed")
-        graph_store = app.extensions.get("dle_graph_store")
-        if graph_store is not None:
-            try:
-                graph_store.close()
-            except Exception:
-                logger.exception("Graph client shutdown failed")
-        mcp_manager = app.extensions.get("dle_mcp_manager")
-        if mcp_manager is not None:
-            try:
-                mcp_manager.shutdown()
-            except Exception:
-                logger.exception("MCP runtime shutdown failed")
-        try:
-            with app.app_context():
-                db.session.remove()
-                for engine in db.engines.values():
-                    engine.dispose()
-        finally:
-            _runtime.ownership.release()
+                _runtime.record_shutdown_failure(f"cleanup_failed:{extension}")
+        with app.app_context():
+            db.session.remove()
+            for engine in db.engines.values():
+                engine.dispose()
 
     api_gateway_serving = threading.Event()
 
@@ -2466,6 +2483,9 @@ def _register_runtime_callbacks(app: Flask, runtime: ApplicationRuntime) -> None
             )
 
     app.before_request(mark_api_gateway_serving)
+    from backend.middleware.owner_admission import install_owner_admission
+
+    install_owner_admission(app, _desktop_owner_requests_skip_global_limit)
 
     runtime.on_phase(RuntimePhase.CONFIGURATION, configure_phase)
     runtime.on_phase(RuntimePhase.PATHS_AND_ACL, paths_phase)
@@ -2487,7 +2507,9 @@ def create_app(
 ) -> Flask:
     """Build one isolated Flask application and its owned runtime state."""
     application = Flask(__name__)
-    _configure_application(application, config_name, config_overrides)
+    _configure_application(
+        application, config_name, config_overrides, start_runtime=start_runtime
+    )
     runtime = ApplicationRuntime(
         application,
         runtime_root=default_runtime_root(application),

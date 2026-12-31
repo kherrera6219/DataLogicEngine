@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -47,6 +48,34 @@ def _artifact_name(builder_path: Path) -> str:
     return match.group(1).strip()
 
 
+def _candidate(root: Path) -> dict[str, Any] | None:
+    policy = _json(root / "docs" / "document-register.json")["policy"]
+    return policy.get("current_engineering_candidate")
+
+
+def verify_installer(path: Path, *, root: Path = ROOT) -> str:
+    """Match a supplied file to the registered build without launching it."""
+    candidate = _candidate(root)
+    if not candidate:
+        raise ValueError("No engineering candidate is registered")
+    version = candidate["product_version"]
+    source = candidate["source_commit"]
+    if not re.fullmatch(r"[0-9a-f]{40}", source):
+        raise ValueError("Expected a full build commit in the register")
+    if path.name != candidate["installer"] or not path.is_file():
+        raise ValueError(f"Expected the registered installer {candidate['installer']}")
+    if path.stat().st_size != candidate["size_bytes"]:
+        raise ValueError("Installer size differs from the registered build")
+    with path.open("rb") as installer:
+        digest = hashlib.file_digest(installer, "sha256").hexdigest()
+    if digest != candidate["sha256"]:
+        raise ValueError("Installer SHA-256 differs from the registered build")
+    return (
+        f"Matched registered {version} installer built from {source}. "
+        f"SHA-256 {digest}. Signature and release approval require separate review."
+    )
+
+
 def render(*, root: Path = ROOT, route_report: Path = DEFAULT_ROUTE_REPORT) -> str:
     versions = _json(root / "config" / "product-versions.json")
     providers = _json(root / "config" / "provider_manifest.v1.json")
@@ -54,8 +83,7 @@ def render(*, root: Path = ROOT, route_report: Path = DEFAULT_ROUTE_REPORT) -> s
     routes = _json(route_report)
     installer_report = _json(root / "reports" / "installer_integrity_report.json")
     packaging_report = _json(root / "reports" / "packaging_smoke_report.json")
-    documentation_authority = _json(root / "docs" / "document-register.json")["policy"]
-    candidate = documentation_authority.get("current_engineering_candidate")
+    candidate = _candidate(root)
     openapi = yaml.safe_load(
         (root / "docs" / "openapi.yaml").read_text(encoding="utf-8")
     )
@@ -126,6 +154,9 @@ def render(*, root: Path = ROOT, route_report: Path = DEFAULT_ROUTE_REPORT) -> s
         f"| Windows file version | `{product['windows_file_version']}` |",
         f"| Release channel | `{product['release_channel']}` |",
         f"| Installer artifact pattern | `{_artifact_name(root / 'frontend' / 'electron-builder.yml')}` |",
+        f"| Package evidence version | `{candidate['product_version'] if candidate else 'not_evaluated'}` |",
+        f"| Package and source version strings match | `{str(bool(candidate and candidate['product_version'] == product['version'])).lower()}` |",
+        f"| Production authorized for registered artifact | `{str(bool(candidate and candidate.get('production_authorized') is True and candidate['product_version'] == product['version'])).lower()}` |",
         f"| Current local artifact | `{artifact_name}` |",
         f"| Current local artifact size | `{installer_size}` bytes |",
         f"| Current local artifact SHA-256 | `{installer_hash}` |",
@@ -136,6 +167,18 @@ def render(*, root: Path = ROOT, route_report: Path = DEFAULT_ROUTE_REPORT) -> s
         f"| Portable readiness listener owned by package | `{portable_owner}` |",
         f"| Installed-mode smoke accepted | `{installed_smoke}` |",
         f"| Live provider acceptance | `{candidate['live_provider_acceptance'] if candidate else 'not_evaluated'}` |",
+        "",
+        "Package evidence applies only to the build commit and SHA-256 above.",
+        "Compare the commit with `git rev-parse HEAD` before testing a checkout.",
+        "A later revision can retain the same product version.",
+        "Review the [release decision](../RELEASE_READINESS_RECORD.md) and",
+        "[open gates](../../TODO.md#pr90-follow-up) before any installation.",
+        "",
+        "From the repository root, supply the path to the installer for a read-only check.",
+        "",
+        "```text",
+        'python scripts/generate_documentation_contract_index.py --check --verify-installer "<path-to-installer>"',
+        "```",
         "",
         "## Provider and model allowlist",
         "",
@@ -222,7 +265,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--route-report", type=Path, default=DEFAULT_ROUTE_REPORT)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument("--check", action="store_true")
+    parser.add_argument(
+        "--verify-installer",
+        type=Path,
+        help="With --check, also compare a local installer to the registered build",
+    )
     args = parser.parse_args(argv)
+    if args.verify_installer and not args.check:
+        parser.error("--verify-installer requires --check")
     expected = render(route_report=args.route_report)
     if args.check:
         if (
@@ -232,6 +282,12 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Generated documentation contract index is stale: {args.output}")
             return 1
         print("Generated documentation contract index matches authorities")
+        if args.verify_installer:
+            try:
+                print(verify_installer(args.verify_installer))
+            except (OSError, ValueError) as error:
+                print(f"Installer check failed. {error}")
+                return 1
         return 0
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(expected, encoding="utf-8")

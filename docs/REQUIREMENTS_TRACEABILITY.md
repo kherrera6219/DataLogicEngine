@@ -6,9 +6,9 @@
 |---|---|
 | Document ID | DLE-ASR-001 |
 | Title | Requirements traceability matrix |
-| Document version | v1.4.3 |
-| Last updated | 2026-12-26 |
-| Product version | 4.5.0 |
+| Document version | v1.4.5 |
+| Last updated | 2026-12-27 |
+| Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | release_blocked |
 | Audience | Product owner, engineering, quality, assurance, release authority, and professional reviewers |
@@ -114,5 +114,5 @@ All 29 product requirement IDs have an implementation/control or planned
 Phase 19 control and a named verification path. None may be interpreted as final
 production pass while their retained gates are open. Historical NLTK and Linux
 refinement failures are retained alongside passing replacement source checks.
-The 4.4.6 installer is unsigned and has not completed installed/provider
-acceptance. Product 4.4.6 remains **NO-GO**.
+The 4.6.0 installer is unsigned and has not completed installed/provider
+acceptance. Product 4.6.0 remains **NO-GO**.

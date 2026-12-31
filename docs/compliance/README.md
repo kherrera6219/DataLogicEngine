@@ -19,6 +19,23 @@ Generated evidence goes in `/reports/remediation/`, never here. This directory i
 
 ---
 
+## Phase A source testing · December 30, 2026
+
+Kevin directed work to proceed with the [source testing disposition](../VERIFICATION_VALIDATION_REPORT.md#phase-a-source-testing).
+The three required checks passed on `7d0b13b3`. This supersedes older
+open Phase A status notes for source testing. Keep the installed
+qualification requirements, November sequencing decision, Phase B
+proof and metric stop. CR-E2 work proceeds separately on
+`remediation/phase-e`. Production release remains blocked.
+
+## Required checks · December 27, 2026
+
+Kevin authorized [three required checks](../VERIFICATION_VALIDATION_REPORT.md#branch-checks-and-hosted-suites)
+on `main` only. GitHub confirmed Windows Backend Tests, backend-test
+and Python Coverage Gate from GitHub Actions. Force pushes remain
+blocked. Phase A still requires separate disposition. Retain the
+Phase B sequencing decision, evidence requirements and metric stop.
+
 ## Local engineering checkpoint · December 24, 2026
 
 Stage 0 remains open for 4.5.0. Kevin selected the current local files and authorized local engineering through the plan. Leave commits, pushes and repository settings until the local work is ready. Preserve both the [December diagnostic evidence](../../reports/remediation/2026-12-24-CR-A0-local/BASELINE.md) and the [November baseline](../../reports/remediation/BASELINE.md). The diagnostic run has no release authority.
@@ -70,10 +87,9 @@ runs passed. The [PR #112 Windows result](https://github.com/kherrera6219/DataLo
 records 3,549 passing tests, 19 skipped, and zero setup or collection errors
 on `b9fe82e1`. [PR #108 CI/CD](https://github.com/kherrera6219/DataLogicEngine/actions/runs/41944785265) · [Deploy](https://github.com/kherrera6219/DataLogicEngine/actions/runs/41944785131) · [Security](https://github.com/kherrera6219/DataLogicEngine/actions/runs/41944785169)
 
-The active `main` ruleset lacks a required Windows check. The maintainer must
-enable **Require status checks to pass**, select **Windows Backend Tests**
-from GitHub Actions for `main`, and save the rule. Phase A remains open pending
-confirmation of enforcement and owner disposition. [Repository rulesets](https://github.com/kherrera6219/DataLogicEngine/settings/rules)
+At that checkpoint `main` lacked the required Windows check. See the
+[December 27 verification](../VERIFICATION_VALIDATION_REPORT.md#branch-checks-and-hosted-suites) and
+[repository rulesets](https://github.com/kherrera6219/DataLogicEngine/settings/rules).
 
 The metric-repair gate stopped after three full-run failures, with source
 restored to `330b849c`. See [the handoff](../../HANDOFF.md) for retained

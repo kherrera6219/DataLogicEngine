@@ -7,6 +7,25 @@ Param(
 
 # Build host only. An offline builder can pass the three locked inputs instead.
 $ErrorActionPreference = 'Stop'
+
+function Save-LockedOcrInput {
+    param([string]$Uri, [string]$Path)
+    for ($attempt = 1; $attempt -le 3; $attempt++) {
+        try {
+            Invoke-WebRequest -UseBasicParsing -Uri $Uri -OutFile $Path
+            return
+        } catch {
+            $response = $_.Exception.Response
+            if ($attempt -eq 3 -or -not $response -or [int]$response.StatusCode -notin @(500, 502, 503, 504)) {
+                throw
+            }
+            $delay = 2 * $attempt
+            Write-Warning "OCR download returned HTTP $([int]$response.StatusCode). Retrying in $delay seconds."
+            Start-Sleep -Seconds $delay
+        }
+    }
+}
+
 $Root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $Lock = Get-Content -Raw -LiteralPath (Join-Path $Root 'config\windows-ocr.json') | ConvertFrom-Json
 if (-not $Inputs) { $Inputs = Join-Path $Root '.build-tools\ocr-inputs' }
@@ -14,10 +33,10 @@ if ($Fetch) {
     New-Item -ItemType Directory -Force -Path $Inputs | Out-Null
     foreach ($File in @($Lock.installer, $Lock.inventory)) {
         $Url = "https://github.com/tesseract-ocr/tesseract/releases/download/$($Lock.release)/$File"
-        Invoke-WebRequest -UseBasicParsing -Uri $Url -OutFile (Join-Path $Inputs $File)
+        Save-LockedOcrInput -Uri $Url -Path (Join-Path $Inputs $File)
     }
     $ModelUrl = "https://github.com/tesseract-ocr/tessdata_fast/raw/$($Lock.model_revision)/eng.traineddata"
-    Invoke-WebRequest -UseBasicParsing -Uri $ModelUrl -OutFile (Join-Path $Inputs 'eng.traineddata')
+    Save-LockedOcrInput -Uri $ModelUrl -Path (Join-Path $Inputs 'eng.traineddata')
 }
 & $Python (Join-Path $Root 'scripts\stage_windows_ocr.py') --inputs $Inputs --seven-zip $SevenZip
 if ($LASTEXITCODE -ne 0) { throw "OCR staging failed with exit code $LASTEXITCODE" }

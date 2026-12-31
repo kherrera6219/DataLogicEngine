@@ -133,6 +133,7 @@ async def _run_policy(monkeypatch, tmp_path, tier, axis, quality):
         (1.0, 1.0, 0.98),
     ],
 )
+@pytest.mark.usefixtures("app")
 async def test_high_risk_never_releases_or_promotes_even_perfect_evidence(
     monkeypatch, tmp_path, tier, axis, quality, score, after_decay
 ):
@@ -173,6 +174,7 @@ async def test_high_risk_never_releases_or_promotes_even_perfect_evidence(
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("app")
 async def test_standard_risk_releases_and_promotes_the_same_perfect_evidence(
     monkeypatch, tmp_path
 ):

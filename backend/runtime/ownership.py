@@ -178,14 +178,28 @@ class RuntimeLock:
     def _write_owner_record(self, payload: dict) -> None:
         metadata_path = self._metadata_path()
         temporary = metadata_path.with_suffix(".tmp")
-        temporary.write_text(json.dumps(payload, sort_keys=True), encoding="utf-8")
-        os.replace(temporary, metadata_path)
-        if sys.platform != "win32":
-            metadata_path.chmod(0o600)
-        else:
-            from backend.security.windows_acl import ensure_restricted_user_acl
+        try:
+            temporary.write_text(json.dumps(payload, sort_keys=True), encoding="utf-8")
+            if sys.platform != "win32":
+                temporary.chmod(0o600)
+            else:
+                from backend.security.windows_acl import ensure_restricted_user_acl
 
-            ensure_restricted_user_acl(metadata_path, required=True)
+                ensure_restricted_user_acl(temporary, required=True)
+            os.replace(temporary, metadata_path)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+    def record_upgrade(self, identity: InstallationIdentity) -> None:
+        """Publish the new version without releasing the lock or changing its owner."""
+        if not self.acquired or self.owner_record is None:
+            raise RuntimeOwnershipError("installation_upgrade_requires_runtime_lock")
+        if replace(self.identity, version=identity.version) != identity:
+            raise RuntimeOwnershipError("installation_identity_changed_during_upgrade")
+        updated = {**self.owner_record, "product_version": identity.version}
+        self._write_owner_record(updated)
+        self.owner_record = updated
+        self.identity = identity
 
 
 class RuntimeOwnership:
@@ -260,5 +274,5 @@ class RuntimeOwnership:
         finally:
             temporary.unlink(missing_ok=True)
         self.identity = upgraded
-        self.lock.identity = upgraded
+        self.lock.record_upgrade(upgraded)
         return upgraded

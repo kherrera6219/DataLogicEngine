@@ -6,9 +6,9 @@
 |---|---|
 | Document ID | DLE-USER-005 |
 | Title | Privacy, provider, retention, and AI limitations notice |
-| Document version | v1.3.2 |
-| Last updated | 2026-12-26 |
-| Product version | 4.5.0 |
+| Document version | v1.3.5 |
+| Last updated | 2026-12-28 |
+| Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | release_blocked |
 | Audience | Users, evaluators, administrators, privacy/security reviewers, and release authority |
@@ -22,15 +22,15 @@
 
 ## Important current status
 
-DataLogicEngine 4.5.0 is not approved for production or public distribution.
+DataLogicEngine 4.6.0 is not approved for production or public distribution.
 This notice describes the implemented and approved local-first contract while
 clearly retaining installed, independent, legal, security, provider, deletion,
 backup/restore, and release evidence that remains open. It is not a claim of
 certification, regulatory approval, or legal suitability for a particular use.
 
-The available 4.5.0 engineering installer is unsigned, and no installed or
+The available 4.6.0 engineering installer is unsigned, and no installed or
 provider acceptance is recorded for it. Earlier 4.4.x Program Files evidence is
-historical and cannot establish 4.5.0 all-output redaction/no-egress, provider,
+historical and cannot establish 4.6.0 all-output redaction/no-egress, provider,
 deletion/recovery, independent privacy, lifecycle, or exact signed-artifact
 acceptance; those gates remain open. Source integration does not alter the
 production/public release **NO-GO**.
@@ -77,6 +77,32 @@ app-owned memory/local records, and approved log/export/backup locations.
 ADR-0010 selects SeaweedFS 4.40-dle.1 as the implementation of the app-owned
 S3-compatible object-store capability for rebuilt installed qualification.
 Production use remains disabled until installed privacy/security acceptance.
+
+### Disclosure map for an evaluation
+
+| Operation | Data to review before consent | Destination and residual copies |
+|---|---|---|
+| Chat and refinement | User text, selected history, system instructions, retrieved excerpts and selected model | Owner-configured provider when remote inference is selected. Check provider terms separately. |
+| Document and media analysis | Extracted text, selected pages or sampled video frames | Local parsing may precede a provider request. Inspect selected content, saved history and derived indexes. |
+| Provider-hosted search | Query context and tool request, returned sources and citations | The configured provider performs search. Review its processing policy and preserve source provenance. |
+| Client and connector activity | Authorized arguments, result content, identifiers and tool outputs | Client or approved connector boundary. Treat output as untrusted and review downstream retention separately. |
+| Troubleshooting | Safe request references, status, redacted logs and selected diagnostics | Local support archive. Preview it, restrict sharing and remove copies under the approved support schedule. |
+
+Keep real patient information outside evaluation. Review third-party terms,
+obligations, incident response, data location and support access before any
+change of use. The supported market remains the United States.
+
+The [synthetic privacy checks](VERIFICATION_VALIDATION_REPORT.md#synthetic-privacy-and-deployment-review)
+used two fictional profiles. They cover specific export and support
+paths in a test fixture. Installed access, screenshots, incident response
+and supplier handling still need review. Do not use patient records to
+repeat these checks.
+
+Framework names in self-assessment reports are reference labels.
+They do not establish certification, independent review or approval for
+a deployment. The [reporting-period check](VERIFICATION_VALIDATION_REPORT.md#audit-custody-and-report-periods)
+found that out-of-period observations can count toward a pass rate.
+Verify each source record and its execution time before using a report.
 
 ## OpenAI, Google, and Anthropic processing
 
@@ -165,6 +191,28 @@ remain release gates.
 
 ## Retention
 
+Explicit local settings are stored in `config/retention-policies.json`
+under the managed runtime root. Access requires the owner administration
+boundary. The backup includes this policy file. Inspect the restored
+settings before resuming scheduled work. Unreadable settings block cleanup.
+Preview with `dry_run=true`. Only an explicit `dry_run=false` on the HTTP
+cleanup operation requests deletion. An archive prerequisite blocks the
+operation when archival is unavailable. Selecting a duration alone never
+proves erasure.
+
+| Store and purpose | Start and owner action | What remains to verify |
+|---|---|---|
+| Chat transcripts and search index for history | Session creation. Default 90 days, archive required. Check the selected batch and index before authorizing removal. | Reconcile failed index work, restored sessions and copied exports. |
+| Trace and staged capture for review | Trace creation. Default 180 days, archive required. Committed removal records a retryable capture receipt. | Inspect partial results. Reconcile outstanding receipts before claiming completion. |
+| Client jobs and object payloads for delivery | Job creation. Default 24-hour execution deadline. Access to completed results continues. | Set a separate approved disposal and hold schedule covering all stores. |
+| Knowledge, derived vectors, graphs and caches | Ingestion or cache insertion. The deployment owner controls source withdrawal. | Confirm source ownership, derived deletion and cache invalidation after restore. |
+| Audit, API logs, temporary files and archives | Creation or archival. Configurable categories exist. Session and trace cleanup do not sweep these categories. | Assign a custodian, retention clock, hold procedure and verified disposal for each class. |
+| Support copies, exports and backup media | Export or snapshot time. Recipient and deployment owner control each copy. | Record custody, expiry, hold release, restore reconciliation and removal evidence. |
+
+Before a hold, disable affected automated policies and restrict manual
+deletion. No automated legal hold workflow is asserted. Reconcile pending
+deletions and withdrawn consent before releasing a restored system for use.
+
 The owner must define retention for each deployment. Unless an approved policy
 states otherwise:
 
@@ -172,8 +220,9 @@ states otherwise:
   artifacts remain until the owner deletes them or a configured policy expires;
 - provider copies follow provider terms and account settings;
 - connector or external-service copies follow that service's policy;
-- gateway requests/results and coordination state use bounded expiry, including
-  encrypted large results in the app-owned object store;
+- a queued gateway job cannot start after its execution deadline. The owner
+  chose to keep completed results available to authorized callers. Expiry
+  does not remove SQL results, object copies, traces or backups.
 - exports remain wherever the owner saves or shares them;
 - support bundles remain in the selected local location until removed;
 - backups may outlive active-data deletion until their approved retention ends;

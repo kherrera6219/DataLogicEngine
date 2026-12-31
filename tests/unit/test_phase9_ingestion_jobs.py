@@ -1,5 +1,6 @@
 import time
 from pathlib import Path
+from threading import Event
 from unittest.mock import MagicMock
 from uuid import UUID
 
@@ -152,6 +153,89 @@ def test_async_status_is_read_from_postgresql_authority(app, tmp_path, monkeypat
         # A new service instance reads the same durable authority; no process-local
         # status dictionary is required.
         assert LocalKnowledgeIngestionService.get_async_status(ingestion_id) == status
+
+
+@pytest.mark.parametrize(
+    "sync,duplicate,expected",
+    [
+        (True, False, {"status": "pending_outbox"}),
+        (False, False, None),
+        (True, True, None),
+    ],
+)
+def test_first_committed_ingestion_status_includes_sync_outcome(
+    app, tmp_path, monkeypatch, sync, duplicate, expected
+):
+    """Read the first public checkpoint while the worker is still reporting it."""
+    monkeypatch.setenv("DATALOGIC_INGESTION_MANIFEST_DIR", str(tmp_path / "manifests"))
+    source = tmp_path / "corpus"
+    source.mkdir()
+    (source / "item.txt").write_text("test knowledge", encoding="utf-8")
+    service = LocalKnowledgeIngestionService(
+        rag_service=SingleChunkRag(), staging_root=tmp_path / "staging"
+    )
+    if duplicate:
+        direct = service.ingest_path(source)
+        prior = db.session.get(IngestionJob, UUID(direct.ingestion_id))
+        assert "neo4j_sync" not in prior.to_history_dict()
+        db.session.remove()
+
+    runner = IngestionJobRunner(app, max_workers=1)
+    monkeypatch.setitem(app.extensions, "dle_ingestion_job_runner", runner)
+    committed, release = Event(), Event()
+    report = runner._record_progress
+
+    def observe(job_id, checkpoint, counts):
+        report(job_id, checkpoint, counts)
+        if checkpoint == "materialization_pending":
+            committed.set()
+            if not release.wait(15):
+                raise TimeoutError("reader did not release the ingestion worker")
+
+    monkeypatch.setattr(runner, "_record_progress", observe)
+    try:
+        uid = service.ingest_path_async(source, sync_neo4j=sync, flask_app=app)
+        assert committed.wait(15)
+        # The worker uses a separate Flask context. Read only committed SQL.
+        db.session.remove()
+        status = service.get_async_status(uid)
+        history = db.session.get(IngestionJob, UUID(uid)).to_history_dict()
+        assert status["status"] == history["status"] == "materialization_pending"
+        assert status["chunks_created"] == (0 if duplicate else 1)
+        assert (
+            CrossStoreOutboxEvent.query.filter_by(
+                destination="neo4j", status="pending"
+            ).count()
+            == 1
+        )
+        assert status["neo4j_sync"] == expected
+        assert status["result"]["neo4j_sync"] == history["neo4j_sync"] == expected
+        receipt = history["_ka_lifecycle"]["authoritative_effect_receipt"]
+        assert receipt["idempotency_key"] == uid
+    finally:
+        db.session.remove()
+        release.set()
+        runner.stop()
+    assert service.get_async_status(uid) == status
+
+
+def test_resumed_ingestion_without_sync_option_records_null(app, tmp_path, monkeypatch):
+    monkeypatch.setenv("DATALOGIC_INGESTION_MANIFEST_DIR", str(tmp_path / "manifests"))
+    source = tmp_path / "resume.txt"
+    source.write_text("resumed source", encoding="utf-8")
+    job = _queued_job(source)
+    db.session.add(job)
+    db.session.commit()
+    uid = job.id
+    db.session.remove()
+    runner = IngestionJobRunner(app)
+    try:
+        runner._run_acquired(str(uid))
+    finally:
+        runner.stop()
+    saved = db.session.get(IngestionJob, uid)
+    assert saved.status == "materialization_pending"
+    assert saved.to_history_dict()["neo4j_sync"] is None
 
 
 def test_async_job_survives_original_source_removal_from_app_owned_staging(

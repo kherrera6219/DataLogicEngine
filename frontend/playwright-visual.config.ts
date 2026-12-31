@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import matrix from './tests/e2e/support/theme-matrix.json';
 
 const VISUAL_PORT = process.env.PLAYWRIGHT_VISUAL_PORT ?? '3102';
 const BASE_URL = `http://127.0.0.1:${VISUAL_PORT}`;
@@ -8,6 +9,7 @@ export default defineConfig({
   testMatch: ['**/*.spec.ts'],
   testIgnore: ['**/electron-route-sidebar-smoke.spec.ts'],
   timeout: 90 * 1000,
+  updateSnapshots: 'none',
   expect: {
     timeout: 15 * 1000,
   },
@@ -39,7 +41,8 @@ export default defineConfig({
       use: {
         ...devices['Desktop Chrome'],
         channel: process.env.CI ? 'chrome' : undefined,
-        viewport: { width: 1440, height: 900 },
+        viewport: matrix.viewport,
+        deviceScaleFactor: matrix.scale,
       },
     },
   ],

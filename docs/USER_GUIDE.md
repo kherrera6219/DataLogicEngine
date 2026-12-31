@@ -6,9 +6,9 @@
 |---|---|
 | Document ID | DLE-USER-001 |
 | Title | User guide |
-| Document version | v4.6.3 |
+| Document version | v4.6.5 |
 | Last updated | 2026-12-27 |
-| Product version | 4.5.0 |
+| Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | release_blocked |
 | Audience | Analysts, operators, pilot users, evaluators, and professional reviewers |
@@ -23,7 +23,7 @@
 ## Purpose
 
 Use this guide to check which evidence supports an answer, inspect a run,
-and decide when to ask for review. DataLogicEngine 4.5.0 is
+and decide when to ask for review. DataLogicEngine 4.6.0 is
 [release-blocked](RELEASE_READINESS_RECORD.md#current-decision). Start with
 the saved results below or see [Windows setup](setup/README.md) before
 using the desktop.
@@ -617,7 +617,7 @@ as pending, including provider checks during a first launch without paid calls.
 3. Release builds require trusted production code-signing evidence before public distribution.
 4. Provider-backed features require valid provider credentials and network access.
 5. Some graph/vector/object-store features require local data services to be started or initialized.
-6. The 4.5.0 installer is unsigned and has no recorded installed or
+6. The 4.6.0 installer is unsigned and has no recorded installed or
    live-provider acceptance. Source scans and tests do not establish those
    gates; installed verification remains in root `TODO.md`.
 

@@ -6,7 +6,9 @@ Provides unified interface for object/blob storage with support for:
 - Cloud: S3-compatible (AWS S3, MinIO, etc.)
 """
 
+from contextlib import closing
 import mimetypes
+import shutil
 import hashlib
 import logging
 import os
@@ -201,14 +203,11 @@ class LocalFileBackend(ObjectBackend):
             path = self._get_path(bucket, key)
             self._ensure_parent(path)
 
-            # Handle both bytes and file-like objects
             if isinstance(data, bytes):
-                content = data
+                path.write_bytes(data)
             else:
-                content = data.read()
-
-            # Write object
-            path.write_bytes(content)
+                with path.open("wb") as target:
+                    shutil.copyfileobj(data, target, length=1024 * 1024)
 
             # Write metadata if provided
             if content_type or metadata:
@@ -221,7 +220,7 @@ class LocalFileBackend(ObjectBackend):
 
                 meta_path.write_text(json.dumps(meta))
 
-            logger.debug(f"Stored object: {bucket}/{key} ({len(content)} bytes)")
+            logger.debug(f"Stored object: {bucket}/{key} ({path.stat().st_size} bytes)")
             return key
         except Exception as e:
             logger.error(f"Failed to store object {bucket}/{key}: {e}")
@@ -414,7 +413,8 @@ class S3Backend(ObjectBackend):
         """Download object from S3."""
         try:
             response = self.client.get_object(Bucket=bucket, Key=key)
-            return response["Body"].read()
+            with closing(response["Body"]) as stream:
+                return stream.read()
         except Exception as e:
             logger.error(f"S3 get failed for {bucket}/{key}: {e}")
             raise
@@ -518,6 +518,23 @@ class S3Backend(ObjectBackend):
         except Exception as e:
             logger.error(f"Failed to create bucket {bucket}: {e}")
             return False
+
+
+def object_sha256(store, bucket: str, key: str) -> str:
+    """Independently hash the stored bytes without loading the entire object."""
+    backend = getattr(store, "_backend", store)
+    if isinstance(backend, S3Backend):
+        stream = backend.client.get_object(Bucket=bucket, Key=key)["Body"]
+    elif isinstance(backend, LocalFileBackend):
+        stream = backend._get_path(bucket, key).open("rb")
+    else:
+        # Custom adapters implement only the byte-oriented storage contract.
+        return hashlib.sha256(store.get(bucket, key)).hexdigest()
+    digest = hashlib.sha256()
+    with closing(stream):
+        while chunk := stream.read(1024 * 1024):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 class ObjectStore:

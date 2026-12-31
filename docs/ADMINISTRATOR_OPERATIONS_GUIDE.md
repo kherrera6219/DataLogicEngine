@@ -6,9 +6,9 @@
 |---|---|
 | Document ID | DLE-USER-003 |
 | Title | Administrator and operations guide |
-| Document version | v1.5.0 |
-| Last updated | 2026-12-26 |
-| Product version | 4.5.0 |
+| Document version | v1.5.1 |
+| Last updated | 2026-12-27 |
+| Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | qualification_only |
 | Audience | Single owner/operator, Windows administrators, support engineers, and release reviewers |
@@ -20,6 +20,45 @@
 | Next-review trigger | Service, readiness, migration, backup, recovery, gateway, connector, diagnostics, or incident-control change |
 | Requirements and evidence | Product requirements, architecture, runbook sources, tests, and installed qualification evidence |
 
+## Production preflight and recovery
+
+1. In the intended launch environment run `python scripts/validate_production_config.py`.
+   The command reads declarations from that process only. It does not open
+   the vault or contact a service. A nonzero exit blocks that configuration.
+   Even an accepted declaration requires live startup and installed checks.
+2. Require the complete five-service manifest. Check the profile, effective
+   cookie protection, trusted origins, timeout values and secret source.
+   Use the packaged handoff on the desktop. Keep loopback HTTP isolated
+   on the owner host. The same-host gateway profile requires approved HTTPS
+   origins and secure cookies. Avoid plaintext overrides, including copied
+   environment files. Keep experimental audit settings visible in the
+   incident record without asserting a verified egress boundary.
+3. If the vault cannot be read, stop dependent work and preserve the exact
+   encrypted bytes with restricted access. Have the owner verify the Windows
+   identity and recover the matching key and application state on an
+   isolated host. Never overwrite the original or generate a replacement
+   to make startup succeed. Rotation requires a verified recovery point,
+   a controlled migration, a read-back test and a recorded rollback plan.
+4. When an operation returns 429 `OWNER_BUSY`, keep navigation available.
+   Honor `Retry-After` and retain any idempotency key. Per app, the owner has
+   two model slots, one media slot, two connector slots and one export slot.
+   Queued jobs have a separate admission limit. Do not infer host capacity
+   or safe multi-process scaling from these conservative limits.
+5. Refuse new writes when a mandatory store or the shutdown drain is
+   unhealthy. Preserve a failed-stop receipt, request ID, component, time
+   and safe reason. Confirm no dependent writer remains before backup.
+   After recovery, compare readiness, queue depth, pending cleanup receipts
+   and restored relationships. Do not replay provider work automatically.
+
+For a local incident, record the start time, owner acknowledgement,
+affected operation, dependency and next check. Escalate lost records,
+unreadable keys, unauthorized disclosure or unknown integrity immediately.
+Treat insufficient latency observations as unknown. Capture a fresh sample
+before clearing a warning. Close the event only with evidence of service
+recovery, an audit review and disposition of pending work. Use a consented
+local preview before any support export. No automatic outbound reporting
+is authorized.
+
 ## Operating boundary
 
 **December 26 hold.** The unsigned Stage 4 build of 4.5.0 passed installed
@@ -30,7 +69,7 @@ Paid model runs remain blocked. Match the installer SHA-256 to the
 using any observations from another session. Installed acceptance is open.
 Production/public release remains **NO-GO**.
 
-DataLogicEngine 4.5.0 is a single-owner local-first Windows application. The
+DataLogicEngine 4.6.0 is a single-owner local-first Windows application. The
 normal desktop profile binds the backend and internal services to installation-
 specific local boundaries. The application owns PostgreSQL, Redis, Neo4j,
 ChromaDB, and app-owned S3-compatible object-store production responsibilities; externally managed databases

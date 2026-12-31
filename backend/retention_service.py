@@ -11,6 +11,17 @@ Supports automated cleanup via scheduled tasks (Celery).
 """
 
 import logging
+from contextlib import contextmanager, nullcontext
+from pathlib import Path
+from flask import current_app, has_app_context
+
+from backend.retention_store import (
+    TRACE_BATCH_SIZE,
+    PolicyStore,
+    validate_settings,
+    queue_trace_cleanup,
+    finish_trace_cleanup,
+)
 from datetime import datetime, timedelta, UTC
 from typing import Dict, List, Any, Optional
 from dataclasses import dataclass
@@ -62,7 +73,7 @@ class DataRetentionService:
         RetentionCategory.API_LOGS: 30,  # 1 month
     }
 
-    def __init__(self, db_session=None):
+    def __init__(self, db_session=None, *, runtime_root=None):
         """
         Initialize the retention service.
 
@@ -71,8 +82,28 @@ class DataRetentionService:
         """
         self.db_session = db_session
         self.policies: Dict[RetentionCategory, RetentionPolicy] = {}
+        if runtime_root is None and has_app_context():
+            runtime_root = current_app.extensions["dle_runtime"].runtime_root
+        self.store = (
+            PolicyStore(Path(runtime_root), {c.value for c in RetentionCategory})
+            if runtime_root is not None
+            else None
+        )
         self._init_default_policies()
-        logger.info("DataRetentionService initialized")
+        self._reload()
+
+    def _reload(self):
+        if self.store is None:
+            return
+        overrides = self.store.read()
+        self._init_default_policies()
+        for name, settings in overrides.items():
+            category = RetentionCategory(name)
+            self.policies[category] = RetentionPolicy(
+                category=category,
+                description=f"Custom {settings['retention_days']}-day retention for {name}",
+                **settings,
+            )
 
     def _init_default_policies(self):
         """Initialize with default retention policies."""
@@ -87,6 +118,7 @@ class DataRetentionService:
 
     def get_policy(self, category: RetentionCategory) -> Optional[RetentionPolicy]:
         """Get the retention policy for a category."""
+        self._reload()
         return self.policies.get(category)
 
     def set_policy(
@@ -108,6 +140,14 @@ class DataRetentionService:
         Returns:
             The updated RetentionPolicy
         """
+        values = dict(
+            retention_days=retention_days,
+            enabled=enabled,
+            archive_before_delete=archive_before_delete,
+        )
+        validate_settings(values)
+        if self.store is not None:
+            self.store.update(category.value, values)
         policy = RetentionPolicy(
             category=category,
             retention_days=retention_days,
@@ -123,6 +163,7 @@ class DataRetentionService:
 
     def list_policies(self) -> List[Dict[str, Any]]:
         """Get all retention policies as a list of dictionaries."""
+        self._reload()
         return [
             {
                 "category": policy.category.value,
@@ -144,6 +185,15 @@ class DataRetentionService:
             raise ValueError(f"No policy defined for category: {category}")
         return datetime.now(UTC) - timedelta(days=policy.retention_days)
 
+    @contextmanager
+    def _confirmed_policy(self, policy):
+        # Hold the same cross-process lock as PUT from the final read through
+        # commit. A changed policy invalidates all remaining selections.
+        with self.store.mutation_guard() if self.store else nullcontext():
+            if self.get_policy(policy.category) != policy:
+                raise RuntimeError("Retention policy changed during cleanup")
+            yield
+
     def cleanup_sessions(self, dry_run: bool = False) -> Dict[str, Any]:
         """
         Clean up old session data.
@@ -154,7 +204,7 @@ class DataRetentionService:
         Returns:
             Summary of cleanup operation
         """
-        policy = self.policies.get(RetentionCategory.SESSIONS)
+        policy = self.get_policy(RetentionCategory.SESSIONS)
         if not policy or not policy.enabled:
             return {"status": "skipped", "reason": "Policy disabled"}
 
@@ -188,25 +238,34 @@ class DataRetentionService:
                 from backend.storage.chat_index_coordination import chat_index_guard
 
                 runtime = current_app.extensions["dle_runtime"]
-                with chat_index_guard(runtime.runtime_root):
-                    query = ChatSession.query.filter(ChatSession.created_at < cutoff)
-                    result["eligible_count"] = query.count()
-                    # Limit each run; each successfully completed session commits
-                    # independently so a later failure is accurately reported.
-                    sessions = (
-                        query.order_by(ChatSession.created_at, ChatSession.id)
-                        .limit(SESSION_CLEANUP_BATCH_SIZE)
-                        .all()
-                    )
-                    if sessions:
-                        rag = get_rag_service()
-                        for chat_session in sessions:
-                            rag.delete_chat_session(str(chat_session.id))
-                            from backend.storage.chat_index_recovery import (
-                                remove_session_retries,
-                            )
+                from backend.storage.chat_index_recovery import remove_session_retries
 
-                            remove_session_retries(db.session, chat_session.id)
+                query = ChatSession.query.filter(ChatSession.created_at < cutoff)
+                result["eligible_count"] = query.count()
+                ids = (
+                    query.with_entities(ChatSession.id)
+                    .order_by(ChatSession.created_at, ChatSession.id)
+                    .limit(SESSION_CLEANUP_BATCH_SIZE)
+                    .all()
+                )
+                if ids:
+                    rag = get_rag_service()
+                    for (session_id,) in ids:
+                        # Yield to other writers between transcripts and recheck
+                        # eligibility after acquiring the mutation lock.
+                        with (
+                            chat_index_guard(runtime.runtime_root),
+                            self._confirmed_policy(policy),
+                        ):
+                            chat_session = (
+                                query.filter(ChatSession.id == session_id)
+                                .with_for_update()
+                                .first()
+                            )
+                            if chat_session is None:
+                                continue
+                            rag.delete_chat_session(str(session_id))
+                            remove_session_retries(db.session, session_id)
                             db.session.delete(chat_session)
                             db.session.commit()
                             result["deleted_count"] += 1
@@ -229,7 +288,7 @@ class DataRetentionService:
 
     def cleanup_trace_runs(self, dry_run: bool = False) -> Dict[str, Any]:
         """Clean up old trace run data."""
-        policy = self.policies.get(RetentionCategory.TRACE_RUNS)
+        policy = self.get_policy(RetentionCategory.TRACE_RUNS)
         if not policy or not policy.enabled:
             return {"status": "skipped", "reason": "Policy disabled"}
 
@@ -248,32 +307,56 @@ class DataRetentionService:
             )
             from models import TraceRun
 
-            query = TraceRun.query.filter(TraceRun.created_at < cutoff)
-            run_ids = [
-                str(row[0]) for row in query.with_entities(TraceRun.run_id).all()
-            ]
-            count = len(run_ids)
-            result["eligible_count"] = count
+            with self._confirmed_policy(policy) if not dry_run else nullcontext():
+                query = TraceRun.query.filter(TraceRun.created_at < cutoff)
+                if has_app_context():
+                    if not dry_run and not policy.archive_before_delete:
+                        if not finish_trace_cleanup(db):
+                            result["status"] = "partial"
+                            return result
+                    count = query.count()
+                else:
+                    count = len(query.with_entities(TraceRun.run_id).all())
+                result["eligible_count"] = count
 
-            if not dry_run and count > 0:
+                if dry_run or not count:
+                    result["status"] = "success"
+                    return result
                 if policy.archive_before_delete:
                     result["status"] = "error"
                     result["error"] = (
                         "Trace archival is unavailable; no traces were deleted"
                     )
                     return result
-                purge_staged_capture_runs(run_ids)
-                query.delete(synchronize_session=False)
-                db.session.commit()
-                result["deleted_count"] = count
-                logger.info(f"Deleted {count} trace runs older than {cutoff}")
 
-            result["status"] = "success"
-        except ImportError:
-            result["status"] = "skipped"
-            result["reason"] = "Trace models not available"
+                selected = query.with_entities(TraceRun.run_id)
+                if has_app_context():
+                    selected = (
+                        selected.order_by(TraceRun.created_at, TraceRun.run_id)
+                        .limit(TRACE_BATCH_SIZE)
+                        .with_for_update()
+                    )
+                ids = [row[0] for row in selected.all()]
+                if ids:
+                    if has_app_context():
+                        queue_trace_cleanup(db, ids)
+                        query = query.filter(TraceRun.run_id.in_(ids))
+                    removed = query.delete(synchronize_session=False)
+                    if has_app_context() and removed != len(ids):
+                        raise RuntimeError("Trace selection changed during cleanup")
+                    db.session.commit()
+                    result["deleted_count"] = len(ids)
+                    if has_app_context():
+                        if not finish_trace_cleanup(db):
+                            result["status"] = "partial"
+                            return result
+                    else:
+                        purge_staged_capture_runs([str(key) for key in ids])
+                result["status"] = "partial" if len(ids) < count else "success"
         except Exception:
-            logger.exception("Trace run cleanup failed")
+            if "db" in locals():
+                db.session.rollback()
+            logger.error("Trace run cleanup failed")
             result["status"] = "error"
             result["error"] = "Trace run cleanup failed"
 

@@ -12,6 +12,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DialogTrigger,
 } from '@/components/ui/dialog';
 import { useToast } from '@/components/ui/use-toast';
 import { request } from '@/lib/api';
@@ -80,7 +81,6 @@ interface OfflineQueueProps {
 
 export function OfflineQueueManager({ refreshKey, onReplayed }: OfflineQueueProps) {
   const { toast } = useToast();
-  const [open, setOpen] = useState(false);
   const [snapshot, setSnapshot] = useState<OfflineQueueSnapshot | null>(null);
   const [refreshing, setLoading] = useState(true);
   const [loadedKey, setLoadedKey] = useState(refreshKey);
@@ -231,99 +231,97 @@ export function OfflineQueueManager({ refreshKey, onReplayed }: OfflineQueueProp
   };
 
   return (
-    <>
-      <Button
-        variant="outline"
-        size="sm"
-        className="h-8 gap-2"
-        onClick={() => setOpen(true)}
-        aria-label={`Review offline replay queue${snapshot ? `, ${pendingCount} pending${reviewLabel}` : ''}`}
-      >
-        <Archive className="h-3.5 w-3.5" aria-hidden="true" />
-        Replay Queue{snapshot ? ` (${pendingCount}${reviewLabel})` : ''}
-      </Button>
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-8 gap-2"
+          aria-label={`Review offline replay queue${snapshot ? `, ${pendingCount} pending${reviewLabel}` : ''}`}
+        >
+          <Archive className="h-3.5 w-3.5" aria-hidden="true" />
+          Replay Queue{snapshot ? ` (${pendingCount}${reviewLabel})` : ''}
+        </Button>
+      </DialogTrigger>
+      <DialogContent size="xl" className="max-h-[88vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Offline Replay Queue</DialogTitle>
+          <DialogDescription>
+            Review redacted metadata for encrypted transient-failure requests. Replay always re-runs current policy and budget checks.
+          </DialogDescription>
+        </DialogHeader>
 
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent size="xl" className="max-h-[88vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>Offline Replay Queue</DialogTitle>
-            <DialogDescription>
-              Review redacted metadata for encrypted transient-failure requests. Replay always re-runs current policy and budget checks.
-            </DialogDescription>
-          </DialogHeader>
+        <div className="sr-only" aria-live="polite">{announcement}</div>
+        {error && <p role="alert" className="rounded-md border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-700 dark:text-red-300">{error}</p>}
 
-          <div className="sr-only" aria-live="polite">{announcement}</div>
-          {error && <p role="alert" className="rounded-md border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-700 dark:text-red-300">{error}</p>}
-
-          {loading ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">Loading encrypted queue metadata...</p>
-          ) : snapshot ? (
-            <div className="space-y-4">
-              <div className="flex flex-wrap gap-3 rounded-md border p-3 text-sm">
-                <span><strong>{pendingCount}</strong> pending</span>
-                <span><strong>{snapshot.counts.completed ?? 0}</strong> completed</span>
-                <span><strong>{snapshot.counts.failed ?? 0}</strong> failed</span>
-                <span className="text-muted-foreground">Snapshot: {formatDate(snapshot.snapshot_at)}</span>
-              </div>
-
-              {reviewCount > 0 && (
-                <p role="status" aria-live="polite" aria-atomic="true" className="rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-sm text-amber-950 dark:text-amber-100">
-                  <strong>{reviewCount} for review.</strong> Replay skips these requests. {reviewWarning}
-                </p>
-              )}
-
-              {orderedItems.length ? (
-                <ul className="space-y-3" aria-label="Offline queue records">
-                  {orderedItems.map((item) => (
-                    <li key={item.id} className="rounded-md border p-4">
-                      <div className="flex items-start justify-between gap-4">
-                        <div className="min-w-0 space-y-1 text-sm [overflow-wrap:anywhere]">
-                          <p className="font-semibold">{item.status === 'review_required' ? 'Review required' : item.status || 'unknown'} · {item.failure_class || 'failure class unavailable'}</p>
-                          <p className="font-mono text-xs text-muted-foreground">ID {item.id}</p>
-                          <p>Created: {formatDate(item.created_at)} · Expires: {formatDate(item.expires_at)}</p>
-                          <p>{item.encrypted ? 'Encrypted payload' : 'Encryption state unavailable'} · {item.payload_bytes ?? 'Unknown'} bytes · {item.attempts ?? 0} replay attempts</p>
-                          {item.last_error && <p className="text-red-700 dark:text-red-300">Last error: {item.last_error}</p>}
-                          {item.response?.run_id && (
-                            <Link className="underline" href={`/runs/view?trace=${encodeURIComponent(item.response.run_id)}`}>
-                              {item.status === 'completed' ? 'View written answer' : `Run: ${item.response.run_id}`}
-                            </Link>
-                          )}
-                        </div>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => void handleDelete(item)}
-                          disabled={action !== null}
-                          aria-label={`Delete queue record ${item.id.slice(0, 8)}`}
-                        >
-                          <Trash2 className="h-4 w-4" aria-hidden="true" />
-                        </Button>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="rounded-md border border-dashed p-8 text-center text-sm text-muted-foreground">The offline replay queue is empty.</p>
-              )}
+        {loading ? (
+          <p className="py-8 text-center text-sm text-muted-foreground">Loading encrypted queue metadata...</p>
+        ) : snapshot ? (
+          <div className="space-y-4">
+            <div className="flex flex-wrap gap-3 rounded-md border p-3 text-sm">
+              <span><strong>{pendingCount}</strong> pending</span>
+              <span><strong>{snapshot.counts.completed ?? 0}</strong> completed</span>
+              <span><strong>{snapshot.counts.failed ?? 0}</strong> failed</span>
+              <span className="text-muted-foreground">Snapshot: {formatDate(snapshot.snapshot_at)}</span>
             </div>
-          ) : null}
 
-          <DialogFooter className="flex-wrap gap-2 sm:space-x-0">
-            <Button variant="outline" onClick={() => void refresh(true)} disabled={loading || action !== null}>
-              <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" /> Refresh
-            </Button>
-            <Button variant="outline" onClick={handleExport} disabled={!snapshot || loading || action !== null}>
-              <Download className="mr-2 h-4 w-4" aria-hidden="true" /> Export redacted metadata
-            </Button>
-            <Button variant="destructive" onClick={() => void handleClear()} disabled={!itemCount || loading || action !== null}>
-              <Trash2 className="mr-2 h-4 w-4" aria-hidden="true" /> Clear queue
-            </Button>
-            <Button onClick={() => void handleReplay()} disabled={!pendingCount || loading || action !== null}>
-              <Play className="mr-2 h-4 w-4" aria-hidden="true" /> {action === 'replay' ? 'Replaying...' : 'Replay pending'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </>
+            {reviewCount > 0 && (
+              <p role="status" aria-live="polite" aria-atomic="true" className="rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-sm text-amber-950 dark:text-amber-100">
+                <strong>{reviewCount} for review.</strong> Replay skips these requests. {reviewWarning}
+              </p>
+            )}
+
+            {orderedItems.length ? (
+              <ul className="space-y-3" aria-label="Offline queue records">
+                {orderedItems.map((item) => (
+                  <li key={item.id} className="rounded-md border p-4">
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="min-w-0 space-y-1 text-sm [overflow-wrap:anywhere]">
+                        <p className="font-semibold">{item.status === 'review_required' ? 'Review required' : item.status || 'unknown'} · {item.failure_class || 'failure class unavailable'}</p>
+                        <p className="font-mono text-xs text-muted-foreground">ID {item.id}</p>
+                        <p>Created: {formatDate(item.created_at)} · Expires: {formatDate(item.expires_at)}</p>
+                        <p>{item.encrypted ? 'Encrypted payload' : 'Encryption state unavailable'} · {item.payload_bytes ?? 'Unknown'} bytes · {item.attempts ?? 0} replay attempts</p>
+                        {item.last_error && <p className="text-red-700 dark:text-red-300">Last error: {item.last_error}</p>}
+                        {item.response?.run_id && (
+                          <Link className="underline" href={`/runs/view?trace=${encodeURIComponent(item.response.run_id)}`}>
+                            {item.status === 'completed' ? 'View written answer' : `Run: ${item.response.run_id}`}
+                          </Link>
+                        )}
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => void handleDelete(item)}
+                        disabled={action !== null}
+                        aria-label={`Delete queue record ${item.id.slice(0, 8)}`}
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      </Button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="rounded-md border border-dashed p-8 text-center text-sm text-muted-foreground">The offline replay queue is empty.</p>
+            )}
+          </div>
+        ) : null}
+
+        <DialogFooter className="flex-wrap gap-2 sm:space-x-0">
+          <Button variant="outline" onClick={() => void refresh(true)} disabled={loading || action !== null}>
+            <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" /> Refresh
+          </Button>
+          <Button variant="outline" onClick={handleExport} disabled={!snapshot || loading || action !== null}>
+            <Download className="mr-2 h-4 w-4" aria-hidden="true" /> Export redacted metadata
+          </Button>
+          <Button variant="destructive" onClick={() => void handleClear()} disabled={!itemCount || loading || action !== null}>
+            <Trash2 className="mr-2 h-4 w-4" aria-hidden="true" /> Clear queue
+          </Button>
+          <Button onClick={() => void handleReplay()} disabled={!pendingCount || loading || action !== null}>
+            <Play className="mr-2 h-4 w-4" aria-hidden="true" /> {action === 'replay' ? 'Replaying...' : 'Replay pending'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

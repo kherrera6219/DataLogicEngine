@@ -39,7 +39,7 @@ export function Breadcrumbs({
       className={cn("flex items-center text-xs font-medium text-gray-500", className)}
       {...props}
     >
-      <ol className="flex items-center gap-2">
+      <ol className="flex flex-wrap items-center gap-2">
         {showHome && (
           <li>
             <Link

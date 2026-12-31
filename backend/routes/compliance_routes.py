@@ -291,37 +291,43 @@ def map_regulatory_to_compliance():
 @api_admin_required
 def export_audit_logs_route():
     """Export audit logs to CSV."""
-    from backend.security.audit_logger import AuditLogger
-    import os
+    from io import BytesIO
+    from pathlib import Path
+    from tempfile import TemporaryDirectory
+
     from flask import send_file
+    from backend.security.audit_logger import AuditExportLimitExceeded
+    from extensions import audit_logger
 
     try:
         days = request.args.get("days", 30, type=int)
-
-        filename = f"audit_export_{datetime.now().strftime('%Y%m%d%H%M%S')}.csv"
-        filepath = os.path.join("logs", "audit", filename)
-
-        os.makedirs(os.path.dirname(filepath), exist_ok=True)
-
-        logger_instance = AuditLogger()
-        end_time = datetime.now()
+        end_time = datetime.now(UTC)
         start_time = end_time - timedelta(days=days)
+        filename = f"audit_export_{end_time:%Y%m%d%H%M%S}.csv"
 
-        count = logger_instance.export_to_csv(
-            filepath, start_time=start_time, end_time=end_time
-        )
-
-        if count == 0:
-            return jsonify(
-                {
-                    "status": "success",
-                    "message": "No logs found for the specified period",
-                    "count": 0,
-                }
+        # Isolate simultaneous exports and release the file before responding,
+        # including on Windows where an open download would prevent removal.
+        with TemporaryDirectory(dir=audit_logger.log_dir) as directory:
+            filepath = Path(directory) / filename
+            count = audit_logger.export_to_csv(
+                str(filepath), start_time=start_time, end_time=end_time
             )
+            if count == 0:
+                return jsonify(
+                    {
+                        "status": "success",
+                        "message": "No logs found for the specified period",
+                        "count": 0,
+                    }
+                )
+            content = filepath.read_bytes()
 
-        return send_file(filepath, as_attachment=True, download_name=filename)
+        return send_file(BytesIO(content), as_attachment=True, download_name=filename)
 
+    except AuditExportLimitExceeded:
+        return jsonify(
+            {"status": "error", "message": AuditExportLimitExceeded.public_message}
+        ), 422
     except Exception as e:
         current_app.logger.error(f"Error exporting audit logs: {str(e)}")
         return jsonify(
@@ -351,13 +357,11 @@ def export_compliance_report():
         framework_val = payload.framework
         framework = ComplianceFramework(framework_val)
 
-        data_points = payload.data_points
-
         report = compliance_reporter.generate_report(
             framework=framework,
-            start_date=datetime.now(UTC),
-            end_date=datetime.now(UTC),
-            data_points=data_points,
+            start_date=None,
+            end_date=None,
+            data_points=payload.data_points,
         )
 
         pdf_path = report.get("pdf_export_path")

@@ -6,9 +6,9 @@
 |---|---|
 | Document ID | DLE-USER-002 |
 | Title | Installation and lifecycle guide |
-| Document version | v1.6.0 |
-| Last updated | 2026-12-26 |
-| Product version | 4.5.0 |
+| Document version | v1.6.2 |
+| Last updated | 2026-12-27 |
+| Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | qualification_only |
 | Audience | Supported users, evaluators, desktop administrators, and release reviewers |
@@ -22,7 +22,11 @@
 
 ## Current distribution status
 
-**Engineering evaluation only.** DataLogicEngine 4.5.0 remains
+**Version boundary.** Commands naming a 4.5.0 installer below are historical.
+For 4.6.0 use only a separately verified candidate with matching source,
+signature status and SHA-256. A version number alone is insufficient.
+
+**Engineering evaluation only.** DataLogicEngine 4.6.0 remains
 [release-blocked](RELEASE_READINESS_RECORD.md#current-decision). The
 [December 26 handoff](../HANDOFF.md#windows-installation-evidence) records an
 unsigned Stage 4 installation on the engineering workstation. All 5,165
@@ -37,6 +41,24 @@ retained data and provider behavior still require acceptance.
 | You need a production installer | Wait for a signed artifact and an approved [release record](RELEASE_READINESS_RECORD.md#current-decision). |
 
 ### Identify the Windows build
+
+Check the [4.6.0 build record](../reports/production-readiness/2026/pr90/Engineering-build-4.6.0.json)
+and the [contract index](generated/PRODUCTION_CONTRACT_INDEX.md#product-and-installer).
+The engineering package came from `b700ecff`. From the review worktree,
+use PowerShell to compare the file without launching it.
+
+```powershell
+$installer = 'dist/PR90-b700ecff/installer/DataLogicEngine Setup 4.6.0.exe'
+$expected = 'a0bff46133075ab10ed839f1daa801090421029f478b30a90e021d6d23719cf8'
+$actual = Get-FileHash -LiteralPath $installer -Algorithm SHA256 -ErrorAction Stop
+if ($actual.Hash -ne $expected) { throw 'Installer hash mismatch. Stop here.' }
+$actual.Hash
+```
+
+All 5,207 extracted files matched the unpacked build. The installer is unsigned.
+A matching digest establishes identity only. Leave the installer closed.
+
+#### Historical Stage 4 identification
 
 Several builds share the same filename and displayed version. The Stage 4
 candidate came from the [Windows workflow](https://github.com/kherrera6219/DataLogicEngine/actions/runs/51918823943)

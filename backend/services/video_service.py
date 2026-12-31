@@ -38,6 +38,27 @@ def _load_cv2():
 CV2 = None
 
 
+class VideoAnalysisError(RuntimeError):
+    """Only known failure reasons can cross the public API boundary."""
+
+    NO_FRAMES = "No readable video frames were found"
+    UNAVAILABLE = "Vision analysis is unavailable"
+    INCOMPLETE = "Vision analysis could not be completed"
+    NO_ANALYSIS = "The vision provider did not return an analysis"
+    FAILED = "Video analysis was unsuccessful"
+
+    def public_message(self) -> str:
+        for message in (
+            self.NO_FRAMES,
+            self.UNAVAILABLE,
+            self.INCOMPLETE,
+            self.NO_ANALYSIS,
+        ):
+            if self.args == (message,):
+                return message
+        return self.FAILED
+
+
 class VideoService:
     """
     Manages video processing pipelines using CV2 and Vision AI.
@@ -61,19 +82,10 @@ class VideoService:
         """
         logger.info("Starting production video analysis...")
 
-        # 1. Extract Frames
         frames = self.extract_frames_sync(video_bytes, interval_sec=10, max_frames=5)
         if not frames:
-            return {"error": "Failed to extract frames from video"}
-
-        # 2. Vision Analysis via Gateway
-        try:
-            # We use the existing LLM gateway if available, or fallback to direct OpenAI if needed
-            # For this implementation, we'll assume a vision-capable model is used
-            summary = await self._analyze_frames_with_llm(frames)
-        except Exception as e:
-            logger.error(f"Vision analysis failed: {e}")
-            summary = "Error performing visual analysis."
+            raise VideoAnalysisError(VideoAnalysisError.NO_FRAMES)
+        summary = await self._analyze_frames_with_llm(frames)
 
         return {
             "duration_estimated": len(frames) * 10,
@@ -109,13 +121,14 @@ class VideoService:
             tfile.write(video_bytes)
             temp_path = tfile.name
 
+        cap = None
         try:
             cap = CV2.VideoCapture(temp_path)
             fps = cap.get(CV2.CAP_PROP_FPS)
             if fps == 0:
                 fps = 30  # Fallback
 
-            frame_interval = int(fps * interval_sec)
+            frame_interval = max(1, int(fps * interval_sec))
             count = 0
             success, image = cap.read()
 
@@ -131,10 +144,13 @@ class VideoService:
                 success, image = cap.read()
                 count += 1
 
-            cap.release()
         finally:
-            if os.path.exists(temp_path):
-                os.remove(temp_path)
+            try:
+                if cap is not None:
+                    cap.release()
+            finally:
+                if os.path.exists(temp_path):
+                    os.remove(temp_path)
 
         return frames_bytes
 
@@ -143,10 +159,7 @@ class VideoService:
         Sends extracted frames to a vision model via the LLM Gateway.
         """
         if not self.llm_gateway:
-            logger.warning(
-                "LLM Gateway not provided to VideoService, returning mock summary."
-            )
-            return f"Video Analysis: Found {len(frames_bytes)} frames. (Gateway not connected)"
+            raise VideoAnalysisError(VideoAnalysisError.UNAVAILABLE)
 
         logger.info(
             f"Analyzing {len(frames_bytes)} frames with Vision LLM via Gateway..."
@@ -184,14 +197,15 @@ class VideoService:
 
         try:
             response = await self.llm_gateway.process(request)
-            if response.ok:
-                return response.content
-            else:
-                logger.error(f"Gateway video analysis failed: {response.error}")
-                return f"Vision analysis error: {response.error}"
-        except Exception as e:
-            logger.error(f"Exception during gateway video analysis: {e}")
-            return f"Vision analysis exception: {str(e)}"
+        except Exception as exc:
+            raise VideoAnalysisError(VideoAnalysisError.INCOMPLETE) from exc
+        if (
+            not response.ok
+            or not isinstance(response.content, str)
+            or not response.content.strip()
+        ):
+            raise VideoAnalysisError(VideoAnalysisError.NO_ANALYSIS)
+        return response.content
 
 
 _fallback_video_service: VideoService | None = None

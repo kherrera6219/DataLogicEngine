@@ -4,8 +4,8 @@
 |---|---|
 | Document ID | DLE-90-001 |
 | Title | Evidence index |
-| Document version | v1.1.0 |
-| Last updated | 2026-12-26 |
+| Document version | v1.1.1 |
+| Last updated | 2026-12-27 |
 | Status | Reference |
 | Audience | Reviewers and maintainers |
 | Owner | Quality Engineering |
@@ -14,6 +14,8 @@ Start with the [release decision](../RELEASE_READINESS_RECORD.md). Match the sou
 
 | Question | Reference |
 |---|---|
+| What did the PR90 review find? | [Full report](../../reports/production-readiness/2026/pr90/README.md) · [Original PDF](../../reports/production-readiness/2026/pr90/Production-readiness-review.pdf) · [Current status by finding](../../reports/production-readiness/2026/pr90/Remediation-status-4.6.0.csv) |
+| What did the 4.6.0 checks establish? | [Source verification](../../reports/production-readiness/2026/pr90/Verification-4.6.0.json) and [unsigned installer comparison](../../reports/production-readiness/2026/pr90/Engineering-build-4.6.0.json). The [remaining tasks](../../TODO.md#pr90-follow-up) include installed qualification. |
 | Which tests cover a requirement? | [Requirements traceability](../REQUIREMENTS_TRACEABILITY.md) |
 | Which checks ran and what remains open? | [Verification and validation](../VERIFICATION_VALIDATION_REPORT.md) |
 | What did the AI evaluation measure? | [System card](../evaluation/AI_SYSTEM_CARD.md) |

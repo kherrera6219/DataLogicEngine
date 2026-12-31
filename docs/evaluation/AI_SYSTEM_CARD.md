@@ -6,9 +6,9 @@
 |---|---|
 | Document ID | DLE-ASR-003 |
 | Title | AI system card and evaluation report |
-| Document version | v1.5.1 |
-| Last updated | 2026-12-26 |
-| Product version | 4.5.0 |
+| Document version | v1.5.4 |
+| Last updated | 2026-12-28 |
+| Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | release_blocked |
 | Audience | Users, evaluators, AI assurance reviewers, risk reviewers, and release authority |
@@ -32,16 +32,16 @@ judgment.
 At their recorded checkpoints, CP19-K qualified all 213 KAs and CP19-L passed
 clean-source verification; representative governed KAs executed from an
 installed frozen backend. These results do not close later source regressions.
-Installed OpenAI/Google corpus rows, blinded-human review, and owner approval
+Installed OpenAI, Google and Anthropic corpus rows, blinded human review and owner approval
 remain open. The current source manifest defaults to OpenAI `gpt-6.3-astra`
 with explicit High reasoning, Google `gemini-4-carbon` and Anthropic
 `claude-opus-5-5`, and lets the owner select the other current models listed
 below. A forward migration
 advances known retained provider rows when the new build is installed. The
-available unsigned 4.4.6 engineering installer was built from `0f0d51d1` and
+earlier unsigned 4.4.6 engineering installer was built from `0f0d51d1` and
 includes the October dependency/chat repair. Its payload checks pass, but it
-has not passed installed-provider or corpus acceptance. Exact-artifact
-evaluation remains required.
+has not passed installed-provider or corpus acceptance. The 4.6.0 build still
+requires evaluation against the exact artifact.
 
 The supported product is the local Windows desktop application and its approved
 private client-gateway profile. Public multi-user web/cloud hosting, implicit
@@ -190,10 +190,18 @@ output or a numeric score as truth.
 
 ## Current assurance disposition
 
+The [December 28 offline evaluation](../../reports/evals/pr90-preflight-17712b02.json)
+at `17712b02` matched ten expected decisions using a controlled model.
+Three completed, four abstained and three stopped at policy, validation
+or provider checks. None had a measured governance score. The
+[step 10 record](../VERIFICATION_VALIDATION_REPORT.md#evaluation-scope-and-missing-measurements)
+explains the missing comparisons and the difference between exercising
+a stage and measuring its contribution.
+
 The deterministic local contract suite and corpus schema are automated. The
 historical Linux refinement failure and NLTK audit failure are retained as
 negative evidence; the replacement refinement suite and dependency scans pass
-after the NLTK path was removed. Rebuilt-installed OpenAI and Google rows, representative-corpus
+after the NLTK path was removed. Installed OpenAI, Google and Anthropic rows, representative-corpus
 results, provider quota/latency/cancellation/restart reconciliation, and the
 blinded human acceptance sample are retained release gates. Until the source
 and remaining security findings, exact-artifact results, and final independent/owner

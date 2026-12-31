@@ -54,22 +54,28 @@ def app_client():
     mock_fje = MagicMock()
     mock_fje.JWTManager = MagicMock()
 
-    with patch.dict(
-        sys.modules,
-        {
-            "extensions": MagicMock(
-                db=mock_db, cache=mock_cache, limiter=IdentityLimiter()
-            ),
-            "models": mock_models,
-            "jwt": mock_jwt,
-            "flask_jwt_extended": mock_fje,
-            "backend.llm_gateway.gateway": MagicMock(
-                LLMGateway=mock_gateway_cls, GatewayRequest=MagicMock()
-            ),
-            "backend.utils.responses": MagicMock(
-                api_response=lambda x: (jsonify(x), 200)
-            ),
-        },
+    # Restoring sys.modules alone leaves the mock-bound child on its package.
+    import backend.llm_gateway as gateway_package
+
+    with (
+        patch.object(gateway_package, "api", create=True),
+        patch.dict(
+            sys.modules,
+            {
+                "extensions": MagicMock(
+                    db=mock_db, cache=mock_cache, limiter=IdentityLimiter()
+                ),
+                "models": mock_models,
+                "jwt": mock_jwt,
+                "flask_jwt_extended": mock_fje,
+                "backend.llm_gateway.gateway": MagicMock(
+                    LLMGateway=mock_gateway_cls, GatewayRequest=MagicMock()
+                ),
+                "backend.utils.responses": MagicMock(
+                    api_response=lambda x: (jsonify(x), 200)
+                ),
+            },
+        ),
     ):
         # Now import the blueprints
         # FORCE RELOAD to ensure they pick up the patched sys.modules

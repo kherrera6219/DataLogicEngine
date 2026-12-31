@@ -6,9 +6,9 @@
 |---|---|
 | Document ID | DLE-EXT-002 |
 | Title | Microsoft distribution and submission dossier |
-| Document version | v1.2.1 |
-| Last updated | 2026-12-26 |
-| Product version | 4.5.0 |
+| Document version | v1.2.3 |
+| Last updated | 2026-12-27 |
+| Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | not_evaluated |
 | Audience | Distribution owner, product/release authority, legal/privacy/security, accessibility, operations, and Microsoft submission reviewers |
@@ -29,7 +29,7 @@ recorded. This dossier is `not_evaluated` and production/public distribution is
 **NO-GO**.
 
 An earlier unsigned per-machine NSIS candidate installed and launched, but it
-is engineering evidence only. The available 4.5.0 installer is unsigned; no
+is engineering evidence only. The available 4.6.0 installer is unsigned; no
 signed/installed candidate has completed qualification. Microsoft
 submission, publisher signing, WACK/applicable tests, legal metadata, and
 certification remain `not_evaluated`.
@@ -73,7 +73,7 @@ App Developer Agreement, Partner Center terms, legal advice, or certification.
 | Silent install; UAC prompt allowed | Candidate `/S` syntax documented only | Signed clean install logs/exit code and Store-compatible unattended behavior |
 | Standalone installer, not downloader stub | Current payload is intended standalone | Network capture/offline install and complete component/payload proof |
 | Updated binary uses updated versioned URL | Not established | Release/update publishing procedure and rollback/support record |
-| Version managed by installer for Win32 route | Product authority is 4.4.6/4.4.6.0 | Installer/file/UI/API version parity and upgrade ordering |
+| Version managed by installer for Win32 route | Product authority is 4.6.0/4.6.0.0 | Installer/file/UI/API version parity and upgrade ordering |
 
 The app-owned PostgreSQL, Redis, Neo4j, ChromaDB, and object-store delivery must
 not turn the installer into an undocumented downloader or install prohibited/
@@ -129,12 +129,12 @@ The reviewed WACK guidance notes that an active user session is required and
 that environment/performance can affect results. Applicability and Store-side
 testing can differ by app/package type; do not mark a test `pass` merely because
 it was unavailable or grayed out. Use `not_applicable` only with policy/reviewer
-basis. No WACK run has been performed for a signed 4.5.0 release candidate.
+basis. No WACK run has been performed for a signed 4.6.0 release candidate.
 
 ## Submission blockers
 
 - No final signed/timestamped installer or trusted publisher.
-- The 4.5.0 engineering installer is unsigned and lacks installed/provider
+- The 4.6.0 engineering installer is unsigned and lacks installed/provider
   acceptance. Historical NLTK and refinement-test failures remain retained;
   the replacement dependency scans and refinement tests pass.
 - Reproducibility hashes differ; exact final artifact is not frozen.

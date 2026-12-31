@@ -1,0 +1,585 @@
+{
+  "binaries": [
+    {
+      "file_license_concluded": "NOASSERTION",
+      "package": {
+        "concluded_license": "NOASSERTION",
+        "declared_license": "Apache-2.0",
+        "download_location": "https://mirror.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-lerc-4.3.1-1-any.pkg.tar.zst",
+        "name": "mingw-w64-clang-x86_64-lerc",
+        "purl": [
+          "pkg:alpm/msys2/mingw-w64-clang-x86_64-lerc@4.3.1-1?arch=any"
+        ],
+        "spdx_id": "SPDXRef-Package-mingw-w64-clang-x86-64-lerc",
+        "version": "4.3.1-1"
+      },
+      "path": "libLerc.dll",
+      "sha256": "e6a28cef222ee7f37bdf3b4476a55f28b39e3ed100d48c9315258dbf53e8ad68",
+      "spdx_file_id": "SPDXRef-File-libLerc.dll"
+    },
+    {
+      "file_license_concluded": "NOASSERTION",
+      "package": {
+        "concluded_license": "NOASSERTION",
+        "declared_license": "BSD-2-Clause",
+        "download_location": "https://mirror.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-libarchive-3.8.11-3-any.pkg.tar.zst",
+        "name": "mingw-w64-clang-x86_64-libarchive",
+        "purl": [
+          "pkg:alpm/msys2/mingw-w64-clang-x86_64-libarchive@3.8.11-3?arch=any"
+        ],
+        "spdx_id": "SPDXRef-Package-mingw-w64-clang-x86-64-libarchive",
+        "version": "3.8.11-3"
+      },
+      "path": "libarchive-13.dll",
+      "sha256": "775b833963988bd105c46135a208b26c234416b1ba887a09a7d4d5a043545ded",
+      "spdx_file_id": "SPDXRef-File-libarchive-13.dll"
+    },
+    {
+      "file_license_concluded": "NOASSERTION",
+      "package": {
+        "concluded_license": "NOASSERTION",
+        "declared_license": "NOASSERTION",
+        "download_location": "https://mirror.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-libb2-0.98.1-3-any.pkg.tar.zst",
+        "name": "mingw-w64-clang-x86_64-libb2",
+        "purl": [
+          "pkg:alpm/msys2/mingw-w64-clang-x86_64-libb2@0.98.1-3?arch=any"
+        ],
+        "spdx_id": "SPDXRef-Package-mingw-w64-clang-x86-64-libb2",
+        "version": "0.98.1-3"
+      },
+      "path": "libb2-1.dll",
+      "sha256": "7fd416e76828a2b99efca3d6c3eeab22b1cd2c51df74d813699cc68dd670277f",
+      "spdx_file_id": "SPDXRef-File-libb2-1.dll"
+    },
+    {
+      "file_license_concluded": "NOASSERTION",
+      "package": {
+        "concluded_license": "NOASSERTION",
+        "declared_license": "MIT",
+        "download_location": "https://mirror.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-brotli-1.2.1-2-any.pkg.tar.zst",
+        "name": "mingw-w64-clang-x86_64-brotli",
+        "purl": [
+          "pkg:alpm/msys2/mingw-w64-clang-x86_64-brotli@1.2.1-2?arch=any"
+        ],
+        "spdx_id": "SPDXRef-Package-mingw-w64-clang-x86-64-brotli",
+        "version": "1.2.1-2"
+      },
+      "path": "libbrotlicommon.dll",
+      "sha256": "dc9e7708dbc15260e32e676bee2c96dd53a2ed239ed1467ef96a8f171dc7ef4a",
+      "spdx_file_id": "SPDXRef-File-libbrotlicommon.dll"
+    },
+    {
+      "file_license_concluded": "NOASSERTION",
+      "package": {
+        "concluded_license": "NOASSERTION",
+        "declared_license": "MIT",
+        "download_location": "https://mirror.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-brotli-1.2.1-2-any.pkg.tar.zst",
+        "name": "mingw-w64-clang-x86_64-brotli",
+        "purl": [
+          "pkg:alpm/msys2/mingw-w64-clang-x86_64-brotli@1.2.1-2?arch=any"
+        ],
+        "spdx_id": "SPDXRef-Package-mingw-w64-clang-x86-64-brotli",
+        "version": "1.2.1-2"
+      },
+      "path": "libbrotlidec.dll",
+      "sha256": "a76142ad2c522f839b21053a14a71725e55f078b2e8e1edeecbecc6da0ec1bd4",
+      "spdx_file_id": "SPDXRef-File-libbrotlidec.dll"
+    },
+    {
+      "file_license_concluded": "NOASSERTION",
+      "package": {
+        "concluded_license": "NOASSERTION",
+        "declared_license": "NOASSERTION",
+        "download_location": "https://mirror.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-bzip2-1.0.8-4-any.pkg.tar.zst",
+        "name": "mingw-w64-clang-x86_64-bzip2",
+        "purl": [
+          "pkg:alpm/msys2/mingw-w64-clang-x86_64-bzip2@1.0.8-4?arch=any"
+        ],
+        "spdx_id": "SPDXRef-Package-mingw-w64-clang-x86-64-bzip2",
+        "version": "1.0.8-4"
+      },
+      "path": "libbz2-1.dll",
+      "sha256": "9423d22ac6e6ea4cedec5f63c194fe9809acbb8e56669e48982551313c69e3ff",
+      "spdx_file_id": "SPDXRef-File-libbz2-1.dll"
+    },
+    {
+      "file_license_concluded": "NOASSERTION",
+      "package": {
+        "concluded_license": "NOASSERTION",
+        "declared_license": "Apache-2.0 WITH LLVM-exception",
+        "download_location": "https://mirror.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-libc%2B%2B-runtime-23.1.8-1-any.pkg.tar.zst",
+        "name": "mingw-w64-clang-x86_64-libc++-runtime",
+        "purl": [
+          "pkg:alpm/msys2/mingw-w64-clang-x86_64-libc%2B%2B-runtime@23.1.8-1?arch=any"
+        ],
+        "spdx_id": "SPDXRef-Package-mingw-w64-clang-x86-64-libc---runtime",
+        "version": "23.1.8-1"
+      },
+      "path": "libc++.dll",
+      "sha256": "963d8f45e3c3fbce647187b6a21ea92d1384e9af14731bf5ef0ce59c1a19874b",
+      "spdx_file_id": "SPDXRef-File-libc--.dll"
+    },
+    {
+      "file_license_concluded": "NOASSERTION",
+      "package": {
+        "concluded_license": "NOASSERTION",
+        "declared_license": "MIT",
+        "download_location": "https://mirror.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-curl-winssl-8.24.0-1-any.pkg.tar.zst",
+        "name": "mingw-w64-clang-x86_64-curl-winssl",
+        "purl": [
+          "pkg:alpm/msys2/mingw-w64-clang-x86_64-curl-winssl@8.24.0-1?arch=any"
+        ],
+        "spdx_id": "SPDXRef-Package-mingw-w64-clang-x86-64-curl-winssl",
+        "version": "8.24.0-1"
+      },
+      "path": "libcurl-4.dll",
+      "sha256": "8775d156f76e95d854949cd607bdf1930088b10c21aea87a76318295d845d4f6",
+      "spdx_file_id": "SPDXRef-File-libcurl-4.dll"
+    },
+    {
+      "file_license_concluded": "NOASSERTION",
+      "package": {
+        "concluded_license": "NOASSERTION",
+        "declared_license": "MIT",
+        "download_location": "https://mirror.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-libdeflate-1.27-1-any.pkg.tar.zst",
+        "name": "mingw-w64-clang-x86_64-libdeflate",
+        "purl": [
+          "pkg:alpm/msys2/mingw-w64-clang-x86_64-libdeflate@1.27-1?arch=any"
+        ],
+        "spdx_id": "SPDXRef-Package-mingw-w64-clang-x86-64-libdeflate",
+        "version": "1.27-1"
+      },
+      "path": "libdeflate.dll",
+      "sha256": "48a934dd0603df38599408a17a840208f5eb9caf1f34ab332a21d332b92b424e",
+      "spdx_file_id": "SPDXRef-File-libdeflate.dll"
+    },
+    {
+      "file_license_concluded": "NOASSERTION",
+      "package": {
+        "concluded_license": "NOASSERTION",
+        "declared_license": "MIT",
+        "download_location": "https://mirror.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-giflib-6.1.3-2-any.pkg.tar.zst",
+        "name": "mingw-w64-clang-x86_64-giflib",
+        "purl": [
+          "pkg:alpm/msys2/mingw-w64-clang-x86_64-giflib@6.1.3-2?arch=any"
+        ],
+        "spdx_id": "SPDXRef-Package-mingw-w64-clang-x86-64-giflib",
+        "version": "6.1.3-2"
+      },
+      "path": "libgif-7.dll",
+      "sha256": "6b3305e8cb40c6ae9c8fd01c7220c450f94bba27977744e9e042319a86f1a4c1",
+      "spdx_file_id": "SPDXRef-File-libgif-7.dll"
+    },
+    {
+      "file_license_concluded": "NOASSERTION",
+      "package": {
+        "concluded_license": "NOASSERTION",
+        "declared_license": "NOASSERTION",
+        "download_location": "https://mirror.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-libiconv-1.19.1-1-any.pkg.tar.zst",
+        "name": "mingw-w64-clang-x86_64-libiconv",
+        "purl": [
+          "pkg:alpm/msys2/mingw-w64-clang-x86_64-libiconv@1.19.1-1?arch=any"
+        ],
+        "spdx_id": "SPDXRef-Package-mingw-w64-clang-x86-64-libiconv",
+        "version": "1.19.1-1"
+      },
+      "path": "libiconv-2.dll",
+      "sha256": "de91a00fc21d31a7a672ab04f44cd86db05d8711e07c873a8d5c57cd4a093d7a",
+      "spdx_file_id": "SPDXRef-File-libiconv-2.dll"
+    },
+    {
+      "file_license_concluded": "NOASSERTION",
+      "package": {
+        "concluded_license": "NOASSERTION",
+        "declared_license": "(GPL-2.0-or-later) AND (LGPL-3.0-or-later)",
+        "download_location": "https://mirror.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-libidn2-2.3.8-5-any.pkg.tar.zst",
+        "name": "mingw-w64-clang-x86_64-libidn2",
+        "purl": [
+          "pkg:alpm/msys2/mingw-w64-clang-x86_64-libidn2@2.3.8-5?arch=any"
+        ],
+        "spdx_id": "SPDXRef-Package-mingw-w64-clang-x86-64-libidn2",
+        "version": "2.3.8-5"
+      },
+      "path": "libidn2-0.dll",
+      "sha256": "8e92dfa1a0cc08cc509f5c2136c9d379da5d29207827233ab3e28d5d1bdbab74",
+      "spdx_file_id": "SPDXRef-File-libidn2-0.dll"
+    },
+    {
+      "file_license_concluded": "NOASSERTION",
+      "package": {
+        "concluded_license": "NOASSERTION",
+        "declared_license": "GPL-3.0-or-later AND LGPL-2.1-or-later",
+        "download_location": "https://mirror.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-gettext-runtime-1.0-1-any.pkg.tar.zst",
+        "name": "mingw-w64-clang-x86_64-gettext-runtime",
+        "purl": [
+          "pkg:alpm/msys2/mingw-w64-clang-x86_64-gettext-runtime@1.0-1?arch=any"
+        ],
+        "spdx_id": "SPDXRef-Package-mingw-w64-clang-x86-64-gettext-runtime",
+        "version": "1.0-1"
+      },
+      "path": "libintl-8.dll",
+      "sha256": "b648dfd190711371bedd58f36cf7bf80cc60be0ff78e574e57f3bd81135eeff5",
+      "spdx_file_id": "SPDXRef-File-libintl-8.dll"
+    },
+    {
+      "file_license_concluded": "NOASSERTION",
+      "package": {
+        "concluded_license": "NOASSERTION",
+        "declared_license": "NOASSERTION",
+        "download_location": "https://mirror.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-libjpeg-turbo-3.2.2-1-any.pkg.tar.zst",
+        "name": "mingw-w64-clang-x86_64-libjpeg-turbo",
+        "purl": [
+          "pkg:alpm/msys2/mingw-w64-clang-x86_64-libjpeg-turbo@3.2.2-1?arch=any"
+        ],
+        "spdx_id": "SPDXRef-Package-mingw-w64-clang-x86-64-libjpeg-turbo",
+        "version": "3.2.2-1"
+      },
+      "path": "libjpeg-8.dll",
+      "sha256": "fd15e68346d1c22aea87353da8806bc19a82c95e3cae59fe1ca81db54627b2f7",
+      "spdx_file_id": "SPDXRef-File-libjpeg-8.dll"
+    },
+    {
+      "file_license_concluded": "NOASSERTION",
+      "package": {
+        "concluded_license": "NOASSERTION",
+        "declared_license": "BSD-2-Clause",
+        "download_location": "https://mirror.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-leptonica-1.87.0-2-any.pkg.tar.zst",
+        "name": "mingw-w64-clang-x86_64-leptonica",
+        "purl": [
+          "pkg:alpm/msys2/mingw-w64-clang-x86_64-leptonica@1.87.0-2?arch=any"
+        ],
+        "spdx_id": "SPDXRef-Package-mingw-w64-clang-x86-64-leptonica",
+        "version": "1.87.0-2"
+      },
+      "path": "libleptonica-6.dll",
+      "sha256": "0b91c2c8d4b2d01fabd5d72a58f1ec3f18938fb5735ba2034492bd19c38c07d9",
+      "spdx_file_id": "SPDXRef-File-libleptonica-6.dll"
+    },
+    {
+      "file_license_concluded": "NOASSERTION",
+      "package": {
+        "concluded_license": "NOASSERTION",
+        "declared_license": "BSD-2-Clause AND GPL-2.0-or-later",
+        "download_location": "https://mirror.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-lz4-1.11.1-3-any.pkg.tar.zst",
+        "name": "mingw-w64-clang-x86_64-lz4",
+        "purl": [
+          "pkg:alpm/msys2/mingw-w64-clang-x86_64-lz4@1.11.1-3?arch=any"
+        ],
+        "spdx_id": "SPDXRef-Package-mingw-w64-clang-x86-64-lz4",
+        "version": "1.11.1-3"
+      },
+      "path": "liblz4.dll",
+      "sha256": "496f7c6aec7b70791318d415cf9782cc61a5cbdf05895ae3188330714c548ac6",
+      "spdx_file_id": "SPDXRef-File-liblz4.dll"
+    },
+    {
+      "file_license_concluded": "NOASSERTION",
+      "package": {
+        "concluded_license": "NOASSERTION",
+        "declared_license": "0BSD AND LGPL-2.1-or-later AND GPL-2.0-or-later",
+        "download_location": "https://mirror.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-xz-5.8.5-1-any.pkg.tar.zst",
+        "name": "mingw-w64-clang-x86_64-xz",
+        "purl": [
+          "pkg:alpm/msys2/mingw-w64-clang-x86_64-xz@5.8.5-1?arch=any"
+        ],
+        "spdx_id": "SPDXRef-Package-mingw-w64-clang-x86-64-xz",
+        "version": "5.8.5-1"
+      },
+      "path": "liblzma-5.dll",
+      "sha256": "36e22b60759fd5e4882b97ce7af2786a1708a9ddb308d31500720b00c9852600",
+      "spdx_file_id": "SPDXRef-File-liblzma-5.dll"
+    },
+    {
+      "file_license_concluded": "NOASSERTION",
+      "package": {
+        "concluded_license": "NOASSERTION",
+        "declared_license": "BSD-2-Clause",
+        "download_location": "https://mirror.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-openjpeg2-2.5.4-2-any.pkg.tar.zst",
+        "name": "mingw-w64-clang-x86_64-openjpeg2",
+        "purl": [
+          "pkg:alpm/msys2/mingw-w64-clang-x86_64-openjpeg2@2.5.4-2?arch=any"
+        ],
+        "spdx_id": "SPDXRef-Package-mingw-w64-clang-x86-64-openjpeg2",
+        "version": "2.5.4-2"
+      },
+      "path": "libopenjp2-7.dll",
+      "sha256": "151d8c8b199e4e4b32abb9acac042513874652f69e35283f3e1d4f5ab0b290d9",
+      "spdx_file_id": "SPDXRef-File-libopenjp2-7.dll"
+    },
+    {
+      "file_license_concluded": "NOASSERTION",
+      "package": {
+        "concluded_license": "NOASSERTION",
+        "declared_license": "NOASSERTION",
+        "download_location": "https://mirror.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-libpng-1.6.59-2-any.pkg.tar.zst",
+        "name": "mingw-w64-clang-x86_64-libpng",
+        "purl": [
+          "pkg:alpm/msys2/mingw-w64-clang-x86_64-libpng@1.6.59-2?arch=any"
+        ],
+        "spdx_id": "SPDXRef-Package-mingw-w64-clang-x86-64-libpng",
+        "version": "1.6.59-2"
+      },
+      "path": "libpng16-16.dll",
+      "sha256": "b748cb5b162b2b1f2108ab5a0503caeefadb4f22fbee37b151e1b0a91f1fc52c",
+      "spdx_file_id": "SPDXRef-File-libpng16-16.dll"
+    },
+    {
+      "file_license_concluded": "NOASSERTION",
+      "package": {
+        "concluded_license": "NOASSERTION",
+        "declared_license": "MIT",
+        "download_location": "https://mirror.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-libpsl-0.23.3-1-any.pkg.tar.zst",
+        "name": "mingw-w64-clang-x86_64-libpsl",
+        "purl": [
+          "pkg:alpm/msys2/mingw-w64-clang-x86_64-libpsl@0.23.3-1?arch=any"
+        ],
+        "spdx_id": "SPDXRef-Package-mingw-w64-clang-x86-64-libpsl",
+        "version": "0.23.3-1"
+      },
+      "path": "libpsl-5.dll",
+      "sha256": "ba71af8275bb177f14d7a35700a9462ca2e625a3d6e6aefc73ff41a8797dd986",
+      "spdx_file_id": "SPDXRef-File-libpsl-5.dll"
+    },
+    {
+      "file_license_concluded": "NOASSERTION",
+      "package": {
+        "concluded_license": "NOASSERTION",
+        "declared_license": "BSD-3-Clause",
+        "download_location": "https://mirror.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-libwebp-1.6.0-1-any.pkg.tar.zst",
+        "name": "mingw-w64-clang-x86_64-libwebp",
+        "purl": [
+          "pkg:alpm/msys2/mingw-w64-clang-x86_64-libwebp@1.6.0-1?arch=any"
+        ],
+        "spdx_id": "SPDXRef-Package-mingw-w64-clang-x86-64-libwebp",
+        "version": "1.6.0-1"
+      },
+      "path": "libsharpyuv-0.dll",
+      "sha256": "1b4ec7243d2e06faa9b1deed557a6f482a216d9825da2417ae550fb6b557b523",
+      "spdx_file_id": "SPDXRef-File-libsharpyuv-0.dll"
+    },
+    {
+      "file_license_concluded": "NOASSERTION",
+      "package": {
+        "concluded_license": "NOASSERTION",
+        "declared_license": "BSD-3-Clause",
+        "download_location": "https://mirror.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-libssh2-wincng-1.11.1-4-any.pkg.tar.zst",
+        "name": "mingw-w64-clang-x86_64-libssh2-wincng",
+        "purl": [
+          "pkg:alpm/msys2/mingw-w64-clang-x86_64-libssh2-wincng@1.11.1-4?arch=any"
+        ],
+        "spdx_id": "SPDXRef-Package-mingw-w64-clang-x86-64-libssh2-wincng",
+        "version": "1.11.1-4"
+      },
+      "path": "libssh2-1.dll",
+      "sha256": "6d93582afac88cab94e395ea9628b05bbbd28da3a6bad61bbf36f0be81ca1653",
+      "spdx_file_id": "SPDXRef-File-libssh2-1.dll"
+    },
+    {
+      "file_license_concluded": "NOASSERTION",
+      "package": {
+        "concluded_license": "Apache-2.0 AND MIT",
+        "declared_license": "Apache-2.0",
+        "download_location": "git+https://github.com/tesseract-ocr/tesseract.git@fd17c671c51d6f752f5497345b8cd789297042a6",
+        "name": "tesseract",
+        "purl": [
+          "pkg:github/tesseract-ocr/tesseract@fd17c671c51d6f752f5497345b8cd789297042a6"
+        ],
+        "spdx_id": "SPDXRef-Package-tesseract",
+        "version": "5.5.6.20261219"
+      },
+      "path": "libtesseract-5.dll",
+      "sha256": "93f11cddf761c9d271f7526dad6f9825fb64f78061c41086f616e617ff7dcc8a",
+      "spdx_file_id": "SPDXRef-File-libtesseract-5.dll"
+    },
+    {
+      "file_license_concluded": "NOASSERTION",
+      "package": {
+        "concluded_license": "NOASSERTION",
+        "declared_license": "libtiff",
+        "download_location": "https://mirror.msys2.org/mingw/sources/mingw-w64-libtiff-4.7.2-2.src.tar.zst",
+        "name": "libtiff",
+        "purl": [
+          "pkg:generic/libtiff@4.7.2"
+        ],
+        "spdx_id": "SPDXRef-Package-libtiff",
+        "version": "4.7.2"
+      },
+      "path": "libtiff-6.dll",
+      "sha256": "333fddc8dc6becfac7c64e3a6df1bedd08088156a3fe98b2666e1ec02b1d1e58",
+      "spdx_file_id": "SPDXRef-File-libtiff-6.dll"
+    },
+    {
+      "file_license_concluded": "NOASSERTION",
+      "package": {
+        "concluded_license": "NOASSERTION",
+        "declared_license": "LGPL-3.0-or-later OR GPL-3.0-or-later",
+        "download_location": "https://mirror.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-libunistring-1.5-1-any.pkg.tar.zst",
+        "name": "mingw-w64-clang-x86_64-libunistring",
+        "purl": [
+          "pkg:alpm/msys2/mingw-w64-clang-x86_64-libunistring@1.5-1?arch=any"
+        ],
+        "spdx_id": "SPDXRef-Package-mingw-w64-clang-x86-64-libunistring",
+        "version": "1.5-1"
+      },
+      "path": "libunistring-5.dll",
+      "sha256": "2b6310e0635b3b8b6f00994420d609bf7bea08ad31caf15741e2ba8d0cdf6a93",
+      "spdx_file_id": "SPDXRef-File-libunistring-5.dll"
+    },
+    {
+      "file_license_concluded": "NOASSERTION",
+      "package": {
+        "concluded_license": "NOASSERTION",
+        "declared_license": "BSD-3-Clause",
+        "download_location": "https://mirror.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-libwebp-1.6.0-1-any.pkg.tar.zst",
+        "name": "mingw-w64-clang-x86_64-libwebp",
+        "purl": [
+          "pkg:alpm/msys2/mingw-w64-clang-x86_64-libwebp@1.6.0-1?arch=any"
+        ],
+        "spdx_id": "SPDXRef-Package-mingw-w64-clang-x86-64-libwebp",
+        "version": "1.6.0-1"
+      },
+      "path": "libwebp-7.dll",
+      "sha256": "0fe2e6099115132512997de8132ef133844d11787ab0577b035e26246c1b29bf",
+      "spdx_file_id": "SPDXRef-File-libwebp-7.dll"
+    },
+    {
+      "file_license_concluded": "NOASSERTION",
+      "package": {
+        "concluded_license": "NOASSERTION",
+        "declared_license": "BSD-3-Clause",
+        "download_location": "https://mirror.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-libwebp-1.6.0-1-any.pkg.tar.zst",
+        "name": "mingw-w64-clang-x86_64-libwebp",
+        "purl": [
+          "pkg:alpm/msys2/mingw-w64-clang-x86_64-libwebp@1.6.0-1?arch=any"
+        ],
+        "spdx_id": "SPDXRef-Package-mingw-w64-clang-x86-64-libwebp",
+        "version": "1.6.0-1"
+      },
+      "path": "libwebpmux-3.dll",
+      "sha256": "2373fa7cdbd2cace3ababf7d6f4a4a806ca14ef732fd201b008b4dfaf8d5c277",
+      "spdx_file_id": "SPDXRef-File-libwebpmux-3.dll"
+    },
+    {
+      "file_license_concluded": "NOASSERTION",
+      "package": {
+        "concluded_license": "NOASSERTION",
+        "declared_license": "Zlib",
+        "download_location": "https://mirror.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-zlib-1.4-3-any.pkg.tar.zst",
+        "name": "mingw-w64-clang-x86_64-zlib",
+        "purl": [
+          "pkg:alpm/msys2/mingw-w64-clang-x86_64-zlib@1.4-3?arch=any"
+        ],
+        "spdx_id": "SPDXRef-Package-mingw-w64-clang-x86-64-zlib",
+        "version": "1.4-3"
+      },
+      "path": "libz-1.dll",
+      "sha256": "c648f09bc7ed68cd92ffb300a43ab2be0c63bcb93cc8be9791ccb86c2c482ea6",
+      "spdx_file_id": "SPDXRef-File-libz-1.dll"
+    },
+    {
+      "file_license_concluded": "NOASSERTION",
+      "package": {
+        "concluded_license": "NOASSERTION",
+        "declared_license": "BSD-3-Clause OR GPL-2.0-or-later",
+        "download_location": "https://mirror.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-zstd-1.6.0-1-any.pkg.tar.zst",
+        "name": "mingw-w64-clang-x86_64-zstd",
+        "purl": [
+          "pkg:alpm/msys2/mingw-w64-clang-x86_64-zstd@1.6.0-1?arch=any"
+        ],
+        "spdx_id": "SPDXRef-Package-mingw-w64-clang-x86-64-zstd",
+        "version": "1.6.0-1"
+      },
+      "path": "libzstd.dll",
+      "sha256": "5270c7497d3f91b4508bd66e4a30b983252dc7f78b9d6e22261782050b0bab66",
+      "spdx_file_id": "SPDXRef-File-libzstd.dll"
+    },
+    {
+      "file_license_concluded": "NOASSERTION",
+      "package": {
+        "concluded_license": "Apache-2.0 AND MIT",
+        "declared_license": "Apache-2.0",
+        "download_location": "git+https://github.com/tesseract-ocr/tesseract.git@fd17c671c51d6f752f5497345b8cd789297042a6",
+        "name": "tesseract",
+        "purl": [
+          "pkg:github/tesseract-ocr/tesseract@fd17c671c51d6f752f5497345b8cd789297042a6"
+        ],
+        "spdx_id": "SPDXRef-Package-tesseract",
+        "version": "5.5.6.20261219"
+      },
+      "path": "tesseract.exe",
+      "sha256": "42ed3dd8b7daabf76e08235377090c002b8991a7febe1c4bd894b6cd467d8253",
+      "spdx_file_id": "SPDXRef-File-tesseract.exe"
+    },
+    {
+      "file_license_concluded": "NOASSERTION",
+      "package": {
+        "concluded_license": "NOASSERTION",
+        "declared_license": "Zlib",
+        "download_location": "https://mirror.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-zlib-1.4-3-any.pkg.tar.zst",
+        "name": "mingw-w64-clang-x86_64-zlib",
+        "purl": [
+          "pkg:alpm/msys2/mingw-w64-clang-x86_64-zlib@1.4-3?arch=any"
+        ],
+        "spdx_id": "SPDXRef-Package-mingw-w64-clang-x86-64-zlib",
+        "version": "1.4-3"
+      },
+      "path": "zlib1.dll",
+      "sha256": "a75bf60bb041f9f2eddac798d6ec9efa1780b32d57a5c465221b8e260eb8d35a",
+      "spdx_file_id": "SPDXRef-File-zlib1.dll"
+    }
+  ],
+  "binary_count": 31,
+  "file_count": 35,
+  "license_review": "owner_review_pending",
+  "mapped_package_count": 26,
+  "pin": "config/windows-ocr.json",
+  "pin_sha256": "158c78dab8609605ba617ad76785bf5d8c523895a1fd9f038378be65620e4436",
+  "pinned_source_sha256": {
+    "tesseract-ocr-w64-setup-5.5.6.20261219.exe": "094084a2c183be3b2d834ae5e15a942ebb85695ea164b1364e50d650c931d7e8",
+    "tesseract-ocr-w64-setup-5.5.6.20261219.spdx.json": "a6c07334b7b1c1ace36bf34e449d35eb6425d49f344f92d506df080050ed9bc7"
+  },
+  "release": "5.5.6",
+  "release_authorized": false,
+  "runtime_hashes_verified": true,
+  "scope": "staged Windows OCR subset",
+  "spdx_version": "SPDX-2.3",
+  "supplemental": [
+    {
+      "origin": "installer doc/LICENSE",
+      "path": "LICENSE",
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    {
+      "origin": "installer doc/LICENSE",
+      "path": "tessdata/LICENSE",
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    {
+      "origin": "model revision 87416418657359cb625c412a48b6e1d6d41c29bd",
+      "path": "tessdata/eng.traineddata",
+      "sha256": "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2"
+    },
+    {
+      "origin": "tesseract-ocr-w64-setup-5.5.6.20261219.spdx.json",
+      "path": "tesseract.spdx.json",
+      "sha256": "a6c07334b7b1c1ace36bf34e449d35eb6425d49f344f92d506df080050ed9bc7"
+    }
+  ],
+  "unresolved_binaries": [],
+  "upstream_static_links": [
+    {
+      "from": "SPDXRef-Package-tesseract",
+      "to": {
+        "concluded_license": "NOASSERTION",
+        "declared_license": "ZPL-2.1",
+        "download_location": "https://mirror.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-crt-14.0.0.r777.g38da246f8-2-any.pkg.tar.zst",
+        "name": "mingw-w64-clang-x86_64-crt",
+        "purl": [
+          "pkg:alpm/msys2/mingw-w64-clang-x86_64-crt@14.0.0.r777.g38da246f8-2?arch=any"
+        ],
+        "spdx_id": "SPDXRef-Package-mingw-w64-clang-x86-64-crt",
+        "version": "14.0.0.r777.g38da246f8-2"
+      }
+    }
+  ]
+}

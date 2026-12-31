@@ -7,6 +7,8 @@ Also includes admin endpoints for provider and API key management.
 """
 
 import asyncio
+from contextlib import nullcontext
+from threading import Lock
 from datetime import datetime, timedelta, UTC
 from functools import wraps
 from flask import (
@@ -23,6 +25,7 @@ from flask_login import current_user
 import hashlib
 import json
 from http import HTTPStatus
+from werkzeug.exceptions import BadRequest, UnsupportedMediaType
 import logging
 import os
 import uuid
@@ -44,6 +47,7 @@ from models import (
     TraceStage,
     TraceEvidence,
     UserAIPreferences,
+    User,
 )
 from backend.llm_gateway.gateway import LLMGateway, NetworkState
 from backend.llm_gateway.score_fields import measured_score
@@ -61,6 +65,7 @@ from backend.llm_gateway.provider_manifest import (
 from backend.llm_gateway.provider_errors import (
     ProviderFailureClass,
     classify_provider_failure,
+    gateway_failure_http_status,
 )
 from backend.llm_gateway.provider_budget import ProviderBudgetPolicy
 from backend.llm_gateway.admission_limiter import (
@@ -201,7 +206,7 @@ def _desktop_session_messages(
         return messages
     transcript = (
         ChatMessage.query.filter_by(session_id=session.id)
-        .order_by(ChatMessage.created_at.asc())
+        .order_by(ChatMessage.created_at.asc(), ChatMessage.id.asc())
         .all()
     )
     return [
@@ -467,6 +472,14 @@ def _complete_gateway_idempotency(record, result, *, run_id=None, failed=False):
     return result
 
 
+def _key_policy_denial(message: str, code: str, status: int, **details):
+    """The compatibility facade historically maps these denials to a null code."""
+    body = {"error": message, **details}
+    if request.blueprint == gateway_bp.name:
+        body["code"] = code
+    return jsonify(body), status
+
+
 def _apply_api_key_request_policy(payload: dict, *, required_scope: str = "chat"):
     """
     Enforce API key policy controls on gateway requests.
@@ -499,15 +512,17 @@ def _apply_api_key_request_policy(payload: dict, *, required_scope: str = "chat"
 
     allowed_providers = _normalize_allowlist(api_key.allowed_providers)
     if requested_provider and requested_provider not in allowed_providers:
-        return jsonify(
-            {"error": "Requested provider is not allowed for this API key"}
-        ), 403
+        return _key_policy_denial(
+            "Requested provider is not allowed for this API key",
+            "PROVIDER_NOT_ALLOWED",
+            403,
+        )
 
     allowed_models = _normalize_allowlist(api_key.allowed_models)
     if requested_model and requested_model not in allowed_models:
-        return jsonify(
-            {"error": "Requested model is not allowed for this API key"}
-        ), 403
+        return _key_policy_denial(
+            "Requested model is not allowed for this API key", "MODEL_NOT_ALLOWED", 403
+        )
 
     max_tokens_allowed = _positive_int(api_key.max_tokens_per_request)
     max_tokens_requested = payload.get("max_tokens")
@@ -515,14 +530,16 @@ def _apply_api_key_request_policy(payload: dict, *, required_scope: str = "chat"
         try:
             parsed_max_tokens = int(max_tokens_requested)
         except (TypeError, ValueError):
-            return jsonify({"error": "max_tokens must be an integer"}), 400
+            return _key_policy_denial(
+                "max_tokens must be an integer", "INVALID_MAX_TOKENS", 400
+            )
         if parsed_max_tokens > max_tokens_allowed:
-            return jsonify(
-                {
-                    "error": "Requested max_tokens exceeds API key policy",
-                    "max_tokens_per_request": max_tokens_allowed,
-                }
-            ), 400
+            return _key_policy_denial(
+                "Requested max_tokens exceeds API key policy",
+                "MAX_TOKENS_EXCEEDED",
+                400,
+                max_tokens_per_request=max_tokens_allowed,
+            )
 
     meta = payload.get("meta")
     if not isinstance(meta, dict):
@@ -541,59 +558,6 @@ def _apply_api_key_request_policy(payload: dict, *, required_scope: str = "chat"
         meta["allowed_models"] = sorted(allowed_models)
 
     return None
-
-
-def _gateway_failure_http_status(response) -> tuple[int, str]:
-    """Map the typed governed/provider failure to a truthful public HTTP state."""
-    failure = getattr(response, "failure", None)
-    if not isinstance(failure, dict):
-        return 500, "GATEWAY_INTERNAL_ERROR"
-    details = (
-        _raw_value if isinstance(_raw_value := failure.get("details"), dict) else {}
-    )
-    provider_failure = (
-        _raw_value
-        if isinstance(_raw_value := details.get("provider_failure"), dict)
-        else {}
-    )
-    failure_class = str(provider_failure.get("class") or "").strip().lower()
-    provider_code = (
-        str(provider_failure.get("code") or failure.get("code") or "").strip().upper()
-    )
-    if provider_code == "BUDGET_WARNING_CONFIRMATION_REQUIRED":
-        return 409, provider_code
-    if provider_code.endswith("_HARD_LIMIT"):
-        return 429, provider_code
-    mapping = {
-        ProviderFailureClass.INVALID_KEY.value: (401, "INVALID_API_KEY"),
-        ProviderFailureClass.UNAUTHORIZED_MODEL.value: (403, "MODEL_NOT_AUTHORIZED"),
-        ProviderFailureClass.INVALID_MODEL.value: (422, "INVALID_MODEL"),
-        ProviderFailureClass.QUOTA_EXHAUSTED.value: (429, "QUOTA_EXHAUSTED"),
-        ProviderFailureClass.BILLING_SUSPENDED.value: (402, "BILLING_SUSPENDED"),
-        ProviderFailureClass.RATE_LIMITED.value: (429, "RATE_LIMITED"),
-        ProviderFailureClass.NETWORK.value: (503, "PROVIDER_NETWORK_ERROR"),
-        ProviderFailureClass.PROVIDER_OUTAGE.value: (503, "PROVIDER_OUTAGE"),
-        ProviderFailureClass.TIMEOUT.value: (504, "PROVIDER_TIMEOUT"),
-        ProviderFailureClass.POLICY_BLOCK.value: (403, provider_code or "POLICY_BLOCK"),
-        ProviderFailureClass.MALFORMED_RESPONSE.value: (
-            502,
-            "MALFORMED_PROVIDER_RESPONSE",
-        ),
-        ProviderFailureClass.CANCELLED.value: (409, "REQUEST_CANCELLED"),
-        ProviderFailureClass.PERSISTENCE.value: (500, "PERSISTENCE_FAILED"),
-        ProviderFailureClass.INTERNAL.value: (500, "GATEWAY_INTERNAL_ERROR"),
-        ProviderFailureClass.UNKNOWN.value: (500, "UNKNOWN_PROVIDER_FAILURE"),
-    }
-    if failure_class in mapping:
-        return mapping[failure_class]
-    kind = str(failure.get("kind") or "").strip().lower()
-    if kind == "timeout":
-        return 504, "REQUEST_TIMEOUT"
-    if kind == "cancelled":
-        return 409, "REQUEST_CANCELLED"
-    if kind == "policy_block":
-        return 403, provider_code or "POLICY_BLOCK"
-    return 500, provider_code or "GATEWAY_INTERNAL_ERROR"
 
 
 def _governed_request_from_payload(
@@ -655,7 +619,7 @@ def _gateway_result_payload(response, data: dict) -> tuple[dict, int]:
         "failure": response.failure,
     }
     if not getattr(response, "ok", True):
-        status, code = _gateway_failure_http_status(response)
+        status, code = gateway_failure_http_status(response)
         return {
             **common,
             "error": _public_gateway_error(
@@ -743,12 +707,21 @@ def _background_key_policy(data: dict, key_record) -> tuple[dict, int] | None:
     allowed_providers = _normalize_allowlist(key_record.allowed_providers)
     allowed_models = _normalize_allowlist(key_record.allowed_models)
     if requested_provider and requested_provider not in allowed_providers:
-        return {"error": "Requested provider is not allowed for this API key"}, 403
+        return {
+            "error": "Requested provider is not allowed for this API key",
+            "code": "PROVIDER_NOT_ALLOWED",
+        }, 403
     if requested_model and requested_model not in allowed_models:
-        return {"error": "Requested model is not allowed for this API key"}, 403
+        return {
+            "error": "Requested model is not allowed for this API key",
+            "code": "MODEL_NOT_ALLOWED",
+        }, 403
     maximum = _positive_int(key_record.max_tokens_per_request)
     if maximum and int(data.get("max_tokens") or 1024) > maximum:
-        return {"error": "Requested max_tokens exceeds API key policy"}, 400
+        return {
+            "error": "Requested max_tokens exceeds API key policy",
+            "code": "MAX_TOKENS_EXCEEDED",
+        }, 400
 
     meta = data.setdefault("meta", {})
     meta["client_principal"] = {
@@ -1072,7 +1045,9 @@ def api_key_required(f):
             # Validate API key (the rate-limit filter may have done it already)
             key_record = _verified_client_key()
             if not key_record:
-                return jsonify({"error": "Invalid API key"}), 401
+                return jsonify(
+                    {"error": "Invalid API key", "code": "INVALID_CLIENT_KEY"}
+                ), 401
 
             admission_error = _enforce_client_admission_limits(key_record)
             if admission_error:
@@ -1120,7 +1095,9 @@ def api_key_required(f):
                 return await f(*args, **kwargs)
             return f(*args, **kwargs)
 
-        return jsonify({"error": "Authentication required"}), 401
+        return jsonify(
+            {"error": "Authentication required", "code": "AUTHENTICATION_REQUIRED"}
+        ), 401
 
     decorated.__dle_auth_guard__ = "gateway-api-key-or-session"
     return decorated
@@ -1248,6 +1225,10 @@ def _openai_error_body(body, status: int) -> dict:
         or HTTPStatus(status).phrase
     )
     code = body.get("code") or nested.get("code")
+    # The compatibility endpoint has historically returned null on authentication
+    # failures. Native clients receive the credential-specific code unchanged.
+    if status == 401 and code in ("INVALID_CLIENT_KEY", "AUTHENTICATION_REQUIRED"):
+        code = None
     details = nested.get("details")
     field_map = details.get("validation_errors") if isinstance(details, dict) else None
     param = None
@@ -1575,6 +1556,39 @@ async def openai_compatible_chat_completions():
     )
 
 
+def _validate_native_submission(*, job: bool = False):
+    """Preserve validation details and expose the required GatewayError code."""
+    schema: type[GatewayChatRequest] | type[DesktopGatewayChatRequest]
+    if job:
+        raw = request.get_json(silent=True)
+        schema = GatewayAsyncRunCreate
+    else:
+        # Silent parsing collapses valid JSON null and a malformed body.
+        # Keep the original chat 400 for missing or unparseable input.
+        try:
+            raw = request.get_json()
+        except (BadRequest, UnsupportedMediaType):
+            return None, _missing_chat_messages()
+        if isinstance(raw, dict) and not raw.get("messages"):
+            return None, _missing_chat_messages()
+        schema = (
+            GatewayChatRequest
+            if getattr(g, "api_key", None)
+            else DesktopGatewayChatRequest
+        )
+    validated, failure = validate_pydantic_payload(schema, raw)
+    if not failure:
+        return validated, None
+    response, status = failure
+    body = response.get_json()
+    body["code"] = body["error"]["code"]
+    return None, (jsonify(body), status)
+
+
+def _missing_chat_messages():
+    return jsonify({"error": "messages required", "code": "MESSAGES_REQUIRED"}), 400
+
+
 @gateway_bp.route("/chat", methods=["POST"])
 @api_key_required
 async def gateway_chat():
@@ -1584,16 +1598,7 @@ async def gateway_chat():
     size_error = _gateway_request_size_error()
     if size_error:
         return size_error
-    raw_data = request.get_json(silent=True) or {}
-    if not raw_data.get("messages"):
-        return jsonify({"error": "messages required"}), 400
-
-    validated_payload, validation_error_response = validate_pydantic_payload(
-        GatewayChatRequest
-        if getattr(g, "api_key", None)
-        else DesktopGatewayChatRequest,
-        raw_data,
-    )
+    validated_payload, validation_error_response = _validate_native_submission()
     if validation_error_response:
         return validation_error_response
 
@@ -1738,7 +1743,7 @@ async def gateway_chat():
                 result,
                 run_id=response.run_id,
             )
-        http_status, public_code = _gateway_failure_http_status(response)
+        http_status, public_code = gateway_failure_http_status(response)
         result = (
             jsonify(
                 {
@@ -1870,10 +1875,7 @@ def create_gateway_run():
     size_error = _gateway_request_size_error()
     if size_error:
         return size_error
-    validated, validation_error = validate_pydantic_payload(
-        GatewayAsyncRunCreate,
-        request.get_json(silent=True) or {},
-    )
+    validated, validation_error = _validate_native_submission(job=True)
     if validation_error:
         return validation_error
     data = validated.model_dump()
@@ -1890,6 +1892,32 @@ def create_gateway_run():
     if policy_error:
         return policy_error
     data["request_id"] = data.get("request_id") or str(uuid.uuid4())
+    # Serialize admission before checking either idempotency or capacity.
+    # SQLite has no row-level FOR UPDATE. It is the single-process test backend.
+    guard = (
+        _SQLITE_ADMISSION[int(g.user_id) % len(_SQLITE_ADMISSION)]
+        if db.engine.dialect.name == "sqlite"
+        else nullcontext()
+    )
+    with guard:
+        reservation = _reserve_gateway_run(data)
+    if not isinstance(reservation, GatewayAsyncRun):
+        return reservation
+    job = reservation
+    get_gateway_job_runner(current_flask_app()).submit(str(job.id))
+    response = jsonify(_gateway_job_envelope(job))
+    response.headers["Location"] = f"/api/v1/gateway/runs/{job.id}"
+    response.headers["Retry-After"] = "1"
+    return response, 202
+
+
+_SQLITE_ADMISSION = tuple(Lock() for _ in range(64))
+
+
+def _reserve_gateway_run(data):
+    # Lock a non-null principal even when the caller has no client key. This
+    # transaction ends before dispatch, regardless of worker execution time.
+    db.session.query(User.id).filter(User.id == g.user_id).with_for_update().one()
     api_key = getattr(g, "api_key", None)
     fingerprint = request_fingerprint(data)
     existing = GatewayAsyncRun.query.filter_by(
@@ -1952,11 +1980,7 @@ def create_gateway_run():
     )
     db.session.add(job)
     db.session.commit()
-    get_gateway_job_runner(current_flask_app()).submit(str(job.id))
-    response = jsonify(_gateway_job_envelope(job))
-    response.headers["Location"] = f"/api/v1/gateway/runs/{job.id}"
-    response.headers["Retry-After"] = "1"
-    return response, 202
+    return job
 
 
 @gateway_bp.route("/runs", methods=["GET"])
@@ -1968,11 +1992,59 @@ def list_gateway_runs():
         if not scope_allows(scopes, "run:read"):
             return _api_key_scope_error("run:read")
     limit = max(1, min(request.args.get("limit", 50, type=int), 200))
+    include_cursor = request.args.get("include_cursor", "false")
+    if include_cursor not in {"true", "false"}:
+        return jsonify(
+            {"error": "Invalid include_cursor", "code": "INVALID_INCLUDE_CURSOR"}
+        ), 400
     query = GatewayAsyncRun.query.filter_by(user_id=g.user_id)
     if api_key:
         query = query.filter_by(api_key_id=api_key.id)
-    jobs = query.order_by(GatewayAsyncRun.created_at.desc()).limit(limit).all()
-    return jsonify({"jobs": [_gateway_job_envelope(job) for job in jobs]})
+    status = request.args.get("status")
+    if status is not None:
+        if status not in {
+            "queued",
+            "running",
+            "completed",
+            "failed",
+            "cancelled",
+            "expired",
+        }:
+            return jsonify({"error": "Invalid status", "code": "INVALID_STATUS"}), 400
+        query = query.filter_by(status=status)
+    cursor = request.args.get("cursor")
+    if cursor is not None:
+        try:
+            timestamp, raw_id = cursor.rsplit("|", 1)
+            boundary = datetime.fromisoformat(timestamp)
+            boundary_id = uuid.UUID(raw_id)
+            if boundary.tzinfo is not None:
+                boundary = boundary.astimezone(UTC).replace(tzinfo=None)
+        except (ValueError, OverflowError):
+            return jsonify({"error": "Invalid cursor", "code": "INVALID_CURSOR"}), 400
+        query = query.filter(
+            (GatewayAsyncRun.created_at < boundary)
+            | (
+                (GatewayAsyncRun.created_at == boundary)
+                & (GatewayAsyncRun.id < boundary_id)
+            )
+        )
+    # v1 has a closed jobs-only response. Pagination and filtering opt into
+    # the second envelope, even when there are no more rows.
+    paged = include_cursor == "true" or status is not None or cursor is not None
+    jobs = (
+        query.order_by(GatewayAsyncRun.created_at.desc(), GatewayAsyncRun.id.desc())
+        .limit(limit + 1 if paged else limit)
+        .all()
+    )
+    items = [_gateway_job_envelope(job) for job in jobs[:limit]]
+    if not paged:
+        return jsonify({"jobs": items})
+    next_cursor = None
+    if len(jobs) > limit:
+        last = jobs[limit - 1]
+        next_cursor = f"{last.created_at.isoformat()}|{last.id}"
+    return jsonify({"jobs": items, "next_cursor": next_cursor})
 
 
 @gateway_bp.route("/runs/<job_id>", methods=["GET"])
@@ -2492,16 +2564,7 @@ async def gateway_chat_stream():
     size_error = _gateway_request_size_error()
     if size_error:
         return size_error
-    raw_data = request.get_json(silent=True) or {}
-    if not raw_data.get("messages"):
-        return jsonify({"error": "messages required"}), 400
-
-    validated_payload, validation_error_response = validate_pydantic_payload(
-        GatewayChatRequest
-        if getattr(g, "api_key", None)
-        else DesktopGatewayChatRequest,
-        raw_data,
-    )
+    validated_payload, validation_error_response = _validate_native_submission()
     if validation_error_response:
         return validation_error_response
 
@@ -2592,6 +2655,8 @@ async def gateway_chat_stream():
                                 fallback="Gateway stream failed",
                             ),
                             "code": "GATEWAY_STREAM_FAILED",
+                            "failure_code": chunk.get("failure_code")
+                            or "GATEWAY_INTERNAL_ERROR",
                         }
                     yield f"data: {json.dumps(chunk)}\n\n"
 
@@ -2606,7 +2671,13 @@ async def gateway_chat_stream():
 
         except Exception:
             logger.error("Streaming gateway execution failed", exc_info=True)
-            yield f"data: {json.dumps({'type': 'error', 'error': 'Gateway stream failed', 'code': 'GATEWAY_STREAM_FAILED'})}\n\n"
+            terminal = {
+                "type": "error",
+                "error": "Gateway stream failed",
+                "code": "GATEWAY_STREAM_FAILED",
+                "failure_code": "GATEWAY_INTERNAL_ERROR",
+            }
+            yield f"data: {json.dumps(terminal)}\n\n"
         finally:
             try:
                 loop.run_until_complete(loop.shutdown_asyncgens())
@@ -2861,18 +2932,44 @@ def get_session_messages(session_id):
 
     messages = (
         ChatMessage.query.filter_by(session_id=session.id)
-        .order_by(ChatMessage.created_at.asc())
+        .order_by(ChatMessage.created_at.asc(), ChatMessage.id.asc())
         .all()
     )
-    run_ids = {message.run_id for message in messages if message.run_id is not None}
+    run_ids = list({m.run_id for m in messages if m.role == "assistant" and m.run_id})
     trace_metadata_by_run = {}
-    if run_ids:
-        trace_runs = TraceRun.query.filter(TraceRun.run_id.in_(run_ids)).all()
-        trace_metadata_by_run = {
-            trace_run.run_id: trace_run.data_snapshot
-            for trace_run in trace_runs
-            if isinstance(trace_run.data_snapshot, dict)
-        }
+    for start in range(0, len(run_ids), 400):
+        rows = db.session.query(
+            TraceRun.run_id, TraceRun.data_snapshot, TraceRun.model_name
+        ).filter(
+            TraceRun.run_id.in_(run_ids[start : start + 400]),
+            (TraceRun.user_id == g.user_id)
+            | ((TraceRun.user_id.is_(None)) & (TraceRun.session_id == session.id)),
+        )
+        for run_id, snapshot, model in rows:
+            snapshot = snapshot if isinstance(snapshot, dict) else {}
+            info = {
+                "model_used": model,
+                **{
+                    key: snapshot[key]
+                    for key in (
+                        "provider_used",
+                        "warnings",
+                        "completion",
+                        "governed_mode",
+                        "confidence_display",
+                        "provider_call_budget",
+                    )
+                    if key in snapshot
+                },
+            }
+            convergence = snapshot.get("convergence")
+            if isinstance(convergence, dict) and isinstance(
+                convergence.get("unsupported_claim_ids"), list
+            ):
+                info["unsupported_claim_count"] = len(
+                    convergence["unsupported_claim_ids"]
+                )
+            trace_metadata_by_run[run_id] = info
 
     return jsonify(
         {
@@ -2882,6 +2979,27 @@ def get_session_messages(session_id):
                     "role": m.role,
                     "content": m.content,
                     "timestamp": m.created_at.strftime("%H:%M") if m.created_at else "",
+                    "created_at": (
+                        m.created_at.astimezone(UTC)
+                        if m.created_at.tzinfo
+                        else m.created_at.replace(tzinfo=UTC)
+                    ).isoformat()
+                    if m.created_at
+                    else None,
+                    **(
+                        {
+                            key: trace_metadata_by_run[m.run_id][key]
+                            for key in (
+                                "provider_used",
+                                "model_used",
+                                "warnings",
+                                "unsupported_claim_count",
+                            )
+                            if key in trace_metadata_by_run[m.run_id]
+                        }
+                        if m.role == "assistant" and m.run_id in trace_metadata_by_run
+                        else {}
+                    ),
                     "is_enhanced": m.is_enhanced,
                     "run_id": str(m.run_id) if m.run_id else None,
                     "completion": (

@@ -20,7 +20,7 @@ export default function ChatPage() {
 
   return (
     <div className="h-full relative overflow-hidden">
-      <ChatInterface autoOpenUpload={autoOpenUpload} />
+      <ChatInterface embedded autoOpenUpload={autoOpenUpload} />
     </div>
   );
 }

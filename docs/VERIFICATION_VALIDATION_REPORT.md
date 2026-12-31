@@ -6,9 +6,9 @@
 |---|---|
 | Document ID | DLE-ASR-002 |
 | Title | Verification and validation plan and report |
-| Document version | v1.8.10 |
-| Last updated | 2026-12-26 |
-| Product version | 4.5.0 |
+| Document version | v1.9.14 |
+| Last updated | 2026-12-30 |
+| Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | release_blocked |
 | Audience | Product owner, quality, engineering, security, release authority, independent reviewers, and evaluators |
@@ -19,6 +19,1618 @@
 | Last reviewed | 2026-11-25 |
 | Next-review trigger | Requirement, test method/result, candidate artifact, finding, risk acceptance, or release decision change |
 | Requirements and evidence | Requirements traceability, test suites, CI/release workflows, Phase 0-16 reports, and final release record |
+
+## Frontend dependency audit
+
+**December 30 · PR90 · `448356e1`.** The [hosted npm audit](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52903184302/job/163782633770)
+failed on `182aadaa` with three high and ten moderate entries, including
+affected parents. Dependabot alerts [804](https://github.com/kherrera6219/DataLogicEngine/security/dependabot/804)
+and [805](https://github.com/kherrera6219/DataLogicEngine/security/dependabot/805)
+alone did not explain the failure. Kevin approved a combined correction
+with no new direct dependencies or audit exceptions.
+
+| Dependency path | Locked correction |
+|---|---|
+| Runtime and tooling | `js-yaml` 4.3.3, `ws` 8.23.4 and the bundle analyzer's `ws` 7.5.16 |
+| Development glob override | `glob` 15.0.14 requires `minimatch` 11.0.26 or newer. The lock uses 11.0.26, `path-scurry` 4.1.5, `brace-expansion` 5.1.6 and `@isaacs/nonrecursive-glob-match` 1.1.13. |
+| Archive tooling | `tar` 8.2.3. The intermediate 8.2.1 audit still reported a low [Windows extraction finding](https://github.com/advisories/GHSA-h4px-73qx-fmc4). |
+
+The new graph removed the nested `path-scurry` copy of `lru-cache`.
+`minipass` 7.1.3 became optional. A clean Windows install in a disposable
+Node 26.1.0 and npm 11.13.0 environment passed dependency resolution
+and `npm audit --audit-level=high` with zero findings at every severity.
+Hosted Node 24, the packaged payload and default branch alerts require
+their own verification.
+
+The [lock](../frontend/package-lock.json) has SHA-256
+`c615151d3ba610ec203109b085f53e4ec453e151824098822d7d3a3acc29aa08`
+for the committed bytes. Lint, type checking, Electron compilation and
+the static desktop build passed. The first Vitest run inherited desktop
+authentication and failed one browser redirect assertion. With the
+runtime override unset as in CI, all 12 API tests and then all 712 cases
+across 107 files passed unchanged. The build still warns about React 18
+deprecation and static export rewrites.
+
+NSIS governance and 70 focused release and packaging checks passed.
+The existing postinstall helper warned that the old rename patch no
+longer matched. The locked `app-builder-lib` 26.18.0 already retries.
+A synthetic archive extracted correctly after injected EPERM and EBUSY
+failures. The third rename succeeded and glob selected the expected file.
+The helper, installer and signing policy stayed unchanged.
+
+## Phase A source testing
+
+**December 30, 2026 · CR-A0 through CR-A3 · Accepted for source testing.**
+Kevin directed work to proceed with the recommended source disposition.
+The [hosted run at `7d0b13b3`](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52485185774)
+accounted for 5,347 cases on each platform, above both prior baselines.
+[Windows](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52485185774/job/162369278200)
+passed 5,328 and skipped 19. [Linux](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52485185774/job/162369278714)
+passed 5,321 and skipped 26. Both had zero failures and zero collection
+or setup errors. [Combined coverage](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52485185774/job/162382430743)
+passed at 84.34% for backend, 83.58% for backend security and 81.42% for core.
+The [security run](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52485185768)
+also passed. Artifact signing and the crash probe were skipped.
+
+The effective rules on `main` still require those three test and coverage
+checks from GitHub Actions. The [six groups and original triage](#phase-a-review-inputs)
+remain available. Retain the [skip register](#skip-register), the November
+sequencing decision and separate Phase B proof. Later revisions require
+their own checks. Installed acceptance, independent review, merge and
+release still require separate decisions.
+
+## December 30 source checks
+
+**PR90 · Windows · Synthetic data.** At `f8b73aac`, 228 focused cases
+passed together with no failures, skips, collection errors or setup errors.
+The selection covered audit custody, documentation, algorithm authority,
+load, recovery, packaging and dependency controls. Its JUnit SHA-256 was
+`fe044337e11009d656446779565d19c29ec93968ce596201cc4f8631a1d843e2`.
+The narrower checks below overlap. Neither additional full local Windows
+run remains available.
+
+### Audit export capacity
+
+**PRV-03.** The [earlier incident](#owner-audit-exports-and-dated-evidence)
+reproduced on `7d0b13b3` with authenticated HTTP, a synthetic primary log
+and its verified replica. The exporter used a capped query as evidence
+that every match was present. The [CSV writer](../backend/security/audit_logger.py)
+now reads one additional match and verifies all candidate partitions.
+At `73a47607` it refuses overflow before opening a destination. The
+[route](../backend/routes/compliance_routes.py) returns HTTP 422 and
+`{"status":"error","message":"More than 100,000 audit events match. Choose a shorter date range."}`.
+The [regression tests](../tests/integration/test_pr90_audit_custody.py)
+followed separately at `87ba15e2`. All 86 audit checks passed. A later
+corrupt partition still produces a custody failure.
+
+| One-day matches | Result | Response time | Peak process working set |
+|---:|---|---:|---:|
+| 100,001 before | HTTP 200, only 100,000 rows | 4.032 s | 432,377,856 bytes |
+| 100,000 after | HTTP 200, 100,000 ordered rows, 22,600,083 CSV bytes | 4.142 s | 432,631,808 bytes |
+| 100,001 after | HTTP 422, 98 JSON bytes, no attachment | 2.870 s | 432,705,536 bytes |
+
+Each measurement used a separate Windows process with fixed-size synthetic
+details. Timings include the response body and exclude CSV parsing. Neither
+repaired request left a CSV. Process peaks include the application and test
+harness. Larger records, full-day verification and simultaneous downloads
+can raise memory use. These observations do not establish a memory bound.
+
+The [dashboard](../frontend/app/admin/compliance/page.tsx) at `f22d491c`
+offers a one-day interval. At `0013929f`, 13 focused client and dashboard
+checks passed. Three additional disposable cases exercised the real client
+and dashboard against simulated HTTP responses. Refusal started no download
+or automatic retry. Manual retry preserved the CSV for both observed MIME
+types. A one-day refusal directed the owner to support.
+
+### Installer comparison and dependency checks
+
+**CR-E3.** Two failed inventories with a missing portable payload had
+compared equal because both counts and missing digests matched. Kevin
+approved the [comparator correction](../scripts/compare_release_content_inventories.py)
+at `fd4919e1` and [separate tests](../tests/unit/test_release_reproducibility.py)
+at `f8b73aac`. The CLI accepted equal complete inventories and refused
+missing, empty and changed payloads. The 53 focused cases included
+28 new regressions. The compact summary format remains available for
+comparison only. No clean build pair or signed candidate was produced.
+
+At `7d0b13b3`, 36 preflight and load checks and 55 dependency and
+governance checks passed in separate selections. Three synthetic waves
+with two workers completed 18 jobs at 6.39 jobs/s. Submit to readback
+took 536.22 ms at p95. Six recovery cases took 258.17 ms at p95.
+The history probes used 22 SQL statements per cycle at both 20 and
+200 rows. This sample cannot establish sustained installed capacity.
+Checks covered 15 lock controls, 96 pinned action references and 26
+release governance controls. The service SBOM listed six components.
+Redistribution and production provisioning remain unapproved. Follow
+the [installer checklist](RELEASE_READINESS_RECORD.md#installer-qualification-checklist).
+
+## Hosted verification at f3775f60
+
+**December 29, 2026 · [Draft #153](https://github.com/kherrera6219/DataLogicEngine/pull/153) · Release blocked.**
+The [source revision](https://github.com/kherrera6219/DataLogicEngine/commit/f3775f60806b1e73bc6709682f545889485680fa)
+passed the three required checks after the [transcript fixture correction](#windows-transcript-order).
+Both backend suites accounted for 5,347 tests. Neither reported a failure,
+collection error, setup error or teardown error.
+
+| GitHub Actions job | Result |
+|---|---|
+| [Windows Backend Tests](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52479696569/job/162350937387) | 5,328 passed, 19 skipped, 45 warnings |
+| [Linux backend](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52479696569/job/162350937370) | 5,321 passed, 26 skipped, 45 warnings. Separate API contract run had 47 passes and one skip. |
+| [Combined Python coverage](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52479696569/job/162364935484) | Backend 84.34%, backend security 83.58%, core 81.42%. Each scope requires 80%. |
+| [PostgreSQL](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52479696569/job/162350937438) | Nine metering and receipt cases and six queue admission cases passed. |
+| [Frontend](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52479696569/job/162350937538) | 708 tests across 107 files passed. Three browser groups passed 6, 50 and 35 cases. Linux screenshot references remain missing. |
+| [Windows visuals](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52479696569/job/162350937294) | All 16 comparisons passed. |
+
+The [skip register](#skip-register) describes the outstanding coverage,
+including schema generation, graph writes and database-specific behavior.
+[Windows packaging](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52479696569/job/162350937409),
+[Docker](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52479696569/job/162365052985)
+and [security](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52479696603)
+passed. GitHub reported 20 successes and two skips across the draft.
+The skipped jobs were artifact signing and the crash reporting probe.
+The draft had zero open code-scanning alerts at verification. High
+[Dependabot alert #798](https://github.com/kherrera6219/DataLogicEngine/security/dependabot/798)
+remained open on `main` for a manifest removed in the draft.
+No alert was dismissed.
+
+## Phase A review inputs
+
+**December 29, 2026 · Source `f3775f60` · Owner disposition open.**
+The [original baseline](../reports/remediation/BASELINE.md) had 3,553
+cases including 18 skips. The [December 24 diagnostic run](../reports/remediation/2026-12-24-CR-A0-local/BASELINE.md)
+had 4,101 cases. Neither run is evidence for an installed 4.6.0 build.
+
+**CR-A2.** The effective rules API returned [ruleset 30682441](https://github.com/kherrera6219/DataLogicEngine/settings/rules/30682441)
+as active for `refs/heads/main` only, with zero bypass actors. GitHub
+Actions must supply Windows Backend Tests, backend-test and Python
+Coverage Gate. Ruleset 10796575 still blocks force pushes on both
+branches. It was the only effective rule on the draft branch.
+All seven workflow files parsed. The [Windows job](../.github/workflows/ci.yml)
+uses strict markers, checks the test exit code and rejects error lines
+and missing passing summaries. [Pytest](../pyproject.toml) treats
+unraisable exception warnings as errors. The Linux job remains active.
+
+**CR-A3.** Each target in the [November triage](../reports/remediation/A3_TRIAGE.md)
+ran in a separate Python 3.11 process on Windows with disposable data.
+The counts below describe the current groups. The original review
+recorded 40 setup errors on an earlier revision.
+
+| Target | Passed |
+|---|---:|
+| [Anonymous mutation denial](../tests/security/test_phase1_anonymous_mutations.py) | 19 |
+| [Session security](../tests/security/test_session_security.py) | 5 |
+| [Secret boundaries](../tests/security/test_phase1_secret_boundaries.py) | 11 |
+| [Public error handling](../tests/security/test_phase1_public_error_sentinels.py) | 3 |
+| [Profile export class](../tests/compliance/test_gdpr_comprehensive.py) | 11 |
+| [Knowledge input cases](../tests/security/test_fuzzing.py) | 20 |
+
+All 69 cases passed without failures, errors or skips. The combined
+CR-A3 gate repeated the first four groups and passed all 38. Session
+checks reported a Flask-Session deprecation warning for `use_signer`.
+No new defect surfaced in these groups. The profile export test name
+is historical. US-only scope remains unchanged.
+
+## PR90 December 29 verification
+
+**4.6.0 · Draft #153 · Release blocked.** These checks used disposable
+Windows data. Match the [GitHub checks](https://github.com/kherrera6219/DataLogicEngine/pull/153/checks)
+to the commit under review. The unsigned installer predates this work.
+
+At `fc704a98`, 376 focused backend cases passed together with no skips,
+failures or errors. This run combined the audit, reporting, retrieval,
+transcript and release safeguard suites. The individual totals below
+overlap. The documentation and authority checks passed 41 cases.
+Ruff, formatting and the locked mypy baseline passed with zero errors.
+Both previously approved local full-suite runs were already used.
+
+### Windows transcript order
+
+The [December 28 passing revision](#pr90-hosted-verification-at-4e65ec25)
+cleared the original readiness error. Two later revisions failed the same
+[stale-history assertion](../tests/integration/test_gateway_chat_sessions.py).
+Each run reported zero setup or collection errors. Both pushes were
+already on GitHub when the first failure became known.
+
+| Revision and Windows log | Passed | Skipped | Failed | Linux | Coverage and Docker |
+|---|---:|---:|---:|---|---|
+| [17712b02](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52450557330/job/162255354337) | 5,265 | 19 | 1 | 5,259 passed, 26 skipped | Skipped |
+| [17b4c281](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52452210270/job/162260827188) | 5,301 | 19 | 1 | 5,295 passed, 26 skipped | Skipped |
+
+**TST-02 and PER-02.** The reply appeared before the question.
+The fixture saved both messages in one flush, with default times and
+random IDs. The [reader](../backend/llm_gateway/api.py) breaks timestamp
+ties by UUID. In one synthetic batch, 198 of 200 pairs tied and 98 of
+those had a lower assistant ID. Equal timestamps and a lower assistant
+ID reproduced the failure. A one-microsecond separation restored the
+expected order with either ID order. Neither runner logged stored times
+or IDs. Production writes save messages separately.
+
+At `655cd34e` the fixture supplies UTC times one second apart.
+All 35 assertions in that file were unchanged. All 38 focused cases
+passed, including the original readiness test and [tied histories](../tests/integration/test_pr90_chat_history.py)
+of 50, 500 and 5,000 pairs. The display and continuation queries retain
+their shared tie rule. That rule cannot infer arrival order for a tie.
+
+### Retrieval and budget admission
+
+**ARC-04.** At `17b4c281` the [retrieval write](#source-trust-and-the-budget-ledger)
+blocked a second SQLite connection before dispatch. At `ebff1a14`
+[source validation](../backend/governed_execution/retrieval.py) reads the
+committed authority and completes the access write in a short session.
+A memory recheck stays read-only. The budget ledger still reserves
+usage independently. When a shared SQLite connection is already writing,
+retrieval refuses the source and leaves that transaction to its owner.
+
+All 137 focused checks passed at `28d0601d` with zero failures, errors
+or skips. [Nine new cases](../tests/governed_execution/test_pr90_retrieval_budget.py)
+include a real SQLite usage reservation and a simulated provider.
+The file access record was visible at dispatch. The completed receipt
+matched the run and owner. Two concurrent requests for the last slot
+produced one reservation and one denial. Unrelated pending changes
+rolled back independently. Changed ownership, the wrong tenant and
+an injected write failure prevented access. This run used no live
+provider, PostgreSQL service or customer data.
+
+### Owner audit exports and dated evidence
+
+**PRV-03.** A fresh logger could return an empty result for a populated
+application log. Using naive bounds against aware events produced HTTP
+500. At `414e3703` the [CSV route](../backend/routes/compliance_routes.py)
+uses the active application's verified logger, UTC bounds and an isolated
+temporary directory per export. It removes the temporary file before
+returning the attachment. [Owner checks](../tests/integration/test_pr90_audit_custody.py)
+at `5192682c` included both endpoints, excluded records just outside,
+refused a damaged replica and verified cleanup after a partial write.
+
+The initial repair still missed events when the local file date differed
+from the UTC day. At `3ba39af3` the [reader](../backend/security/audit_logger.py)
+also examines adjacent files. It verifies integrity before applying the
+exact UTC bounds. At `fc704a98`, 84 checks passed with zero skips or
+errors, including negative and positive offsets and delayed midnight
+rotation. A JUnit warning concerned test metadata in the MCP case.
+
+**Initial overflow observation.** A synthetic reader supplied
+100,001 events and the existing export returned 100,000 CSV rows.
+The CSV does not signal truncation. A download at that limit cannot
+establish completeness on that revision. See the [subsequent correction
+and measurements](#audit-export-capacity). The attachment is buffered in memory.
+
+**PRV-05.** At `7e3b6168` the [generator](../backend/reports/compliance.py)
+rejects records outside an explicit inclusive interval before writing
+a file. The authenticated PDF route uses the earliest and latest
+observations. Empty input records only the generation instant and remains
+unmeasured. The [PDF](../backend/reports/pdf_evidence.py) prints both
+bounds on each page and repeats execution times on continued records.
+[Tests](../tests/unit/test_pr90_assurance_boundaries.py) at `1c743074`
+covered offsets, missing zones, a repeated hour and microsecond bounds.
+A separate 1,000-record check recovered all timestamps and control IDs
+across 92 pages. Neither the interval nor the results establish an
+independently audited operating period.
+
+The focused audit suites passed 27 cases and the reporting suites passed
+50. Both runs had zero errors, skips or failures. They share route checks.
+
+### Chat time display
+
+**UX-06.** Before `72809f80`, 08:30 and 09:30 UTC on November 1, 2026
+both displayed as 1:30 AM in Los Angeles. The [formatter](../frontend/components/Chat/chatOperations.ts)
+now includes the local offset for full instants. Those labels ended
+in GMT-7 and GMT-8. Clock-only legacy values retain their original text.
+The [regression checks](../frontend/components/Chat/chatOperations.test.ts)
+at `d268dbbd` ran with the chat suite. All 174 cases passed.
+
+Chromium reloaded five saved instants expressed first in UTC, then with
+equivalent offsets. All 40 pairs matched across Los Angeles, New York,
+Phoenix and Honolulu in en-US and es-US. At widths of 320, 390, 1,024
+and 1,450 CSS pixels, all 160 timestamp positions stayed inside their
+rows and the English OCR notice stayed in view. These checks used a
+mock gateway without a live socket service. Translation review,
+in-session system time-zone changes and installed accessibility remain open.
+
+### Release safeguards and score compatibility
+
+At `655cd34e`, 72 focused source checks passed without errors or skips.
+
+| Finding | Observed result | Evidence still needed |
+|---|---|---|
+| [OPS-01](../tests/unit/test_data_plane_delivery.py) | The candidate lock refused production planning. The [Podman tests](../tests/unit/test_podman_data_plane.py) checked all five service definitions and stopped failed preflight before mutation. | Approved service identities, rights and digests, then signed clean-host acceptance |
+| [OPS-02](../tests/unit/test_release_trust_policy.py) | The [policy check](../scripts/verify_release_trust_policy.py) accepted the schema and reported signing, updates and distribution blocked. The [integrity tests](../tests/unit/test_installer_integrity.py) rejected a stale alias and missing version authority. | Approved publisher and timestamp, distribution authority, installation, upgrade and interrupted rollback on the same signed build |
+| [SEC-10](../tests/security/test_airgap_mode.py) | A governed request reached a loopback mock. [Configuration](../tests/security/test_egress_configuration.py) and [guard](../tests/security/test_egress_guard.py) checks exercised restrictions in process. | Independent traffic and DNS observation, child processes, approved provider matrix, hosted search, denial and disconnected runs |
+
+**QUA-05.** At `655cd34e` the [SDK client](../sdk/UKG_Python_SDK/tests/test_gateway_client.py)
+and [score compatibility](../sdk/UKG_Python_SDK/tests/test_pr90_score_aliases.py)
+suites passed 23 cases, including conflicting values, missing values
+and zero. The approved aliases and scoring formulas remain unchanged.
+
+## PR90 step 10 assurance checks
+
+**December 28, 2026 · 4.6.0 · Draft only.** The step 10 work started
+from [`17712b02`](https://github.com/kherrera6219/DataLogicEngine/commit/17712b02c5ba582bc1216fa6188a332afed3a3c2).
+The checks below used disposable Windows fixtures. Each result applies
+to a single source run. No deployment operating period was evaluated.
+The three findings below led to the [December 29 repairs](#pr90-december-29-verification).
+Production and public release remain **NO-GO**.
+
+### Source trust and the budget ledger
+
+**ARC-04.** [Seven cases](../tests/governed_execution/test_pr90_evidence_authority.py)
+at `967f3aa7` held the proposed answer fixed and changed its evidence.
+The test used a provider and budget double, SQL evidence and citation
+rows, and memory reopened from disk. It checked the labels, exact spans,
+source identity and policy digest.
+
+| Evidence | Observed decision | Validated memory after reopen |
+|---|---|---|
+| Current policy and corroborating procedure | Answer released | One record linked to the source run |
+| Uncited conflict, stale policy or identical web copy with low authority | Abstained in each case | Empty |
+| Withdrawn file, superseded ingestion or retrieval disabled | Rejected unresolved citations during validation | Empty |
+
+A separate run with a real SQLite budget ledger stopped before the
+provider call. The [retrieval code](../backend/governed_execution/retrieval.py)
+flushed the file access time and trace ID. Before that transaction
+committed, [budget reservation](../backend/llm_gateway/provider_budget.py)
+on a second connection failed at `BEGIN IMMEDIATE` with
+`database is locked`. The synthetic comparison does not clear that
+failure. The [December 29 checks](#pr90-december-29-verification) cover
+the subsequent repair with the budget ledger enabled.
+
+### Evaluation scope and missing measurements
+
+**ARC-06 and TST-06.** [The offline run](../reports/evals/pr90-preflight-17712b02.json)
+used the [repository corpus](evaluation/golden_corpus_v1.json) at
+`17712b02`, tree `57443a09e688d4f47028a82daff724326dbefe6e`.
+The 11 recorded file digests matched. The outcome data matched the
+[earlier report](../reports/evals/stage4-preflight.json). Only the commit
+and tree identifiers changed. The generated report at `9321ae66` has
+LF-normalized SHA-256 `08b8e111c6e0361f82b3853fce8f86c997f5fbd173d477c0940de7d356a57c5a`.
+The first attempt stopped during the final
+Git check after Windows lost empty process configuration values. A fresh
+offline child without inherited command-line Git options verified the
+same clean source before and after execution.
+
+- All 110 harness tests and 54 synthetic release controls passed.
+  The in-process model and fixed lookup produced all ten expected outcomes
+  with no cases excluded. Three runs completed, four abstained, one was
+  blocked by policy, one failed validation and one refused provider use.
+- **Zero of ten scores were measured.** No held-out human labels, blinded
+  ratings or paired component comparisons were supplied. Accuracy,
+  calibration, confidence intervals, subgroup performance and improvement
+  from individual stages remain unmeasured.
+- The [matrix](evaluation/provider_model_matrix_v1.json) covers 13 cloud
+  models and one deterministic local control. It remains blocked on the
+  local review, installed evaluations for three providers, blinded human
+  acceptance and owner approval. No provider requests ran. Preserve CR-F2
+  and CP19-M for the approved cases and signed candidate.
+
+### Audit custody and report periods
+
+**PRV-03.** [Custody checks](../tests/integration/test_pr90_audit_custody.py)
+at `2fc81144` detected a missing interval in the replica and preserved the
+incident files. An unavailable replica produced a pending receipt without
+event contents. The missing record remained detectable on restart.
+Direct CSV export with UTC bounds preserved append order and timestamps
+across a simulated 15-minute clock rollback. This does not demonstrate
+automatic clock anomaly detection. Anonymous and gateway reader requests
+received 401 before the audit log opened.
+
+A separate owner request for a nonempty [audit export](../backend/routes/compliance_routes.py)
+returned HTTP 500. The route passed local timestamps without offsets to
+a reader comparing UTC-aware events. The direct UTC control returned one
+record. The route also constructs a logger from the working directory.
+See the [owner export repair](#owner-audit-exports-and-dated-evidence)
+for the later result.
+
+**PRV-05 and PRV-06.** [Framework checks](../tests/unit/test_pr90_assurance_boundaries.py)
+at `2de62363` covered all five existing maps. Generated reports and PDFs
+identified self-assessment. Unsupported independent assessment and
+certification claims were refused. One passing and one unmeasured check
+showed 100% of **one** measured check and an overall unmeasured result.
+
+A separate interval check found that [the report generator](../backend/reports/compliance.py)
+counted a passing observation one second before the declared start or
+one second after the end. The PDF omitted the period and execution times.
+The route supplies the generation instant for both bounds. Do not use
+these reports as operating-period evidence. The [interval repair](#owner-audit-exports-and-dated-evidence)
+addresses the later source revision.
+
+### Synthetic privacy and deployment review
+
+**PRV-04.** At `f8412340`, [two local profiles](../tests/integration/test_pr90_synthetic_privacy.py)
+exported only their own fictional simulation and chat records. Anonymous
+requests to the profile, chat and diagnostics paths received 401. The
+public stage event, diagnostic summary, preview, confirmed ZIP, sidecar
+and receipt excluded the test markers. The projected log retained two
+trace IDs. No real patient data, installed sessions, screenshots,
+supplier services or healthcare deployment were evaluated.
+
+**Review responsibilities for PRV-03 through PRV-06.** The following
+table describes what a reviewer still needs for a US installation.
+
+| Scope | Evidence available on December 28 | Responsible reviewer and evidence still needed |
+|---|---|---|
+| Application and distribution | Source checks, report labels and [release record](RELEASE_READINESS_RECORD.md#current-decision) | Product owner to approve support duration, patch process, service rights and signed artifact identity |
+| Customer operations | Synthetic export, replica and clock exercises | Customer owner to designate custodians, define the review interval and exercise restricted access, escalation, reconciliation and incident closure |
+| Provider and use case | [Processing notice](PRIVACY_AI_NOTICE.md#data-the-application-may-process-or-retain) and unapproved model matrix | Deployment owner and counsel to review actual flows, terms, supplier access, location, incident responsibilities and any proposed healthcare use |
+| Independent assurance | Self-assessment maps only | Independent reviewer or responsible agency to determine scope, operating period, evidence sufficiency and any applicable authorization |
+
+The framework names describe reference maps. US market scope remains
+unchanged. A customer exercise, independent reports and signed decisions
+are still required before making deployment-specific claims.
+
+### Keyboard access at high zoom
+
+**UX-05.** Before `b96e32b2`, the privacy page exposed two main landmarks.
+With forced colors the export button had no visible outline. The content
+area at 320 by 256 CSS pixels had zero visible height when the disclosure
+and navigation filled the window. Keyboard export could run offscreen.
+
+Chromium with synthetic API responses verified one main landmark,
+keyboard navigation, Escape returning focus to the sidebar toggle, a
+solid focus outline and a visible export confirmation at that size.
+The privacy page had no horizontal overflow at widths of 320, 640 and
+1,280 CSS pixels. Reduced motion suppressed the entrance animation and
+smooth scrolling. All 24 focused component tests at `e27ba455` and six
+keyboard scenarios passed. No screenshot references changed.
+
+### Step 10 verification scope
+
+The combined Windows set passed 328 focused backend tests with zero
+failures, errors or skips. Ruff, frontend lint and type checking passed.
+The [remaining qualification](../TODO.md#pr90-follow-up) includes
+installed onboarding, provider setup, recovery, keyboard traversal,
+NVDA, visual review and a reviewed accessibility report. Browser
+emulation cannot establish those results.
+
+## PR90 hosted verification at 4e65ec25
+
+**December 28, 2026, Pacific time · Draft PR #153.** All three required
+checks passed at [`4e65ec25`](https://github.com/kherrera6219/DataLogicEngine/commit/4e65ec2555345feb28fc92e793a0de8032d6ad95).
+The [CI pipeline](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52412706737)
+and [security workflow](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52412706754)
+completed successfully. GitHub reported 20 successful checks and two
+skips, artifact signing and the crash reporting probe. Keep the release
+decision at **NO-GO**. A later commit needs its own check results.
+
+| Hosted backend suite | Passed | Skipped | Failed | Setup or collection errors | Warnings |
+|---|---:|---:|---:|---:|---:|
+| [Windows](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52412706737/job/162128446636) | 5,266 | 19 | 0 | 0 | 45 |
+| [Linux](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52412706737/job/162128446572) | 5,259 | 26 | 0 | 0 | 45 |
+
+The [combined coverage gate](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52412706737/job/162142728402)
+required 80% for each scope. Backend reached 84.30%, backend security
+83.26% and core 81.42%. PostgreSQL metering and concurrent admission,
+Windows visual checks, all 704 frontend component tests, Docker and
+[Windows packaging](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52412706737/job/162128446712)
+passed. Packaging exercised the installer build and portable launch.
+The [frontend job](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52412706737/job/162128446584)
+reported missing Linux screenshot references. Independent visual review
+and signed installation remain open.
+
+The draft had no open code-scanning alerts at verification. The high
+[Dependabot alert #798](https://github.com/kherrera6219/DataLogicEngine/security/dependabot/798)
+remained open on `main` for a manifest removed in the draft.
+No alert was dismissed.
+
+### Algorithm evidence refresh
+
+At [`c2176c76`](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52390083179)
+the [SQLite setup error](#hosted-checks-at-89dd61be) had cleared. Windows
+passed 5,263 tests and Linux passed 5,256. Both failed the same three
+CR-D5 checks. The recorded observations predated changes to
+`orchestrator.py`, `knowledge_lifecycle.py` and `test_orchestrator.py`.
+
+Kevin authorized one evidence-only correction if classifications matched.
+The [offline workflow](../evals/README.md#algorithm-usage-evidence) ran
+537 tests at the exact source revision and regenerated the
+[observations](../reports/evals/algorithm_observations.json) and
+[usage matrix](../reports/evals/algorithm_matrix.json). The same 213
+algorithms kept their classifications. The default workflow exercised
+36, 175 ran conditionally and two remained disabled. All test IDs,
+selection reasons, execution states and trace relationships matched.
+Only the three expected inputs changed among 248 recorded digests.
+
+All 34 distinct focused checks passed with zero skips or errors. The four
+classification cases were part of the 33-case CR-D5 suite. The additional
+runtime authority case also passed. The evidence commit changed only the
+two generated files and their source reference. No full local suite ran.
+Usage counts establish which code executed. Measuring answer quality and
+the contribution of each stage still requires the step 10 review.
+
+## PR90 operational checks
+
+**December 28, 2026 · 4.6.0 · Draft PR #153.** Kevin approved a UUID
+repair for new ORM tables and one corrected push with the tested phases.
+He also approved refusal on unreadable preferences, separate lifecycle
+and SQL diagnostics, and a publication prerequisite for saving an answer.
+The following checks used disposable Windows fixtures and synthetic data.
+Production and public release remain **NO-GO**.
+
+### UUID storage in new tables
+
+**TST-02.** After the [Linux setup error](#hosted-checks-at-89dd61be),
+`c517b76f` switched [ORM declarations](../models.py) to SQLAlchemy's
+portable UUID type. At `9c1e500e`, [storage checks](../tests/storage/test_pr90_uuid_storage.py)
+round-tripped two exponent-shaped and two digits-only version 4 identifiers
+through a fresh session. SQLite stored four distinct text values and all
+three rotation links resolved. ORM UUID columns compiled to SQLite
+`CHAR(32)` and PostgreSQL `UUID`. The 65-case focused set included the
+original [confirmed deletion retry](../tests/storage/test_pr90_gateway_result_deletion.py)
+and upgrade cases. Existing SQLite schemas may retain numeric affinity.
+No migration or recovery of damaged values was attempted.
+
+### Account and publication decisions
+
+**QUA-02.** Before `508e4b35`, a synthetic preference read error allowed
+provider selection, one usage record and both chat writes. At `0e5036c5`,
+[preference checks](../tests/governed_execution/test_pr90_decision_order.py)
+and [gateway cases](../tests/integration/test_pr90_gateway_stage_failures.py)
+observed no provider selection, usage or chat writes on that error.
+Native chat and job results retained HTTP 500. Streaming retained HTTP
+200 with the failure event. Missing preference rows still used the
+existing defaults. Account tests that formerly triggered a missing
+application context now perform a real query against disposable SQL.
+A second session then demonstrated a stale preference between persona work
+and main provider selection. At `3703b721` and `e89c573a`, a fresh query
+for the four preference fields observed that opt-out and stopped the call.
+
+**QUA-01.** Earlier publisher failures produced a false trace-write warning.
+When the first failure occurred at persistence, SQL could also store a
+completed answer eligible for capture despite the caller receiving a
+failure. At `869fe55b` and `1b795c07`, [transaction checks](../tests/governed_execution/test_pr90_decision_order.py)
+verified internal publication before SQL commit. The internal transition
+records preparation. On rollback the client saw a failed stage without
+a completion event. On commit a separate reader could see the terminal
+row by the time the client received completion.
+
+- Failures during provider-stage publication and at both ends of
+  persistence produced a failure record with no answer, claims or
+  capture eligibility. A simultaneous Layer 8 refusal kept its policy
+  code and omitted candidate-bearing details. The settled usage receipt
+  remained intact. Session quarantine stayed in force.
+- `LIFECYCLE_PUBLICATION_FAILURE` and `lifecycle_transition_publication_failed`
+  identify publication failure on an otherwise successful run. Actual
+  rollback produced `TRACE_PERSISTENCE_FAILURE` and
+  `trace_persistence_failed`. A successful eligible control still
+  produced a capture row. A [memory test](../tests/governed_execution/test_orchestrator.py)
+  reopened storage after terminal publication failure and confirmed
+  withdrawal of the pending record. No historical records changed.
+
+### Dependency and connector recovery
+
+- **ARC-03 · `0212a044`.** [Dependency loss](../tests/integration/test_pr90_dependency_loss.py)
+  covered individual and combined outages, delayed startup and version
+  checks with simulated services. Liveness returned 200 and readiness
+  returned 503. Refused submissions reached neither SQL admission nor
+  dispatch. After two successful probes one request returned 202.
+  Simulated disk exhaustion preserved the migration ledger bytes.
+- **ARC-05 · `bae420e7`.** [Connector checks](../tests/mcp/test_pr90_connector_lifecycle.py)
+  preserved the read-only grant on restart, refused writes and blocked
+  revoked access across replacement. A failed stop prevented a second
+  start. The 1,024-byte untrusted result retained its digest. A 1,025-byte
+  result was rejected without its body. Real process isolation, expiry,
+  service permissions and the five-service recovery drill remain open.
+
+### Support and operator checks
+
+- **OBS-05 · `8c11d19c`.** [Rotated log checks](../tests/integration/test_pr90_support_rotation.py)
+  exercised text and JSON logs, chained exceptions, public traces, console
+  output, authenticated preview and ZIP export. Synthetic private markers
+  were absent. JSON retained correlation identifiers. Text had a more
+  limited diagnostic projection. Installed logs require separate review.
+- **OBS-06 · `a03f1cde`.** [Operator checks](../tests/integration/test_pr90_operator_recovery.py)
+  used the audit CLI against a lagging replica. Verification exited 1
+  at line 2, then exited 0 on the complete copy. Queue samples showed
+  1, 2, 3, 3, 1 and 0 outstanding jobs with one dispatch each after
+  recovery. Timed operator response and stale-backup detection remain open.
+
+### Synthetic governed queue
+
+**PER-06 · `a49192aa`.** The [workload](../tests/integration/test_pr90_governed_workload.py)
+used one HTTP submitter, two workers, two waiting places and six inputs
+per wave. Across three waves, six requests received 429 and were accepted
+after drain. All 18 jobs matched completed SQL traces and usage receipts.
+The Windows run measured 7.98 answers per second over 2.256 seconds.
+Submission to readback took 240.90 ms at the median and 483.79 ms at
+p95. Refusal took 3.37 ms at p95 across six attempts.
+Provider waits were controlled by the fixture. These timings cannot
+establish installed capacity, minimum hardware or sustained throughput.
+
+### Storage and installer preflight
+
+- **CFG-06 · `fefb79d8`.** [Volume cases](../tests/storage/test_pr90_volume_diagnostics.py)
+  simulated responses in four locales. Only the positive access check and
+  both required volume states passed. Partial, suspended and unknown
+  states refused production startup. Unknown numeric states still share
+  `not_protected`. Permission and timeout errors share `probe_failed`.
+- **SEC-08 · `aa260974`.** [Recovery cases](../tests/storage/test_pr90_recovery_residue.py)
+  exercised encrypted archives with six synthetic stores. After rejection
+  or success no plaintext markers were found outside expected restored
+  records. Abrupt interruption, physical volumes, key custody and a
+  second recovery host remain unverified.
+- **TST-05 · `2b207600`.** [Bootstrap cases](../tests/packaging/test_pr90_lifecycle_preflight.py)
+  refused missing or truncated checksums, wrong digests and mixed builds.
+  Configuration and ledger interruptions preserved retained bytes on
+  restart. Signed installation, upgrades, repair, rollback and removal
+  on two clean hosts remain open.
+
+### Scope of the Windows checks
+
+At `1b795c07`, 822 focused tests passed with zero failures, errors or
+skips. The local JUnit record has SHA-256
+`295e1d760304394c1eb74b442d0e9a4ee12855ab4e4a4085ca8b8b03a30c7816`.
+The 17 changed source and test files matched the disposable
+checkout after normalizing Git line endings. Ruff lint and formatting
+passed and the locked mypy ratchet reported zero errors. Both prior
+local full-run approvals remain spent. Check [GitHub](https://github.com/kherrera6219/DataLogicEngine/pull/153/checks)
+for the exact draft revision including this checkpoint. The eight step 9
+follow-ups add evidence without closing the installed acceptance gates.
+
+## PR90 keyboard and quality checks
+
+**December 28, 2026 · 4.6.0 · Draft work only.** The [load and recovery
+revision](https://github.com/kherrera6219/DataLogicEngine/commit/89dd61be2c2e8cb772478ccde6082d3addcf5841)
+and the following steps 7 and 8 have separate evidence. Production and
+public release remain blocked.
+
+### Hosted checks at 89dd61be
+
+[Windows](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52371587189/job/161988930456)
+passed 5,159 tests with 19 skips and zero failures or errors. The
+[security workflow](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52371587151),
+frontend, PostgreSQL metering and admission, packaging and portable launch
+passed. The [CI workflow](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52371587189)
+failed on Linux. Combined coverage and Docker were skipped. Signing and
+the crash reporting probe also did not run.
+
+The [Linux job](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52371587189/job/161988929907)
+collected 5,178 tests. It reported 5,151 passes, 26 skips, no assertion
+failures and one **setup error**. The [confirmed retry test](../tests/storage/test_pr90_gateway_result_deletion.py)
+never reached its deletion assertions. After commit, reading `token.id`
+called the SQLAlchemy UUID processor with `inf`. This is a storage
+conversion defect. Preserve all deletion assertions.
+
+A disposable in-memory SQLite check used the type of `ExternalAPIKey.id`.
+SQLite interpreted the valid version 4 identifier
+`12345678-9012-4123-8123-4567890e1234` as an exponent after the driver
+removed the hyphens. It stored a floating-point infinity. A digits-only
+identifier became a finite float. Both failed the UUID reload. A third
+identifier with letters remained text and reloaded correctly.
+SQLAlchemy's portable `Uuid` compiled to SQLite `CHAR(32)` and native
+PostgreSQL `UUID` and preserved all three in memory. This comparison
+did not access an installed database or recover any earlier values.
+Kevin later approved the [mapping change](#uuid-storage-in-new-tables)
+and one corrected draft push. Existing schemas and migrations remain unchanged.
+
+### Keyboard navigation and cancellation
+
+- **UX-04.** At `89dd61be` Escape closed the replay dialog and sent focus
+  to the document body. The next Tab restarted at the skip link.
+  At `bdbc42c5` the [queue button](../frontend/components/Chat/OfflineQueueManager.tsx)
+  uses the dialog trigger. Escape returned focus to the button and Tab
+  reached the composer. A terminal HTTP 409 `REQUEST_CANCELLED` previously
+  displayed only a generic replay warning. [Chat](../frontend/components/Chat/ChatInterface.tsx)
+  now identifies cancellation and advises checking provider usage.
+- At `c4a86521` all six [keyboard cases](../frontend/tests/e2e/keyboard-navigation-evidence.spec.ts)
+  passed on Windows. They include a single main landmark, the named chat
+  region, keyboard access to the skip link, focus order through the queue,
+  attachment, Standard and Enhanced pressed states, Send, Cancel, one
+  terminal notice, warning dismissal, prompt recovery and deliberate retry.
+  The two chat component suites passed 82 cases.
+- Chrome refused the disposable debugging profile before page load.
+  The run used the available Chromium headless shell (build 1260), the
+  loopback Next server and intercepted API responses. The page submits to
+  `/gateway/chat`. Its keyboard checks cover an interrupted request.
+- At `696c6e2f` a [native stream case](../tests/integration/test_pr90_gateway_stage_failures.py)
+  closed the response during provider selection. It left one cancelled
+  trace with no answer, usage entry or provider call. A fresh request
+  completed under a different run ID and recorded one usage entry.
+  The first disposable test observed the eligibility callback and mistook
+  it for capture. Every committed trace triggers the check. The corrected
+  instrumentation verified both calls and that only the completed answer
+  was eligible. Writes were mocked. Installed assistive technology,
+  audible announcement count and live provider interruption remain open.
+
+### Worker correlation and receipts
+
+- **OBS-01.** At `32b79c8d` [two concurrent jobs and one recovered row](../tests/integration/test_pr90_gateway_correlation.py)
+  produced three SQL usage entries, three saved traces and six verified
+  journal events. Request, job and run identifiers matched through
+  terminal updates, result URLs and authenticated trace reads. One
+  simulated provider outage returned HTTP 503 with a bounded public
+  reason. The outer context survived worker exit.
+- **OBS-02.** At `afdd463c` [six audit cases](../tests/security/test_pr90_egress_capacity.py)
+  used the opt-in setting and an in-memory transport. Missing writer,
+  disabled replica and missing correlation prevented dispatch. Simulated
+  storage exhaustion on start or denial prevented transmission. A failed
+  terminal append after one send left the attempt pending across reload
+  and later requests with the same correlation ID. The focused run also
+  covered [abrupt child exit on loopback](../tests/security/test_egress_audit_durability.py).
+  Audit defaults remain unchanged. Installed trace display, real disk
+  exhaustion, an owner-selected assurance profile and independent CR-B
+  observations remain open.
+- **QUA-03.** At `78cc044c` the [four-runner checks](../tests/integration/test_pr90_runner_lifecycle.py)
+  used real single-worker executors and disposable SQLite. Four simultaneous
+  submissions of the same identifier dispatched once per runner. Backup
+  excluded active work. Stop refused new admission. Fresh workers honored
+  pending gateway and algorithm cancellations, left ingestion paused and
+  dispatched the simulation once to a synthetic execution boundary.
+
+### Decision order and exception handling
+
+**QUA-01.** At `1972b47f` [12 standard-run checks](../tests/governed_execution/test_pr90_decision_order.py)
+compared the returned stages with committed SQL. A successful run had 14
+stages. Policy refusal avoided spend. The worker reserved usage before
+dispatch. Cancellation, provider failure and unconfirmed usage retained
+their distinct outcomes. A failed trace commit rolled back one run,
+14 stages and four decisions while retaining completed usage. Failure
+of post-commit capture emitted a warning and preserved the result.
+This is a behavioral baseline. CU-3 remains deferred.
+
+**QUA-02.** Repeating the [original census](../reports/production-readiness/2026/pr90/metrics.json)
+over tracked Python in `backend`, `core`, `app.py`, `extensions.py`,
+`main.py` and `models.py` gave the following counts.
+
+| Measure | `2ab5866e` | `89dd61be` |
+|---|---:|---:|
+| Files | 665 | 673 |
+| Functions over 200 lines | 25 | 25 |
+| Bare handlers or direct `Exception` catches | 922 | 910 |
+| Handlers with a direct return | 506 | 503 |
+| Handlers containing only pass | 21 | 21 |
+
+The three large functions spanned 889, 667 and 596 lines at `89dd61be`.
+Matching direct-return and pass-only handler bodies by file and normalized
+Python syntax, including multiplicity, found seven removals and four
+additions. [Worker cases](../tests/integration/test_pr90_gateway_worker.py)
+cover unreadable requests and uncertain result writes. At `c4b2f707`
+[additional cases](../tests/integration/test_pr90_exception_outcomes.py)
+verified claim rollback, loss of commit acknowledgement and the fixed
+video error before and after global sanitization. Neither the counts
+nor these cases classify every handler.
+
+Before the [approved corrections](#account-and-publication-decisions),
+the [preference lookup](../backend/governed_execution/orchestrator.py)
+logged an exception and proceeded to provider selection using the request's
+history default. Separately, a synthetic lifecycle publisher failure correctly
+blocked release with `LIFECYCLE_PUBLICATION_FAILURE`. The stored failure
+trace showed a completed persistence stage while the result reported
+`trace_persistence_failed`. The additional timing tests above cover
+publication failures that first occur during persistence.
+
+### Build identity and local qualification
+
+**QUA-06.** At `a7b15604` the [generated index](generated/PRODUCTION_CONTRACT_INDEX.md#product-and-installer)
+distinguishes matching version labels from exact source and package
+identity. From a clean checkout at `ce593d5c`, the read-only check matched
+both local copies of `DataLogicEngine Setup 4.6.0.exe` to the registered
+363,248,853 bytes and SHA-256
+`a0bff46133075ab10ed839f1daa801090421029f478b30a90e021d6d23719cf8`.
+The commit and Git tree matched the [engineering record](../reports/production-readiness/2026/pr90/Engineering-build-4.6.0.json)
+for `b700ecff`. [Tests](../tests/unit/test_pr90_candidate_identity.py)
+rejected a stale index, wrong filename, wrong size and same-size substitution.
+No installer ran. The unsigned package predates the repairs. Independent
+selection, publisher signature and installed acceptance remain open.
+
+Two disjoint focused Windows runs through `ce593d5c` passed 407 cases.
+The 29 stream and cancellation cases at `696c6e2f` overlapped 26 of
+those cases. Across all three runs **410 distinct cases passed** with
+strict markers, zero failures, skips, setup errors or collection errors.
+Ruff, formatting, the zero-error mypy check, ESLint and frontend type
+checking passed. No additional full local test run was performed.
+
+| JUnit cases | SHA-256 |
+|---:|---|
+| 363 | `63adbda6c014cf95528e4611c043f3e2e6ccc9720a2d55945948e402b3efdff0` |
+| 44 | `3b6cfc543ca3f3a29043f37dda8fef8e81558afcccdc1b0105aad8d8b8dc55ac` |
+| 29 | `2cde0498e260d32495250c18f4ca2fa46d563aa6da013f3100f184e0ee57ea11` |
+
+## PR90 load and recovery
+
+**December 28, 2026 · 4.6.0 · Draft only.** The preceding boundary
+phase at [`99ee70bb`](https://github.com/kherrera6219/DataLogicEngine/commit/99ee70bbfd6ac96953465a673c1d453b54ef7c59)
+passed [Windows](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52362780997/job/161958739627) with 5,134 passes
+and 19 skips and [Linux](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52362780997/job/161958739306) with
+5,127 passes and 26 skips. There were no failures or setup or collection
+errors. The skipped cases matched `1c9c4c53`. [Coverage](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52362780997/job/161974677076)
+reached 83.98% backend, 83.22% backend/security and 81.42% core.
+[CI](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52362780997) and [security](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52362781019) passed.
+The 20 successes included Windows packaging and portable launch.
+Signing and the crash reporting probe did not run.
+
+### Job admission and history
+
+- **CON-05.** With one blocked worker and two SQL slots, two queue
+  and cancel cycles left three unfinished tasks for one active job.
+  At `a3845156` the [runner](../backend/llm_gateway/jobs.py) caps
+  submitted work at twice the worker count. SQL holds the excess.
+  A cap alone would let new arrivals repeatedly take the next slot.
+  [Recovery checks](../tests/integration/test_pr90_gateway_worker.py)
+  at `c1884e71` verified priority for waiting rows, six jobs
+  completing once each, and no immediate retry on a failed lease.
+- **PER-01.** The [foreground test](../tests/integration/test_pr90_foreground_load.py)
+  delivered two events in each of 20 cycles per group. With 20 and 200
+  completed jobs, each cycle issued 22 SQL statements and loaded one
+  affected job. SQLite p95 cycle times were 8.88 and 6.93 ms. Commit
+  to handler p95 was 4.25 and 3.94 ms. Separately, all 20 excess
+  submissions returned HTTP 429 with retry guidance, p95 5.77 ms.
+  Replay, readiness, cancellation, refill and shutdown passed. SQL
+  connections checked out after shutdown returned to zero.
+- **PER-02, CON-06.** With tied timestamps, the next turn received
+  a different order from displayed history at 50, 500 and 5,000 pairs.
+  At `f9ff6b0a` [continuation](../backend/llm_gateway/api.py) uses
+  the same message ID tie-breaker. [Tests](../tests/integration/test_pr90_chat_history.py)
+  at `d7c807fa` verified all turns, isolation from another owner's trace
+  and batches of at most 400 trace IDs. The original probes used 1, 2
+  and 13 trace queries. An active owner saved a turn between two slow
+  deletions. The stale write left no indexed message. The lock was
+  available after cleanup. Full transcripts still grow with history.
+- **PER-03.** Changing the configured revision alone reused the
+  previous projection. At `db65344f` the [cache](../backend/services/rag_service.py)
+  includes the effective revision in the key. [Tests](../tests/unit/test_pr90_embedding_cache.py)
+  at `dec3e167` checked misses on revision and dimension changes,
+  one lookup per request, no pings, one shared client with an eight
+  connection limit and a one-hour expiry. Redis was a test double.
+
+### Storage and provider recovery
+
+- **PER-04, PER-05.** At `48c55c4d` [offline adapters](../tests/storage/test_pr90_recovery_load.py)
+  rejected interrupted graph exports. Fresh exports restored 64 and 640
+  synthetic nodes, as many edges, the schema marker, a constraint and
+  an index. Two concurrent object deliveries at each size detected a
+  same-length final-byte change. Both staged files remained available
+  before acknowledgement. Reclaiming the stale leases produced two
+  verified receipts and removed both files. A repeat scan claimed none.
+- **ERR-02, ERR-03.** At `ba853e34`, [controlled retries](../tests/unit/test_pr90_circuit_leases.py)
+  exercised staggered delays, a provider-directed delay and cancellation.
+  Invalid credentials, a delay beyond the deadline and an unconfirmed
+  usage receipt caused no second call. Of 20 callers at a recovering
+  circuit, one reached the adapter. The other 19 received an open-circuit
+  decision. Success closed the circuit and failure reopened it.
+- **UX-03.** The [authenticated cancellation check](../tests/integration/test_pr90_active_cancellation.py)
+  started two turns under one synthetic owner. Each cancellation returned
+  202 after dispatch, left a cancelled trace and returned 404 on repeat.
+  The second turn stayed active until separately cancelled. The test
+  shields each task from the observer's timeout. See the earlier
+  [pre-dispatch checks](#source-repairs-and-regression-checks) for
+  cancellation during session creation.
+- **CFG-04, OBS-04.** The [runtime checks](../tests/unit/test_pr90_runtime.py)
+  gave a simulated inspection 3.75 seconds of a four-second stop
+  budget. The remaining 0.25 seconds applied to a sleeping Python child,
+  which timed out. JSON and text files matched the reported formats.
+  With a required Redis probe down, readiness and diagnostics both
+  degraded. Both recovered on the second healthy probe.
+
+The separate Windows memory sample used `99ee70bb` and the recovery
+test file above. It measured traced Python allocations and sampled
+the process working set about every two milliseconds after warm-up.
+
+| Synthetic case | Final file bytes | Peak traced bytes | Sampled working-set increase in bytes |
+|---|---:|---:|---:|
+| Graph, 64 nodes | 1,059,065 | 146,652 | 0 |
+| Graph, 640 nodes | 10,588,841 | 145,326 | 36,864 |
+| Two 1 MiB objects | 2,097,152 | 4,579,360 | 712,704 |
+| Two 10 MiB objects | 20,971,520 | 4,577,485 | 2,453,504 |
+
+Sampling can miss peaks and reuse allocated memory. JUnit SHA-256 for
+the seven-case memory run was
+`176fc65eae6d8d0789d35071228266770da33203dbab7ceb38569bd5cf77599f`.
+Timings and memory measurements describe these fixtures only.
+
+On Windows with Python 3.11.14 and strict markers, the disposable
+checkout through `b4a7f4f1` passed **412 focused cases** with zero
+failures, skips, setup errors or collection errors. Flask-Session emitted
+one deprecation warning. JUnit SHA-256 was
+`aaf2057be2607b1097a4be64e11e5cbb48e7c47996c16d366cd7d7ce15fdc7ac`.
+Ruff, formatting, the zero-error mypy check, ESLint and frontend type
+checking passed. No full local run or live service was used. Check
+[GitHub](https://github.com/kherrera6219/DataLogicEngine/pull/153/checks)
+for the exact draft revision.
+
+Keep PostgreSQL row scans and user contention, Redis key-list growth,
+large individual records, maximum configured object sizes, long-history
+rendering, sustained resource use, service stop and real provider
+interruption open for qualification. The five-service restore drill
+requires a separately authorized environment.
+
+## PR90 local boundaries
+
+**December 28, 2026 · 4.6.0 · Draft only.** The preceding ingestion
+correction at [`1c9c4c53`](https://github.com/kherrera6219/DataLogicEngine/commit/1c9c4c53300d681282496acbdec95a184fa58cd6)
+passed [Windows](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52310399842/job/161779274681) with 5,097 passes
+and 19 skips and [Linux](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52310399842/job/161779274541) with
+5,090 passes and 26 skips. Each collected 5,116 tests with zero failures
+and zero collection or setup errors. [Coverage](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52310399842/job/161794867812)
+reached 83.94% backend, 82.94% backend/security and 81.42% core.
+[CI](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52310399842) and [security](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52310399758) passed.
+GitHub reported 20 successes. Signing and the crash reporting probe
+did not run. Check the [new draft head](https://github.com/kherrera6219/DataLogicEngine/pull/153/checks)
+separately.
+
+A disposable Windows checkout with the source and tests through
+`dbdab111` passed **364 focused cases** with Python 3.11.14, strict
+markers, no skips, no failures and no collection or setup errors. There
+were 31 warnings from Flask-Session and SQLAlchemy. JUnit SHA-256 was
+`15878d1e28c1ce1e247332f1ea37a78cf532d1954e3126fc65e15661b7158953`.
+Ruff, formatting, the zero-error mypy check, ESLint and frontend
+type checking passed. No further full local run took place.
+
+### Session and configuration checks
+
+- **SEC-02.** At `1c9c4c53`, a ten-minute-old rotation timestamp
+  advanced for `user_id` but the storage ID stayed the same. The
+  Flask-Login `_user_id` case missed the timer entirely. Neither case
+  deleted the old record. Kevin approved the bounded
+  [rotation repair](../backend/security/session_manager.py) at
+  `f030f989`. The existing Flask-Session interface now regenerates
+  the ID for both identity forms. [Tests](../tests/unit/test_pr90_config.py)
+  at `dbdab111` used an in-memory Redis double. The old record
+  disappeared, session values survived, and a failed deletion raised
+  without advancing the timer. Cookie policy, login, remember-me and
+  timeouts stayed unchanged.
+- **CFG-02, CFG-03, CFG-05, SEC-04.** Preflight and runtime configuration
+  agreed on valid declarations. A configured file took precedence over
+  a JSON store. A missing or empty file with a usable secondary value
+  failed runtime validation. Reports omitted the synthetic values.
+  Replacing the signing key invalidated the old cookie without changing
+  the policy fingerprint. The test observed the 30-minute Flask default
+  and the 15-minute effective session manager default. Desktop HTTP
+  and same-host HTTPS produced the expected cookie flags, local content
+  policy and no-store responses on success and refusal. Experimental
+  flags did not grant verified status.
+- **SEC-01, SEC-03, SEC-06.** Existing checks covered
+  [desktop identity](../tests/integration_routes/test_gateway_keys_desktop_auth.py),
+  [session origins and tokens](../tests/security/test_session_security.py),
+  [gateway clients](../tests/integration/test_gateway_client_csrf.py),
+  [key authorization](../tests/integration_routes/test_ka_route_auth_boundaries.py),
+  [Windows connector permissions](../tests/security/test_connector_acl_preservation.py),
+  [staged inputs](../tests/unit/test_phase9_secure_acquisition.py) and
+  [linked logs](../tests/unit/test_pr90_support.py).
+
+Confirm real Redis behavior during simultaneous requests, sign-out,
+sleep, restart and revocation. Check all packaged roles and aliases,
+Electron pages, least privilege, ACLs across upgrade, key recovery
+and the signed configuration matrix on an authorized host.
+
+### Document limits and provider fields
+
+- **API-06, SEC-05.** At `1c9c4c53` ordinary text, Word and PDF
+  fixtures above reduced parser limits returned generic HTTP 500.
+  Kevin approved the [four specific HTTP 422 refusals](INTERFACE_INTEGRATION.md#document-processing-errors)
+  at `0de2f2e6`. [Tests](../tests/integration/test_pr90_document_budgets.py)
+  at `96343497` covered all six picker extensions, exact and
+  over-budget inputs, HTTP 413 before parsing and the retained generic
+  responses for encrypted PDFs, OCR and unexpected errors. Four
+  ingestion refusals covered parser timeout, pages, entries and expanded
+  bytes. The worker exited, the input survived and the rejection left
+  no staged file, indexed chunks or outbox work. Verify packaged request
+  limits, native OCR, peak memory and process termination separately.
+- **PRV-01.** At `f48300f3`, six [offline cases](../tests/governed_execution/test_pr90_provider_disclosure.py)
+  exercised the locked OpenAI, Google and Anthropic SDKs with hosted
+  search enabled and disabled. The transport intercepted each serialized
+  request before transmission. Instructions, prior turns, selected
+  evidence, persona and tool output appeared in provider inputs.
+  Synthetic credentials appeared only in the expected header. Local
+  session and trace identifiers and private metadata stayed out of the
+  request. SQL usage and effect receipts excluded the content markers.
+  The index double received a title and URL with search citations,
+  plus the returned quote for Anthropic. It received nothing with search
+  disabled. These cases establish no live consent, retention, remote
+  execution or independent egress evidence.
+
+## PR90 ingestion status correction
+
+**December 28, 2026.** At `68aebbb5`, [Windows](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52254399216/job/161592952675)
+had 5,092 passes, 19 skips and one failure with no collection or setup
+errors. [Linux](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52254399216/job/161592952524) had 5,086 passes and 26 skips.
+GitHub skipped coverage and Docker. The [original test](../tests/unit/test_ki_local_ingestion.py#L509)
+correctly expected `pending_outbox` when synchronization was requested
+and new chunks were recorded.
+
+A disposable Windows probe paused the worker at its final progress
+callback. SQL already exposed `materialization_pending`, two new chunks
+and two Neo4j events. The sync field was null. Releasing the worker
+published `pending_outbox` in a second transaction. This confirmed an
+application race. The original assertion and polling interval stand.
+
+At `d77ff79c` the [ingestion service](../backend/ingestion/local_ingestion.py)
+saves the sync outcome with the job status, attempt and outbox. The
+[worker](../backend/ingestion/jobs.py) still cleans up staging and reports
+the result. It no longer rewrites the summary. At `3a5f5810` the
+[new tests](../tests/unit/test_phase9_ingestion_jobs.py) check a separate
+reader at the first committed result. Requested sync with new chunks
+reports pending. Disabled sync, duplicate content and a queued job
+without a sync option retain explicit nulls. Direct synchronous history
+keeps its previous shape.
+
+On Windows, Python 3.11.14 passed all 155 focused ingestion, worker,
+authority, ownership, outbox and backup tests with zero failures,
+skips or errors. JUnit SHA-256 was
+`06e9a112ec2046243a9acfa5d153beb8b6aba07bbecc8ca6f9bd48adb16bd540`.
+Ruff, formatting and the zero-error mypy check passed. The fixture
+checked queued events without contacting Neo4j. Kevin authorized one
+corrected draft push. Check the [hosted results](https://github.com/kherrera6219/DataLogicEngine/pull/153/checks)
+for its exact revision. No new full local run was authorized or used.
+
+## PR90 recovery and client checks
+
+**December 28, 2026 · 4.6.0 · Draft only.** The preceding
+[corrected push `c8d403d9`](https://github.com/kherrera6219/DataLogicEngine/commit/c8d403d9a240f8c015ef77db08a2fcc6fb14ed78)
+passed [Windows](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52245848184/job/161565610740)
+with 5,045 passes and 19 skips and [Linux](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52245848184/job/161565610786)
+with 5,038 passes and 26 skips. Both had zero failures and zero collection
+or setup errors. [Coverage](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52245848184/job/161579166817)
+reached 83.85% backend, 82.94% backend/security and 81.42% core.
+[CI](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52245848184) and [security](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52245848247)
+passed. Signing and the crash reporting probe did not run.
+
+For the next phase, a disposable Windows checkout with the source and
+test changes through `0e2af366` passed **297 focused tests** under Python
+3.11.14 with strict markers, zero skips and zero collection or setup
+errors. One Flask-Session deprecation warning remains. The JUnit SHA-256
+was `49315a7dacefda56cb82a5bc4f3cc1ede04f7ca3c892f087c6b25e0fc0206e5c`. Four frontend files
+passed **100 tests**. Ruff, formatting, the zero-error mypy check, ESLint
+and frontend type checking passed. These tests used synthetic records,
+test-owned processes and provider doubles. Check the [draft checks](https://github.com/kherrera6219/DataLogicEngine/pull/153/checks)
+for the exact pushed revision. No further full local run was used.
+
+### Storage recovery
+
+- **DAT-05, DAT-03, OPS-05 and CON-02.** At `c8d403d9`, backup accepted
+  a queued result with the wrong key. Backup and restore also accepted
+  damaged bytes with a matching envelope digest. Delivery rejected
+  those bytes. A separate fixture kept the content and receipt constant
+  while SQL advanced its revision. Both graph and vector verification
+  missed the mismatch. The [read-only checks](../backend/storage/restore_relationships.py)
+  at `2cce73ba` now compare the actual queued bytes, operation, object
+  reference, result metadata, job and delivery receipt. They compare
+  active knowledge revisions when SQL records one. Historical rows
+  without that field retain their earlier handling.
+- At `ef9db6e6`, [14 discrepancies](../tests/storage/test_pr90_backup_outbox.py)
+  each stopped export and failed restore verification. A held object
+  write stopped backup before export and finished once on release.
+  A valid encrypted archive restored into a separate SQLite database.
+  One delivery produced the original readable synthetic answer and the
+  second scan claimed nothing. The original event stayed pending.
+  [Both knowledge destinations](../tests/storage/test_pr90_restore_materialization.py)
+  rejected stale revisions for JSON text and object metadata.
+  SQLite substituted for the PostgreSQL dump. Service doubles and a
+  local object store leave the five-service and second-host drills open.
+- **DAT-01 and DAT-02.** At `00656ab9`, a [fresh interpreter](../tests/integration/test_pr90_retention.py)
+  read the administrator's 17-day setting. Dry run and cleanup selected
+  one of two sessions. Required archival blocked deletion. A disposable
+  foreign key outside the trace-owned relations forced rollback before
+  file removal. After the fixture released its reference, one retry
+  completed the pending cleanup. No retention or legal-hold decision changed.
+- **SEC-07.** [Protected-secret tests](../frontend/electron/protected-secret.test.ts)
+  retained the same bytes after an injected decryption failure and read
+  the original value on recovery. The storage API was simulated.
+
+### Worker and client recovery
+
+- **CON-04 and ERR-01.** At `20734301`, a [test process](../tests/integration/test_pr90_gateway_restart.py)
+  exited after the provider double recorded the claimed request. Two
+  fresh starts left that request failed as unsafe to retry. The valid
+  unclaimed request ran once and the unreadable request ran zero times.
+- **ERR-05 and OPS-03.** The [shutdown test](../tests/unit/test_pr90_shutdown_restart.py)
+  interrupted a shutdown while the instance held its lock. A failed
+  service probe preserved the receipt byte for byte. Only the healthy
+  restart archived it. [Electron timers](../frontend/electron/lifecycle.test.ts)
+  simulated a four-second drain. Installed logoff, suspend and power
+  loss remain unverified.
+- **CFG-01 and CON-01.** [Runtime checks](../tests/unit/test_pr90_runtime.py)
+  rejected blank, partial, unknown and duplicate required service
+  declarations. [Four runners](../tests/unit/test_pr90_runner_callbacks.py)
+  retained replacement jobs and released completed, cancelled, failed
+  and delayed futures without blocking the submitter.
+- **API-01 and API-02.** [Discovery](../tests/contract/test_pr90_wire_contracts.py)
+  matched the published schema and both Python clients. At `0e2af366`,
+  [each SDK](../tests/parity/test_stage3_client_parity.py) made one
+  authenticated in-process Flask POST, received HTTP 202 and returned
+  the matching encrypted queue receipt without an answer or automatic
+  replay. The provider timed out once per case. This covers the
+  source SDK and leaves the supported distribution window open.
+- **ERR-04.** The [desktop client](../frontend/tests/unit/lib/api/client.test.ts)
+  did not retry a rejected provider key. A genuine session recovery
+  preserved HTTP 429 and its retry delay. The [chat interface](../frontend/components/Chat/ChatInterface.test.tsx)
+  offered a provider-specific action.
+
+## PR90 phased repairs
+
+**December 27, 2026 (Pacific time).** Kevin approved phased pushes to
+[draft PR #153](https://github.com/kherrera6219/DataLogicEngine/pull/153)
+and the bounded changes below. Review base `2ab5866e` and the unsigned
+build at `b700ecff` did not change. The [original review](../reports/production-readiness/2026/pr90/README.md)
+and its 90-row register describe earlier revisions. This section
+supersedes the local-only instructions in the [earlier fixture record](#pr90-gateway-fixture-follow-up).
+The [release decision](RELEASE_READINESS_RECORD.md#current-decision) remains NO-GO.
+No customer data or live model provider was used.
+
+### Branch checks and hosted suites
+
+**TST-01 and CR-A2.** Kevin approved [ruleset 30682441](https://github.com/kherrera6219/DataLogicEngine/settings/rules/30682441)
+for `refs/heads/main` only. On December 27 the effective rules API
+returned `Windows Backend Tests`, `backend-test` and `Python Coverage Gate`
+from GitHub Actions (application 15368), with no bypass actors. The
+original force-push block (10796575) still applied to both branches.
+Only the force-push block applied on the draft branch. No merge was
+attempted. Phase A disposition remains with Kevin.
+
+| Hosted revision | Windows | Linux | Result |
+|---|---|---|---|
+| [Fixture repair `debf20a8`](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52238784069) | [4,870 passed, 19 skipped](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52238784069/job/161543219667) | [4,863 passed, 26 skipped](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52238784069/job/161543219685) | Both passed the original readiness case. Coverage and Docker passed. The two CodeQL alerts still applied here. |
+| [Pagination and PostgreSQL `37d6db98`](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52239852689) | [4,907 passed, 19 skipped](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52239852689/job/161546617127) | [4,900 passed, 26 skipped](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52239852689/job/161546617322) | [Coverage](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52239852689/job/161554000700) passed at 83.67% backend, 82.94% backend/security and 81.42% core. |
+| [Confirmed deletion `c93d59ce`](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52241141430) | [4,956 passed, 19 skipped](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52241141430/job/161550662551) | [4,949 passed, 26 skipped](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52241141430/job/161550662436) | [Coverage](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52241141430/job/161561690771) passed at 83.77%, 82.94% and 81.42% respectively. Hosted CI did not set the local file URI used below. |
+| [Tracking and cancellation `dea6267c`](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52242445825) | [4,970 passed, 19 skipped](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52242445825/job/161554804783) | [4,963 passed, 26 skipped](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52242445825/job/161554804805) | [Coverage](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52242445825/job/161564128865) passed at 83.78%, 82.94% and 81.42% respectively. This revision precedes the native error changes. |
+
+Each listed suite had zero failures and zero setup or collection errors.
+Each push starts separate checks. Verify the exact [head and checks](https://github.com/kherrera6219/DataLogicEngine/pull/153/checks)
+before any disposition. CI success alone cannot qualify the unsigned installer.
+
+### Skip register
+
+Both complete hosted suites now request strict markers and skip reasons
+at `dea6267c`. The [Linux log](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52242445825/job/161554804805)
+and local Windows JUnit report identify each skip. The ordinary
+suites use SQLite. The dedicated PostgreSQL job has a different selection.
+
+| Accountable review area | Existing control | Windows skips | Linux skips | Outstanding qualification |
+|---|---|---:|---:|---|
+| API | [Schema property test](../tests/contract/test_api_contract.py) | 1 | 1 | Optional Schemathesis environment |
+| Memory | [Live graph writes](../tests/memory/test_unified_memory_service.py) | 1 | 1 | Disposable Neo4j with matching application configuration |
+| Identity | [Concurrent user writes](../tests/unit/test_user_model_concurrency.py) | 16 | 16 | Dedicated PostgreSQL user and lockout scenarios |
+| Identity | [Username length](../tests/unit/test_user_model_comprehensive.py) | 1 | 1 | Review unconditional skip and exercise length enforcement on PostgreSQL |
+| Windows platform | [DPAPI](../tests/security/test_dpapi_crypto.py), [platform](../tests/windows/test_windows_platform.py), [Job Object](../tests/mcp/test_phase11_malicious_stdio.py) | 0 | 7 | Retain the Windows executions |
+| **Total** | | **19** | **26** | No skip added or relaxed |
+
+### Local Windows qualification
+
+Kevin authorized one full local run and then a second run
+after review of the new failures. Both used Windows x64, Python 3.11.14,
+strict markers, explicit error reporting and disposable test profiles.
+Those permissions have been used. Stop before any further local full run.
+
+At `c93d59ce`, the first run collected 4,975 cases. **4,931 passed,
+25 failed, 19 skipped, zero setup or collection errors.** The original
+[readiness case](../tests/unit/test_pr90_runtime.py) passed. The JUnit
+report SHA-256 was `2a5e265ee7d0803326adf52ad7c9ec4ecf08d8d3bea7b5f525e328911331a6a5`.
+
+- The disposable profile supplied a local `file:///C:/…` tracking URI.
+  Thirteen cases directly raised WinError 123. Nine downstream routing
+  and accounting checks also failed. Both JSONL trackers stripped the
+  scheme and left an invalid drive path. Two URI controls failed while
+  two native paths passed. At `34dc70d0`, local validation surrounds a
+  single URI conversion. Literal paths retain spaces, percent signs
+  and hashes. All 133 focused checks passed, including network denials.
+- Two document checks need Git history and clean filters. The first
+  fixture was an archive. The default Windows path assertion also
+  conflicted with the fixture's redirected `PROGRAMDATA`. These were
+  setup choices made during verification. Neither assertion changed.
+- All 25 failures plus the readiness case passed in two clean disposable
+  Git checkouts. `c93d59ce` used a native tracking path. `22f175e6`
+  used the original file URI with the repair. Both used the Windows
+  default for the configuration path test, with separate test runtime,
+  temporary storage and keys.
+
+The second local run used a clean Git checkout of `3b88961f` and the
+same file URI. Of 5,052 collected cases **5,032 passed, 19 skipped,
+one failed and zero errored**. After normalizing the temporary root in
+398 parameter names, all 4,975 original cases remained and 77 were
+added. The original readiness case and all 25 earlier failures passed.
+The local coverage report measured 83.71% backend, 82.61% backend/security
+and 81.26% core. Its passing thresholds cannot clear the test failure.
+JUnit SHA-256 was `57c512af35f2149a8433503b0e5eb42fc8ccfcbc35c2b7375e73d271881a8024`.
+
+**API-03 regression.** The [unchanged malformed JSON test](../tests/security/test_fuzzing.py)
+failed locally and in [hosted Linux](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52243538141/job/161558286753).
+The native validation change used silent parsing and returned 422 for
+unparseable chat bodies. This collapsed two different inputs into the
+same value. Six new malformed or empty chat and stream cases reproduced
+the problem. Valid JSON `null` produced the expected 422 in three controls.
+
+Kevin approved retaining the work, focused restoration and one corrected
+push after the already submitted revisions. At `22ad2a38` chat and stream
+return the original 400 for unparseable bodies. Valid non-object JSON
+retains a 422 validation response. The original fuzzing module, added
+controls, stage, compatibility, contract and readiness checks passed
+151 cases in a disposable Windows fixture with no errors or skips.
+The local full result above remains a failure at its own revision.
+Use the corrected head's hosted suites for subsequent verification.
+
+### Source repairs and regression checks
+
+- **TST-02, ERR-06 and ARC-01.** [The fixture](../tests/integration_routes/test_api_routers.py)
+  restores both bindings at `debf20a8`. At that revision the new
+  gateway-first subprocess failed through Windows ACL initialization.
+  Moving the unchanged helper environment policy out of the runtime
+  package at `7af92371` lets both fresh import orders reach registration.
+  The original startup refusal, call count and identity assertions stand.
+- **CodeQL and UX-01.** `139777e6` uses direct DOM ID lookup and fixed
+  public video errors. The report test checked 90 findings, initial
+  and subsequent navigation, missing IDs and a non-finding ID.
+  [CodeQL](https://github.com/kherrera6219/DataLogicEngine/runs/161547234239)
+  passed at `37d6db98`. GitHub marked both findings fixed without a dismissal.
+  At `4ee0c502` chat retains the upload correlation ID when the HTTP 422
+  body has no request ID. Flask echoed the same ID in both headers.
+  The renderer showed corrective action and a reference without private
+  exception text or a success message.
+- **TST-03 and OPS-06.** In the first session after a synthetic upgrade
+  the owner file still said 4.5.0 while the installation said 4.6.0.
+  `7be3d5de` republishes the version under the existing lock. The process,
+  acquisition time and installation identity stayed unchanged. The
+  import, video, runtime, upgrade and related checks passed 112 cases.
+  An installed soak remains outstanding.
+- **DAT-05, OPS-05 and PRV-02.** Before `f8b96d6a` four real fixture
+  archives admitted a host file path, a processing job, a failed job
+  or a mismatched payload digest. Admission now applies the same
+  read-only checks as restore before export. Valid inline pending work
+  and acknowledged spool entries passed. At `f5e5a216` restore also
+  verifies matching delete receipts and rejects stale vectors, child
+  chunks and graph nodes before activation. The checks used disposable
+  SQLite and store doubles. A five-service recovery drill is still due.
+- **CON-04 and OPS-04.** At `c7568859` the [job runner](../backend/llm_gateway/jobs.py)
+  checks runtime admission at dispatch and around the durable claim.
+  Tests covered startup, all five required services, suspend, drain
+  and same-process restart. No provider double ran during the blocked
+  cases. An uncertain attempt stayed terminal. This does not establish
+  power-loss behavior on an installed host.
+- **SEC-09 and UX-02.** At `3574b8c0` chat reports local contention for
+  `OWNER_BUSY` and keeps retry guidance. The fixture sent one request
+  and queued none. The recovery and worker checks with parity covered
+  86 passing cases. Chat and operation checks passed 80 cases.
+
+**UX-03 and QUA-04.** During session creation the client previously
+sent a cancelled prompt once the session became available. A second
+case contacted the cancellation route before dispatch. At `a9cab680`
+cancellation removes the pending turn, restores the prompt unless a
+newer draft exists and returns focus to the composer. Delayed session
+success and failure produced no dispatch or queue entry. A replacement
+turn reused the session and sent once. After dispatch the server still
+handles cancellation. The new session can finish creating and remain
+empty. All 85 focused chat cases passed.
+
+### Gateway client and database evidence
+
+**API-04 and API-05.** Kevin approved distinct closed v1 responses.
+At `92c1d009` plain and limit-only requests return only `jobs`.
+`include_cursor=true`, `status` or `cursor` requests a page with
+`next_cursor`. See the [developer guide](DEVELOPER_GUIDE.md) and
+[contract](openapi.yaml). In 106 passing Windows integration, contract
+and Python SDK cases, both sync and async clients exercised the opt-in.
+The 223-row tied and mixed timestamp fixtures used a second session
+to insert two newer entries during traversal. The original rows appeared
+exactly once. New entries were visible on refresh. The compatibility
+check rejected mutations that dropped or extended the old closed shape.
+
+Six authenticated responses from the repaired handler covered empty
+and populated lists with no parameter, `limit=1` or `limit=50`. The
+old schema accepted all six and rejected an injected `next_cursor`.
+HTTPX mock transports replayed these responses offline.
+
+| Python SDK | Evidence |
+|---|---|
+| 0.9.0 from `2ab5866e` | A reconstructed test wheel used setuptools because Hatchling was unavailable. All 63 package files matched the source archive. Sync and async clients passed 20 reads including typed calls. SHA-256 `198807731eef5dc38786d4e18cbd1821b356cebebb0c922892d33512e123f3dd`. |
+| Archived 0.6.0 | The [historical wheel](../reports/production-readiness/2026/phase-05/sdk-dist/ukg_sdk-0.6.0-py3-none-any.whl) passed 12 raw reads. It predates the typed gateway. SHA-256 `5a929ec0e251a400357d2895ab3affb25a85f71b3617410d39d07c6778a31b51`. |
+
+**CON-03.** The [PostgreSQL job](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52239852689/job/161546617564)
+at `37d6db98` passed nine metering and receipt cases and all six new
+gateway races on PostgreSQL 18.7. The private cluster accepted Unix
+sockets only. A third connection held the owner row while two sessions
+contended. Identical requests produced one job, changed inputs produced
+a conflict, and competing jobs respected the one-slot limit. Each case
+ran for session and client key principals. Dispatch used a double.
+
+**QUA-05.** A synthetic reply with `governance_score=0.17` and
+`confidence_score=0.93` yielded two typed values and a single overlay
+value of 0.17. Kevin chose to reject conflicts without renaming either
+field or changing the formula. Seven conflict probes failed and seven
+positive controls passed before `df600751`. All 81 SDK tests and 29
+[related checks](../tests/security/test_sdk_gate.py) passed afterward,
+with overlap. [Fixtures](../sdk/UKG_Python_SDK/tests/test_pr90_score_aliases.py)
+cover sync and async chat, events, job results, the overlay and TruthEngine.
+Zero survives. Two missing values remain unmeasured. A conflict caused
+no new request. This SDK change followed the full local Windows run's
+source revision. Check [hosted CI](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52243969232)
+for `bcd0824d` and the actual PR head.
+
+### Native failure handling
+
+**API-03 and ARC-02.** At `15af131d` native chat, stream and job
+submissions include a top-level machine code. Validation details and
+the OpenAI-compatible error shape were preserved. Non-object bodies
+fail validation. The first 25 probes on the preceding revision had
+20 failures. After the fix all 38 [HTTP cases](../tests/integration/test_pr90_gateway_failures.py)
+passed, as did 125 existing cases. The HTTP checks covered 400, 401,
+403, 409, 413, 422, 429 and 503 responses, queue admission, retry
+headers and absence of execution on rejection.
+
+At `93464d22` tighter key limits between acceptance and dispatch also
+produce the corresponding provider, model or token code in the stored
+job result. All three cases previously lacked that code. Native streams
+retain `GATEWAY_STREAM_FAILED` and add a bounded `failure_code` after
+headers. Six failure cases previously lacked this classification.
+An unrecognized policy code containing a private marker resolved to
+`POLICY_BLOCK`. Kevin retained existing statuses and retry behavior.
+
+The [fault matrix](../tests/integration/test_pr90_gateway_stage_failures.py)
+used an authenticated synthetic client, SQLite transactions, encrypted
+jobs and provider, retrieval and capture doubles. Status refers to chat
+and the job result. A job starts with 202. Streaming starts with 200
+and ends with one error event or a validated answer and completion.
+
+| Injected event | HTTP and public outcome | Provider attempts and usage | Durable trace |
+|---|---|---|---|
+| Policy denial | 403 `TRUTH_GATE_BLOCK` | None | Policy block |
+| Reservation insert fails | 403 `BUDGET_LEDGER_UNAVAILABLE` | None | Provider failure |
+| Price unknown under a monthly cap | 403 `MONTHLY_SPEND_USD_PRICE_UNKNOWN` | None | Provider failure |
+| Provider rejects credentials | 401 `INVALID_API_KEY` | One failed receipt | Provider failure |
+| Provider outage | 503 `PROVIDER_OUTAGE` | One failed receipt | Provider failure |
+| Settlement update fails | 500 `PERSISTENCE_FAILED` | One attempt remains reserved | Provider failure |
+| Trace insert fails | 500 `TRACE_PERSISTENCE_FAILURE` | One completed receipt | None |
+| Optional capture fails after commit | 200 with answer | One completed receipt | Completed with answer |
+
+Only the final case returned an answer. Idempotent replay of chat
+and job creation did not repeat provider work. No automatic spend
+retry is authorized by an HTTP status or stream code. The combined
+selection passed 111 cases without skips or errors. Installed service
+interruptions and independent reconciliation remain open.
+
+An additional case at `b4273f00` blocked unpriced service use under a
+monthly cap. The stream returned only `POLICY_BLOCK` where chat and jobs
+identified the missing price. At `1d08d46f` the stream preserves this
+known code. All 57 focused cases passed with provider doubles. The price
+check, SDK alias validation and build changes followed the second local
+full run's source snapshot.
+
+### Additional qualification evidence
+
+- **OBS-03.** At `cfb28b29` the aggregate AI and connector p95 and p99
+  gauges reported insufficient samples at zero and 19 observations,
+  a breach at 20 and insufficient samples after reset. Restore, video
+  and latency checks passed 49 cases. The related frontend selection
+  passed 101. Focused selections overlap. Installed dashboard behavior
+  and sample age remain open.
+- **TST-04.** In a disposable Windows copy, missing and damaged
+  references blocked validation. The installed Chrome channel from
+  CI passed the dark home control after the default Playwright shell
+  proved unavailable. A deliberate 220-pixel shift failed with a diff
+  of 264,849 pixels. The reference SHA-256 stayed
+  `b4ee66d1e59b3eb0a9cc4c8a6a2f8cd88eda1d27e3dc0e8037acae4b1ecc6900`.
+  No references changed. Linux baselines still need independent review.
+- **SEC-11 and SEC-12.** Static inspection of the unsigned `b700ecff`
+  installer matched 36 OCR files. Five DLLs lacked declared package
+  licenses. The 12,811 frozen Python entries excluded Transformers
+  and the seven unresolved imports from the build log. The [retired
+  inventory](../reports/offline-embedding-candidate-observations.json)
+  reproduced all 42 original entries. The locked Transformers version
+  is 5.25.0. [Dependabot #798](https://github.com/kherrera6219/DataLogicEngine/security/dependabot/798)
+  still names the old input on `main`. Recheck after integration.
+  Native redistribution, static linkage, update ownership and
+  frozen-import disposition remain open. This installer predates
+  the source changes above.
+
+### Confirmed profile deletion
+
+**DAT-04, DAT-06 and PRV-02.** Before the repair a 100,000-byte synthetic
+result was still present after a false-empty object-store check. SQL
+then rejected deletion of the user before its dependent job. The overall
+operation reported partial failure. At `03cef9be` the [verification helper](../backend/storage/gateway_result_deletion.py)
+checks the principal, job, canonical bucket and key, digest, delivery
+and receipt before the confirmed user operation. An incomplete listing
+alone cannot prove absence. A retry requires a definite missing object.
+The [SQL adapter](../backend/storage/user_deletion.py) orders dependents
+before parents and retains ownership on unresolved work.
+
+The focused selection passed 98 cases including 32 new deletion cases.
+It covered withheld confirmation, execution expiry, a second owner,
+conflicts and missing receipts, incomplete listings, inaccessible stores,
+unsettled jobs, SQL rollback and retry. Tests used synthetic data and
+doubles, including S3 responses. No customer data was accessed. Expiry
+does not dispose of completed results. Tenant-wide policy, legal holds,
+unattributed objects and historical backups remain outside this approval.
+Separate tenant metadata matching still needs owner review.
+
+At `db929f5b` backup and restore also check both successful deletion
+receipts against the observed revision and the absence of the SQL node.
+Four cases previously passed export and failed restore. An unfinished
+pair now blocks export before any archive is created. Fully pending
+portable work and fully reconciled deletions passed.
+
+At `11e460fe` a conflicting queued delivery with a padded address or a
+live object with a missing or different receipt or revision blocks
+confirmed deletion. Four new controls reproduced these gaps before the
+repair. The expanded deletion selection passed 102 cases. The combined
+storage selection through `3ffe0210` passed 131 cases with no errors
+or skips. These totals overlap.
+
+### Windows packaging
+
+**SEC-11.** The [packaging job on `3b88961f`](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52243538141/job/161558286842)
+received HTTP 503 from the existing GitHub model URL while preparing
+OCR. At `23e9619a` the [build script](../scripts/windows/prepare_ocr.ps1)
+retries HTTP 500, 502, 503 or 504 after two and four seconds, then
+propagates the failure. Kevin approved that build-only change. The
+URLs, input lock, offline option, runtime and hash verification remain
+unchanged. A simulated 503 stopped the earlier script. All nine
+[offline cases](../tests/windows/test_ocr_fetch.ps1) passed in PowerShell
+7.7 and Windows PowerShell 5.1. They checked the target sequence, attempt
+limit, immediate 403 and 404 rejection, offline mode and staging failure.
+Seven existing OCR packaging tests also passed. Hosted packaging at
+[`b4273f00`](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52244446932)
+tests the combined source including the SDK changes.
+
+## PR90 gateway fixture follow-up
+
+This earlier record describes the stop before Kevin authorized the
+[phased follow-up](#pr90-phased-repairs).
+
+On December 27, 2026 (Pacific time), Kevin authorized focused diagnosis,
+then a local fixture repair and checkpoint documentation. The three-run
+stop remains in effect. No fourth full run, push or merge was authorized.
+
+### TST-02 and ERR-06
+
+At `ac1b859d` on Windows x64 with Python 3.11.14, two tests reproduced
+the [original failure](#december-27-engineering-verification). In a fresh
+process, running [the sessions test](../tests/integration_routes/test_api_routers.py)
+before [the readiness test](../tests/unit/test_pr90_runtime.py) produced one
+pass and one failure at line 269. Reversing the order gave two passes.
+Both orders had zero skips and zero setup or collection errors.
+
+The defect is in `router_app_client`. The fixture removes
+`backend.llm_gateway.api` from `sys.modules` and imports it with mock
+dependencies. Observation at setup and teardown showed the cache returning
+to the original module while the package attribute still referenced the
+module containing a mocked `LLMGateway`. The two fixtures repaired in
+`a8aa70ec` restored both bindings in a separate three-test control.
+Keep the readiness assertions for module identity, one registration call
+and the exact `required_api_unavailable:gateway` error.
+
+The local change wraps the mock import in a package attribute patch
+outside the cache patch. The test input was `ac1b859d` with only
+`tests/integration_routes/test_api_routers.py` replaced by Git blob
+`35d72ee69189fc3143eae020989c197a49b507c0`. A syntax tree comparison
+confirmed that only the fixture changed and all ten assertions stayed
+intact. Each process used a disposable source copy, profile, runtime and
+SQLite database. The installer was unused.
+
+| Focused Windows check after repair | Observed result |
+|---|---|
+| `test_gateway_sessions` and `test_missing_gateway_routes_fail_before_readiness` | Both orders passed, two tests per process. Both bindings returned to the original object. |
+| `test_gateway_api_coverage.py`, `test_gateway_extended.py`, `test_api_routers.py` and `test_pr90_runtime.py`, in that order | 59 passed, including all three router cases. The same selection passed with coverage enabled. |
+| Routers followed by PR90 gateway and worker, async runs, chat sessions and the readiness case, without the observation plugin | 27 passed. This overlaps the 59 cases. |
+| Separate fixture probes | The original bindings survived an injected setup error, an exception at the yield and ordinary close. |
+
+The repaired pytest selections used `-p scripts.gateway_failure_diagnostics`,
+`--strict-markers -q --tb=short -rEf` and JUnit output. Each had zero
+skips, failures, setup or collection errors. Installed package versions
+matched all applicable runtime, Chroma test and type-check pins.
+Dependency consistency, Ruff lint, Ruff formatting and the zero-error
+mypy baseline passed.
+
+An initial diagnostic shell lacked the Windows user name and failed at
+runtime lock setup. A socket guard then blocked Python's local asyncio
+socket pair. The reported comparisons retain the user name and allow the
+standard library's loopback socket pair. The guard blocked a loopback
+Redis lookup in the diagnostics case. These are focused test results only.
+
+### ARC-01
+
+In fresh interpreters at `2ab5866e`, both import orders succeeded.
+At `ac1b859d` importing `app` then `backend.llm_gateway.api` succeeds.
+Importing the gateway API first fails through `runtime_settings`,
+[`windows_acl`](../backend/security/windows_acl.py), `runtime.__init__`,
+`podman_data_plane` and `data_plane_delivery`. The last import requests
+`ensure_restricted_user_acl` while `windows_acl` is still initializing.
+This remains open independently of the fixture repair.
+
+### Review of draft PR #153
+
+The [draft](https://github.com/kherrera6219/DataLogicEngine/pull/153)
+at `ac1b859d` targets `main` at `2ab5866e`. Hosted checks for that head
+exclude the local fixture repair. The effective [main rules](https://github.com/kherrera6219/DataLogicEngine/settings/rules)
+blocked force pushes and required no status checks. TST-01 and Phase A
+remain open. The 80% combined gate depends on both backend suites.
+
+The existing [CI run](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52235635664)
+tested GitHub's temporary merge commit `dca91a9d`. Both jobs failed only
+at the module identity assertion in `test_pr90_runtime.py` line 269.
+Each reported 36 warnings and zero setup or collection errors.
+
+| Hosted suite before the repair | Passed | Skipped | Failed |
+|---|---:|---:|---:|
+| [Windows](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52235635664/job/161533194323) | 4,869 | 19 | 1 |
+| [Linux](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52235635664/job/161533194230) | 4,862 | 26 | 1 |
+
+GitHub skipped combined coverage and the Docker build. Windows packaging
+and visual checks, PostgreSQL metering and receipt races, frontend build,
+documentation, governance, lint and mypy passed.
+
+The [CodeQL check](https://github.com/kherrera6219/DataLogicEngine/runs/161533694712)
+reported [#689](https://github.com/kherrera6219/DataLogicEngine/security/code-scanning/689)
+on fragment lookup in the [interactive report](../reports/production-readiness/2026/pr90/Production-readiness.html) and
+[#690](https://github.com/kherrera6219/DataLogicEngine/security/code-scanning/690)
+on the [video error response](../backend/routes/multimodal_routes.py).
+Both need owner review. The report helper
+calls `getElementById` and the current `VideoAnalysisError` sites supply
+fixed messages. The alerts remain open.
+
+For API-04 and API-05, authenticated Flask clients with disposable empty
+databases called [`GET /api/v1/gateway/runs`](../backend/llm_gateway/api.py).
+Both returned HTTP 200. The [previous v1 schema](https://github.com/kherrera6219/DataLogicEngine/blob/2ab5866e577e2e054c85a07dd5832bcb1b1948b9/docs/openapi.yaml#L1491-L1499)
+accepted `{"jobs":[]}` from `2ab5866e` and rejected
+`{"jobs":[],"next_cursor":null}` from `ac1b859d`. The [PR checker](../scripts/check_gateway_openapi_compatibility.py)
+reports an added field against the previous closed schema. Its
+[updated baseline](contracts/gateway-v1-compatibility.json) already
+includes the field and passes. Kevin must decide the compatibility
+transition for strict v1 consumers. No previous SDK wheel was run.
+
+Additional source review identified scenarios for disposable qualification.
+These observations have no installed acceptance status.
+
+- **DAT-05 and OPS-05.** [Backup](../backend/storage/managed_backup.py)
+  counts outstanding deliveries. [Restore](../backend/storage/restore_relationships.py)
+  refuses a pending file path or a failed event. Verify backup admission
+  and recovery together before relying on an archive integrity result.
+- **DAT-04, DAT-06 and PRV-02.** [Large job results](../backend/llm_gateway/jobs.py)
+  carry encryption and request metadata. The [object deletion adapter](../backend/storage/user_deletion.py)
+  looks for owner or tenant metadata to find and recount objects. Check
+  for uncounted copies with a synthetic owner and a second owner as a
+  control. Retain execution-only expiry and require a separate disposal decision.
+- **CON-04 and OPS-04.** The [queue poller](../backend/llm_gateway/jobs.py)
+  can submit previously committed work outside [HTTP admission](../backend/runtime/application.py).
+  Verify dispatch during drain and required-service failure with a provider
+  double. Never replay potentially charged requests.
+- **TST-03 and OPS-06.** [Upgrade](../backend/runtime/ownership.py) advances
+  the installation file and in-memory identity. The on-disk runtime owner
+  record still carries the version from lock acquisition. Check the
+  [soak observer](../backend/observability/soak.py) in the first upgraded
+  session, when it requires both versions to match.
+- **SEC-09 and UX-02.** [Chat](../frontend/components/Chat/ChatInterface.tsx)
+  sends HTTP 429 to [quotaMessage](../frontend/components/Chat/chatOperations.ts).
+  The local `OWNER_BUSY` response currently gets provider throttling copy.
+  Verify the distinction while retaining retry guidance and navigation.
+
+## December 27 engineering verification
+
+The [PR90 report](../reports/production-readiness/2026/pr90/README.md) compares baseline `2ab5866e` with the
+4.6.0 changes. Its [verification record](../reports/production-readiness/2026/pr90/Verification-4.6.0.json)
+distinguishes the package revision from the later test-only correction.
+
+The full Windows run on `a8aa70ec` collected 4,889 tests. **4,869 passed,
+19 skipped, one failed and zero setup or collection errors.** The run
+emitted 39 warnings. Sixteen concurrent-write cases require PostgreSQL.
+The other skips concern SQLite length limits, local Neo4j and Schemathesis.
+Use disposable services for those checks.
+
+The earlier run on `b700ecff` failed a readiness test when mocks leaked from
+two gateway fixtures. The follow-up restores both import bindings and
+requires exactly one registration call and refusal of a missing gateway.
+All 56 focused cases passed. The third full run failed earlier in that case,
+at [the module identity assertion](https://github.com/kherrera6219/DataLogicEngine/blob/a8aa70ec0537a9258b06f05c74416985dc6d8358/tests/unit/test_pr90_runtime.py#L269).
+The package attribute and the imported module named the same file but were
+different objects. The missing-registration behavior was not reached.
+This result leaves the complete gate open. It does not establish a production
+startup failure. The owner retained the changes in a blocked draft and
+stopped retries under AGENTS.md §4.
+
+The table reports coverage from that **failed** run. It measures executed
+statements independently of the test verdict.
+
+| Windows coverage | Covered statements | Result | Minimum |
+|---|---:|---:|---:|
+| `backend` | 44,350 / 53,131 | 83.47% | 80% |
+| `backend/security` | 1,990 / 2,409 | 82.61% | 80% |
+| `core` | 8,537 / 10,506 | 81.26% | 80% |
+
+All 698 frontend checks and 65 Python SDK cases passed. Windows matched all
+16 visual references with automatic updates disabled. Linux references are
+still missing. The 537 offline algorithm cases establish execution only.
+Independent quality assessment and the combined hosted coverage gate remain open.
+
+The [static installer check](../reports/production-readiness/2026/pr90/Engineering-build-4.6.0.json)
+matched all 5,207 extracted files against the unpacked application from
+`b700ecff`. It provides no evidence of installed behavior or code signing.
+See the [remaining gates](../TODO.md#pr90-follow-up).
 
 ## Purpose
 

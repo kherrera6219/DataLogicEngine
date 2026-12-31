@@ -1,0 +1,178 @@
+{
+  "evidence": "Historical offline embedding evaluation only",
+  "status": "retired_input_do_not_install",
+  "source_commit": "2ab5866e577e2e054c85a07dd5832bcb1b1948b9",
+  "source_path": "reports/offline-embedding-candidate-requirements.txt",
+  "original_lf_sha256": "2c9939f645d563ad15fa7c55eaa1a3a0a1072ad7a0f754e7fb7d335393c7d062",
+  "reason": "Obsolete candidate contains the historical Transformers 5.13.0 pin. Preserve observations only. Use the current reviewed lock for new evaluations.",
+  "packages": [
+    {
+      "distribution": "annotated-doc",
+      "observed_version": "0.0.5"
+    },
+    {
+      "distribution": "anyio",
+      "observed_version": "4.15.1"
+    },
+    {
+      "distribution": "certifi",
+      "observed_version": "2026.10.23"
+    },
+    {
+      "distribution": "click",
+      "observed_version": "8.5.0"
+    },
+    {
+      "distribution": "cloudpickle",
+      "observed_version": "3.1.2"
+    },
+    {
+      "distribution": "colorama",
+      "observed_version": "0.4.6"
+    },
+    {
+      "distribution": "filelock",
+      "observed_version": "4.2.4"
+    },
+    {
+      "distribution": "fsspec",
+      "observed_version": "2026.9.0"
+    },
+    {
+      "distribution": "h11",
+      "observed_version": "0.16.0"
+    },
+    {
+      "distribution": "hf-xet",
+      "observed_version": "1.7.0"
+    },
+    {
+      "distribution": "httpcore",
+      "observed_version": "1.0.9"
+    },
+    {
+      "distribution": "httpx",
+      "observed_version": "0.28.1"
+    },
+    {
+      "distribution": "huggingface-hub",
+      "observed_version": "1.33.0"
+    },
+    {
+      "distribution": "idna",
+      "observed_version": "3.20"
+    },
+    {
+      "distribution": "jinja2",
+      "observed_version": "3.1.6"
+    },
+    {
+      "distribution": "joblib",
+      "observed_version": "1.6.0"
+    },
+    {
+      "distribution": "markdown-it-py",
+      "observed_version": "4.2.0"
+    },
+    {
+      "distribution": "markupsafe",
+      "observed_version": "3.0.4"
+    },
+    {
+      "distribution": "mdurl",
+      "observed_version": "0.1.2"
+    },
+    {
+      "distribution": "mpmath",
+      "observed_version": "1.3.0"
+    },
+    {
+      "distribution": "narwhals",
+      "observed_version": "2.27.1"
+    },
+    {
+      "distribution": "networkx",
+      "observed_version": "3.6.1"
+    },
+    {
+      "distribution": "numpy",
+      "observed_version": "2.4.6"
+    },
+    {
+      "distribution": "packaging",
+      "observed_version": "25.0"
+    },
+    {
+      "distribution": "pygments",
+      "observed_version": "2.21.0"
+    },
+    {
+      "distribution": "pyyaml",
+      "observed_version": "6.0.3"
+    },
+    {
+      "distribution": "regex",
+      "observed_version": "2026.9.29"
+    },
+    {
+      "distribution": "rich",
+      "observed_version": "15.0.0"
+    },
+    {
+      "distribution": "safetensors",
+      "observed_version": "0.8.0"
+    },
+    {
+      "distribution": "scikit-learn",
+      "observed_version": "1.9.1"
+    },
+    {
+      "distribution": "scipy",
+      "observed_version": "1.17.1"
+    },
+    {
+      "distribution": "sentence-transformers",
+      "observed_version": "5.6.0"
+    },
+    {
+      "distribution": "setuptools",
+      "observed_version": "84.2.1"
+    },
+    {
+      "distribution": "shellingham",
+      "observed_version": "1.5.4"
+    },
+    {
+      "distribution": "sympy",
+      "observed_version": "1.14.0"
+    },
+    {
+      "distribution": "threadpoolctl",
+      "observed_version": "3.7.0"
+    },
+    {
+      "distribution": "tokenizers",
+      "observed_version": "0.22.2"
+    },
+    {
+      "distribution": "torch",
+      "observed_version": "2.14.1"
+    },
+    {
+      "distribution": "tqdm",
+      "observed_version": "4.70.1"
+    },
+    {
+      "distribution": "transformers",
+      "observed_version": "5.13.0"
+    },
+    {
+      "distribution": "typer",
+      "observed_version": "0.27.3"
+    },
+    {
+      "distribution": "typing-extensions",
+      "observed_version": "4.16.0"
+    }
+  ]
+}

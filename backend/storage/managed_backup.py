@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import base64
+from contextlib import nullcontext, closing
 from datetime import date, datetime
 import hashlib
 import json
 from pathlib import Path
 import re
 import shutil
+import sqlite3
+import tempfile
 from typing import Any
 
 from backend.product_version import PRODUCT_VERSION
@@ -117,13 +120,26 @@ class RedisDurableExportAdapter(_ManagedAdapter):
         self.service_version = service_version
         self.schema_version = schema_version
 
+    def _ordered_keys(self, destination: Path):
+        # SCAN may return duplicate keys. Use an on-disk ordered set inside
+        # backup staging, never an unbounded Python list or a customer DB.
+        with tempfile.TemporaryDirectory(dir=destination) as staging:
+            with closing(sqlite3.connect(Path(staging) / "keys.db")) as index:
+                index.execute("CREATE TABLE keys (key BLOB PRIMARY KEY) WITHOUT ROWID")
+                index.executemany(
+                    "INSERT OR IGNORE INTO keys VALUES (?)",
+                    ((key,) for key in self.client.scan_iter(match="*")),
+                )
+                for (key,) in index.execute("SELECT key FROM keys ORDER BY key"):
+                    yield key
+
     def export(self, destination: Path) -> BackupComponent:
         path = destination / "redis-durable.jsonl"
         item_count = 0
         logical_size = 0
         disposable: list[str] = []
         with path.open("w", encoding="utf-8", newline="\n") as handle:
-            for key in sorted(self.client.scan_iter(match="*")):
+            for key in self._ordered_keys(destination):
                 key_bytes = key if isinstance(key, bytes) else str(key).encode("utf-8")
                 if key_bytes.startswith(self.DISPOSABLE_PREFIXES):
                     disposable.append(key_bytes.decode("utf-8", errors="replace"))
@@ -132,14 +148,15 @@ class RedisDurableExportAdapter(_ManagedAdapter):
                 if dumped is None:
                     continue
                 dumped_bytes = dumped if isinstance(dumped, bytes) else bytes(dumped)
+                redis_type = self.client.type(key)
                 record = {
                     "key_base64": base64.b64encode(key_bytes).decode("ascii"),
                     "dump_base64": base64.b64encode(dumped_bytes).decode("ascii"),
                     "pttl": int(self.client.pttl(key)),
                     "type": (
-                        self.client.type(key).decode("ascii")
-                        if isinstance(self.client.type(key), bytes)
-                        else str(self.client.type(key))
+                        redis_type.decode("ascii")
+                        if isinstance(redis_type, bytes)
+                        else str(redis_type)
                     ),
                 }
                 handle.write(json.dumps(record, sort_keys=True) + "\n")
@@ -159,21 +176,21 @@ class RedisDurableExportAdapter(_ManagedAdapter):
         path = source / "redis-durable.jsonl"
         if not path.is_file():
             raise CoordinatedBackupError("redis_restore_export_missing")
-        existing = list(self.client.scan_iter(match="*"))
-        if existing:
+        if next(iter(self.client.scan_iter(match="*")), None) is not None:
             raise CoordinatedBackupError("redis_restore_target_not_empty")
         restored = 0
         try:
-            for line in path.read_text(encoding="utf-8").splitlines():
-                record = json.loads(line)
-                key = base64.b64decode(record["key_base64"], validate=True)
-                dumped = base64.b64decode(record["dump_base64"], validate=True)
-                ttl = int(record.get("pttl", -1))
-                if not self.client.restore(
-                    key, ttl if ttl > 0 else 0, dumped, replace=False
-                ):
-                    raise CoordinatedBackupError("redis_restore_key_failed")
-                restored += 1
+            with path.open(encoding="utf-8") as records:
+                for line in records:
+                    record = json.loads(line)
+                    key = base64.b64decode(record["key_base64"], validate=True)
+                    dumped = base64.b64decode(record["dump_base64"], validate=True)
+                    ttl = int(record.get("pttl", -1))
+                    if not self.client.restore(
+                        key, ttl if ttl > 0 else 0, dumped, replace=False
+                    ):
+                        raise CoordinatedBackupError("redis_restore_key_failed")
+                    restored += 1
         except CoordinatedBackupError:
             raise
         except Exception as exc:
@@ -205,44 +222,79 @@ class Neo4jLogicalBackupAdapter(_ManagedAdapter):
         self.service_version = service_version
         self.schema_version = schema_version
 
+    _SECTIONS = {
+        "nodes": "MATCH (n) RETURN elementId(n) AS backup_id, labels(n) AS labels, properties(n) AS properties ORDER BY elementId(n)",
+        "relationships": (
+            "MATCH (a)-[r]->(b) RETURN elementId(r) AS backup_id, "
+            "elementId(a) AS source_backup_id, elementId(b) AS target_backup_id, "
+            "type(r) AS relationship_type, properties(r) AS properties ORDER BY elementId(r)"
+        ),
+        "constraints": "SHOW CONSTRAINTS",
+        "indexes": "SHOW INDEXES",
+    }
+
     def export(self, destination: Path) -> BackupComponent:
-        with self.driver.session() as session:
-            nodes = [
-                dict(record)
-                for record in session.run(
-                    "MATCH (n) RETURN elementId(n) AS backup_id, labels(n) AS labels, "
-                    "properties(n) AS properties ORDER BY elementId(n)"
-                )
-            ]
-            relationships = [
-                dict(record)
-                for record in session.run(
-                    "MATCH (a)-[r]->(b) RETURN elementId(r) AS backup_id, "
-                    "elementId(a) AS source_backup_id, elementId(b) AS target_backup_id, "
-                    "type(r) AS relationship_type, properties(r) AS properties "
-                    "ORDER BY elementId(r)"
-                )
-            ]
-            constraints = [dict(record) for record in session.run("SHOW CONSTRAINTS")]
-            indexes = [dict(record) for record in session.run("SHOW INDEXES")]
-        payload = _json_safe(
-            {
-                "nodes": nodes,
-                "relationships": relationships,
-                "constraints": constraints,
-                "indexes": indexes,
-            }
-        )
+        # Preserve the logical JSON contract. The line framing lets restore
+        # process a single record at a time, including very large graphs.
         path = destination / "neo4j-logical.json"
-        path.write_text(json.dumps(payload, sort_keys=True) + "\n", encoding="utf-8")
+        count = 0
+        with (
+            self.driver.session() as session,
+            path.open("w", encoding="utf-8", newline="\n") as handle,
+        ):
+            handle.write("{\n")
+            for index, (section, query) in enumerate(self._SECTIONS.items()):
+                handle.write(("," if index else "") + json.dumps(section) + ":[\n")
+                for offset, record in enumerate(session.run(query)):
+                    if section in {"nodes", "relationships"}:
+                        count += 1
+                    handle.write(
+                        ("," if offset else "")
+                        + json.dumps(_json_safe(dict(record)), sort_keys=True)
+                        + "\n"
+                    )
+                handle.write("]\n")
+            handle.write("}\n")
         return BackupComponent(
             name="neo4j",
             schema_version=self.schema_version,
             service_version=self.service_version,
             source_revision=self.schema_version,
-            item_count=len(nodes) + len(relationships),
+            item_count=count,
             logical_size_bytes=path.stat().st_size,
         )
+
+    @classmethod
+    def _records(cls, path: Path):
+        try:
+            with path.open(encoding="utf-8") as handle:
+                if handle.readline() != "{\n":
+                    # The previous compact archive uses one JSON object.
+                    handle.seek(0)
+                    payload = json.load(handle)
+                    for section in cls._SECTIONS:
+                        for record in payload[section]:
+                            yield section, record
+                    return
+                for index, section in enumerate(cls._SECTIONS):
+                    header = ("," if index else "") + json.dumps(section) + ":["
+                    if handle.readline().strip() != header:
+                        raise CoordinatedBackupError("neo4j_restore_section_invalid")
+                    for offset, line in enumerate(handle):
+                        if line.strip() == "]":
+                            break
+                        if offset and not line.startswith(","):
+                            raise CoordinatedBackupError("neo4j_restore_record_invalid")
+                        record = json.loads(line[1:] if offset else line)
+                        if not isinstance(record, dict):
+                            raise CoordinatedBackupError("neo4j_restore_record_invalid")
+                        yield section, record
+                    else:
+                        raise CoordinatedBackupError("neo4j_restore_section_truncated")
+                if handle.readline().strip() != "}" or handle.read(1):
+                    raise CoordinatedBackupError("neo4j_restore_export_invalid")
+        except (OSError, TypeError, ValueError, KeyError) as exc:
+            raise CoordinatedBackupError("neo4j_restore_export_invalid") from exc
 
     @staticmethod
     def _identifier(value: str) -> str:
@@ -272,40 +324,45 @@ class Neo4jLogicalBackupAdapter(_ManagedAdapter):
 
     def restore(self, source: Path, _isolated_root: Path) -> None:
         path = source / "neo4j-logical.json"
-        try:
-            payload = json.loads(path.read_text(encoding="utf-8"))
-            nodes = list(payload["nodes"])
-            relationships = list(payload["relationships"])
-            constraints = list(payload.get("constraints") or [])
-            indexes = list(payload.get("indexes") or [])
-        except (OSError, TypeError, ValueError, KeyError) as exc:
-            raise CoordinatedBackupError("neo4j_restore_export_invalid") from exc
+        count = 0
+        schema = []
         with self.driver.session() as session:
             existing = session.run("MATCH (n) RETURN count(n) AS count").single()
             if existing and int(existing["count"]) != 0:
                 raise CoordinatedBackupError("neo4j_restore_target_not_empty")
-            for node in nodes:
-                labels = [self._identifier(value) for value in node.get("labels") or []]
-                label_clause = "".join(f":`{label}`" for label in labels)
-                session.run(
-                    f"CREATE (n{label_clause}) SET n = $properties "
-                    "SET n.__dle_restore_backup_id = $backup_id",
-                    properties=dict(node.get("properties") or {}),
-                    backup_id=str(node["backup_id"]),
-                )
-            for relationship in relationships:
-                relationship_type = self._identifier(relationship["relationship_type"])
-                session.run(
-                    "MATCH (a {__dle_restore_backup_id: $source_backup_id}), "
-                    "(b {__dle_restore_backup_id: $target_backup_id}) "
-                    f"CREATE (a)-[r:`{relationship_type}`]->(b) SET r = $properties",
-                    source_backup_id=str(relationship["source_backup_id"]),
-                    target_backup_id=str(relationship["target_backup_id"]),
-                    properties=dict(relationship.get("properties") or {}),
-                )
+            for section, record in self._records(path):
+                if section in {"constraints", "indexes"}:
+                    schema.append(record)
+                    continue
+                count += 1
+                if section == "nodes":
+                    node = record
+                    labels = [
+                        self._identifier(value) for value in node.get("labels") or []
+                    ]
+                    label_clause = "".join(f":`{label}`" for label in labels)
+                    session.run(
+                        f"CREATE (n{label_clause}) SET n = $properties "
+                        "SET n.__dle_restore_backup_id = $backup_id",
+                        properties=dict(node.get("properties") or {}),
+                        backup_id=str(node["backup_id"]),
+                    )
+                else:
+                    relationship = record
+                    relationship_type = self._identifier(
+                        relationship["relationship_type"]
+                    )
+                    session.run(
+                        "MATCH (a {__dle_restore_backup_id: $source_backup_id}), "
+                        "(b {__dle_restore_backup_id: $target_backup_id}) "
+                        f"CREATE (a)-[r:`{relationship_type}`]->(b) SET r = $properties",
+                        source_backup_id=str(relationship["source_backup_id"]),
+                        target_backup_id=str(relationship["target_backup_id"]),
+                        properties=dict(relationship.get("properties") or {}),
+                    )
             session.run("MATCH (n) REMOVE n.__dle_restore_backup_id")
             restored_schema = 0
-            for record in [*constraints, *indexes]:
+            for record in schema:
                 create_statement = record.get("createStatement")
                 if not create_statement:
                     continue
@@ -313,8 +370,8 @@ class Neo4jLogicalBackupAdapter(_ManagedAdapter):
                 restored_schema += 1
         self._restore_result = {
             "status": "pass",
-            "item_count": len(nodes) + len(relationships),
-            "source_schema_items": len(constraints) + len(indexes),
+            "item_count": count,
+            "source_schema_items": len(schema),
             "restored_schema_statements": restored_schema,
         }
 
@@ -564,6 +621,7 @@ class RetainedFilesBackupAdapter(_ManagedAdapter):
         allowed = (
             self.runtime_root / "databases" / "memory" / "memory_graph.json",
             self.runtime_root / "config" / "migration-version.json",
+            self.runtime_root / "config" / "retention-policies.json",
             self.runtime_root / "migrations" / "migration-ledger.json",
         )
         copied = 0
@@ -663,7 +721,18 @@ def build_managed_backup_coordinator(app, runtime, resources):
     from models import CrossStoreOutboxEvent
     from backend.storage.chroma_http import ChromaHttpClient
     from backend.storage.object_store import get_object_store
+    from backend.storage.restore_relationships import (
+        verify_knowledge_receipts,
+        verify_portable_events,
+    )
 
+    # Pausing delivery leaves queued rows intact. Reject work the offline
+    # verifier cannot accept before opening clients or exporting any store.
+    pending = db.session.query(CrossStoreOutboxEvent).filter(
+        CrossStoreOutboxEvent.status != "succeeded"
+    )
+    outstanding = verify_portable_events(pending, operation="backup")
+    verify_knowledge_receipts(db.session, operation="backup")
     redis_client = resources.own(redis.Redis.from_url(settings["redis_url"]))
     neo4j_driver = resources.own(
         GraphDatabase.driver(
@@ -673,11 +742,6 @@ def build_managed_backup_coordinator(app, runtime, resources):
     )
     chroma_client = resources.own(
         ChromaHttpClient(host=settings["chroma_host"], port=settings["chroma_port"])
-    )
-    outstanding = (
-        db.session.query(CrossStoreOutboxEvent)
-        .filter(CrossStoreOutboxEvent.status != "succeeded")
-        .count()
     )
     adapters = {
         "postgresql": PostgreSQLDumpBackupAdapter(
@@ -723,10 +787,15 @@ def build_managed_backup_coordinator(app, runtime, resources):
 def create_managed_backup(app, runtime, target_dir: str | Path, recovery_secret: str):
     resources = ManagedBackupResources()
     materializer = app.extensions.get("dle_materialization_worker")
-    if materializer is not None:
-        materializer.stop()
+    pause = (
+        materializer.pause_for_backup(
+            timeout_seconds=getattr(runtime, "drain_timeout_seconds", 5.0)
+        )
+        if materializer is not None
+        else nullcontext()
+    )
     try:
-        with app.app_context():
+        with pause, app.app_context():
             coordinator = build_managed_backup_coordinator(app, runtime, resources)
             result = coordinator.create_backup(
                 target_dir, recovery_secret=recovery_secret
@@ -740,5 +809,3 @@ def create_managed_backup(app, runtime, target_dir: str | Path, recovery_secret:
         return result
     finally:
         resources.close()
-        if materializer is not None:
-            materializer.start(runtime)

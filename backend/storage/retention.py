@@ -129,18 +129,37 @@ class RetentionDeleteCoordinator:
             f"{normalized_type}:{normalized_id}".encode("utf-8"),
             hashlib.sha256,
         ).hexdigest()
-        tombstone = DataDeletionTombstone(
-            subject_type=normalized_type,
-            subject_digest=digest,
-            policy_version=RETENTION_POLICY_VERSION,
-            status="processing",
-            store_status={},
-            attempts=1,
+        # The caller serializes deletion with chat-index writes under the
+        # runtime lock. Resume only on another authorized request for the
+        # same subject and policy, never by reversing the keyed digest.
+        tombstone = (
+            self.session.query(DataDeletionTombstone)
+            .filter_by(
+                subject_type=normalized_type,
+                subject_digest=digest,
+                policy_version=RETENTION_POLICY_VERSION,
+            )
+            .filter(DataDeletionTombstone.status.in_(("processing", "partial_failure")))
+            .order_by(DataDeletionTombstone.requested_at.desc())
+            .first()
         )
+        if tombstone is None:
+            tombstone = DataDeletionTombstone(
+                subject_type=normalized_type,
+                subject_digest=digest,
+                policy_version=RETENTION_POLICY_VERSION,
+                store_status={},
+                attempts=0,
+            )
+        statuses = dict(tombstone.store_status or {})
+        if set(statuses) - set(self.adapters):
+            raise RetentionDeleteError("deletion_checkpoint_stores_changed")
+        tombstone.status = "processing"
+        tombstone.safe_reason = "deletion_reconciliation_required"
+        tombstone.attempts += 1
         self.session.add(tombstone)
         self.session.commit()
 
-        statuses: dict[str, dict[str, object]] = {}
         failed = False
         ordered_stores = [
             *sorted(store for store in self.adapters if store != "postgresql"),
@@ -158,9 +177,22 @@ class RetentionDeleteCoordinator:
                     "safe_reason": "authority_retained_for_retry",
                 }
                 continue
+            previous = statuses.get(store, {})
+            # Commit intent before a non-transactional external operation.
+            # On interruption a processing entry is rechecked on the retry.
+            statuses[store] = {"status": "processing"}
+            tombstone.store_status = dict(statuses)
+            self.session.commit()
             try:
-                result = adapter.delete(subject)
-                remnants = int(adapter.remnant_count(subject))
+                if (
+                    previous.get("status") in {"pass", "processing"}
+                    and adapter.remnant_count(subject) == 0
+                ):
+                    result = DeleteResult(0)
+                    remnants = 0
+                else:
+                    result = adapter.delete(subject)
+                    remnants = int(adapter.remnant_count(subject))
                 if remnants < 0:
                     raise RetentionDeleteError("deletion_remnant_count_invalid")
                 if remnants:
@@ -171,11 +203,15 @@ class RetentionDeleteCoordinator:
                     status = "pass"
                 statuses[store] = {
                     "status": status,
-                    "deleted_count": max(0, int(result.deleted_count)),
+                    "deleted_count": int(previous.get("deleted_count") or 0)
+                    + max(0, int(result.deleted_count)),
                     "retained_count": remnants,
                     "retention_basis": result.retention_basis,
                 }
             except Exception:
+                # A failed SQL adapter may have already changed other rows.
+                # Roll back the whole attempt before recording its failure.
+                self.session.rollback()
                 failed = True
                 statuses[store] = {
                     "status": "failed",
@@ -184,6 +220,9 @@ class RetentionDeleteCoordinator:
                     "retention_basis": None,
                     "safe_reason": f"{store}_deletion_failed",
                 }
+            if store != "postgresql":
+                tombstone.store_status = dict(statuses)
+                self.session.commit()
         recovery_plan = self.knowledge_lifecycle.execute_operation_sync(
             owner="truthmemory_truthlink_frost",
             operation="maintenance",
@@ -212,9 +251,8 @@ class RetentionDeleteCoordinator:
         )
         self.lifecycle_evidence["failure_recovery"] = recovery_plan.to_dict()
         tombstone.store_status = dict(statuses)
-        self.session.add(tombstone)
-        self.session.commit()
-
+        # The authority deletion and final receipt share one commit. A
+        # crash can leave either a resumable identity or completed proof.
         if failed:
             tombstone.status = "partial_failure"
             tombstone.safe_reason = "cross_store_deletion_incomplete"

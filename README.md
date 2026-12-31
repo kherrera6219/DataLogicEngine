@@ -7,7 +7,7 @@
 **Trace an AI answer from the claim back to the source.**
 
 [![Windows 11](https://img.shields.io/badge/Windows_11-x64-0078D4)](docs/INSTALLATION_GUIDE.md#supported-target)
-[![Version](https://img.shields.io/badge/version-4.5.0-345995)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-4.6.0-345995)](CHANGELOG.md)
 [![Release blocked](https://img.shields.io/badge/release-blocked-B45309)](#project-status)
 [![License](https://img.shields.io/badge/license-MIT-13795B)](LICENSE)
 
@@ -24,10 +24,20 @@ run in Trace Explorer to compare individual claims with the passages the system
 retrieved, including evidence the model left out.
 
 > [!IMPORTANT]
-> **Engineering evaluation only.** The 4.5.0 installer is unsigned. Production
-> and public release remain [blocked](#project-status). Cloud models can receive
+> **Engineering evaluation only.** The 4.6.0 Windows installer is unsigned.
+> Production and public release remain [blocked](#project-status). Cloud models can receive
 > excerpts from local files. Review [what leaves the machine](#data-handling)
 > before adding documents.
+
+**Windows, Linux and coverage passed at [`7d0b13b3`](#verification-snapshot).**
+[Draft #153](https://github.com/kherrera6219/DataLogicEngine/pull/153)
+remains blocked for owner review. Review the
+[current GitHub results](https://github.com/kherrera6219/DataLogicEngine/pull/153/checks)
+for each later revision. The
+[production readiness review](reports/production-readiness/2026/pr90/README.md)
+covers 90 findings across 14 areas. See the [full PDF](reports/production-readiness/2026/pr90/Production-readiness-review.pdf),
+[December 27 register](reports/production-readiness/2026/pr90/Remediation-status-4.6.0.csv) and
+[remaining work](TODO.md#pr90-follow-up).
 
 ## Evaluate an answer
 
@@ -102,9 +112,9 @@ for differences from an earlier installation.
 |---|---|
 | Document ID | DLE-ROOT-001 |
 | Title | Product entry point |
-| Document version | v3.2.1 |
-| Last updated | 2026-12-27 |
-| Product version | 4.5.0 |
+| Document version | v3.2.7 |
+| Last updated | 2026-12-30 |
+| Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | release_blocked |
 | Audience | Users, evaluators, integrators, and professional reviewers |
@@ -443,13 +453,36 @@ PostgreSQL, packaging and audit requirements.
 
 ## Project status
 
-**4.5.0 · Engineering evaluation · Production and public release blocked**
+**4.6.0 · Engineering evaluation · Production and public release blocked**
+
+[What changed](CHANGELOG.md#460-pre-production-source) covers queued chat,
+history, retention and worker recovery. The [gateway reference](docs/DEVELOPER_GUIDE.md#gateway-configuration-reference)
+describes compatible v1 responses. Review the [retention rules](docs/PRIVACY_AI_NOTICE.md#retention)
+and [operator checks](docs/ADMINISTRATOR_OPERATIONS_GUIDE.md#production-preflight-and-recovery)
+before evaluating a new package. The [release record](docs/RELEASE_READINESS_RECORD.md#current-decision)
+distinguishes source validation from installed evidence.
 
 The target is a single owner on a Windows 11 x64 machine or an
 owner-controlled Windows VM, with a loopback gateway. There is no supported
 public gateway, multi-tenant service or macOS/Linux desktop package.
 
 ### Verification snapshot
+
+The [Phase A source verification](docs/VERIFICATION_VALIDATION_REPORT.md#phase-a-source-testing)
+includes the repaired chat history test, retrieval with budget enforcement,
+owner audit exports, reporting periods and local time display. The
+[later source checks](docs/VERIFICATION_VALIDATION_REPORT.md#december-30-source-checks)
+cover the export limit and incomplete installer inventories. The unsigned
+installer predates those changes. Signed installation and independent
+review remain open.
+
+| GitHub check | Result at `7d0b13b3` |
+|---|---|
+| [Windows](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52485185774/job/162369278200) | 5,328 passed, 19 skipped, zero failures or errors |
+| [Linux](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52485185774/job/162369278714) | 5,321 passed, 26 skipped, zero failures or errors |
+| [Python coverage](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52485185774/job/162382430743) | Backend 84.34%, backend security 83.58%, core 81.42% |
+
+### Earlier engineering checkpoints
 
 The [December 26 installation record](HANDOFF.md#windows-installation-evidence)
 reports that all 5,165 expected files matched the unsigned Stage 4 build.

@@ -654,6 +654,11 @@ class LifecycleTransitionPublisher:
             key,
             self._last_terminal_stage.get(trace_id),
         )
+        # The persistence transition gates SQL commit. Its internal receipt
+        # certifies preparation only. The client sees completion after commit.
+        status = stage.status.value
+        if stage.name == "persistence" and status == "completed":
+            status = "prepared"
         payload = {
             "schema_version": "dle.lifecycle-transition.v1",
             "trace_id": trace_id,
@@ -662,7 +667,7 @@ class LifecycleTransitionPublisher:
             "parent_stage_id": parent_id,
             "stage_name": stage.name,
             "stage_type": stage.stage_type,
-            "status": stage.status.value,
+            "status": status,
             "selected_ka_ids": list(stage.outputs.get("selected_ka_ids") or []),
             "error_code": stage.error_code,
         }

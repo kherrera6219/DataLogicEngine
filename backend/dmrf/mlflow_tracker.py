@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 from typing import Any
 
+from backend.tracking_paths import local_tracking_directory
 from core.security.egress_guard import require_local_tracking_uri
 
 
@@ -64,7 +65,4 @@ class DMRFMLflowTracker:
             return {"tracked": True, "backend": "jsonl", "path": str(path)}
 
     def _fallback_path(self) -> Path:
-        uri = self.tracking_uri
-        if uri.startswith("file:"):
-            uri = uri[5:]
-        return Path(uri) / "dmrf_runs.jsonl"
+        return local_tracking_directory(self.tracking_uri) / "dmrf_runs.jsonl"

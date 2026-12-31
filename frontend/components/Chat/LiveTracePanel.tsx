@@ -40,6 +40,7 @@ interface TraceRunRecord {
 }
 
 interface TraceStageRecord {
+  run_id?: string;
   stage_id: string;
   name: string;
   status?: string;
@@ -120,9 +121,11 @@ interface LiveTracePanelProps {
   activeRunId?: string | null;
   scopeToRun?: boolean;
   isRequestActive?: boolean;
+  // null means the parent is loading the saved stages. Omission keeps standalone loading.
+  savedStages?: TraceStageRecord[] | null;
 }
 
-export function LiveTracePanel({ activeRunId = null, scopeToRun = false, isRequestActive = true }: LiveTracePanelProps) {
+export function LiveTracePanel({ activeRunId = null, scopeToRun = false, isRequestActive = true, savedStages }: LiveTracePanelProps) {
   const [runs, setRuns] = useState<TraceRunRecord[]>([]);
   const [stages, setStages] = useState<TraceStageRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -132,7 +135,7 @@ export function LiveTracePanel({ activeRunId = null, scopeToRun = false, isReque
   const [kaFeed, setKaFeed] = useState<KAExecutionFeed | null>(null);
   const traceStream = useTraceStream(isRequestActive ? activeRunId : null);
 
-  const loadTraceData = useCallback(async () => {
+  const loadTraceData = useCallback(async (refresh = false) => {
     setError(null);
     try {
       if (scopeToRun) {
@@ -143,10 +146,15 @@ export function LiveTracePanel({ activeRunId = null, scopeToRun = false, isReque
           setKaFeed(null);
           return;
         }
+        if (!refresh && savedStages === null) return;
         const selectedRun = await api.trace.get(activeRunId) as TraceRunRecord;
-        const stagePayload = await api.trace.getStages(activeRunId) as { stages?: TraceStageRecord[] };
+        if (selectedRun.run_id !== activeRunId) throw new Error('Trace identity mismatch.');
+        const stages = !refresh && savedStages ? savedStages : (await api.trace.getStages(activeRunId)).stages;
+        if (!Array.isArray(stages) || stages.some(stage => stage.run_id != null && stage.run_id !== activeRunId)) {
+          throw new Error('The selected trace stages are unavailable.');
+        }
         setRuns([selectedRun]);
-        setStages(stagePayload.stages || []);
+        setStages(stages);
         setReasoningProgress(null);
         setKaFeed(null);
         return;
@@ -190,7 +198,7 @@ export function LiveTracePanel({ activeRunId = null, scopeToRun = false, isReque
       setReasoningProgress(null);
       setKaFeed(null);
     }
-  }, [activeRunId, scopeToRun]);
+  }, [activeRunId, scopeToRun, savedStages]);
 
   useEffect(() => {
     let cancelled = false;
@@ -203,7 +211,7 @@ export function LiveTracePanel({ activeRunId = null, scopeToRun = false, isReque
     }
     void init();
 
-    const interval = window.setInterval(() => {
+    const interval = scopeToRun && !isRequestActive ? undefined : window.setInterval(() => {
       void loadTraceData();
     }, 15000);
 
@@ -211,7 +219,7 @@ export function LiveTracePanel({ activeRunId = null, scopeToRun = false, isReque
       cancelled = true;
       window.clearInterval(interval);
     };
-  }, [loadTraceData]);
+  }, [loadTraceData, scopeToRun, isRequestActive]);
 
   const currentRun = useMemo(() => {
     if (activeRunId) {
@@ -268,7 +276,7 @@ export function LiveTracePanel({ activeRunId = null, scopeToRun = false, isReque
 
   const handleRefresh = async () => {
     setRefreshing(true);
-    await loadTraceData();
+    await loadTraceData(true);
     setRefreshing(false);
   };
 

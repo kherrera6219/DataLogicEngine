@@ -506,6 +506,80 @@ describe('ChatInterface', () => {
     });
   });
 
+  function deferSessionCreation(outcome: 'succeeds' | 'fails') {
+    let finish!: () => void;
+    vi.mocked(api.chat.createSession).mockImplementationOnce(({ session_id }) => new Promise((resolve, reject) => {
+      finish = () => outcome === 'fails' ? reject(new Error('creation failed')) : resolve({
+        created: true,
+        session: { id: session_id, user_id: 1, title: null, created_at: '2026-12-27', updated_at: '2026-12-27' },
+      });
+    }));
+    return () => finish();
+  }
+
+  it.each(['succeeds', 'fails'] as const)('cancels before dispatch even if session creation later %s', async outcome => {
+    const finish = deferSessionCreation(outcome);
+    renderChatInterface();
+    await screen.findByText('Session 1');
+    fireEvent.click(screen.getByTestId('new-chat-button'));
+    await sendTestQuestion('Do not send this');
+    expect(api.chat.createSession).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('Preparing conversation…')).toBeInTheDocument();
+    expect(screen.getByTestId('trace-panel')).toHaveTextContent('No selected run');
+    const composer = screen.getByRole('textbox', { name: /message composer/i });
+    if (outcome === 'fails') fireEvent.change(composer, { target: { value: 'Newer draft' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel active request' }));
+    expect(screen.queryByText('Preparing conversation…')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Send message' })).toBeEnabled();
+    await act(async () => finish());
+
+    expect(api.chat.sendMessage).not.toHaveBeenCalled();
+    expect(request).not.toHaveBeenCalledWith(expect.stringMatching(/\/cancel$/), expect.anything());
+    expect(request).not.toHaveBeenCalledWith('/gateway/offline-queue', expect.objectContaining({ method: 'POST' }));
+    expect(screen.getByText(/message cancelled before sending/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Send message' })).toBeEnabled();
+    expect(screen.getByTestId('messages-container')).toBeEmptyDOMElement();
+    expect(composer).toHaveValue(outcome === 'fails' ? 'Newer draft' : 'Do not send this');
+    expect(composer).toHaveFocus();
+    await sendTestQuestion('Only this turn');
+    await screen.findByText('Core Response');
+    expect(api.chat.sendMessage).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(api.chat.sendMessage).mock.calls[0][0].messages).toEqual([{ role: 'user', content: 'Only this turn' }]);
+  });
+
+  it('sends only the replacement turn when it shares pending session creation with a cancelled turn', async () => {
+    const finish = deferSessionCreation('succeeds');
+    renderChatInterface();
+    await screen.findByText('Session 1');
+    fireEvent.click(screen.getByTestId('new-chat-button'));
+    await sendTestQuestion('Cancelled turn');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel active request' }));
+    await sendTestQuestion('Replacement turn');
+    expect(api.chat.createSession).toHaveBeenCalledTimes(1);
+    await act(async () => finish());
+    expect(api.chat.sendMessage).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(api.chat.sendMessage).mock.calls[0][0].messages).toEqual([{ role: 'user', content: 'Replacement turn' }]);
+    expect(screen.getByText('Core Response')).toBeInTheDocument();
+  });
+
+  it('routes cancellation to the gateway once the message has been dispatched', async () => {
+    let finish!: () => void;
+    vi.mocked(api.chat.sendMessage).mockImplementationOnce(() => new Promise(resolve => {
+      finish = () => resolve({ response: 'Already completed' });
+    }));
+    renderChatInterface();
+    await screen.findByText('Session 1');
+    await sendTestQuestion('Dispatched turn');
+    await waitFor(() => expect(api.chat.sendMessage).toHaveBeenCalledTimes(1));
+    const { request_id } = vi.mocked(api.chat.sendMessage).mock.calls[0][0];
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel active request' }));
+    expect(request).toHaveBeenCalledWith('/gateway/requests/' + request_id + '/cancel', { method: 'POST' });
+    expect(await screen.findByText('Cancellation requested.')).toBeInTheDocument();
+    await act(async () => finish());
+    expect(screen.getByText('Already completed')).toBeInTheDocument();
+    expect(api.chat.sendMessage).toHaveBeenCalledTimes(1);
+  });
+
   it('clears the selected run for a new draft and restores a saved session run', async () => {
     (api.chat.getSessionMessages as ReturnType<typeof vi.fn>).mockResolvedValue({
       messages: [{ id: 'm1', role: 'assistant', content: 'Saved response', run_id: 'saved-run' }],
@@ -711,6 +785,22 @@ describe('ChatInterface', () => {
     expect(screen.getByText('Reasoning Trace')).toBeInTheDocument();
     expect(screen.getByText('run-queu')).toBeInTheDocument();
     expect(screen.getByText(/offline-queue/i)).toBeInTheDocument();
+  });
+
+  it('explains local contention without blaming the provider or resending', async () => {
+    (api.chat.sendMessage as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
+      Object.assign(new ApiError('Busy', 429, { code: 'OWNER_BUSY' }), { retryAfter: '2' }),
+    );
+    renderChatInterface();
+    const textarea = await screen.findByPlaceholderText(/ask a compliance question/i);
+    fireEvent.change(textarea, { target: { value: 'Local concurrency limit' } });
+    fireEvent.click(screen.getByText('Send'));
+
+    expect(await screen.findByText(/another local operation.*retry after 2 seconds/i)).toBeInTheDocument();
+    expect(screen.queryByText(/provider is currently rate limited/i)).not.toBeInTheDocument();
+    expect(textarea).toBeEnabled();
+    expect(api.chat.sendMessage).toHaveBeenCalledTimes(1);
+    expect(request).not.toHaveBeenCalledWith('/gateway/offline-queue', expect.anything());
   });
 
   it('should display trace links from rate-limited gateway errors without offline queuing', async () => {
@@ -1061,5 +1151,121 @@ describe('ChatInterface', () => {
     await waitFor(() => expect(screen.getByTestId('trace-visualizer')).toHaveAttribute('data-load-state', 'unavailable'));
     expect(screen.getByTestId('trace-visualizer')).not.toHaveTextContent(/Partial trace|Wrong stage/);
     expect(screen.getByText('A saved response')).toBeInTheDocument();
+  });
+
+  it('recovers a failed session list without claiming an empty history', async () => {
+    vi.mocked(api.chat.listSessions).mockRejectedValueOnce(new Error('unavailable'));
+    renderChatInterface();
+    expect(await screen.findByText(/recent sessions are unavailable/i)).toBeInTheDocument();
+    expect(screen.queryByText('No recent sessions found')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry sessions' }));
+    expect(await screen.findByText('Session 1')).toBeInTheDocument();
+  });
+
+  it('preserves a new turn while delayed history loads and uses inline model evidence', async () => {
+    let finish!: (value: unknown) => void;
+    (api.chat.getSessionMessages as ReturnType<typeof vi.fn>).mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    vi.mocked(api.chat.sendMessage).mockResolvedValueOnce({ run_id: 'current', response: 'Current answer' });
+    renderChatInterface();
+    await screen.findByText('Loading conversation…');
+    await sendTestQuestion('Current question');
+    await screen.findByText('Current answer');
+    await act(async () => finish({ messages: [
+      { id: 'old', role: 'assistant', content: 'Earlier answer', model_used: 'recorded-model', run_id: 'earlier', unsupported_claim_count: 2 },
+      { id: 'new', role: 'assistant', content: 'Current answer', model_used: 'recorded-model', run_id: 'current' },
+    ] }));
+    expect(await screen.findByText('Earlier answer')).toBeInTheDocument();
+    expect(screen.getAllByText('Current answer')).toHaveLength(1);
+    expect(screen.getAllByText('Current question')).toHaveLength(1);
+    expect(screen.getByText(/Evidence support was not established for 2/)).toBeInTheDocument();
+    expect(api.trace.get).not.toHaveBeenCalled();
+  });
+
+  it('shows a provider-specific action without disclosing or queueing an invalid key', async () => {
+    vi.mocked(api.chat.sendMessage).mockRejectedValueOnce(new ApiError('internal credential diagnostic', 401, {
+      code: 'INVALID_API_KEY', run_id: 'rejected',
+    }));
+    renderChatInterface();
+    await sendTestQuestion('Check key');
+    expect(await screen.findByText(/provider rejected its API key/i)).toBeInTheDocument();
+    expect(screen.queryByText(/internal credential diagnostic/i)).not.toBeInTheDocument();
+    expect(api.chat.sendMessage).toHaveBeenCalledTimes(1);
+    expect(request).not.toHaveBeenCalledWith('/gateway/offline-queue', expect.objectContaining({ method: 'POST' }));
+  });
+
+  it('refreshes usage at a projected threshold and waits for explicit approval before retrying', async () => {
+    let calls = 79;
+    (request as ReturnType<typeof vi.fn>).mockImplementation(async path => path.includes('usage-ledger') ? {
+      daily: { calls, tokens_total: 100 }, monthly: { calls, tokens_total: 100 },
+      limits: { daily_calls: 100, monthly_calls: 500, daily_tokens: 200, monthly_tokens: 500 },
+      remaining: { daily_calls: 100 - calls }, pricing_status: 'unknown',
+    } : { items: [], counts: {} });
+    vi.mocked(api.chat.getSessionMessages).mockResolvedValueOnce({ messages: [] });
+    vi.mocked(api.chat.sendMessage).mockImplementationOnce(async () => {
+      calls = 80;
+      throw new ApiError('confirmation', 409, { code: 'BUDGET_WARNING_CONFIRMATION_REQUIRED' });
+    });
+    renderChatInterface();
+    await screen.findByText(/21 calls remain/);
+    await sendTestQuestion('Single turn');
+    const confirm = await screen.findByRole('button', { name: 'Confirm and send' });
+    expect(confirm).toHaveFocus();
+    expect(await screen.findByText(/20 calls remain/)).toBeInTheDocument();
+    expect(api.chat.sendMessage).toHaveBeenCalledTimes(1);
+    fireEvent.click(confirm);
+    await screen.findByText('Core Response');
+    expect(api.chat.sendMessage).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(api.chat.sendMessage).mock.calls[1][0]).toMatchObject({
+      messages: [{ role: 'user', content: 'Single turn' }], meta: { budget_warning_confirmed: true },
+    });
+  });
+
+  it('links a failed video to the same request even when the response body has no ID', async () => {
+    let correlation = '';
+    (request as ReturnType<typeof vi.fn>).mockImplementation(async (path, options) => {
+      if (path !== '/multimodal/video/analyze') return { items: [], counts: {} };
+      correlation = new Headers(options.headers).get('X-Correlation-ID') ?? '';
+      throw new ApiError('private fixture detail', 422, { code: 'VIDEO_ANALYSIS_FAILED' });
+    });
+    renderChatInterface();
+    await screen.findByText('Session 1');
+    fireEvent.change(screen.getByLabelText(/upload file/i), {
+      target: { files: [new File(['video'], 'test.mp4', { type: 'video/mp4' })] },
+    });
+    const notice = await screen.findByText(/video analysis failed/i);
+    expect(correlation).toMatch(/^[\w-]{1,128}$/);
+    expect(notice).toHaveTextContent('Reference ' + correlation);
+    expect(notice).toHaveTextContent(/check the recording/i);
+    expect(screen.queryByText(/private fixture detail|processed successfully/i)).not.toBeInTheDocument();
+    expect(api.chat.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it('keeps pending and failed attachments separate from chat cancellation and future prompts', async () => {
+    let finish!: (value: unknown) => void;
+    (request as ReturnType<typeof vi.fn>).mockImplementation(async path => path.includes('multimodal')
+      ? new Promise(resolve => { finish = resolve; }) : { items: [], counts: {} });
+    vi.mocked(api.chat.getSessionMessages).mockResolvedValueOnce({ messages: [] });
+    renderChatInterface();
+    await screen.findByText('Session 1');
+    fireEvent.change(screen.getByLabelText(/upload file/i), {
+      target: { files: [new File(['test'], 'sample.mp4', { type: 'video/mp4' })] },
+    });
+    expect(await screen.findByText('Processing attachment…')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /cancel active request/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Send message' })).toBeDisabled();
+    await act(async () => finish({ success: true, analysis: { error: 'failed frames' } }));
+    expect(screen.getByText(/no analysis was available/i)).toBeInTheDocument();
+    expect(screen.queryByText(/processed successfully/i)).not.toBeInTheDocument();
+    await sendTestQuestion('Only prompt');
+    await screen.findByText('Core Response');
+    expect(vi.mocked(api.chat.sendMessage).mock.calls[0][0].messages).toEqual([{ role: 'user', content: 'Only prompt' }]);
+  });
+
+  it('uses a named region inside the desktop main landmark and announces the visible mode', async () => {
+    render(<FeatureFlagProvider><ToastProvider><main id="main-content"><ChatInterface embedded /></main></ToastProvider></FeatureFlagProvider>);
+    expect(screen.getAllByRole('main')).toHaveLength(1);
+    expect(await screen.findByRole('region', { name: 'Chat interface' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Standard mode' }));
+    expect(screen.getByRole('button', { name: 'Enhanced mode' })).toHaveAttribute('aria-pressed', 'true');
   });
 });

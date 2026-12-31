@@ -4,14 +4,14 @@
 |---|---|
 | Document ID | DLE-02-001 |
 | Title | Installation and setup |
-| Document version | v1.1.0 |
-| Last updated | 2026-12-26 |
+| Document version | v1.1.1 |
+| Last updated | 2026-12-27 |
 | Status | Reference |
 | Audience | Windows evaluators and operators |
 | Owner | Platform Operations |
 
 Start with the [distribution status](../INSTALLATION_GUIDE.md#current-distribution-status).
-The 4.5.0 candidate is for engineering evaluation. You can
+The unsigned 4.6.0 candidate is for engineering evaluation. You can
 [review a recorded answer](../USER_GUIDE.md#review-your-first-governed-answer)
 without installing software or using a provider account.
 

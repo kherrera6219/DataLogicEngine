@@ -6,6 +6,10 @@ Uses a versioned local sentence chunker for document retrieval.
 
 import logging
 import hashlib
+import atexit
+from threading import Lock
+import math
+from redis.exceptions import RedisError
 import os
 import json
 import time
@@ -20,6 +24,20 @@ if TYPE_CHECKING:
     from backend.services.local_sentence_embedding import LocalSentenceEmbedding
 
 logger = logging.getLogger(__name__)
+
+
+_client_lock = Lock()
+_embedding_clients: dict[str, Any] = {}
+_PROJECTION_REVISION = "local-sha256-projection-v1"
+
+
+@atexit.register
+def close_embedding_cache() -> None:
+    with _client_lock:
+        clients = list(_embedding_clients.values())
+        _embedding_clients.clear()
+    for client in clients:
+        client.close()
 
 
 class RetrievalError(RuntimeError):
@@ -86,7 +104,7 @@ class RAGService:
             embedding_revision
             or os.environ.get("DLE_EMBEDDING_REVISION")
             or (
-                "local-sha256-projection-v1"
+                _PROJECTION_REVISION
                 if embedding_provider is None
                 else "configured-embedding-provider-v1"
             )
@@ -121,7 +139,9 @@ class RAGService:
         Cloud embeddings are never implicit. A workflow that needs them must
         inject an explicitly budgeted and disclosed provider function.
         """
-        cache_key = self._embedding_cache_key(text)
+        cache_key = self._embedding_cache_key(
+            text, self.embedding_dimensions, self.embedding_revision
+        )
         cached_embedding = self._get_cached_embedding(cache_key)
         if cached_embedding is not None:
             return cached_embedding
@@ -131,8 +151,13 @@ class RAGService:
         return embedding
 
     @staticmethod
-    def _embedding_cache_key(text: str) -> str:
-        return f"embedding:{hashlib.sha256(text.encode()).hexdigest()}"
+    def _embedding_cache_key(
+        text: str, dimensions: int = 384, revision: str = _PROJECTION_REVISION
+    ) -> str:
+        # Older entries lack revision provenance. Let them expire normally.
+        revision_id = hashlib.sha256(revision.encode()).hexdigest()
+        text_id = hashlib.sha256(text.encode()).hexdigest()
+        return f"embedding:projection-v1:{dimensions}:{revision_id}:{text_id}"
 
     @staticmethod
     def _redis_embedding_client():
@@ -148,15 +173,20 @@ class RAGService:
         redis_url = loopback_service_url(
             runtime_redis_url(), schemes=frozenset({"redis", "rediss"})
         )
-        try:
-            import redis
+        import redis
 
-            client = redis.Redis.from_url(redis_url, decode_responses=True)
-            client.ping()
-            return client
-        except Exception as exc:
-            logger.debug("Embedding Redis cache unavailable: %s", exc)
-            return None
+        with _client_lock:
+            if redis_url not in _embedding_clients:
+                if len(_embedding_clients) >= 4:
+                    raise RetrievalError("Too many active embedding cache endpoints")
+                _embedding_clients[redis_url] = redis.Redis.from_url(
+                    redis_url,
+                    decode_responses=True,
+                    max_connections=8,
+                    socket_connect_timeout=0.5,
+                    socket_timeout=0.5,
+                )
+            return _embedding_clients[redis_url]
 
     @classmethod
     def _get_cached_embedding(cls, cache_key: str) -> Optional[List[float]]:
@@ -168,9 +198,16 @@ class RAGService:
             if raw is None:
                 return None
             value = json.loads(raw)
-            return value if isinstance(value, list) else None
-        except Exception as exc:
-            logger.debug("Embedding Redis cache get failed for %s: %s", cache_key, exc)
+            if (
+                isinstance(value, list)
+                and value
+                and all(type(n) in (int, float) and math.isfinite(n) for n in value)
+            ):
+                return value
+            logger.warning("Invalid embedding cache value")
+            return None
+        except (ValueError, TypeError, OverflowError, OSError, RedisError) as exc:
+            logger.warning("Embedding cache read failed (%s)", type(exc).__name__)
             return None
 
     @classmethod
@@ -188,8 +225,8 @@ class RAGService:
                 },
             )
             client.expire(cache_key, ttl)
-        except Exception as exc:
-            logger.debug("Embedding Redis cache set failed for %s: %s", cache_key, exc)
+        except (OSError, RedisError) as exc:
+            logger.warning("Embedding cache write failed (%s)", type(exc).__name__)
 
     def _deterministic_embedding(self, text: str) -> List[float]:
         """Generate a stable 384-dimension local projection."""

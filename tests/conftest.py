@@ -44,15 +44,13 @@ if str(ROOT_DIR) not in sys.path:
 # Lazy imports of ``app.app`` must never bind a test process to the real local
 # installation identity.  Keep the default application proxy in the same
 # process-scoped disposable root as explicit test app factories.
-os.environ.setdefault(
-    "DLE_RUNTIME_ROOT",
-    str(Path(_TEST_RUNTIME.name) / "default"),
-)
+os.environ["DLE_RUNTIME_ROOT"] = str(Path(_TEST_RUNTIME.name) / "default")
 
 import pytest
 from flask import has_app_context
 from app import create_app, db
 from extensions import limiter, login_manager
+from sqlalchemy import create_engine
 from sqlalchemy.engine import Engine
 from backend.runtime import ApplicationRuntime
 
@@ -61,7 +59,6 @@ from backend.runtime import ApplicationRuntime
 # backward compatibility with any `from conftest import ...` call sites. See A18.
 from tests._helpers import (
     TEST_DATABASE_URL,
-    TEST_DB_PATH,
     authenticate_client_session,
     drop_all_test_tables,
     is_sqlite_test_db,  # noqa: F401  (re-exported for tests)
@@ -108,16 +105,8 @@ atexit.register(_cleanup_test_runtime)
 
 def _dispose_sqlalchemy_engines() -> None:
     """Dispose SQLAlchemy engines to reduce leaked sqlite handles in tests."""
-    try:
-        engines = db.engines
-    except Exception:
-        return
-
-    for engine in list(engines.values()):
-        try:
-            engine.dispose()
-        except Exception:
-            pass
+    for engine in list(db.engines.values()):
+        engine.dispose()
 
 
 def _dispose_stray_sqlalchemy_engines() -> None:
@@ -144,7 +133,7 @@ def _stop_test_background_workers() -> None:
 
 
 @pytest.fixture
-def app():
+def app(tmp_path_factory):
     """Provide app fixture for tests that need app context."""
     flask_app.config["TESTING"] = True
     flask_app.config["SQLALCHEMY_DATABASE_URI"] = TEST_DATABASE_URL
@@ -178,21 +167,36 @@ def app():
         except (TypeError, ValueError):
             return None
 
-    with flask_app.app_context():
+    with flask_app.app_context(), pytest.MonkeyPatch.context() as monkeypatch:
         _stop_test_background_workers()
+        db.session.remove()
         _dispose_sqlalchemy_engines()
-        if TEST_DB_PATH.exists():
-            TEST_DB_PATH.unlink()
-        # Ensure test runs start from a clean schema even if the module-level
-        # app initialization previously populated the default sqlite database.
-        drop_all_test_tables()
-        db.create_all()
-        yield flask_app
-        _stop_test_background_workers()
-        drop_all_test_tables()
-        _dispose_sqlalchemy_engines()
-        if TEST_DB_PATH.exists():
-            TEST_DB_PATH.unlink()
+        if is_sqlite_test_db():
+            # The shared app was initialized before fixture selection. Rebind its
+            # actual engine, not just the URI, to an independently owned file.
+            db_path = tmp_path_factory.mktemp("dle-database") / "fixture.sqlite3"
+            url = f"sqlite:///{db_path.as_posix()}"
+            monkeypatch.setitem(flask_app.config, "SQLALCHEMY_DATABASE_URI", url)
+            engine = create_engine(url, connect_args={"check_same_thread": False})
+            monkeypatch.setitem(db.engines, None, engine)
+        root = flask_app.extensions["dle_runtime"].runtime_root
+        policy_path = root / "config" / "retention-policies.json"
+        if not policy_path.resolve().is_relative_to(Path(_TEST_RUNTIME.name).resolve()):
+            raise RuntimeError("Retention fixture outside disposable runtime")
+        try:
+            drop_all_test_tables()
+            db.create_all()
+            yield flask_app
+        finally:
+            try:
+                _stop_test_background_workers()
+                db.session.remove()
+                drop_all_test_tables()
+            finally:
+                db.session.remove()
+                for bound_engine in db.engines.values():
+                    bound_engine.dispose()
+                policy_path.unlink(missing_ok=True)
 
 
 @pytest.fixture(scope="session", autouse=True)

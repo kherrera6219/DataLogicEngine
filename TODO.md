@@ -6,9 +6,9 @@
 |---|---|
 | Document ID | DLE-ROOT-005 |
 | Title | Open production work and release blockers |
-| Document version | v1.38.2 |
-| Last updated | 2026-12-26 |
-| Product version | 4.5.0 |
+| Document version | v1.39.14 |
+| Last updated | 2026-12-30 |
+| Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | release_blocked |
 | Audience | Product owner, engineering, assurance, and release reviewers |
@@ -22,16 +22,152 @@
 | Active plan | `PRODUCTION_COMPLETION_PLAN_2026.md` v1.85.0 |
 | Supporting compliance program | `docs/compliance/REMEDIATION_PLAN.md` (CR-A0 … CR-G12); agent entry point `AGENTS.md` |
 | Completed phase | Phase 18 closed incomplete with all unresolved integration transferred without waiver |
-| Current phase | Phase 19 release program with compliance remediation Phases B and D in progress. Stage 4 integration is tracked in PR #150. Installed acceptance, signing, Phase A and CP19-M remain open. |
+| Current phase | Phase 19 release program with compliance remediation Phases B, D and E in progress. PR90 tracks the 4.6.0 engineering review on a separate branch. Installed acceptance, signing and CP19-M remain open. |
 | Release decision | Production/public release: **NO-GO** |
 | Historical backlog | `docs/archive/session-history/TODO_through_2026-07-12.md`, `docs/archive/session-history/TODO_history_2026-07-13_through_2026-12-13.md`, and `docs/archive/session-history/TODO_history_2026-12-13_checkpoint.md` |
 
 This file contains current open work only. Detailed requirements, stop
 conditions, and exit gates remain authoritative in the active root plan.
 
+## PR90 follow-up
+
+**December 30, 2026 · 4.6.0 · Draft PR and release blocked.** Start at the
+[latest handoff](HANDOFF.md#december-30-restart-point). The [full report](reports/production-readiness/2026/pr90/README.md)
+contains all 14 areas, evidence, recommendations and acceptance checks.
+The [register at `a8aa70ec`](reports/production-readiness/2026/pr90/Remediation-status-4.6.0.csv) records 25 locally
+verified cases, 49 partial responses, 3 recorded decisions and 13 items
+requiring qualification. Use the [original PDF](reports/production-readiness/2026/pr90/Production-readiness-review.pdf)
+for the review at `2ab5866e`. The initial register deliberately retains
+the original open status.
+
+- [x] Record the [failed npm audit and approved correction](docs/VERIFICATION_VALIDATION_REPORT.md#frontend-dependency-audit).
+      Check both runtime and development dependencies without exclusions.
+- [ ] Confirm the corrected hosted audit, Windows packaging and both
+      suites on the same revision. Reconcile default branch alerts after
+      authorized integration. Keep alert and branch decisions separate.
+- [x] Restore both gateway bindings, keep the readiness assertions and
+      [verify the approved source changes](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-phased-repairs).
+      Both additional local Windows runs have been used. The second
+      failed only on malformed JSON. The [focused repair](docs/VERIFICATION_VALIDATION_REPORT.md#local-windows-qualification)
+      passed 151 tests. Obtain a new decision before any further retry.
+- [x] Address CodeQL #689 and #690, the ARC-01 import cycle, the
+      [v1 compatibility issue](docs/VERIFICATION_VALIDATION_REPORT.md#gateway-client-and-database-evidence)
+      and concurrent PostgreSQL admission. The SDK keeps plain lists
+      and uses explicit opt-in for pagination. Coverage includes denial codes,
+      conflicting score rejection and pre-dispatch chat cancellation.
+- [x] Check archive admission and stale deletion receipts, block job
+      dispatch during service failures and drain, preserve the upgraded
+      owner record, distinguish local contention and retain video references.
+      Use [confirmed-deletion evidence](docs/VERIFICATION_VALIDATION_REPORT.md#confirmed-profile-deletion)
+      for the scope of DAT-06.
+- [x] Verify the [corrected push and recovery checks](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-recovery-and-client-checks).
+      Hosted checks passed at `c8d403d9`. The recovery phase checked
+      pending gateway objects, live SQL revisions, retention across
+      processes, lost workers, shutdown receipts and HTTP 202 clients.
+- [x] Reproduce the Windows ingestion race at `68aebbb5`, commit the
+      [sync status and outbox together](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-ingestion-status-correction)
+      and verify the first visible result without changing the original test.
+- [x] Confirm hosted correction `1c9c4c53` and run the [local boundary checks](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-local-boundaries).
+      Verify session rotation, configuration, authority, path controls,
+      offline provider fields and approved document error responses.
+- [ ] Qualify step 5 on the installed candidate. Include concurrent
+      sessions, revocation and recovery with Redis, all roles and aliases,
+      key recovery, ACLs, packaged origins, parser memory and provider
+      disclosures. Obtain separate authorization for live operations.
+- [x] Verify [the hosted correction at `4e65ec25`](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-hosted-verification-at-4e65ec25).
+      Both backend suites, combined coverage, Docker and security passed
+      after the CR-D5 evidence refresh. All 213 classifications matched.
+- [ ] Check each later draft head against its own results. Keep PR #153 a draft.
+      [The three required GitHub Actions checks](docs/VERIFICATION_VALIDATION_REPORT.md#branch-checks-and-hosted-suites)
+      now apply to `main` only.
+- [ ] Qualify recovery, service stops and explicitly confirmed deletion
+      with disposable data on the real five-service stack. Preserve
+      uncertain results and the second owner. Obtain a separate decision
+      on tenant scope, legal holds and any disposal schedule.
+- [ ] Keep [OPS-01](reports/production-readiness/2026/pr90/README.md#ops-01) and [OPS-02](reports/production-readiness/2026/pr90/README.md#ops-02)
+      blocked. Require owner approval of the five service identities, provenance,
+      digests and redistribution rights. Obtain trusted signing, timestamp
+      and rollback evidence for one immutable candidate.
+- [ ] Finish [steps 1–4](reports/production-readiness/2026/pr90/README.md#prioritized-roadmap) on the signed candidate.
+      Confirm key custody, power loss and restart, service identity,
+      supported client versions and the approved egress boundary.
+      Use disposable data only.
+- [x] Verify both [fresh import orders](docs/VERIFICATION_VALIDATION_REPORT.md#source-repairs-and-regression-checks)
+      after removing the Windows helper cycle. Keep the remaining
+      [ARC-01](reports/production-readiness/2026/pr90/README.md#arc-01)
+      dependency review separate.
+- [x] Verify the hosted boundary phase at `99ee70bb` and the [synthetic load checks](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-load-and-recovery).
+      Cover queue pressure, dispatch fairness, cancellation after dispatch,
+      retry timing, cache isolation, history, cleanup and interrupted restore.
+- [x] Reproduce the [Linux setup error](docs/VERIFICATION_VALIDATION_REPORT.md#hosted-checks-at-89dd61be)
+      at `89dd61be`. With Kevin's approval, [repair UUID storage](docs/VERIFICATION_VALIDATION_REPORT.md#uuid-storage-in-new-tables)
+      for new ORM tables. Verify numeric and exponent-shaped values,
+      foreign keys and native PostgreSQL type compilation. Preserve the
+      deletion assertions and all existing data. One corrected push approved.
+- [x] Run [step 7 and 8 source checks](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-keyboard-and-quality-checks)
+      through `696c6e2f`. Verify keyboard focus, interrupted streaming and deliberate retry,
+      interleaved and recovered jobs, audit storage faults, transaction
+      order, four worker lifecycles and the registered installer hash.
+- [x] Implement Kevin's [account and publication decisions](docs/VERIFICATION_VALIDATION_REPORT.md#account-and-publication-decisions).
+      Verify unreadable preferences, opt-out during persona work, withheld
+      results, rollback, capture exclusion and withdrawal of pending memory.
+- [x] Run [step 9 source checks](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-operational-checks)
+      for ARC-03, ARC-05, OBS-05, PER-06, SEC-08, TST-05, CFG-06 and OBS-06.
+      Keep synthetic measurements separate from installed qualification.
+- [x] Prepare [step 10 source evidence](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-step-10-assurance-checks)
+      for retrieval trust (ARC-04), stage effects
+      and answer quality (ARC-06, TST-06), audit custody and deployment
+      boundaries (PRV-03 through PRV-06) and accessibility (UX-05).
+      Record missing approvals, evidence and reviewer decisions separately.
+- [x] Repair the [Windows fixture](docs/VERIFICATION_VALIDATION_REPORT.md#windows-transcript-order)
+      at `655cd34e`. Preserve all assertions and product ordering.
+- [x] Verify [ARC-04](docs/VERIFICATION_VALIDATION_REPORT.md#retrieval-and-budget-admission)
+      with a real SQLite budget ledger, matched ownership, concurrent
+      admission, durable receipts and an unrelated rollback.
+- [x] Check [PRV-03 and PRV-05](docs/VERIFICATION_VALIDATION_REPORT.md#owner-audit-exports-and-dated-evidence)
+      with a nonempty owner export, temporary cleanup, rejection outside
+      explicit bounds and dated evidence on every PDF page.
+- [x] Verify [UX-06](docs/VERIFICATION_VALIDATION_REPORT.md#chat-time-display)
+      through a clock change and recheck the [three release safeguards and QUA-05](docs/VERIFICATION_VALIDATION_REPORT.md#release-safeguards-and-score-compatibility).
+- [x] Verify [Windows, Linux and coverage at `f3775f60`](docs/VERIFICATION_VALIDATION_REPORT.md#hosted-verification-at-f3775f60).
+      Both platforms accounted for all 5,347 tests. The 19 Windows and
+      26 Linux skips are recorded separately.
+- [x] **PRV-03.** [Verify 100,000 and 100,001 events](docs/VERIFICATION_VALIDATION_REPORT.md#december-30-source-checks)
+      and measure peak working set. Confirm HTTP 422 on overflow, the
+      manual one-day retry and refusal on damaged custody records.
+- [ ] Repeat on minimum supported hardware with multiple days, variable
+      record sizes and concurrent exports. Check live time zone changes
+      and long translated labels on the installed client.
+- [x] **CR-E3.** Reject incomplete generated inventories in the comparator.
+- [ ] Follow the [installer qualification checklist](docs/RELEASE_READINESS_RECORD.md#installer-qualification-checklist).
+      Two isolated builds, a signed candidate and independent lifecycle
+      testing still require evidence and authorization.
+- [ ] Complete the independent parts of step 10. Establish audit custody
+      and the support window. Confirm use-case and supplier review, agree
+      on the labeled set and split, and run the approved paired and blinded
+      comparisons. Retain signed-build and Windows accessibility requirements.
+- [ ] Complete the steps 6–8 qualification. Measure PostgreSQL user
+      concurrency and rows scanned, maximum-size restores, Redis key
+      growth, rendering of long histories and sustained service load.
+      Verify installed keyboard navigation, cancellation, error correlation
+      and screen reader announcements. Resolve native OCR redistribution and frozen import
+      questions. Review the [skip register](docs/VERIFICATION_VALIDATION_REPORT.md#skip-register).
+      Independent Linux visual review remains open. Keep the Windows references.
+- [ ] Complete steps 9–11 on an authorized signed build. Include two clean hosts,
+      upgrades, repair and rollback, recovery drills, independent traffic
+      observation, resource and soak measurements, accessibility, provider
+      and blinded answer quality checks. Retain independent review and CP19-M.
+- [ ] For every follow-up, record the finding ID, tested revision, artifact
+      hash if applicable, observed result, remaining risk and disposition.
+      Preserve dated evidence and update the handoff. A local pass alone
+      cannot close a release gate.
+
+The December 26 checklist below is an earlier installation checkpoint.
+Its launch and upgrade instructions do not apply to this review.
+
 ## December 26 checkpoint
 
-Use the [current handoff](HANDOFF.md#december-26-restart-point) for the
+Use the [December 26 handoff](HANDOFF.md#december-26-restart-point) for the
 checkout, exact installer, evidence paths and decisions. Resume in this order.
 
 - [x] Rebuild 4.5.0 from the Stage 4 source. Verify the unsigned
@@ -137,8 +273,8 @@ checkout, exact installer, evidence paths and decisions. Resume in this order.
       with the approved locks and isolated services. Run the full patched
       suite with zero failures and zero setup or collection errors. Preserve
       the 4,534 cases collected after the trace checks and justify changes.
-- [ ] Verify the effective Windows Backend Tests requirement on main at
-      integration time. Record CR-A3 disposition and Kevin's Phase A decision.
+- [ ] Recheck the effective Windows Backend Tests requirement on main at
+      integration time. Retain the [source testing decision](docs/VERIFICATION_VALIDATION_REPORT.md#phase-a-source-testing).
 - [x] Compare the 30-day control, 90-day substitution, duplicate sources,
       local title review and failed trace with a separate process after
       restart. See the [CP19-H results](reports/remediation/2026-12-24-CP19-H-local/memory_checks.json).
@@ -248,9 +384,8 @@ checkpoint is archived in
       build.
 
 ## Remaining release gates
-- [ ] Require **Windows Backend Tests** on `main`, verify the effective rule,
-      and record the owner's Phase A disposition. PR #108's post-merge CI/CD,
-      Deploy, and Security runs passed. [Phase A checkpoint](docs/compliance/README.md)
+- [x] Require **Windows Backend Tests** on `main`, verify the effective rule
+      and record the [Phase A source testing disposition](docs/compliance/README.md).
 - [ ] Verify a current recovery point for the installed 4.4.6 retained data
       before replacement. Bind the patched engineering candidate to its
       source commit and digest, then execute installed acceptance for provider,
@@ -435,7 +570,7 @@ documentation checkpoint adds no migration runtime code.
       gates and rebuild.
 - [ ] Disposition the unchanged main-branch unrestricted Ruff and formatting
       findings and unavailable `mypy` separately from this repair. The existing
-      Phase A and CP19-M release gates remain open.
+      CP19-M release gate remains open.
 - [x] Verify PR #98 checks after the Authlib 1.9.1 update. The local audit and
       final PR checks pass; main security, CI/CD, and Deploy also pass at
       `f82e0a86`.
@@ -1259,16 +1394,17 @@ owner-configured model endpoints, and CR-B must still prove that enforcement;
 DORA are out of scope. FedRAMP and SOC 2 do not apply to installed software and
 are removed from the compliance roadmap.
 
-**Phase A is still awaiting formal disposition.** On 2026-11-16 the owner
-authorized Phase B to proceed first; Phases C and D have since been worked
-under the same sequencing. No exit gate is waived.
+**Phase A accepted for source testing on December 30.** Preserve the
+November 16 sequencing decision and independent Phase B exit criteria.
 
-- [ ] **Phase A (CR-A0 – CR-A3) — owner disposition:** the baseline
-      (`reports/remediation/BASELINE.md`), the test triage
-      (`reports/remediation/A3_TRIAGE.md`) and the **Windows Backend Tests** CI
-      job merged in PR #108. Still open: the owner must make **Windows Backend
-      Tests** a required check on `main` (on December 13 the ruleset only
-      blocked force-pushes) and record the Phase A disposition.
+- [x] Confirm the [three required checks on main](docs/VERIFICATION_VALIDATION_REPORT.md#phase-a-review-inputs)
+      and run all six CR-A3 groups in isolation at `f3775f60`.
+      The [baseline](reports/remediation/BASELINE.md) and
+      [original triage](reports/remediation/A3_TRIAGE.md) retain their
+      November results.
+- [x] **Phase A (CR-A0 – CR-A3).** Record the [owner-directed source testing decision](docs/VERIFICATION_VALIDATION_REPORT.md#phase-a-source-testing),
+      Windows counts, skips, triage and the required checks. Keep the
+      remaining installed and independent evidence requirements in force.
 - [ ] **CR-B0 – CR-B6 — egress proof:** source work is merged. The egress
       inventory is `reports/remediation/EGRESS_INVENTORY.md`; the default-deny
       guard is `core/security/egress_guard.py`; connector calls route through
@@ -1331,14 +1467,11 @@ under the same sequencing. No exit gate is waived.
       FIPS-*validated module*; same question for Windows DPAPI as used here.
       Make the provider pluggable, report it at startup, document without
       overclaiming. **Owner decision required: which validated module.**
-- [ ] **CR-F1 - CR-F5 — measurement:** no `evals/` directory exists and the tree
-      has zero hits for `brier`, `ECE`, or `calibration_error`.
-      `hallucination_rate` exists only as a key in a `METRIC_DEFINITIONS` dict.
-      Build the harness, a labeled held-out set, ECE/Brier with a reliability
-      diagram, a real hallucination-rate computation, and a system card
-      generated from code. **The only item in this program a buyer would
-      notice**, and it also satisfies the Colorado ADMTA developer-documentation
-      duty effective 2027-01-01.
+- [ ] **CR-F1 through CR-F5**. The [offline evaluation harness](evals/README.md)
+      exercises a controlled corpus. Keep the owner-approved labels,
+      source rights, held-out split and evaluation criteria open. Require
+      blinded measurements, calibration, unsupported-claim rates and a
+      system card tied to the evaluated candidate before making quality claims.
 - [ ] **CR-G1 - CR-G12 — product security package:** CVD policy and
       `security.txt` (routine priority; no CRA duty), US incident reporting
       runbook (DFARS 252.204-7012, CIRCIA when final, customer contractual

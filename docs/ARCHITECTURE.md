@@ -6,9 +6,9 @@
 |---|---|
 | Document ID | DLE-ENG-001 |
 | Title | System architecture description |
-| Document version | v5.4.0 |
-| Last updated | 2026-12-26 |
-| Product version | 4.5.0 |
+| Document version | v5.4.2 |
+| Last updated | 2026-12-28 |
+| Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | active |
 | Audience | Architecture, engineering, security, operations, quality, and professional reviewers |
@@ -40,7 +40,7 @@ local data was adopted once with a verified recovery receipt; no new or fallback
 user database became authoritative. This is installed engineering evidence, not
 production release authorization.
 
-The 4.5.0 source offers an owner-selected model lineup from three providers in
+The 4.6.0 source offers an owner-selected model lineup from three providers in
 `config/provider_manifest.v1.json`: Google Gemini (default `gemini-4-carbon`),
 OpenAI (default `gpt-6.3-astra` with High reasoning) and Anthropic Claude
 (default `claude-opus-5-5`), with forward migrations for retired saved
@@ -679,6 +679,20 @@ Approved client + ukg_ key
   -> bounded LLMGateway provider execution when the virtual model permits
   -> governed result, validated-output SSE, or durable encrypted result
 ```
+
+The [gateway worker pool](../backend/llm_gateway/jobs.py) limits the sum
+of active and waiting tasks to twice its worker count. The SQL queue
+retains accepted work beyond this limit.
+The reconciler selects the oldest queued rows with no prior attempt,
+using the job ID to break timestamp ties. It can wake on completion.
+An unavailable coordination lease leaves the normal polling interval
+in place. Client admission, retry and idempotency rules still apply.
+
+The [chat API](../backend/llm_gateway/api.py) orders both saved history
+and the transcript for the next turn by creation time and message ID.
+The [local projection cache](../backend/services/rag_service.py) separates
+entries by revision, dimensions and input. Entries without a revision
+expire under their existing lifetime. See the [load and recovery checks](VERIFICATION_VALIDATION_REPORT.md#pr90-load-and-recovery).
 
 Client keys contain only protected verification material and are returned once.
 Provider keys remain a separate outbound provider boundary, managed in Settings > AI Models. Large

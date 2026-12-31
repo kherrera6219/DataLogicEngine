@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Document version | v1.1.0 |
-| Product version | 4.5.0 |
+| Product version | 4.6.0 |
 | Status | qualification_only |
 | Owner | Platform Operations |
 | Approver | Kevin Herrera, Product Owner |

@@ -6,9 +6,9 @@
 |---|---|
 | Document ID | DLE-ROOT-006 |
 | Title | Current checkpoint and next action |
-| Document version | v1.40.2 |
-| Last updated | 2026-12-26 |
-| Product version | 4.5.0 |
+| Document version | v1.41.14 |
+| Last updated | 2026-12-30 |
+| Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | active |
 | Audience | Product owner, maintainers, release reviewers, and the next execution session |
@@ -20,13 +20,283 @@
 | Next-review trigger | Every checkpoint, handoff, blocker, or release-decision change |
 | Requirements and evidence | Active plan, open-work ledger, and `reports/production-readiness/2026/` |
 | Active plan | `PRODUCTION_COMPLETION_PLAN_2026.md` v1.85.0 (release program) |
-| Supporting compliance program | `docs/compliance/REMEDIATION_PLAN.md` (CR-A0 … CR-G12). Phase A remains open; owner authorized Phase B to proceed before its disposition on 2026-11-16. Phase C source work and CR-D1/CR-D2 are merged. Agent entry point: `AGENTS.md`. |
+| Supporting compliance program | `docs/compliance/REMEDIATION_PLAN.md` (CR-A0 … CR-G12). Phase A accepted for source testing. Phase B proof remains open. Phase C source work and CR-D1/CR-D2 are merged. See `AGENTS.md` for agent instructions. |
 | Supporting update plan | `docs/audits/DataLogicEngine_Consolidated_Update_Plan_2026-08-18.md` (CU-2 4.4.3 exact-source portable engineering rebuild is complete while fresh-installed/provider/signing proof remains open; CU-3 deferred to post-release maintenance; CU-4 copy-only scope owner-approved and deferred until after CU-2; CU-5 source/publication partial) |
 | Supporting installed-chat repair plan | `docs/audits/INSTALLED_GOVERNED_CHAT_REPAIR_PLAN_2026-08-26.md` (source work through CHAT-QC-05 and the 4.4.6 clean-commit engineering rebuild are complete; installed CHAT-QC-06 acceptance remains open) |
 | Completed phase | Phase 18 closed incomplete with unresolved integration transferred without waiver |
-| Current phase | Phase 19 release program with compliance remediation Phases B and D in progress. Stage 4 integration is tracked in PR #150. Installed acceptance, signing, lifecycle, Phase A and CP19-M remain open. |
+| Current phase | Phase 19 release program with compliance remediation Phases B, D and E in progress. Version 4.6.0 is the pre-production source. The December 26 installation record is historical. Installed acceptance, signing, lifecycle and CP19-M remain open. |
 | Release verdict | Production/public release: **NO-GO** |
 | Historical handoff | `docs/archive/session-history/HANDOFF_2026-12-11_through_2026-12-13.md`, `docs/archive/session-history/HANDOFF_2026-07-13_through_2026-12-10.md` and `docs/archive/session-history/HANDOFF_through_2026-07-12.md` |
+
+## December 30 restart point
+
+**[Draft PR #153](https://github.com/kherrera6219/DataLogicEngine/pull/153)
+remains blocked for owner review. Production and public release are NO-GO.**
+Use `remediation/production-readiness-90` in `C:\workspace\DLE-PR90`.
+Keep the primary checkout on `main` and preserve unrelated local files.
+
+**[npm audit correction](docs/VERIFICATION_VALIDATION_REPORT.md#frontend-dependency-audit).**
+The security job failed at `182aadaa`. Kevin approved one combined
+correction. The updated lock at `448356e1` passed the local audit with
+zero findings. Review [the new hosted results](https://github.com/kherrera6219/DataLogicEngine/pull/153/checks)
+before relying on this change. Dependabot reports on `main` remain separate.
+
+**[Phase A accepted for source testing](docs/VERIFICATION_VALIDATION_REPORT.md#phase-a-source-testing).**
+All three required checks passed at `7d0b13b3`. Check [the current draft](https://github.com/kherrera6219/DataLogicEngine/pull/153/checks)
+against its own revision. Both extra local Windows runs are spent.
+Keep the November sequencing decision, the skip register and the
+separate installed, provider and release gates.
+
+**[December 30 source checks](docs/VERIFICATION_VALIDATION_REPORT.md#december-30-source-checks).**
+The owner export refuses more than 100,000 matching events with HTTP 422.
+The installer comparator rejects failed and incomplete generated inventories.
+Use the [qualification checklist](docs/RELEASE_READINESS_RECORD.md#installer-qualification-checklist)
+before requesting a new build. Kevin authorized separate CR-E2 work on
+`remediation/phase-e` for CI secret scanning and offline license evidence.
+Keep settings, signing, deployment and legal decisions separate.
+
+### December 29 evidence
+
+After the [passing checks at `4e65ec25`](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-hosted-verification-at-4e65ec25),
+Windows failed on the same [transcript fixture](docs/VERIFICATION_VALIDATION_REPORT.md#windows-transcript-order)
+at `17712b02` and `17b4c281`. Kevin approved the repair and the
+corrected draft push. The fixture now supplies chronological UTC times.
+The corrected hosted run passed with all original assertions.
+The product keeps its shared timestamp and UUID order. Preserve both
+failed runs and the original assertions. Do not start a further retry
+without a new decision.
+
+**[December 29 source checks](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-december-29-verification).**
+All 376 focused cases passed together at `fc704a98`. Kevin approved
+the short access transaction, owner audit CSV repair and report
+interval checks. The real SQLite ledger admitted the
+synthetic request. Audit export now uses the active application log.
+Self-assessment PDFs show observation bounds and execution times.
+Chat distinguishes repeated local hours by offset. The production
+bundle, signing, updates and distribution remain blocked. Confirm the
+[remaining work](TODO.md#pr90-follow-up) before any qualification.
+
+### December 28 evidence
+
+The [CR-D5 evidence refresh](docs/VERIFICATION_VALIDATION_REPORT.md#algorithm-evidence-refresh)
+resolved the three failures at `c2176c76` on both platforms. All 213
+classifications stayed the same. The approved evidence push is complete.
+Match later results to the [current draft head](https://github.com/kherrera6219/DataLogicEngine/pull/153/checks).
+
+The [step 10 source checks](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-step-10-assurance-checks)
+used disposable data. The offline corpus matched all ten expected
+decisions with zero measured scores. High zoom and forced colors now
+keep keyboard focus and the privacy export result visible in Chromium.
+Signed installation, screen reader testing, provider trials, blinded
+review and acceptance still require separate evidence and approval.
+
+Kevin authorized phased pushes to the draft, compatible v1 pagination,
+native error codes, SDK score validation, two CodeQL fixes and a bounded
+repair for explicitly confirmed profile deletion. He separately approved
+two further local full Windows runs in disposable fixtures, one at a time.
+Both permissions have been used. Do not run another full local suite
+without a new decision. No merge, release,
+provisioning, provider calls, installation, real data operation or
+additional visual references are authorized.
+
+The original readiness regression passed on Windows and Linux. The
+second full local Windows run at `3b88961f` cleared all 25 previous
+failures. It had one new failure on malformed JSON. The focused
+restoration at `22ad2a38` preserves the original HTTP 400 and passed
+151 checks. Kevin authorized one corrected push for hosted verification.
+The [corrected revision](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-recovery-and-client-checks)
+at `c8d403d9` passed both hosted suites, coverage, packaging, Docker and
+security checks. Both local full-run approvals and the corrected push
+have been used. Preserve the separate decision for any further retry.
+
+The recovery phase checked interrupted jobs and shutdown,
+the stored retention policy and queued SDK receipts. Backup and restore
+now reject mismatched pending results and stale SQL knowledge revisions
+in disposable fixtures.
+
+At `68aebbb5` hosted Windows exposed an ingestion race. The
+[correction](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-ingestion-status-correction)
+publishes the requested Neo4j sync status with the outbox. All 155
+focused Windows cases passed. The approved correction at `1c9c4c53`
+passed both hosted suites and all three required checks.
+
+For [local boundaries](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-local-boundaries),
+Kevin approved two further repairs. Recognized document processing
+limits now return HTTP 422 with a fixed instruction. Timed rotation
+now replaces the server-side session ID for both supported identity
+forms. At `dbdab111`, 364 focused Windows tests passed. The checks
+used disposable files, a Redis double and intercepted SDK requests.
+They did not exercise a live provider, installed client or service stack.
+The draft at `99ee70bb` then passed Windows, Linux, coverage, security,
+packaging, frontend, PostgreSQL admission and Docker checks.
+
+The [load and recovery phase](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-load-and-recovery)
+bounded in-process gateway dispatch, gave waiting jobs priority, aligned
+continuation with displayed history and separated local projection cache
+entries by revision. At `b4a7f4f1`, 412 focused Windows cases passed,
+including post-dispatch cancellation, interrupted recovery and service
+health transitions. The performance observations used disposable data
+and offline adapters.
+
+**Previous stop at the [Linux setup error](docs/VERIFICATION_VALIDATION_REPORT.md#hosted-checks-at-89dd61be).**
+At `89dd61be`, hosted Windows passed 5,159 tests with 19 skips.
+Coverage and Docker were skipped after Linux recorded 5,151 passes,
+26 skips and one error before the confirmed deletion retry test could
+run. SQLite converted a valid UUID to a float. An in-memory check
+reproduced the failure.
+Kevin approved the [mapping repair](docs/VERIFICATION_VALIDATION_REPORT.md#uuid-storage-in-new-tables)
+for new ORM tables, focused verification and **one corrected draft push**
+including the tested phases. The deletion assertions, existing databases
+and migration history are unchanged. Compare GitHub with the exact head
+before resuming. The approval does not cover a second push or a retry.
+
+The local [steps 7 and 8](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-keyboard-and-quality-checks)
+through `696c6e2f` restore dialog focus, identify cancelled requests and
+verify worker correlation, receipt failure handling, decision order and
+build identity. The focused Windows runs passed 410 distinct cases, the chat
+component suites passed 82 and all six keyboard cases passed. The later
+hosted suites include these source changes.
+
+Kevin approved [preference refusal and the publication guard](docs/VERIFICATION_VALIDATION_REPORT.md#account-and-publication-decisions).
+An unreadable preference stops provider selection and chat writes.
+A publication failure now withholds the answer from both the caller
+and the stored trace. Keep the SQL and publication outcomes separate.
+At `1b795c07`, the [focused Windows checks](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-operational-checks)
+passed 822 cases with zero errors, failures or skips. Step 9 covered
+synthetic service outages, connector controls, logs, queue pressure,
+encrypted recovery, startup and audit recovery. Signed, installed
+qualification on clean hosts remains open.
+
+The [generated index](docs/generated/PRODUCTION_CONTRACT_INDEX.md#product-and-installer)
+identifies the recorded build and gives a read-only check. For the
+remaining [qualification work](TODO.md#pr90-follow-up), keep PostgreSQL
+user concurrency, sustained load, the five-service drill, installed
+accessibility and independent review open.
+
+[Main-only ruleset 30682441](https://github.com/kherrera6219/DataLogicEngine/settings/rules/30682441)
+requires Windows Backend Tests, backend-test and Python Coverage Gate
+from GitHub Actions. Kevin approved these three checks. The existing
+force-push block remains in place. The [report follow-up](reports/production-readiness/2026/pr90/README.md#follow-up-by-roadmap-step)
+points to follow-up evidence for all 90 findings. Several checks confirm
+that production work remains blocked. This count does not measure closure.
+
+See the [verification record](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-phased-repairs)
+and the [open gates](TODO.md#pr90-follow-up). The [90-finding review](reports/production-readiness/2026/pr90/README.md)
+and its counts remain dated evidence. The unsigned installer from
+`b700ecff` predates the runtime fixes and cannot qualify this revision.
+Keep OPS-01 and OPS-02 blocked. Phase A needs Kevin's disposition,
+Phase B needs independent observation, and installed qualification and
+CP19-M remain open.
+
+### Resume on the draft branch
+
+1. Check `git worktree list`, `git status -sb` and the PR head, base and
+   checks on GitHub. Match each result to its tested commit. A later
+   documentation commit has its own checks.
+2. Read [AGENTS.md](AGENTS.md), [the compliance index](docs/compliance/README.md)
+   and the [roadmap](reports/production-readiness/2026/pr90/README.md#prioritized-roadmap).
+   Preserve all approval requirements, the existing Windows references
+   and execution-only job expiry. Use disposable data and provider doubles.
+3. Confirm the [remaining qualification](docs/RELEASE_READINESS_RECORD.md#current-decision)
+   before any promotion. The earlier restart points below describe their
+   original revisions and approvals.
+
+## Earlier December 27 fixture checkpoint
+
+This section preserves the earlier stop. Use the [current instructions](#december-30-restart-point)
+for later approvals and verification.
+
+**[Draft PR #153](https://github.com/kherrera6219/DataLogicEngine/pull/153)
+is blocked. The gateway fixture repair is local.** Keep the review on
+`remediation/production-readiness-90`. Leave `main` unchanged.
+
+**Stop at the Windows gate.** Kevin retained the changes after three failed
+full runs. He subsequently authorized focused diagnosis, the local router
+fixture repair, focused checks and this checkpoint. Obtain a new decision
+before another full run or a push that would trigger CI. No merge,
+repository settings change, installation, provider call or release is authorized.
+
+The [local follow-up](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-gateway-fixture-follow-up)
+reproduced the failure on the published head `ac1b859d`. Running
+`test_gateway_sessions` first left a mocked API on the gateway package.
+The repaired fixture restores it. Both orders passed and all 59 focused
+cases passed with zero skips or errors. The readiness test is unchanged.
+The existing [hosted checks](docs/VERIFICATION_VALIDATION_REPORT.md#review-of-draft-pr-153)
+failed at the same assertion on Windows and Linux before the repair.
+Combined coverage and Docker were skipped. Two CodeQL alerts and a v1
+compatibility issue also require review.
+
+**Original Windows result at `a8aa70ec`.**
+At [test_pr90_runtime.py line 269](https://github.com/kherrera6219/DataLogicEngine/blob/a8aa70ec0537a9258b06f05c74416985dc6d8358/tests/unit/test_pr90_runtime.py#L269)
+the package attribute and imported gateway API were different objects from
+the same file. The full suite stopped that case before the readiness check.
+The earlier 56 focused cases passed. The full gate remains open.
+See [TST-02](reports/production-readiness/2026/pr90/README.md#tst-02) and [ERR-06](reports/production-readiness/2026/pr90/README.md#err-06).
+
+The [full PR90 report](reports/production-readiness/2026/pr90/README.md) covers all 90 findings. Use the
+[open tasks](TODO.md#pr90-follow-up), [current register](reports/production-readiness/2026/pr90/Remediation-status-4.6.0.csv)
+and [validation record](reports/production-readiness/2026/pr90/Verification-4.6.0.json) together.
+The 36-page PDF describes the 4.5.0 baseline. Read the 4.6.0 response
+before deciding whether a finding is still open.
+
+### Start the next session
+
+1. Run `git worktree list` and use the checkout for `remediation/production-readiness-90`.
+   The local review worktree is `C:\workspace\DLE-PR90`. The primary checkout
+   remains on `main`. Confirm `git status -sb` and `git log -3 --oneline`.
+   Preserve unrelated local files. Do not switch or reset the primary checkout.
+2. Run `gh pr view remediation/production-readiness-90 --json url,headRefOid,baseRefName,isDraft,state,statusCheckRollup`.
+   Compare the remote head with `git rev-parse HEAD`. Inspect failures and
+   pending checks for that revision before using any older CI result.
+   The owner requested a review PR only. Leave `main` unchanged.
+3. Read [AGENTS.md](AGENTS.md) and the [compliance index](docs/compliance/README.md).
+   PR90 is the owner's separate review work order. Its identifier refers
+   to the 90 findings. The existing compliance phases and approval gates stand.
+4. Compare the [local repair](docs/VERIFICATION_VALIDATION_REPORT.md#tst-02-and-err-06)
+   with the [failed Windows gate](docs/VERIFICATION_VALIDATION_REPORT.md#december-27-engineering-verification).
+   Keep the three-run stop. Obtain Kevin's disposition before further work
+   on that gate. No test may be skipped or weakened.
+5. Follow the [prioritized roadmap](reports/production-readiness/2026/pr90/README.md#prioritized-roadmap).
+   Keep [OPS-01](reports/production-readiness/2026/pr90/README.md#ops-01) and [OPS-02](reports/production-readiness/2026/pr90/README.md#ops-02)
+   blocked. A separate import-order issue is recorded under [ARC-01](reports/production-readiness/2026/pr90/README.md#arc-01).
+   A clean interpreter importing `backend.llm_gateway.api` before `app`
+   hits a circular import through Windows ACL and runtime initialization.
+   [Both import orders](docs/VERIFICATION_VALIDATION_REPORT.md#arc-01)
+   were checked in disposable environments. The app-first import succeeds.
+   Runtime code remains unchanged.
+
+### What the evidence covers
+
+- Review base `2ab5866e` is the merged Pillow removal. See the
+  [4.6.0 changes](CHANGELOG.md#460-pre-production-source) for the runtime,
+  gateway, key recovery, retention, worker, logging and desktop corrections.
+  API v1 and SDK release numbers are unchanged.
+- The [unsigned build](reports/production-readiness/2026/pr90/Engineering-build-4.6.0.json) came from
+  `b700ecff`. The later `a8aa70ec` change addressed two fixture leaks
+  and tightened the readiness assertion. Later report and documentation
+  edits do not imply another installer build. All 5,207 extracted files
+  matched. No install, application launch or provider check ran for this build.
+- The local package is `dist/PR90-b700ecff/installer/DataLogicEngine Setup 4.6.0.exe`.
+  Its SHA-256 is `a0bff46133075ab10ed839f1daa801090421029f478b30a90e021d6d23719cf8`. Check the
+  [build instructions](docs/INSTALLATION_GUIDE.md#identify-the-windows-build).
+  Keep the current application session and existing data untouched.
+- Windows recorded 4,869 passes, 19 skips, one failure and zero
+  setup or collection errors. Frontend, SDK and strict Windows visual checks
+  passed. Check the [validation report](docs/VERIFICATION_VALIDATION_REPORT.md#december-27-engineering-verification)
+  for coverage and exclusions.
+
+### Decisions to retain
+
+Use disposable fixtures only. Preserve unreadable keys, deny unsafe recovery
+and persist explicit retention choices. Job expiry stops execution. Authorized
+callers can still read saved results. Keep old client fields, including
+compatible errors. Expensive owner requests may receive a retryable HTTP 429.
+Navigation stays available. Only the five reviewed Windows references were
+approved. Do not generate missing Linux references implicitly.
+
+Release requires the [remaining qualification](docs/RELEASE_READINESS_RECORD.md#current-decision).
+Earlier installation and branch instructions below describe their dated
+checkpoints. Do not follow them for the current review.
 
 ## December 26 restart point
 

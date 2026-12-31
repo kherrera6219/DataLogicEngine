@@ -15,14 +15,15 @@ import logging
 import os
 import secrets
 import uuid
-from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
-from threading import Event, Lock, Thread
+from threading import Event, Thread
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy.exc import IntegrityError
 
+from backend.worker_registry import DurableWorkerRegistry
 from backend.governed_execution.cancellation import CANCELLATION_REGISTRY
 from backend.knowledge_algorithms.contracts import (
     KABudget,
@@ -552,17 +553,16 @@ def _validate_applied_effect_receipts(result_payload: dict[str, Any]) -> None:
             )
 
 
-class KAProductRunRunner:
+class KAProductRunRunner(DurableWorkerRegistry):
     """Bounded durable worker for already-confirmed canonical KA plans."""
 
     def __init__(self, app: Any, *, max_workers: int = 2) -> None:
+        super().__init__()
         self.app = app
         self._executor = ThreadPoolExecutor(
             max_workers=max(1, min(8, int(max_workers))),
             thread_name_prefix="dle-ka-product",
         )
-        self._futures: dict[str, Future] = {}
-        self._lock = Lock()
         self._stopping = False
         self._coordination_retention = max(
             3600,
@@ -675,7 +675,9 @@ class KAProductRunRunner:
     def _reconcile_loop(self) -> None:
         while not self._reconcile_stop.wait(self._reconcile_interval_seconds):
             try:
-                self._reconcile_running_once()
+                with self._maintenance:
+                    if not self._reconcile_stop.is_set():
+                        self._reconcile_running_once()
             except Exception:
                 logger.exception("KA product stale-run reconciliation failed")
 
@@ -701,6 +703,7 @@ class KAProductRunRunner:
     def submit(self, run_id: str) -> None:
         normalized = str(uuid.UUID(str(run_id)))
         with self._lock:
+            self._check_admission()
             if self._stopping:
                 raise RuntimeError("KA product runner is stopping")
             existing = self._futures.get(normalized)
@@ -709,11 +712,9 @@ class KAProductRunRunner:
             self._record_coordination_state(normalized, "queued")
             future = self._executor.submit(self._run, normalized)
             self._futures[normalized] = future
-            future.add_done_callback(lambda _future: self._forget(normalized))
-
-    def _forget(self, run_id: str) -> None:
-        with self._lock:
-            self._futures.pop(run_id, None)
+        # Completed futures invoke their callback inline. Never hold the registry
+        # lock during registration or cancellation.
+        future.add_done_callback(lambda done: self._forget(normalized, done))
 
     def _run(self, run_id: str) -> None:
         worker_id = str(uuid.uuid4())
@@ -897,8 +898,8 @@ class KAProductRunRunner:
         signalled = CANCELLATION_REGISTRY.cancel(run.request_id)
         with self._lock:
             future = self._futures.get(str(run.id))
-            if future is not None and future.cancel():
-                signalled = True
+        if future is not None and future.cancel():
+            signalled = True
         return signalled
 
     def stop(self) -> None:

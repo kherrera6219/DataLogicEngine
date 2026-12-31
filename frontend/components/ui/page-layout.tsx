@@ -24,8 +24,8 @@ export function PageLayout({
   containerClassName,
 }: PageLayoutProps) {
   return (
-    <main className={cn("min-h-full bg-background text-foreground font-sans", className)}>
-      <div className="min-h-full bg-[url('/grid-pattern.svg')] bg-[size:40px_40px] bg-fixed p-6 md:p-8">
+    <div className={cn("min-h-full bg-background text-foreground font-sans", className)}>
+      <div className="min-h-full bg-[url('/grid-pattern.svg')] bg-[size:40px_40px] bg-fixed p-3 sm:p-6 md:p-8">
 
       <div className={cn("container mx-auto max-w-7xl space-y-8", containerClassName)}>
         {(breadcrumbs || title || actions) && (
@@ -57,11 +57,11 @@ export function PageLayout({
           </header>
         )}
 
-        <div className="animate-in fade-in slide-in-from-bottom-2 duration-500">
+        <div className="motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:duration-500">
           {children}
         </div>
       </div>
       </div>
-    </main>
+    </div>
   );
 }

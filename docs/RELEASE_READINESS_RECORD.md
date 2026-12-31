@@ -6,9 +6,9 @@
 |---|---|
 | Document ID | DLE-ASR-008 |
 | Title | Release readiness and go-no-go record |
-| Document version | v1.9.3 |
-| Last updated | 2026-12-27 |
-| Product version | 4.5.0 |
+| Document version | v1.9.11 |
+| Last updated | 2026-12-30 |
+| Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | release_blocked |
 | Audience | Product owner, release authority, engineering, quality, security/legal reviewers, operators, and professional evaluators |
@@ -22,6 +22,51 @@
 
 ## Current decision
 
+**4.6.0 is an unsigned engineering build.** The [production review](../reports/production-readiness/2026/pr90/README.md)
+records 90 findings and [responses at `a8aa70ec`](../reports/production-readiness/2026/pr90/Remediation-status-4.6.0.csv).
+The [original Windows failure](VERIFICATION_VALIDATION_REPORT.md#december-27-engineering-verification)
+was reproduced and repaired. The [hosted suites and coverage gate](VERIFICATION_VALIDATION_REPORT.md#hosted-verification-at-f3775f60)
+passed at `f3775f60`. GitHub skipped artifact signing and the crash
+reporting probe. Linux visual comparison still lacks reviewed references.
+The fixes postdate the installer. PR #153 remains a
+draft pending owner review. [Phase A source testing](VERIFICATION_VALIDATION_REPORT.md#phase-a-source-testing)
+was accepted on December 30 using the hosted checks at `7d0b13b3`.
+Production provisioning lacks authorization and publisher trust remains open.
+The [build check](../reports/production-readiness/2026/pr90/Engineering-build-4.6.0.json) compares extracted files only.
+
+Two [earlier Windows runs](VERIFICATION_VALIDATION_REPORT.md#windows-transcript-order)
+at `17712b02` and `17b4c281` failed on transcript order. The fixture
+correction preserved the test assertions and product order. Review the
+[December 29 corrections](VERIFICATION_VALIDATION_REPORT.md#pr90-december-29-verification)
+and [current draft checks](https://github.com/kherrera6219/DataLogicEngine/pull/153/checks)
+together. The short retrieval transaction, owner audit export, reporting
+period and timestamp display were checked with synthetic data.
+The [December 30 checks](VERIFICATION_VALIDATION_REPORT.md#december-30-source-checks)
+verified rejection above 100,000 matching events and rejection of incomplete
+generated inventories. The last installer contains neither repair.
+The [step 10 evaluation](VERIFICATION_VALIDATION_REPORT.md#evaluation-scope-and-missing-measurements)
+covered ten cases without measured scores. No independently reviewed operating period,
+installed provider evaluation or accessibility acceptance follows from
+these results.
+
+The prior 4.5.0 package
+evidence remains tied to its own source and hash. An installed upgrade from
+4.5.0, cold recovery, clean install, repair, signed rollback, uninstall,
+accessibility evaluation, resource limits and operator response remain
+open. Preserve the production provisioning refusal pending owner review
+of the five service identities, digests and distribution rights.
+
+Require one hash-bound evidence set for source, dependency locks, native
+OCR inventory, publisher, timestamp, signature, migration head, configuration
+and service identities. Include both clean Windows hosts, a disposable
+multi-store restore, power-loss and shutdown recovery, denied operations,
+independent egress observation, connector consent and revocation, support
+redaction, and a sustained workload. Record recovery time and data loss
+against owner-approved limits. Validate answers with a held-out labeled
+set, blinded reviewers, abstention, citation support and calibration before
+claiming system quality. No release signature, independent assessment,
+healthcare qualification or federal authorization is implied.
+
 **Production/public release: NO-GO.**
 
 The [December 26 installation](../HANDOFF.md#windows-installation-evidence)
@@ -33,11 +78,36 @@ The December 27 Python lock removes Pillow, pytesseract and ReportLab.
 The local Python dependency audit reported no known vulnerabilities.
 The [Windows OCR runtime](THIRD_PARTY_SOFTWARE_INDEX.md#material-runtime-components)
 has separate native dependencies. Their redistribution and security review,
-a signed 4.5.0 installer and installed qualification remain open.
+a signed 4.6.0 installer and installed qualification remain open.
 Same-host browsers remain engineering-only under the
 [client profile matrix](INTERFACE_INTEGRATION.md#client-gateway-profiles).
-The release decision still requires independent evidence, Phase A disposition,
+The release decision still requires independent evidence,
 remaining Phase B proof, provider qualification and explicit owner approval.
+
+### Installer qualification checklist
+
+**Blocked before build.** The [earlier engineering package](../reports/production-readiness/2026/pr90/Engineering-build-4.6.0.json)
+predates the current source. Keep these steps tied to the same candidate.
+
+1. Record owner authorization, immutable source, version, toolchain, lock
+   digests and validated recovery point. Resolve redistribution and
+   provenance for the five services and native OCR dependencies. Retain
+   the provisioning, signing and update restrictions until approved.
+2. Preserve [generated inventories](../scripts/generate_release_content_inventory.py)
+   from two clean isolated builds with networking disabled. Require all
+   three payloads, the [comparison report](../scripts/compare_release_content_inventories.py)
+   and an explanation for each differing byte. A compact summary alone
+   cannot establish reproducibility. Keep unsigned and signed hashes separate.
+3. Bind the installer digest, SBOMs, provenance, trusted publisher,
+   timestamp and signature verification to the approved candidate. Retain
+   the rollback package and verify recovery on a second clean host.
+4. On disposable Windows hosts record fresh install and first launch,
+   upgrade from the retained version, repair, interrupted operations,
+   rollback, service restart and removal. Check data custody and access
+   under standard-user and service identities after each transition.
+5. Attach the independently reviewed results, skip dispositions and
+   installed provider, egress, performance and accessibility evidence to
+   CP19-M. Obtain Kevin's explicit release decision before distribution.
 
 ### Historical checkpoints
 
@@ -69,8 +139,10 @@ The dependency repair in [PR #112](https://github.com/kherrera6219/DataLogicEngi
 passed locked Python audit, full Windows/Linux backend suites, and
 installer/portable launch smoke at `b9fe82e1`. It merged at `c18ae6a9`
 with passing post-merge CI. The patched artifact still needs installed acceptance,
-coordinated backup and restore proof, and signing. Phase A remains open until
-the owner sets the required Windows check on `main` and records disposition.
+coordinated backup and restore proof, and signing. At that checkpoint the
+required Windows check was outstanding. GitHub now enforces it on `main`.
+See the [Phase A review inputs](VERIFICATION_VALIDATION_REPORT.md#phase-a-review-inputs)
+for the current rule and the separate owner decision.
 
 The owner-requested chat/provider candidate remains under source and installed
 validation. Its optional cross-provider fallback and presentation changes do
@@ -173,8 +245,8 @@ keep the decision **NO-GO**.
 
 ## Candidate identity
 
-The installed historical qualification artifact, the current 4.5.0
-engineering build, and the previous 4.4.6 build are distinct. Evidence remains bound to its exact hash and
+The 4.6.0 build, earlier 4.5.0 and 4.4.6 engineering packages and the
+historical qualification artifact are distinct. Evidence remains bound to its exact hash and
 is never transferred between them.
 
 ### Last installed qualification artifact
@@ -203,8 +275,16 @@ accepted installed evidence. Different-hash artifacts are separate candidates.
 
 ### Current local engineering build
 
-Use the [Stage 4 setup check](INSTALLATION_GUIDE.md#identify-the-windows-build)
-and [contract index](generated/PRODUCTION_CONTRACT_INDEX.md#product-and-installer)
+The [contract index](generated/PRODUCTION_CONTRACT_INDEX.md#product-and-installer)
+identifies `DataLogicEngine Setup 4.6.0.exe` from `b700ecff` (363,248,853 bytes).
+SHA-256 is `a0bff46133075ab10ed839f1daa801090421029f478b30a90e021d6d23719cf8`. The unsigned
+installer passed static integrity checks. All 5,207 files matched by hash.
+Review the unresolved frozen imports in the [build record](../reports/production-readiness/2026/pr90/Engineering-build-4.6.0.json).
+No launch, upgrade, service provisioning or provider exercise ran for this package.
+
+#### Historical Stage 4 installation
+
+Use the [Stage 4 setup check](INSTALLATION_GUIDE.md#historical-stage-4-identification)
 to identify the 360,839,555-byte installer built from `16d1fc60`. Workflow
 payload verification passed. All 5,165 expected installed files matched.
 Those checks establish file identity only.

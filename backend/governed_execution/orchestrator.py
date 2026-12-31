@@ -7,9 +7,10 @@ import inspect
 import json
 import logging
 import os
+import random
 import time
 from collections.abc import Callable
-from contextlib import suppress
+from contextlib import ExitStack, suppress
 from contextvars import ContextVar
 from datetime import UTC, datetime
 from hashlib import sha256
@@ -33,6 +34,7 @@ from backend.governed_execution.contracts import (
 )
 from backend.governed_execution.dynamic_personas import (
     PrecomputedPersonaClient,
+    dynamic_personas_enabled,
     generate_persona_answers,
 )
 from backend.governed_execution.extended_subsystems import (
@@ -84,6 +86,30 @@ logger = logging.getLogger(__name__)
 _ACTIVE_TRACE: ContextVar[str | None] = ContextVar(
     "dle_active_governed_trace", default=None
 )
+
+
+class _PreferencesUnavailable(RuntimeError):
+    """The account's processing and storage decisions could not be read."""
+
+
+def _account_preferences(user_id: int) -> Any:
+    from models import UserAIPreferences
+
+    try:
+        # Read the current decision even when the session still holds a
+        # preference object from before the persona calls.
+        return (
+            UserAIPreferences.query.filter_by(user_id=user_id)
+            .with_entities(
+                UserAIPreferences.ai_processing_enabled,
+                UserAIPreferences.store_chat_history,
+                UserAIPreferences.preferred_provider,
+                UserAIPreferences.preferred_model,
+            )
+            .first()
+        )
+    except Exception as exc:
+        raise _PreferencesUnavailable from exc
 
 
 class GovernedExecutionOrchestrator:
@@ -183,6 +209,17 @@ class GovernedExecutionOrchestrator:
                 with suppress(asyncio.CancelledError):
                     await cancellation_task
                 return await execution_task
+        except _PreferencesUnavailable:
+            logger.warning(
+                "Account AI preferences unavailable for trace %s", context.trace_id
+            )
+            return await self._failure(
+                context,
+                kind=GovernedFailureKind.INTERNAL_FAILURE,
+                code="GOVERNED_INTERNAL_FAILURE",
+                message="Account AI preferences could not be verified. Try again later.",
+                stage=context.stages[-1].name if context.stages else "admission",
+            )
         except TimeoutError:
             if execution_task is not None:
                 execution_task.cancel()
@@ -547,6 +584,24 @@ class GovernedExecutionOrchestrator:
             if isinstance(axis_vector, dict)
             else None
         ) or "standard"
+        # Persona generation can select a provider before the main attempt.
+        # Recheck at each main or refinement attempt in case the policy changed.
+        if (
+            request.user_id is not None
+            and request.mode is not GovernedMode.LOCAL_REVIEW
+            and dynamic_personas_enabled()
+        ):
+            preferences = _account_preferences(request.user_id)
+            if preferences is not None and not preferences.ai_processing_enabled:
+                return await self._failure(
+                    context,
+                    kind=GovernedFailureKind.PROVIDER_FAILURE,
+                    code="PROVIDER_FAILURE",
+                    message=self.gateway._public_error_message(
+                        "AI processing is disabled in your account settings."
+                    ),
+                    stage=dsqp_stage.name,
+                )
         persona_answers, persona_generation = await generate_persona_answers(
             context,
             self.gateway,
@@ -1957,6 +2012,14 @@ class GovernedExecutionOrchestrator:
         *,
         save_user_message: bool = True,
     ) -> dict[str, Any]:
+        with ExitStack() as leases:
+            return await self._execute_provider_attempts(
+                context, leases, save_user_message=save_user_message
+            )
+
+    async def _execute_provider_attempts(
+        self, context: GovernedContext, leases: ExitStack, *, save_user_message: bool
+    ) -> dict[str, Any]:
         request = context.request
         allowed_provider_types = self.gateway._normalize_allowlist(
             request.metadata.get("allowed_provider_types")
@@ -1968,31 +2031,17 @@ class GovernedExecutionOrchestrator:
 
         # A request can narrow storage. It cannot override an account opt-out.
         store_history = request.metadata.get("_store_chat_history", True) is True
-        if request.user_id:
-            try:
-                from models import UserAIPreferences
-
-                preferences = UserAIPreferences.query.filter_by(
-                    user_id=request.user_id
-                ).first()
-                if preferences:
-                    if not preferences.ai_processing_enabled:
-                        return {
-                            "ok": False,
-                            "error": "AI processing is disabled in your account settings.",
-                        }
-                    request.provider = (
-                        request.provider or preferences.preferred_provider
-                    )
-                    request.model = request.model or preferences.preferred_model
-                    store_history = store_history and bool(
-                        preferences.store_chat_history
-                    )
-            except Exception:
-                logger.debug(
-                    "User AI preferences could not be loaded",
-                    exc_info=True,
-                )
+        if request.user_id is not None:
+            preferences = _account_preferences(request.user_id)
+            if preferences is not None:
+                if not preferences.ai_processing_enabled:
+                    return {
+                        "ok": False,
+                        "error": "AI processing is disabled in your account settings.",
+                    }
+                request.provider = request.provider or preferences.preferred_provider
+                request.model = request.model or preferences.preferred_model
+                store_history = store_history and bool(preferences.store_chat_history)
 
         providers = await self.gateway._get_eligible_providers(
             request.provider,
@@ -2193,20 +2242,6 @@ class GovernedExecutionOrchestrator:
                         "error": "Fallback model cannot accept this request within its configured limits",
                         "attempts": attempts,
                     }
-            circuit = self.gateway._get_circuit_breaker(f"{provider_type}:{model}")
-            if not circuit.can_execute():
-                attempts.append(
-                    {
-                        "provider": provider_type,
-                        "model": model,
-                        "status": "circuit_open",
-                    }
-                )
-                last_error = "Provider circuit is open"
-                last_failure = classify_provider_failure(
-                    "provider outage: circuit open"
-                )
-                continue
             if allowed_models and model.strip().lower() not in allowed_models:
                 attempts.append(
                     {
@@ -2216,9 +2251,7 @@ class GovernedExecutionOrchestrator:
                     }
                 )
                 continue
-            request.metadata["last_provider_used"] = provider_type
-            request.metadata["last_model_used"] = model
-            timeout_seconds = self.gateway._provider_timeout_seconds(provider_record)
+            circuit = self.gateway._get_circuit_breaker(f"{provider_type}:{model}")
             max_attempts = min(
                 1
                 if desktop_fallback
@@ -2226,6 +2259,33 @@ class GovernedExecutionOrchestrator:
                 max_calls - context.provider_call_count,
             )
             for retry_index in range(max_attempts):
+                # Every retry must be admitted again. Another request can open
+                # the circuit while we are awaiting a call or backing off.
+                acquire = getattr(circuit, "acquire_attempt", None)
+                if callable(acquire):
+                    admission = acquire(leases)
+                else:
+                    admission = circuit if circuit.can_execute() else None
+                if admission is None:
+                    attempts.append(
+                        {
+                            "provider": provider_type,
+                            "model": model,
+                            "status": "circuit_open",
+                        }
+                    )
+                    if retry_index == 0:
+                        last_error = "Provider circuit is open"
+                        last_failure = classify_provider_failure(
+                            "provider outage: circuit open"
+                        )
+                    break
+                probing = getattr(admission, "probing", False) is True
+                request.metadata["last_provider_used"] = provider_type
+                request.metadata["last_model_used"] = model
+                timeout_seconds = self.gateway._provider_timeout_seconds(
+                    provider_record
+                )
                 if self._cancel_requested(request):
                     return {
                         "ok": False,
@@ -2347,7 +2407,7 @@ class GovernedExecutionOrchestrator:
                 )
                 context.provider_latency_ms += duration_ms
                 if provider_output.get("ok"):
-                    circuit.record_success()
+                    admission.record_success()
                     usage, tokens_in, tokens_out, cost = self._price_provider_usage(
                         provider_output, model, started, web_search=web_search
                     )
@@ -2543,7 +2603,7 @@ class GovernedExecutionOrchestrator:
                     ProviderFailureClass.TIMEOUT,
                     ProviderFailureClass.UNKNOWN,
                 }:
-                    circuit.record_failure()
+                    admission.record_failure()
                 record_ai_request(
                     provider=provider_type,
                     duration_ms=duration_ms,
@@ -2591,10 +2651,11 @@ class GovernedExecutionOrchestrator:
                             "replayable": False,
                         },
                     }
-                if retry_index + 1 < max_attempts and retryable:
+                if not probing and retry_index + 1 < max_attempts and retryable:
                     delay = last_failure.retry_after_seconds
                     if delay is None:
-                        delay = min(4.0, 0.5 * (2**retry_index))
+                        ceiling = min(4.0, 0.5 * (2**retry_index))
+                        delay = random.uniform(ceiling / 2, ceiling)
                     remaining = self._remaining_seconds(context)
                     if remaining > delay:
                         await asyncio.sleep(delay)
@@ -2802,6 +2863,61 @@ class GovernedExecutionOrchestrator:
         await self._persist(context, result)
         return result
 
+    def _withhold_unpublished_result(
+        self, context: GovernedContext, result: GovernedResult
+    ) -> None:
+        """Keep a failure receipt without staging an unpublished answer."""
+        self._withdraw_memory(context)
+        if result.ok:
+            result.ok = False
+            result.status = GovernedFailureKind.INTERNAL_FAILURE.value
+            result.failure = GovernedFailure(
+                kind=GovernedFailureKind.INTERNAL_FAILURE,
+                code="LIFECYCLE_PUBLICATION_FAILURE",
+                message="The governed result was not released because lifecycle publication failed",
+                stage="persistence",
+                retryable=False,
+                details={"failure_count": len(context.lifecycle_failures)},
+            )
+        elif result.failure is not None:
+            # A prior refusal keeps its code and stage. Its detailed policy
+            # outputs may contain the rejected candidate.
+            result.failure.details = {"failure_count": len(context.lifecycle_failures)}
+        result.answer = ""
+        result.claims = []
+        result.citations = []
+        result.evidence = []
+        result.validators = []
+        result.completion = None
+        result.convergence = None
+        result.warnings = context.warnings
+        # Intermediate layers, claims and policy outputs can contain the
+        # full candidate even when the final answer field is empty.
+        for stage in context.stages:
+            stage.inputs = {}
+            stage.outputs = {}
+        result.metadata = {
+            "contract_version": context.request.contract_version,
+            "request_id": context.request.request_id,
+            "source": context.request.source,
+            "principal_kind": context.request.principal_kind,
+            "lifecycle_failures": list(context.lifecycle_failures),
+            "provider_call_count": context.provider_call_count,
+            "provider_call_budget": result.metadata.get("provider_call_budget"),
+            "memory_lifecycle": context.memory_proposal.to_dict()
+            if context.memory_proposal is not None
+            else None,
+            "policy_decisions": [
+                {
+                    "stage": decision.stage,
+                    "policy_id": decision.policy_id,
+                    "rule_id": decision.rule_id,
+                    "decision": decision.decision,
+                }
+                for decision in context.policy_decisions
+            ],
+        }
+
     async def _persist(self, context: GovernedContext, result: GovernedResult) -> bool:
         persistence = self._begin(
             context,
@@ -2813,21 +2929,31 @@ class GovernedExecutionOrchestrator:
             },
         )
         try:
-            # Finalize before writing so the durable row never captures this
-            # stage as running. Emit the terminal event only after the same
-            # terminal state has committed.
+            # Internal lifecycle publication gates the answer. Client
+            # notification must wait for the SQL transaction to commit.
             persistence.finish(
                 GovernedStageStatus.COMPLETED,
                 outputs={"trace_id": context.trace_id},
             )
-            payload = result.to_dict()
+            self._publish_transition(context, persistence)
+            if context.lifecycle_failures:
+                from backend.governed_execution.trace_persistence import (
+                    extract_release_governance,
+                )
+
+                # Retain containment decisions without their candidate-bearing KA outputs.
+                restrictions = extract_release_governance({"metadata": result.metadata})
+                self._withhold_unpublished_result(context, result)
+                payload = {**result.to_dict(), **restrictions}
+            else:
+                payload = result.to_dict()
+                payload["metadata"] = self._metadata(context, **result.metadata)
             payload["trace"] = [stage.to_dict() for stage in context.stages]
             payload["latency_ms"] = sum(
                 stage.duration_ms or 0
                 for stage in context.stages
                 if stage is not persistence
             )
-            payload["metadata"] = self._metadata(context, **result.metadata)
             persisted = await self.gateway._create_trace_run(
                 payload,
                 context.query or context.request.query_text(),
@@ -2840,9 +2966,7 @@ class GovernedExecutionOrchestrator:
             )
             if not persisted:
                 raise RuntimeError("governed trace transaction did not commit")
-            self._emit(context, persistence)
-            if context.lifecycle_failures:
-                raise RuntimeError("lifecycle transition publication did not commit")
+            self._notify_stage(context, persistence)
             if (
                 result.ok
                 and context.memory_proposal is not None
@@ -3028,14 +3152,13 @@ class GovernedExecutionOrchestrator:
         self._emit(context, stage)
 
     def _emit(self, context: GovernedContext, stage: GovernedStage) -> None:
+        self._publish_transition(context, stage)
+        self._notify_stage(context, stage)
+
+    def _publish_transition(
+        self, context: GovernedContext, stage: GovernedStage
+    ) -> None:
         trace_id = context.trace_id
-        context.trace_event_sequence += 1
-        stage.metrics["trace_sequence"] = context.trace_event_sequence
-        payload = present_stage_event(
-            trace_id,
-            stage,
-            sequence=context.trace_event_sequence,
-        )
         try:
             transition = self.transition_publisher.publish_stage(trace_id, stage)
             context.lifecycle_transitions.append(
@@ -3060,6 +3183,16 @@ class GovernedExecutionOrchestrator:
                 context.lifecycle_failures.append(failure)
             if "lifecycle_transition_publication_failed" not in context.warnings:
                 context.warnings.append("lifecycle_transition_publication_failed")
+
+    def _notify_stage(self, context: GovernedContext, stage: GovernedStage) -> None:
+        trace_id = context.trace_id
+        context.trace_event_sequence += 1
+        stage.metrics["trace_sequence"] = context.trace_event_sequence
+        payload = present_stage_event(
+            trace_id,
+            stage,
+            sequence=context.trace_event_sequence,
+        )
         if self.event_sink is not None:
             self.event_sink(trace_id, payload)
             return

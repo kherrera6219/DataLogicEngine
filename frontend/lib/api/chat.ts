@@ -32,6 +32,11 @@ export interface ApiChatMessage {
   role: 'user' | 'assistant' | 'system';
   content: string;
   timestamp: string;
+  created_at?: string | null;
+  model_used?: string | null;
+  provider_used?: string | null;
+  warnings?: string[];
+  unsupported_claim_count?: number;
   is_enhanced?: boolean;
   run_id?: string;
   completion?: ProviderCompletion | null;

@@ -162,6 +162,124 @@ test.describe('Keyboard navigation evidence', () => {
     record('settings keyboard navigation', 'Settings sections and privacy controls link are reachable and operable by keyboard.');
   });
 
+  test('chat skip link, replay dialog and mode switch preserve keyboard order', async ({ page }) => {
+    await page.goto('/chat', { waitUntil: 'domcontentloaded' });
+    const main = page.getByRole('main');
+    const chat = main.getByRole('region', { name: 'Chat interface' });
+    const composer = chat.getByRole('textbox', { name: 'Message composer' });
+    await expect(main).toHaveCount(1);
+    await expect(composer).toBeFocused();
+    const skip = page.getByRole('link', { name: 'Skip to main content' });
+    for (let i = 0; i < 40 && !await skip.evaluate(el => el === document.activeElement); i++) {
+      await page.keyboard.press('Shift+Tab');
+    }
+    await expect(skip).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(main).toBeFocused();
+    const queue = chat.getByRole('button', { name: /Review offline replay queue, 0 pending/ });
+    for (const control of [
+      main.getByRole('button', { name: 'New Chat', exact: true }),
+      main.getByRole('textbox', { name: 'Search chat sessions' }),
+      chat.getByRole('link', { name: 'Settings' }),
+      chat.getByRole('button', { name: /^(Show|Hide) trace explorer$/ }),
+      queue,
+    ]) {
+      await page.keyboard.press('Tab');
+      await expect(control).toBeFocused();
+    }
+    await page.keyboard.press('Enter');
+    const dialog = page.getByRole('dialog', { name: 'Offline Replay Queue' });
+    await expect(dialog.getByRole('button', { name: 'Refresh' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(queue).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(composer).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(chat.getByRole('button', { name: 'Attach file' })).toBeFocused();
+    await page.keyboard.press('Tab');
+    const standard = chat.getByRole('button', { name: 'Standard mode', pressed: false });
+    await expect(standard).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(chat.getByRole('button', { name: 'Enhanced mode', pressed: true })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(standard).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(chat.getByRole('button', { name: 'Send message' })).toBeFocused();
+    record('chat keyboard order', 'Skip link, replay dialog focus return and mode changes passed.');
+  });
+
+  for (const response of [
+    {
+      label: 'cancellation',
+      reply: jsonResponse({ code: 'REQUEST_CANCELLED', failure: { kind: 'cancelled' }, error: 'Cancelled' }, 409),
+      notice: /The request was cancelled\. Check the trace and provider usage before resubmitting/,
+    },
+    {
+      label: 'empty response',
+      reply: jsonResponse({ status: 'cancelled', failure: { code: 'REQUEST_CANCELLED' } }),
+      notice: /Check the trace before resubmitting/,
+    },
+  ]) {
+    test(`chat ${response.label} and a deliberate retry are keyboard accessible`, async ({ page }) => {
+      await page.route('**/api/v1/gateway/sessions', route => {
+        if (route.request().method() !== 'POST') return route.fallback();
+        return route.fulfill(jsonResponse({ session: { id: route.request().postDataJSON().session_id }, created: true }));
+      });
+      const requests: string[] = [];
+      let release: () => void;
+      const cancelled = new Promise<void>(resolve => { release = resolve; });
+      await page.route('**/api/v1/gateway/chat', async route => {
+        requests.push(route.request().postDataJSON().request_id);
+        if (requests.length === 1) {
+          await cancelled;
+          return route.fulfill(response.reply);
+        }
+        if (requests.length === 2) {
+          return route.fulfill(jsonResponse({ code: 'BUDGET_WARNING_CONFIRMATION_REQUIRED', error: 'Confirm usage' }, 409));
+        }
+        return route.fulfill(jsonResponse({ status: 'completed', response: 'Retry completed.' }));
+      });
+      let cancelPath: string | undefined;
+      await page.route('**/api/v1/gateway/requests/*/cancel', async route => {
+        cancelPath = new URL(route.request().url()).pathname;
+        await route.fulfill(jsonResponse({ cancelled: true }));
+        release();
+      });
+      await page.goto('/chat', { waitUntil: 'domcontentloaded' });
+      const composer = page.getByRole('textbox', { name: 'Message composer' });
+      await expect(composer).toBeFocused();
+      await page.keyboard.type('First question');
+      await page.keyboard.press('Control+Enter');
+      await expect.poll(() => requests.length).toBe(1);
+      await page.keyboard.press('Tab');
+      await expect(page.getByRole('button', { name: 'Cancel active request' })).toBeFocused();
+      await page.keyboard.press('Enter');
+      const notice = page.getByRole('status').filter({ hasText: response.notice });
+      await expect(notice).toHaveCount(1);
+      await expect(notice).toBeVisible();
+      expect(cancelPath).toBe(`/api/v1/gateway/requests/${requests[0]}/cancel`);
+      await expect(page.getByRole('button', { name: 'Send message' })).toBeFocused();
+      for (let i = 0; i < 3; i++) await page.keyboard.press('Shift+Tab');
+      await expect(composer).toBeFocused();
+      await page.keyboard.type('Retry question');
+      await page.keyboard.press('Control+Enter');
+      const warning = page.getByRole('alert').filter({ hasText: 'Provider usage will reach' });
+      await expect(warning.getByRole('button', { name: 'Confirm and send' })).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(warning.getByRole('button', { name: 'Dismiss' })).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(composer).toBeFocused();
+      await expect(composer).toHaveValue('Retry question');
+      expect(requests).toHaveLength(2);
+      await page.keyboard.press('Control+Enter');
+      await expect(page.getByText('Retry completed.')).toBeVisible();
+      expect(requests).toHaveLength(3);
+      expect(new Set(requests).size).toBe(3);
+      record(`chat keyboard retry after ${response.label}`, 'Interruption, warning dismissal, prompt recovery and explicit retry passed.');
+    });
+  }
+
   test('privacy export action is keyboard-operable and preserves visible feedback', async ({ page }) => {
     let exportRequested = false;
     await page.route('**/api/v1/user/data/export', async (route) => {
