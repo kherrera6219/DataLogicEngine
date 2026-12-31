@@ -13,6 +13,49 @@ from backend.governed_execution.public_trace import (
 )
 
 
+def test_search_notice_distinguishes_a_request_from_a_search_and_keeps_output_private():
+    stage = {
+        "name": "provider_execution",
+        "stage_type": "provider",
+        "stage_id": "provider-1",
+        "status": "completed",
+        "outputs": {
+            "draft": "private candidate",
+            "web_search": {
+                "requested": True,
+                "status": "no_grounding_returned",
+                "queries": ["private terms"],
+                "url": "https://example.invalid/private",
+            },
+        },
+    }
+    event = present_stage_event("run-1", stage, sequence=8)
+    assert event["narrative"] == (
+        "Completed Provider execution. Web search was requested, "
+        "but the provider returned no usable search references."
+    )
+    assert "private" not in str(event)
+    assert "outputs" not in event
+    assert "inputs" not in event
+    assert len(event["narrative"]) <= MAX_PUBLIC_TRACE_NARRATIVE_CHARS
+
+    for search in [
+        None,
+        "no_grounding_returned",
+        {"requested": False, "status": "no_grounding_returned"},
+        {"requested": "true", "status": "no_grounding_returned"},
+        {"requested": True, "status": "no_cited_sources"},
+        {"requested": True, "status": "other"},
+    ]:
+        other = {**stage, "outputs": {"web_search": search}}
+        receipt = present_stage_event("run-1", other, sequence=8)
+        assert receipt["narrative"] == "Completed Provider execution."
+        assert receipt.keys() == event.keys()
+    for change in [{"status": "failed"}, {"status": "running"}, {"name": "other"}]:
+        receipt = present_stage_event("run-1", {**stage, **change}, sequence=8)
+        assert "Web search" not in receipt["narrative"]
+
+
 def test_governed_context_uses_request_id_for_early_run_correlation():
     request = GovernedRequest(
         request_id="15e2f56a-6b7c-4f7b-8d7e-3f227a95ecde",

@@ -354,6 +354,24 @@ describe('TraceDetailPage', () => {
     expect(screen.queryByRole('heading', { name: 'Final answer' })).not.toBeInTheDocument();
   });
 
+  it('explains a lack of sources without claiming the search ran or displaying a draft', async () => {
+    const recorded = 'DataLogicEngine could not produce an evidence-supported answer from the available sources. Review the cited evidence or provide additional sources.';
+    showTrace({ ...run, run: { ...run, final_answer: recorded, data_snapshot: { governed_mode: 'enhanced', convergence: {
+      action: 'abstain', reason: 'evidence_insufficient_or_contradicted',
+      unsupported_claim_ids: ['claim-1'], contradicted_claim_ids: [],
+    } } }, stages: [
+      { ...run, name: 'Provider execution', status: 'completed',
+        narrative: 'Completed Provider execution. Web search was requested, but the provider returned no usable search references.' },
+    ], evidence: [], evidence_sources: [], citations: [] });
+    const reason = within(await screen.findByRole('region', { name: 'Abstention' }));
+    expect(reason.getByText(/Enhanced mode requires supporting evidence.*no supporting sources/i)).toBeVisible();
+    expect(reason.getByText(/provider returned no usable search references/i)).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'Final answer' })).not.toBeInTheDocument();
+    expect(screen.getByText(recorded)).not.toBeVisible();
+    fireEvent.click(screen.getByText('Original abstention message'));
+    expect(screen.getByText(recorded)).toBeVisible();
+  });
+
   it.each(['provider_failure', 'internal_failure', 'policy_block', 'cancelled', 'running', 'length_limited', 'unknown'])(
     'does not publish candidate text for a %s trace', async (status) => {
       showTrace({ ...run, status, run: { ...run, status, final_answer: 'Unreleased draft' } });
