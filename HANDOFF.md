@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-006 |
 | Title | Current checkpoint and next action |
-| Document version | v1.41.14 |
+| Document version | v1.41.16 |
 | Last updated | 2026-12-30 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -30,25 +30,43 @@
 
 ## December 30 restart point
 
-**[Draft PR #153](https://github.com/kherrera6219/DataLogicEngine/pull/153)
-remains blocked for owner review. Production and public release are NO-GO.**
-Use `remediation/production-readiness-90` in `C:\workspace\DLE-PR90`.
-Keep the primary checkout on `main` and preserve unrelated local files.
+**[PR #153](https://github.com/kherrera6219/DataLogicEngine/pull/153)
+merged at [`8a96f6b4`](https://github.com/kherrera6219/DataLogicEngine/commit/8a96f6b4cb386bfb1d8c7526f526a3c5ab0c0d73). Production and public release remain NO-GO.**
+Kevin authorized integration of PR90 and Phase E, synchronization of
+`main` and `backup` and retirement of merged branches. This supersedes
+the earlier draft and merge holds below for these changes. Verify both
+tips and their ancestry before cleanup. Keep the primary checkout on
+`main` and preserve unrelated local files.
+
+**Phase E.** Review the [policy](docs/VULNERABILITY_MANAGEMENT.md)
+and [supply chain checks](https://github.com/kherrera6219/DataLogicEngine/actions/workflows/supply-chain.yml)
+alongside the security scans. Gitleaks and the offline inventory passed
+at `c71cb57d`. Check [integrated results](https://github.com/kherrera6219/DataLogicEngine/actions?query=branch%3Amain)
+on their own commit. Only Windows, Linux and coverage are required by
+the main ruleset. License evidence, rebuilds and signing remain open.
+
+**Next, CR-F1.** In a clean disposable checkout of the integrated commit,
+run the [offline evaluation harness](evals/README.md). Check provenance,
+expected outcomes and missing scores. Preserve the historical evaluation
+report. CR-F2 needs Kevin's decision on data rights, labels, rubric and
+the evaluation split before any claim of quality.
 
 **[npm audit correction](docs/VERIFICATION_VALIDATION_REPORT.md#frontend-dependency-audit).**
 The security job failed at `182aadaa`. Kevin approved one combined
 correction. The updated lock at `448356e1` passed the local audit with
-zero findings. Review [the new hosted results](https://github.com/kherrera6219/DataLogicEngine/pull/153/checks)
-before relying on this change. Dependabot reports on `main` remain separate.
+zero findings. The [final PR90 checks](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-integration-checks)
+confirmed the hosted audit and packaging. Reconcile Dependabot on `main` separately.
 
 **[Phase A accepted for source testing](docs/VERIFICATION_VALIDATION_REPORT.md#phase-a-source-testing).**
-All three required checks passed at `7d0b13b3`. Check [the current draft](https://github.com/kherrera6219/DataLogicEngine/pull/153/checks)
-against its own revision. Both extra local Windows runs are spent.
+All three required checks passed at `7d0b13b3` and again at `572b26d6`.
+Both extra local Windows runs are spent.
 Keep the November sequencing decision, the skip register and the
 separate installed, provider and release gates.
 
 **[December 30 source checks](docs/VERIFICATION_VALIDATION_REPORT.md#december-30-source-checks).**
 The owner export refuses more than 100,000 matching events with HTTP 422.
+The [overlap check](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-integration-checks)
+confirmed HTTP 429 during an open download.
 The installer comparator rejects failed and incomplete generated inventories.
 Use the [qualification checklist](docs/RELEASE_READINESS_RECORD.md#installer-qualification-checklist)
 before requesting a new build. Kevin authorized separate CR-E2 work on
@@ -81,7 +99,7 @@ bundle, signing, updates and distribution remain blocked. Confirm the
 The [CR-D5 evidence refresh](docs/VERIFICATION_VALIDATION_REPORT.md#algorithm-evidence-refresh)
 resolved the three failures at `c2176c76` on both platforms. All 213
 classifications stayed the same. The approved evidence push is complete.
-Match later results to the [current draft head](https://github.com/kherrera6219/DataLogicEngine/pull/153/checks).
+Match later results to the [tested revision](https://github.com/kherrera6219/DataLogicEngine/pull/153/checks).
 
 The [step 10 source checks](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-step-10-assurance-checks)
 used disposable data. The offline corpus matched all ten expected
@@ -95,9 +113,9 @@ native error codes, SDK score validation, two CodeQL fixes and a bounded
 repair for explicitly confirmed profile deletion. He separately approved
 two further local full Windows runs in disposable fixtures, one at a time.
 Both permissions have been used. Do not run another full local suite
-without a new decision. No merge, release,
+without a new decision. At this checkpoint no merge, release,
 provisioning, provider calls, installation, real data operation or
-additional visual references are authorized.
+additional visual references were authorized.
 
 The original readiness regression passed on Windows and Linux. The
 second full local Windows run at `3b88961f` cleared all 25 previous
@@ -188,7 +206,7 @@ Keep OPS-01 and OPS-02 blocked. Phase A needs Kevin's disposition,
 Phase B needs independent observation, and installed qualification and
 CP19-M remain open.
 
-### Resume on the draft branch
+### Review the integrated source
 
 1. Check `git worktree list`, `git status -sb` and the PR head, base and
    checks on GitHub. Match each result to its tested commit. A later

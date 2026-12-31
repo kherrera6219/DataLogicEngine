@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ASR-008 |
 | Title | Release readiness and go-no-go record |
-| Document version | v1.9.11 |
+| Document version | v1.9.12 |
 | Last updated | 2026-12-30 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -28,8 +28,11 @@ The [original Windows failure](VERIFICATION_VALIDATION_REPORT.md#december-27-eng
 was reproduced and repaired. The [hosted suites and coverage gate](VERIFICATION_VALIDATION_REPORT.md#hosted-verification-at-f3775f60)
 passed at `f3775f60`. GitHub skipped artifact signing and the crash
 reporting probe. Linux visual comparison still lacks reviewed references.
-The fixes postdate the installer. PR #153 remains a
-draft pending owner review. [Phase A source testing](VERIFICATION_VALIDATION_REPORT.md#phase-a-source-testing)
+The fixes postdate the installer. [PR #153](https://github.com/kherrera6219/DataLogicEngine/pull/153)
+merged at `8a96f6b4` after [source verification](VERIFICATION_VALIDATION_REPORT.md#pr90-integration-checks).
+The [Phase E checks](VULNERABILITY_MANAGEMENT.md) leave component rights,
+reproducibility and independent qualification open.
+[Phase A source testing](VERIFICATION_VALIDATION_REPORT.md#phase-a-source-testing)
 was accepted on December 30 using the hosted checks at `7d0b13b3`.
 Production provisioning lacks authorization and publisher trust remains open.
 The [build check](../reports/production-readiness/2026/pr90/Engineering-build-4.6.0.json) compares extracted files only.
@@ -38,7 +41,7 @@ Two [earlier Windows runs](VERIFICATION_VALIDATION_REPORT.md#windows-transcript-
 at `17712b02` and `17b4c281` failed on transcript order. The fixture
 correction preserved the test assertions and product order. Review the
 [December 29 corrections](VERIFICATION_VALIDATION_REPORT.md#pr90-december-29-verification)
-and [current draft checks](https://github.com/kherrera6219/DataLogicEngine/pull/153/checks)
+and [final PR90 checks](https://github.com/kherrera6219/DataLogicEngine/pull/153/checks)
 together. The short retrieval transaction, owner audit export, reporting
 period and timestamp display were checked with synthetic data.
 The [December 30 checks](VERIFICATION_VALIDATION_REPORT.md#december-30-source-checks)
