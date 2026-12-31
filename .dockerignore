@@ -50,3 +50,15 @@ simulation
 *.tmp
 *.temp
 *.bak
+
+# Secrets, local databases, and stray workspace artifacts
+.env
+.env.*
+!.env.template
+API KEY/
+security/
+*.db
+*.sqlite3
+coverage-*.json
+%SystemDrive%/
+logs/phase2.cookies.txt
