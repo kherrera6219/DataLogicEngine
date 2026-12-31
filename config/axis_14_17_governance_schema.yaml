@@ -1,5 +1,8 @@
 # ============================================
 # axis_14_17_governance_schema.yaml
+# Status: SUPERSEDED (unreferenced historical schema)
+# Superseded by: DLE-05-011 (docs/spec-exports/17_axis_coordinate_schema_axes14-17.yaml)
+#                and live implementation in core/axes/axis14..17*.py
 # Purpose: Formal schema + enums for Axes 14–17
 # Format: Tree / numbered node style + YAML
 # ============================================
@@ -8,7 +11,8 @@ axes_14_17:
   "1) metadata":
     name: "UKG Axes 14–17 Governance Overlay"
     version: "1.0"
-    status: "active"
+    status: "superseded"
+    superseded_by: "docs/spec-exports/17_axis_coordinate_schema_axes14-17.yaml"
     description: "Provenance, object typing, validation maturity, and security/access control metadata applied to every evidence item, claim, and node."
 
   "2) axis_14_source_provenance":

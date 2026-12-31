@@ -6,8 +6,8 @@
 |---|---|
 | Document ID | DLE-00-001 |
 | Title | Documentation standards |
-| Document version | v1.1.2 |
-| Last updated | 2026-12-27 |
+| Document version | v1.1.3 |
+| Last updated | 2026-12-31 |
 | Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | draft |
@@ -79,6 +79,12 @@ metadata in the register. Keep original evidence intact.
 
 - Assign new IDs as DLE-section-serial, such as DLE-00-001. Retain legacy
   IDs and keep the original ID across moves. Never recycle an ID.
+- Register active subpackage and component documentation outside `docs/`
+  (`core/mcp/`, `deploy/`, `evals/`, `examples/`, `frontend/`,
+  `scripts/demos/`, `sdk/`, `tests/`, `.githooks/`) in
+  `docs/document-register.json` as non-canonical `Reference` entries with
+  permanent `DLE-<section>-<serial>` IDs and standardized
+  `## Document control` headers (preserving `ADR-0011`'s 32-canonical-doc cap).
 - Use major.minor.patch for each document. Increment major for incompatible
   instructions, minor for new workflows and patch for corrections. The
   register stores the number without the display prefix v.

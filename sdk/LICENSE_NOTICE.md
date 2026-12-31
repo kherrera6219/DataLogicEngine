@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-05-016 |
 | Title | SDK licensing notice |
-| Document version | v1.0.0 |
+| Document version | v1.0.1 |
 | Last updated | 2026-12-31 |
 | Product version | 4.6.0 |
 | Status | Reference |
@@ -18,16 +18,17 @@
 | Package | Intended license | Role |
 |---|---|---|
 | DataLogicEngine project-owned application source | MIT (`../LICENSE`) | Desktop product, governed runtime |
-| `ukg-sdk` (Python, `sdk/UKG_Python_SDK`) | MIT (`pyproject.toml` declaration) | Thin client for the installed DLE gateway |
+| `ukg-sdk` (Python, `sdk/UKG_Python_SDK`) | MIT (`LICENSE`, `pyproject.toml`) | Thin client for the installed DLE gateway |
 | `@datalogicengine/sdk` (TypeScript, `sdk/DataLogicEngine_TypeScript_SDK`) | MIT (`LICENSE`) | Thin client for the installed DLE gateway |
 
 > **Reconciliation note:** Repository-side licensing intent is MIT across the
 > application and both SDKs. The root [`LICENSE`](../LICENSE),
 > [`sdk/DataLogicEngine_TypeScript_SDK/LICENSE`](DataLogicEngine_TypeScript_SDK/LICENSE),
-> and [`sdk/UKG_Python_SDK/pyproject.toml`](UKG_Python_SDK/pyproject.toml)
-> declare MIT. [`sdk/UKG_Python_SDK/LICENSE`](UKG_Python_SDK/LICENSE) currently
-> contains a legacy `Proprietary - UKG/USKD Core (c) 2026` notice and is pending
-> reconciliation.
+> [`sdk/UKG_Python_SDK/LICENSE`](UKG_Python_SDK/LICENSE), and
+> [`sdk/UKG_Python_SDK/pyproject.toml`](UKG_Python_SDK/pyproject.toml)
+> all declare MIT. `sdk/UKG_Python_SDK/LICENSE` has been aligned to MIT,
+> matching root `LICENSE` and `sdk/DataLogicEngine_TypeScript_SDK/LICENSE`
+> (replacing the legacy `Proprietary - UKG/USKD Core (c) 2026` notice).
 
 ## Boundary and distribution notice
 

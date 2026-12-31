@@ -658,6 +658,11 @@ unverifiable chain as an issue. `tests/security/test_truth_memory_chain_verifica
 has 7 tests. Residual: events written with no session (`session_id` NULL, as
 the commit service and DMRF adapter do) each link to the genesis hash and are
 not grouped into a verifiable chain.
+
+**Premise verification, 2026-12-31 (note only; exit gate unchanged):** live
+`backend/security/audit_logger.py` implements **SHA-256** (per-record
+`hashlib.sha256` and optional HMAC-SHA-256 replica chain; no SHA-512) and
+currently defaults `AUDIT_IMMUTABLE_REPLICA_ENABLED=false` (lines 163-170).
 `backend/security_api.py`, which has an
 `/audit/verify` route accepting a caller-supplied file path, is not registered
 and is dead code.
@@ -764,6 +769,8 @@ python -m pytest tests/ --no-cov -q 2>&1 | tail -2
 **Sessions:** 2
 
 2026-12-24 G16 scope review of the modified local working tree based on 45f9baf4. CR-D3 remains open. Two modules under `core/simulation/` and six archived scripts reference the missing `backend.knowledge_algorithm` package. The original three-test estimate overlooked runtime, tooling and test dependencies.
+
+**Premise verification, 2026-12-31 (note only; human gate and exit criteria unchanged):** `core/simulation/` is already absent from the working tree and archived at `archive/core_simulation/` (29 `.py` modules, 42 total files).
 
 This scope supersedes the older work order for future edits. The August review identified failed imports in `core/simulation/simulation_engine.py` and `core/simulation/refinement_workflow.py`. The December 12 checkpoint counted 24 test files and seven archived scripts. The current count is 21 direct test imports, two dynamic test imports and one test reading source and checking forbidden imports. Six archived scripts contain seven singular import statements. Three runtime modules and 20 scripts import the legacy tree. Two more tools refer to its files by path.
 
@@ -1194,6 +1201,8 @@ The deliverable is the **Product Security Package**: roughly 30 pages that answe
 | CR-G10 | Security update support period declaration | — | No longer a CRA duty, but buyers ask and federal ATOs need an end-of-support date. Stated in docs and surfaced in the installer. |
 | CR-G11 | Incident response plan with AI-specific playbooks — prompt injection, model provider outage, confabulated-output harm, context leak | Phases B, D | Plan present with named roles and triggers |
 | CR-G12 | Section 508 / WCAG 2.2 AA conformance report (ACR/VPAT) | — | Only if federal is in scope. Routinely forgotten until it blocks a deal at signature. |
+
+**Premise verification, 2026-12-31 (CR-G9 note only; exit criteria unchanged):** Presidio is not installed in `requirements.lock` (nor declared in `requirements*.txt` or `pyproject.toml`); current PII scrubbing (`backend/security/pii_redaction.py`, `backend/security/ai_guardrail.py`, `backend/security/compliance_manager.py`) is regex-only.
 
 **PHASE G EXIT GATE.** Every document's factual claims trace to an artifact produced by Phases A–F. **A claim with no artifact is deleted, not softened.**
 

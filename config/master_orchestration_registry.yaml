@@ -1,10 +1,15 @@
 # Universal Knowledge Graph (UKG) System - Master Orchestration Registry
+# Status: SUPERSEDED (unreferenced 60-KA/13-layer historical draft)
+# Superseded by: DLE-05-013 (docs/spec-exports/ka_registry_213.yaml)
+#                and backend/governed_execution/ten_layers.py
 # This configuration file defines orchestration patterns and pipelines
 # across all Knowledge Algorithms (KA-01 to KA-60)
 
 # System configuration
 system:
   version: "1.0.0"
+  status: "superseded"
+  superseded_by: "docs/spec-exports/ka_registry_213.yaml"
   orchestration_engine: "KA-32"  # Simulation Orchestration Controller
   layer_manager: "KA-33"         # Layer Activation Handler
   confidence_threshold: 0.995    # Minimum confidence threshold

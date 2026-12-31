@@ -6,17 +6,39 @@
 |---|---|
 | Document ID | DLE-00-005 |
 | Title | Documentation collection changelog |
-| Document version | v1.0.36 |
+| Document version | v1.0.37 |
 | Last updated | 2026-12-31 |
 | Status | Reference |
 | Owner | Platform Engineering |
 | Audience | Readers, maintainers and reviewers |
 | Product version | 4.6.0 |
-| Collection release | 2026.12.31.4 |
+| Collection release | 2026.12.31.5 |
 
 Generated from the [document register](document-register.json).
 
 See the [application changelog](../CHANGELOG.md) for product changes.
+
+## 2026.12.31.5 · Application 4.6.0
+
+Complete documentation cleanup: align Python SDK MIT license and v4.6.0 OpenAPI copy, mark legacy YAML specs superseded, harden .env.template and PR template, remove tracked lint/audit clutter, and sync standards/system-card/remediation premise notes
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-001 | 1.1.3 | Documentation standards |
+| DLE-00-003 | 1.0.37 | Document register |
+| DLE-00-004 | 1.0.37 | Master documentation index |
+| DLE-00-005 | 1.0.37 | Documentation collection changelog |
+| DLE-00-006 | 1.0.37 | Documentation portal |
+| DLE-00-007 | 2.20.38 | Collection version |
+| DLE-00-008 | 1.0.37 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.36 | Governed trace explorer |
+| DLE-05-016 | 1.0.1 | SDK licensing notice |
+| DLE-09-025 | 1.0.1 | REMEDIATION PLAN |
+| DLE-90-002 | 1.0.37 | Documentation bill of materials |
+| DLE-90-003 | 1.0.37 | Documentation disposition crosswalk |
+| DLE-90-004 | 1.2.0 | File inventory |
+| DLE-90-005 | 1.2.0 | Repository structure |
+| DLE-ASR-003 | 1.5.5 | AI system card and evaluation report |
 
 ## 2026.12.31.4 · Application 4.6.0
 

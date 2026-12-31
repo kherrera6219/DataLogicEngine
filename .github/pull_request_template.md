@@ -16,6 +16,7 @@ Describe the change and why it is needed.
 - [ ] Frontend lint/typecheck/tests pass
 - [ ] Governance checks pass (`verify_environment_parity`, `verify_lockfiles`)
 - [ ] Docs references verified (`scripts/verify_docs_references.py`)
+- [ ] Document control check passes (`python scripts/document_control.py check --base HEAD`)
 
 ## Release Readiness Impact
 
