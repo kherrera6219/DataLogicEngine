@@ -59,6 +59,49 @@ closures or grant release approval.
 | 10 | [ARC-04](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#retrieval-and-budget-admission), [ARC-06](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#evaluation-scope-and-missing-measurements), [PRV-03](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#audit-export-capacity), [PRV-04](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#synthetic-privacy-and-deployment-review), [TST-06](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#evaluation-scope-and-missing-measurements), [UX-05](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#keyboard-access-at-high-zoom), [PRV-05](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#owner-audit-exports-and-dated-evidence), [PRV-06](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#synthetic-privacy-and-deployment-review) | — |
 | 11 | [QUA-05](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#release-safeguards-and-score-compatibility), [UX-06](../../../../docs/VERIFICATION_VALIDATION_REPORT.md#chat-time-display) | — |
 
+### Owner audit downloads on December 30
+
+**SEC-09 and PRV-03.** At `35d27106` a second client could start an
+export before the first finished downloading. The first simultaneous
+probe received HTTP 429 during generation. A separate probe held the
+response open after generation and received HTTP 200 on another request.
+A 32 KiB synthetic trace showed that ETag calculation consumed the
+response iterator and released the slot before delivery.
+
+Kevin approved a bounded [middleware repair](../../../../backend/middleware/owner_admission.py)
+at `4d1bcccd`. Flask now transfers the slot after response processing.
+Delivery, interruption and iterator failure release it. A conditional
+response discards the original stream and frees the slot. No admission
+limit or security header changed.
+
+The first repaired probe observed HTTP 429 but incorrectly expected
+only `no-store`. Kevin approved checking all four existing cache
+directives. The separate [regression tests](../../../../tests/unit/test_pr90_boundaries.py)
+and [full application cases](../../../../tests/integration/test_pr90_audit_custody.py)
+at `60bfb16f` include the original ETag and an HTTP 304 for matching
+bytes. The first application fixture received 200 because each GET wrote
+a new event inside the time window. The final fixture verifies both
+an unchanged window and a changed ETag after those events enter scope.
+
+**Windows measurement.** Three primary partitions and their verified
+replicas contained 100,001 synthetic events with 16 to 512 characters
+of detail. The three-day response contained 100,000 rows and 37,400,083
+bytes. While it remained open, two more requests returned HTTP 429
+with `OWNER_BUSY`, `Retry-After: 2` and no attachment. After completion,
+the one-day retry returned all 50,000 matching rows. Seven days matched
+100,001 rows and returned HTTP 422 without a file. Peak process working
+set was 436,523,008 bytes. No CSV remained. These observations apply
+to one process. Installed capacity and coordination remain open.
+
+The focused suite passed 246 tests without errors, failures or skips.
+JUnit SHA-256 was `35f9a322fe122f481921e4ff274ee3c76e564fd6dd1eb9d925eb39e7a589e440`.
+The earlier disposable probes logged a database sink failure during
+teardown. The export measurements cover primary and replica files only.
+Compare the [current draft checks](https://github.com/kherrera6219/DataLogicEngine/pull/153/checks)
+with their own commit. The [Phase E checks](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52904731061)
+passed separately at `c71cb57d` from base `35d27106`. Neither result
+authorizes a merge or release.
+
 ## How to read current status
 
 | Status | Count | Interpretation |
