@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-006 |
 | Title | Current checkpoint and next action |
-| Document version | v1.41.16 |
+| Document version | v1.41.17 |
 | Last updated | 2026-12-30 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -31,31 +31,37 @@
 ## December 30 restart point
 
 **[PR #153](https://github.com/kherrera6219/DataLogicEngine/pull/153)
-merged at [`8a96f6b4`](https://github.com/kherrera6219/DataLogicEngine/commit/8a96f6b4cb386bfb1d8c7526f526a3c5ab0c0d73). Production and public release remain NO-GO.**
-Kevin authorized integration of PR90 and Phase E, synchronization of
-`main` and `backup` and retirement of merged branches. This supersedes
-the earlier draft and merge holds below for these changes. Verify both
-tips and their ancestry before cleanup. Keep the primary checkout on
-`main` and preserve unrelated local files.
+and [PR #154](https://github.com/kherrera6219/DataLogicEngine/pull/154)
+merged. Production and public release remain NO-GO.**
+Kevin authorized source integration. After the second merge, `main`
+and `backup` both pointed to [`8580658e`](https://github.com/kherrera6219/DataLogicEngine/commit/8580658e87db29c0d33ea8a0a0292df01f7b2fdd).
+All seven retired GitHub branch tips were ancestors of that commit.
+This supersedes the earlier draft and merge holds for these changes.
+Kevin also authorized a temporary PR for the Windows evaluation repair.
+After verification and integration, keep `backup` synchronized with
+`main` and retire the temporary branch.
 
-**Phase E.** Review the [policy](docs/VULNERABILITY_MANAGEMENT.md)
-and [supply chain checks](https://github.com/kherrera6219/DataLogicEngine/actions/workflows/supply-chain.yml)
-alongside the security scans. Gitleaks and the offline inventory passed
-at `c71cb57d`. Check [integrated results](https://github.com/kherrera6219/DataLogicEngine/actions?query=branch%3Amain)
-on their own commit. Only Windows, Linux and coverage are required by
-the main ruleset. License evidence, rebuilds and signing remain open.
+**Phase E.** The [supply chain checks](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52914104442)
+and [security scan](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52914104419)
+passed at `8580658e`. Only Windows, Linux and coverage are required by
+the main ruleset. Keep the [license review](docs/VULNERABILITY_MANAGEMENT.md),
+isolated rebuilds and signing open.
 
-**Next, CR-F1.** In a clean disposable checkout of the integrated commit,
-run the [offline evaluation harness](evals/README.md). Check provenance,
-expected outcomes and missing scores. Preserve the historical evaluation
-report. CR-F2 needs Kevin's decision on data rights, labels, rubric and
-the evaluation split before any claim of quality.
+**CR-F1 verified.** The [Windows evaluation](docs/VERIFICATION_VALIDATION_REPORT.md#phase-f-offline-evaluation)
+passed 111 tests. All ten mock cases and 54 release controls matched
+expectations. All ten governance scores were missing.
+
+**Next, CR-F2.** Kevin must supply or approve the source rights, labels,
+rubric and split for the held-out evaluation. Keep real records private.
+Use the [dataset tools](evals/datasets/README.md) after approval. The
+synthetic report cannot establish quality or provide ground truth.
 
 **[npm audit correction](docs/VERIFICATION_VALIDATION_REPORT.md#frontend-dependency-audit).**
 The security job failed at `182aadaa`. Kevin approved one combined
 correction. The updated lock at `448356e1` passed the local audit with
 zero findings. The [final PR90 checks](docs/VERIFICATION_VALIDATION_REPORT.md#pr90-integration-checks)
-confirmed the hosted audit and packaging. Reconcile Dependabot on `main` separately.
+confirmed the hosted audit and packaging. GitHub marked Dependabot
+alerts #798, #804 and #805 fixed after integration without dismissal.
 
 **[Phase A accepted for source testing](docs/VERIFICATION_VALIDATION_REPORT.md#phase-a-source-testing).**
 All three required checks passed at `7d0b13b3` and again at `572b26d6`.
