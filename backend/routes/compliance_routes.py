@@ -296,6 +296,7 @@ def export_audit_logs_route():
     from tempfile import TemporaryDirectory
 
     from flask import send_file
+    from backend.security.audit_logger import AuditExportLimitExceeded
     from extensions import audit_logger
 
     try:
@@ -323,6 +324,10 @@ def export_audit_logs_route():
 
         return send_file(BytesIO(content), as_attachment=True, download_name=filename)
 
+    except AuditExportLimitExceeded:
+        return jsonify(
+            {"status": "error", "message": AuditExportLimitExceeded.public_message}
+        ), 422
     except Exception as e:
         current_app.logger.error(f"Error exporting audit logs: {str(e)}")
         return jsonify(

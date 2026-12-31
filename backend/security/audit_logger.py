@@ -26,6 +26,17 @@ from core.security.egress_guard import EgressDenied, require_loopback_host
 
 logger = logging.getLogger("UKG-Audit")
 
+AUDIT_CSV_MAX_EVENTS = 100_000
+
+
+class AuditExportLimitExceeded(ValueError):
+    """The requested CSV would omit matching events."""
+
+    public_message = f"More than {AUDIT_CSV_MAX_EVENTS:,} audit events match. Choose a shorter date range."
+
+    def __init__(self) -> None:
+        super().__init__(self.public_message)
+
 
 class DegradedAuditId(str):
     """Correlation only. The event did not reach all configured sinks."""
@@ -1238,13 +1249,19 @@ class AuditLogger:
 
         Returns:
             Number of events exported
+
+        Raises:
+            AuditExportLimitExceeded: Too many events match to export a complete CSV.
         """
         import csv
 
+        # Read one extra match to distinguish a complete export at the limit
+        # from a truncated one. Verify all candidate files before deciding.
         events = self.get_audit_events(
-            start_time=start_time, end_time=end_time, limit=100000
+            start_time=start_time, end_time=end_time, limit=AUDIT_CSV_MAX_EVENTS + 1
         )
-
+        if len(events) > AUDIT_CSV_MAX_EVENTS:
+            raise AuditExportLimitExceeded()
         if not events:
             return 0
 
