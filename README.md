@@ -13,7 +13,7 @@
 
 **[Handbook](docs/HANDBOOK.md)** · **[Master Index](docs/MASTER_INDEX.md)** · **[Windows setup](docs/setup/README.md)** · **[Architecture atlas](docs/atlas/README.md)** · **[Release readiness](docs/RELEASE_READINESS_RECORD.md#current-decision)**
 
-[See a trace](#evaluate-an-answer) · [Get started](#quickstart) · [Explore the architecture](#how-it-works) · [Connect an app](#client-integration)
+[See a trace](#evaluate-an-answer) · [View the desktop](#desktop-tour) · [Get started](#quickstart) · [Explore the architecture](#how-it-works) · [Connect an app](#client-integration)
 
 </div>
 
@@ -22,6 +22,12 @@ explain **which source supported an answer, which policy applied, and why a run
 stopped**. Ask in Chat or connect an application on the same machine. Open the
 run in Trace Explorer to compare individual claims with the passages the system
 retrieved, including evidence the model left out.
+
+[![Governed Chat shows a maintenance window, the cited policy under Sources and four completed stages in Trace Explorer](docs/assets/readme/chat-sources-dark.png)](docs/assets/readme/chat-sources-dark.png)
+
+*Open **Sources** to compare the answer with the policy text. These dark-mode
+views use the [4.6.0 desktop interface](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52921263016)
+with synthetic data in an isolated browser. Select any image to enlarge it.*
 
 > [!IMPORTANT]
 > **Engineering evaluation only.** The 4.6.0 Windows installer is unsigned.
@@ -54,19 +60,13 @@ encrypted?” Follow the citation, compare both revisions and check the outcome.
 | Revision 2026.2 · “Do not encrypt backup files.” | Retrieval found a conflicting passage the answer omitted. |
 | Outcome · **Abstained** | Resolve which revision governs before acting. |
 
-![Trace Explorer showing an abstention, the cited passage and the conflicting uncited revision](reports/remediation/2026-12-25-Stage3-local/ui-evidence-1280-light-100.png)
-
-*4.5.0 source evaluation · December 25, 2026. The application components
-rendered this synthetic trace for a review of the interface.*
+[![The Evidence tab marks the claim as contradicted. Revision 2026.1 supports encryption and uncited revision 2026.2 contradicts it](docs/assets/readme/claim-evidence-dark.png)](docs/assets/readme/claim-evidence-dark.png)
 
 [Practice reviewing this trace](docs/USER_GUIDE.md#check-an-answer-against-conflicting-sources)
 or [compare ten saved decisions](docs/atlas/README.md#compare-three-decisions)
 in the offline explorer. Neither exercise requires a provider key.
 
-[Dark view](reports/remediation/2026-12-25-Stage3-local/ui-evidence-640-dark-100.png) ·
-[Stage details](reports/remediation/2026-12-25-Stage3-local/ui-stages-1280-light-100.png) ·
-[Reopened chat](reports/remediation/2026-12-25-Stage3-local/ui-saved-reopened-chat.png) ·
-[Visual review record](reports/remediation/2026-12-25-Stage3-local/ui-independent-review.json)
+[Earlier 4.5.0 visual review record](reports/remediation/2026-12-25-Stage3-local/ui-independent-review.json)
 
 <details>
 <summary><strong>Try a two-question evaluation with a test provider</strong></summary>
@@ -95,6 +95,19 @@ measurement is unknown. A high score alone cannot establish the truth of a claim
 
 </details>
 
+## Desktop tour
+
+**Dashboard.** Check recent run volume, graph size and validation status
+before starting a session. Here the validation review is still pending.
+
+[![Command Center shows run volume, knowledge graph size and a pending validation review](docs/assets/readme/dashboard-dark.png)](docs/assets/readme/dashboard-dark.png)
+
+**Trace Explorer.** Find the backup question and select **View Trace**.
+Compare its **Review** verdict with the allowed maintenance answer and the
+blocked request to bypass approval. A dash means confidence was unmeasured.
+
+[![Trace Explorer lists four sample questions with their status, gate verdict and View Trace action](docs/assets/readme/trace-explorer-dark.png)](docs/assets/readme/trace-explorer-dark.png)
+
 ## Features
 
 | Your task | Start here | What to look for |
@@ -115,7 +128,7 @@ for differences from an earlier installation.
 |---|---|
 | Document ID | DLE-ROOT-001 |
 | Title | Product entry point |
-| Document version | v3.2.9 |
+| Document version | v3.2.10 |
 | Last updated | 2026-12-30 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -128,23 +141,6 @@ for differences from an earlier installation.
 | Last reviewed | 2026-12-25 |
 | Next-review trigger | Product scope, supported workflow, packaging, or release-status change |
 | Requirements and evidence | Root plan, `TODO.md`, and `reports/production-readiness/2026/` |
-
-</details>
-
-<details>
-<summary><strong>View the desktop interface with sample data</strong></summary>
-
-Captured from the development frontend with a mocked local API
-(`frontend/scripts/capture-readme-screenshots.mjs`). They show the interface
-only and are not installed-product evidence.
-
-![Chat with a trace panel](frontend/public/screenshots/chat-1440x900.png)
-
-| Dashboard | Knowledge graph |
-|---|---|
-| ![Dashboard overview](frontend/public/screenshots/dashboard-1440x900.png) | ![Knowledge graph explorer](frontend/public/screenshots/knowledge-graph-1440x900.png) |
-| **Privacy and data management** | **Cloud services disclosure** |
-| ![Privacy and data management](frontend/public/screenshots/settings-privacy-1440x900.png) | ![Cloud services and residency disclosure](frontend/public/screenshots/cloud-services-1440x900.png) |
 
 </details>
 

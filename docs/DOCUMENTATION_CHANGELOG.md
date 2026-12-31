@@ -6,17 +6,34 @@
 |---|---|
 | Document ID | DLE-00-005 |
 | Title | Documentation collection changelog |
-| Document version | v1.0.30 |
+| Document version | v1.0.31 |
 | Last updated | 2026-12-30 |
 | Status | Reference |
 | Owner | Platform Engineering |
 | Audience | Readers, maintainers and reviewers |
 | Product version | 4.6.0 |
-| Collection release | 2026.12.30.5 |
+| Collection release | 2026.12.30.6 |
 
 Generated from the [document register](document-register.json).
 
 See the [application changelog](../CHANGELOG.md) for product changes.
+
+## 2026.12.30.6 · Application 4.6.0
+
+Show Chat, conflicting evidence, the Dashboard and Trace Explorer in dark mode with synthetic data.
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.31 | Document register |
+| DLE-00-004 | 1.0.31 | Master documentation index |
+| DLE-00-005 | 1.0.31 | Documentation collection changelog |
+| DLE-00-006 | 1.0.31 | Documentation portal |
+| DLE-00-007 | 2.20.32 | Collection version |
+| DLE-00-008 | 1.0.31 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.30 | Governed trace explorer |
+| DLE-90-002 | 1.0.31 | Documentation bill of materials |
+| DLE-90-003 | 1.0.31 | Documentation disposition crosswalk |
+| DLE-ROOT-001 | 3.2.10 | Product entry point |
 
 ## 2026.12.30.5 · Application 4.6.0
 
