@@ -1,11 +1,26 @@
 # Changelog
 
+## Document control
+
+| Field | Value |
+|---|---|
+| Document ID | DLE-05-019 |
+| Title | Python SDK changelog |
+| Document version | v1.0.0 |
+| Last updated | 2026-12-31 |
+| Product version | 4.6.0 |
+| Status | Reference |
+| Owner | API Engineering |
+| Audience | Python integrators, maintainers and reviewers |
+
 ## Unreleased
 
 - Parse current and prior discovery responses. A successful offline acceptance
-  returns a typed queue receipt. Use the local owner's Replay Queue to review
-  the receipt before choosing whether to replay. A replay can incur a charge.
-- Added synchronous and asynchronous cursor traversal with `gateway.runs_page`.
+  returns a typed `GatewayQueuedReceipt`. Use the local owner's Replay Queue to
+  review the receipt before choosing whether to replay. A replay can incur a
+  charge.
+- Added synchronous and asynchronous cursor traversal with `gateway.runs_page`
+  (returning `GatewayRunPage` with optional `limit`, `cursor`, and `status`).
   Existing `gateway.runs` callers continue receiving a list.
 
 ## 0.9.0 (2026-12-17)

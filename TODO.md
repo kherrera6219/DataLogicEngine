@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-005 |
 | Title | Open production work and release blockers |
-| Document version | v1.39.19 |
+| Document version | v1.39.20 |
 | Last updated | 2026-12-31 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -29,10 +29,104 @@
 This file contains current open work only. Detailed requirements, stop
 conditions, and exit gates remain authoritative in the active root plan.
 
+## December 31 coding backlog
+
+Kevin assigned the next development work to **Gemini Orchestrator / Neon
+Swarm**. Kevin remains the sole human reviewer. Start with the
+[handoff](HANDOFF.md#december-31-development-handoff) for build identity,
+prior decisions and safe starting points. This is a prioritized index of
+existing work. Check [scope and dependencies](docs/compliance/remediation_tasks.json)
+and [approval rules](AGENTS.md) before implementation. These priorities
+do not authorize a contract change, data migration, live request or release.
+
+### User-facing work
+
+- [ ] **PER-02 and CON-06 · Open long conversations quickly.** Measure
+      first display, response size, rendered messages and trace lookups with
+      50, 500 and 5,000 synthetic question and answer pairs. Load the newest
+      messages first and older messages on demand. Keep the same visible
+      message when prepending history. Verify tied timestamps, rapid session
+      switches, new replies during loading, interrupted reads, retries and
+      reopening. Preserve citations, withheld-answer explanations, keyboard
+      focus and account isolation. Get Kevin’s approval before any API change.
+      [Code and test starting points](HANDOFF.md#long-conversations)
+- [ ] **R-3 · Improve local document search safely.** Compare retrieval
+      quality and latency against the current projection using approved
+      paraphrases, exact matches and unrelated documents. Complete resumable
+      indexing, destination verification, deletion and retention across
+      inactive indexes, bounded lock duration and orphan reconciliation.
+      Demonstrate safe cutover and rollback under concurrent writes, restart
+      and cancellation. Keep staging disabled and existing data untouched
+      until the [migration prerequisites](HANDOFF.md#local-document-search)
+      and owner decisions are satisfied.
+- [ ] **OBS-06 · Make local problems actionable.** Show an overdue or
+      unverified backup, stalled work and a lagging audit copy. Include
+      the last successful check, how long the problem has lasted, the next
+      safe action, acknowledgement and recovery. Verify unknown, degraded
+      and recovered states with synthetic faults. An acknowledgement alone
+      must never clear an active fault. Keep alerts local.
+      [Existing diagnostics](HANDOFF.md#local-operator-warnings)
+- [ ] **CR-F2 to CR-F5 · Measure answer quality.** Kevin supplies or approves
+      source rights, human labels, rubric and held-out split first. Then
+      measure score availability, calibration and unsupported claims,
+      distinguishing a correct refusal, an unnecessary refusal and a failed
+      request. Publish the methodology, sample counts and limitations in
+      the generated system card for the evaluated build. Preserve missing
+      scores as missing. [Evaluation sequence](HANDOFF.md#answer-quality)
+
+### Production engineering and optional features
+
+- [ ] **OPS-01 and OPS-02 · Qualify a trusted installation.** After owner
+      approval, implement a separate authorization path for the five
+      production services. Keep the engineering manifest unable to authorize
+      itself. Reject absent, mismatched or unapproved components. Verify
+      signed upgrade, repair, rollback and recovery on clean hosts. Track
+      reproducible builds and provenance separately under CR-E3 and CR-E5.
+- [ ] **CR-B3 to CR-B6 · Complete network controls and evidence.** Resolve
+      the model audit default with Kevin. Check crash recovery and every
+      transport, finish local-only operation, extend the Windows observer
+      to product traffic and verify the installed configuration endpoint
+      and CLI. Retain the [Phase B exit criteria](#phase-b-open-work).
+- [ ] **CR-G9 · Protect support exports.** After CR-B3, check the preview
+      and every generated archive member with synthetic personal and health
+      information. Cover rotated logs, structured fields, plain text and
+      exceptions. Verify that correlation identifiers remain useful. Resolve
+      the permitted edit paths with Kevin before changing the exporter.
+- [ ] **CR-E6 · Make the encryption provider selectable.** Kevin must first
+      select the module. Preserve access to existing encrypted records,
+      report the active provider at startup and verify failure handling.
+      Keep module validation claims tied to evidence.
+- [ ] **Optional saved-trace replay.** Leave the current HTTP 501 contract
+      intact until Kevin approves a linked rerun design. A future replay
+      must recheck permissions and policy, avoid duplicate charges, create
+      a distinct run linked to its parent and preserve the original evidence.
+- [ ] **Optional preference-pair export.** Keep database export of preferred
+      and rejected answers disabled until genuine rejected candidates have
+      verified provenance and Kevin approves how they would be retained.
+      [Production and optional work](HANDOFF.md#production-and-optional-work)
+
+### Testing the prepared build
+
+- [x] **CHAT-QC-06 · Package inspection.** Verified the unsigned
+      [Windows test build](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52933570148)
+      at `68e714b4` and exercised the packaged interface with synthetic
+      responses. [Build identity and results](HANDOFF.md#which-build-to-test)
+- [ ] **CHAT-QC-06 · Installed experience.** Wait for Kevin to confirm a
+      verified encrypted backup receipt and app closure before visible
+      Setup. Verify the installed bytes, then check new and reopened
+      conversations, answer visibility, refusal reasons, trace links and
+      scrollback. Keep live-provider tests separately authorized. Record
+      whether a response was withheld, failed or simply out of view.
+      [Acceptance procedure](HANDOFF.md#installed-chat-checks)
+
+The [PR90 register](reports/production-readiness/2026/pr90/Remediation-status-4.6.0.csv)
+is a dated assessment. Later fixes and testing can supersede individual
+entries. The remaining qualification work below still applies.
+
 ## PR90 follow-up
 
 **December 31, 2026 · 4.6.0 · Source integration authorized. Release blocked.** Start at the
-[latest handoff](HANDOFF.md#december-31-chat-layout). The [full report](reports/production-readiness/2026/pr90/README.md)
+[latest handoff](HANDOFF.md#december-31-development-handoff). The [full report](reports/production-readiness/2026/pr90/README.md)
 contains all 14 areas, evidence, recommendations and acceptance checks.
 The [register at `a8aa70ec`](reports/production-readiness/2026/pr90/Remediation-status-4.6.0.csv) records 25 locally
 verified cases, 49 partial responses, 3 recorded decisions and 13 items
@@ -40,11 +134,8 @@ requiring qualification. Use the [original PDF](reports/production-readiness/202
 for the review at `2ab5866e`. The initial register deliberately retains
 the original open status.
 
-- [ ] **CHAT-QC-06** Verify the corrected Windows artifact by hash. With
-      synthetic data, check that new and reopened withheld answers show
-      the reason, errors stay visible and long replies begin in view.
-      Check the wider view, recent chats, trace access and scrollback.
-      Keep live provider and installed acceptance evidence separate.
+- [ ] **CHAT-QC-06** Complete the [installed checks](#testing-the-prepared-build)
+      for the verified candidate. Keep installed and live-provider results separate.
 - [x] Record the [failed npm audit and approved correction](docs/VERIFICATION_VALIDATION_REPORT.md#frontend-dependency-audit).
       Check both runtime and development dependencies without exclusions.
 - [x] Confirm the corrected hosted audit, Windows packaging and both

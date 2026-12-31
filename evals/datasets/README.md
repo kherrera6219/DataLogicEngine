@@ -1,5 +1,18 @@
 # Private evaluation datasets
 
+## Document control
+
+| Field | Value |
+|---|---|
+| Document ID | DLE-08-017 |
+| Title | Private evaluation dataset guide |
+| Document version | v1.0.0 |
+| Last updated | 2026-12-31 |
+| Product version | 4.6.0 |
+| Status | Reference |
+| Owner | Platform Engineering |
+| Audience | Evaluation owners, human labelers, and independent reviewers |
+
 The owner supplies the real questions, labels and acceptance decisions. Keep labeled data outside the source checkout. The [synthetic regression suite](../README.md) uses different inputs and runs separately.
 
 ## Validate a file locally

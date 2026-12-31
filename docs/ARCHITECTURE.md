@@ -6,8 +6,8 @@
 |---|---|
 | Document ID | DLE-ENG-001 |
 | Title | System architecture description |
-| Document version | v5.4.2 |
-| Last updated | 2026-12-28 |
+| Document version | v5.4.3 |
+| Last updated | 2026-12-31 |
 | Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | active |
@@ -264,19 +264,23 @@ credential references, granular scopes, and limits without starting it. Owner
 consent binds an exact SHA-256 fingerprint and scope subset; any definition
 change invalidates authority.
 
-The backend owns a durable asyncio loop and Windows Job Object with kill-on-
-close and a memory ceiling. Named execution IDs support timeout and explicit
-cancellation. PostgreSQL owns connector definition, consent, discovery,
-lifecycle, and execution records; Redis mirrors content-free live state; large
-governed results use the required `mcp-results` object bucket. Connector output
-is untrusted, bounded, hashed, redacted, and checked for prompt-injection signals
-before any later governed workflow can treat it as evidence.
+The backend owns a durable asyncio loop and launches Windows stdio connectors
+suspended inside a network-isolated Windows AppContainer (`core/mcp/isolated_process.py`),
+with explicit path-scoped ACL access leases journaled for cleanup and recovery
+(`core/mcp/process_containment.py`) and a Windows Job Object enforcing kill-on-
+close and a memory ceiling before the process resumes. Named execution IDs
+support timeout and explicit cancellation. PostgreSQL owns connector definition,
+consent, discovery, lifecycle, and execution records; Redis mirrors content-free
+live state; large governed results use the required `mcp-results` object bucket.
+Connector output is untrusted, bounded, hashed, redacted, and checked for
+prompt-injection signals before any later governed workflow can treat it as
+evidence.
 
 Streamable HTTP, WebSocket, network-capable connectors, caller-selected
 subscriptions, sampling, repository hot-start, and default UKG/KA/graph tools are
-absent. Production process start is qualification-gated. Installed OS file
-isolation, lifecycle/Electron acceptance, and backup/restore remain open; a
-Windows Job Object is not represented as a filesystem sandbox.
+absent. Production process start is qualification-gated. Installed OS file-
+isolation qualification, lifecycle/Electron acceptance, and backup/restore remain
+open until verified on the signed release build.
 
 ### Phase 3 internal data-plane checkpoint
 

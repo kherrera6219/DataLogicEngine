@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-006 |
 | Title | Current checkpoint and next action |
-| Document version | v1.41.19 |
+| Document version | v1.41.20 |
 | Last updated | 2026-12-31 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -27,6 +27,218 @@
 | Current phase | Phase 19 release program with compliance remediation Phases B, D and E in progress. Version 4.6.0 is the pre-production source. The December 26 installation record is historical. Installed acceptance, signing, lifecycle and CP19-M remain open. |
 | Release verdict | Production/public release: **NO-GO** |
 | Historical handoff | `docs/archive/session-history/HANDOFF_2026-12-11_through_2026-12-13.md`, `docs/archive/session-history/HANDOFF_2026-07-13_through_2026-12-10.md` and `docs/archive/session-history/HANDOFF_through_2026-07-12.md` |
+
+## December 31 development handoff
+
+**Gemini Orchestrator / Neon Swarm** takes the next development work
+at Kevin Herrera’s request. Kevin is the sole maintainer, human reviewer
+and release approver. The product is **4.6.0 for engineering evaluation**.
+Production and public release remain **NO-GO**.
+
+Start with the [coding checklist](TODO.md#december-31-coding-backlog).
+For the first user-facing improvement, measure long conversations with
+synthetic data. For the compliance program, the next evaluation decision
+is CR-F2. Neither task requires opening the installed app.
+
+[Which build to test](#which-build-to-test) · [Chat checks](#installed-chat-checks) · [Long conversations](#long-conversations) · [Search](#local-document-search) · [Diagnostics](#local-operator-warnings) · [Evaluation](#answer-quality) · [Production](#production-and-optional-work)
+
+### Before starting
+
+1. Check the current branch, working tree, open PRs and `main` and
+   `backup` tips. Preserve unrelated local files. The product code used
+   for this review is [`68e714b4`](https://github.com/kherrera6219/DataLogicEngine/commit/68e714b4f8a7752d9a0e3566497fe5b74a30002c).
+   [PR #158](https://github.com/kherrera6219/DataLogicEngine/pull/158)
+   merged at `e07f30bd` after [22 checks passed](https://github.com/kherrera6219/DataLogicEngine/pull/158/checks).
+   Only documentation and images changed. The
+   [README tour](README.md#desktop-tour) shows the Client Gateway first,
+   then policy, traces and operations, with Chat last. Keep the 14 full
+   dark views linked to their originals. They use synthetic data.
+2. Read [AGENTS.md](AGENTS.md), any applicable [test instructions](tests/AGENTS.override.md),
+   the [production plan](PRODUCTION_COMPLETION_PLAN_2026.md), the
+   [remediation work orders](docs/compliance/REMEDIATION_PLAN.md) and
+   [task definitions](docs/compliance/remediation_tasks.json). Recheck
+   each premise against code. Source links below are starting points.
+   Match the task’s allowed paths, prerequisites and human gates.
+3. Keep one task per commit. Preserve tests, comparison thresholds and
+   historical results. Follow the three-failure stop. Both additional
+   full local Windows runs were consumed. Obtain a new decision before
+   another full local run. Use focused checks on disposable fixtures and
+   count collection and setup errors as failures.
+4. The [GitHub workflow](.github/workflows/ci.yml) runs on pull requests
+   into `main` and on pushes to `main`, including documentation. Windows
+   Backend Tests, backend-test on Linux and Python Coverage Gate are
+   required. Keep the existing rules. Kevin approved separate integration
+   of the tour and this handoff after checks, synchronization of `backup`
+   and retirement of their merged branches. Later work needs its own scope.
+5. Preserve the installed-software boundary. No telemetry, update check,
+   external support upload or new outbound destination. Keep raw prompts,
+   provider payloads, credentials, private labels and backup material out
+   of the repository. Consult Kevin on external contracts, new security
+   findings, dependencies, data handling, metric names and human gates.
+   Keep work local to the approved environment.
+
+### Which build to test
+
+Two unsigned installers share the filename `DataLogicEngine Setup 4.6.0.exe`.
+Use the [build identification procedure](docs/INSTALLATION_GUIDE.md#identify-the-windows-build).
+Check the complete SHA-256 before opening anything.
+
+| Windows build | SHA-256 of Setup | Status at handoff |
+|---|---|---|
+| [`74ff3e10`](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52921263016) | `39bdd5a8b4157b4077d548d14cf4b3ea7e84494eca5cd395077e5a538ed67127` | Last recorded installation. Predates the chat correction. |
+| [`68e714b4`](https://github.com/kherrera6219/DataLogicEngine/actions/runs/52933570148) | `95c4fab442c41f12a11c01a53dcacaa7b13df7c1b9c221e295cbec5d1c246f6a` | Prepared test candidate. Installation awaits Kevin’s confirmation. |
+
+The local candidate is under `dist/Chat-68e714b4/installer/`. The adjacent
+local `README.md` and `verification/` directory contain the build records.
+These local artifacts are outside Git. All 5,207 extracted files matched
+the inventory. The packaged browser checks used seven window sizes and
+covered 28 reply visibility cases, seven trace navigations and seven control
+checks. The [source CI results](README.md#verification-snapshot) and those
+browser checks leave installed behavior and live provider quality open.
+
+### Installed chat checks
+
+- **Wait for Kevin.** He will use **Settings → Storage → Backup**, save
+  the verified encrypted backup receipt and close the app. Wait for his
+  explicit confirmation before opening visible Setup. Keep the passphrase
+  private. A Git backup cannot restore the application profile. Follow the
+  [receipt procedure](docs/MAINTENANCE_DISASTER_RECOVERY.md#check-a-managed-backup-receipt)
+  for a managed archive. Preserve the previous installer for rollback.
+- Use the interactive wizard with visible progress. Silent setup previously
+  showed no progress. Confirm the registered target, installed file hashes
+  and readiness against the chosen candidate. Record any mismatch before
+  launch. Keep a separate record for installed and live-provider checks.
+- With approved test data, reopen a long conversation, switch sessions,
+  follow a trace and scroll back while a reply arrives. Verify the start
+  of a new answer is in view, errors stay visible and a withheld answer
+  gives the same reason after reopening. Compare what the user sees with
+  the saved run ID, status and public stage descriptions.
+- [PR #157](https://github.com/kherrera6219/DataLogicEngine/pull/157)
+  addressed visibility and explanations. The
+  [public trace](backend/governed_execution/public_trace.py) can report
+  that search returned no usable references. The
+  [client](frontend/lib/abstention.ts) requires one matching completed
+  provider stage for this explanation. Preserve this distinction from
+  a provider failure or a policy block. Reproduce with fixtures first.
+  A live retest needs separate authorization. The explanation alone
+  cannot show that a provider can retrieve sources or answer correctly.
+
+### Long conversations
+
+[PER-02 and CON-06](docs/VERIFICATION_VALIDATION_REPORT.md#job-admission-and-history)
+already fixed inconsistent ordering. The
+[session endpoint](backend/llm_gateway/api.py) still fetches all messages
+and batches trace metadata in groups of 400 IDs. The
+[client](frontend/lib/api/chat.ts) requests the full transcript and
+[ChatInterface](frontend/components/Chat/ChatInterface.tsx) normalizes
+and renders it. The job-list pagination decision applies only to jobs.
+
+Start with [the history regression](tests/integration/test_pr90_chat_history.py)
+and [Chat tests](frontend/components/Chat/ChatInterface.test.tsx). Measure
+time to the newest complete turn, transfer size, rendered rows and trace
+lookups as history grows. Consider bounded rendering first. For server
+pagination, present Kevin with the proposed opt-in request and existing
+default response before changing the contract. Retain chronological
+`created_at` and message ID ordering, session ownership and live turn
+reconciliation. Check page boundaries for duplicates, missing messages
+and scroll jumps when timestamps tie or a reply arrives during a read.
+
+### Local document search
+
+The [retrieval plan](docs/audits/FRONTEND_BACKEND_RETRIEVAL_REPAIR_PLAN_2026-10-26.md)
+covers R-3. [Retrieval](backend/services/rag_service.py) uses a deterministic
+projection by default. Earlier work checked SQL source identity and
+[citation spans](backend/storage/semantic_family_verification.py).
+[Migration staging](backend/storage/semantic_sql_migration.py) deliberately
+refuses to run. Preserve that refusal until the protections are in place.
+
+Compare the local MiniLM candidate with the baseline on approved held-out
+queries. Measure ranking, recall, latency and resource use. Keep revisions
+and vector dimensions separate. With disposable stores, prove authorized
+SQL ownership, exact spans, managed destinations, complete family counts,
+safe deletion in inactive collections, bounded locking, restart, concurrent
+writes and rollback. Extend the [migration tests](tests/storage/test_semantic_sql_migration.py).
+Keep the old index available for recovery. Obtain separate approval before
+activating a different index or touching retained records.
+
+### Local operator warnings
+
+[OBS-06](reports/production-readiness/2026/pr90/README.md#obs-06) calls for
+a local warning and recovery workflow. Review the
+[Diagnostics page](frontend/app/admin/diagnostics/page.tsx) and
+[operator recovery fixtures](tests/integration/test_pr90_operator_recovery.py).
+The existing checks cover a lagging replica and a draining queue. Compare
+last verified backup time, oldest pending job and replica progress with
+agreed thresholds. Missing measurements must stay unknown. Use synthetic
+clock advances, missing receipts, a stalled worker and a delayed replica.
+Verify acknowledgement, persistence through refresh and recovery only
+after a healthy reading. Record detection and recovery times without
+sending diagnostics off the host.
+
+### Answer quality
+
+[CR-F1](docs/VERIFICATION_VALIDATION_REPORT.md#phase-f-offline-evaluation)
+passed 111 tests. The ten mock outcomes and 54 synthetic controls matched.
+All ten scores were missing, so calibration remains unknown.
+
+1. **CR-F2.** The [private dataset loader](evals/datasets/README.md)
+   exists. Kevin must approve usage rights, questions, human labels,
+   review rubric and split. Keep source families apart across development
+   and held-out cases. Validate the private snapshot locally.
+2. **CR-F3 and CR-F4.** Report measured and missing counts before computing
+   expected calibration error, Brier score and a reliability diagram on
+   eligible examples. Define the denominator for unsupported claims and
+   check citations against human-reviewed passages. Separate errors,
+   policy blocks, abstentions and answers. The
+   [metric definition](backend/truth_engine/truth_memory/metrics.py) and
+   [release validator](backend/evaluation/release.py) do not supply those
+   human judgments. Preserve the current scoring formula and high-risk
+   protections.
+3. **CR-F5.** Generate the [system card](docs/evaluation/AI_SYSTEM_CARD.md)
+   from the evaluated revision, dataset identity, algorithm inventory,
+   measurements and limitations. Keep paid comparisons, blinded reviewer
+   acceptance and release approval separate.
+
+### Production and optional work
+
+- **OPS-01 and OPS-02.** The [engineering lock](deploy/internal-data-plane.candidate-lock.json)
+  cannot authorize [production provisioning](backend/runtime/data_plane_delivery.py).
+  Keep that refusal. Kevin must approve provenance, identities, digests
+  and redistribution rights for PostgreSQL, Redis, Neo4j, ChromaDB and the
+  SeaweedFS object store candidate. Verify a separately approved manifest.
+  Test missing, tampered and unapproved entries. Follow the
+  [installer checklist](docs/RELEASE_READINESS_RECORD.md#installer-qualification-checklist)
+  for independent builds, publisher trust, timestamp, recovery and rollback.
+  CR-E3 and CR-E5 require reproducibility and provenance evidence.
+- **CR-B3 to CR-B6.** The [egress guard](core/security/egress_guard.py)
+  restricts model origins in experimental local mode. The
+  [Windows probe](tests/security/windows_connection_probe.py) uses
+  synthetic connections. Verify actual application and child-process
+  traffic in an authorized isolated environment, including denied calls,
+  startup, failures and restart. Reconcile observed calls with the audit journal.
+  Verify that the installed endpoint and CLI agree on effective policy.
+  Keep air-gap claims open pending evidence.
+- **CR-G9 and CR-E6.** Review [redaction](backend/observability/redaction.py),
+  [bundle generation](backend/observability/support_bundle.py) and
+  [rotated log tests](tests/integration/test_pr90_support_rotation.py).
+  CR-G9 depends on CR-B3 and its task record omits edit paths. Confirm
+  scope before implementation. For [encryption](backend/security/encryption_manager.py),
+  await Kevin’s module choice before adding provider selection and startup
+  reporting. Exercise existing encrypted fixtures and unreadable-key errors.
+- **Optional features.** [Saved trace replay](backend/tracing/api.py)
+  returns non-retryable HTTP 501 for an accessible run. Preserve the
+  [existing contract](tests/integration/test_trace_replay_contract.py)
+  until a linked new execution is approved. The
+  [offline queue](docs/INTERFACE_INTEGRATION.md#saved-traces-and-offline-requests)
+  is separate and can incur charges. [Database preference-pair export](backend/dataset_exporter/exporter_core.py)
+  also stays disabled without authentic rejected candidates and approval
+  for their retention. Neither feature is required to test Chat.
+
+Record the exact revision, fixtures, observed results, remaining risks and
+Kevin’s decisions when completing a task. Update the
+[controlled documents](docs/DOCUMENTATION_STANDARDS.md) and run
+`python scripts/document_control.py check`. Preserve CP19-M, independent
+review, signing and the [release decision](docs/RELEASE_READINESS_RECORD.md#current-decision).
 
 ## December 31 chat layout
 

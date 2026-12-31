@@ -1,7 +1,25 @@
 # DataLogicEngine TypeScript SDK
 
-Thin TypeScript/JavaScript client for the installed `dle-gateway.v1` contract.
+## Document control
+
+| Field | Value |
+|---|---|
+| Document ID | DLE-05-017 |
+| Title | TypeScript SDK guide |
+| Document version | v1.0.0 |
+| Last updated | 2026-12-31 |
+| Product version | 4.6.0 |
+| Status | Reference |
+| Owner | API Engineering |
+| Audience | TypeScript/JavaScript integrators, maintainers and reviewers |
+
+## Overview
+
+Thin TypeScript/JavaScript client (`@datalogicengine/sdk` `0.3.0`, per
+[`package.json`](package.json)) for the installed `dle-gateway.v1` contract.
 It never accepts provider credentials and never runs a second reasoning stack.
+
+## Quick start
 
 ```ts
 import { DataLogicEngineClient } from "@datalogicengine/sdk";
@@ -25,9 +43,11 @@ fill `governance_score`.
 Synchronous chat retries are protected by an automatically generated
 idempotency key. `client.stream()` exposes live governed stage events and
 validation-gated answer chunks without claiming raw provider-token delivery.
-The client also supports `capabilities()`, durable `createRun()`/`run()`/
+The client also supports `capabilities()`, durable `createRun()`/`runs()`/`run()`/
 `runResult()`/`cancelRun()`, active-request `cancel()`, and client-owned
 `trace()` reads. Private-network use remains an installed qualification gate.
+
+## Knowledge Algorithms
 
 Knowledge Algorithms use a separate manifest-selected lifecycle. Review the
 server plan before execution, pass the returned exact-plan token when
@@ -54,5 +74,11 @@ The client also exposes `knowledgeAlgorithmRuns()`,
 `executeKnowledgeAlgorithm()` route is compatibility-only and rejects
 high-risk or effect-oriented work that requires an exact reviewed plan.
 
-See `docs/GATEWAY_COMPATIBILITY.md` and `examples/gateway/` in the main
-repository for the exact v1 matrix and runnable patterns.
+## References
+
+- [`docs/INTERFACE_INTEGRATION.md`](../../docs/INTERFACE_INTEGRATION.md) — gateway
+  v1 contract, auth scopes, compatibility matrix, and release gates
+- [`docs/contracts/gateway-v1-compatibility.json`](../../docs/contracts/gateway-v1-compatibility.json)
+  — machine-readable `dle-gateway.v1` compatibility contract
+- [`examples/gateway/README.md`](../../examples/gateway/README.md) — runnable
+  integration patterns

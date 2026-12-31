@@ -1,5 +1,18 @@
 # AGENTS.override.md — `tests/`
 
+## Document control
+
+| Field | Value |
+|---|---|
+| Document ID | DLE-07-017 |
+| Title | Test suite agent instructions |
+| Document version | v1.0.0 |
+| Last updated | 2026-12-31 |
+| Product version | 4.6.0 |
+| Status | Reference |
+| Owner | Platform Engineering |
+| Audience | Autonomous coding agents, contributors, and test reviewers |
+
 Overrides the root `AGENTS.md` while working anywhere under `tests/`.
 
 ---
@@ -16,21 +29,24 @@ Windows is the shipping platform. Linux-only green is not green.
 
 ---
 
-## Historical setup-error premise to verify
+## Current fixture isolation (`tests/conftest.py`)
 
-The external review reported that `tests/conftest.py` unlinked a shared
-repo-root SQLite file while an engine still held it open. The current
-2026-08-20 Windows run no longer reproduces that outcome: 3,295 tests passed,
-18 skipped, and zero setup errors occurred. CR-A0 must capture a fresh baseline,
-and CR-A1 must rerun its premise-verification command before changing fixtures.
-Do not implement the historical fix description unless the premise reproduces.
+The historical external review reported that `tests/conftest.py` unlinked a
+shared repo-root SQLite file while an engine still held it open. Current
+`tests/conftest.py` already enforces per-test database isolation:
 
-The casualties are concentrated in exactly the wrong place: anonymous-mutation denial across 18 endpoints, CSRF and origin enforcement, DPAPI secret boundaries, error-sentinel information disclosure, and GDPR data export.
+1. Each `app` fixture creates a unique SQLite file under
+   `tmp_path_factory.mktemp("dle-database") / "fixture.sqlite3"` and rebinds
+   the SQLAlchemy engine via `monkeypatch.setitem(db.engines, None, engine)`.
+2. Fixture teardown drains fixture-owned background workers, removes the
+   session, drops tables, and calls `engine.dispose()` on every bound engine
+   inside nested `try/finally` blocks.
+3. `DLE_RUNTIME_ROOT` is bound to a process-scoped
+   `tempfile.TemporaryDirectory(prefix="dle-tests-")` cleaned up on teardown,
+   and `pyproject.toml` sets
+   `filterwarnings = ["error::pytest.PytestUnraisableExceptionWarning"]`.
 
-**The fix is both halves, not one:**
-
-1. `engine.dispose()` in fixture teardown, including on the exception path (`try/finally`, or teardown after the `yield`).
-2. A unique database path per test under `tmp_path` / `tmp_path_factory`. The shared repo-root file is the root cause; disposing the engine alone treats the symptom and will regress.
+Do not revert to a shared repo-root database file or weaken teardown.
 
 **Explicitly forbidden as "fixes":**
 
@@ -58,7 +74,7 @@ Each makes the error message disappear while leaving tests sharing state — whi
 - No shared mutable state at repo root — temp paths only.
 - Every resource that can hold an OS handle (DB engines, file handles, sockets, subprocesses) gets explicit teardown.
 - Prefer `tmp_path_factory` for session-scoped fixtures over any fixed path.
-- Once `CR-A2` lands, `filterwarnings = ["error::pytest.PytestUnraisableExceptionWarning"]` is active — undisposed resources will fail the build rather than warn. That is intentional; do not relax it.
+- `pyproject.toml` enables `filterwarnings = ["error::pytest.PytestUnraisableExceptionWarning"]` — undisposed resources fail the build rather than warn. That is intentional; do not relax it.
 
 ---
 

@@ -6,17 +6,117 @@
 |---|---|
 | Document ID | DLE-00-005 |
 | Title | Documentation collection changelog |
-| Document version | v1.0.34 |
+| Document version | v1.0.38 |
 | Last updated | 2026-12-31 |
 | Status | Reference |
 | Owner | Platform Engineering |
 | Audience | Readers, maintainers and reviewers |
 | Product version | 4.6.0 |
-| Collection release | 2026.12.31.2 |
+| Collection release | 2026.12.31.6 |
 
 Generated from the [document register](document-register.json).
 
 See the [application changelog](../CHANGELOG.md) for product changes.
+
+## 2026.12.31.6 · Application 4.6.0
+
+Remove superseded legacy config files (axis_14_17_governance_schema.yaml, master_orchestration_registry.yaml, config/config.env), clean empty docs directories and local clutter, and refresh file inventory
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.38 | Document register |
+| DLE-00-004 | 1.0.38 | Master documentation index |
+| DLE-00-005 | 1.0.38 | Documentation collection changelog |
+| DLE-00-006 | 1.0.38 | Documentation portal |
+| DLE-00-007 | 2.20.39 | Collection version |
+| DLE-00-008 | 1.0.38 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.37 | Governed trace explorer |
+| DLE-90-002 | 1.0.38 | Documentation bill of materials |
+| DLE-90-003 | 1.0.38 | Documentation disposition crosswalk |
+| DLE-90-004 | 1.3.0 | File inventory |
+| DLE-90-005 | 1.3.0 | Repository structure |
+
+## 2026.12.31.5 · Application 4.6.0
+
+Complete documentation cleanup: align Python SDK MIT license and v4.6.0 OpenAPI copy, mark legacy YAML specs superseded, harden .env.template and PR template, remove tracked lint/audit clutter, and sync standards/system-card/remediation premise notes
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-001 | 1.1.3 | Documentation standards |
+| DLE-00-003 | 1.0.37 | Document register |
+| DLE-00-004 | 1.0.37 | Master documentation index |
+| DLE-00-005 | 1.0.37 | Documentation collection changelog |
+| DLE-00-006 | 1.0.37 | Documentation portal |
+| DLE-00-007 | 2.20.38 | Collection version |
+| DLE-00-008 | 1.0.37 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.36 | Governed trace explorer |
+| DLE-05-016 | 1.0.1 | SDK licensing notice |
+| DLE-09-025 | 1.0.1 | REMEDIATION PLAN |
+| DLE-90-002 | 1.0.37 | Documentation bill of materials |
+| DLE-90-003 | 1.0.37 | Documentation disposition crosswalk |
+| DLE-90-004 | 1.2.0 | File inventory |
+| DLE-90-005 | 1.2.0 | Repository structure |
+| DLE-ASR-003 | 1.5.5 | AI system card and evaluation report |
+
+## 2026.12.31.4 · Application 4.6.0
+
+Consolidate subpackage and canonical documentation, apply DLE numbering and version control across 18 additional docs, refresh repository inventories, and update README documentation links
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.36 | Document register |
+| DLE-00-004 | 1.0.36 | Master documentation index |
+| DLE-00-005 | 1.0.36 | Documentation collection changelog |
+| DLE-00-006 | 1.0.36 | Documentation portal |
+| DLE-00-007 | 2.20.37 | Collection version |
+| DLE-00-008 | 1.0.36 | Documentation authority compatibility view |
+| DLE-03-011 | 1.0.0 | Deployment disaster-recovery pointer |
+| DLE-03-012 | 1.0.0 | Local loopback uptime monitoring |
+| DLE-04-002 | 1.0.35 | Governed trace explorer |
+| DLE-04-011 | 1.0.1 | DMRF TRUTH BOUNDARY |
+| DLE-05-014 | 1.0.0 | MCP subsystem reference |
+| DLE-05-015 | 1.0.0 | Client Gateway integration examples |
+| DLE-05-016 | 1.0.0 | SDK licensing notice |
+| DLE-05-017 | 1.0.0 | TypeScript SDK guide |
+| DLE-05-018 | 1.0.0 | Python SDK guide |
+| DLE-05-019 | 1.0.0 | Python SDK changelog |
+| DLE-05-020 | 1.0.0 | Python SDK API reference |
+| DLE-05-021 | 1.0.0 | Python SDK developer reference |
+| DLE-05-022 | 1.0.0 | Python SDK how-to guide |
+| DLE-06-011 | 1.0.1 | AUTH SURFACE MATRIX |
+| DLE-07-015 | 1.0.0 | Frontend engineering guide |
+| DLE-07-016 | 1.0.0 | Demonstration scripts guide |
+| DLE-07-017 | 1.0.0 | Test suite agent instructions |
+| DLE-07-018 | 1.0.0 | Git hooks setup reference |
+| DLE-08-016 | 1.0.0 | Offline evaluation harness guide |
+| DLE-08-017 | 1.0.0 | Private evaluation dataset guide |
+| DLE-90-002 | 1.0.36 | Documentation bill of materials |
+| DLE-90-003 | 1.0.36 | Documentation disposition crosswalk |
+| DLE-90-004 | 1.1.0 | File inventory |
+| DLE-90-005 | 1.1.0 | Repository structure |
+| DLE-99-209 | 1.0.0 | Archived legacy simulation package |
+| DLE-ENG-001 | 5.4.3 | System architecture description |
+| DLE-ENG-003 | 1.11.4 | Interface and client-integration specification |
+| DLE-ROOT-001 | 3.3.0 | Product entry point |
+| DLE-USER-001 | 4.6.8 | User guide |
+
+## 2026.12.31.3 · Application 4.6.0
+
+Record the Gemini Orchestrator and Neon Swarm handoff, coding priorities, test build identity and outstanding owner decisions.
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.35 | Document register |
+| DLE-00-004 | 1.0.35 | Master documentation index |
+| DLE-00-005 | 1.0.35 | Documentation collection changelog |
+| DLE-00-006 | 1.0.35 | Documentation portal |
+| DLE-00-007 | 2.20.36 | Collection version |
+| DLE-00-008 | 1.0.35 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.34 | Governed trace explorer |
+| DLE-90-002 | 1.0.35 | Documentation bill of materials |
+| DLE-90-003 | 1.0.35 | Documentation disposition crosswalk |
+| DLE-ROOT-005 | 1.39.20 | Open production work and release blockers |
+| DLE-ROOT-006 | 1.41.20 | Current checkpoint and next action |
 
 ## 2026.12.31.2 · Application 4.6.0
 

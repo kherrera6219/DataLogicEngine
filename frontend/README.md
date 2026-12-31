@@ -1,7 +1,20 @@
 # DataLogicEngine Frontend
 
+## Document control
+
+| Field | Value |
+|---|---|
+| Document ID | DLE-07-015 |
+| Title | Frontend engineering guide |
+| Document version | v1.0.0 |
+| Last updated | 2026-12-31 |
+| Product version | 4.6.0 |
+| Status | Reference |
+| Owner | Product Engineering |
+| Audience | Frontend and desktop engineers, QA reviewers, and maintainers |
+
 Next.js 16 renderer for the local-first DataLogicEngine desktop application.
-Product 4.4.6 remains `release_blocked`; a frontend build is not an installed
+Product 4.6.0 remains `release_blocked`; a frontend build is not an installed
 release qualification.
 
 ## Tech Stack
@@ -107,14 +120,13 @@ frontend/
 │
 ├── components/                 # React components
 │   ├── Chat/                   # ChatInterface, MessageBubble, TraceVisualizer,
-│   │                           # LiveTracePanel, AdvancedControls, DetailedResponseView
+│   │                           # LiveTracePanel, DetailedResponseView
 │   ├── Dashboard/              # CommandBar, ComplianceTrendChart
 │   ├── Graph/                  # AxisSelector
 │   ├── layout/                 # AppSidebar (collapsible, localStorage-persisted)
-│   ├── mcp/                    # McpHub, McpAnalytics, McpClientConfig,
-│   │                           # McpServerConfig, McpIntegrationExamples
+│   ├── mcp/                    # McpHub, McpAnalytics, McpServerConfig
 │   ├── projects/               # ProjectDetail
-│   ├── settings/               # AiModelSettings, DatabaseSettings, ApiOverlayConfig
+│   ├── settings/               # AiModelSettings, DatabaseSettings
 │   ├── feature-flags/          # FeatureFlagGate
 │   ├── ui/                     # Base Shadcn primitives (Button, Card, Dialog,
 │   │                           # Input, Table, Badge, Skeleton, etc.)
@@ -129,12 +141,18 @@ frontend/
 ├── lib/                        # Utilities & helpers
 │   ├── api/                    # API client functions
 │   │   ├── types.ts            # TypeScript interfaces for all API responses
-│   │   ├── index.ts            # Base request handler + CSRF handling
+│   │   ├── client.ts           # Base request handler, ApiError, and CSRF handling
+│   │   ├── index.ts            # Aggregated `api` client and module re-exports
+│   │   ├── algorithms.ts       # Knowledge Algorithm product run API
 │   │   ├── auth.ts             # Login, logout, session, desktop auto-login
 │   │   ├── chat.ts             # Chat session and message API
 │   │   ├── compliance.ts       # Compliance status API
+│   │   ├── diagnostics.ts      # Runtime diagnostics summary API
+│   │   ├── gateway.ts          # Local client-gateway key and scope API
+│   │   ├── ingestion.ts        # Local ingestion job API
 │   │   ├── knowledge.ts        # Knowledge graph node/edge API
 │   │   ├── mcp.ts              # MCP connector CRUD + OAuth flow
+│   │   ├── memory.ts           # Memory review, export, and compaction API
 │   │   ├── simulation.ts       # Simulation management API
 │   │   ├── system_chat.ts      # System-level chat API
 │   │   └── trace.ts            # Trace run fetch + export
@@ -277,7 +295,7 @@ rewrites: async () => [
 
 All API calls go to `/api/v1/*` relative paths. The proxy is only active in `standalone` mode (web); in `electron` export mode, the Electron app communicates directly with the backend.
 
-CSRF tokens are fetched automatically by the base request handler in `lib/api/index.ts`.
+CSRF tokens are fetched automatically by the base request handler in `lib/api/client.ts` (re-exported from `lib/api/index.ts`).
 
 ## Environment Variables
 

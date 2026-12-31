@@ -6,8 +6,8 @@
 |---|---|
 | Document ID | DLE-ENG-003 |
 | Title | Interface and client-integration specification |
-| Document version | v1.11.3 |
-| Last updated | 2026-12-28 |
+| Document version | v1.11.4 |
+| Last updated | 2026-12-31 |
 | Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | active |
@@ -33,8 +33,9 @@ signed two-machine TLS/firewall qualification passes. Browser apps on the same
 machine may call the `/v1` client API for engineering use only (see "OpenAI
 compatibility" below). Public-internet exposure is outside the contract.
 
-The December 21 review targeted 4.5.0 source at main `eeab648` with the
-data-rights and backup changes from #142 under evaluation. The October 26
+This specification reflects the 4.6.0 engineering baseline, carrying forward
+the December 21 review (originally performed against 4.5.0 at `eeab648` with
+the data-rights and backup changes from #142 under evaluation). The October 26
 [installer evidence](audits/CI_CHAT_REPAIR_2026-10-26.md) applies only to the earlier
 build. The unsigned 4.6.0 engineering build still requires installed gateway,
 provider, authenticated-client, load, lifecycle and two-machine qualification.

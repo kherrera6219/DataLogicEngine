@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-USER-001 |
 | Title | User guide |
-| Document version | v4.6.7 |
+| Document version | v4.6.8 |
 | Last updated | 2026-12-31 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -435,11 +435,12 @@ acceptance remains gated until the rebuilt application is qualified.
 ### 9. Review gate verdicts
 
 1. Open `/runs` (Trace Explorer).
-2. Review average run confidence, the number of runs the gate blocked, and the
-   failed-run rate across the last 30 runs. Confidence is not a measure of
-   factual accuracy; **Not measured** is not zero.
+2. Review the governance score (currently shown in the UI under the legacy label
+   **Average run confidence**, backed by `scores.confidence`), the number of runs
+   the gate blocked, and the failed-run rate across the last 30 runs. This score
+   measures evidence support, not factual accuracy; **Not measured** is not zero.
 3. Each row shows its gate verdict (Allowed, Blocked, Review, or Not recorded)
-   and confidence. Open a run for the full gate record.
+   and its score. Open a run for the full gate record.
 
 ### 10. Manage MCP connectors
 

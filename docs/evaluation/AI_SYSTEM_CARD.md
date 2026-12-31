@@ -6,8 +6,8 @@
 |---|---|
 | Document ID | DLE-ASR-003 |
 | Title | AI system card and evaluation report |
-| Document version | v1.5.4 |
-| Last updated | 2026-12-28 |
+| Document version | v1.5.5 |
+| Last updated | 2026-12-31 |
 | Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | release_blocked |
@@ -190,8 +190,13 @@ output or a numeric score as truth.
 
 ## Current assurance disposition
 
-The [December 28 offline evaluation](../../reports/evals/pr90-preflight-17712b02.json)
-at `17712b02` matched ten expected decisions using a controlled model.
+The latest verified offline mock evaluations —
+[`reports/evals/cr-f1-preflight-c86fbb3d.json`](../../reports/evals/cr-f1-preflight-c86fbb3d.json)
+(2026-12-30 at `c86fbb3d`, corpus `2026.12.25.2`) and
+[`reports/evals/stage4-preflight.json`](../../reports/evals/stage4-preflight.json)
+(2026-12-25 at `5b1e55e4`, corpus `2026.12.25.2`) — each recorded
+`10/10 passed` against a controlled in-process mock model with
+`measured_scores: 0` and `missing_scores: 10`.
 Three completed, four abstained and three stopped at policy, validation
 or provider checks. None had a measured governance score. The
 [step 10 record](../VERIFICATION_VALIDATION_REPORT.md#evaluation-scope-and-missing-measurements)

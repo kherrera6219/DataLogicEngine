@@ -43,7 +43,7 @@ with synthetic data in an isolated browser. Select any image to enlarge it.*
 |---|---|
 | Document ID | DLE-ROOT-001 |
 | Title | Product entry point |
-| Document version | v3.2.12 |
+| Document version | v3.3.0 |
 | Last updated | 2026-12-31 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -644,13 +644,74 @@ See [Product Requirements](docs/PRODUCT_REQUIREMENTS.md).
 ## Documentation
 
 Start with the [Handbook](docs/HANDBOOK.md) for tasks and verification steps.
-Use the [Master Index](docs/MASTER_INDEX.md) to find a document by topic or ID.
+Use the [Master Index](docs/MASTER_INDEX.md) to find any controlled document
+by topic or ID.
 
-- [Architecture atlas](docs/atlas/README.md) · [System architecture](docs/ARCHITECTURE.md) · [Data architecture](docs/DATA_ARCHITECTURE.md) · [Memory](docs/MEMORY_AUTHORITY.md)
-- [Monitoring](docs/ADMINISTRATOR_OPERATIONS_GUIDE.md#read-a-monitoring-snapshot) · [Interrupted requests](docs/TROUBLESHOOTING_SUPPORT_GUIDE.md#an-interrupted-request-needs-review) · [Backup checks](docs/MAINTENANCE_DISASTER_RECOVERY.md#check-a-managed-backup-receipt)
-- [OpenAPI](docs/openapi.yaml) · [Generated contracts](docs/generated/PRODUCTION_CONTRACT_INDEX.md) · [Authentication matrix](docs/AUTH_SURFACE_MATRIX.md)
-- [Deployment hardening](docs/DEPLOYMENT_HARDENING.md) · [Disaster recovery](docs/MAINTENANCE_DISASTER_RECOVERY.md)
-- [Requirements traceability](docs/REQUIREMENTS_TRACEABILITY.md) · [Professional review](docs/PROFESSIONAL_REVIEW_INDEX.md) · [Accessibility](docs/ACCESSIBILITY_CONFORMANCE_REPORT.md) · [Independent review](docs/INDEPENDENT_REVIEW_RECORD.md)
+### 1. Governance and Navigation
+
+- [Handbook](docs/HANDBOOK.md) (`DLE-00-002`) — task-oriented entry point and verification steps
+- [Master Index](docs/MASTER_INDEX.md) (`DLE-00-004`) — complete index by section and document ID
+- [Documentation Standards](docs/DOCUMENTATION_STANDARDS.md) (`DLE-00-001`) — authoring, metadata, and link rules
+- [Documentation Changelog](docs/DOCUMENTATION_CHANGELOG.md) (`DLE-00-005`) — collection release history
+- [Document Register](docs/document-register.json) (`DLE-00-003`) — machine-readable control register
+- [Architecture Decision Records](docs/adr/README.md) (`DLE-24-002`) — index of accepted design decisions
+
+### 2. Architecture, Data, and Specifications
+
+- [Architecture Atlas](docs/atlas/README.md) (`DLE-04-001`) — execution layers, data flow, and offline trace explorer
+- [System Architecture](docs/ARCHITECTURE.md) (`DLE-ENG-001`) — runtime components, governance flow, and isolation
+- [Data Architecture](docs/DATA_ARCHITECTURE.md) (`DLE-ENG-002`) — storage boundaries, schemas, and retention
+- [Memory Authority](docs/MEMORY_AUTHORITY.md) (`DLE-04-012`) — memory lifecycle and approval rules
+- [DMRF Truth Boundary](docs/DMRF_TRUTH_BOUNDARY.md) (`DLE-04-011`) — reasoning and evidence truth boundaries
+- [Product Requirements](docs/PRODUCT_REQUIREMENTS.md) (`DLE-PROD-001`) — product scope and requirements baseline
+
+### 3. APIs, MCP, SDKs, and Examples
+
+- [Interface and Integration Guide](docs/INTERFACE_INTEGRATION.md) (`DLE-ENG-003`) — Client Gateway and contract guide
+- [OpenAPI Contract](docs/openapi.yaml) (`DLE-05-001`) — REST and gateway request schemas
+- [Gateway v1 Compatibility Contract](docs/contracts/gateway-v1-compatibility.json) (`DLE-05-002`) — machine-readable compatibility rules
+- [Generated Contract Index](docs/generated/PRODUCTION_CONTRACT_INDEX.md) (`DLE-90-006`) — generated endpoint and contract catalog
+- [MCP Subsystem Reference](core/mcp/README.md) (`DLE-05-014`) — stdio MCP policy, containment, and module map
+- [Client Gateway Examples](examples/gateway/README.md) (`DLE-05-015`) — runnable integration examples
+- [TypeScript SDK Guide](sdk/DataLogicEngine_TypeScript_SDK/README.md) (`DLE-05-017`) — TypeScript client usage
+- [Python SDK Guide](sdk/UKG_Python_SDK/README.md) (`DLE-05-018`) — Python client usage
+- [SDK License Notice](sdk/LICENSE_NOTICE.md) (`DLE-05-016`) — licensing terms for bundled SDKs
+
+### 4. Installation, Operations, Security, and Privacy
+
+- [Windows Setup Guide](docs/setup/README.md) (`DLE-02-001`) — local setup overview
+- [Installation Guide](docs/INSTALLATION_GUIDE.md) (`DLE-USER-002`) — installer verification and first-use steps
+- [User Guide](docs/USER_GUIDE.md) (`DLE-USER-001`) — operator and end-user workflows
+- [Administrator Operations Guide](docs/ADMINISTRATOR_OPERATIONS_GUIDE.md) (`DLE-USER-003`) — day-to-day operations and [monitoring snapshot](docs/ADMINISTRATOR_OPERATIONS_GUIDE.md#read-a-monitoring-snapshot)
+- [Troubleshooting and Support Guide](docs/TROUBLESHOOTING_SUPPORT_GUIDE.md) (`DLE-USER-004`) — diagnostics and [interrupted request review](docs/TROUBLESHOOTING_SUPPORT_GUIDE.md#an-interrupted-request-needs-review)
+- [Maintenance and Disaster Recovery](docs/MAINTENANCE_DISASTER_RECOVERY.md) (`DLE-ENG-007`) — recovery procedures and [managed backup receipt checks](docs/MAINTENANCE_DISASTER_RECOVERY.md#check-a-managed-backup-receipt)
+- [Deployment Disaster-Recovery Pointer](deploy/DISASTER_RECOVERY.md) (`DLE-03-011`) — deployment-directory pointer to recovery procedures
+- [Local Loopback Uptime Monitoring](deploy/UPTIME_MONITORING.md) (`DLE-03-012`) — loopback monitoring setup
+- [Deployment Hardening](docs/DEPLOYMENT_HARDENING.md) (`DLE-06-012`) — host and gateway hardening guidance
+- [Security Architecture](docs/SECURITY_ARCHITECTURE.md) (`DLE-ENG-004`) — threat model and security controls
+- [Authentication Surface Matrix](docs/AUTH_SURFACE_MATRIX.md) (`DLE-06-011`) — endpoint auth and authorization matrix
+- [Privacy and AI Notice](docs/PRIVACY_AI_NOTICE.md) (`DLE-USER-005`) — data handling, retention, and AI disclosures
+- [Privacy Impact Assessment](docs/PRIVACY_IMPACT_ASSESSMENT.md) (`DLE-ASR-005`) — privacy risk and mitigation record
+- [Vulnerability Management](docs/VULNERABILITY_MANAGEMENT.md) (`DLE-06-014`) — dependency, scanning, and patching policy
+
+### 5. Evaluation, Assurance, Development, and Release Control
+
+- [Offline Evaluation Harness Guide](evals/README.md) (`DLE-08-016`) — offline evaluation runner and preflight records
+- [Private Evaluation Dataset Guide](evals/datasets/README.md) (`DLE-08-017`) — dataset structure and handling
+- [Requirements Traceability](docs/REQUIREMENTS_TRACEABILITY.md) (`DLE-ASR-001`) — requirement-to-verification matrix
+- [Verification and Validation Report](docs/VERIFICATION_VALIDATION_REPORT.md) (`DLE-ASR-002`) — executed test and evaluation evidence
+- [AI System Card](docs/evaluation/AI_SYSTEM_CARD.md) (`DLE-ASR-003`) — intended use, limits, and evaluation posture
+- [Accessibility Conformance Report](docs/ACCESSIBILITY_CONFORMANCE_REPORT.md) (`DLE-ASR-006`) — accessibility status and open gaps
+- [Professional Review Index](docs/PROFESSIONAL_REVIEW_INDEX.md) (`DLE-EXT-001`) — entry point for external reviewers
+- [Independent Review Record](docs/INDEPENDENT_REVIEW_RECORD.md) (`DLE-EXT-003`) — independent review tracking
+- [Release Readiness Record](docs/RELEASE_READINESS_RECORD.md) (`DLE-ASR-008`) — current release decision and blockers
+- [Developer Guide](docs/DEVELOPER_GUIDE.md) (`DLE-ENG-006`) — local development, testing, and packaging
+- [Frontend Engineering Guide](frontend/README.md) (`DLE-07-015`) — Next.js and Electron frontend guide
+- [Demonstration Scripts Guide](scripts/demos/README.md) (`DLE-07-016`) — demo script setup and execution
+- [CI Quality Policy](docs/CI_QUALITY_POLICY.md) (`DLE-07-013`) — automated quality and ratchet gates
+- [File Inventory](docs/FILE_INVENTORY.csv) (`DLE-90-004`) — generated repository file inventory
+- [Generated Structure](docs/GENERATED_STRUCTURE.md) (`DLE-90-005`) — generated directory layout
+- [Documentation Archive](docs/archive/) — historical documents superseded by current guides, including [archived legacy simulation package](archive/core_simulation/README.md) (`DLE-99-209`)
 
 Treat material in [the archive](docs/archive/) as historical context.
 Use the current guides, source contracts and dated test results when assessing
@@ -691,4 +752,4 @@ The project-owned source is released under the [MIT License](LICENSE), which
 permits commercial use. Third-party packages, models, and provider APIs keep
 their own terms. See the
 [third-party software index](docs/THIRD_PARTY_SOFTWARE_INDEX.md) and
-[licensing details and history](COMMERCIAL_LICENSE.md). The 4.5.0 installer remains restricted to engineering evaluation.
+[licensing details and history](COMMERCIAL_LICENSE.md). The 4.6.0 installer remains restricted to engineering evaluation.
