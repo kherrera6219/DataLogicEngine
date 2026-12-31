@@ -354,6 +354,17 @@ describe('TraceDetailPage', () => {
     expect(screen.queryByRole('heading', { name: 'Final answer' })).not.toBeInTheDocument();
   });
 
+  it('keeps the original notice visible when a historical trace lacks evidence metadata', async () => {
+    const recorded = 'DataLogicEngine could not produce an evidence-supported answer from the available sources. Review the cited evidence or provide additional sources.';
+    showTrace({ ...run, run: { ...run, final_answer: recorded, data_snapshot: { convergence: {
+      action: 'abstain', reason: 'evidence_insufficient_or_contradicted',
+      unsupported_claim_ids: ['claim-1'], contradicted_claim_ids: [],
+    } } } });
+    expect(await screen.findByText(recorded)).toBeVisible();
+    expect(screen.queryByText(/no supporting sources/i)).not.toBeInTheDocument();
+    expect(screen.queryByText('Original abstention message')).not.toBeInTheDocument();
+  });
+
   it('explains a lack of sources without claiming the search ran or displaying a draft', async () => {
     const recorded = 'DataLogicEngine could not produce an evidence-supported answer from the available sources. Review the cited evidence or provide additional sources.';
     showTrace({ ...run, run: { ...run, final_answer: recorded, data_snapshot: { governed_mode: 'enhanced', convergence: {

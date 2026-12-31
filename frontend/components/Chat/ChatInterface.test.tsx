@@ -164,6 +164,25 @@ describe('ChatInterface', () => {
     expect(api.chat.sendMessage).toHaveBeenCalledTimes(1);
   });
 
+  it.each(['length_limited', 'provider_incomplete'] as const)(
+    'does not present a withheld %s draft as a partial answer', async (disposition) => {
+      vi.mocked(api.chat.getSessionMessages).mockResolvedValueOnce({ messages: [] });
+      vi.mocked(api.chat.sendMessage).mockResolvedValueOnce({
+        run_id: 'held-draft', status: 'abstained', response: stockNotice,
+        completion: { disposition }, mode: 'enhanced', source_ids: [], convergence: noSources,
+      });
+      renderChatInterface();
+      await screen.findByText('Session 1');
+      fireEvent.change(screen.getByRole('textbox', { name: /message composer/i }), { target: { value: 'How do clouds form?' } });
+      fireEvent.click(screen.getByRole('button', { name: /send message/i }));
+      expect(await screen.findByText('Answer withheld')).toBeVisible();
+      expect(screen.queryByText(/answer reached the provider output limit/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/did not confirm that the response completed normally/i)).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /prepare continuation/i })).not.toBeInTheDocument();
+      expect(api.chat.sendMessage).toHaveBeenCalledTimes(1);
+    },
+  );
+
   it('checks a saved notice against the matching run even with recorded model metadata', async () => {
     vi.mocked(api.chat.getSessionMessages).mockResolvedValueOnce({ messages: [
       { id: 'held', role: 'assistant', content: stockNotice, run_id: 'old-run', model_used: 'saved-model', timestamp: '13:00' },
