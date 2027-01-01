@@ -112,7 +112,9 @@ def test_retention_removes_chat_retry_records(app, monkeypatch):
     with app.app_context():
         result, _ = _save(app, monkeypatch)
         session = db.session.get(ChatSession, uuid.UUID(result.session_id))
-        session.created_at = datetime.now(UTC) - timedelta(days=100)
+        stale_at = datetime.now(UTC) - timedelta(days=100)
+        session.created_at = stale_at
+        session.updated_at = stale_at
         db.session.commit()
         monkeypatch.setattr(
             "backend.services.rag_service.get_rag_service",

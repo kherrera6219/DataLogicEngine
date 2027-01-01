@@ -33,7 +33,7 @@ describe('DetailedResponseView', () => {
     expect(screen.getByText('Expert')).toBeInTheDocument();
     expect(screen.getByText('Contrib')).toBeInTheDocument();
     expect(screen.getByRole('region', { name: /persona analysis/i })).toBeInTheDocument();
-    expect(screen.getByRole('listitem', { name: /expert, role, confidence 95.0 percent/i })).toBeInTheDocument();
+    expect(screen.getByRole('listitem', { name: /expert, role, governance score 95.0 percent/i })).toBeInTheDocument();
   });
 
   it('should render empty telemetry state', () => {

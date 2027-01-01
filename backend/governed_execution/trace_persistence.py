@@ -10,6 +10,14 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
+from backend.dataset_exporter.privacy_redactor import (
+    _SECRET_KEY_PATTERNS as _EXPORT_SECRET_PATTERNS,
+)
+from backend.observability.redaction import (
+    PII_PATTERNS,
+    SECRET_PATTERNS,
+    is_sensitive_key,
+)
 from extensions import db
 from models import (
     ClaimEvidenceLink,
@@ -22,6 +30,7 @@ from models import (
     TracePolicyDecision,
     TraceQualityDecision,
     TraceRun,
+    TraceSpan,
     TraceStage,
     TraceValidator,
 )
@@ -29,6 +38,42 @@ from models import (
 logger = logging.getLogger(__name__)
 
 _LAYER_STAGE_NAME = re.compile(r"^layer_(\d+)_")
+
+
+def _redact_trace_text(value: str) -> str:
+    """Scrub PII and secrets from persisted trace text without wiping multiline content."""
+    if not isinstance(value, str) or not value:
+        return value
+    scrubbed = value
+    for pii_type, pattern in PII_PATTERNS.items():
+        scrubbed = pattern.sub(f"[REDACTED_{pii_type.upper()}]", scrubbed)
+    for pattern, replacement in SECRET_PATTERNS:
+        scrubbed = pattern.sub(replacement, scrubbed)
+    for pattern in _EXPORT_SECRET_PATTERNS:
+        scrubbed = pattern.sub("[REDACTED_SECRET]", scrubbed)
+    return scrubbed
+
+
+def _redact_trace_value(value: Any, *, _depth: int = 0) -> Any:
+    """Recursively scrub string secrets/PII inside trace JSON payloads."""
+    if _depth > 24:
+        return "[REDACTED_SECRET]"
+    if isinstance(value, str):
+        return _redact_trace_text(value)
+    if isinstance(value, dict):
+        return {
+            str(key): (
+                "[REDACTED_SECRET]"
+                if is_sensitive_key(key) and isinstance(item, str)
+                else _redact_trace_value(item, _depth=_depth + 1)
+            )
+            for key, item in value.items()
+        }
+    if isinstance(value, list):
+        return [_redact_trace_value(item, _depth=_depth + 1) for item in value]
+    if isinstance(value, tuple):
+        return [_redact_trace_value(item, _depth=_depth + 1) for item in value]
+    return value
 
 
 def _design_layer_index(name: str, item: dict[str, Any]) -> int | None:
@@ -159,7 +204,18 @@ def persist_governed_trace(
             logger.warning("Cannot persist non-UUID governed trace ID: %s", run_id)
             return False
 
-        from backend.observability.context import current_correlation_id
+        from backend.observability.context import (
+            current_correlation_id,
+            current_parent_span_id,
+            current_span_id,
+            current_trace_flags,
+            current_trace_id,
+            format_traceparent,
+            is_valid_span_id,
+            is_valid_trace_id,
+            span_id_from_seed,
+            trace_id_from_run_id,
+        )
 
         observed_correlation_id = current_correlation_id()
         correlation_id = (
@@ -167,6 +223,24 @@ def persist_governed_trace(
             if observed_correlation_id not in {"", "startup", "unknown"}
             else None
         )
+        observed_trace_id = current_trace_id()
+        w3c_trace_id = (
+            observed_trace_id
+            if is_valid_trace_id(observed_trace_id)
+            else trace_id_from_run_id(str(trace_run_id))
+        )
+        observed_span_id = current_span_id()
+        observed_parent_span_id = current_parent_span_id()
+        incoming_parent_span_id = (
+            observed_span_id
+            if is_valid_span_id(observed_span_id)
+            else (
+                observed_parent_span_id
+                if is_valid_span_id(observed_parent_span_id)
+                else None
+            )
+        )
+        w3c_trace_flags = current_trace_flags()
 
         metadata = _mapping(sdk_result.get("metadata"))
         dmrf = _mapping(metadata.get("dmrf"))
@@ -206,8 +280,11 @@ def persist_governed_trace(
             or metadata.get("model_version")
             or "unknown"
         )
-        run.input_message = query
-        run.final_answer = str(sdk_result.get("answer") or "")
+        raw_answer = str(sdk_result.get("answer") or "")
+        redacted_query = _redact_trace_text(query)
+        redacted_answer = _redact_trace_text(raw_answer)
+        run.input_message = redacted_query
+        run.final_answer = redacted_answer
         run.correlation_id = correlation_id or run.correlation_id
         run.confidence = _float_or_none(confidence)
         run.tier = str(sdk_result.get("tier") or dmrf.get("tier") or "") or run.tier
@@ -256,11 +333,28 @@ def persist_governed_trace(
                 "containment_class": governance["containment_class"],
                 "quarantine": governance["quarantine"],
                 "quarantined": governance["quarantine"],
+                "input_sha256": (
+                    hashlib.sha256(query.encode("utf-8")).hexdigest() if query else None
+                ),
+                "answer_sha256": (
+                    hashlib.sha256(raw_answer.encode("utf-8")).hexdigest()
+                    if raw_answer
+                    else None
+                ),
                 "dmrf": {
                     "run_id": dmrf.get("run_id"),
                     "query_digest": dmrf.get("query_digest"),
                     "tier": dmrf.get("tier"),
                 },
+                "w3c_trace_id": w3c_trace_id,
+                "w3c_parent_span_id": incoming_parent_span_id,
+                "traceparent": (
+                    format_traceparent(
+                        w3c_trace_id, incoming_parent_span_id, w3c_trace_flags
+                    )
+                    if incoming_parent_span_id is not None
+                    else None
+                ),
             }
         )
         run.data_snapshot = snapshot
@@ -283,7 +377,11 @@ def persist_governed_trace(
             run.coordinate17_id = trace_axis.vector_id
 
         active_stages: set[uuid.UUID] = set()
+        active_spans: set[uuid.UUID] = set()
         stage_by_name: dict[str, uuid.UUID] = {}
+        previous_layer_span_id: uuid.UUID | None = None
+        previous_layer_index: int | None = None
+        previous_w3c_span_id: str | None = incoming_parent_span_id
         for index, item in enumerate(trace):
             name = str(item.get("stage_name") or item.get("ka_id") or f"stage_{index}")
             stage_id = gateway._parse_uuid_or_none(item.get("stage_id")) or _stable(
@@ -302,23 +400,72 @@ def persist_governed_trace(
             duration = item.get("duration_ms")
             if duration is None and started and completed:
                 duration = max(0, int((completed - started).total_seconds() * 1000))
+            layer_index = _design_layer_index(name, item)
             stage_record.run_id = run.run_id
             stage_record.name = name
             stage_record.stage_type = str(item.get("stage_type") or "stage")
-            stage_record.layer_index = _design_layer_index(name, item)
+            stage_record.layer_index = layer_index
             stage_record.step_index = index + 1
             stage_record.status = gateway._normalize_trace_status(item.get("status"))
             stage_record.start_time = started
             stage_record.end_time = completed
             stage_record.duration_ms = _int(duration) if duration is not None else None
-            stage_record.inputs = _mapping(item.get("input"))
-            stage_record.outputs = _mapping(item.get("output"))
+            stage_record.inputs = _redact_trace_value(_mapping(item.get("input")))
+            stage_record.outputs = _redact_trace_value(_mapping(item.get("output")))
             stage_record.decisions = (
                 [{"error_code": item.get("error_code")}]
                 if item.get("error_code")
                 else []
             )
             stage_record.metrics = _mapping(item.get("metrics"))
+
+            # Emit local TraceSpan rows (non-OTLP, zero outbound egress) for L1-L10 transitions.
+            if layer_index is not None and 1 <= layer_index <= 10:
+                span_id = _stable(run.run_id, "span", str(stage_id))
+                active_spans.add(span_id)
+                span_record = db.session.get(TraceSpan, span_id)
+                if span_record is None:
+                    span_record = TraceSpan(
+                        span_id=span_id,
+                        run_id=run.run_id,
+                        name=f"L{layer_index}:{name}"[:200],
+                        start_time=started or run.completed_at or datetime.now(UTC),
+                    )
+                    db.session.add(span_record)
+                span_record.run_id = run.run_id
+                span_record.parent_id = previous_layer_span_id
+                span_record.name = f"L{layer_index}:{name}"[:200]
+                span_record.service = "datalogicengine.local"
+                span_record.start_time = (
+                    started or run.completed_at or datetime.now(UTC)
+                )
+                span_record.end_time = completed
+                w3c_span_id = span_id_from_seed(f"{w3c_trace_id}:{span_id}")
+                span_record.tags = {
+                    "layer": f"L{layer_index}",
+                    "layer_index": layer_index,
+                    "step_index": index + 1,
+                    "stage_id": str(stage_id),
+                    "stage_name": name[:100],
+                    "status": stage_record.status,
+                    "duration_ms": stage_record.duration_ms,
+                    "previous_layer": (
+                        f"L{previous_layer_index}"
+                        if previous_layer_index is not None
+                        else None
+                    ),
+                    "trace_id": w3c_trace_id,
+                    "w3c_span_id": w3c_span_id,
+                    "parent_span_id": previous_w3c_span_id,
+                    "traceparent": format_traceparent(
+                        w3c_trace_id, w3c_span_id, w3c_trace_flags
+                    ),
+                    "span_kind": "local_trace_span",
+                    "otlp_exported": False,
+                }
+                previous_layer_span_id = span_id
+                previous_layer_index = layer_index
+                previous_w3c_span_id = w3c_span_id
 
         retrieval_stage = stage_by_name.get(
             "layer_2_retrieve_context",
@@ -378,7 +525,7 @@ def persist_governed_trace(
             )
             evidence_record.embedding_revision = source.get("embedding_revision")
             evidence_record.locator = _mapping(item.get("locator"))
-            evidence_record.snippet = str(item.get("text") or "")
+            evidence_record.snippet = _redact_trace_text(str(item.get("text") or ""))
             evidence_record.content_hash = str(item.get("content_hash") or "")
             evidence_record.retrieval_method = str(
                 item_metadata.get("retrieval_method")
@@ -411,7 +558,7 @@ def persist_governed_trace(
 
         active_claims: set[uuid.UUID] = set()
         claim_id_map: dict[str, uuid.UUID] = {}
-        answer = str(sdk_result.get("answer") or "")
+        answer = redacted_answer
         for index, item in enumerate(claims):
             external_id = str(item.get("claim_id") or f"claim_{index}")
             claim_id = gateway._parse_uuid_or_none(external_id) or _stable(
@@ -423,7 +570,7 @@ def persist_governed_trace(
             if claim_record is None:
                 claim_record = TraceClaim(claim_id=claim_id, run_id=run.run_id, text="")
                 db.session.add(claim_record)
-            text = str(item.get("text") or "")
+            text = _redact_trace_text(str(item.get("text") or ""))
             explicit_start = item.get("answer_span_start")
             explicit_end = item.get("answer_span_end")
             start = answer.find(text) if text else -1
@@ -614,8 +761,8 @@ def persist_governed_trace(
             persona_record.context_scope = str(
                 profile_metadata.get("coordinate_path") or ""
             )
-            persona_record.draft_text = str(
-                contribution.get("finding") or item.get("description") or ""
+            persona_record.draft_text = _redact_trace_text(
+                str(contribution.get("finding") or item.get("description") or "")
             )
             persona_record.confidence = None
             persona_record.objections = (
@@ -667,8 +814,10 @@ def persist_governed_trace(
                 item.get("status")
             )
             invocation_record.duration_ms = _int(item.get("duration_ms"))
-            invocation_record.inputs = _mapping(item.get("input"))
-            invocation_record.outputs = _mapping(item.get("output"))
+            invocation_record.inputs = _redact_trace_value(_mapping(item.get("input")))
+            invocation_record.outputs = _redact_trace_value(
+                _mapping(item.get("output"))
+            )
             invocation_record.routing = {
                 "workflow_step": item.get("step"),
                 "mode": truthcore.get("mode"),
@@ -708,6 +857,7 @@ def persist_governed_trace(
             )
         _prune(TracePolicyDecision, run.run_id, "decision_id", active_decisions)
 
+        _prune(TraceSpan, run.run_id, "span_id", active_spans)
         _prune(TraceStage, run.run_id, "stage_id", active_stages)
         db.session.commit()
         logger.info(

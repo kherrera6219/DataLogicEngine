@@ -187,6 +187,8 @@ The 72-route controlled archive is authorized only by the passing CP16-F closure
 | `docs/compliance/README.md` | `supporting_review` | supporting review input | `PRODUCTION_COMPLETION_PLAN_2026.md` | current findings or work queue; does not supersede canonical phase authority |
 | `docs/compliance/REMEDIATION_PLAN.md` | `supporting_review` | supporting review input | `PRODUCTION_COMPLETION_PLAN_2026.md` | current findings or work queue; does not supersede canonical phase authority |
 | `docs/compliance/STANDARDS_BLUEPRINT.md` | `supporting_review` | supporting review input | `PRODUCTION_COMPLETION_PLAN_2026.md` | current findings or work queue; does not supersede canonical phase authority |
+| `docs/compliance/US_PRODUCT_SECURITY_PACKAGE.md` | `supporting_review` | supporting review input | `PRODUCTION_COMPLETION_PLAN_2026.md` | current findings or work queue; does not supersede canonical phase authority |
+| `docs/CRYPTOGRAPHY.md` | `supporting_review` | supporting review input | `PRODUCTION_COMPLETION_PLAN_2026.md` | current findings or work queue; does not supersede canonical phase authority |
 | `docs/DATA_ARCHITECTURE.md` | `engineering_maintenance` | authoritative input | `docs/DATA_ARCHITECTURE.md` | selected canonical document |
 | `docs/DATASET_EXPORT_HANDOFF.md` | `supporting_review` | supporting review input | `PRODUCTION_COMPLETION_PLAN_2026.md` | current findings or work queue; does not supersede canonical phase authority |
 | `docs/DEPLOYMENT_HARDENING.md` | `supporting_review` | supporting review input | `PRODUCTION_COMPLETION_PLAN_2026.md` | current findings or work queue; does not supersede canonical phase authority |
@@ -201,6 +203,7 @@ The 72-route controlled archive is authorized only by the passing CP16-F closure
 | `docs/evaluation/R3_SOURCE_AUTHORITY_QUALIFICATION_2026-10-28.md` | `supporting_review` | supporting review input | `PRODUCTION_COMPLETION_PLAN_2026.md` | current findings or work queue; does not supersede canonical phase authority |
 | `docs/evaluation/RETRIEVAL_QUALIFICATION_CANDIDATE_2026-10-28.md` | `supporting_review` | supporting review input | `PRODUCTION_COMPLETION_PLAN_2026.md` | current findings or work queue; does not supersede canonical phase authority |
 | `docs/evidence/README.md` | `engineering_maintenance` | authoritative input | `docs/evidence/README.md` | navigation and reference companion outside the canonical cap |
+| `docs/GATEWAY_COMPATIBILITY_POLICY.md` | `supporting_review` | supporting review input | `PRODUCTION_COMPLETION_PLAN_2026.md` | current findings or work queue; does not supersede canonical phase authority |
 | `docs/generated/PRODUCTION_CONTRACT_INDEX.md` | `engineering_maintenance` | generated replacement | `docs/generated/PRODUCTION_CONTRACT_INDEX.md` | generated companion artifact |
 | `docs/GENERATED_STRUCTURE.md` | `engineering_maintenance` | generated replacement | `docs/GENERATED_STRUCTURE.md` | generated companion artifact |
 | `docs/HANDBOOK.md` | `engineering_maintenance` | authoritative input | `docs/HANDBOOK.md` | selected canonical document |
@@ -218,11 +221,13 @@ The 72-route controlled archive is authorized only by the passing CP16-F closure
 | `docs/PROFESSIONAL_REVIEW_INDEX.md` | `assurance_release_external` | authoritative input | `docs/PROFESSIONAL_REVIEW_INDEX.md` | selected canonical document |
 | `docs/README.md` | `engineering_maintenance` | generated replacement | `docs/README.md` | generated companion artifact |
 | `docs/RELEASE_READINESS_RECORD.md` | `assurance_release_external` | authoritative input | `docs/RELEASE_READINESS_RECORD.md` | selected canonical document |
+| `docs/RELEASE_SIGNING.md` | `supporting_review` | supporting review input | `PRODUCTION_COMPLETION_PLAN_2026.md` | current findings or work queue; does not supersede canonical phase authority |
 | `docs/REQUIREMENTS_TRACEABILITY.md` | `assurance_release_external` | authoritative input | `docs/REQUIREMENTS_TRACEABILITY.md` | selected canonical document |
 | `docs/SECURITY_ARCHITECTURE.md` | `engineering_maintenance` | authoritative input | `docs/SECURITY_ARCHITECTURE.md` | selected canonical document |
 | `docs/setup/README.md` | `engineering_maintenance` | authoritative input | `docs/setup/README.md` | navigation and reference companion outside the canonical cap |
 | `docs/SOFTWARE_LIFECYCLE_PLAN.md` | `engineering_maintenance` | authoritative input | `docs/SOFTWARE_LIFECYCLE_PLAN.md` | selected canonical document |
 | `docs/spec-exports/api_delta.md` | `supporting_review` | supporting review input | `PRODUCTION_COMPLETION_PLAN_2026.md` | current findings or work queue; does not supersede canonical phase authority |
+| `docs/THIRD_PARTY_LICENSES.md` | `supporting_review` | supporting review input | `PRODUCTION_COMPLETION_PLAN_2026.md` | current findings or work queue; does not supersede canonical phase authority |
 | `docs/THIRD_PARTY_SOFTWARE_INDEX.md` | `assurance_release_external` | authoritative input | `docs/THIRD_PARTY_SOFTWARE_INDEX.md` | selected canonical document |
 | `docs/TROUBLESHOOTING_SUPPORT_GUIDE.md` | `user_admin_support` | authoritative input | `docs/TROUBLESHOOTING_SUPPORT_GUIDE.md` | selected canonical document |
 | `docs/user/README.md` | `engineering_maintenance` | authoritative input | `docs/user/README.md` | navigation and reference companion outside the canonical cap |

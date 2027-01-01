@@ -78,15 +78,20 @@ class MCPSamplingService:
         self, prompt: str, *, model: str, params: dict[str, Any]
     ) -> str:
         if self.provider is not None and hasattr(self.provider, "complete"):
-            result = self.provider.complete(prompt=prompt, model=model, **params)
+            extra_params = {
+                key: value
+                for key, value in params.items()
+                if key not in {"model", "prompt"}
+            }
+            result = self.provider.complete(prompt=prompt, model=model, **extra_params)
             if hasattr(result, "__await__"):
                 result = await result
             return str(result)
         if callable(self.provider):
-            result = self.provider(prompt)
-            if hasattr(result, "__await__"):
-                result = await result
-            return str(result)
+            raise NotImplementedError(
+                "Callable-only sampling providers cannot preserve 'model' and 'params'; "
+                "provide an object implementing complete(prompt=..., model=..., **params)."
+            )
         raise MCPError(
             MCPErrorCode.INTERNAL_ERROR,
             "Configured sampling provider is invalid",

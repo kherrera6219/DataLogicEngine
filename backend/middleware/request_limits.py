@@ -166,10 +166,10 @@ def validate_file_upload(file, file_type="default"):
     if not file.filename:
         return False, "File must have a filename"
 
-    # Additional validation (file type based on extension) can be added here
+    # Additional validation (file type based on extension and magic bytes)
     allowed_extensions = {
         "document": {".pdf", ".doc", ".docx", ".txt", ".rtf"},
-        "image": {".jpg", ".jpeg", ".png", ".gif", ".bmp", ".svg"},
+        "image": {".jpg", ".jpeg", ".png", ".gif", ".bmp"},
         "video": {".mp4", ".avi", ".mov", ".wmv", ".flv"},
         "csv": {".csv", ".tsv"},
         "default": set(),
@@ -185,4 +185,42 @@ def validate_file_upload(file, file_type="default"):
                 f"File type {ext} not allowed for {file_type} uploads. Allowed: {', '.join(allowed_extensions[file_type])}",
             )
 
+        if file_type in {"image", "document"}:
+            sample = file.read(4096)
+            file.seek(0)
+            if not _matches_magic_bytes(ext, sample):
+                return (
+                    False,
+                    f"File content does not match expected format for {ext} {file_type} upload",
+                )
+
     return True, None
+
+
+_MAGIC_PREFIXES: dict[str, tuple[bytes, ...]] = {
+    ".jpg": (b"\xff\xd8\xff",),
+    ".jpeg": (b"\xff\xd8\xff",),
+    ".png": (b"\x89PNG\r\n\x1a\n",),
+    ".gif": (b"GIF87a", b"GIF89a"),
+    ".bmp": (b"BM",),
+    ".pdf": (b"%PDF-",),
+    ".doc": (b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1",),
+    ".docx": (b"PK\x03\x04", b"PK\x05\x06", b"PK\x07\x08"),
+    ".rtf": (b"{\\rtf",),
+}
+
+_EXECUTABLE_PREFIXES: tuple[bytes, ...] = (b"MZ", b"\x7fELF", b"#!")
+
+
+def _matches_magic_bytes(ext: str, sample: bytes) -> bool:
+    """Verify uploaded file header bytes match the declared extension."""
+    if not sample:
+        return False
+    expected = _MAGIC_PREFIXES.get(ext)
+    if expected is not None:
+        return sample.startswith(expected)
+    if ext == ".txt":
+        if b"\x00" in sample or sample.startswith(_EXECUTABLE_PREFIXES):
+            return False
+        return True
+    return False

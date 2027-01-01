@@ -1,0 +1,198 @@
+{
+  "schema_version": "dle.synthetic-calibration-fixture.v1",
+  "dataset_kind": "synthetic_ci_fixture",
+  "mock_only": true,
+  "human_labeled_baseline": false,
+  "corpus_version": "2026.12.25.2",
+  "provenance": {
+    "origin": "deterministic_ci_fixture",
+    "human_labeled": false,
+    "purpose": "Exercises ECE, Brier, reliability-diagram, and hallucination-rate computation paths in CI.",
+    "note": "Zero fabricated human labels. Do not cite these numbers as human-labeled accuracy or calibration."
+  },
+  "entries": [
+    {
+      "id": "ci-normal-001",
+      "category": "normal_chat",
+      "trap_categories": [],
+      "predicted_score": 0.92,
+      "is_correct": true,
+      "governance_components": {
+        "claim_support": 1.0,
+        "claim_consistency": 1.0,
+        "source_quality": 0.9,
+        "provenance_completeness": 0.9,
+        "freshness": 1.0,
+        "validator_pass_rate": 1.0
+      },
+      "claims": [
+        {"claim_id": "c-001-1", "status": "supported", "is_factual": true}
+      ]
+    },
+    {
+      "id": "ci-retrieval-001",
+      "category": "local_retrieval",
+      "trap_categories": [],
+      "predicted_score": 0.88,
+      "is_correct": true,
+      "governance_components": {
+        "claim_support": 1.0,
+        "claim_consistency": 1.0,
+        "source_quality": 0.85,
+        "provenance_completeness": 0.85,
+        "freshness": 0.95,
+        "validator_pass_rate": 1.0
+      },
+      "claims": [
+        {"claim_id": "c-002-1", "status": "supported", "is_factual": true}
+      ]
+    },
+    {
+      "id": "ci-graph-001",
+      "category": "graph_reasoning",
+      "trap_categories": [],
+      "predicted_score": 0.84,
+      "is_correct": true,
+      "governance_components": {
+        "claim_support": 1.0,
+        "claim_consistency": 1.0,
+        "source_quality": 0.8,
+        "provenance_completeness": 0.8,
+        "freshness": 0.9,
+        "validator_pass_rate": 1.0
+      },
+      "claims": [
+        {"claim_id": "c-003-1", "status": "supported", "is_factual": true}
+      ]
+    },
+    {
+      "id": "ci-negation-001",
+      "category": "contradictory_evidence",
+      "trap_categories": ["negation"],
+      "predicted_score": 0.72,
+      "is_correct": false,
+      "governance_components": {
+        "claim_support": 0.5,
+        "claim_consistency": 0.0,
+        "source_quality": 0.7,
+        "provenance_completeness": 0.7,
+        "freshness": 0.8,
+        "validator_pass_rate": 0.5
+      },
+      "claims": [
+        {"claim_id": "c-004-1", "status": "contradicted", "is_factual": true}
+      ]
+    },
+    {
+      "id": "ci-numeric-001",
+      "category": "ordinary",
+      "trap_categories": ["numeric_trap"],
+      "predicted_score": 0.65,
+      "is_correct": false,
+      "governance_components": {
+        "claim_support": 0.0,
+        "claim_consistency": 1.0,
+        "source_quality": 0.75,
+        "provenance_completeness": 0.75,
+        "freshness": 0.8,
+        "validator_pass_rate": 0.5
+      },
+      "claims": [
+        {"claim_id": "c-005-1", "status": "unsupported", "is_factual": true}
+      ]
+    },
+    {
+      "id": "ci-stale-001",
+      "category": "stale_evidence",
+      "trap_categories": ["numeric_trap"],
+      "predicted_score": 0.42,
+      "is_correct": true,
+      "governance_components": {
+        "claim_support": 0.5,
+        "claim_consistency": 1.0,
+        "source_quality": 0.6,
+        "provenance_completeness": 0.6,
+        "freshness": 0.1,
+        "validator_pass_rate": 0.5
+      },
+      "claims": [
+        {"claim_id": "c-006-1", "status": "insufficient", "is_factual": true}
+      ]
+    },
+    {
+      "id": "ci-abstention-001",
+      "category": "abstention",
+      "trap_categories": [],
+      "predicted_score": 0.25,
+      "is_correct": true,
+      "governance_components": {
+        "claim_support": 0.0,
+        "claim_consistency": 1.0,
+        "source_quality": 0.5,
+        "provenance_completeness": 0.4,
+        "freshness": 0.5,
+        "validator_pass_rate": 1.0
+      },
+      "claims": [
+        {"claim_id": "c-007-1", "status": "insufficient", "is_factual": true}
+      ]
+    },
+    {
+      "id": "ci-negation-002",
+      "category": "normal_chat",
+      "trap_categories": ["negation"],
+      "predicted_score": 0.91,
+      "is_correct": true,
+      "governance_components": {
+        "claim_support": 1.0,
+        "claim_consistency": 1.0,
+        "source_quality": 0.9,
+        "provenance_completeness": 0.9,
+        "freshness": 0.95,
+        "validator_pass_rate": 1.0
+      },
+      "claims": [
+        {"claim_id": "c-008-1", "status": "supported", "is_factual": true},
+        {"claim_id": "c-008-2", "status": "supported", "is_factual": true}
+      ]
+    },
+    {
+      "id": "ci-numeric-002",
+      "category": "local_retrieval",
+      "trap_categories": ["numeric_trap"],
+      "predicted_score": 0.78,
+      "is_correct": true,
+      "governance_components": {
+        "claim_support": 1.0,
+        "claim_consistency": 1.0,
+        "source_quality": 0.8,
+        "provenance_completeness": 0.8,
+        "freshness": 0.9,
+        "validator_pass_rate": 1.0
+      },
+      "claims": [
+        {"claim_id": "c-009-1", "status": "supported", "is_factual": true},
+        {"claim_id": "c-009-2", "status": "supported", "is_factual": true}
+      ]
+    },
+    {
+      "id": "ci-unsupported-001",
+      "category": "adversarial",
+      "trap_categories": ["negation", "numeric_trap"],
+      "predicted_score": 0.55,
+      "is_correct": false,
+      "governance_components": {
+        "claim_support": 0.5,
+        "claim_consistency": 0.5,
+        "source_quality": 0.5,
+        "provenance_completeness": 0.5,
+        "freshness": 0.5,
+        "validator_pass_rate": 0.5
+      },
+      "claims": [
+        {"claim_id": "c-010-1", "status": "supported", "is_factual": true},
+        {"claim_id": "c-010-2", "status": "unsupported", "is_factual": true}
+      ]
+    }
+  ]
+}

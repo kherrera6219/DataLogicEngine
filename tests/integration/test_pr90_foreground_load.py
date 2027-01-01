@@ -126,12 +126,12 @@ def test_delivery_work_stays_fixed_with_tenfold_completed_history(app, monkeypat
 
             statements, loaded = [], []
 
-            def count_sql(*args):
-                statements.append(1)
+            def count_sql(*args, _statements=statements):
+                _statements.append(1)
 
-            def track_job(session, row):
+            def track_job(session, row, _loaded=loaded):
                 if isinstance(row, IngestionJob):
-                    loaded.append(row.id)
+                    _loaded.append(row.id)
 
             session = db.session()
             event.listen(engine, "before_cursor_execute", count_sql)

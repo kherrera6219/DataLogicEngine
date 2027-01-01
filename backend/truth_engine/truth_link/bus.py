@@ -228,7 +228,7 @@ class TruthLinkBus:
 
     def unsubscribe(self, subscription_id: str) -> bool:
         """Unsubscribe from messages."""
-        for message_type, subs in self.subscribers.items():
+        for _message_type, subs in self.subscribers.items():
             for i, sub in enumerate(subs):
                 if sub["subscription_id"] == subscription_id:
                     del subs[i]

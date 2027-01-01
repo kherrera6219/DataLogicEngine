@@ -1,5 +1,44 @@
 {
   "contract_version": "dle-gateway.v1",
+  "response_envelope": {
+    "canonical_success": {
+      "required": ["success"],
+      "properties": {
+        "success": {"type": "boolean", "enum": [true]},
+        "data": {"type": "object"},
+        "message": {"type": "string"},
+        "correlation_id": {"type": "string"}
+      }
+    },
+    "canonical_error": {
+      "required": ["success", "error"],
+      "properties": {
+        "success": {"type": "boolean", "enum": [false]},
+        "error": {"description": "Public error message string or structured {code, message, details} object"},
+        "code": {"type": "string"},
+        "correlation_id": {"type": "string"}
+      }
+    },
+    "notes": "Published dle-gateway.v1 endpoints retain their exact pinned response envelopes for v1 compatibility."
+  },
+  "deprecations": {
+    "result_storage.minio_ciphertext": {
+      "status": "deprecated",
+      "replacement_v2": "object_store_ciphertext",
+      "wire_compatible_v1": true,
+      "note": "Retained in v1 enum for wire compatibility; reserved v2 value is object_store_ciphertext."
+    },
+    "ChatResponse.confidence_score": {
+      "status": "deprecated",
+      "replacement": "governance_score",
+      "wire_compatible_v1": true
+    },
+    "ChatResponse.confidence_measurement": {
+      "status": "deprecated",
+      "replacement": "governance_score_measurement",
+      "wire_compatible_v1": true
+    }
+  },
   "query_parameters": {
     "/gateway/runs": {
       "get": {
@@ -176,7 +215,7 @@
         "virtual_model": {"type": "string", "enum": ["dle-standard", "dle-enhanced", "dle-local-review"]},
         "run_ukg_pipeline": {"type": "boolean"},
         "mode": {"type": "string", "enum": ["standard", "enhanced", "local_review", "simulation"]},
-        "provider": {"type": "string", "enum": ["openai", "google", "gemini"]},
+        "provider": {"type": "string", "enum": ["openai", "google", "gemini", "anthropic"]},
         "model": {"type": "string"},
         "constraints": {"type": "object"},
         "temperature": {"type": "number"},

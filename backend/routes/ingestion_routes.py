@@ -128,14 +128,16 @@ def _job_file_states(job: IngestionJob, *, limit: int = 100) -> list[dict]:
     for source_file in files:
         file_nodes = chunk_ids_by_file.get(source_file.id, [])
 
-        def destination_status(destination: str) -> str:
-            if not file_nodes:
-                return (
-                    "not_applicable" if source_file.status == "rejected" else "pending"
-                )
+        def destination_status(
+            destination: str,
+            _file_nodes=file_nodes,
+            _status=source_file.status,
+        ) -> str:
+            if not _file_nodes:
+                return "not_applicable" if _status == "rejected" else "pending"
             observed = {
                 state_by_node_destination.get((node_uid, destination), "pending")
-                for node_uid in file_nodes
+                for node_uid in _file_nodes
             }
             return observed.pop() if len(observed) == 1 else "partial"
 

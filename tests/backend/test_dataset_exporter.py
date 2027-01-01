@@ -805,3 +805,348 @@ def test_release_preparation_route_passes_bounded_owner_request(
     assert kwargs["target_environment"] == "staging"
     assert kwargs["target_bit_depth"] == 8
     assert kwargs["experiment_observations"] == {}
+
+
+@pytest.mark.parametrize(
+    ("label", "secret"),
+    [
+        ("openai_proj", "sk-" + "proj-" + "AbCdEfGhIjKlMnOpQrStUvWx123456"),
+        ("anthropic", "sk-" + "ant-" + "api03-AbCdEfGhIjKlMnOpQrStUvWx123456"),
+        ("aws_akia", "AK" + "IA" + "IOSFODNN7EXAMPLE"),
+        ("aws_asia", "AS" + "IA" + "IOSFODNN7EXAMPLE"),
+        ("github_ghp", "gh" + "p_" + "1234567890abcdefghijklmnopqrstuvwx"),
+        ("github_gho", "gh" + "o_" + "1234567890abcdefghijklmnopqrstuvwx"),
+        ("github_pat", "github_" + "pat_" + "11AAAAAA0123456789abcdef_xyz"),
+        (
+            "jwt",
+            "eyJ"
+            + "hbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9."
+            + "eyJzdWIiOiIxMjM0NTY3ODkwIn0."
+            + "SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c",
+        ),
+        (
+            "pem_rsa",
+            "-----BEGIN "
+            + "RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEA1234567890abcdef\n-----END "
+            + "RSA PRIVATE KEY-----",
+        ),
+        (
+            "pem_pkcs8",
+            "-----BEGIN "
+            + "PRIVATE KEY-----\nMIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEH\n-----END "
+            + "PRIVATE KEY-----",
+        ),
+        (
+            "pem_encrypted",
+            "-----BEGIN "
+            + "RSA PRIVATE KEY-----\nProc-Type: 4,ENCRYPTED\nDEK-Info: AES-128-CBC,0123456789ABCDEF\n\nMIIEowIBAAKCAQEA\n-----END "
+            + "RSA PRIVATE KEY-----",
+        ),
+        ("us_phone_dash", "555-123-4567"),
+        ("us_phone_parens", "(555) 123-4567"),
+        ("us_phone_country", "+1 555.123.4567"),
+        ("us_phone_tollfree", "1-800-555-0199"),
+        ("street_address", "742 Evergreen Terrace"),
+        ("street_address_dir", "1600 N. Pennsylvania Ave."),
+        ("dob_iso", "DOB: 1990-05-14"),
+        ("dob_phrase", "Date of Birth: 05/14/1990"),
+        ("dob_month", "born May 14, 1990"),
+        ("mrn_colon", "MRN: 12345678"),
+        ("mrn_full", "Medical Record Number: AB-00451239"),
+        ("mrn_hash", "MRN#99887766"),
+    ],
+)
+def test_privacy_redactor_expanded_up29_patterns(label: str, secret: str):
+    raw_text = f"prefix {secret} suffix"
+    redacted = PrivacyRedactor.redact_text(raw_text)
+
+    assert secret not in redacted, label
+    assert "[REDACTED_SECRET]" in redacted, label
+
+
+def test_privacy_redactor_preserves_benign_text():
+    benign = (
+        "Design an antibiotic stewardship program at timestamp 2026-07-13T20:00:00+00:00 "
+        "with run_id 00000000-0000-0000-0000-000000000001 across 17 axes."
+    )
+    assert PrivacyRedactor.redact_text(benign) == benign
+
+
+@pytest.mark.parametrize(
+    "case_name",
+    [
+        "plain_100k",
+        "sk_proj_100k",
+        "pem_many_unclosed",
+        "pem_long_unclosed",
+        "street_repeat",
+        "jwt_prefix",
+        "digits_repeat",
+        "mrn_long",
+    ],
+)
+def test_privacy_redactor_redos_timing_guard(case_name: str):
+    import time
+
+    payloads = {
+        "plain_100k": "a" * 100_000,
+        "sk_proj_100k": ("sk-" + "proj-") + ("a" * 100_000),
+        "pem_many_unclosed": ("-----BEGIN " + "PRIVATE KEY-----") * 3_700,
+        "pem_long_unclosed": ("-----BEGIN " + "PRIVATE KEY-----") + ("A" * 100_000),
+        "street_repeat": "123 Main " * 11_200,
+        "jwt_prefix": "eyJ" + ("a" * 100_000),
+        "digits_repeat": "1234-5678-" * 10_000,
+        "mrn_long": "MRN: " + ("X" * 100_000),
+    }
+    payload = payloads[case_name]
+    start = time.perf_counter()
+    PrivacyRedactor.redact_text(payload)
+    elapsed_ms = (time.perf_counter() - start) * 1000.0
+    assert elapsed_ms < 50.0, f"{case_name} took {elapsed_ms:.2f} ms on 100 KB input"
+
+
+def test_dpo_pair_builder_rejects_identical_trace_object(sample_trace: dict):
+    with pytest.raises(ValueError, match=r"identical \(trace, trace\)"):
+        DatasetExporter._build_dpo_row(sample_trace, sample_trace)
+
+
+def test_dpo_pair_builder_rejects_equal_copy_and_nested_self(
+    tmp_path: Path, sample_trace: dict
+):
+    with pytest.raises(ValueError, match="identical chosen and rejected traces"):
+        DatasetExporter._build_dpo_row(sample_trace, dict(sample_trace))
+
+    self_nested = dict(sample_trace)
+    self_nested["rejected_trace"] = self_nested
+    with pytest.raises(ValueError, match=r"identical \(trace, trace\)"):
+        DatasetExporter.export_dataset(
+            traces=[self_nested],
+            export_type="dpo",
+            output_path=tmp_path / "dpo_self.jsonl",
+            min_confidence=0.95,
+            format_type="jsonl",
+            base_dir=tmp_path,
+        )
+
+
+def test_dpo_pair_builder_rejects_same_source_id_or_answer(
+    tmp_path: Path, sample_trace: dict
+):
+    same_source = dict(
+        sample_trace,
+        rejected_answer="Different rejected answer.",
+        rejection_reason="Policy veto.",
+        rejected_source_id=sample_trace["run_id"],
+    )
+    with pytest.raises(ValueError, match="distinct rejected_source_id"):
+        DatasetExporter.export_dataset(
+            traces=[same_source],
+            export_type="dpo",
+            output_path=tmp_path / "dpo_same_id.jsonl",
+            min_confidence=0.95,
+            format_type="jsonl",
+            base_dir=tmp_path,
+        )
+
+    missing_source = dict(
+        sample_trace,
+        rejected_answer="Different rejected answer.",
+        rejection_reason="Policy veto.",
+    )
+    with pytest.raises(ValueError, match="real rejected answer"):
+        DatasetExporter.export_dataset(
+            traces=[missing_source],
+            export_type="dpo",
+            output_path=tmp_path / "dpo_no_id.jsonl",
+            min_confidence=0.95,
+            format_type="jsonl",
+            base_dir=tmp_path,
+        )
+
+    same_answer = dict(
+        sample_trace,
+        rejected_answer=sample_trace["released_answer"],
+        rejection_reason="Policy veto.",
+        rejected_source_id="candidate-9",
+    )
+    with pytest.raises(ValueError, match="chosen and rejected answers must differ"):
+        DatasetExporter.export_dataset(
+            traces=[same_answer],
+            export_type="dpo",
+            output_path=tmp_path / "dpo_same_answer.jsonl",
+            min_confidence=0.95,
+            format_type="jsonl",
+            base_dir=tmp_path,
+        )
+
+
+def test_dpo_export_accepts_distinct_nested_rejected_trace(
+    tmp_path: Path, sample_trace: dict
+):
+    nested_trace = dict(
+        sample_trace,
+        rejected_trace={
+            "run_id": "candidate-2",
+            "rejected_answer": "Superseded lower-quality draft.",
+            "rejection_reason": "Failed truthgate review.",
+        },
+    )
+    out_file = tmp_path / "dpo_nested.jsonl"
+    result = DatasetExporter.export_dataset(
+        traces=[nested_trace],
+        export_type="dpo",
+        output_path=out_file,
+        min_confidence=0.95,
+        format_type="jsonl",
+        base_dir=tmp_path,
+    )
+    assert result["exported_rows"] == 1
+    row = json.loads(out_file.read_text(encoding="utf-8").strip())
+    assert row["metadata"]["run_id_chosen"] == sample_trace["run_id"]
+    assert row["metadata"]["run_id_rejected"] == "candidate-2"
+
+
+@pytest.mark.parametrize("export_type", ["dpo", "DPO", " dpo "])
+def test_dpo_stays_blocked_at_db_and_capture_boundaries(
+    tmp_path: Path, export_type: str
+):
+    with pytest.raises(ValueError, match="Database DPO export is unavailable"):
+        DatasetExporter.export_from_db(
+            db_session=MagicMock(),
+            export_type=export_type,
+            output_path=tmp_path / "blocked.jsonl",
+            base_dir=tmp_path,
+        )
+    with pytest.raises(ValueError, match="Database DPO export is unavailable"):
+        DatasetExporter.export_from_capture(
+            export_type=export_type,
+            output_path=tmp_path / "blocked.jsonl",
+            base_dir=tmp_path,
+        )
+
+
+@pytest.mark.parametrize(
+    "stage",
+    [
+        {"stage": "L1_Unmeasured"},
+        {"stage": "L2_Null", "status": None},
+        {"stage": "L3_Empty", "status": ""},
+        {"stage": "L4_Unknown", "status": "unknown"},
+        {"stage": "L5_Pending", "status": "pending"},
+        {"stage": "L6_Skipped", "status": "skipped"},
+        {"stage": "L7_Running", "status": "running"},
+    ],
+)
+def test_prm_unmeasured_stage_defaults_to_none_not_positive_one(
+    tmp_path: Path, sample_trace: dict, stage: dict
+):
+    trace = dict(sample_trace, stages=[stage])
+    out_file = tmp_path / "prm_unmeasured.jsonl"
+    result = DatasetExporter.export_dataset(
+        traces=[trace],
+        export_type="prm",
+        output_path=out_file,
+        min_confidence=0.95,
+        format_type="jsonl",
+        base_dir=tmp_path,
+    )
+    assert result["exported_rows"] == 1
+    row = json.loads(out_file.read_text(encoding="utf-8").strip())
+    assert row["labels"] == [None]
+    assert row["metadata"]["passed_steps"] == 0
+    assert row["metadata"]["failed_steps"] == 0
+    assert row["metadata"]["unmeasured_steps"] == 1
+    assert row["metadata"]["has_unmeasured_steps"] is True
+
+
+def test_prm_mixed_and_explicit_scores(tmp_path: Path, sample_trace: dict):
+    mixed_trace = dict(
+        sample_trace,
+        stages=[
+            {"stage": "L1_Init", "status": "completed"},
+            {"stage": "L2_Review", "status": "unknown"},
+            {"stage": "L3_Check", "status": "failed", "error": "Mismatch"},
+        ],
+    )
+    mixed_out = tmp_path / "prm_mixed.jsonl"
+    DatasetExporter.export_dataset(
+        traces=[mixed_trace],
+        export_type="prm",
+        output_path=mixed_out,
+        min_confidence=0.95,
+        format_type="jsonl",
+        base_dir=tmp_path,
+    )
+    mixed_row = json.loads(mixed_out.read_text(encoding="utf-8").strip())
+    assert mixed_row["labels"] == [1.0, None, -1.0]
+    assert mixed_row["metadata"]["passed_steps"] == 1
+    assert mixed_row["metadata"]["failed_steps"] == 1
+    assert mixed_row["metadata"]["unmeasured_steps"] == 1
+    assert mixed_row["metadata"]["has_unmeasured_steps"] is True
+    assert mixed_row["metadata"]["label_source"] == "recorded_stage_status"
+
+    scored_trace = dict(
+        sample_trace,
+        stages=[
+            {"stage": "L1_Init", "status": "completed", "score": 0.42},
+            {"stage": "L2_Verify", "status": "unknown", "reward": -0.25},
+        ],
+    )
+    scored_out = tmp_path / "prm_scored.jsonl"
+    DatasetExporter.export_dataset(
+        traces=[scored_trace],
+        export_type="prm",
+        output_path=scored_out,
+        min_confidence=0.95,
+        format_type="jsonl",
+        base_dir=tmp_path,
+    )
+    scored_row = json.loads(scored_out.read_text(encoding="utf-8").strip())
+    assert scored_row["labels"] == [0.42, -0.25]
+    assert scored_row["metadata"]["label_source"] == "explicit_stage_score"
+    assert scored_row["metadata"]["has_unmeasured_steps"] is False
+
+
+@pytest.mark.parametrize("bad_score", [True, False, float("nan"), float("inf"), "bad"])
+def test_prm_rejects_invalid_explicit_scores(bad_score):
+    with pytest.raises(ValueError, match="finite numeric value"):
+        DatasetExporter._build_prm_row(
+            {
+                "run_id": "run-bad-score",
+                "query": "q",
+                "stages": [{"stage": "L1", "score": bad_score}],
+            }
+        )
+
+
+def test_prm_omitted_confidence_is_none():
+    row = DatasetExporter._build_prm_row(
+        {
+            "run_id": "run-no-conf",
+            "query": "q",
+            "stages": [{"stage": "L1"}],
+        }
+    )
+    assert row["labels"] == [None]
+    assert row["metadata"]["confidence"] is None
+
+
+def test_prm_parquet_export_handles_none_labels(tmp_path: Path, sample_trace: dict):
+    trace = dict(
+        sample_trace,
+        stages=[
+            {"stage": "L1", "status": "completed"},
+            {"stage": "L2", "status": "unknown"},
+        ],
+    )
+    out_file = tmp_path / "prm_nulls.parquet"
+    result = DatasetExporter.export_dataset(
+        traces=[trace],
+        export_type="prm",
+        output_path=out_file,
+        min_confidence=0.95,
+        format_type="parquet",
+        base_dir=tmp_path,
+    )
+    assert result["status"] == "success"
+    assert result["exported_rows"] == 1

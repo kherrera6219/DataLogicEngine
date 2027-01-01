@@ -52,7 +52,10 @@ from backend.llm_gateway.providers import (
     GoogleProvider,
     OpenAIProvider,
 )
+from backend.llm_gateway.providers.anthropic import AnthropicMissingOutputError
 from backend.llm_gateway.providers.google import GoogleMissingOutputError
+from backend.llm_gateway.providers.openai import OpenAIMissingOutputError
+from backend.runtime.metrics import GATEWAY_PROMETHEUS_METRICS
 
 logger = logging.getLogger(__name__)
 
@@ -60,6 +63,14 @@ logger = logging.getLogger(__name__)
 # prompts. Gemini enforces this value server-side via X-Server-Timeout and
 # answers 504 when it expires, so it must cover a full reasoning turn.
 DEFAULT_PROVIDER_TIMEOUT_SECONDS = 120
+# Keep HTTP/socket timeouts strictly above the application provider timeout so
+# asyncio.wait_for owns timeout handling instead of premature socket resets.
+PROVIDER_SOCKET_TIMEOUT_HEADROOM_SECONDS = 15.0
+MODE_RETRY_CAPS: dict[str, int] = {
+    "standard": 1,
+    "enhanced": 2,
+    "local_review": 0,
+}
 
 
 def _missing_output_failure(usage: dict[str, Any]) -> dict[str, Any]:
@@ -189,11 +200,89 @@ class _CircuitAttempt:
         self.breaker._finish(self, None)
 
 
+_CB_ADMIT_LUA = """
+local key = KEYS[1]
+local now = tonumber(ARGV[1])
+local recovery = tonumber(ARGV[2])
+local state = redis.call('HGET', key, 'state') or 'CLOSED'
+local gen = tonumber(redis.call('HGET', key, 'generation') or '0')
+local opened_at = tonumber(redis.call('HGET', key, 'opened_at') or '0')
+if state == 'CLOSED' then
+  return {1, 'CLOSED', gen, 0}
+end
+if state == 'OPEN' and (now - opened_at) > recovery then
+  redis.call('HSET', key, 'state', 'HALF_OPEN')
+  redis.call('EXPIRE', key, math.max(recovery * 2, 10))
+  return {1, 'HALF_OPEN', gen, 1}
+end
+return {0, state, gen, 0}
+"""
+
+_CB_FINISH_LUA = """
+local key = KEYS[1]
+local now = tonumber(ARGV[1])
+local recovery = tonumber(ARGV[2])
+local threshold = tonumber(ARGV[3])
+local outcome = ARGV[4]
+local attempt_gen = tonumber(ARGV[5])
+local has_attempt = tonumber(ARGV[6])
+local probing = tonumber(ARGV[7])
+local state = redis.call('HGET', key, 'state') or 'CLOSED'
+local gen = tonumber(redis.call('HGET', key, 'generation') or '0')
+local failures = tonumber(redis.call('HGET', key, 'failures') or '0')
+local ttl = math.max(recovery * 2, 10)
+if has_attempt == 0 then
+  if state ~= 'CLOSED' then
+    return {state, failures, gen}
+  end
+else
+  if attempt_gen ~= gen then
+    return {state, failures, gen}
+  end
+  if outcome == 'abandon' and probing == 0 then
+    return {state, failures, gen}
+  end
+end
+if outcome == 'success' then
+  if state == 'HALF_OPEN' then
+    gen = gen + 1
+  end
+  redis.call('HSET', key, 'state', 'CLOSED', 'failures', 0, 'generation', gen, 'opened_at', 0)
+  redis.call('EXPIRE', key, ttl)
+  return {'CLOSED', 0, gen}
+end
+if outcome == 'failure' then
+  failures = failures + 1
+end
+redis.call('HSET', key, 'failures', failures, 'opened_at', now)
+if state == 'HALF_OPEN' or failures >= threshold then
+  gen = gen + 1
+  state = 'OPEN'
+  redis.call('HSET', key, 'state', 'OPEN', 'generation', gen)
+end
+redis.call('EXPIRE', key, ttl)
+return {state, failures, gen}
+"""
+
+_CB_REDIS_FALLBACK_ERRORS = (OSError, RuntimeError, ValueError, TypeError)
+
+
 class CircuitBreaker:
-    """Reject late outcomes from before an outage or an earlier recovery probe."""
+    """Reject late outcomes from before an outage or an earlier recovery probe.
+
+    Optionally backs state with atomic Redis TTL Lua scripts when a Redis client
+    is provided, falling back cleanly to local thread-safe state if Redis is
+    unconfigured or unreachable.
+    """
 
     def __init__(
-        self, name: str, failure_threshold: int = 5, recovery_timeout: int = 60
+        self,
+        name: str,
+        failure_threshold: int = 5,
+        recovery_timeout: int = 60,
+        *,
+        redis_client: Any = None,
+        key_prefix: str = "dle:cb",
     ):
         self.name = name
         self.failure_threshold = failure_threshold
@@ -203,10 +292,107 @@ class CircuitBreaker:
         self.last_failure_time: Optional[datetime] = None
         self._lock = Lock()
         self._generation = 0
+        self._redis = redis_client
+        self._redis_key = f"{str(key_prefix).strip() or 'dle:cb'}:{name}"
+        self._last_redis_error: Optional[str] = None
         self._legacy_attempt: ContextVar[_CircuitAttempt | None] = ContextVar(
             "legacy_circuit_attempt", default=None
         )
         self._legacy_probe: _CircuitAttempt | None = None
+
+    @property
+    def backend_mode(self) -> str:
+        """Report whether the breaker is local-only, Redis-backed, or in fallback."""
+        if self._redis is None:
+            return "local"
+        if self._last_redis_error is not None:
+            return "local_fallback"
+        return "redis"
+
+    @property
+    def last_redis_error(self) -> Optional[str]:
+        return self._last_redis_error
+
+    def _redis_admit(self) -> tuple[bool, _CircuitAttempt | None]:
+        if self._redis is None:
+            return False, None
+        now_ts = datetime.now(UTC).timestamp()
+        try:
+            allowed_raw, state_raw, gen_raw, probing_raw = self._redis.eval(
+                _CB_ADMIT_LUA,
+                1,
+                self._redis_key,
+                now_ts,
+                self.recovery_timeout,
+            )
+            state_str = (
+                state_raw.decode("utf-8")
+                if isinstance(state_raw, bytes)
+                else str(state_raw)
+            )
+            self.state = state_str
+            self._generation = int(gen_raw)
+            self._last_redis_error = None
+            if not int(allowed_raw):
+                return True, None
+            return True, _CircuitAttempt(self, self._generation, bool(int(probing_raw)))
+        except _CB_REDIS_FALLBACK_ERRORS as exc:
+            self._last_redis_error = type(exc).__name__
+            logger.warning(
+                "CircuitBreaker Redis admit failed for %s (%s); using local state",
+                self.name,
+                self._last_redis_error,
+            )
+            return False, None
+
+    def _redis_finish(
+        self, attempt: _CircuitAttempt | None, success: bool | None
+    ) -> bool:
+        if self._redis is None:
+            return False
+        outcome = (
+            "success" if success else ("failure" if success is False else "abandon")
+        )
+        now_ts = datetime.now(UTC).timestamp()
+        try:
+            state_raw, failures_raw, gen_raw = self._redis.eval(
+                _CB_FINISH_LUA,
+                1,
+                self._redis_key,
+                now_ts,
+                self.recovery_timeout,
+                self.failure_threshold,
+                outcome,
+                attempt.generation if attempt is not None else 0,
+                1 if attempt is not None else 0,
+                1 if (attempt is not None and attempt.probing) else 0,
+            )
+            state_str = (
+                state_raw.decode("utf-8")
+                if isinstance(state_raw, bytes)
+                else str(state_raw)
+            )
+            prev_state = self.state
+            self.state = state_str
+            self.failures = int(failures_raw)
+            self._generation = int(gen_raw)
+            if outcome == "failure":
+                self.last_failure_time = datetime.now(UTC)
+            elif outcome == "success":
+                self.last_failure_time = None
+            self._last_redis_error = None
+            if self.state == "OPEN" and prev_state != "OPEN":
+                logger.error("Provider circuit opened")
+            GATEWAY_PROMETHEUS_METRICS.set_circuit_breaker_state(self.name, self.state)
+            return True
+        except _CB_REDIS_FALLBACK_ERRORS as exc:
+            self._last_redis_error = type(exc).__name__
+            logger.warning(
+                "CircuitBreaker Redis finish failed for %s (%s); using local state",
+                self.name,
+                self._last_redis_error,
+            )
+            return False
 
     def acquire_attempt(self, stack: ExitStack) -> _CircuitAttempt | None:
         """Admit one call and attach cleanup to that exact attempt."""
@@ -217,6 +403,9 @@ class CircuitBreaker:
             return attempt
 
     def _admit(self) -> _CircuitAttempt | None:
+        handled, redis_attempt = self._redis_admit()
+        if handled:
+            return redis_attempt
         if self.state == "CLOSED":
             return _CircuitAttempt(self, self._generation, False)
         if (
@@ -231,17 +420,24 @@ class CircuitBreaker:
 
     def _finish(self, attempt: _CircuitAttempt | None, success: bool | None) -> None:
         with self._lock:
+            if attempt is not None:
+                if attempt.settled:
+                    return
+                attempt.settled = True
+                if attempt is self._legacy_probe:
+                    self._legacy_probe = None
+                if success is None and not attempt.probing:
+                    return
+            if self._redis_finish(attempt, success):
+                return
             if attempt is None:
                 # Legacy callers can report a failure without a prior admission.
                 # They cannot resolve an outage or take over a leased probe.
                 if self.state != "CLOSED":
                     return
             else:
-                if attempt.settled or attempt.generation != self._generation:
+                if attempt.generation != self._generation:
                     return
-                attempt.settled = True
-                if attempt is self._legacy_probe:
-                    self._legacy_probe = None
                 if success is None and not attempt.probing:
                     return
             if success:
@@ -249,6 +445,9 @@ class CircuitBreaker:
                     self._generation += 1
                 self.failures = 0
                 self.state = "CLOSED"
+                GATEWAY_PROMETHEUS_METRICS.set_circuit_breaker_state(
+                    self.name, self.state
+                )
                 return
             if success is False:
                 self.failures += 1
@@ -257,6 +456,7 @@ class CircuitBreaker:
                 self._generation += 1
                 self.state = "OPEN"
                 logger.error("Provider circuit opened")
+            GATEWAY_PROMETHEUS_METRICS.set_circuit_breaker_state(self.name, self.state)
 
     # Boolean admission is retained for existing synchronous callers. Governed
     # execution always holds an explicit attempt, including across awaits.
@@ -379,6 +579,15 @@ class NetworkState:
             return []
 
 
+_default_orchestrator_factory: Any = None
+
+
+def register_orchestrator_factory(factory: Any) -> None:
+    """Register GovernedExecutionOrchestrator factory without a static cycle."""
+    global _default_orchestrator_factory
+    _default_orchestrator_factory = factory
+
+
 class LLMGateway:
     """
     Main gateway class that routes requests through UKG SDK.
@@ -402,7 +611,20 @@ class LLMGateway:
     def _get_circuit_breaker(self, provider_id: str) -> CircuitBreaker:
         with self._breaker_registry_lock:
             if provider_id not in self._circuit_breakers:
-                self._circuit_breakers[provider_id] = CircuitBreaker(provider_id)
+                redis_client = getattr(self, "_redis_client", None)
+                if redis_client is None:
+                    try:
+                        from flask import current_app, has_app_context
+
+                        if has_app_context():
+                            redis_client = current_app.extensions.get(
+                                "dle_redis_client"
+                            )
+                    except (ImportError, RuntimeError):
+                        redis_client = None
+                self._circuit_breakers[provider_id] = CircuitBreaker(
+                    provider_id, redis_client=redis_client
+                )
             return self._circuit_breakers[provider_id]
 
     @classmethod
@@ -571,16 +793,44 @@ class LLMGateway:
             maximum=300,
         )
 
+    def _provider_client_timeout_seconds(self, provider_record: Any) -> float:
+        """Return HTTP/socket timeout strictly above the application timeout."""
+        return (
+            float(self._provider_timeout_seconds(provider_record))
+            + PROVIDER_SOCKET_TIMEOUT_HEADROOM_SECONDS
+        )
+
+    @staticmethod
+    def _clamp_retry_budget(value: int, cap: int, *, label: str) -> int:
+        if value > cap:
+            logger.warning(
+                "LLM_PROVIDER_MAX_RETRIES=%d exceeds %s cap=%d; clamping",
+                value,
+                label,
+                cap,
+            )
+            return cap
+        return max(0, value)
+
     def _provider_max_retries(self, provider_record: Any) -> int:
-        env_default = self._positive_int(
-            os.environ.get("LLM_PROVIDER_MAX_RETRIES"), 3, minimum=1, maximum=10
-        )
-        return self._positive_int(
-            getattr(provider_record, "max_retries", None),
-            env_default,
-            minimum=1,
-            maximum=10,
-        )
+        raw_env = os.environ.get("LLM_PROVIDER_MAX_RETRIES")
+        raw = getattr(provider_record, "max_retries", None)
+        if raw is None and raw_env is not None:
+            parsed_env = self._positive_int(raw_env, 2, minimum=1, maximum=100)
+            return self._clamp_retry_budget(
+                parsed_env, MODE_RETRY_CAPS["enhanced"], label="enhanced"
+            )
+        env_default = self._positive_int(raw_env, 2, minimum=1, maximum=10)
+        return self._positive_int(raw, env_default, minimum=1, maximum=10)
+
+    def effective_retry_budget(
+        self, provider_record: Any, mode: Any = "standard"
+    ) -> int:
+        """Return locked retry budget clamped to mode cap (standard=1, enhanced=2)."""
+        mode_value = str(getattr(mode, "value", mode) or "standard").strip().lower()
+        cap = MODE_RETRY_CAPS.get(mode_value, MODE_RETRY_CAPS["standard"])
+        configured = self._provider_max_retries(provider_record)
+        return self._clamp_retry_budget(configured, cap, label=f"mode={mode_value}")
 
     @staticmethod
     def _is_rate_limit_error(error: Optional[str]) -> bool:
@@ -614,7 +864,7 @@ class LLMGateway:
         short backoff (the rate-limit window resets on the provider's side, not
         after a few milliseconds of sleep).
         """
-        if not error:
+        if not error or LLMGateway._is_rate_limit_error(error):
             return False
 
         lowered = str(error).lower()
@@ -628,13 +878,6 @@ class LLMGateway:
             "not allowed",
             "unsupported model",
             "invalid request",
-            # Rate limiting is handled separately — not retried, not a circuit failure.
-            "429",
-            "rate limit",
-            "rate_limit",
-            "quota exceeded",
-            "insufficient_quota",
-            "billing",
         )
         if any(marker in lowered for marker in non_retryable_markers):
             return False
@@ -694,16 +937,16 @@ class LLMGateway:
         """Execute the canonical versioned governed contract."""
 
         from backend.governed_execution.contracts import GovernedRequest
-        from backend.governed_execution.orchestrator import (
-            GovernedExecutionOrchestrator,
-        )
+
+        if _default_orchestrator_factory is None:
+            raise RuntimeError("governed_orchestrator_factory_not_registered")
 
         governed_request = (
             request
             if isinstance(request, GovernedRequest)
             else GovernedRequest.from_gateway(request)
         )
-        return await GovernedExecutionOrchestrator(self).execute(governed_request)
+        return await _default_orchestrator_factory(self).execute(governed_request)
 
     async def process(
         self, request: "GatewayRequest | GovernedRequest"
@@ -780,9 +1023,9 @@ class LLMGateway:
     ) -> AsyncIterator[dict[str, Any]]:
         """Emit live governed stage events and validated answer deltas."""
         from backend.governed_execution.contracts import GovernedRequest
-        from backend.governed_execution.orchestrator import (
-            GovernedExecutionOrchestrator,
-        )
+
+        if _default_orchestrator_factory is None:
+            raise RuntimeError("governed_orchestrator_factory_not_registered")
 
         governed_request = (
             request
@@ -824,7 +1067,7 @@ class LLMGateway:
                 )
 
         execution = asyncio.create_task(
-            GovernedExecutionOrchestrator(self, event_sink=event_sink).execute(
+            _default_orchestrator_factory(self, event_sink=event_sink).execute(
                 governed_request
             )
         )
@@ -969,24 +1212,24 @@ class LLMGateway:
         if not api_key:
             raise ValueError(f"No API key available for {provider_type}")
 
-        timeout_seconds = self._provider_timeout_seconds(provider_record)
+        client_timeout_seconds = self._provider_client_timeout_seconds(provider_record)
         if provider_type == "openai":
             return OpenAIProvider(
                 api_key=api_key,
                 base_url=getattr(provider_record, "endpoint", None),
-                timeout_seconds=timeout_seconds,
+                timeout_seconds=client_timeout_seconds,
             )
         if provider_type == "google":
             return GoogleProvider(
                 api_key=api_key,
                 base_url=getattr(provider_record, "endpoint", None),
-                timeout_seconds=timeout_seconds,
+                timeout_seconds=client_timeout_seconds,
             )
         if provider_type == "anthropic":
             return AnthropicProvider(
                 api_key=api_key,
                 base_url=getattr(provider_record, "endpoint", None),
-                timeout_seconds=timeout_seconds,
+                timeout_seconds=client_timeout_seconds,
             )
         raise ValueError(f"Unsupported provider: {provider_type}")
 
@@ -1310,7 +1553,11 @@ class LLMGateway:
                 "completion": completion.to_dict(),
                 "web_grounding": raw.get("web_grounding"),
             }
-        except GoogleMissingOutputError as exc:
+        except (
+            AnthropicMissingOutputError,
+            GoogleMissingOutputError,
+            OpenAIMissingOutputError,
+        ) as exc:
             return _missing_output_failure(exc.usage)
         except Exception as e:
             return {"ok": False, "error": str(e), "exception": e}
@@ -1612,6 +1859,10 @@ class LLMGateway:
 
 # Singleton instance
 _gateway_instance = None
+
+from backend.truth_engine.truth_core.engine import register_gateway_factory
+
+register_gateway_factory(LLMGateway)
 
 
 def get_gateway() -> LLMGateway:

@@ -212,14 +212,14 @@ def migrate_links(authority: dict[str, Any], *, root: Path = ROOT) -> dict[str, 
             continue
         original = path.read_text(encoding="utf-8")
 
-        def replace_link(match: re.Match[str]) -> str:
+        def replace_link(match: re.Match[str], _path: Path = path) -> str:
             nonlocal changed_links
-            resolved, anchor = _resolve_link(path, match.group(2), root)
+            resolved, anchor = _resolve_link(_path, match.group(2), root)
             if resolved not in routes:
                 return match.group(0)
             target = routes[resolved]
             target_path = root / target
-            relative_target = os.path.relpath(target_path, path.parent).replace(
+            relative_target = os.path.relpath(target_path, _path.parent).replace(
                 "\\", "/"
             )
             changed_links += 1

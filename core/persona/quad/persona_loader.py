@@ -26,7 +26,7 @@ class PersonaLoader:
     - Customizing personas for specific domains or use cases
     """
 
-    def __init__(self, storage_path: str = None):
+    def __init__(self, storage_path: Optional[str] = None):
         """
         Initialize the persona loader.
 
@@ -34,7 +34,7 @@ class PersonaLoader:
             storage_path: Path to persona storage (file or directory)
         """
         self.storage_path = storage_path or os.path.join("data", "personas_db.json")
-        self.personas_by_type = {
+        self.personas_by_type: Dict[str, Dict[str, Any]] = {
             "knowledge": {},  # Axis 8
             "sector": {},  # Axis 9
             "regulatory": {},  # Axis 10
@@ -42,7 +42,9 @@ class PersonaLoader:
         }
 
         # Domain-specific persona mappings
-        self.domain_mappings = {}  # domain -> persona_ids for each type
+        self.domain_mappings: Dict[
+            str, Dict[str, List[str]]
+        ] = {}  # domain -> persona_ids for each type
 
         # Try to load personas from storage
         self._load_personas()
@@ -94,7 +96,7 @@ class PersonaLoader:
             data = {"personas": [], "domain_mappings": self.domain_mappings}
 
             # Add all personas
-            for persona_type, personas in self.personas_by_type.items():
+            for _persona_type, personas in self.personas_by_type.items():
                 for persona in personas.values():
                     data["personas"].append(persona.to_dict())
 
@@ -189,7 +191,7 @@ class PersonaLoader:
         return True
 
     def select_personas_for_query(
-        self, query: str, context: Dict[str, Any] = None
+        self, query: str, context: Optional[Dict[str, Any]] = None
     ) -> Dict[str, str]:
         """
         Select the most appropriate personas for a query based on context.
@@ -244,7 +246,7 @@ class PersonaLoader:
         Returns:
             A dictionary mapping persona types to lists of created persona IDs
         """
-        created_personas = {
+        created_personas: Dict[str, List[str]] = {
             "knowledge": [],
             "sector": [],
             "regulatory": [],

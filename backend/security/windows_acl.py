@@ -13,6 +13,11 @@ from backend.child_environment import helper_environment
 
 
 SYSTEM_SID = "S-1-5-18"
+BROAD_ACCESS_SIDS = (
+    "S-1-1-0",  # Everyone
+    "S-1-5-11",  # NT AUTHORITY\Authenticated Users
+    "S-1-5-32-545",  # BUILTIN\Users
+)
 BROAD_ACCESS_MARKERS = (
     "everyone",
     "authenticated users",
@@ -56,11 +61,15 @@ def ensure_restricted_user_acl(
         user_sid = _current_user_sid()
         user_grant = f"*{user_sid}:{'(OI)(CI)' if path.is_dir() else ''}F"
         system_grant = f"*{SYSTEM_SID}:{'(OI)(CI)' if path.is_dir() else ''}F"
+        remove_args: list[str] = []
+        for broad_sid in BROAD_ACCESS_SIDS:
+            remove_args.extend(["/remove:g", f"*{broad_sid}"])
         subprocess.run(
             [
                 "icacls",
                 str(path),
                 "/inheritance:r",
+                *remove_args,
                 "/grant:r",
                 user_grant,
                 "/grant:r",
@@ -72,6 +81,10 @@ def ensure_restricted_user_acl(
             text=True,
             timeout=15,
         )
+        if not verify_restricted_user_acl(path):
+            raise RuntimeError(
+                f"Broad-access ACE remained after ACL hardening on {path.name}"
+            )
         return True
     except Exception as exc:
         if required:

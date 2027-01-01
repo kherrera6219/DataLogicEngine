@@ -57,6 +57,56 @@ async def test_run_simulation_success_quick_depth():
 
     responses = [
         "context analysis",
+        "We should store records with encryption and immutable audit logs.",
+        "I agree we should store records with encryption and immutable audit logs.",
+        "Both experts agree to store records with encryption and immutable audit logs.",
+    ]
+    with patch.object(engine, "_call_llm", new=AsyncMock(side_effect=responses)):
+        result = await engine.run_simulation(sim_id, depth="quick")
+
+    assert result["status"] == "completed"
+    assert result["consensus_reached"] is True
+    assert result["metadata"]["consensus"]["reason"] == "explicit_agreement"
+    assert result["budget"]["provider_calls_used"] == 4
+    assert result["event_count"] == 5
+    assert result["events"][-1]["action"] == "SYNTHESIZE"
+    assert (
+        result["final_conclusion"]
+        == "Both experts agree to store records with encryption and immutable audit logs."
+    )
+    assert sim_id not in engine.active_simulations
+
+
+@pytest.mark.asyncio
+async def test_run_simulation_dissenting_agents_set_consensus_false():
+    engine = SimulationEngine()
+    sim_id = engine.create_simulation(
+        "Should we migrate the ledger?", {"tenant": "acme"}
+    )
+
+    responses = [
+        "context analysis",
+        "We should migrate immediately to reduce maintenance.",
+        "I disagree and oppose migrating because compliance controls are unverified.",
+        "No consensus was reached due to unresolved disagreement on compliance risk.",
+    ]
+    with patch.object(engine, "_call_llm", new=AsyncMock(side_effect=responses)):
+        result = await engine.run_simulation(sim_id, depth="quick")
+
+    assert result["status"] == "completed"
+    assert result["consensus_reached"] is False
+    assert result["metadata"]["consensus"]["reason"] == "dissent_detected"
+    assert result["metadata"]["consensus"]["dissenting_turns"] == 1
+    assert result["metadata"]["consensus"]["synthesis_dissent"] is True
+
+
+@pytest.mark.asyncio
+async def test_run_simulation_disjoint_agents_do_not_claim_consensus():
+    engine = SimulationEngine()
+    sim_id = engine.create_simulation("Prioritize Q4 roadmap", {"tenant": "acme"})
+
+    responses = [
+        "context analysis",
         "argument one",
         "argument two",
         "synthesized conclusion",
@@ -65,11 +115,80 @@ async def test_run_simulation_success_quick_depth():
         result = await engine.run_simulation(sim_id, depth="quick")
 
     assert result["status"] == "completed"
-    assert result["consensus_reached"] is True
-    assert result["event_count"] == 5
-    assert result["events"][-1]["action"] == "SYNTHESIZE"
-    assert result["final_conclusion"] == "synthesized conclusion"
-    assert sim_id not in engine.active_simulations
+    assert result["consensus_reached"] is False
+    assert result["metadata"]["consensus"]["reason"] == "no_convergence_detected"
+
+
+@pytest.mark.asyncio
+async def test_run_simulation_preserves_evidence_block_across_all_turns():
+    engine = SimulationEngine()
+    sim_id = engine.create_simulation(
+        "Assess retention obligations",
+        {
+            "_simulation_evidence": [
+                {"citation_label": "S1", "text": "Records retained for 7 years."}
+            ]
+        },
+    )
+    prompts: list[str] = []
+
+    async def recording_call(prompt, persona="default"):
+        prompts.append(prompt)
+        if persona == "Synthesizer":
+            return "Both experts agree to retain records for 7 years [S1]."
+        return "I agree records must be retained for 7 years [S1]."
+
+    with patch.object(engine, "_call_llm", new=recording_call):
+        result = await engine.run_simulation(sim_id, depth="quick")
+
+    assert result["status"] == "completed"
+    assert len(prompts) == 4
+    assert all("[S1] Records retained for 7 years." in prompt for prompt in prompts)
+
+
+@pytest.mark.asyncio
+async def test_run_simulation_records_actual_call_count_on_resume():
+    engine = SimulationEngine()
+    sim_id = engine.create_simulation("Evaluate resumed run", {})
+    resume_state = {
+        "context_analysis": "Already contextualized.",
+        "debate_history": ["I agree on control A."],
+        "events": [],
+    }
+    responses = [
+        "I agree on control A.",
+        "Consensus reached on control A.",
+    ]
+    with patch.object(engine, "_call_llm", new=AsyncMock(side_effect=responses)):
+        result = await engine.run_simulation(
+            sim_id, depth="quick", resume_state=resume_state
+        )
+
+    assert result["status"] == "completed"
+    assert result["budget"]["provider_calls_used"] == 2
+    assert result["budget"]["max_provider_calls"] == 4
+
+
+@pytest.mark.asyncio
+async def test_run_simulation_sanitizes_secrets_and_paths_in_error():
+    engine = SimulationEngine()
+    sim_id = engine.create_simulation("q", {})
+
+    async def leaky_call(*_args, **_kwargs):
+        raise RuntimeError(
+            "api_key=supersecret123 failed at C:\\Users\\admin\\keys.pem for ops@example.com"
+        )
+
+    with patch.object(engine, "_call_llm", new=leaky_call):
+        result = await engine.run_simulation(sim_id, depth="quick")
+
+    assert result["status"] == "failed"
+    error = result["metadata"]["error"]
+    assert "supersecret123" not in error
+    assert "ops@example.com" not in error
+    assert "C:\\Users\\admin" not in error
+    assert "[REDACTED_SECRET]" in error
+    assert "[REDACTED_PATH]" in error
 
 
 @pytest.mark.asyncio

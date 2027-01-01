@@ -191,14 +191,28 @@ def test_high_depth_scan_preserves_original_metadata(ocr_handoff):
 def test_source_ocr_cannot_select_executables_from_the_working_directory(
     tmp_path, monkeypatch
 ):
-    monkeypatch.setattr(
-        image_ocr, "__file__", str(tmp_path / "backend/services/image_ocr.py")
-    )
-    monkeypatch.setattr(sys, "frozen", False, raising=False)
+    monkeypatch.setattr(sys, "platform", "win32")
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("PATH", ".")
-    for name in ("tesseract.exe", "tesseract", "tesseract.cmd"):
+    monkeypatch.setenv("SystemRoot", str(tmp_path / "missing-windows"))
+    for name in ("powershell.exe", "tesseract.exe", "tesseract", "tesseract.cmd"):
         (tmp_path / name).touch(mode=0o755)
+    run = Mock(side_effect=AssertionError("Executed an untrusted program"))
+    monkeypatch.setattr(subprocess, "run", run)
+    with pytest.raises(ValueError, match="missing|unavailable"):
+        DocumentProcessor().process_file(
+            _image_bytes("PNG", "L"), "scan.png", "image/png"
+        )
+    run.assert_not_called()
+
+
+def test_linux_ocr_cannot_select_executables_from_the_working_directory(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("PATH", ".")
+    (tmp_path / "tesseract").touch(mode=0o755)
     run = Mock(side_effect=AssertionError("Executed an untrusted program"))
     monkeypatch.setattr(subprocess, "run", run)
     with pytest.raises(ValueError, match="executable is unavailable"):
@@ -225,29 +239,29 @@ def test_rejects_malformed_or_mismatched_scan(data, mime, message, ocr_handoff):
 
 
 @pytest.fixture
-def frozen_engine(monkeypatch, tmp_path):
-    monkeypatch.setattr(sys, "frozen", True, raising=False)
-    monkeypatch.setattr(sys, "executable", str(tmp_path / "DataLogic_Backend.exe"))
-    directory = tmp_path / "ocr"
-    (directory / "tessdata").mkdir(parents=True)
-    (directory / "tesseract.exe").touch()
-    (directory / "tessdata" / "eng.traineddata").touch()
-    return directory
+def fake_winrt_host(monkeypatch, tmp_path):
+    monkeypatch.setattr(sys, "platform", "win32")
+    ps_exe = tmp_path / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
+    ps_exe.parent.mkdir(parents=True)
+    ps_exe.touch()
+    monkeypatch.setenv("SystemRoot", str(tmp_path))
+    monkeypatch.setenv("OPENAI_API_KEY", "should-not-leak-to-ocr")
+    return ps_exe
 
 
-@pytest.mark.parametrize("missing", ["tesseract.exe", "tessdata/eng.traineddata"])
-def test_frozen_ocr_never_falls_back_to_path(frozen_engine, monkeypatch, missing):
-    (frozen_engine / missing).unlink()
-    monkeypatch.setattr(
-        image_ocr.shutil, "which", Mock(side_effect=AssertionError("PATH fallback"))
-    )
-    with pytest.raises(ValueError, match="engine or English language data is missing"):
-        DocumentProcessor().process_file(
-            _image_bytes("PNG", "L"), "scan.png", "image/png"
-        )
+@pytest.mark.parametrize("system_root", ["", "relative/windows"])
+def test_winrt_ocr_fails_closed_on_invalid_system_root(monkeypatch, system_root):
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setenv("SystemRoot", system_root)
+    with pytest.raises(image_ocr.OcrUnavailable, match="SystemRoot"):
+        image_ocr._winrt_ocr_command()
 
 
-def test_frozen_ocr_accepts_only_scan_bytes_on_stdin(frozen_engine, monkeypatch):
+def test_winrt_ocr_accepts_only_base64_scan_bytes_on_stdin(
+    fake_winrt_host, monkeypatch
+):
+    import base64
+
     run = Mock(
         return_value=subprocess.CompletedProcess([], 0, stdout="Sample €".encode())
     )
@@ -259,13 +273,13 @@ def test_frozen_ocr_accepts_only_scan_bytes_on_stdin(frozen_engine, monkeypatch)
     run.assert_called_once()
     args, options = run.call_args
     command = args[0]
-    assert Path(command[0]) == frozen_engine / "tesseract.exe"
-    assert command[1:3] == ["stdin", "stdout"]
-    assert (
-        Path(command[command.index("--tessdata-dir") + 1]) == frozen_engine / "tessdata"
-    )
+    assert Path(command[0]) == fake_winrt_host
+    assert "-NoProfile" in command
+    assert "-NonInteractive" in command
+    assert "-EncodedCommand" in command
     assert "private" not in repr(command)
-    assert options["input"].startswith(b"\x89PNG")
+    assert base64.b64decode(options["input"]).startswith(b"\x89PNG")
+    assert "OPENAI_API_KEY" not in options["env"]
     assert not options.get("shell")
     assert 0 < options["timeout"] <= 60
     assert options["check"]
@@ -280,10 +294,24 @@ def test_frozen_ocr_accepts_only_scan_bytes_on_stdin(frozen_engine, monkeypatch)
     ],
 )
 def test_ocr_engine_failure_is_not_returned_as_text(
-    frozen_engine, monkeypatch, failure, message
+    fake_winrt_host, monkeypatch, failure, message
 ):
     monkeypatch.setattr(subprocess, "run", Mock(side_effect=failure))
     with pytest.raises(ValueError, match=message):
         DocumentProcessor().process_file(
             _image_bytes("PNG", "L"), "scan.png", "image/png"
         )
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Requires native Windows.Media.Ocr")
+def test_live_windows_media_ocr_document_smoke():
+    processor = DocumentProcessor()
+    image = np.full((180, 960, 3), 255, dtype=np.uint8)
+    phrase = "SAMPLE DOCUMENT 2026"
+    cv2.putText(image, phrase, (30, 110), cv2.FONT_HERSHEY_SIMPLEX, 2, (0, 0, 0), 4)
+    for ext, mime in ((".png", "image/png"), (".jpg", "image/jpeg")):
+        ok, encoded = cv2.imencode(ext, image)
+        assert ok
+        result = processor.process_file(encoded.tobytes(), "sample" + ext, mime)
+        assert result["text"].strip() == phrase
+        assert result["metadata"]["size"] == (960, 180)

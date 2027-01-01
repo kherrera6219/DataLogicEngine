@@ -2,7 +2,7 @@ import logging
 import os
 import yaml
 import json
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Dict, Any, Optional
 
 # Import core components
@@ -64,24 +64,24 @@ class SystemInitializer:
         Args:
             config_path (str, optional): Path to the configuration file
         """
-        logging.info(f"[{datetime.now()}] Starting UKG System initialization...")
+        logging.info(f"[{datetime.now(UTC)}] Starting UKG System initialization...")
 
         # Load configuration
         self.config = self._load_config(config_path)
 
         # Initialize components
-        self.usm = None
-        self.gm = None
-        self.smm = None
-        self.ka_engine = None
-        self.simulation_engine = None
-        self.location_context_engine = None
-        self.sekre_engine = None
+        self.usm: Optional[UnitedSystemManager] = None
+        self.gm: Optional[GraphManager] = None
+        self.smm: Optional[StructuredMemoryManager] = None
+        self.ka_engine: Optional[KAEngine] = None
+        self.simulation_engine: Optional[Any] = None
+        self.location_context_engine: Optional[LocationContextEngine] = None
+        self.sekre_engine: Optional[SekreEngine] = None
 
         # Initialize the system
         self._initialize_system()
 
-        logging.info(f"[{datetime.now()}] UKG System initialization complete")
+        logging.info(f"[{datetime.now(UTC)}] UKG System initialization complete")
 
     def _load_config(self, config_path: Optional[str] = None) -> Dict:
         """
@@ -112,7 +112,7 @@ class SystemInitializer:
         # If no config path provided, use defaults
         if not config_path:
             logging.info(
-                f"[{datetime.now()}] No configuration file provided. Using default configuration."
+                f"[{datetime.now(UTC)}] No configuration file provided. Using default configuration."
             )
             return default_config
 
@@ -120,7 +120,7 @@ class SystemInitializer:
             # Check if file exists
             if not os.path.exists(config_path):
                 logging.warning(
-                    f"[{datetime.now()}] Configuration file not found: {config_path}. Using default configuration."
+                    f"[{datetime.now(UTC)}] Configuration file not found: {config_path}. Using default configuration."
                 )
                 return default_config
 
@@ -135,7 +135,7 @@ class SystemInitializer:
                     config = json.load(f)
             else:
                 logging.warning(
-                    f"[{datetime.now()}] Unsupported configuration file format: {file_ext}. Using default configuration."
+                    f"[{datetime.now(UTC)}] Unsupported configuration file format: {file_ext}. Using default configuration."
                 )
                 return default_config
 
@@ -143,12 +143,14 @@ class SystemInitializer:
             merged_config = default_config.copy()
             self._merge_dicts(merged_config, config)
 
-            logging.info(f"[{datetime.now()}] Loaded configuration from {config_path}")
+            logging.info(
+                f"[{datetime.now(UTC)}] Loaded configuration from {config_path}"
+            )
             return merged_config
 
         except Exception as e:
             logging.error(
-                f"[{datetime.now()}] Error loading configuration: {str(e)}. Using default configuration."
+                f"[{datetime.now(UTC)}] Error loading configuration: {str(e)}. Using default configuration."
             )
             return default_config
 
@@ -208,7 +210,7 @@ class SystemInitializer:
         self.usm.register_component("sekre_engine", self.sekre_engine)
 
         logging.info(
-            f"[{datetime.now()}] All core UKG system components initialized and connected"
+            f"[{datetime.now(UTC)}] All core UKG system components initialized and connected"
         )
 
     def get_components(self) -> Dict[str, Any]:

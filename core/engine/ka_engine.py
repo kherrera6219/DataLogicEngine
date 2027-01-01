@@ -11,17 +11,11 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
-from backend.knowledge_algorithms.contracts import (
-    KAExecutionContext,
-    KAExecutionMode,
-    KAExecutionRequest,
-    KAExecutionResult,
+from core.knowledge_algorithm.ka_adapter import (
+    KAControllerProtocol,
+    KARuntimeBundle,
+    load_default_ka_runtime,
 )
-from backend.knowledge_algorithms.controller import (
-    CanonicalKAController,
-    get_ka_controller,
-)
-from backend.knowledge_algorithms.manifest import normalize_ka_id
 
 logger = logging.getLogger(__name__)
 
@@ -34,11 +28,14 @@ class KAEngine:
         config: dict[str, Any] | None = None,
         graph_manager: Any = None,
         memory_manager: Any = None,
+        *,
+        runtime: KARuntimeBundle | None = None,
     ):
         self.config = config or {}
         self.graph_manager = graph_manager
         self.memory_manager = memory_manager
-        self.controller: CanonicalKAController = get_ka_controller()
+        self._runtime = runtime or load_default_ka_runtime()
+        self.controller: KAControllerProtocol = self._runtime.controller
         self.execution_history: list[dict[str, Any]] = []
         self.stats = {
             "total_executions": 0,
@@ -88,7 +85,7 @@ class KAEngine:
 
         del name, description, module_path, class_name, version, parameters
         del hard_dependencies
-        normalized = normalize_ka_id(ka_id)
+        normalized = self._runtime.id_normalizer(ka_id)
         logger.warning(
             "Private KA registration rejected for %s; update the canonical manifest",
             normalized,
@@ -127,28 +124,28 @@ class KAEngine:
         *,
         session_id: str | None = None,
         production_workflow: bool = False,
-    ) -> KAExecutionResult:
+    ) -> Any:
         """Execute through the canonical typed boundary for internal callers."""
         payload = dict(params or {})
         production_workflow = bool(
             production_workflow or payload.pop("_production_workflow", False)
         )
         return self.controller.execute(
-            KAExecutionRequest(
+            self._runtime.request_factory(
                 ka_id=ka_id,
                 input=payload,
-                context=KAExecutionContext(session_id=session_id),
+                context=self._runtime.context_factory(session_id=session_id),
                 mode=(
-                    KAExecutionMode.PRODUCTION
+                    self._runtime.mode_enum.PRODUCTION
                     if production_workflow
-                    else KAExecutionMode.EVALUATION
+                    else self._runtime.mode_enum.EVALUATION
                 ),
             )
         )
 
     def _legacy_execution_record(
         self,
-        result: KAExecutionResult,
+        result: Any,
         params: dict[str, Any] | None,
         session_id: str | None,
     ) -> dict[str, Any]:
@@ -192,7 +189,7 @@ class KAEngine:
             f"PIPE_{str(uuid.uuid4())[:8]}_{int(datetime.now(UTC).timestamp())}"
         )
         started_at = datetime.now(UTC)
-        result = {
+        result: dict[str, Any] = {
             "pipeline_id": pipeline_id,
             "session_id": session_id,
             "start_time": started_at.isoformat(),
@@ -243,7 +240,7 @@ class KAEngine:
     ) -> list[dict[str, Any]]:
         rows = self.execution_history
         if ka_id:
-            normalized = normalize_ka_id(ka_id)
+            normalized = self._runtime.id_normalizer(ka_id)
             rows = [row for row in rows if row.get("ka_id") == normalized]
         if session_id:
             rows = [row for row in rows if row.get("session_id") == session_id]
@@ -256,7 +253,7 @@ class KAEngine:
     def get_algorithm_stats(self, ka_id: str | None = None) -> dict[str, Any]:
         if not ka_id:
             return dict(self.stats)
-        normalized = normalize_ka_id(ka_id)
+        normalized = self._runtime.id_normalizer(ka_id)
         rows = [row for row in self.execution_history if row.get("ka_id") == normalized]
         successful = sum(row.get("status") == "completed" for row in rows)
         failed = sum(row.get("status") == "failed" for row in rows)

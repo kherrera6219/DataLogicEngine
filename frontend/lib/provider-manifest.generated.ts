@@ -16,7 +16,9 @@ export const PROVIDER_MANIFEST = {
           "max_output_tokens": 128000,
           "max_input_tokens": 1050000,
           "max_context_tokens": 1050000,
-          "reasoning_effort": "high"
+          "reasoning_effort": "high",
+          "lifecycle": "active",
+          "sunset_at": null
         },
         {
           "id": "gpt-6.2-sol",
@@ -25,7 +27,9 @@ export const PROVIDER_MANIFEST = {
           "max_output_tokens": 128000,
           "max_input_tokens": 922000,
           "max_context_tokens": null,
-          "reasoning_effort": "medium"
+          "reasoning_effort": "medium",
+          "lifecycle": "active",
+          "sunset_at": null
         },
         {
           "id": "gpt-6.1-terra",
@@ -34,7 +38,9 @@ export const PROVIDER_MANIFEST = {
           "max_output_tokens": 128000,
           "max_input_tokens": 1050000,
           "max_context_tokens": 1050000,
-          "reasoning_effort": "medium"
+          "reasoning_effort": "medium",
+          "lifecycle": "active",
+          "sunset_at": null
         },
         {
           "id": "gpt-6-luna",
@@ -43,7 +49,9 @@ export const PROVIDER_MANIFEST = {
           "max_output_tokens": 128000,
           "max_input_tokens": 1050000,
           "max_context_tokens": 1050000,
-          "reasoning_effort": "medium"
+          "reasoning_effort": "medium",
+          "lifecycle": "active",
+          "sunset_at": null
         }
       ],
       "api_key_environment": [
@@ -57,7 +65,10 @@ export const PROVIDER_MANIFEST = {
       },
       "pricing": {
         "status": "unknown",
-        "reason": "No owner-approved, time-bounded pricing record is installed."
+        "reason": "No owner-approved, time-bounded pricing record is installed.",
+        "effective_from": null,
+        "effective_until": null,
+        "web_search_cost_usd": null
       }
     },
     {
@@ -75,7 +86,9 @@ export const PROVIDER_MANIFEST = {
           "max_output_tokens": 65536,
           "max_input_tokens": 1048576,
           "max_context_tokens": 1048576,
-          "reasoning_effort": null
+          "reasoning_effort": null,
+          "lifecycle": "active",
+          "sunset_at": null
         },
         {
           "id": "gemini-4-argon",
@@ -84,7 +97,9 @@ export const PROVIDER_MANIFEST = {
           "max_output_tokens": 65536,
           "max_input_tokens": 1048576,
           "max_context_tokens": 1048576,
-          "reasoning_effort": null
+          "reasoning_effort": null,
+          "lifecycle": "active",
+          "sunset_at": null
         },
         {
           "id": "gemini-4-hydrogen",
@@ -93,7 +108,9 @@ export const PROVIDER_MANIFEST = {
           "max_output_tokens": 65536,
           "max_input_tokens": 1048576,
           "max_context_tokens": 1048576,
-          "reasoning_effort": null
+          "reasoning_effort": null,
+          "lifecycle": "active",
+          "sunset_at": null
         },
         {
           "id": "gemini-3.8-flash",
@@ -102,7 +119,9 @@ export const PROVIDER_MANIFEST = {
           "max_output_tokens": 65536,
           "max_input_tokens": 1048576,
           "max_context_tokens": null,
-          "reasoning_effort": null
+          "reasoning_effort": null,
+          "lifecycle": "active",
+          "sunset_at": null
         },
         {
           "id": "gemini-3.5-flash-lite",
@@ -111,14 +130,16 @@ export const PROVIDER_MANIFEST = {
           "max_output_tokens": 65536,
           "max_input_tokens": 1048576,
           "max_context_tokens": null,
-          "reasoning_effort": null
+          "reasoning_effort": null,
+          "lifecycle": "active",
+          "sunset_at": null
         }
       ],
       "api_key_environment": [
         "GOOGLE_API_KEY",
         "GEMINI_API_KEY"
       ],
-      "base_url_environment": null,
+      "base_url_environment": "GOOGLE_GEMINI_BASE_URL",
       "request_api": "generate_content",
       "capabilities": {
         "native_streaming": true,
@@ -126,7 +147,10 @@ export const PROVIDER_MANIFEST = {
       },
       "pricing": {
         "status": "unknown",
-        "reason": "No owner-approved, time-bounded pricing record is installed."
+        "reason": "No owner-approved, time-bounded pricing record is installed.",
+        "effective_from": null,
+        "effective_until": null,
+        "web_search_cost_usd": null
       }
     },
     {
@@ -144,7 +168,9 @@ export const PROVIDER_MANIFEST = {
           "max_output_tokens": 128000,
           "max_input_tokens": 1000000,
           "max_context_tokens": 1000000,
-          "reasoning_effort": "medium"
+          "reasoning_effort": "medium",
+          "lifecycle": "active",
+          "sunset_at": null
         },
         {
           "id": "claude-fable-5-2",
@@ -153,7 +179,9 @@ export const PROVIDER_MANIFEST = {
           "max_output_tokens": 128000,
           "max_input_tokens": 1000000,
           "max_context_tokens": 1000000,
-          "reasoning_effort": "high"
+          "reasoning_effort": "high",
+          "lifecycle": "active",
+          "sunset_at": null
         },
         {
           "id": "claude-sonnet-5-5",
@@ -162,7 +190,9 @@ export const PROVIDER_MANIFEST = {
           "max_output_tokens": 128000,
           "max_input_tokens": 1000000,
           "max_context_tokens": 1000000,
-          "reasoning_effort": "high"
+          "reasoning_effort": "high",
+          "lifecycle": "active",
+          "sunset_at": null
         },
         {
           "id": "claude-haiku-5-5",
@@ -171,7 +201,9 @@ export const PROVIDER_MANIFEST = {
           "max_output_tokens": 128000,
           "max_input_tokens": 1000000,
           "max_context_tokens": 1000000,
-          "reasoning_effort": "medium"
+          "reasoning_effort": "medium",
+          "lifecycle": "active",
+          "sunset_at": null
         }
       ],
       "api_key_environment": [
@@ -185,7 +217,10 @@ export const PROVIDER_MANIFEST = {
       },
       "pricing": {
         "status": "unknown",
-        "reason": "No owner-approved, time-bounded pricing record is installed."
+        "reason": "No owner-approved, time-bounded pricing record is installed.",
+        "effective_from": null,
+        "effective_until": null,
+        "web_search_cost_usd": null
       }
     }
   ]

@@ -133,7 +133,7 @@ def test_standards_api_returns_the_seeded_nist_hierarchy(app, authenticated_clie
 
 @pytest.mark.parametrize(
     "path",
-    ["/api/v1/regulatory/frameworks", "/api/methods", "/api/v1/compliance/standards"],
+    ["/api/v1/regulatory/frameworks", "/api/v1/compliance/standards"],
 )
 def test_axis_backed_apis_no_longer_answer_503(authenticated_client, path):
     response = authenticated_client.get(path)

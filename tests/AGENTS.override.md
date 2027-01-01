@@ -19,7 +19,7 @@ Overrides the root `AGENTS.md` while working anywhere under `tests/`.
 
 ## The rule that matters most here
 
-**A test suite that reports "3068 passed" while 40 tests error at setup is not a passing suite.** Those 40 never ran. Always invoke with `-rE` and confirm the ERROR count is zero, not just the FAILED count:
+**Never trust a pytest pass count alone — always invoke with `-rE` and confirm the ERROR count is zero.** The historical `CR-A1` baseline (3,068 passed with 40 setup errors from a shared repo-root SQLite file) was remediated by per-test SQLite isolation and nested teardown in `tests/conftest.py`; keeping `-rE` mandatory prevents setup or collection errors from ever hiding behind a passing summary again:
 
 ```bash
 python -m pytest tests/ --no-cov -q --tb=short -rE

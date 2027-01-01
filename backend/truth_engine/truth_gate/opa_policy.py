@@ -8,6 +8,8 @@ from pathlib import Path
 import subprocess
 from typing import Any
 
+from backend.child_environment import helper_environment
+
 
 # Must match the critical_domain rules in policies/truthgate.rego. Layer 8
 # sends "high_risk" for every high-stakes request, so it has to be listed.
@@ -54,6 +56,7 @@ class OPAPolicyEvaluator:
                     input=json.dumps(input_data),
                     text=True,
                     capture_output=True,
+                    env=helper_environment(),
                     timeout=5,
                     check=True,
                 )
@@ -91,10 +94,15 @@ class OPAPolicyEvaluator:
     @staticmethod
     def _fallback(input_data: dict[str, Any]) -> dict[str, Any]:
         risk_domain = str(input_data.get("risk_domain") or "standard").lower()
+        original_risk_domain = str(input_data.get("original_risk_domain") or "").lower()
         confidence = float(input_data.get("overall_confidence") or 0.0)
         minimum_confidence = float(input_data.get("minimum_confidence") or 0.995)
         violations = []
-        if risk_domain in CRITICAL_RISK_DOMAINS and confidence < minimum_confidence:
+        is_critical = (
+            risk_domain in CRITICAL_RISK_DOMAINS
+            or original_risk_domain in CRITICAL_RISK_DOMAINS
+        )
+        if is_critical and confidence < minimum_confidence:
             threshold_label = f"{minimum_confidence:.3f}".replace(".", "_")
             violations.append(f"critical_domain_confidence_below_{threshold_label}")
         if input_data.get("axis_17_requires_human") and not input_data.get(

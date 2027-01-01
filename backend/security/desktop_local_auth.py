@@ -24,6 +24,7 @@ _ISSUED_DESKTOP_NONCES: dict[str, int] = {}
 _ISSUED_DESKTOP_NONCES_LOCK = Lock()
 _CONSUMED_REQUEST_NONCES: dict[str, int] = {}
 _CONSUMED_REQUEST_NONCES_LOCK = Lock()
+_MAX_CONSUMED_NONCES = 10_000
 _INSTALL_SECRET_CACHE: str | None = None
 _INSTALL_SECRET_CACHE_LOCK = Lock()
 
@@ -191,6 +192,106 @@ def build_desktop_ipc_signature(
     ).hexdigest()
 
 
+def _max_skew_seconds() -> int:
+    raw = os.environ.get("DESKTOP_AUTH_MAX_SKEW_SECONDS", "300")
+    try:
+        skew = int(raw)
+    except (TypeError, ValueError):
+        skew = 300
+    return max(30, min(skew, 900))
+
+
+def _configured_nonce_redis_client() -> Any | None:
+    """Return a Redis client when explicitly configured, else None."""
+    in_testing = (os.environ.get("FLASK_ENV") or "").strip().lower() == "testing"
+    try:
+        from flask import current_app, has_app_context
+
+        if has_app_context():
+            session_redis = current_app.config.get("SESSION_REDIS")
+            if session_redis is not None:
+                return session_redis
+            if bool(current_app.config.get("TESTING")):
+                in_testing = True
+            redis_url = str(current_app.config.get("DLE_REDIS_URL") or "").strip()
+        else:
+            redis_url = ""
+    except (ImportError, RuntimeError):
+        redis_url = ""
+
+    use_redis = (os.environ.get("USE_REDIS") or "").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+    }
+    if in_testing and not use_redis:
+        return None
+
+    if not redis_url:
+        redis_url = (os.environ.get("REDIS_URL") or "").strip()
+    if not redis_url:
+        return None
+
+    import redis
+
+    from core.security.egress_guard import loopback_service_url
+
+    safe_url = loopback_service_url(redis_url, schemes=frozenset({"redis", "rediss"}))
+    return redis.Redis.from_url(
+        safe_url,
+        socket_connect_timeout=2,
+        socket_timeout=2,
+        decode_responses=False,
+    )
+
+
+def _consume_request_nonce(
+    request_nonce: str,
+    ttl_seconds: int,
+    *,
+    scope: str = "request",
+) -> bool:
+    """Atomically record a one-time desktop nonce and return False on replay.
+
+    Uses Redis ``SET NX EX`` when Redis is explicitly configured; otherwise
+    falls back to a bounded in-process dictionary for local/test runs.
+    """
+    ttl = max(30, min(int(ttl_seconds), 900))
+    redis_client = _configured_nonce_redis_client()
+    if redis_client is not None:
+        redis_key = f"desktop_nonce:{scope}:{request_nonce}"
+        import redis
+
+        try:
+            accepted = redis_client.set(redis_key, "1", nx=True, ex=ttl)
+        except redis.RedisError as exc:
+            raise RuntimeError(
+                f"Desktop nonce store unavailable for scope={scope}"
+            ) from exc
+        return bool(accepted)
+
+    cache_key = request_nonce if scope == "request" else f"{scope}:{request_nonce}"
+    now = int(time.time())
+    expires_at = now + ttl
+    with _CONSUMED_REQUEST_NONCES_LOCK:
+        expired = [
+            nonce for nonce, expiry in _CONSUMED_REQUEST_NONCES.items() if expiry <= now
+        ]
+        for nonce in expired:
+            _CONSUMED_REQUEST_NONCES.pop(nonce, None)
+        if cache_key in _CONSUMED_REQUEST_NONCES:
+            return False
+        if len(_CONSUMED_REQUEST_NONCES) >= _MAX_CONSUMED_NONCES:
+            # Evict the soonest-to-expire entries so memory remains strictly bounded.
+            overflow = len(_CONSUMED_REQUEST_NONCES) - _MAX_CONSUMED_NONCES + 1
+            for oldest_key, _ in sorted(
+                _CONSUMED_REQUEST_NONCES.items(), key=lambda item: item[1]
+            )[:overflow]:
+                _CONSUMED_REQUEST_NONCES.pop(oldest_key, None)
+        _CONSUMED_REQUEST_NONCES[cache_key] = expires_at
+    return True
+
+
 def verify_desktop_request_signature(
     *,
     method: str,
@@ -211,8 +312,8 @@ def verify_desktop_request_signature(
     except (TypeError, ValueError):
         return False, "Desktop auth timestamp invalid"
 
-    max_skew_seconds = int(os.environ.get("DESKTOP_AUTH_MAX_SKEW_SECONDS", "300"))
-    if abs(int(time.time()) - timestamp_seconds) > max(30, min(max_skew_seconds, 900)):
+    max_skew_seconds = _max_skew_seconds()
+    if abs(int(time.time()) - timestamp_seconds) > max_skew_seconds:
         return False, "Desktop auth timestamp expired"
 
     production_desktop = (
@@ -235,19 +336,8 @@ def verify_desktop_request_signature(
         return False, "Desktop request signature invalid"
 
     if request_nonce:
-        now = int(time.time())
-        expires_at = now + max(30, min(max_skew_seconds, 900))
-        with _CONSUMED_REQUEST_NONCES_LOCK:
-            expired = [
-                nonce
-                for nonce, expiry in _CONSUMED_REQUEST_NONCES.items()
-                if expiry <= now
-            ]
-            for nonce in expired:
-                _CONSUMED_REQUEST_NONCES.pop(nonce, None)
-            if request_nonce in _CONSUMED_REQUEST_NONCES:
-                return False, "Desktop request replay detected"
-            _CONSUMED_REQUEST_NONCES[request_nonce] = expires_at
+        if not _consume_request_nonce(request_nonce, max_skew_seconds, scope="request"):
+            return False, "Desktop request replay detected"
 
     return True, ""
 
@@ -271,9 +361,19 @@ def verify_desktop_ipc_signature(
         timestamp_seconds = int(timestamp)
     except (TypeError, ValueError):
         return False, "Desktop IPC timestamp invalid"
-    max_skew_seconds = int(os.environ.get("DESKTOP_AUTH_MAX_SKEW_SECONDS", "300"))
-    if abs(int(time.time()) - timestamp_seconds) > max(30, min(max_skew_seconds, 900)):
+    max_skew_seconds = _max_skew_seconds()
+    if abs(int(time.time()) - timestamp_seconds) > max_skew_seconds:
         return False, "Desktop IPC timestamp expired"
+
+    production_desktop = (
+        os.environ.get("FLASK_ENV", "").lower() == "production"
+        and os.environ.get("IS_DESKTOP_APP", "false").lower() == "true"
+    )
+    if production_desktop and not request_nonce:
+        return False, "Desktop IPC nonce required"
+    if request_nonce and (len(request_nonce) < 16 or len(request_nonce) > 128):
+        return False, "Desktop IPC nonce invalid"
+
     expected = build_desktop_ipc_signature(
         method,
         full_path,
@@ -284,6 +384,11 @@ def verify_desktop_ipc_signature(
     )
     if not hmac.compare_digest(signature, expected):
         return False, "Desktop IPC signature invalid"
+
+    if request_nonce:
+        if not _consume_request_nonce(request_nonce, max_skew_seconds, scope="ipc"):
+            return False, "Desktop IPC replay detected"
+
     return True, ""
 
 

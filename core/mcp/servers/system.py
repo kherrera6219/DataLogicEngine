@@ -21,7 +21,7 @@ class SystemServer(MCPServer):
     MCP Server for System Tools
     """
 
-    def __init__(self, name="System", version="1.0.0", root_dir: str = None):
+    def __init__(self, name="System", version="1.0.0", root_dir: str | None = None):
         super().__init__(
             name, version, description="System utilities (File System, Search)"
         )
@@ -69,7 +69,7 @@ class SystemServer(MCPServer):
             except Exception as e:
                 raise MCPError(
                     MCPErrorCode.INTERNAL_ERROR, f"Error reading file: {str(e)}"
-                )
+                ) from e
 
         self.register_tool(
             name="read_file",
@@ -110,7 +110,7 @@ class SystemServer(MCPServer):
             except Exception as e:
                 raise MCPError(
                     MCPErrorCode.INTERNAL_ERROR, f"Error listing directory: {str(e)}"
-                )
+                ) from e
 
         self.register_tool(
             name="list_directory",

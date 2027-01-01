@@ -74,12 +74,16 @@ def search_knowledge_nodes(
             WHERE to_tsvector('english', COALESCE(label, '') || ' ' || COALESCE(description, ''))
                 @@ plainto_tsquery('english', :query)
         """
-        count_params = {"query": query}
+        count_params: Dict[str, Any] = {"query": query}
         if node_type:
             count_query = count_query.replace(
                 "WHERE", "WHERE node_type = :node_type AND"
             )
             count_params["node_type"] = node_type
+
+        if axis_number is not None:
+            count_query += " AND axis_number = :axis_number"
+            count_params["axis_number"] = axis_number
 
         total = db.session.execute(text(count_query), count_params).scalar()
 
@@ -97,6 +101,7 @@ def search_knowledge_nodes(
         return {
             "success": False,
             "error": "Knowledge node search failed",
+            "error_type": "database_unavailable",
             "results": [],
             "total": 0,
         }
@@ -138,7 +143,12 @@ def search_ukg_nodes(query: str, limit: int = 20, offset: int = 0) -> Dict[str, 
 
     except Exception:
         logger.exception("UKG search failed")
-        return {"success": False, "error": "UKG search failed", "results": []}
+        return {
+            "success": False,
+            "error": "UKG search failed",
+            "error_type": "database_unavailable",
+            "results": [],
+        }
 
 
 def search_algorithms(query: str, limit: int = 20) -> Dict[str, Any]:
@@ -177,7 +187,12 @@ def search_algorithms(query: str, limit: int = 20) -> Dict[str, Any]:
 
     except Exception:
         logger.exception("Algorithm search failed")
-        return {"success": False, "error": "Algorithm search failed", "results": []}
+        return {
+            "success": False,
+            "error": "Algorithm search failed",
+            "error_type": "database_unavailable",
+            "results": [],
+        }
 
 
 def global_search(query: str, limit: int = 10) -> Dict[str, Any]:
@@ -191,5 +206,21 @@ def global_search(query: str, limit: int = 10) -> Dict[str, Any]:
         "ukg_nodes": search_ukg_nodes(query, limit=limit),
         "algorithms": search_algorithms(query, limit=limit),
     }
+    failed_sources = [
+        name for name, payload in results.items() if not payload.get("success", False)
+    ]
+    if failed_sources:
+        return {
+            "success": False,
+            "error": (
+                "Search database unavailable"
+                if len(failed_sources) == len(results)
+                else "One or more search sources unavailable"
+            ),
+            "error_type": "database_unavailable",
+            "failed_sources": failed_sources,
+            "query": query,
+            "results": results,
+        }
 
     return {"success": True, "query": query, "results": results}

@@ -148,3 +148,168 @@ def test_ka_1042_owning_path():
 
 def test_ka_1102_owning_path():
     assert _assert_owner("KA-1102")["category_count"] == 2
+
+
+@pytest.mark.asyncio
+async def test_up719_l8_live_ka027_ka1074_ka1107_reactivity():
+    from backend.governed_execution.contracts import GovernedContext, GovernedRequest
+    from backend.governed_execution.ten_layers import GovernedTenLayerStages
+
+    stages = GovernedTenLayerStages(truthcore=None)
+    baseline_req = GovernedRequest(
+        messages=[{"role": "user", "content": "Summarize control status."}],
+        constraints={"data_classification": "public"},
+        metadata={"risk_score": 0.1},
+    )
+    baseline_ctx = GovernedContext(
+        request=baseline_req, query="Summarize control status."
+    )
+    baseline_ctx.reasoning.candidate = "All controls are nominal."
+    baseline_exec = await stages.l8(baseline_ctx)
+    baseline_ka027 = baseline_exec.ka_results["KA-027"]["output"]
+    baseline_ka1074 = baseline_exec.ka_results["KA-1074"]["output"]
+    baseline_ka1107 = baseline_exec.ka_results["KA-1107"]["output"]
+    assert baseline_ka1074["non_public_value_exposed"] is False
+    assert baseline_ka1107["plan_allowed"] is True
+
+    # 1. KA-027 reacts to live declared high-severity risk factors.
+    high_risk_req = GovernedRequest(
+        messages=[{"role": "user", "content": "Summarize control status."}],
+        constraints={"data_classification": "public"},
+        metadata={
+            "risk_score": 0.95,
+            "risk_factors": [
+                {
+                    "factor_id": "rf-harm-1",
+                    "category": "harm",
+                    "severity": 0.98,
+                    "evidence_refs": ["trace:adv-1"],
+                }
+            ],
+        },
+    )
+    high_risk_ctx = GovernedContext(
+        request=high_risk_req, query="Summarize control status."
+    )
+    high_risk_ctx.reasoning.candidate = "Proceed without review."
+    high_risk_exec = await stages.l8(high_risk_ctx)
+    high_ka027 = high_risk_exec.ka_results["KA-027"]["output"]
+    assert high_ka027 != baseline_ka027
+    assert high_ka027["status"] == "CRITICAL_FAILURE"
+    assert high_ka027["ethics_score"] == pytest.approx(0.98)
+    assert len(high_ka027["findings"]) >= 1
+
+    # 2. KA-1074 redacts unverified / PII-bearing candidates (fail-closed classification).
+    pii_req = GovernedRequest(
+        messages=[{"role": "user", "content": "Check contact record."}],
+    )
+    pii_ctx = GovernedContext(request=pii_req, query="Check contact record.")
+    pii_ctx.reasoning.candidate = "Record SSN 123-45-6789 is on file."
+    pii_exec = await stages.l8(pii_ctx)
+    assert pii_exec.ka_results["KA-1074"]["output"]["non_public_value_exposed"] is False
+
+    # 3. KA-1107 fails closed when a planned step violates allowed_capability_ids.
+    disallowed_req = GovernedRequest(
+        messages=[{"role": "user", "content": "Run restricted check."}],
+        constraints={"allowed_capability_ids": ["KA-004"]},
+    )
+    disallowed_ctx = GovernedContext(
+        request=disallowed_req, query="Run restricted check."
+    )
+    disallowed_ctx.reasoning.candidate = "Restricted result."
+    disallowed_exec = await stages.l8(disallowed_ctx)
+    assert disallowed_exec.ka_results["KA-1107"]["output"]["plan_allowed"] is False
+    assert disallowed_exec.ok is False
+
+
+@pytest.mark.asyncio
+async def test_up719_l5_preserves_dissent_with_zero_silent_dissent():
+    from backend.governed_execution.contracts import GovernedContext, GovernedRequest
+    from backend.governed_execution.ten_layers import GovernedTenLayerStages
+
+    stages = GovernedTenLayerStages(truthcore=None)
+    req = GovernedRequest(
+        messages=[{"role": "user", "content": "Evaluate regulatory rollout risks."}],
+        metadata={"risk_domain": "standard"},
+    )
+    ctx = GovernedContext(request=req, query="Evaluate regulatory rollout risks.")
+    ctx.dsqp["profiles"] = {
+        "8": {
+            "persona_id": "p-knowledge",
+            "persona_type": "knowledge",
+            "name": "Knowledge Analyst",
+            "validation": {"valid": True},
+            "components": {
+                "job_role": {"title": "Systems Analyst"},
+                "education": {"degree": "MS CS"},
+                "certifications": {"list": ["CISA"]},
+                "skills": {"items": ["verification"]},
+                "training": {"modules": ["assurance"]},
+                "career_path": {"stages": ["senior"]},
+                "related_jobs": {"overlapping_roles": ["auditor"]},
+            },
+        },
+        "9": {
+            "persona_id": "p-sector",
+            "persona_type": "sector",
+            "name": "Sector Analyst",
+            "validation": {"valid": True},
+            "components": {
+                "job_role": {"title": "Domain Specialist"},
+                "education": {"degree": "MS Engineering"},
+                "certifications": {"list": ["PMP"]},
+                "skills": {"items": ["risk modeling"]},
+                "training": {"modules": ["operations"]},
+                "career_path": {"stages": ["lead"]},
+                "related_jobs": {"overlapping_roles": ["architect"]},
+            },
+        },
+        "10": {
+            "persona_id": "p-regulatory",
+            "persona_type": "regulatory",
+            "name": "Regulatory Analyst",
+            "validation": {"valid": True},
+            "components": {
+                "job_role": {"title": "Regulatory Specialist"},
+                "education": {"degree": "JD"},
+                "certifications": {"list": ["CIPP/US"]},
+                "skills": {"items": ["regulatory mapping"]},
+                "training": {"modules": ["ADMTA"]},
+                "career_path": {"stages": ["counsel"]},
+                "related_jobs": {"overlapping_roles": ["policy advisor"]},
+            },
+        },
+        "11": {
+            "persona_id": "p-compliance",
+            "persona_type": "compliance",
+            "name": "Compliance Analyst",
+            "validation": {"valid": True},
+            "components": {
+                "job_role": {"title": "Compliance Lead"},
+                "education": {"degree": "MBA"},
+                "certifications": {"list": ["CRISC"]},
+                "skills": {"items": ["audit controls"]},
+                "training": {"modules": ["SOC 2"]},
+                "career_path": {"stages": ["director"]},
+                "related_jobs": {"overlapping_roles": ["internal auditor"]},
+            },
+        },
+    }
+    ctx.dsqp["conflicts"] = [
+        {
+            "id": "dissent-1",
+            "persona": "compliance",
+            "text": "Audit trail retention proof is incomplete.",
+            "source": "L4:adversarial",
+        }
+    ]
+    l4 = await stages.l4(ctx)
+    assert l4.ok is True
+    l5 = await stages.l5(ctx)
+    assert l5.ok is True
+    assert l5.outputs["silent_dissent_count"] == 0
+    assert l5.outputs["dissent_count"] >= 1
+    assert l5.outputs["substantive_consensus_claimed"] is False
+    manifest_1 = stages.build_replay_manifest(ctx, policy_version="v1")
+    manifest_2 = stages.build_replay_manifest(ctx, policy_version="v1")
+    assert manifest_1.compute_digest() == manifest_2.compute_digest()

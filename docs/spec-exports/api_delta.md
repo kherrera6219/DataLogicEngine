@@ -6,7 +6,7 @@
 | Historical roadmap source | `docs/archive/api/ukg_api_v3_2-roadmap-2026-01.yaml` |
 | Supported integration authority | `docs/openapi.yaml` |
 | Canonical paths | **45** |
-| Live documented paths | **67** |
+| Live documented paths | **286** |
 | Exact paths | **1** |
 | Candidate mappings | **11** |
 | Absent from live document | **33** |

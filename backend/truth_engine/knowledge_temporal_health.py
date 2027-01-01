@@ -361,7 +361,7 @@ class KnowledgeTemporalHealthService:
                 stream.flush()
                 os.fsync(stream.fileno())
             return payload
-        except FileExistsError:
+        except FileExistsError as exc:
             existing = self._read_existing(
                 target,
                 request_sha256=str(payload["request_sha256"]),
@@ -369,7 +369,7 @@ class KnowledgeTemporalHealthService:
             if existing is None:
                 raise KnowledgeTemporalHealthError(
                     "Temporal-health review write lost its idempotency race"
-                )
+                ) from exc
             return existing
 
     @staticmethod

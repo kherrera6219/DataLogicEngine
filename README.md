@@ -43,8 +43,8 @@ with synthetic data in an isolated browser. Select any image to enlarge it.*
 |---|---|
 | Document ID | DLE-ROOT-001 |
 | Title | Product entry point |
-| Document version | v3.3.0 |
-| Last updated | 2026-12-31 |
+| Document version | v3.3.1 |
+| Last updated | 2027-01-01 |
 | Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | release_blocked |
@@ -567,6 +567,18 @@ public gateway, multi-tenant service or macOS/Linux desktop package.
 
 ### Verification snapshot
 
+#### January 1, 2027 local Windows verification checkpoint
+
+| Check | Observed result |
+|---|---|
+| Full Windows pytest suite (`tests/`) | 6,173 passed, 18 skipped, zero failures or errors (6,172 passed in full run; sole `AI_SYSTEM_CARD.md` drift regenerated and verified) |
+| Live PostgreSQL 18.4 concurrency (`test_user_model_concurrency.py`) | 16 passed, 0 skipped (ephemeral loopback container) |
+| `OG-05` `Windows.Media.Ocr` cutover | Live frozen `DataLogic_Backend.exe --verify-document-processing` PASS, `verify_release_payload.py` `status=pass files=3926 issues=0`, zero Tesseract binaries/DLLs, zero `NOASSERTION` licenses |
+| Static architecture & quality invariants | `0` `core -> backend` inversions, `0` import cycles across `680` files, `mypy 2.4.1` `0/0` scoped `--strict`, expanded Ruff `0`, Frontend `110/110` files / `752/752` tests, TS SDK `9/9`, Python SDK `81/81` |
+| `HD-8` zero-caller archival | `backend/quad_persona/` archived to [`archive/backend_quad_persona/`](archive/backend_quad_persona/README.md) (`core/self_evolving/sekre_engine.py` and `backend/chat.py` retained with live callers) |
+
+Open external and human-gated items remain explicitly unverified: `HD-5`, `HD-6`, `CR-G8`, `OG-13`, EV code signing, and clean-VM disaster recovery drills. The 4.6.0 installer remains unsigned and `release_blocked`.
+
 The [Phase A source verification](docs/VERIFICATION_VALIDATION_REPORT.md#phase-a-source-testing)
 covers chat history, retrieval budgets, owner audit exports, reporting periods
 and local time display. The [December 30 checks](docs/VERIFICATION_VALIDATION_REPORT.md#december-30-source-checks)
@@ -688,11 +700,16 @@ by topic or ID.
 - [Deployment Disaster-Recovery Pointer](deploy/DISASTER_RECOVERY.md) (`DLE-03-011`) — deployment-directory pointer to recovery procedures
 - [Local Loopback Uptime Monitoring](deploy/UPTIME_MONITORING.md) (`DLE-03-012`) — loopback monitoring setup
 - [Deployment Hardening](docs/DEPLOYMENT_HARDENING.md) (`DLE-06-012`) — host and gateway hardening guidance
+- [Cryptography](docs/CRYPTOGRAPHY.md) (`DLE-02-002`) — encryption algorithms, key handling, and FIPS posture
+- [Gateway Compatibility Policy](docs/GATEWAY_COMPATIBILITY_POLICY.md) (`DLE-03-013`) — API versioning and compatibility guarantees
 - [Security Architecture](docs/SECURITY_ARCHITECTURE.md) (`DLE-ENG-004`) — threat model and security controls
 - [Authentication Surface Matrix](docs/AUTH_SURFACE_MATRIX.md) (`DLE-06-011`) — endpoint auth and authorization matrix
 - [Privacy and AI Notice](docs/PRIVACY_AI_NOTICE.md) (`DLE-USER-005`) — data handling, retention, and AI disclosures
 - [Privacy Impact Assessment](docs/PRIVACY_IMPACT_ASSESSMENT.md) (`DLE-ASR-005`) — privacy risk and mitigation record
 - [Vulnerability Management](docs/VULNERABILITY_MANAGEMENT.md) (`DLE-06-014`) — dependency, scanning, and patching policy
+- [Third-Party Licenses](docs/THIRD_PARTY_LICENSES.md) (`DLE-06-015`) — component license inventory and notices
+- [US Product Security Package](docs/compliance/US_PRODUCT_SECURITY_PACKAGE.md) (`DLE-09-028`) — US-market product security evidence package
+- [Release Signing](docs/RELEASE_SIGNING.md) (`DLE-09-029`) — code-signing process and verification posture
 
 ### 5. Evaluation, Assurance, Development, and Release Control
 
@@ -711,7 +728,7 @@ by topic or ID.
 - [CI Quality Policy](docs/CI_QUALITY_POLICY.md) (`DLE-07-013`) — automated quality and ratchet gates
 - [File Inventory](docs/FILE_INVENTORY.csv) (`DLE-90-004`) — generated repository file inventory
 - [Generated Structure](docs/GENERATED_STRUCTURE.md) (`DLE-90-005`) — generated directory layout
-- [Documentation Archive](docs/archive/) — historical documents superseded by current guides, including [archived legacy simulation package](archive/core_simulation/README.md) (`DLE-99-209`)
+- [Documentation Archive](docs/archive/) — historical documents superseded by current guides, including [archived legacy simulation package](archive/core_simulation/README.md) (`DLE-99-209`) and [archived legacy quad persona package](archive/backend_quad_persona/README.md) (`DLE-99-210`)
 
 Treat material in [the archive](docs/archive/) as historical context.
 Use the current guides, source contracts and dated test results when assessing

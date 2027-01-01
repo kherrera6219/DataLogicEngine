@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from backend.security.secret_resolver import (
+    SecretResolutionError,
     enforce_production_secret_source,
     is_secure_secret_source,
     resolve_runtime_secret,
@@ -65,13 +66,30 @@ def test_resolve_runtime_secret_required_missing_raises(monkeypatch):
         )
 
 
-def test_resolver_falls_through_invalid_files_and_json_to_defaults(
+def test_resolver_fails_loudly_on_invalid_configured_file_and_json_store(
     tmp_path, monkeypatch
 ):
     missing = tmp_path / "missing.secret"
     monkeypatch.setenv("FALLBACK_SECRET_FILE", str(missing))
-    monkeypatch.setenv("DLE_SECRET_STORE_JSON", str(missing))
+    monkeypatch.delenv("DLE_SECRET_STORE_JSON", raising=False)
     monkeypatch.delenv("FALLBACK_SECRET", raising=False)
+    with pytest.raises(SecretResolutionError, match="Secret file read failed"):
+        resolve_secret_with_source("FALLBACK_SECRET", default=" default-value ")
+
+    empty = tmp_path / "empty.secret"
+    empty.write_text("   \n", encoding="utf-8")
+    monkeypatch.setenv("FALLBACK_SECRET_FILE", str(empty))
+    with pytest.raises(SecretResolutionError, match="Secret file is empty"):
+        resolve_secret_with_source("FALLBACK_SECRET", default=" default-value ")
+
+    monkeypatch.delenv("FALLBACK_SECRET_FILE", raising=False)
+    monkeypatch.setenv("DLE_SECRET_STORE_JSON", str(missing))
+    with pytest.raises(SecretResolutionError, match="JSON secret store load failed"):
+        resolve_secret_with_source("FALLBACK_SECRET", default=" default-value ")
+
+    valid_store = tmp_path / "secrets.json"
+    valid_store.write_text(json.dumps({"OTHER_SECRET": "val"}), encoding="utf-8")
+    monkeypatch.setenv("DLE_SECRET_STORE_JSON", str(valid_store))
     assert resolve_secret_with_source("FALLBACK_SECRET", default=" default-value ") == (
         "default-value",
         "default",
@@ -133,7 +151,18 @@ def test_keyring_failures_and_production_policy_exemptions(monkeypatch):
             )
         ),
     )
-    assert module._resolve_from_keyring("BROKEN_SECRET") is None
+    with pytest.raises(SecretResolutionError, match="OS keyring lookup failed"):
+        module._resolve_from_keyring("BROKEN_SECRET")
+
+    monkeypatch.setattr(
+        module.importlib,
+        "import_module",
+        lambda _name: (_ for _ in ()).throw(
+            ModuleNotFoundError("No module named 'keyring'")
+        ),
+    )
+    with pytest.raises(SecretResolutionError, match="keyring"):
+        module._resolve_from_keyring("BROKEN_SECRET")
 
     assert is_secure_secret_source(" FILE ") is True
     assert is_secure_secret_source("env") is False

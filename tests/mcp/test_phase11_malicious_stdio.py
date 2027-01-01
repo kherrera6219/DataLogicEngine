@@ -172,7 +172,7 @@ async def test_malformed_json_rpc_fails_pending_request_and_disconnects(
     stdio_runtime, tmp_path
 ):
     client = await _connected_client(stdio_runtime, tmp_path / "journal")
-    with pytest.raises(Exception):
+    with pytest.raises(json.JSONDecodeError):
         await client.call_tool(name="malformed", arguments={})
     assert client.connected is False
     await client.disconnect_async()
@@ -183,10 +183,14 @@ async def test_oversized_stdout_is_rejected_and_disconnects(stdio_runtime, tmp_p
     client = await _connected_client(
         stdio_runtime, tmp_path / "journal", max_message_bytes=4096
     )
-    with pytest.raises(Exception):
-        await client.call_tool(name="oversized", arguments={})
-    assert client.connected is False
-    await client.disconnect_async()
+    try:
+        with pytest.raises(
+            ValueError, match=r"chunk (?:is longer than|exceed the) limit"
+        ):
+            await client.call_tool(name="oversized", arguments={})
+        assert client.connected is False
+    finally:
+        await client.disconnect_async()
 
 
 def _windows_process_is_active(pid: int) -> bool:

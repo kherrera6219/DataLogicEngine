@@ -84,3 +84,63 @@ def test_stalled_connection_is_closed_by_the_timeout(monkeypatch):
         server.shutdown()
         server.server_close()
         thread.join(timeout=5)
+
+
+def test_helper_environment_strips_host_secrets_and_nltk_data(monkeypatch):
+    from backend import child_environment
+
+    monkeypatch.setenv("PATH", "C:\\Windows\\System32")
+    monkeypatch.setenv("SYSTEMROOT", "C:\\Windows")
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "synthetic-aws-secret")
+    monkeypatch.setenv("GITHUB_TOKEN", "synthetic-gh-token")
+    monkeypatch.setenv("NLTK_DATA", "C:\\stale\\nltk_data")
+    monkeypatch.setenv("SESSION_SECRET", "synthetic-session-secret")
+    monkeypatch.setenv("ENCRYPTION_KEK_SECRET", "synthetic-kek-secret")
+    monkeypatch.setenv("DESKTOP_INSTALL_SECRET", "synthetic-install-secret")
+
+    filtered = child_environment.helper_environment()
+
+    assert filtered["PATH"] == "C:\\Windows\\System32"
+    assert filtered["SYSTEMROOT"] == "C:\\Windows"
+    for blocked in (
+        "AWS_SECRET_ACCESS_KEY",
+        "GITHUB_TOKEN",
+        "NLTK_DATA",
+        "SESSION_SECRET",
+        "ENCRYPTION_KEK_SECRET",
+        "DESKTOP_INSTALL_SECRET",
+    ):
+        assert blocked not in filtered
+
+
+def test_electron_backend_env_allowlist_and_os_key_parity():
+    from pathlib import Path
+    import re
+
+    from backend import child_environment
+
+    repo_root = Path(__file__).resolve().parents[2]
+    main_ts = (repo_root / "frontend" / "electron" / "main.ts").read_text(
+        encoding="utf-8"
+    )
+    helper_ts = (
+        repo_root / "frontend" / "electron" / "helper-environment.ts"
+    ).read_text(encoding="utf-8")
+
+    # Never spread unfiltered process.env or pass stale NLTK_DATA to the backend.
+    assert "...process.env" not in main_ts
+    assert "NLTK_DATA" not in main_ts
+    assert "buildBackendEnvironment(process.env, dotenvKeys," in main_ts
+    assert "helperEnvironment(sourceEnv)" in main_ts
+
+    # Verify the 3 desktop handoff keys are present with Phase 6 deferral noted.
+    assert "DLE_DESKTOP_SECRET_HANDOFF: 'true'" in main_ts
+    assert "Phase 6 runtime hardening" in main_ts
+
+    # Verify Electron helper-environment.ts OS keys match backend/child_environment.py.
+    _, sep, remainder = helper_ts.partition("const osKeys = new Set((")
+    assert sep
+    body, end_sep, _ = remainder.partition(").split(' '));")
+    assert end_sep
+    ts_keys = set(" ".join(re.findall(r"'([^']+)'", body)).split())
+    assert ts_keys == child_environment._OS_KEYS

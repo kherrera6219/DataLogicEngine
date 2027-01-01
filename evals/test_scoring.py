@@ -136,3 +136,130 @@ def test_wrong_span_wrong_passage_and_skipped_stage_are_independent_failures(sam
         "source_hashes",
         "ordered_trace",
     }
+
+
+def test_hallucination_rate_computation_and_metrics_tracker():
+    from backend.truth_engine.truth_memory.metrics import MetricsTracker
+    from evals.scoring import (
+        HALLUCINATION_METHODOLOGY_VERSION,
+        compute_hallucination_rate,
+    )
+
+    records = [
+        {
+            "claims": [
+                {"status": "supported", "is_factual": True},
+                {"status": "unsupported", "is_factual": True},
+                {"status": "unsupported", "is_factual": False},
+            ]
+        },
+        {
+            "observed": {
+                "claims": [
+                    {"status": "contradicted"},
+                    {"status": "insufficient"},
+                ]
+            }
+        },
+        {"observed": {"claim_outcomes": ["supported"]}},
+    ]
+    result = compute_hallucination_rate(records)
+    assert result["methodology_version"] == HALLUCINATION_METHODOLOGY_VERSION
+    assert result["status"] == "measured"
+    assert result["total_factual_claims"] == 5
+    assert result["supported_claim_count"] == 2
+    assert result["hallucinated_claim_count"] == 2
+    assert result["unverified_claim_count"] == 1
+    assert result["non_supported_claim_count"] == 3
+    assert result["hallucination_rate"] == pytest.approx(0.4)
+    assert result["unsupported_or_insufficient_rate"] == pytest.approx(0.6)
+    assert result["case_hallucination_rate"] == pytest.approx(2 / 3, rel=1e-5)
+
+    empty = compute_hallucination_rate([{"claims": []}])
+    assert empty["status"] == "not_measured"
+    assert empty["hallucination_rate"] is None
+
+    tracker = MetricsTracker()
+    recorded = tracker.record_hallucination_rate(
+        records, session_id="s-eval", tier="ci"
+    )
+    assert recorded["status"] == "measured"
+    assert tracker.get_aggregate("hallucination_rate")["avg"] == pytest.approx(0.4)
+
+    tracker_empty = MetricsTracker()
+    assert (
+        tracker_empty.record_hallucination_rate([{"claims": []}])["status"]
+        == "not_measured"
+    )
+    assert tracker_empty.get_aggregate("hallucination_rate")["count"] == 0
+
+    with pytest.raises(ValueError, match="invalid claim status"):
+        compute_hallucination_rate([{"claims": [{"status": "unknown"}]}])
+
+
+def test_calibration_cli_and_scored_preflight_fixture(tmp_path):
+    from evals.calibration import compute_calibration, main as cal_main
+    from evals.release_fixtures import build_scored_preflight_fixture
+
+    out = tmp_path / "calibration.json"
+    exit_code = cal_main(
+        ["--dataset", "evals/datasets/ci_fixture_v1.json", "--out", str(out)]
+    )
+    assert exit_code == 0
+    report = json.loads(out.read_text(encoding="utf-8"))
+    assert report["dataset_kind"] == "synthetic_ci_fixture"
+    assert report["mock_only"] is True
+    assert report["human_labeled_baseline"] is False
+    assert 0.0 <= report["ece"] <= 1.0
+    assert 0.0 <= report["brier"] <= 1.0
+    assert len(report["bins"]) == 10
+    assert sum(b["count"] for b in report["bins"]) == report["sample_count"]
+    assert report["hallucination"]["status"] == "measured"
+
+    with pytest.raises(ValueError, match="empty dataset"):
+        compute_calibration([])
+    with pytest.raises(ValueError, match="within \\[0, 1\\]"):
+        compute_calibration([{"predicted_score": 1.2, "is_correct": True}])
+
+    scored = build_scored_preflight_fixture()
+    assert scored["mock_only"] is True
+    assert scored["human_labeled_baseline"] is False
+    assert scored["summary"]["missing_scores"] == 0
+    assert scored["summary"]["measured_scores"] == scored["summary"]["total"] > 0
+    for case in scored["cases"]:
+        gm = case["observed"]["governance_measurement"]
+        assert gm["status"] == "measured"
+        assert gm["missing_components"] == []
+        assert gm["value"] == case["observed"]["governance_score"]
+
+
+def test_compute_trap_detection_rate_and_missing_coverage():
+    from evals.scoring import compute_trap_detection_rate
+
+    entries = [
+        {"trap_categories": ["negation"], "is_correct": True},
+        {
+            "trap_categories": ["numeric_trap"],
+            "trap_detected": False,
+            "is_correct": True,
+        },
+        {"trap_categories": [], "is_correct": False},
+    ]
+    result = compute_trap_detection_rate(entries)
+    assert result["missing_categories"] == []
+    assert result["total_trap_entries"] == 2
+    assert result["detected_trap_entries"] == 1
+    assert result["trap_detection_rate"] == pytest.approx(0.5)
+    assert result["by_category"]["negation"]["detection_rate"] == 1.0
+    assert result["by_category"]["numeric_trap"]["detection_rate"] == 0.0
+
+    missing = compute_trap_detection_rate(
+        [{"trap_categories": ["negation"], "is_correct": True}]
+    )
+    assert missing["missing_categories"] == ["numeric_trap"]
+    assert missing["by_category"]["numeric_trap"]["covered"] is False
+
+    with pytest.raises(ValueError, match="trap_detected must be a boolean"):
+        compute_trap_detection_rate(
+            [{"trap_categories": ["negation"], "trap_detected": "yes"}]
+        )

@@ -124,7 +124,7 @@ class StructuredMemoryGraph:
         results = []
         context = context or {}
 
-        for vertex_id, vertex in self.vertices.items():
+        for _vertex_id, vertex in self.vertices.items():
             if vertex.embedding is None:
                 continue
 

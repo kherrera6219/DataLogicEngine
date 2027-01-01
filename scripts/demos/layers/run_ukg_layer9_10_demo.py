@@ -402,7 +402,7 @@ def print_layer9_results(layer9_context, verbose=False):
         memory_alignments = layer9_context.get("memory_alignments", [])
         if memory_alignments:
             print("\n  Memory Alignments:")
-            for i, alignment in enumerate(
+            for _i, alignment in enumerate(
                 memory_alignments[:3]
             ):  # Show top 3 alignments
                 print(
@@ -415,7 +415,7 @@ def print_layer9_results(layer9_context, verbose=False):
         confidence_history = layer9_context.get("confidence_history", [])
         if confidence_history:
             print("\n  Confidence Progression:")
-            for i, entry in enumerate(confidence_history[:5]):  # Show top 5 entries
+            for _i, entry in enumerate(confidence_history[:5]):  # Show top 5 entries
                 print(
                     f"    - Pass {entry.get('pass_number', '?')}: "
                     f"{entry.get('original', 0.0):.4f} → {entry.get('updated', 0.0):.4f} "

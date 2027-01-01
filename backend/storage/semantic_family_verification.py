@@ -134,7 +134,7 @@ def verify_semantic_family(
         or set(ids) != set(expected)
     ):
         raise SemanticFamilyVerificationError("semantic_family_membership_mismatch")
-    for item_id, text, metadata, vector in zip(ids, texts, metas, vectors):
+    for item_id, text, metadata, vector in zip(ids, texts, metas, vectors, strict=True):
         wanted_text, wanted_metadata, wanted_vector = expected[item_id]
         if (
             text != wanted_text
@@ -151,7 +151,7 @@ def verify_semantic_family(
                 and all(math.isfinite(float(value)) for value in wanted_vector)
                 and all(
                     abs(float(value) - float(wanted)) <= 1e-5
-                    for value, wanted in zip(vector, wanted_vector)
+                    for value, wanted in zip(vector, wanted_vector, strict=True)
                 )
             )
         except (TypeError, ValueError, OverflowError):

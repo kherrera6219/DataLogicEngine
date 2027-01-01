@@ -8,7 +8,7 @@ Coverage:
 - Report generation
 """
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -617,3 +617,146 @@ def test_generate_compliance_report_with_counts(manager):
         f"{now.strftime('%Y%m%d')}.json"
     )
     assert report_file.exists()
+
+
+# ---------------------------------------------------------------------------
+# UP-5.6 hardening regressions (UTC timestamps, 32B KEK, SC-5 comments,
+# evidence date bounds, and unqualified SOC2 helper)
+# ---------------------------------------------------------------------------
+
+
+def test_security_and_confidentiality_reject_short_16_byte_kek(manager, monkeypatch):
+    """A 16-byte KEK secret must fail both SC-1 and SC-4 (32-byte minimum)."""
+    monkeypatch.setenv("ENCRYPTION_KEK_SECRET", "a" * 16)  # 16 bytes
+    mock_mgr = MagicMock()
+    mock_mgr.get_key_status.return_value = {"rotation_needed": False}
+
+    with patch(
+        "backend.security.compliance_manager.get_encryption_manager",
+        return_value=mock_mgr,
+    ):
+        manager._check_security_compliance()
+    manager._check_confidentiality_compliance()
+
+    for category in ("security", "confidentiality"):
+        assert manager.compliance_state[category]["status"] == "non_compliant"
+        assert any(
+            "32 bytes" in issue
+            for issue in manager.compliance_state[category]["issues"]
+        )
+
+
+def test_security_rejects_repeated_char_kek(manager, monkeypatch):
+    monkeypatch.setenv("ENCRYPTION_KEK_SECRET", "a" * 32)
+    mock_mgr = MagicMock()
+    mock_mgr.get_key_status.return_value = {"rotation_needed": False}
+
+    with patch(
+        "backend.security.compliance_manager.get_encryption_manager",
+        return_value=mock_mgr,
+    ):
+        manager._check_security_compliance()
+
+    assert manager.compliance_state["security"]["status"] == "non_compliant"
+    assert any(
+        "entropy" in issue for issue in manager.compliance_state["security"]["issues"]
+    )
+
+
+def test_privacy_check_rejects_comment_only_substrings(manager, tmp_path):
+    """Commented mentions of /export, /delete, or ai_processing_enabled must fail."""
+    routes_dir = tmp_path / "routes"
+    routes_dir.mkdir()
+    (routes_dir / "user_data_routes.py").write_text(
+        "# TODO: implement /export and /delete\n", encoding="utf-8"
+    )
+    backend_routes = tmp_path / "backend" / "routes"
+    backend_routes.mkdir(parents=True)
+    (backend_routes / "settings_routes.py").write_text(
+        "# ai_processing_enabled removed\n", encoding="utf-8"
+    )
+
+    manager._check_privacy_compliance()
+
+    assert manager.compliance_state["privacy"]["status"] == "non_compliant"
+    issues = manager.compliance_state["privacy"]["issues"]
+    assert any("/export" in issue for issue in issues)
+    assert any("/delete" in issue for issue in issues)
+    assert any("ai_processing_enabled" in issue for issue in issues)
+
+
+def test_compliance_manager_emits_timezone_aware_utc_timestamps(manager):
+    event_id = manager.log_compliance_event("security", "check", "utc check")
+    assert event_id is not None
+
+    status = manager.get_compliance_status()
+    parsed_status_ts = datetime.fromisoformat(status["timestamp"])
+    assert parsed_status_ts.tzinfo is not None
+
+    events = manager.get_compliance_events(limit=10)
+    assert events
+    parsed_event_ts = datetime.fromisoformat(events[0]["timestamp"])
+    assert parsed_event_ts.tzinfo is not None
+
+    # Aware filter matches cleanly.
+    future = datetime.now(UTC) + timedelta(days=1)
+    assert manager.get_compliance_events(start_time=future) == []
+
+
+def test_summarize_evidence_date_bounds():
+    from backend.compliance.evidence import (
+        ComplianceEvidenceError,
+        normalize_evidence_record,
+        summarize_evidence,
+    )
+
+    def _rec(ts: datetime, result: str) -> dict:
+        return normalize_evidence_record(
+            {
+                "control_id": "AU-9",
+                "claim_type": "automated_control_check",
+                "check_version": "audit-chain.v1",
+                "executed_at": ts,
+                "scope": "local_application_runtime",
+                "result": result,
+                "evidence_ref": "tests://audit",
+                "source_record": f"audit:{ts.isoformat()}",
+            }
+        )
+
+    t1 = datetime(2026, 12, 1, 12, 0, tzinfo=UTC)
+    t2 = datetime(2026, 12, 10, 12, 0, tzinfo=UTC)
+    t3 = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
+    records = [_rec(t1, "failed"), _rec(t2, "passed"), _rec(t3, "passed")]
+
+    bounded = summarize_evidence(
+        records,
+        start_date=datetime(2026, 12, 5, 0, 0, tzinfo=UTC),
+        end_date=datetime(2026, 12, 15, 0, 0, tzinfo=UTC),
+    )
+    assert bounded["record_count"] == 1
+    assert bounded["overall_result"] == "checks_passed"
+    assert bounded["pass_rate"] == 1.0
+    assert bounded["period_start"] == "2026-12-05T00:00:00+00:00"
+    assert bounded["period_end"] == "2026-12-15T00:00:00+00:00"
+
+    with pytest.raises(
+        ComplianceEvidenceError, match="compliance_bound_timezone_required"
+    ):
+        summarize_evidence(records, start_date=datetime(2026, 12, 5, 0, 0))
+
+    with pytest.raises(ComplianceEvidenceError, match="compliance_period_invalid"):
+        summarize_evidence(records, start_date=t3, end_date=t1)
+
+
+def test_generate_soc2_report_is_unqualified_diagnostic_helper():
+    import scripts.generate_soc2_report as soc2_script
+
+    assessment = soc2_script.assess_controls("security")
+    assert assessment["status"] == "not_measured"
+    assert assessment["effectiveness_percentage"] is None
+    assert assessment["effective"] is None
+    assert (
+        soc2_script.get_security_incidents(datetime.now(UTC), datetime.now(UTC)) == []
+    )
+    assert soc2_script.get_system_changes(datetime.now(UTC), datetime.now(UTC)) == []

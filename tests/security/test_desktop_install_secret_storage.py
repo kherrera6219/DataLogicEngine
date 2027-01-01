@@ -74,7 +74,7 @@ def test_expired_install_secret_rotates(tmp_path, monkeypatch):
 
 def test_signed_desktop_request_nonce_blocks_replay():
     timestamp = str(int(time.time()))
-    nonce = "phase1-request-nonce-0001"
+    nonce = f"phase1-request-nonce-{time.time_ns()}"
     secret = "phase1-request-signing-secret"
     desktop_local_auth._CONSUMED_REQUEST_NONCES.clear()
     signature = desktop_local_auth.build_desktop_request_signature(

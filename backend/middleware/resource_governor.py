@@ -4,6 +4,8 @@ In-process resource governor for API request concurrency caps.
 
 from __future__ import annotations
 
+import functools
+import hashlib
 import os
 import threading
 from collections import defaultdict
@@ -17,6 +19,13 @@ def _env_truthy(name: str, default: bool) -> bool:
     if raw is None:
         return default
     return str(raw).strip().lower() in {"1", "true", "yes", "on"}
+
+
+@functools.lru_cache(maxsize=1024)
+def _derive_bucket_digest(salt: bytes, token: str) -> str:
+    return hashlib.pbkdf2_hmac("sha256", token.encode("utf-8"), salt, 100_000).hex()[
+        :24
+    ]
 
 
 class ResourceGovernor:
@@ -34,15 +43,13 @@ class ResourceGovernor:
         self.admin_limit = max(1, int(admin_limit))
         self._lock = threading.Lock()
         self._inflight: defaultdict[str, int] = defaultdict(int)
+        self._bucket_hmac_key = os.urandom(32)
 
     def _request_key(self) -> str:
-        tenant = request.headers.get("X-Tenant-ID")
-        if tenant:
-            return f"tenant:{tenant.strip().lower()}"
-
-        api_key = request.headers.get("X-API-Key")
-        if api_key:
-            return f"api_key:{api_key[:12]}"
+        header_token = (request.headers.get("X-API-Key") or "").strip()
+        if header_token:
+            key_digest = _derive_bucket_digest(self._bucket_hmac_key, header_token)
+            return f"api_key:{key_digest}"
 
         if getattr(current_user, "is_authenticated", False):
             user_id = getattr(current_user, "id", None) or getattr(
@@ -98,6 +105,7 @@ class ResourceGovernor:
         request_key = getattr(g, "resource_governor_key", None)
         if not request_key:
             return
+        g.resource_governor_key = None
 
         with self._lock:
             current = self._inflight.get(request_key, 0)
@@ -124,9 +132,8 @@ def configure_resource_governor(app) -> ResourceGovernor:
     def _acquire_governor_slot():
         return governor.acquire_or_reject()
 
-    @app.after_request
-    def _release_governor_slot(response):
+    @app.teardown_request
+    def _release_governor_slot(_exc=None):
         governor.release()
-        return response
 
     return governor

@@ -119,7 +119,7 @@ def test_owner_reads_effective_configuration(app, authenticated_client, monkeypa
     assert payload["source"] == "running_instance"
     assert payload["default_policy"] == "deny"
     assert payload["air_gap"]["state"] == "disabled"
-    assert payload["egress_audit"]["state"] == "disabled"
+    assert payload["egress_audit"]["state"] == "enabled"
     assert payload["allowed_model_origins"] == ["https://api.openai.com"]
     (entry,) = payload["model_endpoints"]
     assert entry == {

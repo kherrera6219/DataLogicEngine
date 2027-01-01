@@ -11,16 +11,20 @@ This module implements:
 Compliance: SOC 2 Type 2, ISO 27001, GDPR, HIPAA
 """
 
-import os
-import json
+from abc import ABC, abstractmethod
 import base64
 import binascii
-import hashlib
-import logging
+import ctypes
+from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta, UTC
-from typing import Optional, Dict, Any
 from enum import Enum
+import hashlib
+import json
+import logging
+import os
+import platform
 import secrets
+from typing import Any, Dict, Optional
 
 from cryptography.fernet import Fernet, InvalidToken
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -33,6 +37,212 @@ logger = logging.getLogger(__name__)
 AES_256_GCM_ALGORITHM = "AES-256-GCM"
 FERNET_ALGORITHM = "Fernet-AES-128-CBC"
 AES_GCM_NONCE_BYTES = 12
+AAD_PAYLOAD_MARKER = "aad1"
+
+
+@dataclass(frozen=True)
+class FipsStatus:
+    """Honest status report from the Windows CNG FIPS mode self-check."""
+
+    platform: str
+    mode_queried: bool
+    os_fips_mode_enabled: bool
+    provider_name: str
+    provider_fips_validated: bool
+    effective_fips_compliant: bool
+    detail: str
+
+
+class CryptoProvider(ABC):
+    """Pluggable cryptographic primitive provider interface for AEAD operations."""
+
+    @property
+    @abstractmethod
+    def name(self) -> str:
+        """Human-readable identifier for this cryptographic provider."""
+
+    @property
+    @abstractmethod
+    def fips_validated(self) -> bool:
+        """Whether this provider uses a CMVP-validated FIPS 140 module."""
+
+    @abstractmethod
+    def generate_key(self, bit_length: int = 256) -> bytes:
+        """Generate a symmetric key of the requested bit length."""
+
+    @abstractmethod
+    def encrypt_aead(
+        self,
+        key: bytes,
+        nonce: bytes,
+        plaintext: bytes,
+        associated_data: Optional[bytes],
+    ) -> bytes:
+        """Encrypt plaintext with AEAD and bind associated_data."""
+
+    @abstractmethod
+    def decrypt_aead(
+        self,
+        key: bytes,
+        nonce: bytes,
+        ciphertext: bytes,
+        associated_data: Optional[bytes],
+    ) -> bytes:
+        """Decrypt and verify AEAD ciphertext against associated_data."""
+
+
+class CryptographyAESGCMProvider(CryptoProvider):
+    """Default AES-256-GCM provider backed by the bundled cryptography wheel.
+
+    NOTE: The bundled OpenSSL build in the standard cryptography wheel is not
+    CMVP FIPS 140-3 validated, so ``fips_validated`` honestly returns ``False``.
+    """
+
+    @property
+    def name(self) -> str:
+        return "cryptography-openssl-aes-256-gcm"
+
+    @property
+    def fips_validated(self) -> bool:
+        return False
+
+    def generate_key(self, bit_length: int = 256) -> bytes:
+        return AESGCM.generate_key(bit_length=bit_length)
+
+    def encrypt_aead(
+        self,
+        key: bytes,
+        nonce: bytes,
+        plaintext: bytes,
+        associated_data: Optional[bytes],
+    ) -> bytes:
+        return AESGCM(key).encrypt(nonce, plaintext, associated_data)
+
+    def decrypt_aead(
+        self,
+        key: bytes,
+        nonce: bytes,
+        ciphertext: bytes,
+        associated_data: Optional[bytes],
+    ) -> bytes:
+        return AESGCM(key).decrypt(nonce, ciphertext, associated_data)
+
+
+def check_windows_cng_fips_mode(
+    provider: Optional[CryptoProvider] = None,
+) -> FipsStatus:
+    """Query Windows CNG ``BCryptGetFipsAlgorithmMode`` and combine with provider status.
+
+    On non-Windows hosts or if the OS query fails, reports an honest non-FIPS
+    status without claiming compliance.
+    """
+    active_provider = provider or CryptographyAESGCMProvider()
+    host_platform = platform.system() or os.name
+    if os.name != "nt":
+        return FipsStatus(
+            platform=host_platform,
+            mode_queried=False,
+            os_fips_mode_enabled=False,
+            provider_name=active_provider.name,
+            provider_fips_validated=active_provider.fips_validated,
+            effective_fips_compliant=False,
+            detail=(
+                "Windows CNG BCryptGetFipsAlgorithmMode is only available on Windows; "
+                "running in non-FIPS mode."
+            ),
+        )
+
+    windll = getattr(ctypes, "windll", None)
+    if windll is None:
+        return FipsStatus(
+            platform=host_platform,
+            mode_queried=False,
+            os_fips_mode_enabled=False,
+            provider_name=active_provider.name,
+            provider_fips_validated=active_provider.fips_validated,
+            effective_fips_compliant=False,
+            detail="ctypes.windll is unavailable; unable to query Windows CNG FIPS mode.",
+        )
+
+    try:
+        bcrypt = windll.bcrypt
+        query_fn = bcrypt.BCryptGetFipsAlgorithmMode
+        query_fn.argtypes = [ctypes.POINTER(ctypes.c_ubyte)]
+        query_fn.restype = ctypes.c_long
+        enabled = ctypes.c_ubyte(0)
+        status = int(query_fn(ctypes.byref(enabled)))
+    except (AttributeError, OSError) as exc:
+        return FipsStatus(
+            platform=host_platform,
+            mode_queried=False,
+            os_fips_mode_enabled=False,
+            provider_name=active_provider.name,
+            provider_fips_validated=active_provider.fips_validated,
+            effective_fips_compliant=False,
+            detail=(
+                f"Unable to invoke BCryptGetFipsAlgorithmMode: {type(exc).__name__}."
+            ),
+        )
+    if status != 0:
+        return FipsStatus(
+            platform=host_platform,
+            mode_queried=False,
+            os_fips_mode_enabled=False,
+            provider_name=active_provider.name,
+            provider_fips_validated=active_provider.fips_validated,
+            effective_fips_compliant=False,
+            detail=(
+                "BCryptGetFipsAlgorithmMode failed with "
+                f"NTSTATUS 0x{status & 0xFFFFFFFF:08x}."
+            ),
+        )
+
+    os_fips_enabled = bool(enabled.value)
+    effective = os_fips_enabled and active_provider.fips_validated
+    if effective:
+        detail = (
+            f"Windows CNG FIPS mode enabled and provider '{active_provider.name}' "
+            "reports FIPS validation."
+        )
+    elif os_fips_enabled:
+        detail = (
+            f"Windows CNG OS FIPS mode is enabled, but active provider "
+            f"'{active_provider.name}' is not CMVP FIPS-validated; "
+            "effective status is non-FIPS."
+        )
+    else:
+        detail = (
+            f"Windows CNG OS FIPS mode is disabled; active provider "
+            f"'{active_provider.name}' is running in non-FIPS mode."
+        )
+
+    return FipsStatus(
+        platform=host_platform,
+        mode_queried=True,
+        os_fips_mode_enabled=os_fips_enabled,
+        provider_name=active_provider.name,
+        provider_fips_validated=active_provider.fips_validated,
+        effective_fips_compliant=effective,
+        detail=detail,
+    )
+
+
+def _restrict_key_file_permissions(file_path: str) -> None:
+    """Enforce owner-only permissions on key material files.
+
+    Uses explicit NTFS DACLs via ``ensure_restricted_user_acl(..., required=True)``
+    on Windows (failing loudly on error) and POSIX ``0o600`` elsewhere.
+    """
+    if os.name == "nt":
+        from backend.security.windows_acl import ensure_restricted_user_acl
+
+        applied = ensure_restricted_user_acl(file_path, required=True)
+        if not applied:
+            raise RuntimeError(
+                f"Unable to enforce required NTFS DACL on key file: {os.path.basename(file_path)}"
+            )
+        return
+    os.chmod(file_path, 0o600)
 
 
 class KeyType(Enum):
@@ -55,19 +265,34 @@ class EncryptionManager:
     - Comprehensive audit logging
     """
 
-    def __init__(self, key_dir: Optional[str] = None, audit_logger=None):
+    def __init__(
+        self,
+        key_dir: Optional[str] = None,
+        audit_logger=None,
+        crypto_provider: Optional[CryptoProvider] = None,
+    ):
         """
         Initialize encryption manager.
 
         Args:
             key_dir: Directory for storing encrypted keys (overriden by UKG_KEY_DIR env var)
             audit_logger: Optional audit logger instance
+            crypto_provider: Optional pluggable AEAD crypto provider
         """
         if key_dir is None:
             key_dir = os.environ.get("UKG_KEY_DIR", "data/security/keys")
 
         self.key_dir = key_dir
         self.audit_logger = audit_logger
+        self.crypto_provider: CryptoProvider = (
+            crypto_provider or CryptographyAESGCMProvider()
+        )
+        self.fips_status: FipsStatus = check_windows_cng_fips_mode(self.crypto_provider)
+        if self.fips_status.effective_fips_compliant:
+            logger.info("Crypto FIPS self-check: %s", self.fips_status.detail)
+        else:
+            logger.warning("Crypto FIPS self-check: %s", self.fips_status.detail)
+
         self.kek_file = os.path.join(key_dir, "kek.enc")
         self.dek_registry_file = os.path.join(key_dir, "dek_registry.json")
 
@@ -129,7 +354,7 @@ class EncryptionManager:
             salt = secrets.token_bytes(32)
             with open(salt_file, "wb") as f:
                 f.write(salt)
-            os.chmod(salt_file, 0o600)  # Read/write for owner only
+            _restrict_key_file_permissions(salt_file)
             return salt
 
     def _load_dek_registry(self) -> Dict[str, Any]:
@@ -149,7 +374,7 @@ class EncryptionManager:
         """Save DEK registry to disk."""
         with open(self.dek_registry_file, "w") as f:
             json.dump(self.dek_registry, f, indent=2)
-        os.chmod(self.dek_registry_file, 0o600)
+        _restrict_key_file_permissions(self.dek_registry_file)
 
     def _get_current_dek(self) -> bytes:
         """Get or create current DEK."""
@@ -194,7 +419,7 @@ class EncryptionManager:
             New AES-256-GCM DEK bytes.
         """
         # Generate new DEK
-        new_dek = AESGCM.generate_key(bit_length=256)
+        new_dek = self.crypto_provider.generate_key(bit_length=256)
 
         # Encrypt DEK with KEK
         encrypted_dek = self._kek.encrypt(new_dek)
@@ -249,21 +474,49 @@ class EncryptionManager:
         key_entry = self._get_dek_entry_by_version(version)
         return key_entry.get("algorithm", FERNET_ALGORITHM)
 
-    def _encrypt_with_dek(self, data: str, dek: bytes, algorithm: str) -> bytes:
+    @staticmethod
+    def _build_aad(version: int, field_name: Optional[str] = None) -> bytes:
+        """Build canonical JSON AAD binding key version, algorithm, and field context."""
+        payload = {
+            "alg": AES_256_GCM_ALGORITHM,
+            "field": field_name or "",
+            "v": int(version),
+        }
+        return json.dumps(payload, sort_keys=True, separators=(",", ":")).encode(
+            "utf-8"
+        )
+
+    def _encrypt_with_dek(
+        self,
+        data: str,
+        dek: bytes,
+        algorithm: str,
+        aad: Optional[bytes] = None,
+    ) -> bytes:
         """Encrypt text with the selected DEK algorithm."""
         if algorithm == AES_256_GCM_ALGORITHM:
             nonce = os.urandom(AES_GCM_NONCE_BYTES)
-            ciphertext = AESGCM(dek).encrypt(nonce, data.encode(), None)
+            ciphertext = self.crypto_provider.encrypt_aead(
+                dek, nonce, data.encode(), aad
+            )
             return nonce + ciphertext
 
         return Fernet(dek).encrypt(data.encode())
 
-    def _decrypt_with_dek(self, encrypted: bytes, dek: bytes, algorithm: str) -> str:
+    def _decrypt_with_dek(
+        self,
+        encrypted: bytes,
+        dek: bytes,
+        algorithm: str,
+        aad: Optional[bytes] = None,
+    ) -> str:
         """Decrypt bytes with the selected DEK algorithm."""
         if algorithm == AES_256_GCM_ALGORITHM:
             nonce = encrypted[:AES_GCM_NONCE_BYTES]
             ciphertext = encrypted[AES_GCM_NONCE_BYTES:]
-            return AESGCM(dek).decrypt(nonce, ciphertext, None).decode()
+            return self.crypto_provider.decrypt_aead(
+                dek, nonce, ciphertext, aad
+            ).decode()
 
         return Fernet(dek).decrypt(encrypted).decode()
 
@@ -281,33 +534,68 @@ class EncryptionManager:
 
         raise InvalidToken from original_error
 
+    def is_legacy_payload(self, encrypted_data: str) -> bool:
+        """Return True if a non-empty ciphertext is not in the current AAD-bound format."""
+        if not encrypted_data:
+            return False
+        if not (encrypted_data.startswith("v") and ":" in encrypted_data):
+            return True
+        _version_str, remainder = encrypted_data.split(":", 1)
+        return not remainder.startswith(f"{AAD_PAYLOAD_MARKER}:")
+
+    def migrate_ciphertext(
+        self, encrypted_data: str, field_name: Optional[str] = None
+    ) -> str:
+        """Re-encrypt legacy or outdated-version payloads into the current AAD format."""
+        if not encrypted_data:
+            return encrypted_data
+        current_version = self.dek_registry["current_version"] - 1
+        if not self.is_legacy_payload(encrypted_data):
+            version_str, _ = encrypted_data.split(":", 1)
+            if int(version_str[1:]) == current_version:
+                return encrypted_data
+        plaintext = self.decrypt(encrypted_data, field_name=field_name)
+        return self.encrypt(plaintext, field_name=field_name)
+
     def encrypt(self, data: str, field_name: Optional[str] = None) -> str:
         """
         Encrypt data using current DEK.
 
         Args:
             data: String data to encrypt
-            field_name: Optional field name for audit logging
+            field_name: Optional field name for AAD binding and audit logging
 
         Returns:
-            Base64-encoded encrypted data with version prefix
-            Format: v{version}:{encrypted_data}
+            Base64-encoded encrypted data with version prefix.
+            AES-256-GCM format: v{version}:aad1:{encrypted_data}
+            Legacy Fernet format: v{version}:{encrypted_data}
         """
         if not data:
             return data
 
         version = self.dek_registry["current_version"] - 1
         algorithm = self._get_algorithm_by_version(version)
-        encrypted = self._encrypt_with_dek(data, self._current_dek, algorithm)
-        encrypted_with_version = (
-            f"v{version}:{base64.b64encode(encrypted).decode('utf-8')}"
-        )
+        if algorithm == AES_256_GCM_ALGORITHM:
+            aad = self._build_aad(version, field_name)
+            encrypted = self._encrypt_with_dek(
+                data, self._current_dek, algorithm, aad=aad
+            )
+            encrypted_with_version = (
+                f"v{version}:{AAD_PAYLOAD_MARKER}:"
+                f"{base64.b64encode(encrypted).decode('utf-8')}"
+            )
+        else:
+            encrypted = self._encrypt_with_dek(data, self._current_dek, algorithm)
+            encrypted_with_version = (
+                f"v{version}:{base64.b64encode(encrypted).decode('utf-8')}"
+            )
 
         self._log_audit(
             "data_encrypted",
             {
                 "field": field_name,
                 "version": version,
+                "aad_bound": algorithm == AES_256_GCM_ALGORITHM,
                 "data_hash": hashlib.sha256(data.encode()).hexdigest()[:16],
             },
         )
@@ -316,11 +604,11 @@ class EncryptionManager:
 
     def decrypt(self, encrypted_data: str, field_name: Optional[str] = None) -> str:
         """
-        Decrypt data, automatically detecting version.
+        Decrypt data, automatically detecting version and legacy formats.
 
         Args:
-            encrypted_data: Encrypted data with version prefix
-            field_name: Optional field name for audit logging
+            encrypted_data: Encrypted data with or without version prefix
+            field_name: Optional field name for AAD verification and audit logging
 
         Returns:
             Decrypted string
@@ -330,8 +618,14 @@ class EncryptionManager:
 
         # Parse version from prefix
         if encrypted_data.startswith("v") and ":" in encrypted_data:
-            version_str, encrypted_b64 = encrypted_data.split(":", 1)
+            version_str, remainder = encrypted_data.split(":", 1)
             version = int(version_str[1:])
+
+            has_aad = remainder.startswith(f"{AAD_PAYLOAD_MARKER}:")
+            if has_aad:
+                encrypted_b64 = remainder.split(":", 1)[1]
+            else:
+                encrypted_b64 = remainder
             encrypted = base64.b64decode(encrypted_b64)
 
             # Get appropriate DEK
@@ -341,13 +635,31 @@ class EncryptionManager:
                 dek = self._get_dek_by_version(version)
 
             algorithm = self._get_algorithm_by_version(version)
-            decrypted = self._decrypt_with_dek(encrypted, dek, algorithm)
+            if has_aad:
+                if algorithm != AES_256_GCM_ALGORITHM:
+                    raise ValueError(
+                        f"AAD payload marker is invalid for algorithm {algorithm}"
+                    )
+                aad = self._build_aad(version, field_name)
+                decrypted = self._decrypt_with_dek(encrypted, dek, algorithm, aad=aad)
+            else:
+                # Backward-compatible read path for legacy v{n}:{b64} blobs (aad=None or Fernet).
+                decrypted = self._decrypt_with_dek(encrypted, dek, algorithm, aad=None)
+                self._log_audit(
+                    "legacy_payload_decrypted",
+                    {
+                        "field": field_name,
+                        "version": version,
+                        "algorithm": algorithm,
+                    },
+                )
 
             self._log_audit(
                 "data_decrypted",
                 {
                     "field": field_name,
                     "version": version,
+                    "aad_bound": has_aad,
                     "decrypted_hash": hashlib.sha256(decrypted.encode()).hexdigest()[
                         :16
                     ],
@@ -365,7 +677,9 @@ class EncryptionManager:
             version = self.dek_registry["current_version"] - 1
             algorithm = self._get_algorithm_by_version(version)
             try:
-                return self._decrypt_with_dek(encrypted, self._current_dek, algorithm)
+                return self._decrypt_with_dek(
+                    encrypted, self._current_dek, algorithm, aad=None
+                )
             except Exception as exc:
                 return self._decrypt_legacy_unversioned(encrypted, exc)
 
@@ -407,6 +721,126 @@ class EncryptionManager:
                 result[field] = self.decrypt(result[field], field_name=field)
         return result
 
+    def self_check_fips(self) -> FipsStatus:
+        """Re-run the Windows CNG FIPS mode self-check and refresh cached status."""
+        self.fips_status = check_windows_cng_fips_mode(self.crypto_provider)
+        return self.fips_status
+
+    def get_fips_status(self) -> Dict[str, Any]:
+        """Return the Windows CNG FIPS mode self-check status as a dictionary."""
+        return asdict(self.fips_status)
+
+    def rewrap_deks(self, new_kek_secret: str) -> Dict[str, Any]:
+        """Re-wrap every DEK in the registry under a new KEK secret and salt.
+
+        Decrypts and verifies every registered DEK before mutating state so a
+        corrupt entry aborts without losing existing key material.
+        """
+        if (
+            not isinstance(new_kek_secret, str)
+            or len(new_kek_secret.encode("utf-8")) < 16
+        ):
+            raise ValueError("New KEK secret must be at least 16 UTF-8 bytes")
+
+        decrypted_deks: list[tuple[Dict[str, Any], bytes]] = []
+        for entry in self.dek_registry.get("keys", []):
+            encrypted_dek = base64.b64decode(entry["encrypted_key"])
+            dek = self._kek.decrypt(encrypted_dek)
+            decrypted_deks.append((entry, dek))
+
+        new_salt = secrets.token_bytes(32)
+        kdf = PBKDF2HMAC(
+            algorithm=hashes.SHA256(),
+            length=32,
+            salt=new_salt,
+            iterations=600000,
+            backend=default_backend(),
+        )
+        new_kek = Fernet(base64.urlsafe_b64encode(kdf.derive(new_kek_secret.encode())))
+
+        updated_entries: list[Dict[str, Any]] = []
+        for entry, dek in decrypted_deks:
+            new_entry = dict(entry)
+            new_entry["encrypted_key"] = base64.b64encode(new_kek.encrypt(dek)).decode(
+                "utf-8"
+            )
+            updated_entries.append(new_entry)
+
+        salt_file = os.path.join(self.key_dir, "kek.salt")
+        with open(salt_file, "wb") as f:
+            f.write(new_salt)
+        _restrict_key_file_permissions(salt_file)
+
+        self._kek = new_kek
+        self.dek_registry["keys"] = updated_entries
+        self._save_dek_registry()
+
+        rotated_at = datetime.now(UTC).isoformat()
+        self._log_audit(
+            "deks_rewrapped",
+            {
+                "rewrapped_versions": len(updated_entries),
+                "active_version": self.dek_registry["current_version"] - 1,
+                "timestamp": rotated_at,
+            },
+        )
+        return {
+            "status": "success",
+            "rewrapped_versions": len(updated_entries),
+            "active_version": self.dek_registry["current_version"] - 1,
+            "rotated_at": rotated_at,
+        }
+
+    def run_rotation_rewrap_drill(
+        self,
+        sample_plaintext: str = "dle-rotation-drill-canary",
+        field_name: str = "rotation_drill",
+    ) -> Dict[str, Any]:
+        """Run an automated DEK rotation, migration, and AAD tamper drill."""
+        from cryptography.exceptions import InvalidTag
+
+        if not sample_plaintext:
+            raise ValueError("sample_plaintext must be non-empty")
+
+        old_ciphertext = self.encrypt(sample_plaintext, field_name=field_name)
+        rotation = self.force_rotation()
+        old_version = rotation["old_version"]
+        new_version = rotation["new_version"]
+
+        old_readable = (
+            self.decrypt(old_ciphertext, field_name=field_name) == sample_plaintext
+        )
+        migrated_ciphertext = self.migrate_ciphertext(
+            old_ciphertext, field_name=field_name
+        )
+        migrated_to_active = (
+            migrated_ciphertext.startswith(f"v{new_version}:{AAD_PAYLOAD_MARKER}:")
+            and self.decrypt(migrated_ciphertext, field_name=field_name)
+            == sample_plaintext
+        )
+
+        aad_tamper_rejected = False
+        try:
+            self.decrypt(migrated_ciphertext, field_name=f"{field_name}_mismatch")
+        except InvalidTag:
+            aad_tamper_rejected = True
+
+        if not (old_readable and migrated_to_active and aad_tamper_rejected):
+            raise RuntimeError(
+                "DEK rotation/re-wrap drill failed invariant verification"
+            )
+
+        return {
+            "status": "pass",
+            "old_version": old_version,
+            "new_version": new_version,
+            "old_ciphertext_readable": old_readable,
+            "migrated_to_active": migrated_to_active,
+            "aad_tamper_rejected": aad_tamper_rejected,
+            "fips_status": self.get_fips_status(),
+            "verified_at": datetime.now(UTC).isoformat(),
+        }
+
     def get_key_status(self) -> Dict[str, Any]:
         """
         Get encryption key status for monitoring.
@@ -433,6 +867,8 @@ class EncryptionManager:
             "archived_keys": sum(
                 1 for k in self.dek_registry["keys"] if k["status"] == "archived"
             ),
+            "crypto_provider": self.crypto_provider.name,
+            "fips_status": self.get_fips_status(),
         }
 
     def force_rotation(self) -> Dict[str, Any]:

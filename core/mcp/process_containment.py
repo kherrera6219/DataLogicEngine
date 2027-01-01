@@ -76,6 +76,17 @@ _FILE_DELETE = 0x00010000
 _DIRECTORY_TRAVERSE = 0x00120020
 _PROFILE_PREFIX = "DataLogicEngine.Connector."
 _APP_CONTAINER_SID = re.compile(r"^S-1-15-2-(?:[0-9]+-){6}[0-9]+$")
+STATUS_DLL_NOT_FOUND = 0xC0000135
+
+
+def describe_connector_exit_code(exit_code: int) -> str | None:
+    """Return an explicit diagnostic message for known Windows loader exit codes."""
+    if (exit_code & 0xFFFFFFFF) == STATUS_DLL_NOT_FOUND:
+        return (
+            "0xc0000135 STATUS_DLL_NOT_FOUND: required runtime DLLs were not "
+            "accessible inside the AppContainer DLL search path"
+        )
+    return None
 
 
 class ConnectorIsolationError(RuntimeError):
@@ -219,7 +230,23 @@ def validate_connector_executable(
                     "Executable must reside inside an approved file root"
                 )
 
-    raw_path = Path(norm_command)
+    safe_cmd = os.path.normpath(norm_command)
+    if not allow_system_executables:
+        if norm_allowed is not None:
+            if safe_cmd not in norm_allowed:
+                raise ConnectorIsolationError(
+                    "Executable is not in the approved allowlist"
+                )
+        elif require_in_roots:
+            if not norm_roots or not any(
+                safe_cmd.startswith(os.path.normpath(root) + os.sep)
+                for root in norm_roots
+            ):
+                raise ConnectorIsolationError(
+                    "Executable must reside inside an approved file root"
+                )
+
+    raw_path = Path(safe_cmd)
     if _is_reparse_or_symlink(raw_path):
         raise ConnectorIsolationError("Executable cannot be a symlink or reparse point")
 
@@ -1073,6 +1100,7 @@ def _validate_lease(lease: Any) -> None:
             or not isinstance(item.get("write"), bool)
             or not isinstance(item.get("read", True), bool)
             or not isinstance(item.get("execute", True), bool)
+            or not isinstance(item.get("ace_created", True), bool)
             or not isinstance(item.get("id"), list)
             or len(item["id"]) != 3
             or not all(isinstance(part, int) for part in item["id"])
@@ -1083,6 +1111,9 @@ def _validate_lease(lease: Any) -> None:
 def _remove_lease(path: Path, lease: dict[str, Any]) -> None:
     _validate_lease(lease)
     for item in reversed(lease["paths"]):
+        if not item.get("ace_created", True):
+            # Never remove an ACE that pre-existed this lease.
+            continue
         target = Path(item["path"])
         found, _, _, _ = _inspect_connector_acl(target, lease["sid"])
         if not found:
@@ -1098,6 +1129,8 @@ def _remove_lease(path: Path, lease: dict[str, Any]) -> None:
             expected_id=tuple(item["id"]),
         )
     for item in lease["paths"]:
+        if not item.get("ace_created", True):
+            continue
         _windows_acl_change(
             Path(item["path"]),
             lease["sid"],
@@ -1121,7 +1154,7 @@ def recover_connector_access(directory: Path) -> int:
         raise ConnectorIsolationError("Windows connector isolation is required")
     directory = Path(directory).resolve()
     directory.mkdir(parents=True, exist_ok=True)
-    from backend.security.windows_acl import ensure_restricted_user_acl
+    from core.security.windows_acl import ensure_restricted_user_acl
 
     ensure_restricted_user_acl(directory, required=True)
     recovered = 0
@@ -1209,6 +1242,7 @@ class ConnectorAccessLease:
                 _save_lease(path, lease)
                 for target, grant in normalized.items():
                     _require_compatible_acl_tree(target)
+                    already_present, _, _, _ = _inspect_connector_acl(target, sid)
                     identity = _windows_acl_change(
                         target,
                         sid,
@@ -1223,10 +1257,13 @@ class ConnectorAccessLease:
                             "read": grant.read,
                             "write": grant.write,
                             "execute": grant.execute,
+                            "ace_created": not already_present,
                             "id": list(identity),
                         }
                     )
                     _save_lease(path, lease)
+                    if already_present:
+                        continue
                     _require_compatible_acl_tree(target)
                     _windows_acl_change(
                         target,

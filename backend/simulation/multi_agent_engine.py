@@ -5,11 +5,13 @@ Authoritative multi-agent counterfactual simulation using bounded provider calls
 This is the backend-layer engine for running adversarial multi-persona
 debates and synthesizing conclusions through the LLM gateway.
 
-The older engines under ``core/simulation`` are compatibility-only and are not
-production entry points. This engine owns user-triggered simulation execution.
+The older engines under ``archive/core_simulation/`` are compatibility-only
+and are not production entry points. This engine owns user-triggered
+simulation execution.
 """
 
 import logging
+import re
 import uuid
 import asyncio
 import inspect
@@ -17,6 +19,7 @@ import json
 from typing import Dict, List, Any, Optional
 from datetime import datetime
 
+from backend.dataset_exporter.privacy_redactor import PrivacyRedactor
 from backend.simulation.contracts import (
     SIMULATION_CONTRACT_VERSION,
     SIMULATION_ENGINE_ID,
@@ -25,6 +28,170 @@ from backend.simulation.contracts import (
 )
 
 logger = logging.getLogger(__name__)
+
+_EXPLICIT_NO_CONSENSUS_RE = re.compile(
+    r"\b(?:no consensus|lack of consensus|without consensus|"
+    r"consensus (?:was )?not reached|failed to reach consensus|"
+    r"cannot agree|do not agree|don't agree|not in agreement|"
+    r"remain divided|unresolved disagreement)\b",
+    re.IGNORECASE,
+)
+_DISSENT_RE = re.compile(
+    r"\b(?:disagree|disagrees|disagreed|disagreement|dissent|dissents|dissenting|"
+    r"oppose|opposes|opposed|objection|refute|refutes|refuted|"
+    r"reject|rejects|rejected|contradict|contradicts|contradicted|"
+    r"conflicting|incompatible|divergent|veto)\b",
+    re.IGNORECASE,
+)
+_NEGATED_DISSENT_PREFIX_RE = re.compile(
+    r"\b(?:no|not|without|zero|resolved|never)\s+$",
+    re.IGNORECASE,
+)
+_AGREEMENT_RE = re.compile(
+    r"\b(?:agree|agrees|agreed|agreement|consensus reached|reached consensus|"
+    r"concur|concurs|align|aligned|alignment|endorse|endorses|"
+    r"shared conclusion|unanimous|both perspectives support|in favor)\b",
+    re.IGNORECASE,
+)
+_NEGATED_AGREEMENT_PREFIX_RE = re.compile(
+    r"\b(?:no|not|dis|cannot|don't|do not|never|without|lack of|failed to)\s+$",
+    re.IGNORECASE,
+)
+_TOKEN_RE = re.compile(r"[a-z0-9]{3,}")
+_STOPWORDS = frozenset(
+    {
+        "the",
+        "and",
+        "for",
+        "that",
+        "this",
+        "with",
+        "from",
+        "are",
+        "was",
+        "were",
+        "have",
+        "has",
+        "had",
+        "not",
+        "but",
+        "you",
+        "your",
+        "our",
+        "can",
+        "will",
+        "should",
+        "would",
+        "could",
+    }
+)
+_ABS_PATH_RE = re.compile(
+    r"(?:[A-Za-z]:\\|/(?:home|Users|var|etc|tmp|app|opt|root)/)[^\s'\"<>|]+"
+)
+
+
+def _has_unnegated_match(
+    text: str,
+    pattern: re.Pattern[str],
+    negated_prefix_re: re.Pattern[str],
+) -> bool:
+    for match in pattern.finditer(text):
+        prefix = text[max(0, match.start() - 24) : match.start()]
+        if not negated_prefix_re.search(prefix):
+            return True
+    return False
+
+
+def _has_dissent(text: str) -> bool:
+    if not text:
+        return False
+    if _EXPLICIT_NO_CONSENSUS_RE.search(text):
+        return True
+    return _has_unnegated_match(text, _DISSENT_RE, _NEGATED_DISSENT_PREFIX_RE)
+
+
+def _has_agreement(text: str) -> bool:
+    if not text:
+        return False
+    return _has_unnegated_match(text, _AGREEMENT_RE, _NEGATED_AGREEMENT_PREFIX_RE)
+
+
+def _content_tokens(text: str) -> set[str]:
+    return {
+        token
+        for token in _TOKEN_RE.findall((text or "").lower())
+        if token not in _STOPWORDS
+    }
+
+
+def _evaluate_consensus(debate_history: List[str], synthesis: str) -> Dict[str, Any]:
+    """Compute consensus deterministically from debate turns and synthesis."""
+    turns = [
+        str(turn or "").strip() for turn in debate_history if str(turn or "").strip()
+    ]
+    if len(turns) < 2:
+        return {
+            "reached": False,
+            "reason": "insufficient_debate_turns",
+            "turn_count": len(turns),
+            "dissenting_turns": 0,
+            "agreement_turns": 0,
+            "synthesis_dissent": False,
+            "synthesis_agreement": False,
+            "mean_pairwise_jaccard": 0.0,
+        }
+
+    dissenting_turns = sum(1 for turn in turns if _has_dissent(turn))
+    agreement_turns = sum(1 for turn in turns if _has_agreement(turn))
+    synthesis_dissent = _has_dissent(synthesis)
+    synthesis_agreement = _has_agreement(synthesis)
+
+    token_sets = [_content_tokens(turn) for turn in turns]
+    pair_scores: list[float] = []
+    for idx in range(len(token_sets)):
+        for jdx in range(idx + 1, len(token_sets)):
+            left, right = token_sets[idx], token_sets[jdx]
+            union = left | right
+            pair_scores.append((len(left & right) / len(union)) if union else 0.0)
+    mean_jaccard = round(sum(pair_scores) / len(pair_scores), 4) if pair_scores else 0.0
+
+    has_dissent = synthesis_dissent or dissenting_turns > 0
+    explicit_agreement = synthesis_agreement or (agreement_turns >= len(turns) - 1)
+    lexical_alignment = mean_jaccard >= 0.5
+    reached = (not has_dissent) and (explicit_agreement or lexical_alignment)
+
+    if has_dissent:
+        reason = "dissent_detected"
+    elif explicit_agreement:
+        reason = "explicit_agreement"
+    elif lexical_alignment:
+        reason = "lexical_alignment"
+    else:
+        reason = "no_convergence_detected"
+
+    return {
+        "reached": reached,
+        "reason": reason,
+        "turn_count": len(turns),
+        "dissenting_turns": dissenting_turns,
+        "agreement_turns": agreement_turns,
+        "synthesis_dissent": synthesis_dissent,
+        "synthesis_agreement": synthesis_agreement,
+        "mean_pairwise_jaccard": mean_jaccard,
+    }
+
+
+def _sanitize_error_message(exc: Exception, *, max_length: int = 240) -> str:
+    """Redact secrets, PII, and local filesystem paths from exception strings."""
+    raw = str(exc or "").strip()
+    if not raw:
+        return type(exc).__name__
+    scrubbed = PrivacyRedactor.redact_text(raw)
+    scrubbed = _ABS_PATH_RE.sub("[REDACTED_PATH]", scrubbed)
+    scrubbed = " ".join(scrubbed.split())
+    if len(scrubbed) > max_length:
+        scrubbed = scrubbed[: max_length - 3].rstrip() + "..."
+    return scrubbed or type(exc).__name__
 
 
 class SimulationEvent:
@@ -109,17 +276,12 @@ class MultiAgentSimulationEngine:
     Runs an adversarial multi-persona debate loop and synthesizes a conclusion.
     This is the sole production engine for user-triggered simulation routes.
 
-    Architecture:
-    1. Scenario Contextualization (Axis Mapping)
-    2. Persona Selection (Quad/Hexa configurations)
-    3. Initial Stance Generation
-    4. Adversarial Debate (Turn-based)
-    5. Fact Checking (Truth Link)
-    6. Bias Detection (KA-010 Integration)
-    7. Convergence/Synthesis
-    8. Outcome Projection
-    9. Final Drafting
-    10. Meta-Review
+    Executed Steps (``run_simulation``):
+    1. Context Analysis (``CONTEXTUALIZE`` event)
+    2. Participant/Persona Selection from ``SimulationPlan`` (``SELECT_AGENTS`` event)
+    3. Turn-Based Adversarial Debate (``ARGUE`` events)
+    4. Synthesis (``SYNTHESIZE`` event)
+    5. Deterministic Consensus Evaluation and Budget Snapshot Recording
     """
 
     def __init__(self, llm_gateway=None, max_concurrent_simulations: int = 100):
@@ -185,8 +347,9 @@ class MultiAgentSimulationEngine:
             )
             return sim_id
         except Exception as e:
-            self.logger.error(f"Failed to create simulation: {e}")
-            raise RuntimeError(f"Simulation creation failed: {e}")
+            sanitized = _sanitize_error_message(e)
+            self.logger.error(f"Failed to create simulation: {sanitized}")
+            raise RuntimeError(f"Simulation creation failed: {sanitized}") from e
 
     async def _call_llm(self, prompt: str, persona: str = "default") -> str:
         """Use only the Phase 10 simulation-specific bounded provider adapter.
@@ -248,6 +411,22 @@ class MultiAgentSimulationEngine:
             if inspect.isawaitable(payload):
                 await payload
 
+        actual_calls_used = 0
+
+        def _build_budget_snapshot() -> Dict[str, Any]:
+            usage_snapshot = getattr(self.llm_gateway, "usage_snapshot", None)
+            if callable(usage_snapshot):
+                return usage_snapshot()
+            return {
+                "provider_calls_used": actual_calls_used,
+                "max_provider_calls": plan.max_provider_calls,
+                "tokens_in": None,
+                "tokens_out": None,
+                "max_total_tokens": None,
+                "estimated_cost_usd": None,
+                "pricing_status": "not_measured",
+            }
+
         try:
             async with asyncio.timeout(timeout):
                 query = sim_data["query"]
@@ -288,6 +467,7 @@ class MultiAgentSimulationEngine:
                         f"{scenario_context_block or '{}'}\n\nSupplied evidence:\n"
                         f"{evidence_block or 'None'}"
                     )
+                    actual_calls_used += 1
                     context_analysis = await self._call_llm(
                         context_prompt, "Orchestrator"
                     )
@@ -338,10 +518,14 @@ class MultiAgentSimulationEngine:
                     debate_prompt = f"""Previous discussion:
 {history_context}
 
+Supplied evidence (cite labels such as [S1] when referencing factual claims; do not invent citations):
+{evidence_block or "None"}
+
 As {agent}, provide your expert perspective on: {query}
 {participant_context}
 Consider the previous arguments and either support, refute, or extend them."""
 
+                    actual_calls_used += 1
                     argument = await self._call_llm(debate_prompt, agent)
                     debate_history.append(argument)
 
@@ -353,12 +537,16 @@ Consider the previous arguments and either support, refute, or extend them."""
 
 {chr(10).join([f"{i + 1}. {arg}" for i, arg in enumerate(debate_history)])}
 
+Supplied evidence:
+{evidence_block or "None"}
+
 Provide a synthesized conclusion that integrates all perspectives. Preserve any
 supplied evidence labels such as [S1] beside the claims they support. Do not add
 labels or factual claims that were not present in the debate."""
 
                 synthesis = str(state.get("final_conclusion") or "")
                 if not synthesis:
+                    actual_calls_used += 1
                     synthesis = await self._call_llm(synthesis_prompt, "Synthesizer")
                     state["final_conclusion"] = synthesis
                     result.add_event(
@@ -368,43 +556,38 @@ labels or factual claims that were not present in the debate."""
                     )
                     await checkpoint("synthesis")
                 result.final_conclusion = synthesis
-                result.consensus_reached = True
+                consensus = _evaluate_consensus(debate_history, synthesis)
+                result.consensus_reached = bool(consensus["reached"])
+                result.metadata["consensus"] = consensus
 
-                usage_snapshot = getattr(self.llm_gateway, "usage_snapshot", None)
-                result.budget = (
-                    usage_snapshot()
-                    if callable(usage_snapshot)
-                    else {
-                        "provider_calls_used": plan.max_provider_calls,
-                        "max_provider_calls": plan.max_provider_calls,
-                        "tokens_in": None,
-                        "tokens_out": None,
-                        "max_total_tokens": None,
-                        "estimated_cost_usd": None,
-                        "pricing_status": "not_measured",
-                    }
-                )
+                result.budget = _build_budget_snapshot()
                 result.metadata["plan"] = plan.to_dict()
                 result.status = "completed"
 
                 self.logger.info(
                     "Simulation %s completed successfully with %s provider calls.",
                     simulation_id,
-                    plan.max_provider_calls,
+                    result.budget.get("provider_calls_used", actual_calls_used),
                 )
                 return result.to_dict()
 
         except asyncio.TimeoutError:
             self.logger.error(f"Simulation {simulation_id} timed out after {timeout}s")
             result.status = "timeout"
+            result.budget = _build_budget_snapshot()
             result.metadata["error"] = (
                 f"Simulation exceeded timeout of {timeout} seconds"
             )
             return result.to_dict()
         except Exception as e:
-            self.logger.error(f"Simulation {simulation_id} failed: {e}", exc_info=True)
+            sanitized_error = _sanitize_error_message(e)
+            self.logger.error(
+                f"Simulation {simulation_id} failed: {sanitized_error}",
+                exc_info=True,
+            )
             result.status = "failed"
-            result.metadata["error"] = str(e)
+            result.budget = _build_budget_snapshot()
+            result.metadata["error"] = sanitized_error
             result.metadata["error_type"] = type(e).__name__
             return result.to_dict()
         finally:

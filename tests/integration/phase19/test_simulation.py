@@ -186,3 +186,49 @@ def test_ka_1091_owning_path(simulation_owning_path):
     assert receipt.ka_plan_id == outcome.plan.plan_id
     assert receipt.ka_proposal_ids == ["simulation-cp19k-3:result"]
     _assert_complete_trace(outcome, "KA-1091")
+
+
+def test_up719_contradictory_consensus_fails_closed():
+    from backend.simulation.multi_agent_engine import _evaluate_consensus
+
+    contradictory = _evaluate_consensus(
+        [
+            "We agree the rollout improves throughput and latency.",
+            "I dissent and strongly oppose this rollout due to unmitigated risk.",
+        ],
+        "Both perspectives support proceeding, though consensus was not reached.",
+    )
+    assert contradictory["reached"] is False
+    assert contradictory["reason"] == "dissent_detected"
+    assert contradictory["dissenting_turns"] >= 1
+
+    unanimous = _evaluate_consensus(
+        [
+            "We agree the bounded pilot satisfies the safety gate.",
+            "I concur and endorse the bounded pilot under monitoring.",
+        ],
+        "Consensus reached on running the bounded pilot.",
+    )
+    assert unanimous["reached"] is True
+    assert unanimous["reason"] == "explicit_agreement"
+
+
+def test_up719_bounded_simulation_budgets_reject_excessive_plan():
+    coordinator = ExtendedSubsystemCoordinator()
+    scenario = SimulationScenario(
+        query="Test bounded simulation budget enforcement.",
+        depth=SimulationDepth.QUICK,
+        execution_mode="fixed_seed_local",
+    )
+    assert scenario.plan.max_provider_calls >= 1
+    assert scenario.plan.max_output_tokens <= scenario.max_total_tokens
+    planning = coordinator.plan_simulation(
+        simulation_id="simulation-up719-budget",
+        principal_id="owner-1",
+        scenario=scenario,
+    )
+    limits = coordinator.simulation_resource_limits(planning, scenario=scenario)
+    assert limits["max_total_tokens"] < scenario.max_total_tokens
+    assert limits["allocated_token_budget"] == limits["max_total_tokens"]
+    assert limits["allocated_timeout_ms"] > 0
+    assert _output(planning, "KA-1081")["allowed"] is True

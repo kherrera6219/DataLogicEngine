@@ -17,9 +17,7 @@ flask-cors==6.0.2
 Flask-SocketIO==5.6.1
 Flask-Session==0.8.0
 Flask-JWT-Extended==4.7.4
-Flask-Mail==0.10.0
 flask-swagger-ui==5.32.6
-flask-babel==4.0.0
 
 # GraphQL stack
 Flask-GraphQL==2.0.0
@@ -40,12 +38,9 @@ neo4j==6.2.0
 
 # Auth, security, and session utilities
 Authlib==1.9.1
-flask-dance==7.1.0
 PyJWT==2.15.1
 oauthlib==4.0.1
 cryptography==50.0.0
-pyotp==2.9.0
-qrcode==8.2
 email-validator==2.3.0
 python-json-logger==3.3.0
 
@@ -82,8 +77,6 @@ numpy==2.4.6
 PyYAML==6.0.3
 markdown==3.8.1
 tabulate==0.9.0
-gunicorn==24.1.1
-sentry-sdk==2.51.0
 
 # Multimodal/document processing used by backend services
 beautifulsoup4==4.14.3

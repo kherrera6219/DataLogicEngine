@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ENG-001 |
 | Title | System architecture description |
-| Document version | v5.4.3 |
+| Document version | v5.4.7 |
 | Last updated | 2026-12-31 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -16,7 +16,7 @@
 | Approver | Kevin Herrera, Product Owner |
 | Source of authority | Approved product boundary, implemented runtime, ADRs, and qualification evidence |
 | Confidentiality | Public |
-| Last reviewed | 2026-12-19 |
+| Last reviewed | 2026-12-31 |
 | Next-review trigger | Runtime boundary, service, interface, data-flow, or deployment-architecture change |
 | Requirements and evidence | Root plan, source tree, ADRs, diagrams, and production-readiness reports |
 
@@ -303,6 +303,52 @@ store** and selects SeaweedFS 4.40-dle.1 for rebuilt installed qualification.
 The service remains production-disabled until the retained installed and
 independent release gates pass.
 
+**Five-service operational trade-off (`ADR-0010`, UP-6.1):** Running five
+app-owned rootless Podman services (PostgreSQL, Redis, Neo4j, ChromaDB, and
+SeaweedFS `4.40-dle.1`) delivers production-parity transactional, graph,
+vector, coordination, and S3-compatible object semantics with crash isolation,
+read-only root filesystems, dropped capabilities, loopback-only publishing, and
+vendor-neutral S3 swapability (no SeaweedFS-specific APIs in business logic).
+On a Windows 11 desktop, the trade-off is higher operational overhead: a
+one-time administrator WSL2/Podman prerequisite, greater memory/disk footprint
+and startup/probe latency, ongoing pinned-image CVE rebuild maintenance (e.g.,
+the `google.golang.org/grpc` upgrade in `4.40-dle.1`), and cross-store backup
+coordination requiring a single encrypted 6-component `.dlebackup` archive
+(`postgresql`, `redis`, `neo4j`, `chroma`, `minio` key, `retained`) rather than
+per-store file copies.
+
+#### Windows 11 five-service resource budget (`UP-7.13`)
+
+The table below separates **configured container ceilings** enforced in code
+([`data_plane_delivery.py`](../backend/runtime/data_plane_delivery.py) and
+[`podman_data_plane.py`](../backend/runtime/podman_data_plane.py)) from
+**unmeasured host runtime metrics**. Configured ceilings are hard Podman flags
+(`--memory`, `--cpus`, `--pids-limit`, `--tmpfs`), not measured idle/peak RSS
+or disk usage benchmarks.
+
+| Service | Memory ceiling (configured) | CPU ceiling (configured) | PIDs limit (configured) | `tmpfs` budget (configured) | Notable service-level limits (configured) |
+|---|---:|---:|---:|---:|---|
+| PostgreSQL (`postgresql`) | 1,024 MiB (1.0 GiB) | 1.0 vCPU | 256 | 80 MiB (`/var/run/postgresql` 16 MiB, `/tmp` 64 MiB) | `scram-sha-256` local/host auth |
+| Redis (`redis`) | 512 MiB (0.5 GiB) | 0.5 vCPU | 128 | 32 MiB (`/tmp` 32 MiB) | Content-free coordination and rate limiting |
+| Neo4j (`neo4j`) | 2,048 MiB (2.0 GiB) | 1.5 vCPU | 512 | 256 MiB (`/tmp` 256 MiB) | Heap `384m` init / `768m` max; pagecache `384m` |
+| ChromaDB (`chroma`) | 1,536 MiB (1.5 GiB) | 1.0 vCPU | 256 | 128 MiB (`/tmp` 128 MiB) | `ANONYMIZED_TELEMETRY=FALSE`; persistent `/data` |
+| SeaweedFS `4.40-dle.1` (`object_store_candidate`) | 1,024 MiB (1.0 GiB) | 1.0 vCPU | 256 | 64 MiB (`/tmp` 64 MiB) | `volumeSizeLimitMB=1024`; `fileSizeLimitMB=64`; `concurrentUploadLimitMB=64`; `concurrentFileUploadLimit=8` |
+| **Total configured ceiling** | **6,144 MiB (6.0 GiB)** | **5.0 vCPU** | **1,408** | **560 MiB** | Enforced per installation container group |
+
+**Measurement status:**
+
+- **Configured / enforced:** All memory, CPU, PID, `tmpfs`, JVM heap/pagecache,
+  and SeaweedFS volume/upload limits above come directly from source code.
+- **Measured (scoped test artifact only):** SeaweedFS disposable volume
+  disk-full failure and recovery was exercised on a `512 MiB` disposable
+  `tmpfs` mount during Windows qualification
+  ([seaweedfs-qualification-summary.md](../reports/production-readiness/2026/phase-03/seaweedfs-qualification-summary.md)).
+- **Not yet measured (open release requirement):** Clean-host Windows 11 WSL2
+  VM idle/peak working-set RAM, per-container steady-state RSS, cold-start and
+  warm-start probe latency, and minimum/recommended host disk footprint remain
+  unmeasured and must be captured on the target hardware profile before release
+  authorization (see [INSTALLATION_GUIDE.md](INSTALLATION_GUIDE.md)).
+
 DataLogicEngine is a local-first AI governance and knowledge-reasoning platform. It is not centered on a single LLM call. The architecture is built around a governed request lifecycle:
 
 ```text
@@ -495,6 +541,38 @@ graceful cleanup. Check the [Client Gateway profile](INTERFACE_INTEGRATION.md#cl
 separately. The same-host path uses loopback. The private Windows profile
 still requires qualification.
 
+### Desktop WSGI server evaluation (Werkzeug `make_server` vs. Waitress, UP-6.1)
+
+The packaged backend (`main.py` -> `backend/desktop_server.py`) serves HTTP and
+Flask-SocketIO (`threading` mode) via `werkzeug.serving.make_server` (Werkzeug
+`3.1.8`) bound strictly to loopback through `resolve_loopback_listener_host`.
+
+| Dimension | Current: Werkzeug `make_server` | Candidate: Waitress |
+|---|---|---|
+| Thread pool | `threaded=True` (`daemon_threads=True`, `request_queue_size=128`); spawns one thread per accepted socket | Bounded worker thread pool with async channel queue (reduces thread-exhaustion risk under local bursts) |
+| Slowloris / header limits | `TimeoutRequestHandler` sets `CONNECTION_TIMEOUT_SECONDS = 120` per socket (works on Windows without `SIGALRM`); relies on stdlib `BaseHTTPRequestHandler` for header parsing and Flask/route limits for body size | Adds dedicated `channel_timeout`, `max_request_header_size`, and `max_request_body_size` controls |
+| WebSocket / Socket.IO | Verified with Flask-SocketIO `threading` mode | Requires separate Socket.IO WebSocket compatibility qualification on Windows 11 |
+| Dependency / approval posture | Already bundled with Flask (no new dependency) | **Not added**; adding `waitress` requires owner approval (`AGENTS.md` §5) |
+| Debugger safety | Disabled unconditionally on frozen builds (`debugger_enabled(environ, frozen=True)`) | N/A (no built-in interactive debugger) |
+
+Because `CR-C1` refuses all non-loopback binds and `CR-C2` authenticates every
+request (including localhost), external network slowloris exposure is absent.
+Werkzeug `make_server` remains the 4.6.0 desktop server pending any future
+owner decision to approve `waitress` and qualify WebSocket behavior.
+
+**9-phase startup and bounded shutdown coordination:** `ApplicationRuntime`
+(`backend/runtime/application.py`) executes nine deterministic startup phases
+(`configuration` -> `paths_and_acl` -> `runtime_lock` -> `service_supervisor`
+-> `service_verification` -> `migrations` -> `stores` -> `routes_and_workers`
+-> `readiness`). On `SIGINT`/`SIGTERM` or server exit, `main.py` closes the
+listening socket (`server.server_close()`) and calls `runtime.shutdown()`,
+which transitions to `DRAINING`, writes `shutdown-pending.json`, waits up to
+`drain_timeout_seconds` for in-flight requests, joins the health-monitor thread
+(up to 5 s), runs shutdown callbacks in reverse order, calls
+`supervisor.stop_all()`, enforces the total deadline
+(`drain_timeout_seconds + 10 + 5 * stop_timeout`), removes or updates the
+shutdown receipt, and releases `runtime.lock`.
+
 ## 2026-06-08 architecture baseline
 
 This list retains the June review structure. For current execution order,
@@ -565,8 +643,11 @@ Axis groups:
 1. Axes 1-7 — knowledge context: domain, sector, semantic bridges, branch, nodes, regulatory aggregation, compliance mesh.
 2. Axes 8-11 — expert personas: knowledge, sector, regulatory, compliance.
 3. Axes 12-13 — location/jurisdiction and time/version context.
-4. Axes 14-16 — lifecycle, risk/threat, ethics/trust/criticality.
-5. Axis 17 — FROST mode selector: tier to FROST depth and TruthCore mode.
+4. Axes 14-16 — live routing modules:
+   - **Axis 14 (`AcquisitionLifecycleAxis`)** — `core/axes/axis14_acquisition_lifecycle.py` detects `AL1`–`AL7` acquisition lifecycle stages (`market_research`, `solicitation`, `evaluation`, `award`, `performance`, `closeout`, `dispute_or_protest`) using word-boundary keyword matching and returns `ka_hooks` (`KA-024`, `KA-029`).
+   - **Axis 15 (`RiskThreatAxis`)** — `core/axes/axis15_risk_threat.py` scores six risk dimensions (`technical`, `security`, `compliance`, `financial`, `schedule`, `reputational`) and returns `composite_score` and `dominant_dimension`.
+   - **Axis 16 (`EthicsTrustAxis`)** — `core/axes/axis16_ethics_trust.py` assigns criticality tiers (`LOW`, `MEDIUM`, `HIGH`, `CRITICAL`), sets `requires_human_review` for `HIGH`/`CRITICAL`, and routes US-market ethics/compliance frameworks (`HIPAA`, `NIST_AI_RMF`, `SOC2`, `ISO_42001`, `GENERAL`; out-of-scope EU labels removed per HD-3).
+5. Axis 17 — FROST mode selector (`FrostModeAxis`, `core/axes/axis17_frost_mode.py`): maps reasoning tier to FROST depth and TruthCore mode. Unrecognized tiers fail closed to `high_stakes` with `unrecognized_tier: true`, `confidence: 0.0`, and `requires_human_review: true`.
 
 Axis 17 currently maps:
 
@@ -581,9 +662,10 @@ Axis 17 currently maps:
 Key files:
 
 - `core/axes/axis_system.py`
-- `core/axes/axis17_frost_mode.py`
+- `core/axes/axis14_acquisition_lifecycle.py`
 - `core/axes/axis15_risk_threat.py`
 - `core/axes/axis16_ethics_trust.py`
+- `core/axes/axis17_frost_mode.py`
 - `backend/dmrf/router.py`
 
 ## DSQP persona architecture
@@ -974,6 +1056,10 @@ Observability surfaces include:
 - `/metrics` Prometheus output;
 - exact governed stages with start/end time, measured duration, status, and
   stable trace ID;
+- local `TraceSpan` records (non-OTLP, zero outbound egress) persisted for
+  L1-L10 transitions;
+- redacted persisted trace prompts, answers, and evidence with preserved
+  SHA-256 digests and principal-scoped trace filtering;
 - DMRF tier, axes, DSQP, TruthCore, KA, policy, provider, evidence, and claim
   records only when those activities execute;
 - Truth Engine status/stats endpoints;
@@ -1003,6 +1089,42 @@ The current validation architecture includes:
 
 `docs/VERIFICATION_VALIDATION_REPORT.md` records the quality baseline and required release gates.
 
+### Modularization status (`UP-7.13`) and `CU-3` split roadmap
+
+Wave 7C extracts cohesive, side-effect-free helpers with zero behavior changes
+and full re-export compatibility for existing imports and test patch targets:
+
+| Source module | Before | After | Extracted helper module | Lines |
+|---|---:|---:|---|---:|
+| [`frontend/electron/main.ts`](../frontend/electron/main.ts) | 2,075 | 2,027 | [`frontend/electron/csp-hashes.ts`](../frontend/electron/csp-hashes.ts) | 61 |
+| [`backend/routes/mcp_routes.py`](../backend/routes/mcp_routes.py) | 2,312 | 2,130 | [`backend/routes/mcp_schemas.py`](../backend/routes/mcp_schemas.py) | 234 |
+
+- `frontend/electron/csp-hashes.ts` holds `extractInlineScriptHashes` and
+  `desktopContentSecurityPolicyForBackendPort` with zero Electron `app` or
+  `BrowserWindow` imports; both remain re-exported from `main.ts`.
+- `backend/routes/mcp_schemas.py` holds the six Pydantic request DTOs
+  (`_MCPServerCreateDTO`, `_MCPClientCreateDTO`, `_MCPConsentApproveDTO`,
+  `_MCPToolCallDTO`, `_MCPPromptGetDTO`, `_MCPConsoleDTO`), `_SEMVER_RE`,
+  `_CALLER_IDENTITY_CONTEXT_FIELDS`, `_validate_non_empty_schema`,
+  `_validation_error_response`, `_caller_supplied_identity_context`,
+  `_without_caller_context`, and `validate_server_create_schemas`; all
+  existing private and public symbols remain re-exported from `mcp_routes.py`.
+
+**Sequential 1-module-per-PR `CU-3` roadmap** for the remaining files over
+1,500 lines (preserve public exports and `unittest.mock.patch` targets on each
+PR):
+
+| Order | File | Current lines | Planned extraction boundary |
+|---:|---|---:|---|
+| 1 | [`backend/governed_execution/orchestrator.py`](../backend/governed_execution/orchestrator.py) | 3,584 | Separate stage dispatch helpers, provider/refinement execution helpers, and finalization/trace-binding helpers behind `GovernedExecutionOrchestrator`. |
+| 2 | [`app.py`](../app.py) | 2,689 | Separate middleware/security-header setup, blueprint registration, and compatibility error/health hooks out of `create_app()`. |
+| 3 | [`backend/governed_execution/ten_layers.py`](../backend/governed_execution/ten_layers.py) | 2,426 | Split candidate-preparation stages (L1–L5) and validation/release stages (L6–L10) behind the existing layer facade. |
+| 4 | [`core/orchestration/refinement_orchestrator.py`](../core/orchestration/refinement_orchestrator.py) | 2,133 | Split refinement step handlers and proposal/state builders behind the existing orchestrator API. |
+
+**Owner gate (`HD-8`):** Legacy prototype modules and their associated tests
+(`quad_engine`, `sekre_engine`) remain untouched pending explicit owner
+disposition under `HD-8`.
+
 ## Reviewer architecture path
 
 A technical reviewer should inspect these controlled documents first:
@@ -1030,6 +1152,44 @@ Then inspect these implementation files:
 11. `backend/storage/connection_manager.py`
 12. `frontend/components/Chat/LiveTracePanel.tsx`
 13. `.github/workflows/ci.yml`
+
+## Change notes for v5.4.7
+
+1. Added the `UP-7.13` modularization summary (exact line counts before/after
+   for `frontend/electron/main.ts` and `backend/routes/mcp_routes.py`) and the
+   sequential 1-module-per-PR `CU-3` split roadmap for the remaining four
+   `>1,500`-line modules, noting the `HD-8` owner gate for legacy prototype
+   test retirements (`quad_engine`, `sekre_engine`).
+2. Added the Windows 11 five-service resource-budget summary separating
+   configured Podman container ceilings (6,144 MiB memory, 5.0 vCPU, 1,408
+   PIDs, 560 MiB `tmpfs`) from unmeasured host runtime metrics.
+
+## Change notes for v5.4.6
+
+1. Documented the Windows 11 loopback WSGI server evaluation comparing
+   Werkzeug `make_server` against Waitress (thread pool, slowloris/header
+   limits, frozen debugger guard, 9-phase startup and bounded shutdown
+   coordination; no `waitress` dependency added) (UP-6.1).
+2. Added explicit `ADR-0010` five-service operational trade-off notes for the
+   rootless Podman data plane (UP-6.1).
+
+## Change notes for v5.4.5
+
+1. Aligned Axes 14–17 descriptions and key files with live
+   `core/axes/axis14_acquisition_lifecycle.py`, `core/axes/axis15_risk_threat.py`,
+   `core/axes/axis16_ethics_trust.py` (US-only framework routing per HD-3), and
+   `core/axes/axis17_frost_mode.py` (fail-closed unrecognized-tier handling).
+2. Reconfirmed Windows MCP stdio containment references match live
+   `core/mcp/isolated_process.py` (network-isolated AppContainer) and
+   `core/mcp/process_containment.py` (path-scoped ACL leases and Job Object)
+   (UP-3.6).
+
+## Change notes for v5.4.4
+
+1. Documented local `TraceSpan` records (non-OTLP, zero outbound egress) for
+   L1-L10 transitions, redacted persisted trace payloads with preserved SHA-256
+   digests, and principal-scoped trace filtering (UP-2.10). Confirmed no
+   phantom external tracing/OTLP claims remain.
 
 ## Change notes for v4.4.0
 

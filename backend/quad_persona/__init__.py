@@ -1,3 +1,0 @@
-"""
-Quad Persona Engine Package
-"""

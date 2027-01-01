@@ -1,5 +1,13 @@
-"""Local OCR of bounded PNG/JPEG scans. No user-supplied paths enter the CLI."""
+"""Local OCR of bounded PNG/JPEG scans via native Windows.Media.Ocr (WinRT).
 
+No user-supplied paths, temp files, or secrets reach the OCR subprocess.
+On Windows, recognition runs in-process inside the built-in OS PowerShell host
+using Windows.Media.Ocr with zero bundled OCR binaries or copyleft DLLs.
+"""
+
+from __future__ import annotations
+
+import base64
 import os
 import shutil
 import struct
@@ -10,6 +18,8 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from backend.child_environment import helper_environment
+
 # Apply the route's upload limit to direct calls too. Check dimensions before
 # imdecode allocates storage for an uncompressed image, including 16-bit RGBA.
 _MAX_BYTES = 10 * 1024 * 1024
@@ -17,6 +27,104 @@ _MAX_PIXELS = 25_000_000
 _MAX_SIDE = 32_767
 _OCR_TIMEOUT_SECONDS = 30
 _PNG_HEADER = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"
+
+_WINRT_OCR_SCRIPT = r"""
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Runtime.WindowsRuntime
+$asTaskGeneric = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
+    $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1'
+})[0]
+function Await-WinRT($WinRtTask, $ResultType) {
+    $netTask = $asTaskGeneric.MakeGenericMethod($ResultType).Invoke($null, @($WinRtTask))
+    $netTask.Wait(-1) | Out-Null
+    return $netTask.Result
+}
+[void][Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType=WindowsRuntime]
+[void][Windows.Media.Ocr.OcrResult, Windows.Foundation, ContentType=WindowsRuntime]
+[void][Windows.Graphics.Imaging.BitmapDecoder, Windows.Foundation, ContentType=WindowsRuntime]
+[void][Windows.Graphics.Imaging.BitmapInterpolationMode, Windows.Foundation, ContentType=WindowsRuntime]
+[void][Windows.Graphics.Imaging.BitmapPixelFormat, Windows.Foundation, ContentType=WindowsRuntime]
+[void][Windows.Graphics.Imaging.BitmapTransform, Windows.Foundation, ContentType=WindowsRuntime]
+[void][Windows.Graphics.Imaging.ExifOrientationMode, Windows.Foundation, ContentType=WindowsRuntime]
+[void][Windows.Graphics.Imaging.ColorManagementMode, Windows.Foundation, ContentType=WindowsRuntime]
+[void][Windows.Graphics.Imaging.SoftwareBitmap, Windows.Foundation, ContentType=WindowsRuntime]
+[void][Windows.Storage.Streams.InMemoryRandomAccessStream, Windows.Foundation, ContentType=WindowsRuntime]
+[void][Windows.Storage.Streams.DataWriter, Windows.Foundation, ContentType=WindowsRuntime]
+[void][Windows.Globalization.Language, Windows.Foundation, ContentType=WindowsRuntime]
+
+$b64 = [Console]::In.ReadToEnd().Trim()
+if (-not $b64) {
+    throw 'Empty OCR image payload'
+}
+$bytes = [Convert]::FromBase64String($b64)
+$stream = New-Object Windows.Storage.Streams.InMemoryRandomAccessStream
+$writer = New-Object Windows.Storage.Streams.DataWriter($stream.GetOutputStreamAt(0))
+try {
+    $writer.WriteBytes($bytes)
+    $null = Await-WinRT ($writer.StoreAsync()) ([uint32])
+    $stream.Seek(0)
+    $decoder = Await-WinRT ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($stream)) ([Windows.Graphics.Imaging.BitmapDecoder])
+    $maxDim = [uint32][Windows.Media.Ocr.OcrEngine]::MaxImageDimension
+    if ($decoder.PixelWidth -gt $maxDim -or $decoder.PixelHeight -gt $maxDim) {
+        $scale = [Math]::Min($maxDim / [double]$decoder.PixelWidth, $maxDim / [double]$decoder.PixelHeight)
+        $transform = New-Object Windows.Graphics.Imaging.BitmapTransform
+        $transform.ScaledWidth = [uint32][Math]::Max(1, [Math]::Floor($decoder.PixelWidth * $scale))
+        $transform.ScaledHeight = [uint32][Math]::Max(1, [Math]::Floor($decoder.PixelHeight * $scale))
+        $transform.InterpolationMode = [Windows.Graphics.Imaging.BitmapInterpolationMode]::Linear
+        $bitmap = Await-WinRT (
+            $decoder.GetSoftwareBitmapAsync(
+                [Windows.Graphics.Imaging.BitmapPixelFormat]::Bgra8,
+                [Windows.Graphics.Imaging.BitmapAlphaMode]::Premultiplied,
+                $transform,
+                [Windows.Graphics.Imaging.ExifOrientationMode]::RespectExifOrientation,
+                [Windows.Graphics.Imaging.ColorManagementMode]::DoNotColorManage
+            )
+        ) ([Windows.Graphics.Imaging.SoftwareBitmap])
+    } else {
+        $bitmap = Await-WinRT ($decoder.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
+    }
+    if (
+        $bitmap.BitmapPixelFormat -ne [Windows.Graphics.Imaging.BitmapPixelFormat]::Bgra8 -and
+        $bitmap.BitmapPixelFormat -ne [Windows.Graphics.Imaging.BitmapPixelFormat]::Gray8
+    ) {
+        $converted = [Windows.Graphics.Imaging.SoftwareBitmap]::Convert(
+            $bitmap,
+            [Windows.Graphics.Imaging.BitmapPixelFormat]::Gray8
+        )
+        $bitmap.Dispose()
+        $bitmap = $converted
+    }
+    try {
+        $engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage(
+            [Windows.Globalization.Language]::new('en')
+        )
+        if ($null -eq $engine) {
+            $engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages()
+        }
+        if ($null -eq $engine) {
+            throw 'No Windows.Media.Ocr language pack available'
+        }
+        $result = Await-WinRT ($engine.RecognizeAsync($bitmap)) ([Windows.Media.Ocr.OcrResult])
+        [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+        [Console]::Out.Write($result.Text)
+    } finally {
+        if ($null -ne $bitmap) {
+            $bitmap.Dispose()
+        }
+    }
+} finally {
+    if ($null -ne $writer) {
+        $writer.Dispose()
+    }
+    if ($null -ne $stream) {
+        $stream.Dispose()
+    }
+}
+"""
+
+_WINRT_ENCODED_COMMAND = base64.b64encode(_WINRT_OCR_SCRIPT.encode("utf-16-le")).decode(
+    "ascii"
+)
 
 
 class InvalidScan(ValueError):
@@ -85,7 +193,7 @@ def _prepare_scan(data: bytes, image_format: str, width: int, height: int) -> by
         if pixels.dtype == np.uint16:
             pixels = cv2.convertScaleAbs(pixels, alpha=255 / 65535)
         if pixels.ndim == 3 and pixels.shape[2] == 4:
-            # Tesseract expects an opaque background. Composite over white using
+            # OCR expects an opaque background. Composite over white using
             # 16-bit arithmetic so partially transparent text stays legible.
             alpha = pixels[:, :, 3].astype(np.uint16)
             opaque = np.empty((height, width, 3), dtype=np.uint8)
@@ -94,7 +202,7 @@ def _prepare_scan(data: bytes, image_format: str, width: int, height: int) -> by
                 opaque[:, :, channel] = 255 - (shade + 127) // 255
             pixels = opaque
         # Pass only pixels re-encoded by our decoder. Embedded metadata, paths
-        # and trailing data from the original upload never reach Tesseract.
+        # and trailing data from the original upload never reach the OCR host.
         ok, encoded = cv2.imencode(".png" if image_format == "PNG" else ".jpg", pixels)
         if not ok:
             raise InvalidScan("Image encoding failed")
@@ -103,54 +211,66 @@ def _prepare_scan(data: bytes, image_format: str, width: int, height: int) -> by
         raise InvalidScan("Image decoding or encoding failed") from exc
 
 
-def _tesseract_command() -> list[str]:
-    frozen = getattr(sys, "frozen", False)
-    if frozen:
-        directory = Path(sys.executable).resolve().parent / "ocr"
-    else:
-        directory = Path(__file__).resolve().parents[2] / ".build-tools" / "ocr"
-    exe = directory / "tesseract.exe"
-    if frozen or (sys.platform == "win32" and exe.is_file()):
-        tessdata = directory / "tessdata"
-        if not exe.is_file() or not (tessdata / "eng.traineddata").is_file():
-            raise OcrUnavailable(
-                "Local Tesseract engine or English language data is missing"
-            )
-        return [
-            str(exe),
-            "stdin",
-            "stdout",
-            "--tessdata-dir",
-            str(tessdata),
-            "-l",
-            "eng",
-        ]
-    # Python 3.11's Windows bare-name search includes the current directory
-    # and script extensions. Limit discovery to a native file in an absolute
-    # PATH directory so a document's working directory cannot select a tool.
-    name = "tesseract.exe" if sys.platform == "win32" else "tesseract"
+def _winrt_ocr_command() -> list[str]:
+    """Return the fixed OS PowerShell WinRT command (never searches CWD/PATH)."""
+    system_root = os.environ.get("SystemRoot", "").strip()
+    if not system_root:
+        raise OcrUnavailable("Windows SystemRoot is unavailable for native OCR")
+    root_path = Path(system_root)
+    if not root_path.is_absolute():
+        raise OcrUnavailable("Windows SystemRoot must be an absolute path")
+    exe = root_path / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
+    if not exe.is_file() or exe.is_symlink():
+        raise OcrUnavailable("Windows PowerShell host for native OCR is missing")
+    return [
+        str(exe),
+        "-NoProfile",
+        "-NonInteractive",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-EncodedCommand",
+        _WINRT_ENCODED_COMMAND,
+    ]
+
+
+def _linux_ocr_command() -> list[str]:
+    """Discover a native tesseract binary strictly inside absolute PATH entries."""
     for directory in map(Path, os.get_exec_path()):
-        if directory.is_absolute() and shutil.which(str(directory / name)):
-            return [str(directory / name), "stdin", "stdout", "-l", "eng"]
-    raise OcrUnavailable("Local Tesseract executable is unavailable")
+        if directory.is_absolute() and shutil.which(str(directory / "tesseract")):
+            return [str(directory / "tesseract"), "stdin", "stdout", "-l", "eng"]
+    raise OcrUnavailable("Local OCR executable is unavailable")
+
+
+def _is_windows_platform() -> bool:
+    return sys.platform == "win32"
 
 
 def _recognize(scan: bytes) -> str:
-    command = _tesseract_command()
+    env = helper_environment()
+    if _is_windows_platform():
+        command = _winrt_ocr_command()
+        payload = base64.b64encode(scan)
+        label = "Windows OCR"
+    else:
+        command = _linux_ocr_command()
+        payload = scan
+        label = "Local OCR"
     try:
         result = subprocess.run(
             command,
-            input=scan,
+            input=payload,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
+            env=env,
+            shell=False,
             check=True,
             timeout=_OCR_TIMEOUT_SECONDS,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
     except subprocess.TimeoutExpired as exc:
-        raise OcrUnavailable("Local Tesseract timed out") from exc
+        raise OcrUnavailable(f"{label} timed out") from exc
     except (OSError, subprocess.CalledProcessError) as exc:
-        raise OcrUnavailable("Local Tesseract execution failed") from exc
+        raise OcrUnavailable(f"{label} execution failed") from exc
     return result.stdout.decode("utf-8")
 
 

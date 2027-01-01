@@ -1,8 +1,9 @@
 # ruff: noqa: E402
+import gc
 import os
 import sys
-import gc
 import tempfile
+import warnings
 import atexit
 from pathlib import Path
 from dotenv import load_dotenv
@@ -52,6 +53,7 @@ from app import create_app, db
 from extensions import limiter, login_manager
 from sqlalchemy import create_engine
 from sqlalchemy.engine import Engine
+from sqlalchemy.exc import SQLAlchemyError
 from backend.runtime import ApplicationRuntime
 
 # Shared helpers live in a regular importable module (not this conftest) so test
@@ -115,8 +117,12 @@ def _dispose_stray_sqlalchemy_engines() -> None:
         if isinstance(obj, Engine):
             try:
                 obj.dispose()
-            except Exception:
-                pass
+            except (SQLAlchemyError, OSError, ReferenceError) as exc:
+                warnings.warn(
+                    f"Failed to dispose stray SQLAlchemy engine {obj!r}: {exc}",
+                    RuntimeWarning,
+                    stacklevel=2,
+                )
 
 
 def _stop_test_background_workers() -> None:

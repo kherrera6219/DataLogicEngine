@@ -17,7 +17,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-from backend.security.dpapi_store import decrypt_data, encrypt_data
+from backend.security.dpapi_store import DPAPIError, decrypt_data, encrypt_data
 from backend.security.windows_acl import ensure_restricted_user_acl
 
 
@@ -252,7 +252,12 @@ class DataPlaneCredentialVault:
         return dict(self._prepared_credentials)
 
     def _protect(self, value: str) -> str:
-        encrypted = encrypt_data(value)
+        try:
+            encrypted = encrypt_data(value)
+        except DPAPIError as exc:
+            if self.require_dpapi:
+                raise DataPlaneDeliveryError("dpapi_protection_required") from exc
+            return f"test-only:{value}"
         if not encrypted:
             if self.require_dpapi:
                 raise DataPlaneDeliveryError("dpapi_protection_required")
@@ -261,7 +266,10 @@ class DataPlaneCredentialVault:
 
     def _unprotect(self, value: str) -> str:
         if value.startswith("dpapi:v1:"):
-            decrypted = decrypt_data(value.removeprefix("dpapi:v1:"))
+            try:
+                decrypted = decrypt_data(value.removeprefix("dpapi:v1:"))
+            except DPAPIError as exc:
+                raise DataPlaneDeliveryError("dpapi_decryption_failed") from exc
             if not decrypted:
                 raise DataPlaneDeliveryError("dpapi_decryption_failed")
             return decrypted

@@ -10,17 +10,212 @@ import os
 from pathlib import Path
 import subprocess
 import time
-from typing import Any
+from typing import Any, cast
 
 from .process_containment import (
     ConnectorAccessLease,
     ConnectorIsolationError,
     ConnectorPathGrant,
+    _MAX_CONNECTOR_TREE_OBJECTS,
     _appcontainer_folder,
     attach_process_tree_guard,
+    describe_connector_exit_code,
     validate_connector_executable,
     validate_stdio_env,
 )
+
+_RUNTIME_FILE_SUFFIXES = frozenset(
+    {".dll", ".pyd", ".zip", ".cat", ".manifest", "._pth"}
+)
+_MAX_LEASE_GRANTS = 64
+
+
+def _read_pyvenv_home(pyvenv_cfg: Path) -> Path | None:
+    """Extract the ``home`` runtime directory from a ``pyvenv.cfg`` file."""
+    try:
+        for raw_line in pyvenv_cfg.read_text(encoding="utf-8").splitlines():
+            key, sep, value = raw_line.partition("=")
+            if sep and key.strip().lower() == "home" and value.strip():
+                candidate = Path(value.strip())
+                if candidate.is_absolute() and candidate.is_dir():
+                    return candidate.resolve(strict=True)
+    except OSError:
+        return None
+    return None
+
+
+def _locate_pyvenv_cfg(executable: Path) -> Path | None:
+    for candidate in (
+        executable.parent / "pyvenv.cfg",
+        executable.parent.parent / "pyvenv.cfg",
+    ):
+        if candidate.is_file():
+            return candidate.resolve(strict=True)
+    return None
+
+
+def _is_python_runtime_executable(executable: Path) -> bool:
+    stem = executable.stem.lower()
+    if stem == "python" or stem == "pythonw" or stem.startswith("python3"):
+        return True
+    if _locate_pyvenv_cfg(executable) is not None:
+        return True
+    try:
+        return any(
+            entry.is_file()
+            and entry.name.lower().startswith("python3")
+            and entry.suffix.lower() == ".dll"
+            for entry in executable.parent.iterdir()
+        )
+    except OSError:
+        return False
+
+
+def _python_runtime_dirs(executable: Path) -> list[Path]:
+    """Return trusted runtime directories needed for Python DLL resolution."""
+    dirs: list[Path] = []
+    seen: set[str] = set()
+
+    def _add(path: Path) -> None:
+        resolved = path.resolve(strict=False)
+        key = os.path.normcase(os.fspath(resolved))
+        if key not in seen and resolved.is_dir():
+            seen.add(key)
+            dirs.append(resolved)
+
+    _add(executable.parent)
+    if _is_python_runtime_executable(executable):
+        pyvenv_cfg = _locate_pyvenv_cfg(executable)
+        if pyvenv_cfg is not None:
+            home_dir = _read_pyvenv_home(pyvenv_cfg)
+            if home_dir is not None:
+                _add(home_dir)
+                _add(home_dir / "DLLs")
+        _add(executable.parent / "DLLs")
+    return dirs
+
+
+def _tree_within_object_limit(root: Path, limit: int) -> bool:
+    count = 0
+    pending = [root]
+    while pending:
+        current = pending.pop()
+        count += 1
+        if count > limit:
+            return False
+        if current.is_dir():
+            try:
+                with os.scandir(current) as entries:
+                    for entry in entries:
+                        if entry.is_dir(follow_symlinks=False):
+                            pending.append(Path(entry.path))
+                        else:
+                            count += 1
+                            if count > limit:
+                                return False
+            except OSError:
+                return False
+    return True
+
+
+def _build_internal_runtime_path(
+    executable: Path, validated_env: dict[str, str]
+) -> str:
+    """Build a trusted DLL search PATH inside the AppContainer without honoring caller PATH."""
+    entries: list[str] = []
+    seen: set[str] = set()
+
+    def _add(candidate: Path | str) -> None:
+        text = os.fspath(candidate).strip()
+        if not text:
+            return
+        norm = os.path.normcase(text.rstrip("\\/"))
+        if norm not in seen:
+            seen.add(norm)
+            entries.append(text)
+
+    for runtime_dir in _python_runtime_dirs(executable):
+        _add(runtime_dir)
+
+    system_root = validated_env.get("SystemRoot") or os.environ.get("SystemRoot") or ""
+    if system_root:
+        _add(Path(system_root) / "System32")
+        _add(system_root)
+    return os.pathsep.join(entries)
+
+
+def _python_runtime_grants(
+    executable: Path, system_roots: list[Path]
+) -> list[ConnectorPathGrant]:
+    """Compute minimal read/execute grants for a non-system Python runtime."""
+    if not _is_python_runtime_executable(executable):
+        return []
+
+    def _is_system_managed(path: Path) -> bool:
+        return any(path.is_relative_to(root) for root in system_roots)
+
+    grants: list[ConnectorPathGrant] = []
+    seen: set[str] = set()
+
+    def _add_grant(path: Path, *, read: bool = True, execute: bool = True) -> None:
+        resolved = path.resolve(strict=True)
+        if _is_system_managed(resolved):
+            return
+        if resolved == Path(resolved.anchor):
+            return
+        key = os.path.normcase(os.fspath(resolved))
+        if key not in seen:
+            seen.add(key)
+            grants.append(ConnectorPathGrant(resolved, read=read, execute=execute))
+
+    _add_grant(executable, read=True, execute=True)
+    runtime_dirs: list[Path] = [executable.parent.resolve(strict=True)]
+
+    pyvenv_cfg = _locate_pyvenv_cfg(executable)
+    if pyvenv_cfg is not None:
+        _add_grant(pyvenv_cfg, read=True, execute=False)
+        home_dir = _read_pyvenv_home(pyvenv_cfg)
+        if home_dir is not None and not _is_system_managed(home_dir):
+            runtime_dirs.append(home_dir)
+
+    for runtime_dir in runtime_dirs:
+        if _is_system_managed(runtime_dir):
+            continue
+        has_stdlib_zip = False
+        try:
+            children = sorted(runtime_dir.iterdir(), key=lambda p: p.name.lower())
+        except OSError as exc:
+            raise ConnectorIsolationError(
+                f"Cannot inspect Python runtime directory: {runtime_dir}"
+            ) from exc
+        for child in children:
+            if not child.is_file():
+                continue
+            lower_name = child.name.lower()
+            suffix = child.suffix.lower()
+            if lower_name.startswith("python") and suffix == ".zip":
+                has_stdlib_zip = True
+            if suffix in _RUNTIME_FILE_SUFFIXES or (
+                lower_name.startswith("python") and suffix == ".exe"
+            ):
+                _add_grant(child, read=True, execute=True)
+        dlls_dir = runtime_dir / "DLLs"
+        if dlls_dir.is_dir():
+            if not _tree_within_object_limit(dlls_dir, _MAX_CONNECTOR_TREE_OBJECTS):
+                raise ConnectorIsolationError(
+                    "Python runtime DLLs directory exceeds bounded object limit"
+                )
+            _add_grant(dlls_dir, read=True, execute=True)
+        lib_dir = runtime_dir / "Lib"
+        if not has_stdlib_zip and lib_dir.is_dir():
+            if not _tree_within_object_limit(lib_dir, _MAX_CONNECTOR_TREE_OBJECTS):
+                raise ConnectorIsolationError(
+                    "Python runtime Lib directory exceeds bounded object limit; "
+                    "use a bundled embeddable Python runtime (python*.zip)"
+                )
+            _add_grant(lib_dir, read=True, execute=True)
+
+    return grants
 
 
 class _StartupInfo(ctypes.Structure):
@@ -210,6 +405,11 @@ class _NativeProcess:
             ):
                 raise ConnectorIsolationError("Invalid connector environment")
             validated_env = validate_stdio_env(env, allow_host_system_dirs=True)
+            internal_path = _build_internal_runtime_path(
+                Path(command[0]), validated_env
+            )
+            if internal_path:
+                validated_env["PATH"] = internal_path
             environment = ctypes.create_unicode_buffer(
                 "\x00".join(
                     f"{key}={value}"
@@ -252,11 +452,11 @@ class _NativeProcess:
             handles.remove(stderr_read)
             self.pid = int(info.pid)
             # subprocess.Handle exists only on Windows and typeshed omits it.
-            self._handle = getattr(subprocess, "Handle")(info.process)
+            self._handle = cast(Any, subprocess).Handle(info.process)
             self._thread = int(info.thread)
             self.returncode: int | None = None
             process_info = None
-        except BaseException:
+        except BaseException as exc:
             for pipe in owned_pipes:
                 pipe.close()
             if process_info is not None:
@@ -264,7 +464,7 @@ class _NativeProcess:
                 if _winapi.WaitForSingleObject(process_info.process, 5000) != 0:
                     raise ConnectorIsolationError(
                         "Cannot stop failed isolated connector"
-                    )
+                    ) from exc
                 _winapi.CloseHandle(process_info.thread)
                 _winapi.CloseHandle(process_info.process)
             lease.cleanup_safe = True
@@ -303,6 +503,11 @@ class _NativeProcess:
             raise ctypes.WinError(ctypes.get_last_error())
         if code.value != 259:
             self.returncode = int(code.value)
+            detail = describe_connector_exit_code(self.returncode)
+            if detail:
+                raise ConnectorIsolationError(
+                    f"Isolated connector exited abnormally: {detail}"
+                )
         return self.returncode
 
     def terminate(self) -> None:
@@ -470,7 +675,15 @@ def connector_grants(
         if value
     ]
     if not any(executable.is_relative_to(root) for root in system_roots):
-        grants.insert(0, ConnectorPathGrant(executable, read=True, execute=True))
+        runtime_grants = _python_runtime_grants(executable, system_roots)
+        if runtime_grants:
+            if len(runtime_grants) + len(grants) > _MAX_LEASE_GRANTS:
+                raise ConnectorIsolationError(
+                    "Python runtime requires too many connector access grants"
+                )
+            grants = runtime_grants + grants
+        else:
+            grants.insert(0, ConnectorPathGrant(executable, read=True, execute=True))
     return grants
 
 

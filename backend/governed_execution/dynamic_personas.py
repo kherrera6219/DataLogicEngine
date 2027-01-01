@@ -24,7 +24,6 @@ import time
 from datetime import UTC, datetime
 from typing import Any
 
-from backend.dsqp.dsqp_answer_generator import _SYSTEM_PROMPT
 from backend.dsqp.dsqp_chain import AXIS_PERSONA_TYPES
 from backend.dsqp.dsqp_registry import DSQPRegistry
 from backend.governed_execution.contracts import GovernedContext, GovernedMode
@@ -32,10 +31,12 @@ from backend.governed_execution.web_evidence import CLOUD_PROVIDER_TYPES
 from backend.llm_gateway.provider_budget import AttemptEstimate, ProviderBudgetPolicy
 from backend.llm_gateway.usage_counts import measured_tokens
 from backend.llm_gateway.web_grounding import web_search_enabled
+from backend.prompts.registry import get_prompt_registry
 
 logger = logging.getLogger(__name__)
 
 DYNAMIC_PERSONAS_ENV = "DSQP_DYNAMIC_PERSONAS"
+DSQP_PERSONA_PROMPT_ID = "dsqp_persona_construction"
 # Leave room for the answer call after persona generation.
 _ANSWER_RESERVE_SECONDS = 60.0
 _PERSONA_MAX_TOKENS = 4000
@@ -101,7 +102,15 @@ async def generate_persona_answers(
     """Return ``({persona_type: model_json}, trace_summary)``."""
 
     request = context.request
-    summary: dict[str, Any] = {"status": "not_run", "axes": {}}
+    prompt_record = get_prompt_registry().get_active(DSQP_PERSONA_PROMPT_ID)
+    summary: dict[str, Any] = {
+        "status": "not_run",
+        "mode": "static_template",
+        "subcall_multiplier": 0,
+        "provider_subcall_budget": 0,
+        "prompt": prompt_record.trace_metadata(),
+        "axes": {},
+    }
     if not dynamic_personas_enabled():
         summary["reason"] = "disabled_by_operator"
         return {}, summary
@@ -155,7 +164,7 @@ async def generate_persona_answers(
         persona_type = AXIS_PERSONA_TYPES[axis]
         questions = registry.template_for(persona_type)["questions"]
         messages = [
-            {"role": "system", "content": _SYSTEM_PROMPT},
+            {"role": "system", "content": prompt_record.content},
             {
                 "role": "user",
                 "content": _prompt(context.query, persona_type, risk_domain, questions),
@@ -190,6 +199,10 @@ async def generate_persona_answers(
     if not budget.allowed:
         summary["reason"] = f"provider_budget:{budget.code}"
         return {}, summary
+
+    summary["mode"] = "dynamic_cloud"
+    summary["subcall_multiplier"] = len(axes)
+    summary["provider_subcall_budget"] = len(axes)
 
     async def one(index: int) -> tuple[str, str | None, dict[str, Any]]:
         axis = axes[index]
@@ -304,6 +317,7 @@ async def generate_persona_answers(
         if answer:
             answers[persona_type] = answer
     summary["provider_subcalls"] = len(results)
+    summary["subcall_multiplier"] = len(results)
     summary["generated_axes"] = len(answers)
     summary["status"] = (
         "generated"

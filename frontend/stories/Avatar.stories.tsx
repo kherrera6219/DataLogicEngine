@@ -23,7 +23,7 @@ export const WithFallback: Story = {
   render: () => (
     <Avatar>
       <AvatarImage src="/broken-image.jpg" alt="@user" />
-      <AvatarFallback>UKG</AvatarFallback>
+      <AvatarFallback>DLE</AvatarFallback>
     </Avatar>
   ),
 };

@@ -12,6 +12,7 @@ Tests for User model methods and properties including:
 """
 
 import pytest
+from sqlalchemy.exc import DataError, IntegrityError
 from datetime import datetime, timedelta, timezone
 from unittest.mock import MagicMock
 
@@ -435,7 +436,7 @@ class TestUserValidation:
 
             db.session.add(user)
 
-            with pytest.raises(Exception):  # SQLAlchemy will raise integrity error
+            with pytest.raises(IntegrityError):  # SQLAlchemy will raise integrity error
                 db.session.commit()
 
     def test_email_required(self, app, client):
@@ -445,7 +446,7 @@ class TestUserValidation:
 
             db.session.add(user)
 
-            with pytest.raises(Exception):  # SQLAlchemy will raise integrity error
+            with pytest.raises(IntegrityError):  # SQLAlchemy will raise integrity error
                 db.session.commit()
 
     def test_username_unique(self, app, client):
@@ -462,7 +463,7 @@ class TestUserValidation:
 
             db.session.add(user2)
 
-            with pytest.raises(Exception):  # Unique constraint violation
+            with pytest.raises(IntegrityError):  # Unique constraint violation
                 db.session.commit()
 
 
@@ -480,7 +481,7 @@ class TestUserEdgeCases:
             db.session.add(user)
 
             # Should fail or truncate
-            with pytest.raises(Exception):
+            with pytest.raises(DataError):
                 db.session.commit()
 
     def test_special_characters_in_username(self, app, client):

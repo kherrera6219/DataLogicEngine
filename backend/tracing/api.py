@@ -4,9 +4,11 @@ Tracing API Endpoints
 REST API for accessing trace data with RBAC-aware filtering.
 """
 
+from pathlib import Path
 from typing import Any
 import json
 import logging
+import os
 import re
 import uuid
 from collections import Counter
@@ -24,6 +26,16 @@ from backend.governed_execution.public_trace import (
     present_stage_event,
     trace_unavailable_payload,
 )
+from backend.observability.context import (
+    current_trace_flags,
+    format_traceparent,
+    is_valid_span_id,
+    is_valid_trace_id,
+    parse_traceparent,
+    span_id_from_seed,
+    trace_id_from_run_id,
+)
+from backend.observability.redaction import redact_text, redact_value
 from backend.security.export_integrity import build_trace_export_document
 from backend.utils.error_normalization import TRACE_REPLAY_UNAVAILABLE_MESSAGE
 from extensions import db, limiter
@@ -102,10 +114,82 @@ def user_has_permission(permission: str) -> bool:
     return False
 
 
+def _current_principal_id() -> Any:
+    try:
+        if getattr(current_user, "is_authenticated", False):
+            return getattr(current_user, "id", None)
+    except RuntimeError:
+        return None
+    return None
+
+
+def _current_principal_tenant_id() -> Any:
+    try:
+        if getattr(current_user, "is_authenticated", False):
+            return getattr(current_user, "tenant_id", None)
+    except RuntimeError:
+        return None
+    return None
+
+
+def _extract_scoped_field(data: dict[str, Any], field: str) -> Any:
+    if field in data and data[field] is not None:
+        return data[field]
+    run_obj = data.get("run")
+    if isinstance(run_obj, dict) and run_obj.get(field) is not None:
+        return run_obj[field]
+    return None
+
+
 def filter_by_permissions(data: dict) -> dict:
-    """Filter response data based on user permissions."""
-    # For now, return full data - implement redaction as needed
-    return data
+    """Scope and filter trace response data based on principal permissions."""
+    if not isinstance(data, dict):
+        return {}
+
+    if not _user_is_owner():
+        owner_id = _extract_scoped_field(data, "user_id")
+        if owner_id is not None:
+            principal_id = _current_principal_id()
+            if principal_id is None or str(owner_id) != str(principal_id):
+                return {}
+        record_tenant_id = _extract_scoped_field(data, "tenant_id")
+        if record_tenant_id is not None:
+            principal_tenant_id = _current_principal_tenant_id()
+            if principal_tenant_id is None or str(record_tenant_id) != str(
+                principal_tenant_id
+            ):
+                return {}
+
+    filtered: dict[str, Any] = dict(data)
+    permission_field_groups = {
+        "TRACE_VIEW_EVIDENCE": (
+            "evidence",
+            "evidence_sources",
+            "claims",
+            "citations",
+        ),
+        "TRACE_VIEW_ARTIFACTS": (
+            "artifacts",
+            "inputs",
+            "outputs",
+            "input_message",
+            "final_answer",
+            "data_snapshot",
+        ),
+        "TRACE_VIEW_POLICIES": ("policy_decisions",),
+        "TRACE_VIEW_MEMORY": ("memory_events",),
+        "TRACE_EXPORT_BUNDLE": ("export_url",),
+    }
+    for permission, fields in permission_field_groups.items():
+        if not user_has_permission(permission):
+            for field in fields:
+                filtered.pop(field, None)
+            if isinstance(filtered.get("run"), dict):
+                run_copy = dict(filtered["run"])
+                for field in fields:
+                    run_copy.pop(field, None)
+                filtered["run"] = run_copy
+    return filtered
 
 
 def _user_can_access_run(run: TraceRun) -> bool:
@@ -447,8 +531,8 @@ def _idle_progress_payload(error: str | None = None) -> dict:
 def _rollback_trace_session() -> None:
     try:
         db.session.rollback()
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("Trace session rollback failed: %s", type(exc).__name__)
 
 
 def _trace_token_total(stages: Sequence[TraceStage], key: str) -> int | None:
@@ -1125,13 +1209,170 @@ def update_session(session_id):
     return jsonify(session.to_dict())
 
 
-# ============== Phase 4: Spans (OpenTelemetry) ==============
+# ============== Phase 4: Spans (local TraceSpan records, non-OTLP, zero outbound egress) ==============
+
+
+def _serialize_trace_span(span: TraceSpan) -> dict[str, Any]:
+    tags = span.tags if isinstance(span.tags, dict) else {}
+    if hasattr(span, "to_dict"):
+        payload = span.to_dict()
+    else:
+        payload = {
+            "span_id": str(span.span_id),
+            "run_id": str(span.run_id),
+            "parent_id": str(span.parent_id) if span.parent_id else None,
+            "name": span.name,
+            "service": span.service,
+            "start_time": span.start_time.isoformat() if span.start_time else None,
+            "end_time": span.end_time.isoformat() if span.end_time else None,
+            "tags": tags,
+        }
+    if tags.get("trace_id"):
+        payload.setdefault("trace_id", tags["trace_id"])
+    if tags.get("w3c_span_id"):
+        payload.setdefault("w3c_span_id", tags["w3c_span_id"])
+    if tags.get("parent_span_id"):
+        payload.setdefault("parent_span_id", tags["parent_span_id"])
+    if tags.get("traceparent"):
+        payload.setdefault("traceparent", tags["traceparent"])
+    return payload
+
+
+def _timestamp_unix_nano(value: datetime | None) -> str:
+    if value is None:
+        return "0"
+    aware = value if value.tzinfo is not None else value.replace(tzinfo=UTC)
+    return str(int(aware.timestamp() * 1_000_000_000))
+
+
+def _otlp_attribute(key: str, value: Any) -> dict[str, Any]:
+    redacted = redact_value(value) if not isinstance(value, str) else redact_text(value)
+    if isinstance(redacted, bool):
+        return {"key": key, "value": {"boolValue": redacted}}
+    if isinstance(redacted, int):
+        return {"key": key, "value": {"intValue": str(redacted)}}
+    if isinstance(redacted, float):
+        return {"key": key, "value": {"doubleValue": redacted}}
+    if redacted is None:
+        return {"key": key, "value": {"stringValue": ""}}
+    if isinstance(redacted, (dict, list)):
+        return {
+            "key": key,
+            "value": {"stringValue": json.dumps(redacted, sort_keys=True, default=str)},
+        }
+    return {"key": key, "value": {"stringValue": str(redacted)}}
+
+
+def build_otlp_json_payload(
+    run: TraceRun, spans: Sequence[TraceSpan]
+) -> dict[str, Any]:
+    """Build a strictly local, redacted OTLP/JSON document for offline owner export.
+
+    This helper performs zero network I/O and never contacts an OTLP collector.
+    """
+    snapshot = run.data_snapshot if isinstance(run.data_snapshot, dict) else {}
+    raw_trace_id = snapshot.get("w3c_trace_id")
+    trace_id = (
+        str(raw_trace_id)
+        if isinstance(raw_trace_id, str) and is_valid_trace_id(raw_trace_id)
+        else trace_id_from_run_id(str(run.run_id))
+    )
+    otlp_spans: list[dict[str, Any]] = []
+    for span in spans:
+        tags = span.tags if isinstance(span.tags, dict) else {}
+        raw_span_id = tags.get("w3c_span_id")
+        w3c_span_id = (
+            str(raw_span_id)
+            if isinstance(raw_span_id, str) and is_valid_span_id(raw_span_id)
+            else span_id_from_seed(f"{trace_id}:{span.span_id}")
+        )
+        raw_parent_id = tags.get("parent_span_id")
+        parent_span_id = (
+            str(raw_parent_id)
+            if isinstance(raw_parent_id, str) and is_valid_span_id(raw_parent_id)
+            else (
+                span_id_from_seed(f"{trace_id}:{span.parent_id}")
+                if span.parent_id is not None
+                else ""
+            )
+        )
+        status_label = str(tags.get("status") or "").lower()
+        otlp_status = {"code": 2 if status_label in {"failed", "error"} else 1}
+        attrs = [
+            _otlp_attribute("dle.run_id", str(run.run_id)),
+            _otlp_attribute("dle.correlation_id", run.correlation_id or ""),
+            _otlp_attribute("dle.local_only", True),
+            _otlp_attribute("dle.otlp_export_mode", "offline_file"),
+        ]
+        for key, value in sorted(tags.items()):
+            if key in {"trace_id", "w3c_span_id", "parent_span_id", "traceparent"}:
+                continue
+            attrs.append(_otlp_attribute(f"dle.{key}", value))
+        span_doc: dict[str, Any] = {
+            "traceId": trace_id,
+            "spanId": w3c_span_id,
+            "name": str(span.name),
+            "kind": 1,
+            "startTimeUnixNano": _timestamp_unix_nano(span.start_time),
+            "endTimeUnixNano": _timestamp_unix_nano(span.end_time or span.start_time),
+            "attributes": attrs,
+            "status": otlp_status,
+        }
+        if parent_span_id:
+            span_doc["parentSpanId"] = parent_span_id
+        otlp_spans.append(span_doc)
+
+    return {
+        "schema_version": "dle.otlp-json-offline.v1",
+        "export_mode": "offline_file",
+        "outbound_egress": False,
+        "exported_at": datetime.now(UTC).isoformat(),
+        "resourceSpans": [
+            {
+                "resource": {
+                    "attributes": [
+                        _otlp_attribute("service.name", "datalogicengine.local"),
+                        _otlp_attribute("dle.run_id", str(run.run_id)),
+                        _otlp_attribute("dle.trace_id", trace_id),
+                    ]
+                },
+                "scopeSpans": [
+                    {
+                        "scope": {"name": "datalogicengine.governed_execution"},
+                        "spans": otlp_spans,
+                    }
+                ],
+            }
+        ],
+    }
+
+
+def export_otlp_json_file(
+    run: TraceRun,
+    spans: Sequence[TraceSpan],
+    destination: str | Path,
+) -> Path:
+    """Write an owner-initiated offline OTLP/JSON export to a local file path.
+
+    Explicitly rejects URL schemes so this path can never be repurposed for
+    network egress.
+    """
+    raw_dest = str(destination or "").strip()
+    if not raw_dest or "://" in raw_dest:
+        raise ValueError("offline_otlp_destination_must_be_local_path")
+    target = Path(raw_dest).expanduser().resolve()
+    target.parent.mkdir(parents=True, exist_ok=True)
+    payload = build_otlp_json_payload(run, spans)
+    tmp_path = target.with_suffix(target.suffix + ".tmp")
+    tmp_path.write_text(json.dumps(payload, indent=2, sort_keys=True), encoding="utf-8")
+    os.replace(tmp_path, target)
+    return target
 
 
 @trace_bp.route("/runs/<run_id>/spans", methods=["GET"])
 @api_session_login_required
 def get_run_spans(run_id):
-    """Get OpenTelemetry spans for a run."""
+    """Get local TraceSpan records (non-OTLP, zero outbound egress) for a run."""
 
     run = _get_run_or_404(run_id)
 
@@ -1144,7 +1385,62 @@ def get_run_spans(run_id):
         .all()
     )
 
-    return jsonify({"spans": [s.to_dict() for s in spans]})
+    snapshot = run.data_snapshot if isinstance(run.data_snapshot, dict) else {}
+    raw_trace_id = snapshot.get("w3c_trace_id")
+    trace_id = (
+        str(raw_trace_id)
+        if isinstance(raw_trace_id, str) and is_valid_trace_id(raw_trace_id)
+        else trace_id_from_run_id(str(run.run_id))
+    )
+    response = jsonify(
+        {
+            "trace_id": trace_id,
+            "spans": [_serialize_trace_span(s) for s in spans],
+        }
+    )
+    parsed_tp = parse_traceparent(request.headers.get("traceparent"))
+    if parsed_tp is not None:
+        response.headers["traceparent"] = format_traceparent(
+            parsed_tp[0], parsed_tp[1], parsed_tp[2]
+        )
+    elif spans:
+        last_tags = spans[-1].tags if isinstance(spans[-1].tags, dict) else {}
+        if last_tags.get("traceparent"):
+            response.headers["traceparent"] = str(last_tags["traceparent"])
+        elif is_valid_span_id(last_tags.get("w3c_span_id")):
+            response.headers["traceparent"] = format_traceparent(
+                trace_id, str(last_tags["w3c_span_id"]), current_trace_flags()
+            )
+    return response
+
+
+@trace_bp.route("/runs/<run_id>/export/otlp-json", methods=["POST"])
+@api_session_login_required
+def export_run_otlp_json(run_id):
+    """Return an owner-initiated offline OTLP/JSON download (zero outbound egress)."""
+    if not user_has_permission("TRACE_EXPORT_BUNDLE"):
+        return jsonify({"error": "Permission denied"}), 403
+
+    run = _get_run_or_404(run_id)
+
+    if run.user_id != current_user.id and not _user_is_owner():
+        return jsonify({"error": "Access denied"}), 403
+
+    spans = (
+        TraceSpan.query.filter_by(run_id=run.run_id)
+        .order_by(TraceSpan.start_time)
+        .all()
+    )
+    document = build_otlp_json_payload(run, spans)
+    serialized = json.dumps(document, indent=2, sort_keys=True)
+    return Response(
+        serialized,
+        mimetype="application/json",
+        headers={
+            "Content-Disposition": f"attachment; filename=run_{run.run_id}_otlp.json",
+            "X-DLE-Egress": "none",
+        },
+    )
 
 
 # ============== Phase 4: Logs ==============

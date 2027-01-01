@@ -51,7 +51,7 @@ The full 213-row matrix is available in `ka-integration-authority.json` and
 | `core/persona/quad/mathematical_framework/refinement.py` | twelve_step_refinement | `mathematical_reference_fixture` | CP19-G | test_and_reference_only |
 | `backend/dsqp/dsqp_orchestrator.py` | quad_persona_dsqp | `canonical_profile_construction` | CP19-F | retain_inside_governed_product_owner |
 | `core/persona/quad/pod_orchestrator/orchestrator.py` | quad_persona_dsqp | `canonical_scaling_library_candidate` | CP19-F | use_only_through_dsqp_truthcore_adapter |
-| `backend/quad_persona/quad_engine.py` | quad_persona_dsqp | `gateway_compatibility_candidate` | CP19-F | retire_product_entry_after_parity |
+| `archive/backend_quad_persona/quad_engine.py` | quad_persona_dsqp | `archived_zero_caller_reference` | CP19-F | archived_hd8_zero_caller_reference |
 | `core/persona/quad/quad_engine.py` | quad_persona_dsqp | `legacy_reference_engine` | CP19-F | test_and_reference_only_after_cp19_f |
 | `core/persona/quad/mathematical_framework/integration.py` | quad_persona_dsqp | `mathematical_reference_fixture` | CP19-F | test_and_reference_only |
 | `core/orchestration/master_workflow.py` | governed_lifecycle | `legacy_parallel_orchestrator` | CP19-D | forbidden_from_product_path_after_cp19_d |

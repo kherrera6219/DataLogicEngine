@@ -149,7 +149,7 @@ class PostgreSQLUserDeletionAdapter:
     def _deletion_order(selected):
         # A child may already be in the initial user_id selection. Determine
         # dependency order from the non-null FKs, not from discovery order.
-        order = TopologicalSorter()
+        order: TopologicalSorter[Any] = TopologicalSorter()
         for child in selected:
             order.add(child)
             for fk in child.foreign_keys:
@@ -369,7 +369,7 @@ class ChromaUserDeletionAdapter:
                             or len(page_ids) != len(metas)
                         ):
                             raise RetentionDeleteError("chroma_deletion_lookup_invalid")
-                        for item_id, meta in zip(page_ids, metas):
+                        for item_id, meta in zip(page_ids, metas, strict=True):
                             if (
                                 not isinstance(item_id, str)
                                 or item_id in seen_ids
@@ -465,7 +465,7 @@ class MinIOUserDeletionAdapter:
             raise RetentionDeleteError("gateway_result_verification_failed") from exc
 
     def _objects(self, subject):
-        found = []
+        found: list[tuple[str, str]] = []
         for bucket in self.buckets:
             if bucket == RESULT_BUCKET and subject.subject_type == "user":
                 found.extend((bucket, key) for key in self.gateway_objects(subject))
@@ -493,14 +493,26 @@ class MinIOUserDeletionAdapter:
 
 
 class LocalJsonUserDeletionAdapter:
-    def __init__(self, path: Path):
+    def __init__(
+        self,
+        path: Path,
+        *,
+        encryption_key: bytes | str | None = None,
+        principal_scope: str | dict[str, Any] | None = None,
+    ):
         self.path = path
+        self.encryption_key = encryption_key
+        self.principal_scope = principal_scope
 
     def _service(self):
         from backend.memory.unified_memory_service import UnifiedMemoryService
 
         return UnifiedMemoryService(
-            storage_path=self.path, auto_load=False, strict=True
+            storage_path=self.path,
+            auto_load=False,
+            strict=True,
+            encryption_key=self.encryption_key,
+            principal_scope=self.principal_scope,
         )
 
     @staticmethod
@@ -520,6 +532,8 @@ class LocalJsonUserDeletionAdapter:
             return RetentionDeleteError("memory_deletion_primary_missing")
         if message == "unified_memory_integrity_invalid":
             return RetentionDeleteError("memory_deletion_integrity_invalid")
+        if message.startswith("unified_memory_encryption_"):
+            return RetentionDeleteError("memory_deletion_encryption_invalid")
         return RetentionDeleteError("memory_deletion_document_invalid")
 
     def delete(self, subject):

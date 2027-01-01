@@ -220,13 +220,13 @@ def migrate_links(plan: dict[str, Any], *, root: Path = ROOT) -> int:
             continue
         original = path.read_text(encoding="utf-8")
 
-        def replace(match: re.Match[str]) -> str:
+        def replace(match: re.Match[str], _path: Path = path) -> str:
             nonlocal changed
-            resolved, anchor = _resolve_link(path, match.group(2), root)
+            resolved, anchor = _resolve_link(_path, match.group(2), root)
             if resolved not in mapping:
                 return match.group(0)
             destination = root / mapping[resolved]
-            replacement = os.path.relpath(destination, path.parent).replace("\\", "/")
+            replacement = os.path.relpath(destination, _path.parent).replace("\\", "/")
             changed += 1
             return f"{match.group(1)}{replacement}{'#' + anchor if anchor else ''}{match.group(3)}"
 

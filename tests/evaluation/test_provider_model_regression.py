@@ -26,6 +26,8 @@ def test_pending_installed_and_human_evidence_cannot_approve_release():
         if row["provider"] in {"openai", "google"}:
             assert row["quarantined"] is True
             assert row["owner_approval"] is False
+        if row["quarantined"]:
+            assert row["evidence"] is None
 
 
 def test_status_labels_alone_cannot_approve_the_pending_matrix():

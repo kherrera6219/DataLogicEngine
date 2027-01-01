@@ -516,7 +516,7 @@ describe('ChatInterface', () => {
     expect(screen.getByText(/1 of 1 provider attempts used/i)).toBeInTheDocument();
     const response = within(screen.getByText('Measured response').closest('[data-testid="message-item"]') as HTMLElement);
     expect(response.getByText(/Standard mode does not enable the 12-step refinement workflow/i)).toBeInTheDocument();
-    expect(response.getByText(/does not indicate that the answer met a measured confidence threshold/i)).toBeInTheDocument();
+    expect(response.getByText(/does not indicate that the answer met a measured governance score threshold/i)).toBeInTheDocument();
   });
 
   it('makes the conditional Enhanced budget visible before sending', async () => {
@@ -1389,5 +1389,47 @@ describe('ChatInterface', () => {
     expect(await screen.findByRole('region', { name: 'Chat interface' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Standard mode' }));
     expect(screen.getByRole('button', { name: 'Enhanced mode' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('shows discoverable Ctrl+Enter hint, submits via Ctrl+Enter, and displays inline governed stage status', async () => {
+    let finish!: (value: unknown) => void;
+    vi.mocked(api.chat.sendMessage).mockImplementationOnce(() => new Promise(resolve => {
+      finish = () => resolve({ response: 'Keyboard response' });
+    }));
+    renderChatInterface();
+    const composer = await screen.findByRole('textbox', { name: /message composer/i });
+    expect(composer).toHaveAttribute('aria-keyshortcuts', 'Control+Enter Meta+Enter');
+    expect(composer).toHaveAttribute('aria-describedby', 'chat-composer-shortcuts');
+    expect(screen.getByText('Ctrl+Enter')).toBeInTheDocument();
+    expect(screen.queryByTestId('active-stage-indicator')).not.toBeInTheDocument();
+
+    fireEvent.change(composer, { target: { value: 'Shortcut question' } });
+    fireEvent.keyDown(composer, { key: 'Enter', ctrlKey: true });
+
+    await waitFor(() => expect(api.chat.sendMessage).toHaveBeenCalledTimes(1));
+    expect(screen.getByTestId('active-stage-indicator')).toHaveTextContent(/Running governed pipeline/i);
+
+    await act(async () => finish());
+    expect(await screen.findByText('Keyboard response')).toBeInTheDocument();
+    expect(screen.queryByTestId('active-stage-indicator')).not.toBeInTheDocument();
+  });
+
+  it('keeps focus on the action button when cancelling a dispatched request', async () => {
+    let finish!: (value: unknown) => void;
+    vi.mocked(api.chat.sendMessage).mockImplementationOnce(() => new Promise(resolve => {
+      finish = () => resolve({ response: 'Completed after cancel request' });
+    }));
+    renderChatInterface();
+    await screen.findByText('Session 1');
+    await sendTestQuestion('Long running turn');
+    await waitFor(() => expect(api.chat.sendMessage).toHaveBeenCalledTimes(1));
+
+    const cancelButton = screen.getByRole('button', { name: 'Cancel active request' });
+    cancelButton.focus();
+    fireEvent.click(cancelButton);
+    expect(cancelButton).toHaveFocus();
+
+    await act(async () => finish());
+    expect(await screen.findByText('Completed after cancel request')).toBeInTheDocument();
   });
 });

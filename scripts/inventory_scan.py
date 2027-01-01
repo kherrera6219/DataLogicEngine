@@ -136,7 +136,7 @@ def main():
         reverse=True,
     )
 
-    for i, (checksum, paths) in enumerate(sorted_dupes[:20]):
+    for i, (_checksum, paths) in enumerate(sorted_dupes[:20]):
         size = os.stat(os.path.join(ROOT_DIR, paths[0])).st_size
         print(f"{i + 1}. Size: {size} bytes | Count: {len(paths)}")
         for p in paths:

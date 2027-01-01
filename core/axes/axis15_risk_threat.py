@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 
@@ -38,11 +39,16 @@ class RiskThreatAxis:
         "public": "reputational",
     }
 
+    _KEYWORD_PATTERNS: dict[str, re.Pattern[str]] = {
+        keyword: re.compile(rf"\b{re.escape(keyword)}\b", re.IGNORECASE)
+        for keyword in KEYWORDS
+    }
+
     def resolve_context(self, axis_data: Any) -> dict[str, Any]:
-        text = str(axis_data or "").lower()
+        text = str(axis_data or "")
         scores = dict.fromkeys(self.DIMENSIONS, 0.0)
         for keyword, dimension in self.KEYWORDS.items():
-            if keyword in text:
+            if self._KEYWORD_PATTERNS[keyword].search(text):
                 scores[dimension] = min(scores[dimension] + 0.35, 1.0)
 
         composite = max(scores.values()) if any(scores.values()) else 0.15

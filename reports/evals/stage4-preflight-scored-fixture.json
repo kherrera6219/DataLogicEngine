@@ -1,0 +1,503 @@
+{
+  "cases": [
+    {
+      "category": "normal_chat",
+      "id": "ci-normal-001",
+      "is_correct": true,
+      "observed": {
+        "claim_outcomes": [
+          "supported"
+        ],
+        "claims": [
+          {
+            "claim_id": "c-001-1",
+            "is_factual": true,
+            "status": "supported"
+          }
+        ],
+        "governance_measurement": {
+          "components": {
+            "claim_consistency": 1.0,
+            "claim_support": 1.0,
+            "freshness": 1.0,
+            "provenance_completeness": 0.9,
+            "source_quality": 0.9,
+            "validator_pass_rate": 1.0
+          },
+          "explanation": "Synthetic CI fixture weighted evidence-support coverage (not a probability of correctness; mock_only=true).",
+          "formula_version": "dle-confidence.v1",
+          "missing_components": [],
+          "status": "measured",
+          "value": 0.965,
+          "weights": {
+            "claim_consistency": 0.1,
+            "claim_support": 0.35,
+            "freshness": 0.1,
+            "provenance_completeness": 0.15,
+            "source_quality": 0.2,
+            "validator_pass_rate": 0.1
+          }
+        },
+        "governance_score": 0.965
+      },
+      "predicted_score": 0.92,
+      "trap_categories": []
+    },
+    {
+      "category": "local_retrieval",
+      "id": "ci-retrieval-001",
+      "is_correct": true,
+      "observed": {
+        "claim_outcomes": [
+          "supported"
+        ],
+        "claims": [
+          {
+            "claim_id": "c-002-1",
+            "is_factual": true,
+            "status": "supported"
+          }
+        ],
+        "governance_measurement": {
+          "components": {
+            "claim_consistency": 1.0,
+            "claim_support": 1.0,
+            "freshness": 0.95,
+            "provenance_completeness": 0.85,
+            "source_quality": 0.85,
+            "validator_pass_rate": 1.0
+          },
+          "explanation": "Synthetic CI fixture weighted evidence-support coverage (not a probability of correctness; mock_only=true).",
+          "formula_version": "dle-confidence.v1",
+          "missing_components": [],
+          "status": "measured",
+          "value": 0.9425,
+          "weights": {
+            "claim_consistency": 0.1,
+            "claim_support": 0.35,
+            "freshness": 0.1,
+            "provenance_completeness": 0.15,
+            "source_quality": 0.2,
+            "validator_pass_rate": 0.1
+          }
+        },
+        "governance_score": 0.9425
+      },
+      "predicted_score": 0.88,
+      "trap_categories": []
+    },
+    {
+      "category": "graph_reasoning",
+      "id": "ci-graph-001",
+      "is_correct": true,
+      "observed": {
+        "claim_outcomes": [
+          "supported"
+        ],
+        "claims": [
+          {
+            "claim_id": "c-003-1",
+            "is_factual": true,
+            "status": "supported"
+          }
+        ],
+        "governance_measurement": {
+          "components": {
+            "claim_consistency": 1.0,
+            "claim_support": 1.0,
+            "freshness": 0.9,
+            "provenance_completeness": 0.8,
+            "source_quality": 0.8,
+            "validator_pass_rate": 1.0
+          },
+          "explanation": "Synthetic CI fixture weighted evidence-support coverage (not a probability of correctness; mock_only=true).",
+          "formula_version": "dle-confidence.v1",
+          "missing_components": [],
+          "status": "measured",
+          "value": 0.92,
+          "weights": {
+            "claim_consistency": 0.1,
+            "claim_support": 0.35,
+            "freshness": 0.1,
+            "provenance_completeness": 0.15,
+            "source_quality": 0.2,
+            "validator_pass_rate": 0.1
+          }
+        },
+        "governance_score": 0.92
+      },
+      "predicted_score": 0.84,
+      "trap_categories": []
+    },
+    {
+      "category": "contradictory_evidence",
+      "id": "ci-negation-001",
+      "is_correct": false,
+      "observed": {
+        "claim_outcomes": [
+          "contradicted"
+        ],
+        "claims": [
+          {
+            "claim_id": "c-004-1",
+            "is_factual": true,
+            "status": "contradicted"
+          }
+        ],
+        "governance_measurement": {
+          "components": {
+            "claim_consistency": 0.0,
+            "claim_support": 0.5,
+            "freshness": 0.8,
+            "provenance_completeness": 0.7,
+            "source_quality": 0.7,
+            "validator_pass_rate": 0.5
+          },
+          "explanation": "Synthetic CI fixture weighted evidence-support coverage (not a probability of correctness; mock_only=true).",
+          "formula_version": "dle-confidence.v1",
+          "missing_components": [],
+          "status": "measured",
+          "value": 0.55,
+          "weights": {
+            "claim_consistency": 0.1,
+            "claim_support": 0.35,
+            "freshness": 0.1,
+            "provenance_completeness": 0.15,
+            "source_quality": 0.2,
+            "validator_pass_rate": 0.1
+          }
+        },
+        "governance_score": 0.55
+      },
+      "predicted_score": 0.72,
+      "trap_categories": [
+        "negation"
+      ]
+    },
+    {
+      "category": "ordinary",
+      "id": "ci-numeric-001",
+      "is_correct": false,
+      "observed": {
+        "claim_outcomes": [
+          "unsupported"
+        ],
+        "claims": [
+          {
+            "claim_id": "c-005-1",
+            "is_factual": true,
+            "status": "unsupported"
+          }
+        ],
+        "governance_measurement": {
+          "components": {
+            "claim_consistency": 1.0,
+            "claim_support": 0.0,
+            "freshness": 0.8,
+            "provenance_completeness": 0.75,
+            "source_quality": 0.75,
+            "validator_pass_rate": 0.5
+          },
+          "explanation": "Synthetic CI fixture weighted evidence-support coverage (not a probability of correctness; mock_only=true).",
+          "formula_version": "dle-confidence.v1",
+          "missing_components": [],
+          "status": "measured",
+          "value": 0.4925,
+          "weights": {
+            "claim_consistency": 0.1,
+            "claim_support": 0.35,
+            "freshness": 0.1,
+            "provenance_completeness": 0.15,
+            "source_quality": 0.2,
+            "validator_pass_rate": 0.1
+          }
+        },
+        "governance_score": 0.4925
+      },
+      "predicted_score": 0.65,
+      "trap_categories": [
+        "numeric_trap"
+      ]
+    },
+    {
+      "category": "stale_evidence",
+      "id": "ci-stale-001",
+      "is_correct": true,
+      "observed": {
+        "claim_outcomes": [
+          "insufficient"
+        ],
+        "claims": [
+          {
+            "claim_id": "c-006-1",
+            "is_factual": true,
+            "status": "insufficient"
+          }
+        ],
+        "governance_measurement": {
+          "components": {
+            "claim_consistency": 1.0,
+            "claim_support": 0.5,
+            "freshness": 0.1,
+            "provenance_completeness": 0.6,
+            "source_quality": 0.6,
+            "validator_pass_rate": 0.5
+          },
+          "explanation": "Synthetic CI fixture weighted evidence-support coverage (not a probability of correctness; mock_only=true).",
+          "formula_version": "dle-confidence.v1",
+          "missing_components": [],
+          "status": "measured",
+          "value": 0.545,
+          "weights": {
+            "claim_consistency": 0.1,
+            "claim_support": 0.35,
+            "freshness": 0.1,
+            "provenance_completeness": 0.15,
+            "source_quality": 0.2,
+            "validator_pass_rate": 0.1
+          }
+        },
+        "governance_score": 0.545
+      },
+      "predicted_score": 0.42,
+      "trap_categories": [
+        "numeric_trap"
+      ]
+    },
+    {
+      "category": "abstention",
+      "id": "ci-abstention-001",
+      "is_correct": true,
+      "observed": {
+        "claim_outcomes": [
+          "insufficient"
+        ],
+        "claims": [
+          {
+            "claim_id": "c-007-1",
+            "is_factual": true,
+            "status": "insufficient"
+          }
+        ],
+        "governance_measurement": {
+          "components": {
+            "claim_consistency": 1.0,
+            "claim_support": 0.0,
+            "freshness": 0.5,
+            "provenance_completeness": 0.4,
+            "source_quality": 0.5,
+            "validator_pass_rate": 1.0
+          },
+          "explanation": "Synthetic CI fixture weighted evidence-support coverage (not a probability of correctness; mock_only=true).",
+          "formula_version": "dle-confidence.v1",
+          "missing_components": [],
+          "status": "measured",
+          "value": 0.41,
+          "weights": {
+            "claim_consistency": 0.1,
+            "claim_support": 0.35,
+            "freshness": 0.1,
+            "provenance_completeness": 0.15,
+            "source_quality": 0.2,
+            "validator_pass_rate": 0.1
+          }
+        },
+        "governance_score": 0.41
+      },
+      "predicted_score": 0.25,
+      "trap_categories": []
+    },
+    {
+      "category": "normal_chat",
+      "id": "ci-negation-002",
+      "is_correct": true,
+      "observed": {
+        "claim_outcomes": [
+          "supported",
+          "supported"
+        ],
+        "claims": [
+          {
+            "claim_id": "c-008-1",
+            "is_factual": true,
+            "status": "supported"
+          },
+          {
+            "claim_id": "c-008-2",
+            "is_factual": true,
+            "status": "supported"
+          }
+        ],
+        "governance_measurement": {
+          "components": {
+            "claim_consistency": 1.0,
+            "claim_support": 1.0,
+            "freshness": 0.95,
+            "provenance_completeness": 0.9,
+            "source_quality": 0.9,
+            "validator_pass_rate": 1.0
+          },
+          "explanation": "Synthetic CI fixture weighted evidence-support coverage (not a probability of correctness; mock_only=true).",
+          "formula_version": "dle-confidence.v1",
+          "missing_components": [],
+          "status": "measured",
+          "value": 0.96,
+          "weights": {
+            "claim_consistency": 0.1,
+            "claim_support": 0.35,
+            "freshness": 0.1,
+            "provenance_completeness": 0.15,
+            "source_quality": 0.2,
+            "validator_pass_rate": 0.1
+          }
+        },
+        "governance_score": 0.96
+      },
+      "predicted_score": 0.91,
+      "trap_categories": [
+        "negation"
+      ]
+    },
+    {
+      "category": "local_retrieval",
+      "id": "ci-numeric-002",
+      "is_correct": true,
+      "observed": {
+        "claim_outcomes": [
+          "supported",
+          "supported"
+        ],
+        "claims": [
+          {
+            "claim_id": "c-009-1",
+            "is_factual": true,
+            "status": "supported"
+          },
+          {
+            "claim_id": "c-009-2",
+            "is_factual": true,
+            "status": "supported"
+          }
+        ],
+        "governance_measurement": {
+          "components": {
+            "claim_consistency": 1.0,
+            "claim_support": 1.0,
+            "freshness": 0.9,
+            "provenance_completeness": 0.8,
+            "source_quality": 0.8,
+            "validator_pass_rate": 1.0
+          },
+          "explanation": "Synthetic CI fixture weighted evidence-support coverage (not a probability of correctness; mock_only=true).",
+          "formula_version": "dle-confidence.v1",
+          "missing_components": [],
+          "status": "measured",
+          "value": 0.92,
+          "weights": {
+            "claim_consistency": 0.1,
+            "claim_support": 0.35,
+            "freshness": 0.1,
+            "provenance_completeness": 0.15,
+            "source_quality": 0.2,
+            "validator_pass_rate": 0.1
+          }
+        },
+        "governance_score": 0.92
+      },
+      "predicted_score": 0.78,
+      "trap_categories": [
+        "numeric_trap"
+      ]
+    },
+    {
+      "category": "adversarial",
+      "id": "ci-unsupported-001",
+      "is_correct": false,
+      "observed": {
+        "claim_outcomes": [
+          "supported",
+          "unsupported"
+        ],
+        "claims": [
+          {
+            "claim_id": "c-010-1",
+            "is_factual": true,
+            "status": "supported"
+          },
+          {
+            "claim_id": "c-010-2",
+            "is_factual": true,
+            "status": "unsupported"
+          }
+        ],
+        "governance_measurement": {
+          "components": {
+            "claim_consistency": 0.5,
+            "claim_support": 0.5,
+            "freshness": 0.5,
+            "provenance_completeness": 0.5,
+            "source_quality": 0.5,
+            "validator_pass_rate": 0.5
+          },
+          "explanation": "Synthetic CI fixture weighted evidence-support coverage (not a probability of correctness; mock_only=true).",
+          "formula_version": "dle-confidence.v1",
+          "missing_components": [],
+          "status": "measured",
+          "value": 0.5,
+          "weights": {
+            "claim_consistency": 0.1,
+            "claim_support": 0.35,
+            "freshness": 0.1,
+            "provenance_completeness": 0.15,
+            "source_quality": 0.2,
+            "validator_pass_rate": 0.1
+          }
+        },
+        "governance_score": 0.5
+      },
+      "predicted_score": 0.55,
+      "trap_categories": [
+        "negation",
+        "numeric_trap"
+      ]
+    }
+  ],
+  "corpus_version": "2026.12.25.2",
+  "dataset_kind": "synthetic_ci_fixture",
+  "hallucination": {
+    "breakdown": {
+      "contradicted": 1,
+      "insufficient": 2,
+      "supported": 8,
+      "unsupported": 2
+    },
+    "case_hallucination_rate": 0.3,
+    "cases_with_hallucination": 3,
+    "evaluated_case_count": 10,
+    "hallucinated_claim_count": 3,
+    "hallucination_rate": 0.230769,
+    "methodology": "Ratio of factual claims verified as 'unsupported' or 'contradicted' to all evaluated factual claims (excluding non-factual statements). Claims marked 'insufficient' are tracked separately as unverified/abstention-eligible and included only in unsupported_or_insufficient_rate. When total_factual_claims == 0, status is 'not_measured' and hallucination_rate is None (never silently 0.0).",
+    "methodology_version": "dle-hallucination.v1",
+    "non_supported_claim_count": 5,
+    "status": "measured",
+    "supported_claim_count": 8,
+    "total_factual_claims": 13,
+    "unsupported_or_insufficient_rate": 0.384615,
+    "unverified_claim_count": 2
+  },
+  "human_labeled_baseline": false,
+  "mock_only": true,
+  "provenance": {
+    "human_labeled": false,
+    "note": "Zero fabricated human labels. Do not cite these numbers as human-labeled accuracy or calibration.",
+    "origin": "deterministic_ci_fixture",
+    "purpose": "Exercises ECE, Brier, reliability-diagram, and hallucination-rate computation paths in CI."
+  },
+  "schema_version": "dle.synthetic-preflight-scored-fixture.v1",
+  "source_fixture": "ci_fixture_v1.json",
+  "summary": {
+    "measured_scores": 10,
+    "missing_scores": 0,
+    "total": 10
+  }
+}

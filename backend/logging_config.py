@@ -13,9 +13,21 @@ import logging
 import socket
 import json
 from datetime import datetime, UTC
+from typing import Any, cast
 from flask import Flask
 
 
+from backend.observability.context import (
+    current_correlation_id,
+    current_job_id,
+    current_parent_span_id,
+    current_run_id,
+    current_span_id,
+    current_trace_id,
+    is_valid_span_id,
+    is_valid_trace_id,
+    parse_traceparent,
+)
 from backend.observability.redaction import (
     REDACTED_CONTENT,
     exception_type,
@@ -109,6 +121,26 @@ class CustomJsonFormatter(logging.Formatter):
             log_record["message"] = rendered_message
             log_record["exception"] = exception_type(error)
 
+        # Prefer process-local ContextVars over Flask g and the "startup" default.
+        ctx_correlation_id = current_correlation_id()
+        if ctx_correlation_id and ctx_correlation_id != "startup":
+            log_record.setdefault("correlation_id", ctx_correlation_id)
+        ctx_job_id = current_job_id()
+        if ctx_job_id is not None:
+            log_record.setdefault("job_id", ctx_job_id)
+        ctx_run_id = current_run_id()
+        if ctx_run_id is not None:
+            log_record.setdefault("run_id", ctx_run_id)
+        ctx_trace_id = current_trace_id()
+        if ctx_trace_id is not None:
+            log_record.setdefault("trace_id", ctx_trace_id)
+        ctx_span_id = current_span_id()
+        if ctx_span_id is not None:
+            log_record.setdefault("span_id", ctx_span_id)
+        ctx_parent_span_id = current_parent_span_id()
+        if ctx_parent_span_id is not None:
+            log_record.setdefault("parent_span_id", ctx_parent_span_id)
+
         # Add request context if available (ultra-defensive)
         try:
             from flask import has_request_context
@@ -116,9 +148,19 @@ class CustomJsonFormatter(logging.Formatter):
             if has_request_context():
                 from flask import request, g
 
-                correlation_id = getattr(g, "correlation_id", "")
-                log_record["correlation_id"] = correlation_id
-                log_record["request_id"] = correlation_id
+                g_correlation_id = getattr(g, "correlation_id", "")
+                if "correlation_id" not in log_record:
+                    log_record["correlation_id"] = g_correlation_id
+                log_record.setdefault("request_id", log_record["correlation_id"])
+                if "trace_id" not in log_record:
+                    parsed_tp = parse_traceparent(request.headers.get("traceparent"))
+                    if parsed_tp is not None:
+                        log_record["trace_id"] = parsed_tp[0]
+                        log_record.setdefault("parent_span_id", parsed_tp[1])
+                    else:
+                        g_trace_id = getattr(g, "trace_id", None)
+                        if g_trace_id:
+                            log_record["trace_id"] = g_trace_id
                 log_record["path"] = REDACTED_CONTENT
                 log_record["method"] = getattr(request, "method", "")
                 log_record["user_agent"] = REDACTED_CONTENT
@@ -130,7 +172,7 @@ class CustomJsonFormatter(logging.Formatter):
                 "logging_context_error", "request-context-enrichment-failed"
             )
 
-        log_record.setdefault("correlation_id", "startup")
+        log_record.setdefault("correlation_id", ctx_correlation_id or "startup")
         log_record.setdefault("request_id", log_record["correlation_id"])
         if str(log_record["redaction_classification"]).casefold() in {
             "sensitive",
@@ -140,7 +182,19 @@ class CustomJsonFormatter(logging.Formatter):
             "pii",
         }:
             log_record["message"] = REDACTED_CONTENT
-        return _redact_value_for_logging(log_record)
+        validated_trace = {
+            key: log_record[key]
+            for key in ("trace_id", "span_id", "parent_span_id")
+            if key in log_record
+            and isinstance(log_record[key], str)
+            and (
+                (key == "trace_id" and is_valid_trace_id(log_record[key]))
+                or (key != "trace_id" and is_valid_span_id(log_record[key]))
+            )
+        }
+        redacted = _redact_value_for_logging(log_record)
+        redacted.update(validated_trace)
+        return redacted
 
     def add_fields(self, log_record, record, message_dict):
         built_record = self._build_log_record(
@@ -157,11 +211,18 @@ class _RedactedTextFormatter(CustomJsonFormatter):
     """The text console must not append the original exception or stack."""
 
     def format(self, record: logging.LogRecord) -> str:
-        data = self._build_log_record(record)
-        error = f" ({data['exception']})" if "exception" in data else ""
+        data = _redact_value_for_logging(self._build_log_record(record))
+        component = str(_redact_value_for_logging(data["component"]))
+        request_id = str(_redact_value_for_logging(data["request_id"]))
+        message = str(_redact_value_for_logging(data["message"]))
+        error = (
+            f" ({_redact_value_for_logging(data['exception'])})"
+            if "exception" in data
+            else ""
+        )
         return (
-            f"{data['timestamp']} - {data['component']} - {data['level']} - "
-            f"{data['request_id']} - {data['message']}{error}"
+            f"{data['timestamp']} - {component} - {data['level']} - "
+            f"{request_id} - {message}{error}"
         )
 
 
@@ -177,7 +238,13 @@ def _build_formatter(log_format: str):
     return _RedactedTextFormatter()
 
 
-def _configure_root_handlers(*, log_level: int, log_format: str, log_file: str) -> None:
+def _configure_root_handlers(
+    *,
+    log_level: int,
+    log_format: str,
+    log_file: str,
+    preserve_existing: bool = False,
+) -> None:
     log_aggregation_host = os.environ.get("LOG_AGGREGATION_HOST")
     if log_aggregation_host:
         log_aggregation_host = require_loopback_host(log_aggregation_host)
@@ -186,11 +253,18 @@ def _configure_root_handlers(*, log_level: int, log_format: str, log_file: str) 
 
     root_logger = logging.getLogger()
     root_logger.setLevel(log_level)
-    root_logger.handlers = []
+    if preserve_existing:
+        for existing_handler in list(root_logger.handlers):
+            if getattr(existing_handler, "_dle_managed_handler", False):
+                root_logger.removeHandler(existing_handler)
+                existing_handler.close()
+    else:
+        root_logger.handlers = []
 
     formatter = _build_formatter(log_format)
 
     console_handler = logging.StreamHandler(sys.stdout)
+    cast(Any, console_handler)._dle_managed_handler = True
     console_handler.setLevel(log_level)
     console_handler.setFormatter(formatter)
     root_logger.addHandler(console_handler)
@@ -201,6 +275,7 @@ def _configure_root_handlers(*, log_level: int, log_format: str, log_file: str) 
             maxBytes=10 * 1024 * 1024,
             backupCount=5,
         )
+        cast(Any, file_handler)._dle_managed_handler = True
         file_handler.setLevel(log_level)
         file_handler.setFormatter(formatter)
         root_logger.addHandler(file_handler)
@@ -220,12 +295,15 @@ def _configure_root_handlers(*, log_level: int, log_format: str, log_file: str) 
             address=(log_aggregation_host, log_aggregation_port),
             socktype=sock_type,
         )
+        cast(Any, syslog_handler)._dle_managed_handler = True
         syslog_handler.setLevel(log_level)
         syslog_handler.setFormatter(formatter)
         root_logger.addHandler(syslog_handler)
 
 
-def configure_structured_logging(app: Flask) -> None:
+def configure_structured_logging(
+    app: Flask, *, preserve_existing_handlers: bool = False
+) -> None:
     """
     Configure structured JSON logging for the application.
 
@@ -238,7 +316,10 @@ def configure_structured_logging(app: Flask) -> None:
     log_format = app.config.get("LOG_FORMAT") or os.environ.get("LOG_FORMAT", "json")
     log_file = app.config.get("LOG_FILE") or os.environ.get("LOG_FILE", "logs/app.log")
     _configure_root_handlers(
-        log_level=log_level, log_format=log_format, log_file=log_file
+        log_level=log_level,
+        log_format=log_format,
+        log_file=log_file,
+        preserve_existing=preserve_existing_handlers,
     )
     formatter = _build_formatter(log_format)
     security_log_file = app.config.get("SECURITY_LOG_FILE", "logs/security.log")
@@ -255,7 +336,7 @@ def configure_structured_logging(app: Flask) -> None:
     security_handler = logging.handlers.RotatingFileHandler(
         security_log_file, maxBytes=10 * 1024 * 1024, backupCount=10
     )
-    setattr(security_handler, "_dle_managed_handler", True)
+    cast(Any, security_handler)._dle_managed_handler = True
     security_handler.setFormatter(formatter)
     security_logger.addHandler(security_handler)
 
@@ -270,7 +351,7 @@ def configure_structured_logging(app: Flask) -> None:
         maxBytes=10 * 1024 * 1024,
         backupCount=30,  # Keep more audit logs
     )
-    setattr(audit_handler, "_dle_managed_handler", True)
+    cast(Any, audit_handler)._dle_managed_handler = True
     audit_handler.setFormatter(formatter)
     audit_logger.addHandler(audit_handler)
 
