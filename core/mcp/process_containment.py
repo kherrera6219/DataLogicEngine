@@ -157,13 +157,6 @@ def _is_absolute_path_text(path_text: str) -> bool:
     )
 
 
-def _is_within_norm_root(norm_candidate: str, norm_root: str) -> bool:
-    root = norm_root.rstrip("\\/")
-    if not root:
-        return False
-    return norm_candidate == root or norm_candidate.startswith(root + os.sep)
-
-
 def validate_connector_executable(
     command_value: str,
     *,
@@ -202,11 +195,21 @@ def validate_connector_executable(
     if windows_absolute and os.name != "nt":
         raise ConnectorIsolationError("Executable does not exist")
 
-    norm_allowed: set[str] | None = None
-    norm_roots: list[str] = []
+    # Accept only native local paths. UNC/device paths and alternate streams
+    # must never reach the filesystem, even for a preapproved system executable.
+    raw_path = Path(norm_command)
+    if not raw_path.is_absolute() or (
+        os.name == "nt"
+        and (not re.fullmatch(r"[A-Za-z]:", raw_path.drive) or ":" in norm_command[2:])
+    ):
+        raise ConnectorIsolationError("Executable must be an absolute local path")
+
+    # The isolated launcher supplies an already approved executable. A new
+    # definition needs an exact allowlist match or a containing file root.
+    approved_root = raw_path.parent
     if not allow_system_executables:
         if allowed_executables is not None:
-            norm_allowed = set()
+            matched = None
             for item in allowed_executables:
                 item_text = str(item)
                 if _has_traversal_or_tilde(item_text) or not _is_absolute_path_text(
@@ -215,30 +218,49 @@ def validate_connector_executable(
                     raise ConnectorIsolationError(
                         "Allowlisted executable must be an absolute path without traversal or ~"
                     )
-                norm_allowed.add(os.path.normpath(item_text))
-            if norm_command not in norm_allowed:
+                if os.path.normpath(item_text) == norm_command:
+                    matched = item
+            if matched is None:
                 raise ConnectorIsolationError(
                     "Executable is not in the approved allowlist"
                 )
+            # Resolving every allowlist entry would probe unrelated paths.
+            approved_root = Path(matched).parent
         elif require_in_roots:
-            norm_roots = [os.path.normpath(str(root)) for root in (file_roots or ())]
-            if not norm_roots or not any(
-                _is_within_norm_root(norm_command, norm_root)
-                for norm_root in norm_roots
-            ):
+            for grant in file_roots or ():
+                if str(grant).rstrip(r"\/") and raw_path.is_relative_to(grant):
+                    approved_root = Path(grant)
+                    break
+            else:
                 raise ConnectorIsolationError(
                     "Executable must reside inside an approved file root"
                 )
 
-    raw_path = Path(norm_command)
-    if _is_reparse_or_symlink(raw_path):
-        raise ConnectorIsolationError("Executable cannot be a symlink or reparse point")
-
+    if not raw_path.is_relative_to(approved_root):
+        raise ConnectorIsolationError("Executable is outside the approved directory")
     try:
-        canonical = raw_path.resolve(strict=True)
+        # Resolve the directory before inspecting the file. A parent junction
+        # cannot redirect an approved relative path outside its grant.
+        root = approved_root.resolve(strict=True)
+        parent = raw_path.parent.resolve(strict=True)
+        if not parent.is_relative_to(root):
+            raise ConnectorIsolationError(
+                "Executable is outside the approved directory"
+            )
+        candidate = parent / raw_path.name
+        if not candidate.is_relative_to(root):
+            raise ConnectorIsolationError(
+                "Executable is outside the approved directory"
+            )
+        if _is_reparse_or_symlink(candidate):
+            raise ConnectorIsolationError(
+                "Executable cannot be a symlink or reparse point"
+            )
+        canonical = candidate.resolve(strict=True)
     except OSError as exc:
         raise ConnectorIsolationError("Executable does not exist") from exc
-
+    if not canonical.is_relative_to(root):
+        raise ConnectorIsolationError("Executable is outside the approved directory")
     if not canonical.is_file():
         raise ConnectorIsolationError("Executable must be a file")
 
@@ -255,22 +277,6 @@ def validate_connector_executable(
             raise ConnectorIsolationError(
                 "Executable extension is not in the allowlist"
             )
-        if norm_allowed is not None:
-            allowed_canonical = {
-                Path(entry).resolve(strict=False) for entry in norm_allowed
-            }
-            if canonical not in allowed_canonical:
-                raise ConnectorIsolationError(
-                    "Executable is not in the approved allowlist"
-                )
-        elif require_in_roots:
-            roots = [Path(root).resolve(strict=False) for root in (file_roots or ())]
-            if not roots or not any(
-                canonical == root or canonical.is_relative_to(root) for root in roots
-            ):
-                raise ConnectorIsolationError(
-                    "Executable must reside inside an approved file root"
-                )
     return canonical
 
 

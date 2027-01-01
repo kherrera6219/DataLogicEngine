@@ -41,10 +41,10 @@ def _read_secret_file(path: str) -> Optional[str]:
     try:
         content = Path(path).read_text(encoding="utf-8").strip()
     except OSError as exc:
-        logger.warning("Secret file read failed for path=%s", path, exc_info=exc)
-        raise SecretResolutionError(f"Secret file read failed for path={path}") from exc
+        logger.warning("Secret file read failed")
+        raise SecretResolutionError("Secret file read failed") from exc
     if not content:
-        raise SecretResolutionError(f"Secret file is empty for path={path}")
+        raise SecretResolutionError("Secret file is empty")
     return content
 
 
@@ -55,14 +55,10 @@ def _resolve_from_json_store(secret_name: str) -> Optional[str]:
     try:
         payload = json.loads(Path(store_path).read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
-        logger.warning("JSON secret store load failed: %s", store_path, exc_info=exc)
-        raise SecretResolutionError(
-            f"JSON secret store load failed: {store_path}"
-        ) from exc
+        logger.warning("JSON secret store load failed")
+        raise SecretResolutionError("JSON secret store load failed") from exc
     if not isinstance(payload, dict):
-        raise SecretResolutionError(
-            f"JSON secret store payload must be an object: {store_path}"
-        )
+        raise SecretResolutionError("JSON secret store payload must be an object")
     value = payload.get(secret_name)
     if value is None:
         return None
@@ -88,12 +84,8 @@ def _resolve_from_keyring(secret_name: str) -> Optional[str]:
     try:
         value = keyring.get_password(service_name, key_name)
     except Exception as exc:
-        logger.warning(
-            "OS keyring lookup failed for secret=%s", secret_name, exc_info=exc
-        )
-        raise SecretResolutionError(
-            f"OS keyring lookup failed for secret={secret_name}"
-        ) from exc
+        logger.warning("OS keyring lookup failed")
+        raise SecretResolutionError("OS keyring lookup failed") from exc
     if value is None:
         return None
     secret = str(value).strip()

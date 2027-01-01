@@ -70,6 +70,15 @@ _MIN_KEK_SECRET_LEN = 32
 #: Minimum distinct characters required to reject trivial repeated-byte secrets.
 _MIN_KEK_DISTINCT_CHARS = 4
 
+# Event storage and ordinary logs use fixed messages. Keep the individual
+# control findings in the local assessment, never in the event narrative.
+_EVENT_MESSAGES = {
+    "check": "Control-map check recorded",
+    "violation": "Control-map check failed",
+    "remediation": "Control-map remediation recorded",
+}
+
+
 #: Route decorator patterns avoid comment/substring false positives in SC-5 checks.
 _EXPORT_ROUTE_PATTERN = re.compile(
     r"""^\s*@\w+\.route\(\s*['"]/export['"]""", re.MULTILINE
@@ -210,7 +219,7 @@ class SOC2ComplianceManager:
                 time.sleep(300)
 
             except Exception as e:
-                logger.error(f"Error in compliance monitoring: {str(e)}")
+                logger.error("Error in compliance monitoring: %s", type(e).__name__)
                 time.sleep(60)
 
     # ------------------------------------------------------------------
@@ -236,9 +245,10 @@ class SOC2ComplianceManager:
         if issues:
             self.compliance_state[category]["status"] = "non_compliant"
             self.compliance_state[category]["issues"] = issues
-            summary = "; ".join(issues)
-            self.log_compliance_event(category, "violation", summary)
-            logger.warning("Control-map check [%s] FAILED: %s", category, summary)
+            self.log_compliance_event(
+                category, "violation", _EVENT_MESSAGES["violation"]
+            )
+            logger.warning("Control-map check [%s] FAILED", category)
         else:
             self.compliance_state[category]["status"] = "compliant"
             self.compliance_state[category].pop("issues", None)
@@ -280,7 +290,7 @@ class SOC2ComplianceManager:
                     f"Encryption key rotation overdue by {days_overdue} day(s)"
                 )
         except Exception as exc:
-            issues.append(f"Encryption manager unavailable: {exc}")
+            issues.append(f"Encryption manager unavailable ({type(exc).__name__})")
 
         # --- 3. Audit log directory writable ----------------------------
         audit_dir = os.path.join(os.getcwd(), "logs", "compliance")
@@ -291,7 +301,7 @@ class SOC2ComplianceManager:
                 fh.write("ok")
             os.unlink(probe)
         except OSError as exc:
-            issues.append(f"Audit directory not writable: {exc}")
+            issues.append(f"Audit directory not writable ({type(exc).__name__})")
 
         self._apply_check_result("security", issues, "Security check passed")
 
@@ -314,7 +324,7 @@ class SOC2ComplianceManager:
             with db.engine.connect() as conn:
                 conn.execute(db.text("SELECT 1"))
         except Exception as exc:
-            issues.append(f"Database connection failed: {exc}")
+            issues.append(f"Database connection failed ({type(exc).__name__})")
 
         # --- 2. No violation spike in the last hour ---------------------
         try:
@@ -330,7 +340,7 @@ class SOC2ComplianceManager:
                     f"in last hour (threshold: {threshold})"
                 )
         except Exception as exc:
-            issues.append(f"Violation rate check failed: {exc}")
+            issues.append(f"Violation rate check failed ({type(exc).__name__})")
 
         self._apply_check_result("availability", issues, "Availability check passed")
 
@@ -364,12 +374,9 @@ class SOC2ComplianceManager:
                 current_rev = ctx.get_current_revision()
 
             if current_rev != expected_head:
-                issues.append(
-                    f"Database migration not at head: "
-                    f"current={current_rev!r}, head={expected_head!r}"
-                )
+                issues.append("Database migration not at head")
         except Exception as exc:
-            issues.append(f"Migration head check failed: {exc}")
+            issues.append(f"Migration head check failed ({type(exc).__name__})")
 
         # --- 2. Audit hash chain valid ----------------------------------
         try:
@@ -382,10 +389,7 @@ class SOC2ComplianceManager:
                 recorder = TruthAuditRecorder(db_session=db.session)
                 result = recorder.verify_chain(str(latest.session_id))
                 if not result.get("valid"):
-                    issues.append(
-                        f"Audit hash chain broken at event index "
-                        f"{result.get('broken_at')} in session {latest.session_id}"
-                    )
+                    issues.append("Audit hash chain broken")
         except Exception as exc:
             # The check used to order by a nonexistent ``created_at`` column and
             # log the resulting error at debug level, so it never ran. An
@@ -496,7 +500,9 @@ class SOC2ComplianceManager:
                         "routes/user_data_routes.py"
                     )
             except OSError as exc:
-                issues.append(f"Could not read user_data_routes.py: {exc}")
+                issues.append(
+                    f"Could not read user_data_routes.py ({type(exc).__name__})"
+                )
 
         # --- 2. AI processing toggle wired in settings -----------------
         settings_file = os.path.join(cwd, "backend", "routes", "settings_routes.py")
@@ -515,7 +521,9 @@ class SOC2ComplianceManager:
                         "backend/routes/settings_routes.py"
                     )
             except OSError as exc:
-                issues.append(f"Could not read settings_routes.py: {exc}")
+                issues.append(
+                    f"Could not read settings_routes.py ({type(exc).__name__})"
+                )
 
         self._apply_check_result("privacy", issues, "Privacy check passed")
 
@@ -541,7 +549,7 @@ class SOC2ComplianceManager:
                 )
 
         except Exception as e:
-            logger.error(f"Failed to log compliance state: {str(e)}")
+            logger.error("Failed to log compliance state: %s", type(e).__name__)
 
     # ------------------------------------------------------------------
     # Public API
@@ -554,11 +562,20 @@ class SOC2ComplianceManager:
         Args:
             category: The trust service criteria category.
             event_type: The type of event (``check``, ``violation``, ``remediation``).
-            details: Details about the event.
+            details: Only a recognized check result can be retained. Free-form
+                descriptions are replaced by the public event message.
 
         Returns:
             The generated event UUID string, or ``None`` on failure.
         """
+        if category not in self.compliance_state or event_type not in _EVENT_MESSAGES:
+            logger.error("Invalid compliance event category or type")
+            return None
+        message = _EVENT_MESSAGES[event_type]
+        if event_type == "check":
+            passed = category.replace("_", " ").capitalize() + " check passed"
+            if details == passed:
+                message = passed
         try:
             timestamp = datetime.now(UTC).isoformat()
             event_id = str(uuid.uuid4())
@@ -568,18 +585,18 @@ class SOC2ComplianceManager:
                 "timestamp": timestamp,
                 "category": category,
                 "type": event_type,
-                "details": details,
+                "details": message,
             }
 
             with open("logs/compliance/events.jsonl", "a") as f:
                 f.write(json.dumps(event_data) + "\n")
 
-            logger.info(f"Compliance event [{category}] {event_type}: {details}")
+            logger.info("Compliance event [%s] %s", category, event_type)
 
             return event_id
 
         except Exception as e:
-            logger.error(f"Failed to log compliance event: {str(e)}")
+            logger.error("Failed to log compliance event: %s", type(e).__name__)
             return None
 
     def get_compliance_status(self) -> Dict[str, Any]:
@@ -771,6 +788,6 @@ class SOC2ComplianceManager:
             with open(report_file, "w") as f:
                 json.dump(report, f, indent=2)
         except Exception as e:
-            logger.error(f"Failed to save compliance report: {str(e)}")
+            logger.error("Failed to save compliance report: %s", type(e).__name__)
 
         return report

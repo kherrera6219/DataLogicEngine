@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import heapq
 import json
+import math
 import os
 import platform
 import re
@@ -535,25 +536,35 @@ def _scrub_additional_layers(text: str) -> str:
     return redacted
 
 
-def _redact_support_value(value: Any, *, _depth: int = 0) -> Any:
-    """Run observability redaction, PrivacyRedactor, and PIIRedactor recursively."""
-    sanitized = redact_value(value) if _depth == 0 else value
+def _redact_support_value(value: Any) -> Any:
+    """Apply key-aware redaction before visiting any diagnostic fields."""
+    return _scrub_json_tree(redact_value(value))
+
+
+def _scrub_json_tree(sanitized: Any, *, _depth: int = 0) -> Any:
+    """Rebuild the JSON tree with scrubbed text and only primitive scalars."""
     if _depth > 24:
         return REDACTED_CONTENT
     if isinstance(sanitized, str):
         return _scrub_additional_layers(sanitized)
     if isinstance(sanitized, dict):
         return {
-            _scrub_additional_layers(str(key)): _redact_support_value(
+            _scrub_additional_layers(str(key)): _scrub_json_tree(
                 item, _depth=_depth + 1
             )
             for key, item in sanitized.items()
         }
-    if isinstance(sanitized, list):
-        return [_redact_support_value(item, _depth=_depth + 1) for item in sanitized]
-    if isinstance(sanitized, tuple):
-        return [_redact_support_value(item, _depth=_depth + 1) for item in sanitized]
-    return sanitized
+    if isinstance(sanitized, (list, tuple)):
+        return [_scrub_json_tree(item, _depth=_depth + 1) for item in sanitized]
+    if sanitized is None:
+        return None
+    if isinstance(sanitized, bool):
+        return bool(sanitized)
+    if isinstance(sanitized, int):
+        return int(sanitized)
+    if isinstance(sanitized, float) and math.isfinite(sanitized):
+        return float(sanitized)
+    return REDACTED_CONTENT
 
 
 def redact_support_text(value: str) -> str:

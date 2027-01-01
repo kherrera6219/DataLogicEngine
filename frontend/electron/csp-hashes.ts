@@ -9,7 +9,9 @@ import { desktopContentSecurityPolicy } from './content-security-policy';
  */
 export function extractInlineScriptHashes(html: string): string[] {
   const hashes = new Set<string>();
-  const scriptPattern = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
+  // HTML ends script data on a matching end tag even with trailing whitespace,
+  // a slash or attributes. A longer name such as </script-template> is text.
+  const scriptPattern = /<script(?=[\t\n\f\r />])([^>]*)>([\s\S]*?)<\/script(?:[\t\n\f\r /][^>]*)?>/gi;
   let match: RegExpExecArray | null;
   while ((match = scriptPattern.exec(html)) !== null) {
     const attrs = match[1] || '';

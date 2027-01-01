@@ -128,14 +128,6 @@ def _replica_guard(directory: str):
             thread_lock.release()
 
 
-def _is_within(path: str, root: str) -> bool:
-    """Return True when ``path`` is ``root`` or lies beneath it."""
-    try:
-        return os.path.commonpath([root, path]) == root
-    except ValueError:  # e.g. different drives on Windows
-        return False
-
-
 def _is_production_or_desktop_runtime() -> bool:
     """Return True when running under the production or desktop runtime profile."""
     flask_env = (os.environ.get("FLASK_ENV") or "").strip().lower()
@@ -1356,20 +1348,26 @@ class AuditLogger:
         # must not be able to probe arbitrary paths on the host. Relative
         # names are accepted either from the working directory (as the
         # default current_log_file is) or from the audit log directory.
-        log_root = os.path.realpath(self.log_dir)
-        candidates = [os.path.realpath(log_file)]
-        if not os.path.isabs(log_file):
-            candidates.append(os.path.realpath(os.path.join(log_root, log_file)))
-        resolved_log_file = next(
-            (path for path in candidates if _is_within(path, log_root)), None
-        )
-        if resolved_log_file is None:
+        configured_root = Path(os.path.abspath(self.log_dir))
+        log_root = configured_root.resolve()
+        candidate = Path(os.path.abspath(log_file))
+        if not candidate.is_relative_to(configured_root) and not os.path.isabs(
+            log_file
+        ):
+            candidate = Path(os.path.abspath(configured_root / log_file))
+        if not candidate.is_relative_to(configured_root):
             results["verified"] = False
             results["error"] = "Log file is outside the audit log directory"
             return results
-        log_file = resolved_log_file
 
         try:
+            # A symlink or junction may redirect an otherwise local name.
+            resolved = candidate.resolve()
+            if not resolved.is_relative_to(log_root):
+                results["verified"] = False
+                results["error"] = "Log file is outside the audit log directory"
+                return results
+            log_file = str(resolved)
             if not os.path.exists(log_file):
                 results["verified"] = False
                 results["error"] = "Log file does not exist"

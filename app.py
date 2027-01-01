@@ -1,5 +1,5 @@
 # ruff: noqa: E402
-import hashlib
+import hmac
 import json
 import logging
 import os
@@ -1912,6 +1912,20 @@ def _harden_response_headers(response: Response) -> Response:
     return response
 
 
+# Standalone Flask contexts may lack the shared session secret that the
+# application factory provisions before configuring Flask-Limiter.
+_LOCAL_RATE_LIMIT_KEY = secrets.token_bytes(32)
+
+
+def _rate_limit_fingerprint(scope: str, value: str) -> str:
+    """Produce opaque bucket IDs that agree across workers using the same secret."""
+    key = current_app.secret_key or _LOCAL_RATE_LIMIT_KEY
+    if isinstance(key, str):
+        key = key.encode("utf-8")
+    message = f"dle:rate-limit:{scope}\0{value}".encode("utf-8")
+    return hmac.digest(key, message, "sha256").hex()[:16]
+
+
 def _rate_limit_key() -> str:
     """Key Flask-Limiter by ``(api_key_hash|session_id, remote_addr)`` (SEC-16)."""
     remote_addr = (request.remote_addr or "unknown").strip()
@@ -1921,13 +1935,13 @@ def _rate_limit_key() -> str:
         if auth_header.lower().startswith("bearer "):
             api_key = auth_header[7:].strip()
     if api_key:
-        key_hash = hashlib.sha256(api_key.encode("utf-8")).hexdigest()[:16]
+        key_hash = _rate_limit_fingerprint("api_key", api_key)
         return f"api_key:{key_hash}|{remote_addr}"
 
     for cookie_name in ("session", "session_id", "remember_token"):
         cookie_val = request.cookies.get(cookie_name)
         if cookie_val:
-            sess_hash = hashlib.sha256(cookie_val.encode("utf-8")).hexdigest()[:16]
+            sess_hash = _rate_limit_fingerprint("session", cookie_val)
             return f"session:{sess_hash}|{remote_addr}"
 
     if getattr(current_app, "login_manager", None) is not None and (
