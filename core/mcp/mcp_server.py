@@ -135,15 +135,29 @@ class MCPServer(MCPRequestHandler):
 
     async def _handle_initialize(self, params: Dict[str, Any]) -> Dict[str, Any]:
         """Handle initialization request"""
+        if not isinstance(params, dict):
+            raise MCPError(MCPErrorCode.INVALID_PARAMS, "Invalid initialize parameters")
+        server_info = MCPServerInfo(
+            name=self.name, version=self.version, capabilities=self.capabilities
+        )
+        requested_version = params.get("protocolVersion")
+        if requested_version != server_info.protocol_version:
+            raise MCPError(
+                MCPErrorCode.INVALID_PARAMS,
+                f"Unsupported MCP protocol version: {requested_version!r}; "
+                f"expected {server_info.protocol_version!r}",
+                data={
+                    "reason": "MCP_PROTOCOL_UNSUPPORTED",
+                    "received": requested_version,
+                    "expected": server_info.protocol_version,
+                },
+            )
+
         self.client_info = params.get("clientInfo")
         self.initialized = True
 
         logger.info(
             f"MCP Server '{self.name}' initialized with client: {self.client_info}"
-        )
-
-        server_info = MCPServerInfo(
-            name=self.name, version=self.version, capabilities=self.capabilities
         )
 
         return {

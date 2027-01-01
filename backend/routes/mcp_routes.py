@@ -49,6 +49,11 @@ from backend.mcp_server.scope_enforcement import (
     parse_execution_context,
 )
 from core.mcp import MCPManager
+from core.mcp.contract_validation import (
+    ContractValidationError,
+    validate_tool_arguments,
+    validate_tool_result,
+)
 from core.mcp.isolated_process import connector_journal_dir
 from core.mcp.mcp_protocol import MCPError
 from core.mcp.process_containment import ConnectorPermissionsIncompatible
@@ -427,6 +432,13 @@ def _sync_discovery(server: MCPServerModel, discovery: dict) -> None:
         if not isinstance(raw, dict) or not raw.get("name"):
             continue
         name = str(raw["name"])[:128]
+        tool_metadata = {
+            "required_scopes": _required_scope_for_operation(server, name),
+            "source": "live_discovery",
+        }
+        output_schema = raw.get("outputSchema")
+        if isinstance(output_schema, dict):
+            tool_metadata["output_schema"] = output_schema
         db.session.add(
             MCPTool(
                 server_id=server.id,
@@ -435,10 +447,7 @@ def _sync_discovery(server: MCPServerModel, discovery: dict) -> None:
                 input_schema=raw.get("inputSchema")
                 if isinstance(raw.get("inputSchema"), dict)
                 else {"type": "object"},
-                tool_metadata={
-                    "required_scopes": _required_scope_for_operation(server, name),
-                    "source": "live_discovery",
-                },
+                tool_metadata=tool_metadata,
             )
         )
     for raw in discovery.get("prompts", []):
@@ -1154,7 +1163,19 @@ def call_tool(server_id, tool_id):
         if not tool:
             return jsonify({"success": False, "error": "Tool not found"}), 404
 
-        data = request.get_json(silent=True) or {}
+        raw_data = request.get_json(silent=True)
+        if raw_data is None:
+            data = {}
+        elif not isinstance(raw_data, dict):
+            return jsonify(
+                {
+                    "success": False,
+                    "error": "Tool request payload must be a JSON object",
+                    "code": "MCP_ARGUMENTS_INVALID",
+                }
+            ), 400
+        else:
+            data = raw_data
         if isinstance(data.get("context"), dict) and (
             _CALLER_IDENTITY_CONTEXT_FIELDS & data["context"].keys()
         ):
@@ -1236,6 +1257,16 @@ def call_tool(server_id, tool_id):
 
         manager = get_mcp_manager()
         server = manager.get_server(server_id)
+        try:
+            validate_tool_arguments(tool.name, tool.input_schema, arguments)
+        except ContractValidationError as exc:
+            return jsonify(
+                {
+                    "success": False,
+                    "error": str(exc),
+                    "code": "MCP_ARGUMENTS_INVALID",
+                }
+            ), 400
         started = time.perf_counter()
         execution = MCPExecutionRecord(
             server_id=db_server.id,
@@ -1293,6 +1324,17 @@ def call_tool(server_id, tool_id):
                     timeout=timeout + 2,
                     operation_id=execution.execution_id,
                 )
+                output_schema = (
+                    tool.tool_metadata.get("output_schema")
+                    if isinstance(tool.tool_metadata, dict)
+                    else None
+                )
+                try:
+                    validate_tool_result(tool.name, output_schema, result)
+                except ContractValidationError as exc:
+                    raise MCPPolicyError(
+                        "MCP_OUTPUT_CONTRACT_INVALID", str(exc)
+                    ) from exc
             else:
                 raise MCPPolicyError("MCP_SERVER_NOT_RUNNING", "Server is not running")
 
@@ -1497,7 +1539,8 @@ def call_tool(server_id, tool_id):
                 403
                 if execution.error_code == "MCP_KA_ADMISSION_BLOCKED"
                 else 502
-                if execution.error_code == "MCP_KA_RESULT_VALIDATION_FAILED"
+                if execution.error_code
+                in {"MCP_KA_RESULT_VALIDATION_FAILED", "MCP_OUTPUT_CONTRACT_INVALID"}
                 else 409
                 if execution.error_code == "MCP_SERVER_NOT_RUNNING"
                 else 500
@@ -1554,7 +1597,18 @@ def get_prompt(server_id, prompt_id):
         if not prompt:
             return jsonify({"success": False, "error": "Prompt not found"}), 404
 
-        data = request.get_json(silent=True) or {}
+        raw_data = request.get_json(silent=True)
+        if raw_data is None:
+            data = {}
+        elif not isinstance(raw_data, dict):
+            return jsonify(
+                {
+                    "success": False,
+                    "error": "Prompt request payload must be a JSON object",
+                }
+            ), 400
+        else:
+            data = raw_data
         arguments = data.get("arguments", {})
         if not isinstance(arguments, dict):
             return jsonify(

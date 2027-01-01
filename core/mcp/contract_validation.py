@@ -1,18 +1,37 @@
 """
 Runtime contract validation helpers for MCP connector tools.
 
-The validator intentionally supports a focused JSON Schema subset used by
-connector definitions (object/array/scalar types, required fields, enum,
-additionalProperties, and basic numeric/string/array constraints).
+Validation delegates to ``jsonschema.Draft202012Validator`` with a local-only
+``referencing.Registry`` so external/remote ``$ref`` retrieval is explicitly
+disabled (zero outbound network egress).
 """
 
 from __future__ import annotations
 
-from typing import Any, Mapping
+import re
+from typing import Any, Mapping, Sequence
+
+from jsonschema import Draft202012Validator
+from jsonschema.exceptions import SchemaError, ValidationError
+from referencing import Registry
+from referencing.exceptions import NoSuchResource, Unresolvable
 
 
 class ContractValidationError(ValueError):
     """Raised when a tool input/output violates its declared contract."""
+
+
+def _deny_external_ref(uri: str) -> Any:
+    """Block every external $ref lookup so validation performs zero egress."""
+    raise ContractValidationError(
+        f"External schema $ref retrieval is disabled: {uri!r}"
+    )
+
+
+_NO_REMOTE_REGISTRY: Registry[Any] = Registry(retrieve=_deny_external_ref)
+
+_MISSING_PROPERTY_RE = re.compile(r"'([^']+)' is a required property")
+_ADDITIONAL_PROPERTY_RE = re.compile(r"'([^']+)' was unexpected")
 
 
 def validate_tool_arguments(
@@ -21,7 +40,9 @@ def validate_tool_arguments(
     """Validate tool input payload against the declared input contract."""
     if not schema:
         return
-    _validate_schema(arguments, dict(schema), path="arguments", tool_name=tool_name)
+    _validate_with_jsonschema(
+        arguments, dict(schema), base_path="arguments", tool_name=tool_name
+    )
 
 
 def validate_tool_result(
@@ -30,227 +51,160 @@ def validate_tool_result(
     """Validate tool result payload against the declared output contract."""
     if not schema:
         return
-    _validate_schema(result, dict(schema), path="result", tool_name=tool_name)
-
-
-def _validate_schema(
-    value: Any, schema: dict[str, Any], *, path: str, tool_name: str
-) -> None:
-    if not schema:
-        return
-
-    one_of = schema.get("oneOf")
-    if isinstance(one_of, list) and one_of:
-        _validate_one_of(value, one_of, path=path, tool_name=tool_name)
-        return
-
-    any_of = schema.get("anyOf")
-    if isinstance(any_of, list) and any_of:
-        _validate_any_of(value, any_of, path=path, tool_name=tool_name)
-        return
-
-    all_of = schema.get("allOf")
-    if isinstance(all_of, list) and all_of:
-        for child_schema in all_of:
-            _validate_schema(
-                value, dict(child_schema or {}), path=path, tool_name=tool_name
-            )
-
-    schema_type = schema.get("type")
-    if schema_type is not None:
-        _validate_type(value, schema_type, path=path, tool_name=tool_name)
-
-    if "enum" in schema:
-        enum_values = schema.get("enum") or []
-        if value not in enum_values:
-            _raise(
-                tool_name,
-                f"{path} must be one of {enum_values}; received {value!r}.",
-            )
-
-    if value is None:
-        return
-
-    if _matches_type(value, "string"):
-        _validate_string_constraints(value, schema, path=path, tool_name=tool_name)
-    if _matches_type(value, "number") or _matches_type(value, "integer"):
-        _validate_numeric_constraints(value, schema, path=path, tool_name=tool_name)
-    if _matches_type(value, "array"):
-        _validate_array(value, schema, path=path, tool_name=tool_name)
-    if _matches_type(value, "object"):
-        _validate_object(value, schema, path=path, tool_name=tool_name)
-
-
-def _validate_any_of(
-    value: Any, schemas: list[Any], *, path: str, tool_name: str
-) -> None:
-    errors: list[str] = []
-    for candidate in schemas:
-        try:
-            _validate_schema(
-                value, dict(candidate or {}), path=path, tool_name=tool_name
-            )
-            return
-        except ContractValidationError as exc:
-            errors.append(str(exc))
-    _raise(
-        tool_name,
-        f"{path} failed anyOf validation ({len(errors)} schema options rejected).",
+    _validate_with_jsonschema(
+        result, dict(schema), base_path="result", tool_name=tool_name
     )
 
 
-def _validate_one_of(
-    value: Any, schemas: list[Any], *, path: str, tool_name: str
+def _validate_with_jsonschema(
+    value: Any, schema: dict[str, Any], *, base_path: str, tool_name: str
 ) -> None:
-    success_count = 0
-    for candidate in schemas:
-        try:
-            _validate_schema(
-                value, dict(candidate or {}), path=path, tool_name=tool_name
-            )
-            success_count += 1
-        except ContractValidationError:
-            continue
-    if success_count != 1:
+    try:
+        Draft202012Validator.check_schema(schema)
+    except SchemaError as exc:
+        _raise(tool_name, f"invalid schema: {exc.message}")
+
+    validator = Draft202012Validator(schema, registry=_NO_REMOTE_REGISTRY)
+    try:
+        errors = sorted(
+            validator.iter_errors(value),
+            key=lambda err: [str(part) for part in err.path],
+        )
+    except (Unresolvable, NoSuchResource) as exc:
         _raise(
             tool_name,
-            f"{path} failed oneOf validation; expected exactly 1 schema match, got {success_count}.",
+            f"external schema $ref retrieval is disabled ({exc}).",
         )
+    except ContractValidationError:
+        raise
 
+    if not errors:
+        return
 
-def _validate_type(value: Any, expected: Any, *, path: str, tool_name: str) -> None:
-    expected_types = expected if isinstance(expected, list) else [expected]
-    normalized = [
-        str(item).strip().lower() for item in expected_types if str(item).strip()
-    ]
-    if not normalized:
-        return
-    if any(_matches_type(value, expected_type) for expected_type in normalized):
-        return
     _raise(
         tool_name,
-        f"{path} must be type {normalized}; received {type(value).__name__}.",
+        _format_validation_error(errors[0], base_path=base_path, validator=validator),
     )
 
 
-def _matches_type(value: Any, expected_type: str) -> bool:
-    expected_type = str(expected_type).strip().lower()
-    if expected_type == "object":
-        return isinstance(value, dict)
-    if expected_type == "array":
-        return isinstance(value, list)
-    if expected_type == "string":
-        return isinstance(value, str)
-    if expected_type == "integer":
-        return isinstance(value, int) and not isinstance(value, bool)
-    if expected_type == "number":
-        return isinstance(value, (int, float)) and not isinstance(value, bool)
-    if expected_type == "boolean":
-        return isinstance(value, bool)
-    if expected_type == "null":
-        return value is None
-    return True
+def _format_validation_error(
+    error: ValidationError, *, base_path: str, validator: Draft202012Validator
+) -> str:
+    path = _format_path(base_path, list(error.path))
+    keyword = error.validator
+    expected = error.validator_value
 
+    if keyword == "required":
+        missing = _missing_required_key(error)
+        if missing is not None:
+            return f"{_format_path(base_path, [*error.path, missing])} is required."
+        return f"{path}: {error.message}"
 
-def _validate_object(
-    value: Any, schema: dict[str, Any], *, path: str, tool_name: str
-) -> None:
-    if not isinstance(value, dict):
-        return
-
-    required = schema.get("required") or []
-    if isinstance(required, list):
-        for key in required:
-            if key not in value:
-                _raise(tool_name, f"{path}.{key} is required.")
-
-    properties = schema.get("properties")
-    if not isinstance(properties, dict):
-        properties = {}
-
-    additional_properties = schema.get("additionalProperties", True)
-    for key, nested_value in value.items():
-        if key in properties:
-            _validate_schema(
-                nested_value,
-                dict(properties.get(key) or {}),
-                path=_path_join(path, key),
-                tool_name=tool_name,
+    if keyword == "additionalProperties" and expected is False:
+        unexpected = _unexpected_property_key(error)
+        if unexpected is not None:
+            return (
+                f"{_format_path(base_path, [*error.path, unexpected])} "
+                "is not allowed by contract."
             )
+        return f"{path} contains properties not allowed by contract."
+
+    if keyword == "type":
+        expected_types = expected if isinstance(expected, list) else [expected]
+        normalized = [str(item).strip().lower() for item in expected_types]
+        return (
+            f"{path} must be type {normalized}; "
+            f"received {type(error.instance).__name__}."
+        )
+
+    if keyword == "enum":
+        return f"{path} must be one of {expected}; received {error.instance!r}."
+
+    if keyword == "minItems":
+        return f"{path} must contain at least {expected} items."
+
+    if keyword == "maxItems":
+        return f"{path} must contain at most {expected} items."
+
+    if keyword == "minLength":
+        return f"{path} must be at least {expected} characters."
+
+    if keyword == "maxLength":
+        return f"{path} must be at most {expected} characters."
+
+    if keyword == "minimum":
+        return f"{path} must be >= {expected}."
+
+    if keyword == "maximum":
+        return f"{path} must be <= {expected}."
+
+    if keyword == "exclusiveMinimum":
+        return f"{path} must be > {expected}."
+
+    if keyword == "exclusiveMaximum":
+        return f"{path} must be < {expected}."
+
+    if keyword == "oneOf" and isinstance(expected, list):
+        match_count = _count_subschema_matches(validator, expected, error.instance)
+        return (
+            f"{path} failed oneOf validation; expected exactly 1 schema match, "
+            f"got {match_count}."
+        )
+
+    if keyword == "anyOf" and isinstance(expected, list):
+        return (
+            f"{path} failed anyOf validation ({len(expected)} schema options rejected)."
+        )
+
+    return f"{path}: {error.message}"
+
+
+def _count_subschema_matches(
+    validator: Draft202012Validator, schemas: list[Any], instance: Any
+) -> int:
+    count = 0
+    for candidate in schemas:
+        try:
+            sub_validator = validator.evolve(schema=candidate)
+            if sub_validator.is_valid(instance):
+                count += 1
+        except (Unresolvable, NoSuchResource, ContractValidationError):
             continue
-
-        if additional_properties is False:
-            _raise(tool_name, f"{_path_join(path, key)} is not allowed by contract.")
-
-        if isinstance(additional_properties, dict):
-            _validate_schema(
-                nested_value,
-                dict(additional_properties),
-                path=_path_join(path, key),
-                tool_name=tool_name,
-            )
+    return count
 
 
-def _validate_array(
-    value: Any, schema: dict[str, Any], *, path: str, tool_name: str
-) -> None:
-    if not isinstance(value, list):
-        return
-
-    min_items = schema.get("minItems")
-    if isinstance(min_items, int) and len(value) < min_items:
-        _raise(tool_name, f"{path} must contain at least {min_items} items.")
-
-    max_items = schema.get("maxItems")
-    if isinstance(max_items, int) and len(value) > max_items:
-        _raise(tool_name, f"{path} must contain at most {max_items} items.")
-
-    items_schema = schema.get("items")
-    if isinstance(items_schema, dict):
-        for index, item_value in enumerate(value):
-            _validate_schema(
-                item_value,
-                dict(items_schema),
-                path=_path_join(path, index),
-                tool_name=tool_name,
-            )
+def _missing_required_key(error: ValidationError) -> str | None:
+    if isinstance(error.validator_value, list) and isinstance(error.instance, Mapping):
+        for key in error.validator_value:
+            if key not in error.instance:
+                return str(key)
+    match = _MISSING_PROPERTY_RE.search(error.message)
+    return match.group(1) if match else None
 
 
-def _validate_string_constraints(
-    value: str, schema: dict[str, Any], *, path: str, tool_name: str
-) -> None:
-    min_length = schema.get("minLength")
-    if isinstance(min_length, int) and len(value) < min_length:
-        _raise(tool_name, f"{path} must be at least {min_length} characters.")
-
-    max_length = schema.get("maxLength")
-    if isinstance(max_length, int) and len(value) > max_length:
-        _raise(tool_name, f"{path} must be at most {max_length} characters.")
-
-
-def _validate_numeric_constraints(
-    value: Any, schema: dict[str, Any], *, path: str, tool_name: str
-) -> None:
-    if isinstance(value, bool):
-        return
-    if not isinstance(value, (int, float)):
-        return
-
-    minimum = schema.get("minimum")
-    if isinstance(minimum, (int, float)) and value < minimum:
-        _raise(tool_name, f"{path} must be >= {minimum}.")
-
-    maximum = schema.get("maximum")
-    if isinstance(maximum, (int, float)) and value > maximum:
-        _raise(tool_name, f"{path} must be <= {maximum}.")
+def _unexpected_property_key(error: ValidationError) -> str | None:
+    match = _ADDITIONAL_PROPERTY_RE.search(error.message)
+    if match:
+        return match.group(1)
+    if isinstance(error.instance, Mapping) and isinstance(error.schema, Mapping):
+        properties = error.schema.get("properties")
+        known = set(properties.keys()) if isinstance(properties, Mapping) else set()
+        for key in error.instance:
+            if key not in known:
+                return str(key)
+    return None
 
 
-def _path_join(path: str, component: Any) -> str:
-    if isinstance(component, int):
-        return f"{path}[{component}]"
-    if not path:
-        return str(component)
-    return f"{path}.{component}"
+def _format_path(base_path: str, parts: Sequence[Any]) -> str:
+    path = base_path
+    for component in parts:
+        if isinstance(component, int):
+            path = f"{path}[{component}]"
+        elif not path:
+            path = str(component)
+        else:
+            path = f"{path}.{component}"
+    return path
 
 
 def _raise(tool_name: str, message: str) -> None:

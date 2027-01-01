@@ -212,3 +212,118 @@ def test_cancellation_race_and_duplicate_do_not_double_count(connector):
     assert execution.error_code == "MCP_EXECUTION_CANCELLED"
     stats = connector.client.get(connector.url).get_json()["server"]["stats"]
     assert stats["total_requests"] == stats["failed_requests"] == 1
+
+
+def test_external_tool_rejects_non_dict_payload_and_validates_contracts(
+    authenticated_client, tmp_path, monkeypatch
+):
+    manager = _manager()
+
+    def start(server_id, definition, credentials, scopes):
+        manager.external_clients[server_id] = object()
+        return {
+            "initialized": {"capabilities": {"tools": {}}},
+            "discovery": {
+                "tools": [
+                    {
+                        "name": "typed_read",
+                        "inputSchema": {
+                            "type": "object",
+                            "required": ["query"],
+                            "properties": {"query": {"type": "string", "minLength": 2}},
+                            "additionalProperties": False,
+                        },
+                        "outputSchema": {
+                            "type": "object",
+                            "required": ["status"],
+                            "properties": {"status": {"const": "ok"}},
+                        },
+                    }
+                ]
+            },
+        }
+
+    manager.start_external_server_sync = Mock(side_effect=start)
+    monkeypatch.setattr(mcp_routes, "get_mcp_manager", lambda: manager)
+    monkeypatch.setattr(mcp_routes, "_live_state", lambda: None)
+
+    payload = _connector_payload(tmp_path)
+    server = authenticated_client.post(SERVERS, json=payload).get_json()["server"]
+    url = f"{SERVERS}/{server['server_id']}"
+    authenticated_client.post(
+        f"{url}/consent",
+        json={
+            "command_fingerprint": server["command_fingerprint"],
+            "approved_scopes": [READ],
+        },
+    )
+    assert authenticated_client.post(f"{url}/start").status_code == 200
+    tool_id = authenticated_client.get(f"{url}/tools").get_json()["tools"][0]["id"]
+
+    # Non-dict JSON body must fail with 400 (never coerced to {}).
+    non_dict_body = authenticated_client.post(
+        f"{url}/tools/{tool_id}/call", json=["not-an-object"]
+    )
+    assert non_dict_body.status_code == 400
+    assert non_dict_body.get_json()["code"] == "MCP_ARGUMENTS_INVALID"
+
+    # Non-dict arguments must fail with 400.
+    non_dict_args = authenticated_client.post(
+        f"{url}/tools/{tool_id}/call", json={"arguments": "not-an-object"}
+    )
+    assert non_dict_args.status_code == 400
+    assert non_dict_args.get_json()["code"] == "MCP_ARGUMENTS_INVALID"
+
+    # Input schema violation must fail with 400 before dispatching externally.
+    bad_input = authenticated_client.post(
+        f"{url}/tools/{tool_id}/call", json={"arguments": {"query": "x"}}
+    )
+    assert bad_input.status_code == 400
+    assert bad_input.get_json()["code"] == "MCP_ARGUMENTS_INVALID"
+    manager.call_external_tool_sync.assert_not_called()
+
+    # Output schema violation must fail closed with 502 and record failure.
+    manager.call_external_tool_sync.return_value = {"status": "unexpected"}
+    bad_output = authenticated_client.post(
+        f"{url}/tools/{tool_id}/call", json={"arguments": {"query": "valid"}}
+    )
+    assert bad_output.status_code == 502
+    assert bad_output.get_json()["code"] == "MCP_OUTPUT_CONTRACT_INVALID"
+    manager.call_external_tool_sync.assert_called_once()
+    db.session.expire_all()
+    record = MCPExecutionRecord.query.one()
+    assert record.status == "failed"
+    assert record.error_code == "MCP_OUTPUT_CONTRACT_INVALID"
+
+
+def test_manager_restart_external_server_sync_preserves_approved_scopes():
+    from core.mcp.mcp_manager import MCPManager
+
+    manager = MCPManager()
+    manager.external_clients["svc"] = object()
+    manager.external_approved_scopes["svc"] = ["connector:svc:read"]
+
+    calls = []
+
+    def fake_stop(server_key):
+        manager.external_clients.pop(server_key, None)
+        manager.external_approved_scopes.pop(server_key, None)
+        return True
+
+    def fake_start(server_key, definition, resolved_env, approved_scopes=None):
+        calls.append((server_key, list(approved_scopes or [])))
+        manager.external_clients[server_key] = object()
+        manager.external_approved_scopes[server_key] = list(approved_scopes or [])
+        return {"ok": True}
+
+    manager.stop_external_server_sync = Mock(side_effect=fake_stop)
+    manager.start_external_server_sync = Mock(side_effect=fake_start)
+
+    manager.restart_external_server_sync("svc", {"name": "svc"}, {})
+    assert calls[-1] == ("svc", ["connector:svc:read"])
+    assert manager.external_approved_scopes["svc"] == ["connector:svc:read"]
+
+    # Explicit override replaces preserved scopes (including explicit empty list).
+    manager.restart_external_server_sync("svc", {"name": "svc"}, {}, approved_scopes=[])
+    assert calls[-1] == ("svc", [])
+    assert manager.external_approved_scopes["svc"] == []
