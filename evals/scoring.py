@@ -7,6 +7,21 @@ from copy import deepcopy
 import hashlib
 from typing import Any
 
+from backend.truth_engine.truth_memory.metrics import (
+    HALLUCINATION_METHODOLOGY,
+    HALLUCINATION_METHODOLOGY_VERSION,
+    compute_hallucination_rate,
+)
+
+__all__ = [
+    "CATEGORIES",
+    "HALLUCINATION_METHODOLOGY",
+    "HALLUCINATION_METHODOLOGY_VERSION",
+    "compute_hallucination_rate",
+    "evaluate",
+    "run_cases",
+]
+
 
 CATEGORIES = {
     "normal_chat",

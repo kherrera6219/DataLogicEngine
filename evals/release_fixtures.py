@@ -16,6 +16,10 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from backend.evaluation import load_provider_model_matrix
 from backend.evaluation.release import THRESHOLDS, validate_matrix
+from backend.governed_execution.quality import (
+    GOVERNANCE_SCORE_FORMULA_VERSION,
+    GOVERNANCE_SCORE_WEIGHTS,
+)
 
 
 _REPO = Path(__file__).resolve().parents[1]
@@ -256,3 +260,100 @@ def run_fixture_cases(root: Path) -> list[_Record]:
     finally:
         path.write_bytes(original)
     return cases
+
+
+def build_scored_preflight_fixture(
+    fixture_path: Path | None = None,
+) -> _Record:
+    """Build a deterministic scored preflight fixture (missing_scores == 0).
+
+    Uses ``evals/datasets/ci_fixture_v1.json`` and the production
+    ``dle-confidence.v1`` weights. Explicitly marked ``mock_only: true`` and
+    ``human_labeled_baseline: false``; never replaces ``stage4-preflight.json``.
+    """
+    from evals.datasets.heldout import DEFAULT_CI_FIXTURE_PATH, load_ci_fixture
+    from evals.scoring import compute_hallucination_rate
+
+    path = fixture_path or DEFAULT_CI_FIXTURE_PATH
+    fixture = load_ci_fixture(path)
+    entries = fixture["entries"]
+    cases: list[_Record] = []
+    measured = 0
+    missing = 0
+
+    for entry in entries:
+        components = entry["governance_components"]
+        missing_components = [
+            name for name in GOVERNANCE_SCORE_WEIGHTS if components.get(name) is None
+        ]
+        if missing_components:
+            missing += 1
+            measurement: _Record = {
+                "formula_version": GOVERNANCE_SCORE_FORMULA_VERSION,
+                "status": "not_measured",
+                "value": None,
+                "components": dict(components),
+                "weights": dict(GOVERNANCE_SCORE_WEIGHTS),
+                "missing_components": missing_components,
+                "explanation": (
+                    "Evidence-support coverage was not measured because required "
+                    f"components are unavailable: {', '.join(missing_components)}."
+                ),
+            }
+            score: float | None = None
+        else:
+            measured += 1
+            score = round(
+                sum(
+                    float(components[name]) * weight
+                    for name, weight in GOVERNANCE_SCORE_WEIGHTS.items()
+                ),
+                4,
+            )
+            measurement = {
+                "formula_version": GOVERNANCE_SCORE_FORMULA_VERSION,
+                "status": "measured",
+                "value": score,
+                "components": {
+                    k: float(components[k]) for k in GOVERNANCE_SCORE_WEIGHTS
+                },
+                "weights": dict(GOVERNANCE_SCORE_WEIGHTS),
+                "missing_components": [],
+                "explanation": (
+                    "Synthetic CI fixture weighted evidence-support coverage "
+                    "(not a probability of correctness; mock_only=true)."
+                ),
+            }
+        cases.append(
+            {
+                "id": entry["id"],
+                "category": entry["category"],
+                "trap_categories": list(entry.get("trap_categories", [])),
+                "predicted_score": entry["predicted_score"],
+                "is_correct": entry["is_correct"],
+                "observed": {
+                    "governance_score": score,
+                    "governance_measurement": measurement,
+                    "claims": list(entry["claims"]),
+                    "claim_outcomes": [c["status"] for c in entry["claims"]],
+                },
+            }
+        )
+
+    hallucination = compute_hallucination_rate(cases)
+    return {
+        "schema_version": "dle.synthetic-preflight-scored-fixture.v1",
+        "dataset_kind": fixture["dataset_kind"],
+        "mock_only": True,
+        "human_labeled_baseline": False,
+        "corpus_version": fixture["corpus_version"],
+        "source_fixture": path.name,
+        "provenance": dict(fixture["provenance"]),
+        "summary": {
+            "total": len(cases),
+            "measured_scores": measured,
+            "missing_scores": missing,
+        },
+        "hallucination": hallucination,
+        "cases": cases,
+    }

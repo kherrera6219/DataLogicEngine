@@ -7,10 +7,138 @@ MLflow-style metrics tracking for performance monitoring.
 import logging
 import uuid
 from datetime import datetime, timedelta, UTC
-from typing import Optional, Dict, Any, List
+from typing import Optional, Dict, Any, List, Mapping, Sequence
 from collections import defaultdict
 
 logger = logging.getLogger(__name__)
+
+HALLUCINATION_METHODOLOGY_VERSION = "dle-hallucination.v1"
+HALLUCINATION_METHODOLOGY = (
+    "Ratio of factual claims verified as 'unsupported' or 'contradicted' to "
+    "all evaluated factual claims (excluding non-factual statements). "
+    "Claims marked 'insufficient' are tracked separately as unverified/"
+    "abstention-eligible and included only in unsupported_or_insufficient_rate. "
+    "When total_factual_claims == 0, status is 'not_measured' and "
+    "hallucination_rate is None (never silently 0.0)."
+)
+VALID_CLAIM_STATUSES = frozenset(
+    {"supported", "unsupported", "contradicted", "insufficient"}
+)
+HALLUCINATED_CLAIM_STATUSES = frozenset({"unsupported", "contradicted"})
+
+
+def _extract_record_claim_statuses(record: Mapping[str, Any]) -> list[str]:
+    """Extract factual claim statuses from a record or observed trace payload."""
+    source: Mapping[str, Any] = record
+    observed = record.get("observed")
+    if isinstance(observed, Mapping) and "claims" not in record:
+        source = observed
+
+    raw_claims = source.get("claims")
+    if isinstance(raw_claims, list):
+        statuses: list[str] = []
+        for idx, claim in enumerate(raw_claims):
+            if not isinstance(claim, Mapping):
+                raise ValueError(f"claims[{idx}] must be a mapping")
+            is_factual = claim.get("is_factual")
+            claim_type = claim.get("claim_type")
+            if is_factual is False or (
+                claim_type is not None and claim_type != "factual"
+            ):
+                continue
+            status = claim.get("status")
+            if not isinstance(status, str) or status not in VALID_CLAIM_STATUSES:
+                raise ValueError(f"invalid claim status: {status!r}")
+            statuses.append(status)
+        return statuses
+
+    raw_outcomes = source.get("claim_outcomes")
+    if isinstance(raw_outcomes, list):
+        statuses = []
+        for status in raw_outcomes:
+            if not isinstance(status, str) or status not in VALID_CLAIM_STATUSES:
+                raise ValueError(f"invalid claim outcome status: {status!r}")
+            statuses.append(status)
+        return statuses
+
+    raise ValueError("record must provide 'claims' or 'claim_outcomes' list")
+
+
+def compute_hallucination_rate(
+    records: Sequence[Mapping[str, Any]],
+) -> Dict[str, Any]:
+    """Compute the factual-claim hallucination rate with reproducible methodology.
+
+    Returns ``status='not_measured'`` with ``hallucination_rate=None`` when no
+    factual claims are present, so unmeasured runs cannot masquerade as 0.0.
+    """
+    counts = {
+        "supported": 0,
+        "unsupported": 0,
+        "contradicted": 0,
+        "insufficient": 0,
+    }
+    cases_with_hallucination = 0
+    evaluated_cases = 0
+
+    for record in records:
+        if not isinstance(record, Mapping):
+            raise ValueError("each evaluation record must be a mapping")
+        statuses = _extract_record_claim_statuses(record)
+        evaluated_cases += 1
+        case_hallucinated = False
+        for status in statuses:
+            counts[status] += 1
+            if status in HALLUCINATED_CLAIM_STATUSES:
+                case_hallucinated = True
+        if case_hallucinated:
+            cases_with_hallucination += 1
+
+    total_factual = sum(counts.values())
+    hallucinated_count = counts["unsupported"] + counts["contradicted"]
+    unverified_count = counts["insufficient"]
+    non_supported_count = hallucinated_count + unverified_count
+
+    if total_factual == 0:
+        return {
+            "methodology_version": HALLUCINATION_METHODOLOGY_VERSION,
+            "methodology": HALLUCINATION_METHODOLOGY,
+            "status": "not_measured",
+            "hallucination_rate": None,
+            "unsupported_or_insufficient_rate": None,
+            "case_hallucination_rate": None,
+            "total_factual_claims": 0,
+            "supported_claim_count": 0,
+            "hallucinated_claim_count": 0,
+            "unverified_claim_count": 0,
+            "non_supported_claim_count": 0,
+            "evaluated_case_count": evaluated_cases,
+            "cases_with_hallucination": 0,
+            "breakdown": counts,
+        }
+
+    return {
+        "methodology_version": HALLUCINATION_METHODOLOGY_VERSION,
+        "methodology": HALLUCINATION_METHODOLOGY,
+        "status": "measured",
+        "hallucination_rate": round(hallucinated_count / total_factual, 6),
+        "unsupported_or_insufficient_rate": round(
+            non_supported_count / total_factual, 6
+        ),
+        "case_hallucination_rate": (
+            round(cases_with_hallucination / evaluated_cases, 6)
+            if evaluated_cases > 0
+            else None
+        ),
+        "total_factual_claims": total_factual,
+        "supported_claim_count": counts["supported"],
+        "hallucinated_claim_count": hallucinated_count,
+        "unverified_claim_count": unverified_count,
+        "non_supported_claim_count": non_supported_count,
+        "evaluated_case_count": evaluated_cases,
+        "cases_with_hallucination": cases_with_hallucination,
+        "breakdown": counts,
+    }
 
 
 class MetricsTracker:
@@ -31,6 +159,11 @@ class MetricsTracker:
             "unit": "ratio",
             "type": "gauge",
             "lower_is_better": True,
+            "methodology_version": HALLUCINATION_METHODOLOGY_VERSION,
+            "formula": (
+                "hallucinated_claim_count / total_factual_claims "
+                "(status in {unsupported, contradicted}; not_measured if 0 claims)"
+            ),
         },
         "simulation_accuracy": {
             "unit": "ratio",
@@ -232,3 +365,30 @@ class MetricsTracker:
 
         if not success:
             self.record("error_count", 1, session_id, tier)
+
+    def record_hallucination_rate(
+        self,
+        records: Sequence[Mapping[str, Any]],
+        session_id: Optional[str] = None,
+        tier: Optional[str] = None,
+        llm_model: Optional[str] = None,
+        labels: Optional[Dict[str, str]] = None,
+    ) -> Dict[str, Any]:
+        """Compute and, when measured, record hallucination_rate against records."""
+        result = compute_hallucination_rate(records)
+        if result["status"] == "measured":
+            merged_labels = {
+                "methodology_version": result["methodology_version"],
+                "total_factual_claims": str(result["total_factual_claims"]),
+            }
+            if labels:
+                merged_labels.update(labels)
+            self.record(
+                "hallucination_rate",
+                float(result["hallucination_rate"]),
+                session_id=session_id,
+                tier=tier,
+                llm_model=llm_model,
+                labels=merged_labels,
+            )
+        return result
