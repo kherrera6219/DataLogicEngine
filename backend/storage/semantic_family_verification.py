@@ -35,7 +35,7 @@ def _inventory_ids(collection) -> set[str]:
     # Refuse an over-limit or unstable inventory rather than claiming parity.
     initial_count = _bounded_inventory_count(collection)
     offset = 0
-    seen_ids = set()
+    seen_ids: set[str] = set()
     while True:
         # Request one extra ID at the boundary to detect an underreported count.
         count = min(_INVENTORY_PAGE_SIZE, initial_count + 1 - offset)
@@ -70,7 +70,7 @@ def verify_semantic_inventory(collection, *, families) -> int:
     where a missing family masks an orphan in the total count. Each family's
     metadata, content and vectors still need verify_semantic_family.
     """
-    expected = set()
+    expected: set[str] = set()
     for parent, count in families:
         if (
             not isinstance(parent, str)
