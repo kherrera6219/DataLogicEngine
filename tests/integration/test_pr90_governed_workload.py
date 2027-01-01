@@ -5,6 +5,7 @@ from collections import Counter, defaultdict
 import ctypes
 from functools import partial
 import json
+from pathlib import Path
 from statistics import quantiles
 import sys
 from threading import Event, Lock
@@ -352,6 +353,27 @@ def test_governed_queue_recovers_with_one_trace_and_receipt_per_answer(
     assert rss_before["current"] > 0
     assert rss_after["current"] > 0
 
+    post_to_readback_summary = _summarize_ms(durations)
+    sql_checkout_summary = _summarize_ms(measured_checkouts)
+    refusal_summary = _summarize_ms(refused)
+
+    baseline_path = (
+        Path(__file__).resolve().parents[1] / "benchmarks" / "perf_baseline.json"
+    )
+    baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
+    workload_limits = baseline["pr90_governed_workload"]
+    for metric_name, observed in (
+        ("post_to_readback_ms", post_to_readback_summary),
+        ("sql_checkout_ms", sql_checkout_summary),
+        ("refusal_ms", refusal_summary),
+    ):
+        thresholds = workload_limits[metric_name]["thresholds_ms"]
+        for percentile in ("p50", "p95", "p99"):
+            assert observed[percentile] <= thresholds[percentile], (
+                f"PR90 {metric_name} {percentile} regression: "
+                f"{observed[percentile]}ms > {thresholds[percentile]}ms"
+            )
+
     record_testsuite_property(
         "pr90_per06_governed_fixture",
         json.dumps(
@@ -362,10 +384,10 @@ def test_governed_queue_recovers_with_one_trace_and_receipt_per_answer(
                 "elapsed_seconds": round(elapsed, 3),
                 "answers_per_second": round(count / elapsed, 2),
                 "first_answer_ms": round(1000 * durations[0], 2),
-                "post_to_readback_ms": _summarize_ms(durations),
+                "post_to_readback_ms": post_to_readback_summary,
                 "post_to_readback_after_drain_ms": _summarize_ms(recovered),
                 "executor_wait_ms": _summarize_ms(list(waits.values())),
-                "sql_checkout_ms": _summarize_ms(measured_checkouts),
+                "sql_checkout_ms": sql_checkout_summary,
                 "sql_query_count": measured_sql_queries,
                 "sql_queries_per_answer": round(measured_sql_queries / count, 2),
                 "rss_bytes": {
@@ -376,7 +398,7 @@ def test_governed_queue_recovers_with_one_trace_and_receipt_per_answer(
                 },
                 "layer_latency_ms": layer_latency_ms,
                 "layers_observed": list(layer_latency_ms.keys()),
-                "refusal_ms": _summarize_ms(refused),
+                "refusal_ms": refusal_summary,
             },
             sort_keys=True,
         ),

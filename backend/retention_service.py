@@ -10,10 +10,13 @@ This module provides configurable data retention policies for:
 Supports automated cleanup via scheduled tasks (Celery).
 """
 
+import hashlib
+import json
 import logging
 import os
 from contextlib import contextmanager, nullcontext
 from pathlib import Path
+from uuid import UUID
 from flask import current_app, has_app_context
 from sqlalchemy import func
 
@@ -738,6 +741,9 @@ class DataRetentionService:
                 )
 
         results["completed_at"] = datetime.now(UTC).isoformat()
+        results["diff_receipt"] = self._build_diff_receipt(
+            results["cleanups"], dry_run=dry_run
+        )
         results["status"] = (
             "error"
             if any(
@@ -752,6 +758,63 @@ class DataRetentionService:
         )
         return results
 
+    @staticmethod
+    def _build_diff_receipt(
+        cleanups: List[Dict[str, Any]], *, dry_run: bool
+    ) -> Dict[str, Any]:
+        """Build a deterministic 6-category retention diff receipt with SHA-256 digest."""
+        expected = [category.value for category in RetentionCategory]
+        categories: dict[str, dict[str, Any]] = {}
+        eligible_total = 0
+        deleted_total = 0
+        remaining_total = 0
+        all_clean = True
+        for item in cleanups:
+            name = str(item.get("category") or "")
+            if not name:
+                continue
+            status = str(item.get("status") or "unknown")
+            eligible = item.get("eligible_count")
+            deleted = item.get("deleted_count")
+            archived = item.get("archived_count")
+            eligible_int = int(eligible) if isinstance(eligible, int) else 0
+            deleted_int = int(deleted) if isinstance(deleted, int) else 0
+            archived_int = int(archived) if isinstance(archived, int) else 0
+            remaining_int: Optional[int]
+            if isinstance(eligible, int) and isinstance(deleted, int):
+                remaining_int = max(0, eligible_int - deleted_int)
+                remaining_total += remaining_int
+            else:
+                remaining_int = None
+            eligible_total += eligible_int
+            deleted_total += deleted_int
+            if status in {"error", "partial"}:
+                all_clean = False
+            categories[name] = {
+                "status": status,
+                "eligible_count": eligible_int,
+                "deleted_count": deleted_int,
+                "archived_count": archived_int,
+                "remaining_count": remaining_int,
+            }
+        processed = list(categories.keys())
+        receipt: dict[str, Any] = {
+            "schema_version": "retention-diff-receipt.v1",
+            "dry_run": bool(dry_run),
+            "expected_categories": expected,
+            "processed_categories": processed,
+            "categories": categories,
+            "eligible_total": eligible_total,
+            "deleted_total": deleted_total,
+            "remaining_total": remaining_total,
+            "parity_ok": (set(expected) == set(processed)) and all_clean,
+        }
+        canonical = json.dumps(receipt, sort_keys=True, separators=(",", ":")).encode(
+            "utf-8"
+        )
+        receipt["receipt_sha256"] = hashlib.sha256(canonical).hexdigest()
+        return receipt
+
     def check_health(self) -> Dict[str, Any]:
         """Health check for the retention service."""
         return {
@@ -759,6 +822,102 @@ class DataRetentionService:
             "policies_count": len(self.policies),
             "enabled_policies": sum(1 for p in self.policies.values() if p.enabled),
         }
+
+
+def replay_pending_retention_tombstones(
+    session,
+    *,
+    memory_path: Path | None = None,
+    purge_captures: bool = True,
+) -> Dict[str, Any]:
+    """Replay pending session/trace retention tombstones using a plain SQLAlchemy session.
+
+    Safe for offline backup-restore verification without requiring a Flask app context.
+    Verifies tombstone digest integrity, confirms SQL authority rows are absent,
+    purges matching vertices from ``memory_path`` (primary and ``.bak`` atomically),
+    and marks each replayed tombstone completed.
+    """
+    from models import ChatSession, DataDeletionTombstone, TraceRun
+
+    pending = (
+        session.query(DataDeletionTombstone)
+        .filter(
+            DataDeletionTombstone.subject_type.in_(("session_memory", "trace_capture")),
+            DataDeletionTombstone.status == "pending",
+        )
+        .order_by(DataDeletionTombstone.requested_at)
+        .all()
+    )
+    trace_replayed = 0
+    session_replayed = 0
+    memory_deleted_total = 0
+
+    for item in pending:
+        store_status = item.store_status if isinstance(item.store_status, dict) else {}
+        raw_keys = store_status.get("pending")
+        if not isinstance(raw_keys, list) or not raw_keys:
+            raise RuntimeError("Inconsistent retention tombstone during replay")
+        ids = [UUID(str(key)) for key in raw_keys]
+        if len(ids) > TRACE_BATCH_SIZE:
+            raise RuntimeError("Inconsistent retention tombstone during replay")
+        keys = [str(key) for key in ids]
+        expected_digest = hashlib.sha256(",".join(keys).encode("utf-8")).hexdigest()
+        if expected_digest != item.subject_digest:
+            raise RuntimeError("Inconsistent retention tombstone during replay")
+
+        if item.subject_type == "trace_capture":
+            if session.query(TraceRun.run_id).filter(TraceRun.run_id.in_(ids)).first():
+                raise RuntimeError("Inconsistent trace retention intent")
+            if purge_captures:
+                from backend.dataset_exporter.runtime_capture import (
+                    purge_staged_capture_runs,
+                )
+
+                purge_staged_capture_runs(keys)
+            metadata_field = "source_run_id"
+            trace_replayed += 1
+        else:
+            if session.query(ChatSession.id).filter(ChatSession.id.in_(ids)).first():
+                raise RuntimeError("Inconsistent session retention intent")
+            metadata_field = "session_id"
+            session_replayed += 1
+
+        memory_deleted = 0
+        if memory_path is not None and memory_path.is_file():
+            from backend.memory.unified_memory_service import UnifiedMemoryService
+
+            key_set = set(keys)
+
+            def _matches_tombstone(
+                vertex: dict[str, Any],
+                _field: str = metadata_field,
+                _key_set: set[str] = key_set,
+            ) -> bool:
+                return str((vertex.get("metadata") or {}).get(_field) or "") in _key_set
+
+            memory_deleted = UnifiedMemoryService(
+                storage_path=memory_path, auto_load=False, strict=True
+            ).delete_matching(_matches_tombstone)
+            memory_deleted_total += memory_deleted
+
+        item.status = "completed"
+        item.store_status = {
+            "purged": len(ids),
+            "memory_deleted": memory_deleted,
+            "replayed": True,
+        }
+        item.completed_at = datetime.now(UTC)
+
+    if pending:
+        session.commit()
+
+    return {
+        "status": "pass",
+        "replayed_count": len(pending),
+        "trace_tombstones": trace_replayed,
+        "session_tombstones": session_replayed,
+        "memory_deleted": memory_deleted_total,
+    }
 
 
 # Celery task for scheduled cleanup

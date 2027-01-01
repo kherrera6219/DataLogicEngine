@@ -158,3 +158,13 @@ def test_dsqp_benchmark_meets_phase_d_threshold():
     assert latency_summary["p99"] >= latency_summary["p95"] >= latency_summary["p50"]
     assert rss_before["current"] > 0
     assert rss_after["current"] > 0
+
+    baseline_path = Path(__file__).with_name("perf_baseline.json")
+    baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
+    dsqp_limits = baseline["dsqp_benchmark"]["thresholds_ms"]
+    assert score >= baseline["dsqp_benchmark"]["min_score"]
+    for percentile in ("p50", "p95", "p99"):
+        assert latency_summary[percentile] <= dsqp_limits[percentile], (
+            f"DSQP {percentile} regression: "
+            f"{latency_summary[percentile]}ms > {dsqp_limits[percentile]}ms"
+        )

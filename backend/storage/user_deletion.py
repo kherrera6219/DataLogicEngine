@@ -493,14 +493,26 @@ class MinIOUserDeletionAdapter:
 
 
 class LocalJsonUserDeletionAdapter:
-    def __init__(self, path: Path):
+    def __init__(
+        self,
+        path: Path,
+        *,
+        encryption_key: bytes | str | None = None,
+        principal_scope: str | dict[str, Any] | None = None,
+    ):
         self.path = path
+        self.encryption_key = encryption_key
+        self.principal_scope = principal_scope
 
     def _service(self):
         from backend.memory.unified_memory_service import UnifiedMemoryService
 
         return UnifiedMemoryService(
-            storage_path=self.path, auto_load=False, strict=True
+            storage_path=self.path,
+            auto_load=False,
+            strict=True,
+            encryption_key=self.encryption_key,
+            principal_scope=self.principal_scope,
         )
 
     @staticmethod
@@ -520,6 +532,8 @@ class LocalJsonUserDeletionAdapter:
             return RetentionDeleteError("memory_deletion_primary_missing")
         if message == "unified_memory_integrity_invalid":
             return RetentionDeleteError("memory_deletion_integrity_invalid")
+        if message.startswith("unified_memory_encryption_"):
+            return RetentionDeleteError("memory_deletion_encryption_invalid")
         return RetentionDeleteError("memory_deletion_document_invalid")
 
     def delete(self, subject):

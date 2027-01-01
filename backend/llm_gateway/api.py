@@ -7,8 +7,11 @@ Also includes admin endpoints for provider and API key management.
 """
 
 import asyncio
+from collections import OrderedDict
+from collections.abc import Callable
 from contextlib import nullcontext
 from threading import Lock
+import time
 from datetime import datetime, timedelta, UTC
 from functools import wraps
 from flask import (
@@ -195,6 +198,105 @@ def _positive_int(value):
 
 DEFAULT_MAX_HISTORY_MESSAGES = 40
 DEFAULT_MAX_HISTORY_TOKENS = 16_000
+
+
+class BoundedPrincipalTTLCache:
+    """Thread-safe, bounded, TTL-expiring cache strictly partitioned by principal."""
+
+    def __init__(
+        self,
+        *,
+        max_entries: int = 256,
+        ttl_seconds: float = 30.0,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        if isinstance(max_entries, bool) or int(max_entries) < 1:
+            raise ValueError("max_entries must be a positive integer")
+        if (
+            isinstance(ttl_seconds, bool)
+            or not math.isfinite(float(ttl_seconds))
+            or float(ttl_seconds) <= 0.0
+        ):
+            raise ValueError("ttl_seconds must be a positive finite number")
+        self.max_entries = int(max_entries)
+        self.ttl_seconds = float(ttl_seconds)
+        self._clock = clock
+        self._lock = Lock()
+        self._entries: OrderedDict[tuple[str, str], tuple[Any, float]] = OrderedDict()
+
+    @staticmethod
+    def _scoped_key(principal_id: str, key: str) -> tuple[str, str]:
+        principal = str(principal_id).strip()
+        if not principal:
+            raise ValueError("principal_id is required for cache isolation")
+        return (principal, str(key))
+
+    def _evict_expired(self, now: float) -> int:
+        expired = [
+            k for k, (_v, expires_at) in self._entries.items() if expires_at <= now
+        ]
+        for k in expired:
+            self._entries.pop(k, None)
+        return len(expired)
+
+    def get(self, principal_id: str, key: str, default: Any = None) -> Any:
+        scoped = self._scoped_key(principal_id, key)
+        now = self._clock()
+        with self._lock:
+            entry = self._entries.get(scoped)
+            if entry is None:
+                return default
+            value, expires_at = entry
+            if expires_at <= now:
+                self._entries.pop(scoped, None)
+                return default
+            self._entries.move_to_end(scoped)
+            return value
+
+    def set(
+        self,
+        principal_id: str,
+        key: str,
+        value: Any,
+        *,
+        ttl_seconds: float | None = None,
+    ) -> None:
+        scoped = self._scoped_key(principal_id, key)
+        effective_ttl = self.ttl_seconds if ttl_seconds is None else float(ttl_seconds)
+        if not math.isfinite(effective_ttl) or effective_ttl <= 0.0:
+            raise ValueError("ttl_seconds must be a positive finite number")
+        now = self._clock()
+        expires_at = now + effective_ttl
+        with self._lock:
+            if scoped in self._entries:
+                self._entries.move_to_end(scoped)
+                self._entries[scoped] = (value, expires_at)
+                return
+            if len(self._entries) >= self.max_entries:
+                self._evict_expired(now)
+            while len(self._entries) >= self.max_entries:
+                self._entries.popitem(last=False)
+            self._entries[scoped] = (value, expires_at)
+
+    def invalidate_principal(self, principal_id: str) -> int:
+        principal = str(principal_id).strip()
+        if not principal:
+            raise ValueError("principal_id is required for cache isolation")
+        with self._lock:
+            keys = [k for k in self._entries if k[0] == principal]
+            for k in keys:
+                self._entries.pop(k, None)
+            return len(keys)
+
+    def clear(self) -> None:
+        with self._lock:
+            self._entries.clear()
+
+    def size(self) -> int:
+        now = self._clock()
+        with self._lock:
+            self._evict_expired(now)
+            return len(self._entries)
 
 
 def _estimate_message_tokens(role: str, content: str) -> int:
@@ -938,7 +1040,7 @@ def _enforce_client_admission_limits(key_record):
             "REDIS_URL", "redis://127.0.0.1:6379/0"
         )
         try:
-            admission = AtomicGatewayLimiter.from_url(redis_url)
+            admission = AtomicGatewayLimiter.for_app(current_app, redis_url)
             for bucket, limit, window, message in limits:
                 decision = admission.admit(bucket, limit=limit, window_seconds=window)
                 if not decision.allowed:
@@ -987,7 +1089,7 @@ def _gateway_atomic_limiter() -> AtomicGatewayLimiter:
     redis_url = current_app.config.get("DLE_REDIS_URL") or os.environ.get(
         "REDIS_URL", "redis://127.0.0.1:6379/0"
     )
-    limiter_instance = AtomicGatewayLimiter.from_url(redis_url)
+    limiter_instance = AtomicGatewayLimiter.for_app(current_app, redis_url)
     g._gateway_atomic_limiter = limiter_instance
     return limiter_instance
 

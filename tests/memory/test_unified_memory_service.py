@@ -937,3 +937,233 @@ def test_unified_memory_enforces_principal_scope_fail_closed(tmp_path):
         principal_scope="tenant-b",
     )
     assert w_a.vertex_id != w_b.vertex_id
+
+
+def test_unified_memory_envelope_encryption_roundtrip_and_ntfs_acl(tmp_path):
+    from backend.security.encryption_manager import CryptographyAESGCMProvider
+
+    path = tmp_path / "memory_graph.json"
+    backup = path.with_suffix(path.suffix + ".bak")
+    key = os.urandom(32)
+    secret_content = "confidential encrypted memory payload 987654"
+    service = UnifiedMemoryService(
+        storage_path=path,
+        auto_load=False,
+        strict=True,
+        encryption_key=key,
+        crypto_provider=CryptographyAESGCMProvider(),
+        principal_scope="org-secure",
+    )
+    vertex = service.record_release_commit(
+        content=secret_content,
+        simulation_id="enc-run-1",
+        metadata={"owner_user_id": "alice"},
+    )
+    service.save()
+
+    for artifact in (path, backup):
+        raw = artifact.read_text(encoding="utf-8")
+        assert secret_content not in raw
+        assert "enc-run-1" not in raw
+        envelope = json.loads(raw)
+        assert envelope["envelope"] == "dle-memory-aead-v1"
+        assert envelope["alg"] == "AES-256-GCM"
+        assert envelope["schema_version"] == UnifiedMemoryService.SCHEMA_VERSION
+        if os.name == "nt":
+            from backend.security.windows_acl import verify_restricted_user_acl
+
+            assert verify_restricted_user_acl(artifact) is True
+
+    reloaded = UnifiedMemoryService(
+        storage_path=path,
+        auto_load=True,
+        strict=True,
+        encryption_key=key,
+        principal_scope="org-secure",
+    )
+    assert [row["vertex_id"] for row in reloaded.review()] == [vertex.vertex_id]
+    assert reloaded.review()[0]["content"] == secret_content
+
+    # Delete matching updates both encrypted primary and encrypted backup.
+    assert (
+        reloaded.delete_matching(
+            lambda v: (v.get("metadata") or {}).get("owner_user_id") == "alice"
+        )
+        == 1
+    )
+    assert reloaded.review() == []
+    path.write_text("{corrupt", encoding="utf-8")
+    recovered = UnifiedMemoryService(
+        storage_path=path,
+        auto_load=True,
+        strict=True,
+        encryption_key=key,
+        principal_scope="org-secure",
+    )
+    assert recovered.review() == []
+
+
+def test_unified_memory_envelope_fails_closed_on_key_aad_and_tamper(tmp_path):
+    import base64
+    import shutil
+
+    path = tmp_path / "memory_graph.json"
+    key = os.urandom(32)
+    wrong_key = os.urandom(32)
+    if wrong_key == key:
+        wrong_key = bytes(b ^ 0xFF for b in key)
+
+    service = UnifiedMemoryService(
+        storage_path=path,
+        auto_load=False,
+        strict=True,
+        encryption_key=key,
+        principal_scope="tenant-alpha",
+    )
+    service.record_release_commit(
+        content="bound encrypted memory", simulation_id="sim-bound"
+    )
+    service.save()  # Creates valid encrypted .bak.
+
+    # Invalid key lengths/formats fail closed at construction.
+    with pytest.raises(ValueError, match="unified_memory_encryption_key_invalid"):
+        UnifiedMemoryService(
+            storage_path=path, auto_load=False, encryption_key=b"short"
+        )
+    with pytest.raises(ValueError, match="unified_memory_encryption_key_invalid"):
+        UnifiedMemoryService(
+            storage_path=path, auto_load=False, encryption_key="not-a-valid-key"
+        )
+
+    # Opening encrypted file without a key fails closed.
+    with pytest.raises(ValueError, match="unified_memory_encryption_key_required"):
+        UnifiedMemoryService(storage_path=path, auto_load=True, strict=False)
+
+    # Wrong key fails closed.
+    with pytest.raises(ValueError, match="unified_memory_encryption_auth_failed"):
+        UnifiedMemoryService(
+            storage_path=path,
+            auto_load=True,
+            strict=False,
+            encryption_key=wrong_key,
+            principal_scope="tenant-alpha",
+        )
+
+    # Mismatched principal_scope AAD fails closed.
+    with pytest.raises(ValueError, match="unified_memory_encryption_aad_mismatch"):
+        UnifiedMemoryService(
+            storage_path=path,
+            auto_load=True,
+            strict=False,
+            encryption_key=key,
+            principal_scope="tenant-beta",
+        )
+
+    # Omitted principal_scope AAD fails closed.
+    with pytest.raises(ValueError, match="unified_memory_encryption_aad_mismatch"):
+        UnifiedMemoryService(
+            storage_path=path,
+            auto_load=True,
+            strict=False,
+            encryption_key=key,
+        )
+
+    # Copied to a different file_path fails AAD binding.
+    swapped = tmp_path / "other_memory_graph.json"
+    shutil.copy2(path, swapped)
+    with pytest.raises(ValueError, match="unified_memory_encryption_aad_mismatch"):
+        UnifiedMemoryService(
+            storage_path=swapped,
+            auto_load=True,
+            strict=False,
+            encryption_key=key,
+            principal_scope="tenant-alpha",
+        )
+
+    # Mismatched schema_version fails closed.
+    envelope = json.loads(path.read_text(encoding="utf-8"))
+    bad_schema = dict(envelope, schema_version=99)
+    path.write_text(json.dumps(bad_schema), encoding="utf-8")
+    with pytest.raises(ValueError, match="unified_memory_schema_version_incompatible"):
+        UnifiedMemoryService(
+            storage_path=path,
+            auto_load=True,
+            strict=False,
+            encryption_key=key,
+            principal_scope="tenant-alpha",
+        )
+
+    # Tampered ciphertext fails closed WITHOUT falling back to valid .bak.
+    ct = bytearray(base64.b64decode(envelope["ciphertext"], validate=True))
+    ct[-1] ^= 0x01
+    bad_ct = dict(envelope, ciphertext=base64.b64encode(bytes(ct)).decode("ascii"))
+    path.write_text(json.dumps(bad_ct), encoding="utf-8")
+    with pytest.raises(ValueError, match="unified_memory_encryption_auth_failed"):
+        UnifiedMemoryService(
+            storage_path=path,
+            auto_load=True,
+            strict=False,
+            encryption_key=key,
+            principal_scope="tenant-alpha",
+        )
+
+    # Plaintext fixture rejected when encryption key is configured.
+    legacy_path = tmp_path / "legacy_memory_graph.json"
+    legacy = UnifiedMemoryService(storage_path=legacy_path, auto_load=False)
+    legacy.record_release_commit(content="legacy note", simulation_id="sim-legacy")
+    with pytest.raises(ValueError, match="unified_memory_encryption_required"):
+        UnifiedMemoryService(
+            storage_path=legacy_path,
+            auto_load=True,
+            strict=False,
+            encryption_key=key,
+        )
+
+    # Clean read compatibility for legacy unencrypted fixtures when unconfigured.
+    loaded_legacy = UnifiedMemoryService(storage_path=legacy_path, auto_load=True)
+    assert [row["source_run_id"] for row in loaded_legacy.review()] == ["sim-legacy"]
+
+
+def test_unified_memory_accepts_hex_and_base64_env_key_and_custom_provider(
+    tmp_path, monkeypatch
+):
+    import base64
+    from backend.security.encryption_manager import CryptographyAESGCMProvider
+
+    class RecordingProvider(CryptographyAESGCMProvider):
+        def __init__(self):
+            self.encrypt_calls = 0
+            self.decrypt_calls = 0
+
+        @property
+        def name(self) -> str:
+            return "recording-test-aes-256-gcm"
+
+        def encrypt_aead(self, key, nonce, plaintext, associated_data):
+            self.encrypt_calls += 1
+            return super().encrypt_aead(key, nonce, plaintext, associated_data)
+
+        def decrypt_aead(self, key, nonce, ciphertext, associated_data):
+            self.decrypt_calls += 1
+            return super().decrypt_aead(key, nonce, ciphertext, associated_data)
+
+    raw_key = os.urandom(32)
+    monkeypatch.setenv("DLE_MEMORY_ENCRYPTION_KEY", raw_key.hex())
+    monkeypatch.setenv("DLE_MEMORY_PRINCIPAL_SCOPE", "env-scope")
+
+    path = tmp_path / "env_memory.json"
+    provider = RecordingProvider()
+    writer = UnifiedMemoryService(
+        storage_path=path, auto_load=False, crypto_provider=provider
+    )
+    writer.record_release_commit(content="env secret", simulation_id="sim-env")
+    assert provider.encrypt_calls == 1
+
+    monkeypatch.setenv(
+        "DLE_MEMORY_ENCRYPTION_KEY", base64.urlsafe_b64encode(raw_key).decode("ascii")
+    )
+    reader = UnifiedMemoryService(
+        storage_path=path, auto_load=True, crypto_provider=provider
+    )
+    assert provider.decrypt_calls == 1
+    assert [row["source_run_id"] for row in reader.review()] == ["sim-env"]

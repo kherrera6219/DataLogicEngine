@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import atexit
+import base64
+import binascii
 from contextlib import contextmanager
 import copy
 from dataclasses import asdict
@@ -17,8 +19,18 @@ import shutil
 import sys
 import threading
 import time
-from typing import Any, Callable, Concatenate, Iterable, Iterator, ParamSpec, TypeVar
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    Callable,
+    Concatenate,
+    Iterable,
+    Iterator,
+    ParamSpec,
+    TypeVar,
+)
 
+from cryptography.exceptions import InvalidTag
 import numpy as np
 
 from backend.dataset_exporter.privacy_redactor import PrivacyRedactor
@@ -29,7 +41,22 @@ from core.persona.quad.mathematical_framework import (
     StructuredMemoryGraph,
 )
 
+if TYPE_CHECKING:
+    from backend.security.encryption_manager import CryptoProvider
+
 logger = logging.getLogger(__name__)
+
+
+_MEMORY_ENVELOPE_MARKER = "dle-memory-aead-v1"
+_MEMORY_ENVELOPE_ALG = "AES-256-GCM"
+_MEMORY_ENVELOPE_NONCE_BYTES = 12
+_MEMORY_ENVELOPE_TAG_BYTES = 16
+_MEMORY_ENVELOPE_KEY_BYTES = 32
+_DEFAULT_ENVELOPE_SCOPE = "installation"
+
+
+class _MemoryEnvelopeError(ValueError):
+    """Non-recoverable envelope encryption or AAD verification failure."""
 
 
 _P = ParamSpec("_P")
@@ -89,6 +116,10 @@ class UnifiedMemoryService:
         storage_path: str | Path | None = None,
         auto_load: bool = True,
         strict: bool = True,
+        encryption_key: bytes | str | None = None,
+        crypto_provider: CryptoProvider | None = None,
+        principal_scope: str | dict[str, Any] | None = None,
+        restrict_acl: bool = False,
     ):
         self.graph = graph or StructuredMemoryGraph()
         self.storage_path = Path(
@@ -100,8 +131,199 @@ class UnifiedMemoryService:
         self._locked = False
         self._revision: str | None = None
         self.strict = bool(strict)
+        raw_key: bytes | str | None = (
+            encryption_key
+            if encryption_key is not None
+            else (os.environ.get("DLE_MEMORY_ENCRYPTION_KEY") or None)
+        )
+        self._encryption_key: bytes | None = (
+            self._parse_encryption_key(raw_key) if raw_key is not None else None
+        )
+        self._crypto_provider: CryptoProvider | None = None
+        if self._encryption_key is not None or crypto_provider is not None:
+            if crypto_provider is not None:
+                self._crypto_provider = crypto_provider
+            else:
+                from backend.security.encryption_manager import (
+                    CryptographyAESGCMProvider,
+                )
+
+                self._crypto_provider = CryptographyAESGCMProvider()
+        raw_scope: str | dict[str, Any] | None = (
+            principal_scope
+            if principal_scope is not None
+            else (os.environ.get("DLE_MEMORY_PRINCIPAL_SCOPE") or None)
+        )
+        self._envelope_principal_scope: str | None = (
+            self._canonicalize_envelope_scope(raw_scope)
+            if raw_scope is not None
+            else None
+        )
+        self._restrict_acl = bool(restrict_acl)
+        self._acl_parents: set[Path] = set()
         if auto_load:
             self.load()
+
+    @staticmethod
+    def _parse_encryption_key(raw_key: bytes | str) -> bytes:
+        if isinstance(raw_key, (bytes, bytearray)):
+            decoded = bytes(raw_key)
+            if len(decoded) != _MEMORY_ENVELOPE_KEY_BYTES:
+                raise ValueError("unified_memory_encryption_key_invalid")
+            return decoded
+        if isinstance(raw_key, str):
+            stripped = raw_key.strip()
+            if not stripped:
+                raise ValueError("unified_memory_encryption_key_invalid")
+            try:
+                candidate = (
+                    base64.urlsafe_b64decode(stripped)
+                    if ("-" in stripped or "_" in stripped)
+                    else base64.b64decode(stripped, validate=True)
+                )
+                if len(candidate) == _MEMORY_ENVELOPE_KEY_BYTES:
+                    return candidate
+            except (binascii.Error, ValueError):
+                pass
+            try:
+                candidate = bytes.fromhex(stripped)
+                if len(candidate) == _MEMORY_ENVELOPE_KEY_BYTES:
+                    return candidate
+            except ValueError:
+                pass
+        raise ValueError("unified_memory_encryption_key_invalid")
+
+    @classmethod
+    def _canonicalize_envelope_scope(cls, principal_scope: str | dict[str, Any]) -> str:
+        normalized = cls._normalize_principal_scope(principal_scope)
+        assert normalized is not None
+        return json.dumps(normalized, sort_keys=True, separators=(",", ":"))
+
+    @staticmethod
+    def _build_envelope_aad(
+        file_path: Path,
+        principal_scope: str | None,
+        schema_version: int,
+    ) -> bytes:
+        canonical_path = os.path.normcase(str(file_path.resolve()))
+        payload = {
+            "file_path": canonical_path,
+            "principal_scope": (
+                principal_scope
+                if principal_scope is not None
+                else _DEFAULT_ENVELOPE_SCOPE
+            ),
+            "schema_version": int(schema_version),
+        }
+        return json.dumps(payload, sort_keys=True, separators=(",", ":")).encode(
+            "utf-8"
+        )
+
+    def _envelope_aad(self) -> bytes:
+        return self._build_envelope_aad(
+            self.storage_path,
+            self._envelope_principal_scope,
+            self.SCHEMA_VERSION,
+        )
+
+    @staticmethod
+    def _is_envelope(raw: Any) -> bool:
+        return isinstance(raw, dict) and raw.get("envelope") == _MEMORY_ENVELOPE_MARKER
+
+    @staticmethod
+    def _apply_acl(path: Path) -> None:
+        from backend.security.windows_acl import ensure_restricted_user_acl
+
+        required = os.name == "nt"
+        applied = ensure_restricted_user_acl(path, required=required)
+        if required and not applied:
+            raise RuntimeError(
+                f"Unable to enforce required NTFS DACL on memory file: {path.name}"
+            )
+
+    def _encrypt_payload(self, payload: dict[str, Any]) -> dict[str, Any]:
+        if self._encryption_key is None or self._crypto_provider is None:
+            raise _MemoryEnvelopeError("unified_memory_encryption_key_required")
+        aad = self._envelope_aad()
+        plaintext = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode(
+            "utf-8"
+        )
+        nonce = os.urandom(_MEMORY_ENVELOPE_NONCE_BYTES)
+        ciphertext = self._crypto_provider.encrypt_aead(
+            self._encryption_key, nonce, plaintext, aad
+        )
+        return {
+            "envelope": _MEMORY_ENVELOPE_MARKER,
+            "alg": _MEMORY_ENVELOPE_ALG,
+            "provider": self._crypto_provider.name,
+            "schema_version": self.SCHEMA_VERSION,
+            "nonce": base64.b64encode(nonce).decode("ascii"),
+            "ciphertext": base64.b64encode(ciphertext).decode("ascii"),
+            "aad_sha256": hashlib.sha256(aad).hexdigest(),
+        }
+
+    def _decrypt_envelope(self, envelope: dict[str, Any]) -> dict[str, Any]:
+        if self._encryption_key is None or self._crypto_provider is None:
+            raise _MemoryEnvelopeError("unified_memory_encryption_key_required")
+        if envelope.get("alg") != _MEMORY_ENVELOPE_ALG:
+            raise _MemoryEnvelopeError("unified_memory_encryption_alg_invalid")
+        if envelope.get("schema_version") != self.SCHEMA_VERSION:
+            raise _MemoryEnvelopeError("unified_memory_schema_version_incompatible")
+        aad = self._envelope_aad()
+        expected_aad_hash = hashlib.sha256(aad).hexdigest()
+        recorded_aad_hash = envelope.get("aad_sha256")
+        if (
+            not isinstance(recorded_aad_hash, str)
+            or recorded_aad_hash != expected_aad_hash
+        ):
+            raise _MemoryEnvelopeError("unified_memory_encryption_aad_mismatch")
+        nonce_b64 = envelope.get("nonce")
+        ciphertext_b64 = envelope.get("ciphertext")
+        if not isinstance(nonce_b64, str) or not isinstance(ciphertext_b64, str):
+            raise _MemoryEnvelopeError("unified_memory_encryption_auth_failed")
+        try:
+            nonce = base64.b64decode(nonce_b64, validate=True)
+            ciphertext = base64.b64decode(ciphertext_b64, validate=True)
+        except (binascii.Error, ValueError) as exc:
+            raise _MemoryEnvelopeError("unified_memory_encryption_auth_failed") from exc
+        if (
+            len(nonce) != _MEMORY_ENVELOPE_NONCE_BYTES
+            or len(ciphertext) < _MEMORY_ENVELOPE_TAG_BYTES
+        ):
+            raise _MemoryEnvelopeError("unified_memory_encryption_auth_failed")
+        try:
+            plaintext = self._crypto_provider.decrypt_aead(
+                self._encryption_key, nonce, ciphertext, aad
+            )
+            decoded = json.loads(plaintext.decode("utf-8"))
+        except (InvalidTag, UnicodeDecodeError, ValueError, TypeError) as exc:
+            raise _MemoryEnvelopeError("unified_memory_encryption_auth_failed") from exc
+        if not isinstance(decoded, dict):
+            raise _MemoryEnvelopeError("unified_memory_encryption_auth_failed")
+        return decoded
+
+    def _read_graph_file(self, path: Path) -> Any:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        if self._is_envelope(raw):
+            return self._decrypt_envelope(raw)
+        if self._encryption_key is not None:
+            raise _MemoryEnvelopeError("unified_memory_encryption_required")
+        return raw
+
+    def _write_graph_file(self, destination: Path, payload: dict[str, Any]) -> None:
+        apply_acl = self._encryption_key is not None or self._restrict_acl
+        on_disk = (
+            self._encrypt_payload(payload)
+            if self._encryption_key is not None
+            else payload
+        )
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        if apply_acl:
+            resolved_parent = destination.parent.resolve()
+            if resolved_parent not in self._acl_parents:
+                self._apply_acl(resolved_parent)
+                self._acl_parents.add(resolved_parent)
+        self._replace_graph_file(destination, on_disk, apply_acl=apply_acl)
 
     @staticmethod
     def _embedding(text: str) -> np.ndarray:
@@ -390,7 +612,7 @@ class UnifiedMemoryService:
                 raise ValueError("unified_memory_primary_missing")
             return
         try:
-            payload = json.loads(self.storage_path.read_text(encoding="utf-8"))
+            payload = self._read_graph_file(self.storage_path)
             if (
                 not force
                 and self._revision is not None
@@ -401,12 +623,16 @@ class UnifiedMemoryService:
                 return
             self.load_graph(payload)
             self._revision = payload["integrity_sha256"]
+        except _MemoryEnvelopeError:
+            raise
         except (ValueError, TypeError, OSError) as exc:
             backup = self.storage_path.with_suffix(self.storage_path.suffix + ".bak")
             if not backup.exists():
                 raise
             try:
-                self.load_graph(json.loads(backup.read_text(encoding="utf-8")))
+                self.load_graph(self._read_graph_file(backup))
+            except _MemoryEnvelopeError as recovery_error:
+                raise recovery_error from exc
             except (ValueError, TypeError, OSError) as recovery_error:
                 raise exc from recovery_error
             self._atomic_write(self._snapshot(), preserve_backup=True)
@@ -418,6 +644,8 @@ class UnifiedMemoryService:
         try:
             with self._transaction(refresh=False):
                 self._refresh(force=True)
+        except _MemoryEnvelopeError:
+            raise
         except (ValueError, TypeError, OSError) as exc:
             if self.strict:
                 raise
@@ -432,6 +660,8 @@ class UnifiedMemoryService:
                     # state into backup or overwrite it with the old graph.
                     if revision == self._revision:
                         self._atomic_write(self._snapshot(), preserve_backup=False)
+        except _MemoryEnvelopeError:
+            raise
         except (ValueError, TypeError, OSError) as exc:
             if self.strict:
                 raise
@@ -442,26 +672,38 @@ class UnifiedMemoryService:
         self.storage_path.parent.mkdir(parents=True, exist_ok=True)
         if self.storage_path.is_file() and not preserve_backup:
             try:
-                current = json.loads(self.storage_path.read_text(encoding="utf-8"))
+                current = self._read_graph_file(self.storage_path)
                 if (
                     isinstance(current, dict)
                     and current.get("version") == self.SCHEMA_VERSION
                     and current.get("integrity_sha256") == self._payload_sha256(current)
                 ):
                     shutil.copy2(self.storage_path, backup)
+                    if self._encryption_key is not None or self._restrict_acl:
+                        self._apply_acl(backup)
+            except _MemoryEnvelopeError:
+                raise
             except (OSError, ValueError):
                 pass
-        self._replace_graph_file(self.storage_path, payload)
+        self._write_graph_file(self.storage_path, payload)
         self._revision = payload["integrity_sha256"]
 
-    @staticmethod
-    def _replace_graph_file(destination: Path, payload: dict[str, Any]) -> None:
+    @classmethod
+    def _replace_graph_file(
+        cls,
+        destination: Path,
+        payload: dict[str, Any],
+        *,
+        apply_acl: bool = False,
+    ) -> None:
         temporary = destination.with_suffix(destination.suffix + ".tmp")
         try:
             with temporary.open("w", encoding="utf-8", newline="\n") as handle:
                 handle.write(json.dumps(payload, sort_keys=True, indent=2) + "\n")
                 handle.flush()
                 os.fsync(handle.fileno())
+            if apply_acl:
+                cls._apply_acl(temporary)
             os.replace(temporary, destination)
         finally:
             temporary.unlink(missing_ok=True)
@@ -701,17 +943,17 @@ class UnifiedMemoryService:
 
     def _finish_restore(self) -> None:
         """Finish a verified rollback after interruption between replacements."""
-        payload = json.loads(self._pending.read_text(encoding="utf-8"))
+        payload = self._read_graph_file(self._pending)
         self.load_graph(payload)
         backup = self.storage_path.with_suffix(self.storage_path.suffix + ".bak")
-        self._replace_graph_file(backup, payload)
+        self._write_graph_file(backup, payload)
         os.replace(self._pending, self.storage_path)
         self._revision = payload["integrity_sha256"]
 
     def _restore_copies(self, payload: dict[str, Any]) -> None:
         # The durable intent is consumed by the primary replacement. On a
         # crash the next transaction must finish it before using either copy.
-        self._replace_graph_file(self._pending, payload)
+        self._write_graph_file(self._pending, payload)
         self._finish_restore()
 
     def restore(self, checkpoint_id: str) -> bool:
@@ -912,7 +1154,7 @@ class UnifiedMemoryService:
                     raise ValueError("unified_memory_primary_missing")
                 return 0
 
-            payload = json.loads(self.storage_path.read_text(encoding="utf-8"))
+            payload = self._read_graph_file(self.storage_path)
             if not isinstance(payload, dict):
                 raise ValueError("unified_memory_document_invalid")
             self.load_graph(payload)
@@ -930,7 +1172,7 @@ class UnifiedMemoryService:
 
             sync_backup = bool(removed_ids)
             if not sync_backup and backup.is_file():
-                backup_payload = json.loads(backup.read_text(encoding="utf-8"))
+                backup_payload = self._read_graph_file(backup)
                 if (
                     not isinstance(backup_payload, dict)
                     or backup_payload.get("version") != self.SCHEMA_VERSION
@@ -989,7 +1231,7 @@ class UnifiedMemoryService:
             for candidate in (self.storage_path, backup):
                 if not candidate.is_file():
                     continue
-                payload = json.loads(candidate.read_text(encoding="utf-8"))
+                payload = self._read_graph_file(candidate)
                 if (
                     not isinstance(payload, dict)
                     or payload.get("version") != self.SCHEMA_VERSION
@@ -1052,7 +1294,7 @@ class UnifiedMemoryService:
         """Restore only from a schema-compatible, integrity-verified backup."""
         with self._transaction(refresh=False):
             backup = self.storage_path.with_suffix(self.storage_path.suffix + ".bak")
-            payload = json.loads(backup.read_text(encoding="utf-8"))
+            payload = self._read_graph_file(backup)
             self.load_graph(payload)
             self._atomic_write(self._snapshot(), preserve_backup=True)
             return self.stats()
