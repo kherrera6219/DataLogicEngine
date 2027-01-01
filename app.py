@@ -2325,7 +2325,9 @@ def _register_runtime_callbacks(app: Flask, runtime: ApplicationRuntime) -> None
                 str(active_runtime.runtime_root / "logs" / "audit.log"),
             )
             app.config["LOG_FORMAT"] = _effective_log_format(app)
-            configure_structured_logging(app)
+            if not app.extensions.get("dle_structured_logging_configured"):
+                configure_structured_logging(app, preserve_existing_handlers=True)
+                app.extensions["dle_structured_logging_configured"] = True
 
     def supervisor_phase(active_runtime: ApplicationRuntime) -> None:
         if not app.config.get("DLE_START_MANAGED_SERVICES"):
