@@ -47,7 +47,7 @@ def test_file_upload_validation_respects_size_limits(monkeypatch):
     assert is_valid is False
     assert "exceeds maximum allowed size" in error
 
-    within_limit = FileStorage(stream=BytesIO(b"0" * 8), filename="photo.png")
+    within_limit = FileStorage(stream=BytesIO(b"\x89PNG\r\n\x1a\n"), filename="photo.png")
     is_valid, error = validate_file_upload(within_limit, file_type="image")
     assert is_valid is True
     assert error is None

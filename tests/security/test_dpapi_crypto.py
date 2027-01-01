@@ -30,11 +30,11 @@ class TestDPAPICrypto(unittest.TestCase):
             self.fail(f"DPAPI operation failed: {e}")
 
     def test_decryption_failure_safe(self):
-        """Verify that invalid data doesn't crash the decryptor."""
-        from backend.security.dpapi_store import decrypt_data
+        """Verify that invalid data fails loudly with DPAPIError."""
+        from backend.security.dpapi_store import DPAPIError, decrypt_data
 
-        result = decrypt_data("not-base64-and-not-encrypted")
-        self.assertEqual(result, "")
+        with self.assertRaises(DPAPIError):
+            decrypt_data("not-base64-and-not-encrypted")
 
 
 if __name__ == "__main__":

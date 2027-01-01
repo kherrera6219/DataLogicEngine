@@ -5,6 +5,11 @@ import os
 
 logger = logging.getLogger("UKG-DPAPI")
 
+
+class DPAPIError(RuntimeError):
+    """Raised when Windows DPAPI encryption or decryption fails or is unavailable."""
+
+
 # Optional secondary entropy to prevent other apps from decrypting this app's data easily
 # In production, this can be set via UKG_DPAPI_ENTROPY env var
 _DEFAULT_ENTROPY = "DataLogicEngine_Secret_V1_Pepper"
@@ -23,10 +28,10 @@ def encrypt_data(data: str) -> str:
     Returns base64 encoded string.
     """
     if not data:
-        return ""
+        raise ValueError("Cannot encrypt empty data with DPAPI")
     if not is_available():
         logger.error("DPAPI not available on this platform")
-        return ""
+        raise DPAPIError("DPAPI (win32crypt) is not available on this platform")
     try:
         import win32crypt
 
@@ -38,7 +43,7 @@ def encrypt_data(data: str) -> str:
         return base64.b64encode(encrypted_bytes).decode("utf-8")
     except Exception as e:
         logger.error(f"DPAPI Encryption Failure: {type(e).__name__}")
-        return ""
+        raise DPAPIError(f"DPAPI encryption failed: {type(e).__name__}") from e
 
 
 def decrypt_data(encrypted_data_b64: str) -> str:
@@ -47,19 +52,19 @@ def decrypt_data(encrypted_data_b64: str) -> str:
     Input is base64 encoded string.
     """
     if not encrypted_data_b64:
-        return ""
+        raise ValueError("Cannot decrypt empty data with DPAPI")
     if not is_available():
         logger.error("DPAPI not available on this platform")
-        return ""
+        raise DPAPIError("DPAPI (win32crypt) is not available on this platform")
     try:
         import win32crypt
 
         encrypted_bytes = base64.b64decode(encrypted_data_b64.encode("utf-8"))
         # CryptUnprotectData(data, entropy, reserved, prompt, flags)
-        description, decrypted_bytes = win32crypt.CryptUnprotectData(
+        _description, decrypted_bytes = win32crypt.CryptUnprotectData(
             encrypted_bytes, ENTROPY, None, None, 0
         )
         return decrypted_bytes.decode("utf-8")
     except Exception as e:
         logger.error(f"DPAPI Decryption Failure: {type(e).__name__}")
-        return ""
+        raise DPAPIError(f"DPAPI decryption failed: {type(e).__name__}") from e
