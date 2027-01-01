@@ -769,3 +769,66 @@ async def test_cp19h_lifecycle_publication_failure_prevents_release(
     assert result.failure is not None
     assert result.failure.code == "LIFECYCLE_PUBLICATION_FAILURE"
     assert result.metadata["lifecycle_failures"]
+
+
+@pytest.mark.asyncio
+async def test_up16_l8_ignores_caller_human_reviewed_when_axis17_requires_human(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    import backend.governed_execution.orchestrator as module
+    from tests.governed_execution.test_orchestrator import _DMRF, _DMRFResult
+
+    class UnrecognizedTierDMRFResult(_DMRFResult):
+        def export_bundle(self):
+            bundle = super().export_bundle()
+            bundle["axis_vector"]["axes"]["17"] = {
+                "axis": 17,
+                "name": "FROST-Mode Selector",
+                "tier": "high_stakes",
+                "unrecognized_tier": True,
+                "requires_human_review": True,
+                "confidence": 0.0,
+            }
+            return bundle
+
+    class UnrecognizedTierDMRF(_DMRF):
+        async def process(self, *args, **kwargs):
+            return UnrecognizedTierDMRFResult(ok=True)
+
+    monkeypatch.setattr(
+        module,
+        "retrieve_evidence",
+        lambda *args, **kwargs: (
+            [
+                EvidenceRecord(
+                    source_id="source-alpha",
+                    citation_label="S1",
+                    text="alpha evidence",
+                )
+            ],
+            [],
+        ),
+    )
+    orchestrator = _orchestrator(_Gateway())
+    orchestrator.dmrf_factory = lambda **kwargs: UnrecognizedTierDMRF()
+
+    result = await orchestrator.execute(
+        _request(
+            metadata={
+                "human_reviewed": True,
+                "axis_17_requires_human": False,
+            }
+        )
+    )
+
+    assert result.ok is False
+    assert result.failure is not None
+    assert result.failure.code == "L8_TRUST_POLICY_BLOCK"
+    layer8 = next(
+        layer
+        for layer in result.metadata["reasoning_state"]["layers"]
+        if layer["layer_id"] == "L8"
+    )
+    opa_result = layer8["outputs"]["trust_policy_decision"]["opa_policy"]
+    assert opa_result["allow"] is False
+    assert "human_review_required" in opa_result["violations"]

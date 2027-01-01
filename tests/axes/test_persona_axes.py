@@ -392,5 +392,52 @@ class TestPersonaEdgeCases:
         assert result is not None
 
 
+class TestAxis17FrostModeFailClosed:
+    """Test Axis 17 fails closed on unknown or malformed tiers."""
+
+    def test_known_tiers_resolve_expected_mode(self):
+        from core.axes.axis17_frost_mode import FrostModeAxis
+
+        axis = FrostModeAxis()
+        moderate = axis.resolve_context({"tier": "moderate"})
+        assert moderate["tier"] == "moderate"
+        assert moderate["frost_layer_depth"] == 4
+        assert moderate["unrecognized_tier"] is False
+        assert moderate["requires_human_review"] is False
+        assert moderate["confidence"] == 0.9
+
+        autonomous = axis.resolve_context({"tier": "autonomous"})
+        assert autonomous["tier"] == "autonomous"
+        assert autonomous["unrecognized_tier"] is False
+        assert autonomous["requires_human_review"] is True
+        assert autonomous["confidence"] == 0.9
+
+    @pytest.mark.parametrize(
+        "axis_data",
+        [
+            {"tier": "unknown"},
+            {"risk_tier": "invalid"},
+            {"tier": ""},
+            {"tier": 123},
+            {"tier": False},
+            {},
+            "",
+            None,
+            123,
+            "totally_unknown",
+        ],
+    )
+    def test_unknown_or_malformed_tier_fails_closed(self, axis_data):
+        from core.axes.axis17_frost_mode import FrostModeAxis
+
+        result = FrostModeAxis().resolve_context(axis_data)
+        assert result["tier"] == "high_stakes"
+        assert result["frost_layer_depth"] == 7
+        assert result["truth_engine_mode"] == "regulatory_strict"
+        assert result["unrecognized_tier"] is True
+        assert result["requires_human_review"] is True
+        assert result["confidence"] == 0.0
+
+
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])

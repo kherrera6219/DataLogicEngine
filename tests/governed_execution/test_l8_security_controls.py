@@ -191,3 +191,88 @@ def test_rego_and_python_policy_list_the_same_critical_domains():
 
     assert rego_domains == set(CRITICAL_RISK_DOMAINS)
     assert "high_risk" in rego_domains
+
+
+def test_truthgate_rego_defaults_to_deny_and_keeps_0_995_threshold():
+    from pathlib import Path
+
+    rego = (
+        Path(__file__).resolve().parents[2] / "policies" / "truthgate.rego"
+    ).read_text(encoding="utf-8")
+
+    assert (
+        'default decision := {"allow": false, "violations": ["policy_not_evaluated"]}'
+        in rego
+    )
+    assert 'default decision := {"allow": true' not in rego
+    assert "0.995" in rego
+    assert "is_string(input.risk_domain)" in rego
+    assert "is_number(input.overall_confidence)" in rego
+    assert (
+        'decision := {"allow": count(violations) == 0, "violations": violations} if {'
+        in rego
+    )
+
+
+def test_l8_derives_human_review_from_server_axes_and_ignores_caller_metadata():
+    from types import SimpleNamespace
+    from backend.governed_execution.ten_layers import GovernedTenLayerStages
+
+    def _ctx(
+        axes: dict,
+        *,
+        tier: str = "moderate",
+        metadata: dict | None = None,
+        approval=None,
+    ):
+        return SimpleNamespace(
+            request=SimpleNamespace(metadata=metadata or {}),
+            reasoning=SimpleNamespace(coordinate_17={"axes": axes}, tier=tier),
+            human_approval=approval,
+        )
+
+    assert (
+        GovernedTenLayerStages._requires_human_review(
+            _ctx(
+                {
+                    "16": {"criticality": "LOW"},
+                    "17": {"tier": "moderate", "unrecognized_tier": False},
+                },
+                metadata={"axis_17_requires_human": True},
+            )
+        )
+        is False
+    )
+    assert (
+        GovernedTenLayerStages._requires_human_review(
+            _ctx(
+                {"16": {"criticality": "HIGH", "requires_human_review": True}},
+                metadata={"axis_17_requires_human": False},
+            )
+        )
+        is True
+    )
+    assert (
+        GovernedTenLayerStages._requires_human_review(
+            _ctx(
+                {"17": {"tier": "high_stakes", "unrecognized_tier": True}},
+                metadata={"axis_17_requires_human": False},
+            )
+        )
+        is True
+    )
+    assert (
+        GovernedTenLayerStages._has_verified_human_approval(
+            _ctx({}, metadata={"human_reviewed": True})
+        )
+        is False
+    )
+    assert (
+        GovernedTenLayerStages._has_verified_human_approval(
+            _ctx(
+                {},
+                approval={"verified": True, "approved": True, "approver_id": "owner-1"},
+            )
+        )
+        is True
+    )

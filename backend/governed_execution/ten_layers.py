@@ -1034,10 +1034,8 @@ class GovernedTenLayerStages:
             risk_domain=risk_domain,
             overall_confidence=measured_confidence,
             minimum_confidence=min_confidence,
-            axis_17_requires_human=bool(
-                context.request.metadata.get("axis_17_requires_human")
-            ),
-            human_reviewed=bool(context.request.metadata.get("human_reviewed")),
+            axis_17_requires_human=self._requires_human_review(context),
+            human_reviewed=self._has_verified_human_approval(context),
             simulation_id=context.trace_id,
         )
         opa_block = opa.get("allow") is not True
@@ -1796,6 +1794,62 @@ class GovernedTenLayerStages:
                 if canonical_id in report.results
                 and report.results[canonical_id].trace_id
             }
+        )
+
+    @staticmethod
+    def _axis_entry(coordinate: dict[str, Any], number: int) -> Any:
+        axes = coordinate.get("axes") if isinstance(coordinate, dict) else {}
+        if not isinstance(axes, dict):
+            return None
+        return axes.get(str(number), axes.get(number))
+
+    @classmethod
+    def _requires_human_review(cls, context: GovernedContext) -> bool:
+        coordinate = context.reasoning.coordinate_17
+        axis16 = cls._axis_entry(coordinate, 16)
+        axis17 = cls._axis_entry(coordinate, 17)
+        if isinstance(axis16, dict):
+            if axis16.get("requires_human_review") is True:
+                return True
+            criticality = (
+                str(axis16.get("criticality") or axis16.get("value") or "")
+                .strip()
+                .casefold()
+            )
+            if criticality in {"high", "critical"}:
+                return True
+        elif isinstance(axis16, str) and axis16.strip().casefold() in {
+            "high",
+            "critical",
+        }:
+            return True
+
+        if isinstance(axis17, dict):
+            if (
+                axis17.get("requires_human_review") is True
+                or axis17.get("unrecognized_tier") is True
+            ):
+                return True
+            axis17_tier = (
+                str(axis17.get("tier") or axis17.get("value") or "").strip().casefold()
+            )
+            if axis17_tier == "autonomous":
+                return True
+        elif isinstance(axis17, str) and axis17.strip().casefold() == "autonomous":
+            return True
+
+        return str(context.reasoning.tier or "").strip().casefold() == "autonomous"
+
+    @staticmethod
+    def _has_verified_human_approval(context: GovernedContext) -> bool:
+        # Caller-supplied metadata["human_reviewed"] is never trusted.
+        approval = getattr(context, "human_approval", None)
+        if not isinstance(approval, dict):
+            return False
+        return (
+            approval.get("verified") is True
+            and approval.get("approved") is True
+            and bool(approval.get("approver_id"))
         )
 
     @staticmethod
