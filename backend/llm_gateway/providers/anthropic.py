@@ -13,8 +13,6 @@ import os
 from typing import Any, AsyncIterator
 import weakref
 
-import httpx2
-
 from backend.llm_gateway.completion import (
     CompletionDisposition,
     ProviderCompletion,
@@ -41,13 +39,13 @@ DEFAULT_ANTHROPIC_ENDPOINT = "https://api.anthropic.com"
 # Event-loop-scoped pool keyed only by (origins, timeout_seconds); API keys are
 # sent per request by the SDK and are never stored on the shared HTTP client.
 _HTTPX2_CLIENT_POOLS: weakref.WeakKeyDictionary[
-    asyncio.AbstractEventLoop, dict[tuple[tuple[str, ...], float], httpx2.AsyncClient]
+    asyncio.AbstractEventLoop, dict[tuple[tuple[str, ...], float], Any]
 ] = weakref.WeakKeyDictionary()
 
 
 def _acquire_pooled_httpx2_client(
     policy: EgressPolicy, timeout_seconds: float
-) -> tuple[httpx2.AsyncClient, bool]:
+) -> tuple[Any, bool]:
     try:
         loop = asyncio.get_running_loop()
     except RuntimeError:

@@ -807,6 +807,23 @@ def local_http_get(url: str, *, timeout: float) -> httpx.Response:
         return client.get(request_url)
 
 
+def model_sync_client(
+    policy: EgressPolicy,
+    *,
+    timeout: float,
+    audit_resolver: Callable[[], AuditBinding | None] | None = None,
+) -> httpx.Client:
+    return httpx.Client(
+        transport=GuardedHTTPTransport(
+            policy,
+            audit_resolver=audit_resolver,
+        ),
+        trust_env=False,
+        follow_redirects=False,
+        timeout=timeout,
+    )
+
+
 def model_async_client(
     policy: EgressPolicy,
     *,

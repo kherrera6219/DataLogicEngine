@@ -7,8 +7,6 @@ import os
 from typing import Any, AsyncIterator
 import weakref
 
-import httpx
-
 from backend.llm_gateway.completion import (
     CompletionDisposition,
     ProviderCompletion,
@@ -29,13 +27,13 @@ from core.security.egress_guard import (
 # Event-loop-scoped pool keyed only by (origins, timeout_seconds); API keys are
 # sent per request by the SDK and are never stored on the shared HTTP client.
 _HTTP_CLIENT_POOLS: weakref.WeakKeyDictionary[
-    asyncio.AbstractEventLoop, dict[tuple[tuple[str, ...], float], httpx.AsyncClient]
+    asyncio.AbstractEventLoop, dict[tuple[tuple[str, ...], float], Any]
 ] = weakref.WeakKeyDictionary()
 
 
 def _acquire_pooled_http_client(
     policy: EgressPolicy, timeout_seconds: float
-) -> tuple[httpx.AsyncClient, bool]:
+) -> tuple[Any, bool]:
     try:
         loop = asyncio.get_running_loop()
     except RuntimeError:
