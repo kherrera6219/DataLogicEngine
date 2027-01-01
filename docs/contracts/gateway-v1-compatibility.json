@@ -176,7 +176,7 @@
         "virtual_model": {"type": "string", "enum": ["dle-standard", "dle-enhanced", "dle-local-review"]},
         "run_ukg_pipeline": {"type": "boolean"},
         "mode": {"type": "string", "enum": ["standard", "enhanced", "local_review", "simulation"]},
-        "provider": {"type": "string", "enum": ["openai", "google", "gemini"]},
+        "provider": {"type": "string", "enum": ["openai", "google", "gemini", "anthropic"]},
         "model": {"type": "string"},
         "constraints": {"type": "object"},
         "temperature": {"type": "number"},

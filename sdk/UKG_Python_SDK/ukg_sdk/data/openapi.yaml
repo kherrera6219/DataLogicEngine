@@ -579,6 +579,7 @@ components:
             - openai
             - google
             - gemini
+            - anthropic
           nullable: true
           description: Requires routing:override scope and an exact server-owned provider allowlist entry.
         model:
@@ -1069,7 +1070,7 @@ components:
           type: array
           items:
             type: string
-            enum: [openai, google]
+            enum: [openai, google, anthropic]
         allowed_models:
           type: array
           items:
@@ -1116,6 +1117,7 @@ components:
             - openai
             - google
             - gemini
+            - anthropic
         preferred_model:
           type: string
           example: gemini-3.7-flash
@@ -1978,6 +1980,7 @@ paths:
                     - openai
                     - google
                     - gemini
+                    - anthropic
                 key:
                   type: string
                 model:
