@@ -26,6 +26,7 @@ def _build_heldout_dir(
     root: Path,
     *,
     count: int = GA_MIN_CASES,
+    development_ids: tuple[str, ...] = (),
     trap_categories: dict[str, list[str]] | None = None,
     manifest_overrides: dict | None = None,
 ) -> Path:
@@ -34,6 +35,8 @@ def _build_heldout_dir(
     for idx in range(count):
         rec = synthetic_record()
         rec["id"] = f"ho-{idx:04d}"
+        if rec["id"] in development_ids:
+            rec["split"] = "development"
         rec["input"] = f"Question number {idx}?"
         passage = f"Passage content number {idx}."
         rec["sources"][0].update(
@@ -71,7 +74,7 @@ def _build_heldout_dir(
         "human_labeled_baseline": True,
         "cases_sha256": sha256(cases_bytes).hexdigest(),
         "total_cases": count,
-        "held_out_cases": count,
+        "held_out_cases": count - len(development_ids),
         "provenance": {
             "curator_id": "curator-01",
             "created_at": "2026-12-31T00:00:00Z",
@@ -147,3 +150,83 @@ def test_heldout_validator_rejects_bad_digest_missing_traps_and_mock_flags(tmp_p
     small = _build_heldout_dir(tmp_path / "small", count=5)
     with pytest.raises(DatasetError, match="insufficient held_out cases"):
         validate_heldout_directory(small, tier="ga")
+
+
+@pytest.mark.parametrize(
+    ("development_ids", "missing"),
+    [
+        (("ho-0000",), "negation"),
+        (("ho-0001",), "numeric_trap"),
+        (("ho-0000", "ho-0001"), "negation.*numeric_trap"),
+    ],
+)
+def test_development_traps_cannot_satisfy_held_out_coverage(
+    tmp_path, development_ids, missing
+):
+    directory = _build_heldout_dir(
+        tmp_path,
+        count=GA_MIN_CASES + len(development_ids),
+        development_ids=development_ids,
+    )
+    with pytest.raises(DatasetError, match=missing):
+        validate_heldout_directory(directory)
+
+
+def test_mixed_dataset_reports_only_held_out_coverage(tmp_path):
+    directory = _build_heldout_dir(
+        tmp_path,
+        count=GA_MIN_CASES + 1,
+        development_ids=("ho-0002",),
+        trap_categories={
+            "ho-0000": ["negation"],
+            "ho-0001": ["numeric_trap"],
+            "ho-0002": ["negation", "numeric_trap", "development_only"],
+        },
+    )
+    with pytest.raises(DatasetError, match="trap_counts"):
+        validate_heldout_directory(directory)
+
+    path = directory / HELDOUT_MANIFEST_NAME
+    manifest = json.loads(path.read_bytes())
+    manifest["trap_counts"] = {"negation": 1, "numeric_trap": 1}
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    summary = validate_heldout_directory(directory)
+    assert summary["total_cases"] == GA_MIN_CASES + 1
+    assert summary["held_out_cases"] == GA_MIN_CASES
+    assert summary["category_counts"] == {"ordinary": GA_MIN_CASES}
+    assert summary["trap_counts"] == {"negation": 1, "numeric_trap": 1}
+
+    # Development tags still have to be well-formed.
+    manifest["trap_categories"]["ho-0002"] = ["negation", "negation"]
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(DatasetError, match="duplicate tag"):
+        validate_heldout_directory(directory)
+
+
+def test_heldout_validator_parses_only_the_bytes_bound_to_the_manifest(
+    tmp_path, monkeypatch
+):
+    directory = _build_heldout_dir(tmp_path)
+    cases = directory / HELDOUT_CASES_NAME
+    valid_replacement = cases.read_bytes()
+    invalid_snapshot = b"private-invalid-json\n"
+    cases.write_bytes(invalid_snapshot)
+    path = directory / HELDOUT_MANIFEST_NAME
+    manifest = json.loads(path.read_bytes())
+    manifest["cases_sha256"] = sha256(invalid_snapshot).hexdigest()
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    read_bytes = Path.read_bytes
+
+    def replace_after_read(file):
+        snapshot = read_bytes(file)
+        if file == cases:
+            file.write_bytes(valid_replacement)
+        return snapshot
+
+    monkeypatch.setattr(Path, "read_bytes", replace_after_read)
+    with pytest.raises(DatasetError, match="line 1") as error:
+        validate_heldout_directory(directory)
+    assert "private-invalid-json" not in str(error.value)
+    assert read_bytes(cases) == valid_replacement
+    with pytest.raises(DatasetError, match="digest mismatch"):
+        validate_heldout_directory(directory)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Iterable
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -82,20 +83,23 @@ def _validate_groups(rows: list[dict]) -> None:
 
 def load_dataset(path: Path) -> list[dict]:
     """Import private records in memory, with no live I/O apart from the file."""
-    records = []
     with path.open("rb") as stream:
-        for number, raw in enumerate(stream, 1):
-            try:
-                row = json.loads(raw.decode("utf-8"), object_pairs_hook=_object)
-                # Also reject escaped, unpaired surrogates and non-finite values.
-                _canonical(row)
-                records.append(validate_record(row))
-            except (DatasetError, RecordError) as exc:
-                raise DatasetError(f"line {number}, {exc}") from None
-            except (ValueError, RecursionError):
-                raise DatasetError(
-                    f"line {number} contains invalid UTF-8 JSON"
-                ) from None
+        return _load_records(stream)
+
+
+def _load_records(stream: Iterable[bytes]) -> list[dict]:
+    """Apply the same record and split checks to file and snapshot bytes."""
+    records = []
+    for number, raw in enumerate(stream, 1):
+        try:
+            row = json.loads(raw.decode("utf-8"), object_pairs_hook=_object)
+            # Also reject escaped, unpaired surrogates and non-finite values.
+            _canonical(row)
+            records.append(validate_record(row))
+        except (DatasetError, RecordError) as exc:
+            raise DatasetError(f"line {number}, {exc}") from None
+        except (ValueError, RecursionError):
+            raise DatasetError(f"line {number} contains invalid UTF-8 JSON") from None
     if not records:
         raise DatasetError("empty dataset")
     _validate_groups(records)
