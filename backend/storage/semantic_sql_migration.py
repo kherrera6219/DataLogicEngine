@@ -17,6 +17,7 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 
 from backend.storage.chat_index_coordination import chat_index_guard
+from backend.storage.chroma_http import ChromaHttpClient
 from backend.storage.knowledge_ownership import ownership_ids
 from backend.storage.semantic_family_verification import verify_semantic_family
 from backend.storage.semantic_index_profile import ProfiledChromaBackend
@@ -31,7 +32,7 @@ def _require_staging_prerequisites():
     raise SemanticMigrationError("semantic_migration_staging_disabled")
 
 
-def _require_managed_runtime(engine, runtime):
+def _require_managed_runtime(engine, runtime, store):
     from flask import current_app, has_app_context
     from extensions import db
 
@@ -41,6 +42,35 @@ def _require_managed_runtime(engine, runtime):
         or db.engine is not engine
     ):
         raise SemanticMigrationError("semantic_migration_authority_invalid")
+    manager = current_app.extensions.get("dle_data_plane_manager")
+    ledger = current_app.extensions.get("dle_migration_ledger")
+    if (
+        manager is None
+        or not isinstance(ledger, dict)
+        or ledger.get("status") != "ready"
+    ):
+        raise SemanticMigrationError("semantic_migration_destination_unavailable")
+    settings = manager.connection_settings()
+    # Validate the injected client directly. A lazy client getter could issue a
+    # heartbeat to an unverified destination while checking its identity.
+    client = store._client
+    if (
+        not isinstance(settings, dict)
+        or type(client) is not ChromaHttpClient
+        or not client.matches_managed_destination(
+            settings.get("chroma_host"), settings.get("chroma_port")
+        )
+    ):
+        raise SemanticMigrationError("semantic_migration_destination_invalid")
+    return client, settings["chroma_host"], settings["chroma_port"]
+
+
+def _installation_key(runtime):
+    identity = runtime.ownership.identity
+    value = identity.installation_id if identity is not None else runtime.instance_id
+    if not value:
+        raise SemanticMigrationError("semantic_migration_identity_missing")
+    return str(value)
 
 
 def _identity_tombstoned(session, key, kind, value):
@@ -162,14 +192,23 @@ def _source(session, kind, record_id, deletion_key):
     }
 
 
-def stage_semantic_sql_batch(*, engine, runtime, rag, kind, cursor=None, limit=25):
+def stage_semantic_sql_batch(
+    *, engine, runtime, rag, kind, cursor=None, limit=25, cancel_event=None
+):
     """Stage one bounded, retryable batch; return the last committed cursor.
 
     A failed batch returns no cursor: retry the previous one, replacing each
     family idempotently. Cursor is an opaque SQL UUID, not evidence of parity.
+    Cancellation is cooperative. A completed write is verified before yielding
+    the mutation lock, even if cancellation arrives during the write.
     """
     _require_staging_prerequisites()
 
+    def check_cancelled():
+        if cancel_event is not None and cancel_event.is_set():
+            raise SemanticMigrationError("semantic_migration_cancelled")
+
+    check_cancelled()
     from models import ChatMessage, IngestionChunk
 
     if (
@@ -179,38 +218,57 @@ def stage_semantic_sql_batch(*, engine, runtime, rag, kind, cursor=None, limit=2
         or isinstance(limit, bool)
         or not 1 <= limit <= 100
         or not rag._uses_local_model()
-        or not isinstance(rag._get_vector_store(), ProfiledChromaBackend)
     ):
         raise SemanticMigrationError("semantic_migration_configuration_invalid")
-    _require_managed_runtime(engine, runtime)
-    identity = runtime.ownership.identity
-    identity_value = (
-        identity.installation_id if identity is not None else runtime.instance_id
-    )
-    if not identity_value:
-        raise SemanticMigrationError("semantic_migration_identity_missing")
-    deletion_key = str(identity_value)
+    store = rag._get_vector_store()
+    if not isinstance(store, ProfiledChromaBackend):
+        raise SemanticMigrationError("semantic_migration_configuration_invalid")
+    destination = _require_managed_runtime(engine, runtime, store)
+    profile_id = store.profile.profile_id
+    revision = rag.embedding_revision
+    deletion_key = _installation_key(runtime)
     try:
         after = UUID(cursor) if cursor else None
     except (TypeError, ValueError, AttributeError) as exc:
         raise SemanticMigrationError("semantic_migration_cursor_invalid") from exc
     entity = ChatMessage if kind == "chat" else IngestionChunk
-    store = rag._get_vector_store()
     logical = (
         rag.COLLECTION_CHAT_HISTORY if kind == "chat" else rag.COLLECTION_KNOWLEDGE
     )
-    with chat_index_guard(runtime.runtime_root):
-        with Session(engine) as session:
-            if session.connection().get_isolation_level() != "READ COMMITTED":
-                raise SemanticMigrationError("semantic_migration_isolation_invalid")
-            query = session.query(entity.id).order_by(entity.id)
-            if after is not None:
-                query = query.filter(entity.id > after)
-            ids = [row[0] for row in query.limit(limit + 1).all()]
-            has_more = len(ids) > limit
-            ids = ids[:limit]
-            for record_id in ids:
+
+    def check_binding():
+        if (
+            rag._get_vector_store() is not store
+            or store.profile.profile_id != profile_id
+            or rag.embedding_revision != revision
+            or _installation_key(runtime) != deletion_key
+            or _require_managed_runtime(engine, runtime, store) != destination
+        ):
+            raise SemanticMigrationError("semantic_migration_destination_changed")
+
+    # Select candidate IDs only. Re-read authority inside a separate critical
+    # section for each family so retention and live writers can run between them.
+    check_cancelled()
+    with Session(engine) as session:
+        if session.connection().get_isolation_level() != "READ COMMITTED":
+            raise SemanticMigrationError("semantic_migration_isolation_invalid")
+        query = session.query(entity.id).order_by(entity.id)
+        if after is not None:
+            query = query.filter(entity.id > after)
+        ids = [row[0] for row in query.limit(limit + 1).all()]
+    has_more = len(ids) > limit
+    ids = ids[:limit]
+    for record_id in ids:
+        check_cancelled()
+        with chat_index_guard(runtime.runtime_root):
+            check_cancelled()
+            check_binding()
+            with Session(engine) as session:
+                if session.connection().get_isolation_level() != "READ COMMITTED":
+                    raise SemanticMigrationError("semantic_migration_isolation_invalid")
                 before = _source(session, kind, record_id, deletion_key)
+                check_binding()
+                check_cancelled()
                 if kind == "chat":
                     acknowledged = rag.store_chat_message(
                         before["session_id"],
@@ -236,8 +294,9 @@ def stage_semantic_sql_batch(*, engine, runtime, rag, kind, cursor=None, limit=2
                     )
                 if not acknowledged:
                     raise SemanticMigrationError("semantic_staging_unacknowledged")
+                check_binding()
                 expected.update(store.profile.record_metadata)
-                expected["embedding_revision"] = rag.embedding_revision
+                expected["embedding_revision"] = revision
                 spans = rag._embedding_provider.chunk_spans(
                     before["text"], max_tokens=512
                 )
@@ -255,11 +314,14 @@ def stage_semantic_sql_batch(*, engine, runtime, rag, kind, cursor=None, limit=2
                 session.expire_all()
                 if _source(session, kind, record_id, deletion_key) != before:
                     raise SemanticMigrationError("semantic_source_changed")
-            return {
-                "status": "staged_not_activated",
-                "kind": kind,
-                "processed": len(ids),
-                "cursor": str(ids[-1]) if ids else cursor,
-                "has_more": has_more,
-                "profile_id": store.profile.profile_id,
-            }
+                check_binding()
+    check_binding()
+    check_cancelled()
+    return {
+        "status": "staged_not_activated",
+        "kind": kind,
+        "processed": len(ids),
+        "cursor": str(ids[-1]) if ids else cursor,
+        "has_more": has_more,
+        "profile_id": profile_id,
+    }
