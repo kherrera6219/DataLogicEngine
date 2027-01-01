@@ -223,6 +223,17 @@ def test_async_bridge_returns_value_and_propagates_error_without_loop():
         run_coro_sync_with_timeout(_boom(), timeout_seconds=2.0)
 
 
+def test_async_bridge_preserves_timeout_raised_by_coroutine():
+    original = TimeoutError("operation deadline")
+
+    async def _fail() -> None:
+        raise original
+
+    with pytest.raises(TimeoutError) as captured:
+        run_coro_sync_with_timeout(_fail(), timeout_seconds=2.0)
+    assert captured.value is original
+
+
 def test_async_bridge_cancels_task_and_child_on_timeout_without_loop():
     events: list[str] = []
 
@@ -244,7 +255,7 @@ def test_async_bridge_cancels_task_and_child_on_timeout_without_loop():
         finally:
             child.cancel()
 
-    with pytest.raises(TimeoutError):
+    with pytest.raises(TimeoutError, match=r"exceeded timeout of 0\.050s"):
         run_coro_sync_with_timeout(_slow_with_child(), timeout_seconds=0.05)
 
     assert "parent_cancelled" in events
