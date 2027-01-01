@@ -446,20 +446,31 @@ class AuditLogger:
             )
         return previous
 
-    def verify_replica_chain(
-        self, replica_file: Optional[str] = None
-    ) -> Dict[str, str]:
-        """Verify a daily replica's hash chain and raise at the first broken link.
+    def _daily_checkpoint_path(self, day: Optional[str] = None) -> str:
+        target_day = day or self.current_date
+        return os.path.join(
+            self.immutable_replica_dir, f"audit_checkpoint_{target_day}.json"
+        )
 
-        Returns a mapping of verified event hash to event id. Raises
-        ``AuditChainError`` naming the file, line, event and reason for an
-        altered entry (``event_hash_mismatch`` / ``replica_hash_mismatch``), a
-        removed or reordered entry (``previous_hash_mismatch``), a truncated
-        record (``incomplete_record``) or an unreadable record
-        (``invalid_record``).
-        """
+    def _compute_checkpoint_signature(self, payload: Dict[str, Any]) -> str:
+        if not self.immutable_hmac_secret:
+            raise AuditReplicaError("audit_replica_hmac_secret_missing")
+        canonical = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode(
+            "utf-8"
+        )
+        return hmac.new(
+            self.immutable_hmac_secret.encode("utf-8"),
+            canonical,
+            hashlib.sha256,
+        ).hexdigest()
+
+    def _verify_replica_chain_with_hashes(
+        self, replica_file: Optional[str] = None
+    ) -> tuple[Dict[str, str], List[str]]:
+        """Single O(n) pass verifying a daily replica chain and collecting replica hashes."""
         path = replica_file or self._immutable_log_file_path()
         verified: Dict[str, str] = {}
+        replica_hashes: List[str] = []
         previous = ""
         try:
             stream = open(path, "r", encoding="utf-8")
@@ -523,7 +534,167 @@ class AuditLogger:
                     )
                 previous = stored_replica_hash
                 verified[stored_event_hash] = str(event_id or "")
+                replica_hashes.append(stored_replica_hash)
+        return verified, replica_hashes
+
+    def verify_replica_chain(
+        self, replica_file: Optional[str] = None
+    ) -> Dict[str, str]:
+        """Verify a daily replica's hash chain and raise at the first broken link.
+
+        Returns a mapping of verified event hash to event id. Raises
+        ``AuditChainError`` naming the file, line, event and reason for an
+        altered entry (``event_hash_mismatch`` / ``replica_hash_mismatch``), a
+        removed or reordered entry (``previous_hash_mismatch``), a truncated
+        record (``incomplete_record``) or an unreadable record
+        (``invalid_record``).
+        """
+        verified, _ = self._verify_replica_chain_with_hashes(replica_file)
         return verified
+
+    def write_daily_checkpoint(self, day: Optional[str] = None) -> Dict[str, Any]:
+        """Write an HMAC-signed daily checkpoint anchor for a verified replica chain."""
+        if not self.immutable_replica_enabled:
+            raise AuditReplicaError("audit_replica_disabled")
+        target_day = day or self.current_date
+        if not re.fullmatch(r"\d{8}", target_day):
+            raise ValueError("checkpoint_day_invalid")
+        replica_path = os.path.join(
+            self.immutable_replica_dir, f"audit_immutable_{target_day}.jsonl"
+        )
+        checkpoint_path = self._daily_checkpoint_path(target_day)
+        with _replica_guard(self.immutable_replica_dir):
+            _, replica_hashes = self._verify_replica_chain_with_hashes(replica_path)
+            payload: Dict[str, Any] = {
+                "schema": "dle.audit-checkpoint.v1",
+                "day": target_day,
+                "entry_count": len(replica_hashes),
+                "tail_hash": replica_hashes[-1] if replica_hashes else "",
+                "created_at": datetime.now(UTC).isoformat(),
+            }
+            signed = {
+                **payload,
+                "signature": self._compute_checkpoint_signature(payload),
+            }
+            tmp_path = f"{checkpoint_path}.{uuid.uuid4().hex}.tmp"
+            try:
+                with open(tmp_path, "x", encoding="utf-8") as stream:
+                    json.dump(signed, stream, sort_keys=True, indent=2)
+                    stream.write("\n")
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                os.replace(tmp_path, checkpoint_path)
+            finally:
+                if os.path.exists(tmp_path):
+                    os.unlink(tmp_path)
+        return signed
+
+    def _validate_checkpoint_against_hashes(
+        self,
+        *,
+        target_day: str,
+        checkpoint_path: str,
+        replica_hashes: List[str],
+        strict_exact_count: bool = False,
+    ) -> Dict[str, Any]:
+        try:
+            raw = Path(checkpoint_path).read_text(encoding="utf-8")
+        except OSError as exc:
+            raise AuditChainError(
+                file=checkpoint_path,
+                line=None,
+                event_id=None,
+                reason="checkpoint_unreadable",
+            ) from exc
+        try:
+            checkpoint = json.loads(raw)
+            if not isinstance(checkpoint, dict):
+                raise ValueError("checkpoint_not_object")
+            signature = checkpoint["signature"]
+            schema = checkpoint["schema"]
+            cp_day = checkpoint["day"]
+            entry_count = checkpoint["entry_count"]
+            tail_hash = checkpoint["tail_hash"]
+            created_at = checkpoint["created_at"]
+            if (
+                schema != "dle.audit-checkpoint.v1"
+                or cp_day != target_day
+                or type(entry_count) is not int
+                or entry_count < 0
+                or not isinstance(tail_hash, str)
+                or not isinstance(created_at, str)
+                or not isinstance(signature, str)
+            ):
+                raise ValueError("checkpoint_fields_invalid")
+        except (ValueError, TypeError, KeyError) as exc:
+            raise AuditChainError(
+                file=checkpoint_path,
+                line=None,
+                event_id=None,
+                reason="checkpoint_invalid",
+            ) from exc
+
+        unsigned = {
+            key: value for key, value in checkpoint.items() if key != "signature"
+        }
+        expected_sig = self._compute_checkpoint_signature(unsigned)
+        if not hmac.compare_digest(signature, expected_sig):
+            raise AuditChainError(
+                file=checkpoint_path,
+                line=None,
+                event_id=None,
+                reason="checkpoint_signature_invalid",
+            )
+        if len(replica_hashes) < entry_count or (
+            strict_exact_count and len(replica_hashes) != entry_count
+        ):
+            raise AuditChainError(
+                file=checkpoint_path,
+                line=entry_count,
+                event_id=None,
+                reason="checkpoint_count_mismatch",
+            )
+        actual_anchor = replica_hashes[entry_count - 1] if entry_count > 0 else ""
+        if not hmac.compare_digest(actual_anchor, tail_hash):
+            raise AuditChainError(
+                file=checkpoint_path,
+                line=entry_count,
+                event_id=None,
+                reason="checkpoint_tail_hash_mismatch",
+            )
+        return {
+            "verified": True,
+            "day": target_day,
+            "checkpoint_file": checkpoint_path,
+            "checkpoint_entry_count": entry_count,
+            "replica_entry_count": len(replica_hashes),
+            "tail_hash": tail_hash,
+        }
+
+    def verify_daily_checkpoint(
+        self,
+        day: Optional[str] = None,
+        checkpoint_file: Optional[str] = None,
+        *,
+        strict_exact_count: bool = False,
+    ) -> Dict[str, Any]:
+        """Verify a daily replica chain against its HMAC-signed checkpoint anchor."""
+        if not self.immutable_replica_enabled:
+            raise AuditReplicaError("audit_replica_disabled")
+        target_day = day or self.current_date
+        if not re.fullmatch(r"\d{8}", target_day):
+            raise ValueError("checkpoint_day_invalid")
+        replica_path = os.path.join(
+            self.immutable_replica_dir, f"audit_immutable_{target_day}.jsonl"
+        )
+        checkpoint_path = checkpoint_file or self._daily_checkpoint_path(target_day)
+        _, replica_hashes = self._verify_replica_chain_with_hashes(replica_path)
+        return self._validate_checkpoint_against_hashes(
+            target_day=target_day,
+            checkpoint_path=checkpoint_path,
+            replica_hashes=replica_hashes,
+            strict_exact_count=strict_exact_count,
+        )
 
     def _append_immutable_replica(
         self, audit_event: Dict[str, Any], *, required: bool = False
@@ -1275,9 +1446,20 @@ class AuditLogger:
                     self.immutable_replica_dir, f"audit_immutable_{day}.jsonl"
                 )
                 if os.path.exists(replica_file):
-                    summary["replica_entries_verified"] += len(
-                        self.verify_replica_chain(replica_file)
+                    verified_map, replica_hashes = (
+                        self._verify_replica_chain_with_hashes(replica_file)
                     )
+                    summary["replica_entries_verified"] += len(verified_map)
+                    checkpoint_path = self._daily_checkpoint_path(day)
+                    if os.path.exists(checkpoint_path):
+                        self._validate_checkpoint_against_hashes(
+                            target_day=day,
+                            checkpoint_path=checkpoint_path,
+                            replica_hashes=replica_hashes,
+                        )
+                        summary["checkpoints_verified"] = (
+                            summary.get("checkpoints_verified", 0) + 1
+                        )
             summary["records_verified"] += len(self._verified_day_events(day))
             summary["days"].append(day)
         summary["verified"] = True

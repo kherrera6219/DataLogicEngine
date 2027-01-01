@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-09-029 |
 | Title | Release signing and supply-chain verification |
-| Document version | v1.0.0 |
+| Document version | v1.1.0 |
 | Last updated | 2026-12-31 |
 | Product version | 4.6.0 |
 | Status | Reference |
@@ -77,13 +77,20 @@ installer bytes:
      ```powershell
      gh attestation verify "DataLogicEngine Setup 4.6.0.exe" --repo kherrera6219/DataLogicEngine
      ```
-2. **Sigstore `cosign` verification:**
+2. **Sigstore `cosign` SLSA L3 verification:**
    - `sigstore/cosign-installer` is pinned to a 40-character SHA in
      `.github/workflows/security.yml`.
    - Release target check (after production signing enrollment):
      ```powershell
-     cosign verify-attestation --type slsaprovenance "DataLogicEngine Setup 4.6.0.exe"
+     cosign verify-attestation `
+       --type slsaprovenance `
+       --certificate-identity-regexp "^https://github\.com/kherrera6219/DataLogicEngine/\.github/workflows/release-installer-signing\.yml@refs/tags/v" `
+       --certificate-oidc-issuer "https://token.actions.githubusercontent.com" `
+       "DataLogicEngine Setup 4.6.0.exe"
      ```
+   - Fail closed if the attestation predicate is missing, the `source_digest`
+     does not match the release tag commit, or the subject SHA-256 differs from
+     the verified installer binary.
 3. **Workflow pin governance:** Every external action across all workflows is
    verified to use a 40-character commit SHA via:
    ```powershell
@@ -136,17 +143,32 @@ settings to reduce environment-driven variance across clean builds:
 
 | Layer | Flag / setting | Purpose |
 |---|---|---|
-| Shared environment | `SOURCE_DATE_EPOCH` | UTC Unix timestamp derived from `git log -1 --format=%ct` when unset |
+| Shared environment | `SOURCE_DATE_EPOCH` | UTC Unix timestamp derived from `git log -1 --format=%ct` when unset (fail-closed in `release-installer-signing.yml`) |
 | Shared environment | `TZ=UTC` | Eliminates local timezone drift in embedded timestamps |
-| PyInstaller (`scripts/build_backend.py`) | `PYTHONHASHSEED=0`, `backend.spec --noconfirm`, pinned `requirements.lock` | Stabilizes Python hash ordering and dependency inputs |
+| PyInstaller (`scripts/build_backend.py`) | `PYTHONHASHSEED=0`, `PYTHONUTF8=1`, `backend.spec --noconfirm`, pinned `requirements.lock` | Stabilizes Python hash ordering, text encoding, and dependency inputs |
 | Next.js (`frontend/next.config.ts`) | `BUILD_MODE=electron`, `NEXT_TELEMETRY_DISABLED=1`, `npm ci` | Produces static export (`out/`) with no telemetry egress and locked packages |
-| NSIS / `electron-builder` (`frontend/electron-builder.yml`) | `asar: true`, `compression: normal`, `electronFuses`, `win.verifyUpdateCodeSignature: true`, `nsis.deleteAppDataOnUninstall: false` | Pins archive format/compression, enforces embedded ASAR integrity fuses, and preserves user data on uninstall |
+| NSIS / `electron-builder` (`frontend/electron-builder.yml`) | `asar: true`, `compression: normal`, `-c.compression=normal --publish never`, `electronFuses`, `win.verifyUpdateCodeSignature: true`, `nsis.deleteAppDataOnUninstall: false` | Pins archive format/compression, prevents accidental publish egress, enforces embedded ASAR integrity fuses, and preserves user data on uninstall |
 
-**Honesty boundary:** Deterministic flags reduce build variance, but
-bit-for-bit PE/NSIS reproducibility is **not yet claimed**. Compare two clean
-Windows builds using `scripts/compare_release_content_inventories.py` and
-account for Authenticode signature/timestamp differences before claiming
-reproducibility.
+### 3/3 reproducible-build verification gate (open)
+
+Before claiming reproducible builds for a production release candidate, run
+**three (3) independent clean builds** from the exact same tagged commit and
+pinned toolchain (`requirements.lock`, `frontend/package-lock.json`, pinned
+Python/Node/OCR tool versions, identical `SOURCE_DATE_EPOCH`, `PYTHONHASHSEED=0`,
+`PYTHONUTF8=1`, and `TZ=UTC`):
+
+1. Generate normalized payload inventories for builds 1, 2, and 3 via
+   `scripts/generate_release_content_inventory.py`.
+2. Verify all three pairs match (`1==2`, `2==3`, `1==3`) using
+   `scripts/compare_release_content_inventories.py` (payload hashes and entry
+   sets must be byte-identical; document any Authenticode PE signature/timestamp
+   overlay separately).
+3. Archive all three SHA-256 digests and comparison reports with the release
+   evidence bundle.
+
+**Honesty boundary:** Deterministic flags reduce build variance, but the
+**3/3 reproducible-build gate has not yet been executed** and bit-for-bit
+PE/NSIS reproducibility is **not yet claimed**.
 
 ## Microsoft Store and WACK checklist
 

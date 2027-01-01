@@ -20,7 +20,7 @@ try {
 
     Set-Location $FrontendDir
 
-    # 1. Environment Preparation (signing mode + deterministic build flags, UP-6.3)
+    # 1. Environment Preparation (signing mode + deterministic build flags, UP-6.3 / UP-7.5)
     if (-not $env:SOURCE_DATE_EPOCH) {
         $gitEpoch = (& git -C $RepoRoot log -1 --format=%ct 2>$null | Out-String).Trim()
         if ($LASTEXITCODE -eq 0 -and $gitEpoch -match '^\d+$') {
@@ -31,9 +31,10 @@ try {
         }
     }
     $env:PYTHONHASHSEED = "0"
+    $env:PYTHONUTF8 = "1"
     $env:TZ = "UTC"
     $env:NEXT_TELEMETRY_DISABLED = "1"
-    Write-Host "Deterministic flags: SOURCE_DATE_EPOCH=$($env:SOURCE_DATE_EPOCH) PYTHONHASHSEED=0 TZ=UTC NEXT_TELEMETRY_DISABLED=1" -ForegroundColor DarkGray
+    Write-Host "Deterministic flags: SOURCE_DATE_EPOCH=$($env:SOURCE_DATE_EPOCH) PYTHONHASHSEED=0 PYTHONUTF8=1 TZ=UTC NEXT_TELEMETRY_DISABLED=1" -ForegroundColor DarkGray
 
     $hasCodeSigningMaterial = [bool]($env:CSC_LINK) -or [bool]($env:WIN_CSC_LINK)
     if ($hasCodeSigningMaterial) {
@@ -110,7 +111,7 @@ try {
     # 5. Packaging with electron-builder (capture exit code from native command before Tee-Object)
     Write-Host "Running electron-builder for NSIS distribution..." -ForegroundColor Green
     $BuildLog = Join-Path $FrontendDir "nsis_build.log"
-    npx electron-builder --win --config electron-builder.yml 2>&1 | Tee-Object -FilePath $BuildLog
+    npx electron-builder --win --config electron-builder.yml -c.compression=normal --publish never 2>&1 | Tee-Object -FilePath $BuildLog
     $BuilderExitCode = $LASTEXITCODE
     if ($BuilderExitCode -ne 0) {
         throw "electron-builder failed (exit $BuilderExitCode); see $BuildLog"

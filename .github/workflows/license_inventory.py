@@ -12,6 +12,12 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[2]
 SERVICE_ROLES = {"postgresql", "redis", "neo4j", "chromadb", "object_store_candidate"}
 SHA256 = r"[0-9a-f]{64}"
+# Owner/legal approval is required before adding any copyleft identifier here.
+APPROVED_COPYLEFT_LICENSES: frozenset[str] = frozenset()
+_COPYLEFT_TOKEN_RE = re.compile(
+    r"\b(?:AGPL|GPL|LGPL|SSPL|BSL|CDDL|CPL|EPL|EUPL|OSL|RPL)(?:-[0-9.]+(?:-(?:only|or-later))?)?\b",
+    re.IGNORECASE,
+)
 
 # Reproduce from npm tarballs matching these lock integrities. Check package/package.json
 # name and version, then SHA-256 the unmodified package/LICENSE member. CI compares
@@ -199,9 +205,92 @@ def ocr_notices_inventory(text: str) -> dict[str, Any]:
     return {"package_count": len(packages), "packages": packages}
 
 
+def _check_strict_license_value(
+    scope: str,
+    name: str,
+    value: str,
+    violations: list[str],
+    *,
+    label: str = "license",
+) -> None:
+    if "NOASSERTION" in value.upper():
+        violations.append(f"noassertion:{scope}:{name}:{label}={value}")
+        return
+    if value.strip() in APPROVED_COPYLEFT_LICENSES:
+        return
+    if _COPYLEFT_TOKEN_RE.search(value):
+        violations.append(f"unapproved_copyleft:{scope}:{name}:{label}={value}")
+
+
+def strict_violations(report: dict[str, Any], root: Path = ROOT) -> list[str]:
+    """Return strict-mode license compliance violations (UP-7.6).
+
+    Flags any ``NOASSERTION`` marker (including OCR ``upstream_spdx``), any
+    missing license file / notice file, and any unapproved copyleft identifier.
+    """
+    violations: list[str] = []
+    if not (root / "THIRD-PARTY-NOTICES.txt").is_file():
+        violations.append("missing_license_file:repo:THIRD-PARTY-NOTICES.txt")
+    if not (root / "deploy/ocr/THIRD-PARTY-NOTICES.txt").is_file():
+        violations.append(
+            "missing_license_file:repo:deploy/ocr/THIRD-PARTY-NOTICES.txt"
+        )
+    for role, row in sorted((report.get("services") or {}).items()):
+        lic = row.get("license")
+        if not isinstance(lic, str) or not lic.strip():
+            violations.append(f"missing_license_file:services:{role}")
+        else:
+            _check_strict_license_value("services", role, lic, violations)
+    for path, row in sorted((report.get("frontend") or {}).items()):
+        lic = row.get("license")
+        if lic is None:
+            evidence = row.get("license_file")
+            if (
+                not isinstance(evidence, dict)
+                or not evidence.get("path")
+                or not evidence.get("sha256")
+                or not evidence.get("declaration")
+            ):
+                violations.append(f"missing_license_file:frontend:{path}")
+            else:
+                _check_strict_license_value(
+                    "frontend",
+                    path,
+                    str(evidence["declaration"]),
+                    violations,
+                    label="license_file.declaration",
+                )
+        elif isinstance(lic, str):
+            _check_strict_license_value("frontend", path, lic, violations)
+        else:
+            violations.append(f"missing_license_file:frontend:{path}")
+    ocr_packages = (report.get("ocr_notices") or {}).get("packages") or {}
+    for pkg_name, row in sorted(ocr_packages.items()):
+        lic = row.get("license")
+        if not isinstance(lic, str) or not lic.strip():
+            violations.append(f"missing_license_file:ocr:{pkg_name}")
+        else:
+            _check_strict_license_value("ocr", pkg_name, lic, violations)
+        upstream = row.get("upstream_spdx")
+        if isinstance(upstream, str) and upstream.strip():
+            _check_strict_license_value(
+                "ocr",
+                pkg_name,
+                upstream,
+                violations,
+                label="upstream_spdx",
+            )
+    return violations
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--json-report", type=Path, required=True)
+    parser.add_argument(
+        "--strict",
+        action="store_true",
+        help="Fail on any NOASSERTION, missing license file, or unapproved copyleft license",
+    )
     args = parser.parse_args(argv)
     report: dict[str, Any]
     try:
@@ -237,11 +326,20 @@ def main(argv: list[str] | None = None) -> int:
         print(
             f"Python: {len(pins)} pins without license metadata. Redistribution review remains open."
         )
+        if args.strict:
+            violations = strict_violations(report, ROOT)
+            report["strict"] = True
+            report["strict_violations"] = violations
+            if violations:
+                report["status"] = "failed_strict"
+                print(
+                    f"Strict license gate failed with {len(violations)} violation(s)."
+                )
     args.json_report.parent.mkdir(parents=True, exist_ok=True)
     args.json_report.write_text(
         json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
-    return int(report["status"] == "failed")
+    return int(report["status"] in {"failed", "failed_strict"})
 
 
 if __name__ == "__main__":

@@ -226,6 +226,149 @@ class LicenseInventoryTests(unittest.TestCase):
         self.assertIn("libiconv-2.dll", root_notices)
         self.assertIn("three (3) years", root_notices)
 
+    def _write_fixture(
+        self,
+        root: Path,
+        *,
+        service_license: str = "Apache-2.0",
+        npm_license: str = "MIT",
+        ocr_license: str = "MIT",
+        ocr_upstream_spdx: str | None = None,
+        include_root_notices: bool = True,
+    ) -> Path:
+        lock = service_lock()
+        for row in lock["services"].values():
+            row["license"] = service_license
+        (root / "deploy/ocr").mkdir(parents=True, exist_ok=True)
+        (root / "frontend").mkdir(parents=True, exist_ok=True)
+        (root / "deploy/internal-data-plane.candidate-lock.json").write_text(
+            json.dumps(lock), encoding="utf-8"
+        )
+        (root / "frontend/package-lock.json").write_text(
+            json.dumps(npm_lock(license=npm_license)), encoding="utf-8"
+        )
+        (root / "requirements.lock").write_text(
+            f"example==1 --hash=sha256:{HASH}\n", encoding="utf-8"
+        )
+        ocr_text = ocr_notice_block(lic=ocr_license)
+        if ocr_upstream_spdx is not None:
+            ocr_text += f"Upstream SPDX    {ocr_upstream_spdx}\n"
+        (root / "deploy/ocr/THIRD-PARTY-NOTICES.txt").write_text(
+            ocr_text, encoding="utf-8"
+        )
+        if include_root_notices:
+            (root / "THIRD-PARTY-NOTICES.txt").write_text("notices\n", encoding="utf-8")
+        return root / "report.json"
+
+    def test_strict_mode_passes_on_permissive_fixture_with_notices(self):
+        with (
+            tempfile.TemporaryDirectory() as temp,
+            patch.object(inventory, "ROOT", Path(temp)),
+            redirect_stdout(io.StringIO()),
+        ):
+            output = self._write_fixture(Path(temp))
+            self.assertEqual(
+                inventory.main(["--json-report", str(output), "--strict"]), 0
+            )
+            report = json.loads(output.read_text(encoding="utf-8"))
+            self.assertTrue(report["strict"])
+            self.assertEqual(report["strict_violations"], [])
+            self.assertEqual(
+                report["status"], "inventory_complete_for_services_and_frontend"
+            )
+
+    def test_strict_mode_flags_noassertion_missing_notice_and_copyleft(self):
+        cases = [
+            (
+                "ocr-noassertion",
+                {"ocr_upstream_spdx": "NOASSERTION"},
+                "noassertion:ocr:",
+            ),
+            (
+                "missing-root-notices",
+                {"include_root_notices": False},
+                "missing_license_file:repo:THIRD-PARTY-NOTICES.txt",
+            ),
+            (
+                "service-gpl",
+                {"service_license": "GPL-3.0"},
+                "unapproved_copyleft:services:",
+            ),
+            (
+                "service-agpl",
+                {"service_license": "AGPL-3.0-selected-from-tri-license"},
+                "unapproved_copyleft:services:",
+            ),
+            (
+                "npm-lgpl",
+                {"npm_license": "LGPL-3.0-or-later"},
+                "unapproved_copyleft:frontend:",
+            ),
+            (
+                "ocr-gpl",
+                {"ocr_license": "BSD-2-Clause AND GPL-2.0-or-later"},
+                "unapproved_copyleft:ocr:",
+            ),
+        ]
+        for label, kwargs, expected_prefix in cases:
+            with (
+                self.subTest(case=label),
+                tempfile.TemporaryDirectory() as temp,
+                patch.object(inventory, "ROOT", Path(temp)),
+                redirect_stdout(io.StringIO()),
+            ):
+                output = self._write_fixture(Path(temp), **kwargs)
+                # Default mode stays backwards-compatible (exits 0).
+                self.assertEqual(inventory.main(["--json-report", str(output)]), 0)
+                default_report = json.loads(output.read_text(encoding="utf-8"))
+                self.assertNotIn("strict", default_report)
+                # --strict must fail closed and record the exact violation.
+                self.assertEqual(
+                    inventory.main(["--json-report", str(output), "--strict"]), 1
+                )
+                strict_report = json.loads(output.read_text(encoding="utf-8"))
+                self.assertEqual(strict_report["status"], "failed_strict")
+                self.assertTrue(
+                    any(
+                        v.startswith(expected_prefix)
+                        for v in strict_report["strict_violations"]
+                    ),
+                    strict_report["strict_violations"],
+                )
+
+    def test_strict_mode_flags_missing_frontend_license_file_evidence(self):
+        report = {
+            "services": {},
+            "frontend": {"node_modules/missing": {"version": "1.0.0", "license": None}},
+            "ocr_notices": {"packages": {}},
+        }
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "deploy/ocr").mkdir(parents=True)
+            (root / "THIRD-PARTY-NOTICES.txt").write_text("ok\n", encoding="utf-8")
+            (root / "deploy/ocr/THIRD-PARTY-NOTICES.txt").write_text(
+                "ok\n", encoding="utf-8"
+            )
+            violations = inventory.strict_violations(report, root)
+            self.assertEqual(
+                violations, ["missing_license_file:frontend:node_modules/missing"]
+            )
+
+    def test_strict_mode_fails_on_current_repo_open_gaps(self):
+        with tempfile.TemporaryDirectory() as temp, redirect_stdout(io.StringIO()):
+            output = Path(temp) / "strict-repo.json"
+            self.assertEqual(
+                inventory.main(["--json-report", str(output), "--strict"]), 1
+            )
+            report = json.loads(output.read_text(encoding="utf-8"))
+            self.assertEqual(report["status"], "failed_strict")
+            self.assertTrue(
+                any("unapproved_copyleft:" in v for v in report["strict_violations"])
+            )
+            self.assertTrue(
+                any("noassertion:" in v for v in report["strict_violations"])
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

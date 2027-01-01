@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ENG-007 |
 | Title | Maintenance and disaster-recovery plan |
-| Document version | v1.5.0 |
+| Document version | v1.5.1 |
 | Last updated | 2026-12-31 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -211,6 +211,41 @@ protected-volume failure, foreign service identity, object/graph/vector drift,
 interrupted migration/update, deleted active data with retained backup, provider
 offline, gateway/MCP job interruption, and rollback/retry without duplicate
 provider/tool effects.
+
+### Automated isolated DR chaos drills (UP-7.5)
+
+`tests/storage/test_restore_managed_backup.py` exercises four deterministic
+chaos scenarios against isolated `tmp_path` fixtures (never touching the live
+or retained December 26 profile):
+
+- **Kill mid-backup:** export abort (`RuntimeError` and `KeyboardInterrupt`)
+  leaves zero `.dlebackup` archives and zero `.dle-backup-*` staging folders.
+- **Corrupt manifest:** malformed `manifest.json` or altered metadata with a
+  stale HMAC fails closed with `backup_manifest_invalid` /
+  `backup_manifest_signature_invalid` before touching the target root.
+- **Tampered archive:** bit-flipped ciphertext/tag, truncated file, and invalid
+  archive header magic all fail closed without activating a restore.
+- **Interrupted restore:** a pending `.restore-pending` marker blocks new
+  restores (`restore_recovery_required`), and
+  `scripts/restore_managed_backup.py --recover-pending` restores the prior root
+  idempotently.
+
+## Supply-chain verification before rebuild recovery (SLSA L3)
+
+When disaster recovery requires rebuilding or downloading a replacement
+installer artifact after compromise or host loss, verify supply-chain integrity
+before restoring customer data (see [`docs/RELEASE_SIGNING.md`](RELEASE_SIGNING.md)):
+
+1. **SLSA L3 provenance verification (gate open until `HD-5` / `CR-E4` enrollment):**
+   ```powershell
+   gh attestation verify "DataLogicEngine Setup 4.6.0.exe" --repo kherrera6219/DataLogicEngine
+   cosign verify-attestation --type slsaprovenance "DataLogicEngine Setup 4.6.0.exe"
+   ```
+2. **3/3 reproducible-build verification gate (open, not yet executed):** confirm
+   three independent clean builds from the same pinned commit match in
+   `scripts/compare_release_content_inventories.py` and SHA-256 payload digests
+   (excluding Authenticode signature/timestamp overlays) before lifting
+   `qualification_only`.
 
 ## Disaster and security events
 
