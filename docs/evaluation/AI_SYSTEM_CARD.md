@@ -8,7 +8,7 @@
 |---|---|
 | Document ID | DLE-ASR-003 |
 | Title | AI system card and evaluation report |
-| Document version | v1.5.7 |
+| Document version | v1.5.8 |
 | Last updated | 2026-12-31 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -80,7 +80,7 @@ workflows make no provider call.
 
 Source authority: `docs/spec-exports/ka_registry_213.yaml` (manifest
 `2026.08.11-al10.2`) and `reports/evals/algorithm_observations.json`
-(captured at commit `903146de98cb70226f2c69c995d3475a0f56e21d`).
+(captured at commit `562836b6642712fa12c31108dff61d0f9393242a`).
 
 | Inventory metric | Value |
 |---|---|

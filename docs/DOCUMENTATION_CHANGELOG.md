@@ -6,17 +6,57 @@
 |---|---|
 | Document ID | DLE-00-005 |
 | Title | Documentation collection changelog |
-| Document version | v1.0.48 |
+| Document version | v1.0.50 |
 | Last updated | 2026-12-31 |
 | Status | Reference |
 | Owner | Platform Engineering |
 | Audience | Readers, maintainers and reviewers |
 | Product version | 4.6.0 |
-| Collection release | 2026.12.31.16 |
+| Collection release | 2026.12.31.18 |
 
 Generated from the [document register](document-register.json).
 
 See the [application changelog](../CHANGELOG.md) for product changes.
+
+## 2026.12.31.18 · Application 4.6.0
+
+Phase 7 Wave 7A: refresh AI_SYSTEM_CARD after CR-D5 capture
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.50 | Document register |
+| DLE-00-004 | 1.0.50 | Master documentation index |
+| DLE-00-005 | 1.0.50 | Documentation collection changelog |
+| DLE-00-006 | 1.0.50 | Documentation portal |
+| DLE-00-007 | 2.20.51 | Collection version |
+| DLE-00-008 | 1.0.50 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.49 | Governed trace explorer |
+| DLE-90-002 | 1.0.50 | Documentation bill of materials |
+| DLE-90-003 | 1.0.50 | Documentation disposition crosswalk |
+| DLE-ASR-003 | 1.5.8 | AI system card and evaluation report |
+
+## 2026.12.31.17 · Application 4.6.0
+
+Phase 7 Wave 7A: egress CI, strict CSP, FIPS/DEK, schema parity, DR chaos, O(n) audit, W3C traces, soak, 500-pt fuzz
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.49 | Document register |
+| DLE-00-004 | 1.0.49 | Master documentation index |
+| DLE-00-005 | 1.0.49 | Documentation collection changelog |
+| DLE-00-006 | 1.0.49 | Documentation portal |
+| DLE-00-007 | 2.20.50 | Collection version |
+| DLE-00-008 | 1.0.49 | Documentation authority compatibility view |
+| DLE-02-002 | 1.0.1 | Cryptography and key protection |
+| DLE-04-002 | 1.0.48 | Governed trace explorer |
+| DLE-06-012 | 1.2.1 | DEPLOYMENT HARDENING |
+| DLE-06-013 | 1.0.1 | DESKTOP CSP |
+| DLE-09-029 | 1.1.0 | Release signing, SBOM, deterministic builds, and acceptance checklist |
+| DLE-90-002 | 1.0.49 | Documentation bill of materials |
+| DLE-90-003 | 1.0.49 | Documentation disposition crosswalk |
+| DLE-90-004 | 1.8.4 | File inventory |
+| DLE-ENG-004 | 1.6.6 | Security architecture and threat model |
+| DLE-ENG-007 | 1.5.1 | Maintenance and disaster-recovery plan |
 
 ## 2026.12.31.16 · Application 4.6.0
 
