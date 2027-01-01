@@ -4,6 +4,7 @@ In-process resource governor for API request concurrency caps.
 
 from __future__ import annotations
 
+import hashlib
 import os
 import threading
 from collections import defaultdict
@@ -36,13 +37,10 @@ class ResourceGovernor:
         self._inflight: defaultdict[str, int] = defaultdict(int)
 
     def _request_key(self) -> str:
-        tenant = request.headers.get("X-Tenant-ID")
-        if tenant:
-            return f"tenant:{tenant.strip().lower()}"
-
-        api_key = request.headers.get("X-API-Key")
+        api_key = (request.headers.get("X-API-Key") or "").strip()
         if api_key:
-            return f"api_key:{api_key[:12]}"
+            key_digest = hashlib.sha256(api_key.encode("utf-8")).hexdigest()[:24]
+            return f"api_key:{key_digest}"
 
         if getattr(current_user, "is_authenticated", False):
             user_id = getattr(current_user, "id", None) or getattr(
@@ -98,6 +96,7 @@ class ResourceGovernor:
         request_key = getattr(g, "resource_governor_key", None)
         if not request_key:
             return
+        g.resource_governor_key = None
 
         with self._lock:
             current = self._inflight.get(request_key, 0)
@@ -124,9 +123,8 @@ def configure_resource_governor(app) -> ResourceGovernor:
     def _acquire_governor_slot():
         return governor.acquire_or_reject()
 
-    @app.after_request
-    def _release_governor_slot(response):
+    @app.teardown_request
+    def _release_governor_slot(_exc=None):
         governor.release()
-        return response
 
     return governor
