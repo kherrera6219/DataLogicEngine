@@ -1,5 +1,11 @@
+import uuid
+from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
+
 import pytest
-from unittest.mock import patch
+from flask import Flask
+
+from backend import websocket as ws
 from backend.websocket import (
     handle_chat_message,
     handle_connect,
@@ -10,7 +16,6 @@ from backend.websocket import (
     handle_leave_run_room,
     init_socketio,
 )
-from flask import Flask
 
 
 @pytest.fixture
@@ -24,7 +29,15 @@ def app():
 @pytest.fixture(autouse=True)
 def mock_flask_app():
     """Override conftest fixture to avoid conflict with test_request_context."""
+    with ws._state_lock:
+        ws._SOCKET_PRINCIPALS.clear()
+        ws._SOCKET_ROOMS.clear()
+        ws._CONSUMED_IPC_NONCES.clear()
     yield
+    with ws._state_lock:
+        ws._SOCKET_PRINCIPALS.clear()
+        ws._SOCKET_ROOMS.clear()
+        ws._CONSUMED_IPC_NONCES.clear()
 
 
 @pytest.fixture
@@ -35,14 +48,28 @@ def socketio_client(app):
         yield mock_socketio
 
 
+def _register_authenticated_sid(sid: str = "123", user_id: int = 1) -> None:
+    with ws._state_lock:
+        ws._SOCKET_PRINCIPALS[sid] = {"user_id": user_id, "auth_mode": "session"}
+        ws._SOCKET_ROOMS.setdefault(sid, set())
+
+
 @patch("backend.websocket.emit")
 def test_connect(mock_emit, app):
-    with app.test_request_context("/?sid=123"):
-        # Manually set sid if needed, but test_request_context handles basic request
-        # We need to mock request.sid though, as Flask's default doesn't have it
-        with patch("backend.websocket.request") as mock_request:
+    auth_user = SimpleNamespace(
+        is_authenticated=True, id=1, active=True, is_active=True
+    )
+    with app.test_request_context(
+        "/?sid=123", environ_base={"REMOTE_ADDR": "127.0.0.1"}
+    ):
+        with (
+            patch("backend.websocket.request") as mock_request,
+            patch("backend.websocket.current_user", auth_user),
+        ):
             mock_request.sid = "123"
-            handle_connect()
+            mock_request.remote_addr = "127.0.0.1"
+            mock_request.headers = {}
+            assert handle_connect() is True
             mock_emit.assert_called_with(
                 "connected", {"status": "connected", "sid": "123"}
             )
@@ -50,71 +77,91 @@ def test_connect(mock_emit, app):
 
 @patch("backend.websocket.logger")
 def test_disconnect(mock_logger, app):
+    _register_authenticated_sid("123", user_id=1)
     with app.test_request_context():
         with patch("backend.websocket.request") as mock_request:
             mock_request.sid = "123"
             handle_disconnect()
-            mock_logger.info.assert_called_with("Client disconnected: 123")
+            mock_logger.info.assert_called_with("Client disconnected: sid=%s", "123")
+    assert "123" not in ws._SOCKET_PRINCIPALS
 
 
 @patch("backend.websocket.join_room")
 @patch("backend.websocket.emit")
 def test_join_room(mock_emit, mock_join_room, app):
+    _register_authenticated_sid("123", user_id=1)
     with app.test_request_context():
         with patch("backend.websocket.request") as mock_request:
             mock_request.sid = "123"
-            handle_join({"room": "test_room"})
-            mock_join_room.assert_called_with("test_room")
-            mock_emit.assert_called_with(
-                "joined", {"room": "test_room"}, room="test_room"
-            )
+            assert handle_join({"room": "user_1"}) is True
+            mock_join_room.assert_called_with("user_1")
+            mock_emit.assert_called_with("joined", {"room": "user_1"})
 
 
 @patch("backend.websocket.leave_room")
 def test_leave_room(mock_leave_room, app):
+    _register_authenticated_sid("123", user_id=1)
+    with ws._state_lock:
+        ws._SOCKET_ROOMS["123"].add("user_1")
     with app.test_request_context():
         with patch("backend.websocket.request") as mock_request:
             mock_request.sid = "123"
-            handle_leave({"room": "test_room"})
-            mock_leave_room.assert_called_with("test_room")
+            assert handle_leave({"room": "user_1"}) is True
+            mock_leave_room.assert_called_with("user_1")
 
 
 @patch("backend.websocket.join_room")
 @patch("backend.websocket.emit")
 def test_join_run_room(mock_emit, mock_join_room, app):
+    _register_authenticated_sid("123", user_id=1)
+    run_id = uuid.uuid4()
+    fake_run_model = SimpleNamespace(
+        query=SimpleNamespace(
+            filter_by=lambda **kwargs: MagicMock(
+                first=lambda: (
+                    SimpleNamespace(run_id=run_id)
+                    if kwargs.get("run_id") == run_id and kwargs.get("user_id") == 1
+                    else None
+                )
+            )
+        )
+    )
     with app.test_request_context():
-        with patch("backend.websocket.request") as mock_request:
+        with (
+            patch("backend.websocket.request") as mock_request,
+            patch("models.TraceRun", fake_run_model),
+        ):
             mock_request.sid = "123"
-            handle_join_run_room({"run_id": "run-1"})
-            mock_join_room.assert_called_with("run_run-1")
+            assert handle_join_run_room({"run_id": str(run_id)}) is True
+            mock_join_room.assert_called_with(f"run_{run_id}")
             mock_emit.assert_called_with(
-                "joined", {"run_id": "run-1", "room": "run_run-1"}
+                "joined", {"run_id": str(run_id), "room": f"run_{run_id}"}
             )
 
 
 @patch("backend.websocket.leave_room")
 def test_leave_run_room(mock_leave_room, app):
+    _register_authenticated_sid("123", user_id=1)
+    run_id = uuid.uuid4()
+    with ws._state_lock:
+        ws._SOCKET_ROOMS["123"].add(f"run_{run_id}")
     with app.test_request_context():
         with patch("backend.websocket.request") as mock_request:
             mock_request.sid = "123"
-            handle_leave_run_room({"run_id": "run-1"})
-            mock_leave_room.assert_called_with("run_run-1")
+            assert handle_leave_run_room({"run_id": str(run_id)}) is True
+            mock_leave_room.assert_called_with(f"run_{run_id}")
 
 
 @patch("backend.websocket.emit")
 def test_chat_message_flow(mock_emit, app):
+    _register_authenticated_sid("123", user_id=1)
     with app.test_request_context():
-        # Chat message flow doesn't use request.sid in this simplified handlers?
-        # Let's check handle_chat_message. It doesn't use request.
-        data = {"message": "hello", "session_id": "sess_1"}
-        handle_chat_message(data)
+        with patch("backend.websocket.request") as mock_request:
+            mock_request.sid = "123"
+            data = {"message": "hello", "session_id": "sess_1"}
+            result = handle_chat_message(data)
 
-        # Check echo
-        mock_emit.assert_any_call(
-            "chat_response", {"status": "received", "session_id": "sess_1"}
-        )
-
-        # Check typing indicator
-        mock_emit.assert_any_call(
-            "chat_typing", {"session_id": "sess_1"}, room="chat_sess_1"
-        )
+            assert result["status"] == "error"
+            assert result["code"] == "governed_path_required"
+            assert result["not_implemented"] is True
+            mock_emit.assert_called_once_with("error", result)
