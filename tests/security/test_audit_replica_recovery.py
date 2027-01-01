@@ -157,3 +157,120 @@ def test_processes_do_not_fork_chain(tmp_path):
     result = logger.verify_immutable_replica_integrity()
     assert result["verified"] is True
     assert result["total_entries"] == 18
+
+
+def test_replica_tail_cache_avoids_full_reverify_on_steady_state_appends(
+    tmp_path, monkeypatch
+):
+    logger = _logger(tmp_path)
+    logger._append_immutable_replica({"id": "first"})
+    path = Path(logger._immutable_log_file_path()).resolve()
+    original_json_loads = json.loads
+    loads_calls = 0
+
+    def counting_loads(*args, **kwargs):
+        nonlocal loads_calls
+        loads_calls += 1
+        return original_json_loads(*args, **kwargs)
+
+    monkeypatch.setattr(json, "loads", counting_loads)
+    for index in range(10):
+        logger._append_immutable_replica({"id": f"steady-{index}"})
+    # Steady-state appends use the cached tail without re-parsing prior records.
+    assert loads_calls == 0
+
+    # Rollover (new daily file) clears cache and starts a new valid chain.
+    logger.current_date = "20990102"
+    logger._append_immutable_replica({"id": "rollover-0"})
+    assert logger.verify_immutable_replica_integrity(str(path))["total_entries"] == 11
+    assert logger.verify_immutable_replica_integrity()["total_entries"] == 1
+
+    # Stat mismatch (external append by another writer) triggers full re-verify.
+    peer = _logger(tmp_path)
+    peer.current_date = "20990102"
+    peer._append_immutable_replica({"id": "peer-1"})
+    loads_calls = 0
+    logger._append_immutable_replica({"id": "after-peer"})
+    assert loads_calls == 2
+
+
+def test_production_and_desktop_default_replica_on_and_require_dedicated_secret(
+    tmp_path, monkeypatch
+):
+    monkeypatch.delenv("AUDIT_IMMUTABLE_REPLICA_ENABLED", raising=False)
+    monkeypatch.delenv("AUDIT_IMMUTABLE_HMAC_SECRET", raising=False)
+    monkeypatch.setenv("SESSION_SECRET", "must-not-be-used-as-audit-hmac")
+
+    for env_key, env_val in [("FLASK_ENV", "production"), ("IS_DESKTOP_APP", "true")]:
+        monkeypatch.setenv("FLASK_ENV", "testing")
+        monkeypatch.setenv("IS_DESKTOP_APP", "false")
+        monkeypatch.setenv(env_key, env_val)
+        with pytest.raises(AuditReplicaError, match="AUDIT_IMMUTABLE_HMAC_SECRET"):
+            AuditLogger(
+                {
+                    "log_dir": str(tmp_path / "ordinary"),
+                    "immutable_replica_dir": str(tmp_path / "replica"),
+                },
+                auto_start=False,
+            )
+
+        monkeypatch.setenv("AUDIT_IMMUTABLE_HMAC_SECRET", "dedicated-audit-secret")
+        logger = AuditLogger(
+            {
+                "log_dir": str(tmp_path / "ordinary"),
+                "immutable_replica_dir": str(tmp_path / "replica"),
+            },
+            auto_start=False,
+        )
+        assert logger.immutable_replica_enabled is True
+        assert logger.immutable_hmac_secret == "dedicated-audit-secret"
+        monkeypatch.delenv("AUDIT_IMMUTABLE_HMAC_SECRET", raising=False)
+
+
+def test_replica_hash_never_falls_back_to_unsalted_sha256_in_non_prod(
+    tmp_path, monkeypatch
+):
+    import hashlib
+
+    monkeypatch.setenv("FLASK_ENV", "testing")
+    monkeypatch.setenv("IS_DESKTOP_APP", "false")
+    monkeypatch.delenv("AUDIT_IMMUTABLE_HMAC_SECRET", raising=False)
+    monkeypatch.delenv("SESSION_SECRET", raising=False)
+    logger = AuditLogger(
+        {
+            "log_dir": str(tmp_path / "ordinary"),
+            "immutable_replica_dir": str(tmp_path / "replica"),
+            "immutable_replica_enabled": True,
+        },
+        auto_start=False,
+    )
+    digest = logger._compute_immutable_replica_hash("ev", "prev", "ts")
+    unsalted = hashlib.sha256(b"ev|prev|ts").hexdigest()
+    assert len(digest) == 64
+    assert digest != unsalted
+    assert logger.immutable_hmac_secret != ""
+
+
+def test_primary_log_write_uses_utf8_flush_and_fsync(tmp_path, monkeypatch):
+    logger = AuditLogger(
+        {
+            "log_dir": str(tmp_path / "ordinary"),
+            "immutable_replica_dir": str(tmp_path / "replica"),
+            "immutable_replica_enabled": False,
+        },
+        auto_start=False,
+    )
+    fsync_calls = []
+    real_fsync = os.fsync
+
+    def spy_fsync(fd):
+        fsync_calls.append(fd)
+        return real_fsync(fd)
+
+    monkeypatch.setattr(os, "fsync", spy_fsync)
+    logger.log_audit_event(
+        event_type="unicode_test", details={"note": "caf\u00e9 \u2713"}
+    )
+    assert len(fsync_calls) == 1
+    content = Path(logger.current_log_file).read_text(encoding="utf-8")
+    assert json.loads(content)["details"]["note"] == "caf\u00e9 \u2713"
