@@ -6,13 +6,13 @@
 |---|---|
 | Document ID | DLE-00-004 |
 | Title | Master documentation index |
-| Document version | v1.0.54 |
+| Document version | v1.0.55 |
 | Last updated | 2026-12-31 |
 | Status | Reference |
 | Owner | Platform Engineering |
 | Audience | Readers, maintainers and reviewers |
 | Product version | 4.6.0 |
-| Collection release | 2026.12.31.22 |
+| Collection release | 2026.12.31.23 |
 
 Generated from the [document register](document-register.json).
 
@@ -59,12 +59,12 @@ Governance and navigation
 |---|---|---|---|---|---|---|
 | DLE-00-001 | [Documentation standards](DOCUMENTATION_STANDARDS.md) | 1.1.3 | In Review | Platform Engineering | draft | policy |
 | DLE-00-002 | [Engineering handbook](HANDBOOK.md) | 1.1.5 | Reference | Product Engineering | qualification_only | how-to |
-| DLE-00-003 | [Document register](document-register.json) | 1.0.54 | Reference | Platform Engineering | — | reference |
-| DLE-00-004 | [Master documentation index](MASTER_INDEX.md) | 1.0.54 | Reference | Platform Engineering | — | reference |
-| DLE-00-005 | [Documentation collection changelog](DOCUMENTATION_CHANGELOG.md) | 1.0.54 | Reference | Platform Engineering | — | reference |
-| DLE-00-006 | [Documentation portal](README.md) | 1.0.54 | Reference | Platform Engineering | — | reference |
-| DLE-00-007 | [Collection version](DOCS_VERSION.json) | 2.20.55 | Reference | Platform Engineering | — | reference |
-| DLE-00-008 | [Documentation authority compatibility view](../config/documentation-authority.json) | 1.0.54 | Reference | Platform Engineering | — | reference |
+| DLE-00-003 | [Document register](document-register.json) | 1.0.55 | Reference | Platform Engineering | — | reference |
+| DLE-00-004 | [Master documentation index](MASTER_INDEX.md) | 1.0.55 | Reference | Platform Engineering | — | reference |
+| DLE-00-005 | [Documentation collection changelog](DOCUMENTATION_CHANGELOG.md) | 1.0.55 | Reference | Platform Engineering | — | reference |
+| DLE-00-006 | [Documentation portal](README.md) | 1.0.55 | Reference | Platform Engineering | — | reference |
+| DLE-00-007 | [Collection version](DOCS_VERSION.json) | 2.20.56 | Reference | Platform Engineering | — | reference |
+| DLE-00-008 | [Documentation authority compatibility view](../config/documentation-authority.json) | 1.0.55 | Reference | Platform Engineering | — | reference |
 | DLE-00-009 | [DataLogicEngine agent instructions](../AGENTS.md) | 1.0.1 | Reference | Production Program Owner | — | policy |
 
 ## Section 01
@@ -74,7 +74,7 @@ Product and capabilities
 | ID | Title | Revision | Review | Owner | Assurance | Kind |
 |---|---|---|---|---|---|---|
 | DLE-PROD-001 | [Product requirements and acceptance specification](PRODUCT_REQUIREMENTS.md) | 1.6.4 | In Review | Product Engineering | active | reference |
-| DLE-ROOT-001 | [Product entry point](../README.md) | 3.3.0 | In Review | Product Engineering | release_blocked | explanation |
+| DLE-ROOT-001 | [Product entry point](../README.md) | 3.3.1 | In Review | Product Engineering | release_blocked | explanation |
 
 ## Section 02
 
@@ -108,7 +108,7 @@ Architecture and data
 | ID | Title | Revision | Review | Owner | Assurance | Kind |
 |---|---|---|---|---|---|---|
 | DLE-04-001 | [Architecture atlas](atlas/README.md) | 1.0.1 | Reference | Architecture | qualification_only | explanation |
-| DLE-04-002 | [Governed trace explorer](atlas/index.html) | 1.0.53 | Reference | Architecture | qualification_only | reference |
+| DLE-04-002 | [Governed trace explorer](atlas/index.html) | 1.0.54 | Reference | Architecture | qualification_only | reference |
 | DLE-04-011 | [DMRF TRUTH BOUNDARY](DMRF_TRUTH_BOUNDARY.md) | 1.0.3 | Reference | Platform Engineering | — | reference |
 | DLE-04-012 | [MEMORY AUTHORITY](MEMORY_AUTHORITY.md) | 1.0.0 | Reference | Platform Engineering | — | reference |
 | DLE-ENG-001 | [System architecture description](ARCHITECTURE.md) | 5.4.7 | In Review | Architecture | active | explanation |
@@ -124,7 +124,7 @@ API and client integration
 | DLE-05-001 | [OpenAPI contract](openapi.yaml) | 1.5.1 | Reference | API Engineering | — | reference |
 | DLE-05-002 | [Gateway compatibility contract](contracts/gateway-v1-compatibility.json) | 1.3.0 | Reference | API Engineering | — | reference |
 | DLE-05-011 | [17 axis coordinate schema axes14-17](spec-exports/17_axis_coordinate_schema_axes14-17.yaml) | 1.0.0 | Reference | API Engineering | — | reference |
-| DLE-05-012 | [api delta](spec-exports/api_delta.md) | 1.0.0 | Reference | API Engineering | — | reference |
+| DLE-05-012 | [api delta](spec-exports/api_delta.md) | 1.0.1 | Reference | API Engineering | — | reference |
 | DLE-05-013 | [ka registry 213](spec-exports/ka_registry_213.yaml) | 1.0.0 | Reference | API Engineering | — | reference |
 | DLE-05-014 | [MCP subsystem reference](../core/mcp/README.md) | 1.0.0 | Reference | API Engineering | — | reference |
 | DLE-05-015 | [Client Gateway integration examples](../examples/gateway/README.md) | 1.0.0 | Reference | API Engineering | — | how-to |
@@ -187,7 +187,7 @@ AI, evaluation and assurance
 | DLE-08-017 | [Private evaluation dataset guide](../evals/datasets/README.md) | 1.0.0 | Reference | Platform Engineering | — | reference |
 | DLE-ASR-001 | [Requirements traceability matrix](REQUIREMENTS_TRACEABILITY.md) | 1.4.7 | In Review | Quality Engineering | release_blocked | reference |
 | DLE-ASR-002 | [Verification and validation plan and report](VERIFICATION_VALIDATION_REPORT.md) | 1.9.16 | In Review | Quality Engineering | release_blocked | record |
-| DLE-ASR-003 | [AI system card and evaluation report](evaluation/AI_SYSTEM_CARD.md) | 1.5.10 | In Review | AI Assurance | release_blocked | explanation |
+| DLE-ASR-003 | [AI system card and evaluation report](evaluation/AI_SYSTEM_CARD.md) | 1.5.11 | In Review | AI Assurance | release_blocked | explanation |
 | DLE-ASR-004 | [KA and TruthCore validation dossier](KA_TRUTHCORE_VALIDATION_DOSSIER.md) | 1.6.3 | In Review | AI Assurance | release_blocked | record |
 
 ## Section 09
@@ -248,11 +248,11 @@ Generated inventories and evidence
 | ID | Title | Revision | Review | Owner | Assurance | Kind |
 |---|---|---|---|---|---|---|
 | DLE-90-001 | [Evidence index](evidence/README.md) | 1.1.1 | Reference | Quality Engineering | — | reference |
-| DLE-90-002 | [Documentation bill of materials](DOCUMENTATION_BOM.md) | 1.0.54 | Reference | Platform Engineering | — | reference |
-| DLE-90-003 | [Documentation disposition crosswalk](DOCUMENTATION_CROSSWALK.md) | 1.0.54 | Reference | Platform Engineering | — | reference |
-| DLE-90-004 | [File inventory](FILE_INVENTORY.csv) | 1.8.8 | Reference | Platform Engineering | — | reference |
+| DLE-90-002 | [Documentation bill of materials](DOCUMENTATION_BOM.md) | 1.0.55 | Reference | Platform Engineering | — | reference |
+| DLE-90-003 | [Documentation disposition crosswalk](DOCUMENTATION_CROSSWALK.md) | 1.0.55 | Reference | Platform Engineering | — | reference |
+| DLE-90-004 | [File inventory](FILE_INVENTORY.csv) | 1.8.9 | Reference | Platform Engineering | — | reference |
 | DLE-90-005 | [Repository structure](GENERATED_STRUCTURE.md) | 1.8.0 | Reference | Platform Engineering | — | reference |
-| DLE-90-006 | [Production contract index](generated/PRODUCTION_CONTRACT_INDEX.md) | 1.1.3 | Reference | Platform Engineering | — | reference |
+| DLE-90-006 | [Production contract index](generated/PRODUCTION_CONTRACT_INDEX.md) | 1.1.4 | Reference | Platform Engineering | — | reference |
 
 ## Section 99
 
@@ -460,3 +460,4 @@ Historical and archived material
 | DLE-99-207 | [landing-page-2025](archive/wireframes/landing-page-2025.md) | 1.0.0 | Archived | Platform Engineering | — | archive |
 | DLE-99-208 | [login-auth-2025](archive/wireframes/login-auth-2025.md) | 1.0.0 | Archived | Platform Engineering | — | archive |
 | DLE-99-209 | [Archived legacy simulation package](../archive/core_simulation/README.md) | 1.0.0 | Archived | Platform Engineering | historical | archive |
+| DLE-99-210 | [Archived legacy backend quad persona package](../archive/backend_quad_persona/README.md) | 1.0.0 | Archived | Platform Engineering | historical | archive |
