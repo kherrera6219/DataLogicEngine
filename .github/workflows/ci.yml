@@ -176,16 +176,25 @@ jobs:
           rm -rf "$PG_ROOT"
         }
         trap cleanup EXIT
-        "$PG_BIN/initdb" -D "$PG_CLUSTER" --auth-local=peer --auth-host=reject --encoding=UTF8 --no-locale
+        # Flask's database guard requires a loopback host and disallows host overrides.
+        # Keep this disposable cluster private with a per-run SCRAM credential.
+        umask 077
+        PG_PORT="$(python -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')"
+        python -c 'import secrets; print(secrets.token_hex(32))' > "$PG_ROOT/password"
+        "$PG_BIN/initdb" -D "$PG_CLUSTER" --auth-local=peer --auth-host=scram-sha-256 \
+          --username=dle_ci --pwfile="$PG_ROOT/password" --encoding=UTF8 --no-locale
+        printf '127.0.0.1:%s:postgres:dle_ci:%s\n' "$PG_PORT" "$(cat "$PG_ROOT/password")" > "$PG_ROOT/pgpass"
         {
-          echo "listen_addresses = ''"
+          echo "listen_addresses = '127.0.0.1'"
+          echo "port = $PG_PORT"
           echo "unix_socket_directories = '$PG_ROOT'"
           echo "unix_socket_permissions = 0700"
           echo "lock_timeout = '6s'"
           echo "statement_timeout = '15s'"
         } >> "$PG_CLUSTER/postgresql.conf"
         "$PG_BIN/pg_ctl" -D "$PG_CLUSTER" -w -t 40 -l "$PG_ROOT/postgres.log" start
-        TEST_DATABASE_URL="postgresql+psycopg2:///postgres?host=$PG_ROOT" \
+        PGPASSFILE="$PG_ROOT/pgpass" \
+        TEST_DATABASE_URL="postgresql+psycopg2://dle_ci@127.0.0.1:$PG_PORT/postgres" \
           "$RUNNER_TEMP/dle-pg-tests/bin/python" -m pytest tests/unit/test_user_model_concurrency.py \
           --no-cov -v --tb=short -rEf --strict-markers --junitxml="$RUNNER_TEMP/user-concurrency.xml"
         python - "$RUNNER_TEMP/user-concurrency.xml" <<'PY'
