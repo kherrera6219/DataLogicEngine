@@ -8,6 +8,8 @@ from pathlib import Path
 import subprocess
 from typing import Any
 
+from backend.child_environment import helper_environment
+
 
 # Must match the critical_domain rules in policies/truthgate.rego. Layer 8
 # sends "high_risk" for every high-stakes request, so it has to be listed.
@@ -54,6 +56,7 @@ class OPAPolicyEvaluator:
                     input=json.dumps(input_data),
                     text=True,
                     capture_output=True,
+                    env=helper_environment(),
                     timeout=5,
                     check=True,
                 )

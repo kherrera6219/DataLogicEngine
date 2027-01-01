@@ -2,13 +2,13 @@
 
 | Field | Value |
 |---|---|
-| Document version | v1.1.0 |
+| Document version | v1.1.1 |
 | Product version | 4.6.0 |
 | Status | qualification_only |
 | Owner | Platform Operations |
 | Approver | Kevin Herrera, Product Owner |
 | Source of authority | `backend/security/privilege_check.py`, `backend/security/listener_policy.py`, `frontend/electron-builder.yml`, `frontend/electron/paths.ts` |
-| Last reviewed | 2026-12-19 |
+| Last reviewed | 2026-12-31 |
 | Requirements and evidence | CR-C4 in `docs/compliance/REMEDIATION_PLAN.md`; `tests/security/test_privilege_check.py`; `tests/security/test_bind_address.py` |
 
 This document records the rights DataLogicEngine needs on Windows and the
@@ -52,7 +52,9 @@ Program Files or HKLM, and no inbound firewall rule.
 
 At startup the packaged backend (`main.py`) calls
 `backend.security.privilege_check.check_runtime_privilege` before it starts the
-runtime.
+runtime. Direct WSGI/runtime entry points calling `create_app(start_runtime=True)`
+outside testing also invoke `check_runtime_privilege` before starting the runtime
+(`SEC-18`).
 
 - On Windows it asks `IsUserAnAdmin`, which is true only for an elevated token.
   An administrator account running normally under UAC counts as a standard user.
@@ -63,6 +65,22 @@ runtime.
 - **Unknown:** if the check itself fails, the backend logs a `SECURITY WARNING`
   that names the error. An unknown state is never reported as a standard user.
 - **Standard user:** an informational line is logged and nothing else happens.
+
+## Retired and hardened runtime controls
+
+- **OIDC SSO is retired and disabled (fail-closed).** `backend/auth/sso.py`
+  keeps exported symbols for import compatibility only. Configuring
+  `OIDC_CLIENT_ID` fails closed with `EgressDenied` because identity-provider
+  egress is not approved; `login_sso()` and `handle_sso_callback()` do not
+  initiate redirects, fetch tokens, or create users.
+- **Subprocess environment sanitization (`SEC-14`).** OPA policy evaluation
+  (`backend/truth_engine/truth_gate/opa_policy.py`) invokes the OPA binary with
+  `env=helper_environment()` so application secrets are not inherited by the
+  helper process.
+- **Response headers and rate-limit keying (`SEC-15`, `SEC-16`).** `app.py`
+  strips `Strict-Transport-Security` on loopback/HTTP responses, tightens
+  development `Content-Security-Policy` to remove wildcards and `'unsafe-eval'`,
+  and keys Flask-Limiter on `(api_key_hash|session_id, remote_addr)`.
 
 ## Operator checklist
 

@@ -13,6 +13,7 @@ from collections.abc import Mapping
 from typing import Any
 from urllib.parse import urlsplit
 
+from backend.config.settings import parse_bool_flag
 from backend.llm_gateway.external_contract import (
     GatewayProfile,
     resolve_gateway_profile,
@@ -60,12 +61,20 @@ def assess_production_profile(
     issues: list[str] = []
 
     def flag(key: str, default: bool = False, *, effective_key: str = "") -> bool:
-        raw = environ.get(key, str(default)).strip().lower()
-        if raw not in {"true", "1", "yes", "on", "false", "0", "no", "off"}:
-            issues.append(f"invalid_boolean:{key}")
-        effective = settings.get(
-            effective_key or key, raw in {"true", "1", "yes", "on"}
-        )
+        if key not in environ:
+            parsed = default
+        else:
+            raw = environ[key]
+            if isinstance(raw, str) and not raw.strip():
+                issues.append(f"invalid_boolean:{key}")
+                parsed = False
+            else:
+                try:
+                    parsed = parse_bool_flag(raw, default=default)
+                except ValueError:
+                    issues.append(f"invalid_boolean:{key}")
+                    parsed = False
+        effective = settings.get(effective_key or key, parsed)
         if not isinstance(effective, bool):
             issues.append(f"invalid_boolean:{key}")
         return effective is True
