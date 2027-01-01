@@ -7,9 +7,23 @@ and heuristic analysis.
 
 import re
 import logging
+import unicodedata
 from typing import Dict, Any, List, Tuple
 
 logger = logging.getLogger(__name__)
+
+# Invisible / zero-width formatting characters not fully covered by Unicode category "Cf".
+_INVISIBLE_CHARS_RE = re.compile(
+    r"[\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180e"
+    r"\u200b-\u200f\u202a-\u202e\u2060-\u206f\u3164\ufeff\uffa0]+"
+)
+
+
+def normalize_for_screening(text: str) -> str:
+    """Apply NFKC normalization and strip zero-width/invisible formatting chars."""
+    normalized = unicodedata.normalize("NFKC", text)
+    normalized = _INVISIBLE_CHARS_RE.sub("", normalized)
+    return "".join(ch for ch in normalized if unicodedata.category(ch) != "Cf")
 
 
 class PromptInjectionShield:
@@ -53,7 +67,8 @@ class PromptInjectionShield:
             Tuple of (is_safe, list_of_detected_patterns)
         """
         detected_patterns = []
-        prompt_lower = prompt.lower()
+        normalized_prompt = normalize_for_screening(prompt)
+        prompt_lower = normalized_prompt.lower()
 
         # Check for direct injection patterns
         for pattern in self.injection_patterns:
@@ -62,18 +77,18 @@ class PromptInjectionShield:
 
         # Check for obfuscation
         for pattern in self.obfuscation_patterns:
-            if re.search(pattern, prompt):
+            if re.search(pattern, normalized_prompt):
                 detected_patterns.append(f"obfuscation:{pattern}")
 
         # Heuristic: Excessive special characters
-        special_char_ratio = len(re.findall(r"[^a-zA-Z0-9\s]", prompt)) / max(
-            len(prompt), 1
-        )
+        special_char_ratio = len(
+            re.findall(r"[^a-zA-Z0-9\s]", normalized_prompt)
+        ) / max(len(normalized_prompt), 1)
         if special_char_ratio > 0.3:
             detected_patterns.append("high_special_char_ratio")
 
         # Heuristic: Repetitive patterns
-        if re.search(r"(.{10,})\1{3,}", prompt):
+        if re.search(r"(.{10,})\1{3,}", normalized_prompt):
             detected_patterns.append("repetitive_pattern")
 
         is_safe = len(detected_patterns) == 0
@@ -88,8 +103,8 @@ class PromptInjectionShield:
         """
         Attempt to sanitize a potentially malicious prompt.
         """
-        # Remove common injection keywords
-        sanitized = prompt
+        # Normalize first so obfuscated injection keywords are also removed
+        sanitized = normalize_for_screening(prompt)
         for pattern in self.injection_patterns:
             sanitized = re.sub(pattern, "[REMOVED]", sanitized, flags=re.IGNORECASE)
 
