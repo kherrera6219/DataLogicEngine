@@ -805,3 +805,92 @@ def test_release_preparation_route_passes_bounded_owner_request(
     assert kwargs["target_environment"] == "staging"
     assert kwargs["target_bit_depth"] == 8
     assert kwargs["experiment_observations"] == {}
+
+
+@pytest.mark.parametrize(
+    ("label", "secret"),
+    [
+        ("openai_proj", "sk-proj-AbCdEfGhIjKlMnOpQrStUvWx123456"),
+        ("anthropic", "sk-ant-api03-AbCdEfGhIjKlMnOpQrStUvWx123456"),
+        ("aws_akia", "AKIAIOSFODNN7EXAMPLE"),
+        ("aws_asia", "ASIAIOSFODNN7EXAMPLE"),
+        ("github_ghp", "ghp_1234567890abcdefghijklmnopqrstuvwx"),
+        ("github_gho", "gho_1234567890abcdefghijklmnopqrstuvwx"),
+        ("github_pat", "github_pat_11AAAAAA0123456789abcdef_xyz"),
+        (
+            "jwt",
+            "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c",
+        ),
+        (
+            "pem_rsa",
+            "-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEA1234567890abcdef\n-----END RSA PRIVATE KEY-----",
+        ),
+        (
+            "pem_pkcs8",
+            "-----BEGIN PRIVATE KEY-----\nMIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEH\n-----END PRIVATE KEY-----",
+        ),
+        (
+            "pem_encrypted",
+            "-----BEGIN RSA PRIVATE KEY-----\nProc-Type: 4,ENCRYPTED\nDEK-Info: AES-128-CBC,0123456789ABCDEF\n\nMIIEowIBAAKCAQEA\n-----END RSA PRIVATE KEY-----",
+        ),
+        ("us_phone_dash", "555-123-4567"),
+        ("us_phone_parens", "(555) 123-4567"),
+        ("us_phone_country", "+1 555.123.4567"),
+        ("us_phone_tollfree", "1-800-555-0199"),
+        ("street_address", "742 Evergreen Terrace"),
+        ("street_address_dir", "1600 N. Pennsylvania Ave."),
+        ("dob_iso", "DOB: 1990-05-14"),
+        ("dob_phrase", "Date of Birth: 05/14/1990"),
+        ("dob_month", "born May 14, 1990"),
+        ("mrn_colon", "MRN: 12345678"),
+        ("mrn_full", "Medical Record Number: AB-00451239"),
+        ("mrn_hash", "MRN#99887766"),
+    ],
+)
+def test_privacy_redactor_expanded_up29_patterns(label: str, secret: str):
+    raw_text = f"prefix {secret} suffix"
+    redacted = PrivacyRedactor.redact_text(raw_text)
+
+    assert secret not in redacted, label
+    assert "[REDACTED_SECRET]" in redacted, label
+
+
+def test_privacy_redactor_preserves_benign_text():
+    benign = (
+        "Design an antibiotic stewardship program at timestamp 2026-07-13T20:00:00+00:00 "
+        "with run_id 00000000-0000-0000-0000-000000000001 across 17 axes."
+    )
+    assert PrivacyRedactor.redact_text(benign) == benign
+
+
+@pytest.mark.parametrize(
+    "case_name",
+    [
+        "plain_100k",
+        "sk_proj_100k",
+        "pem_many_unclosed",
+        "pem_long_unclosed",
+        "street_repeat",
+        "jwt_prefix",
+        "digits_repeat",
+        "mrn_long",
+    ],
+)
+def test_privacy_redactor_redos_timing_guard(case_name: str):
+    import time
+
+    payloads = {
+        "plain_100k": "a" * 100_000,
+        "sk_proj_100k": "sk-proj-" + ("a" * 100_000),
+        "pem_many_unclosed": "-----BEGIN PRIVATE KEY-----" * 3_700,
+        "pem_long_unclosed": "-----BEGIN PRIVATE KEY-----" + ("A" * 100_000),
+        "street_repeat": "123 Main " * 11_200,
+        "jwt_prefix": "eyJ" + ("a" * 100_000),
+        "digits_repeat": "1234-5678-" * 10_000,
+        "mrn_long": "MRN: " + ("X" * 100_000),
+    }
+    payload = payloads[case_name]
+    start = time.perf_counter()
+    PrivacyRedactor.redact_text(payload)
+    elapsed_ms = (time.perf_counter() - start) * 1000.0
+    assert elapsed_ms < 50.0, f"{case_name} took {elapsed_ms:.2f} ms on 100 KB input"
