@@ -520,10 +520,13 @@ export async function request<T>(endpoint: string, options: RequestInit = {}): P
 
     return parseResponse<T>(response);
   } catch (error) {
-    reportClientError(error, {
+    // A queue continuation contains a job ID and timestamp. Keep both the
+    // query string and any echoed request URL out of the local error log.
+    const queuePage = endpoint.startsWith('/gateway/runs?');
+    reportClientError(queuePage ? new Error('Gateway job list request failed') : error, {
       module: 'api.request',
       action: 'fetch',
-      endpoint,
+      endpoint: queuePage ? '/gateway/runs' : endpoint,
     });
     if (
       error instanceof TypeError &&

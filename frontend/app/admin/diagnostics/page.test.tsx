@@ -10,7 +10,12 @@ const mocks = vi.hoisted(() => ({
   exportBundle: vi.fn(),
   mutate: vi.fn(),
   toast: vi.fn(),
+  auth: vi.fn(),
+  queue: vi.fn(),
 }));
+
+vi.mock('@/contexts/AuthContext', () => ({ useAuth: mocks.auth }));
+vi.mock('./queueReading', () => ({ readQueue: mocks.queue }));
 
 vi.mock('swr', () => ({
   default: () => ({
@@ -69,6 +74,7 @@ vi.mock('@/components/ConfirmationDialog', () => ({
 describe('DiagnosticsPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.auth.mockReturnValue({ user: null, isAuthenticated: false });
     mocks.preview.mockResolvedValue({
       schema_version: 'dle.support-bundle.v1',
       archive_created: false,
@@ -131,5 +137,21 @@ describe('DiagnosticsPage', () => {
     render(<DiagnosticsPage />);
     fireEvent.click(screen.getByRole('button', { name: /refresh diagnostics/i }));
     expect(mocks.mutate).toHaveBeenCalledTimes(1);
+  });
+
+  it('rechecks the signed-in queue with the summary without inferring backup or audit health', async () => {
+    mocks.auth.mockReturnValue({ user: { id: 31 }, isAuthenticated: true });
+    mocks.queue.mockResolvedValueOnce({ state: 'unknown', checkedAt: 100 })
+      .mockResolvedValueOnce({ state: 'empty', checkedAt: 200, count: 0, overdue: 0, oldestAt: null });
+    render(<DiagnosticsPage />);
+    expect(await screen.findByText(/check was incomplete/i)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: /refresh diagnostics/i }));
+    expect(await screen.findByText('Your queue is empty.')).toBeVisible();
+    expect(mocks.queue).toHaveBeenCalledTimes(2);
+    expect(mocks.mutate).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('Protected backup · Unknown')).toBeVisible();
+    expect(screen.getByText('Audit replica · Unknown')).toBeVisible();
+    expect(screen.getByText(/protected receipt/)).toBeVisible();
+    expect(screen.getByText(/--verify-audit-log/)).toBeVisible();
   });
 });

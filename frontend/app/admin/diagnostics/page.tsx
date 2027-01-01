@@ -19,6 +19,8 @@ import { useToast } from '@/components/ui/use-toast';
 import { api } from '@/lib/api';
 import type { SupportBundleArtifact, SupportBundlePreview } from '@/lib/api/diagnostics';
 
+import OperatorWarnings from './OperatorWarnings';
+
 function formatBytes(value: number): string {
   if (!Number.isFinite(value) || value < 0) return 'Not measured';
   if (value < 1024) return `${value} B`;
@@ -37,6 +39,7 @@ export default function DiagnosticsPage() {
   const [previewing, setPreviewing] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [queueRevision, setQueueRevision] = useState(0);
 
   const handlePreview = async () => {
     setPreviewing(true);
@@ -81,11 +84,16 @@ export default function DiagnosticsPage() {
             Review local capability state and create redacted support evidence.
           </p>
         </div>
-        <Button variant="outline" onClick={() => void mutate()} disabled={isLoading}>
+        <Button variant="outline" onClick={() => {
+          setQueueRevision((value) => value + 1);
+          void mutate();
+        }} disabled={isLoading}>
           <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />
           Refresh diagnostics
         </Button>
       </header>
+
+      <OperatorWarnings revision={queueRevision} />
 
       {error ? (
         <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive">

@@ -101,6 +101,21 @@ describe('lib/api/client', () => {
   });
 
   describe('request', () => {
+    it('keeps queue cursors out of local error reports while propagating the request failure', async () => {
+      const endpoint = '/gateway/runs?status=queued&cursor=private-job-marker';
+      const failure = new Error('Unavailable ' + endpoint);
+      const fetchMock = vi.fn().mockRejectedValue(failure);
+      vi.stubGlobal('fetch', fetchMock);
+      const { request } = await loadClientModule();
+      const { reportClientError } = await import('@/lib/telemetry/client-errors');
+      await expect(request(endpoint)).rejects.toBe(failure);
+      expect(fetchMock.mock.calls[0][0]).toContain(endpoint);
+      expect(reportClientError).toHaveBeenCalledTimes(1);
+      const [error, context] = vi.mocked(reportClientError).mock.calls[0];
+      expect(String(error)).not.toContain('private-job-marker');
+      expect(context).toEqual({ module: 'api.request', action: 'fetch', endpoint: '/gateway/runs' });
+    });
+
     it('unwraps JSON data responses for GET requests', async () => {
       const fetchMock = vi.fn().mockResolvedValue(
         createMockResponse({ json: { data: { id: 1, name: 'demo' } } }),
