@@ -177,16 +177,18 @@ jobs:
           rm -rf "$PG_ROOT"
         }
         trap cleanup EXIT
-        "$PG_BIN/initdb" -D "$PG_CLUSTER" --auth-local=peer --auth-host=reject --encoding=UTF8 --no-locale
+        "$PG_BIN/initdb" -D "$PG_CLUSTER" --auth-local=peer --auth-host=trust --encoding=UTF8 --no-locale
+        PG_PORT="$(python -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()')"
         {
-          echo "listen_addresses = ''"
+          echo "listen_addresses = '127.0.0.1'"
+          echo "port = $PG_PORT"
           echo "unix_socket_directories = '$PG_ROOT'"
           echo "unix_socket_permissions = 0700"
           echo "lock_timeout = '6s'"
           echo "statement_timeout = '15s'"
         } >> "$PG_CLUSTER/postgresql.conf"
         "$PG_BIN/pg_ctl" -D "$PG_CLUSTER" -w -t 40 -l "$PG_ROOT/postgres.log" start
-        TEST_DATABASE_URL="postgresql+psycopg2:///postgres?host=$PG_ROOT" \
+        TEST_DATABASE_URL="postgresql+psycopg2://runner@127.0.0.1:$PG_PORT/postgres" \
           "$RUNNER_TEMP/dle-pg-tests/bin/python" -m pytest tests/unit/test_user_model_concurrency.py \
           --no-cov -v --tb=short -rEf --strict-markers --junitxml="$RUNNER_TEMP/user-concurrency.xml"
         python - "$RUNNER_TEMP/user-concurrency.xml" <<'PY'
