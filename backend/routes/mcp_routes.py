@@ -491,13 +491,13 @@ def _build_tool_execution_context() -> dict:
             api_key.permissions if isinstance(api_key.permissions, dict) else {}
         )
         scopes = normalize_scopes(permissions.get("connector_scopes"))
+        scopes.discard("*")
+        scopes.discard("all")
         if permissions.get("mcp_execute"):
             scopes.add("mcp:execute")
-        is_admin = bool(permissions.get("admin"))
+        # External API keys never escalate to admin or wildcard scopes.
+        is_admin = False
         roles = {"external-client"}
-        if is_admin:
-            scopes.add("*")
-            roles.add("admin")
     else:
         # The authenticated Windows owner receives the local desktop authority.
         roles = {"owner"}
@@ -1276,8 +1276,8 @@ def call_tool(server_id, tool_id):
                         {
                             "name": tool.name,
                             "arguments": arguments,
-                            "context": execution_context_raw,
-                        }
+                        },
+                        execution_context=execution_context_raw,
                     )
                 )
             elif server_id in manager.external_clients:
