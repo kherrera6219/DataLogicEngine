@@ -10,6 +10,7 @@ import json
 import os
 from pathlib import Path, PurePath, PureWindowsPath
 import re
+import stat
 from collections.abc import Mapping, Sequence
 from typing import Any
 import uuid
@@ -131,17 +132,6 @@ def _is_windows_system_dir_path(path_text: str) -> bool:
     return bool(parts & _DISALLOWED_WINDOWS_SYSTEM_DIRS)
 
 
-def _is_reparse_or_symlink(path: Path) -> bool:
-    try:
-        st = os.lstat(path)
-    except OSError:
-        return False
-    if path.is_symlink():
-        return True
-    file_attrs = getattr(st, "st_file_attributes", 0)
-    return bool(file_attrs & _FILE_ATTRIBUTE_REPARSE_POINT)
-
-
 def _has_traversal_or_tilde(path_text: str) -> bool:
     stripped = path_text.strip()
     if stripped.startswith("~") or "\x00" in path_text:
@@ -239,33 +229,32 @@ def validate_connector_executable(
     if not raw_path.is_relative_to(approved_root):
         raise ConnectorIsolationError("Executable is outside the approved directory")
     try:
-        # Resolve the directory before inspecting the file. A parent junction
-        # cannot redirect an approved relative path outside its grant.
-        root = approved_root.resolve(strict=True)
-        parent = raw_path.parent.resolve(strict=True)
-        if not parent.is_relative_to(root):
+        # Resolve the parent first, leaving the leaf intact for lstat.
+        # The separator keeps sibling directories outside the grant.
+        root_prefix = os.path.join(os.path.realpath(approved_root, strict=True), "")
+        parent = os.path.realpath(raw_path.parent, strict=True)
+        candidate = os.path.abspath(os.path.join(parent, raw_path.name))
+        if not candidate.startswith(root_prefix):
             raise ConnectorIsolationError(
                 "Executable is outside the approved directory"
             )
-        candidate = parent / raw_path.name
-        if not candidate.is_relative_to(root):
-            raise ConnectorIsolationError(
-                "Executable is outside the approved directory"
-            )
-        if _is_reparse_or_symlink(candidate):
+        info = os.lstat(candidate)
+        if stat.S_ISLNK(info.st_mode) or (
+            getattr(info, "st_file_attributes", 0) & _FILE_ATTRIBUTE_REPARSE_POINT
+        ):
             raise ConnectorIsolationError(
                 "Executable cannot be a symlink or reparse point"
             )
-        canonical = candidate.resolve(strict=True)
+        canonical_str = os.path.realpath(candidate, strict=True)
     except OSError as exc:
         raise ConnectorIsolationError("Executable does not exist") from exc
-    if not canonical.is_relative_to(root):
+    if not canonical_str.startswith(root_prefix):
         raise ConnectorIsolationError("Executable is outside the approved directory")
-    if not canonical.is_file():
+    if not os.path.isfile(canonical_str):
         raise ConnectorIsolationError("Executable must be a file")
 
+    canonical = Path(canonical_str)
     if not allow_system_executables:
-        canonical_str = str(canonical)
         if _is_windows_system_dir_path(canonical_str):
             raise ConnectorIsolationError(
                 "System shells and unqualified system binaries are not allowed"

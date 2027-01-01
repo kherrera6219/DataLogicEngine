@@ -1349,7 +1349,6 @@ class AuditLogger:
         # names are accepted either from the working directory (as the
         # default current_log_file is) or from the audit log directory.
         configured_root = Path(os.path.abspath(self.log_dir))
-        log_root = configured_root.resolve()
         candidate = Path(os.path.abspath(log_file))
         if not candidate.is_relative_to(configured_root) and not os.path.isabs(
             log_file
@@ -1361,19 +1360,20 @@ class AuditLogger:
             return results
 
         try:
-            # A symlink or junction may redirect an otherwise local name.
-            resolved = candidate.resolve()
-            if not resolved.is_relative_to(log_root):
+            # Resolve links and include the trailing separator so an adjacent
+            # directory with a common name prefix cannot satisfy the check.
+            root_prefix = os.path.join(os.path.realpath(configured_root), "")
+            resolved = os.path.realpath(candidate)
+            if not resolved.startswith(root_prefix):
                 results["verified"] = False
                 results["error"] = "Log file is outside the audit log directory"
                 return results
-            log_file = str(resolved)
-            if not os.path.exists(log_file):
+            if not os.path.exists(resolved):
                 results["verified"] = False
                 results["error"] = "Log file does not exist"
                 return results
 
-            with open(log_file, "r", encoding="utf-8") as f:
+            with open(resolved, "r", encoding="utf-8") as f:
                 for line in f:
                     if line.strip():
                         results["total_entries"] += 1

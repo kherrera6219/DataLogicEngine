@@ -4,13 +4,28 @@ In-process resource governor for API request concurrency caps.
 
 from __future__ import annotations
 
-import hmac
 import os
 import threading
 from collections import defaultdict
 
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from flask import g, jsonify, request
 from flask_login import current_user
+
+
+def derive_bucket_id(key: bytes, scope: str, value: str, length: int) -> str:
+    """Derive an opaque, purpose-specific ID from the server's random key.
+
+    Credentials distinguish buckets only. No password verifier is stored, and
+    the cost of grouping a request must stay low before admission control.
+    """
+    context = f"dle:{scope}\0{value}".encode("utf-8")
+    return (
+        HKDF(algorithm=hashes.SHA256(), length=length, salt=None, info=context)
+        .derive(key)
+        .hex()
+    )
 
 
 def _env_truthy(name: str, default: bool) -> bool:
@@ -35,15 +50,15 @@ class ResourceGovernor:
         self.admin_limit = max(1, int(admin_limit))
         self._lock = threading.Lock()
         self._inflight: defaultdict[str, int] = defaultdict(int)
-        self._bucket_hmac_key = os.urandom(32)
+        self._bucket_key = os.urandom(32)
 
     def _request_key(self) -> str:
         header_token = (request.headers.get("X-API-Key") or "").strip()
         if header_token:
-            key_digest = hmac.digest(
-                self._bucket_hmac_key, header_token.encode("utf-8"), "sha256"
+            bucket = derive_bucket_id(
+                self._bucket_key, "concurrency:api_key", header_token, length=12
             )
-            return f"api_key:{key_digest.hex()[:24]}"
+            return f"api_key:{bucket}"
 
         if getattr(current_user, "is_authenticated", False):
             user_id = getattr(current_user, "id", None) or getattr(

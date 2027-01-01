@@ -1,5 +1,4 @@
 # ruff: noqa: E402
-import hmac
 import json
 import logging
 import os
@@ -575,6 +574,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from backend.middleware import setup_middleware
+from backend.middleware.resource_governor import derive_bucket_id
 
 
 @login_manager.user_loader
@@ -1922,8 +1922,7 @@ def _rate_limit_fingerprint(scope: str, value: str) -> str:
     key = current_app.secret_key or _LOCAL_RATE_LIMIT_KEY
     if isinstance(key, str):
         key = key.encode("utf-8")
-    message = f"dle:rate-limit:{scope}\0{value}".encode("utf-8")
-    return hmac.digest(key, message, "sha256").hex()[:16]
+    return derive_bucket_id(key, f"rate-limit:{scope}", value, length=8)
 
 
 def _rate_limit_key() -> str:
