@@ -11,7 +11,8 @@ from __future__ import annotations
 from copy import deepcopy
 import hashlib
 import json
-from pathlib import Path, PureWindowsPath
+import os
+from pathlib import Path, PurePath, PureWindowsPath
 import re
 from typing import Any, Mapping
 
@@ -103,6 +104,29 @@ def _resolve_existing_directory(value: Any, *, field: str, code_prefix: str) -> 
     return resolved
 
 
+def _has_traversal_or_tilde(value: str) -> bool:
+    stripped = value.strip()
+    if stripped.startswith("~") or "\x00" in value:
+        return True
+    return ".." in PurePath(value).parts or ".." in PureWindowsPath(value).parts
+
+
+def _is_absolute_path_text(value: str) -> bool:
+    return (
+        os.path.isabs(value)
+        or PurePath(value).is_absolute()
+        or PureWindowsPath(value).is_absolute()
+    )
+
+
+def _normalize_absolute_path_text(value: str, *, code: str, field: str) -> str:
+    if _has_traversal_or_tilde(value):
+        raise MCPPolicyError(code, f"{field} must not contain traversal or ~")
+    if not _is_absolute_path_text(value):
+        raise MCPPolicyError(code, f"{field} must be an absolute path")
+    return os.path.normpath(value)
+
+
 def _is_relative_to(path: Path, root: Path) -> bool:
     try:
         path.relative_to(root)
@@ -177,12 +201,16 @@ def validate_stdio_definition(
     command_value = raw_definition.get("command")
     if not isinstance(command_value, str) or not command_value.strip():
         raise MCPPolicyError("MCP_EXECUTABLE_REQUIRED", "An executable is required")
-    raw_command_path = Path(command_value).expanduser()
-    windows_command = PureWindowsPath(command_value)
-    if not raw_command_path.is_absolute() and not windows_command.is_absolute():
+    if _has_traversal_or_tilde(command_value):
+        raise MCPPolicyError(
+            "MCP_EXECUTABLE_DENIED",
+            "Executable path must not contain traversal or ~",
+        )
+    if not _is_absolute_path_text(command_value):
         raise MCPPolicyError(
             "MCP_EXECUTABLE_ABSOLUTE_REQUIRED", "Executable must be an absolute path"
         )
+    norm_command = os.path.normpath(command_value)
 
     args = _string_list(raw_definition.get("args"), field="arguments", max_items=64)
     if any(_SHELL_ARGUMENT_PATTERN.search(argument) for argument in args):
@@ -219,7 +247,13 @@ def validate_stdio_definition(
     )
     allowed_executables = (
         [
-            Path(item).expanduser().resolve(strict=False)
+            Path(
+                _normalize_absolute_path_text(
+                    item,
+                    code="MCP_EXECUTABLE_DENIED",
+                    field="Allowlisted executable",
+                )
+            )
             for item in allowed_executables_raw
         ]
         if allowed_executables_raw
@@ -227,7 +261,7 @@ def validate_stdio_definition(
     )
     try:
         command = validate_connector_executable(
-            command_value,
+            norm_command,
             file_roots=file_roots,
             allowed_executables=allowed_executables,
             require_in_roots=True,

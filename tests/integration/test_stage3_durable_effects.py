@@ -157,13 +157,17 @@ def test_local_mcp_read_survives_audit_reopen_without_repeat(
             params={
                 "name": "read_file",
                 "arguments": {"path": "source.txt"},
-                "context": {
+            },
+        )
+        response = asyncio.run(
+            server.handle_request(
+                request,
+                execution_context={
                     "user_id": str(owner),
                     "scopes": ["mcp:execute", "connector:filesystem:read"],
                 },
-            },
+            )
         )
-        response = asyncio.run(server.handle_request(request))
         assert response.error is None, response.error
         assert response.id == request.id
         assert response.result == {"content": [{"type": "text", "text": marker}]}
