@@ -7,13 +7,13 @@ import { FeatureFlagProvider } from "@/contexts/FeatureFlagContext";
 import { SWRProvider } from "@/components/SWRProvider";
 
 export const metadata: Metadata = {
-  title: "DataLogicEngine UKG",
+  title: "DataLogicEngine",
   description: "Local-first AI orchestration and traceable knowledge-graph workspace for enterprise teams.",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "UKG",
+    title: "DataLogicEngine",
   },
   formatDetection: {
     telephone: false,
@@ -55,7 +55,7 @@ export default function RootLayout({
               <AuthProvider>
                 <AppInitializer>
                   <ToastProvider>
-                    <ApiErrorBoundary moduleName="UKG Root">
+                    <ApiErrorBoundary moduleName="DataLogicEngine Root">
                       <div className="flex h-screen w-full bg-background text-foreground overflow-hidden">
                         <AppSidebar />
                         <div className="workspace-column flex-1 flex flex-col min-w-0">

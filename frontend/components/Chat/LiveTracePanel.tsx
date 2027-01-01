@@ -228,7 +228,7 @@ export function LiveTracePanel({ activeRunId = null, scopeToRun = false, isReque
       setKaFeed(feedPayload);
       setTelemetryErrors(auxiliaryErrors);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load trace telemetry');
+      setError(err instanceof Error ? err.message : 'Failed to load local trace diagnostics');
       setTelemetryErrors([]);
       setRuns([]);
       setStages([]);
@@ -355,17 +355,17 @@ export function LiveTracePanel({ activeRunId = null, scopeToRun = false, isReque
               IDLE
             </Badge>
           )}
-          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => void handleRefresh()} disabled={refreshing} aria-label="Refresh trace telemetry">
+          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => void handleRefresh()} disabled={refreshing} aria-label="Refresh local trace diagnostics">
             <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
           </Button>
         </div>
       </div>
 
       <div className="flex-1 overflow-y-auto p-4 space-y-6">
-        {loading && <div className="text-xs text-slate-500 dark:text-gray-400">Loading trace telemetry...</div>}
+        {loading && <div className="text-xs text-slate-500 dark:text-gray-400">Loading local trace diagnostics...</div>}
         {!loading && error && (
           <div role="alert" className="text-xs text-red-600 dark:text-red-400 border border-red-500/20 rounded-md p-2">
-            {typeof error === 'string' ? error : 'Failed to load trace telemetry'}
+            {typeof error === 'string' ? error : 'Failed to load local trace diagnostics'}
           </div>
         )}
         {!loading && !error && traceStream.error && (
@@ -382,7 +382,7 @@ export function LiveTracePanel({ activeRunId = null, scopeToRun = false, isReque
         )}
         {!loading && !error && !currentRun && (
           <div className="text-xs text-slate-600 dark:text-gray-400 border border-slate-300 dark:border-white/10 rounded-md p-3">
-            No trace runs found yet. Run a query to populate live telemetry.
+            No trace runs found yet. Run a query to populate local trace diagnostics.
           </div>
         )}
 
@@ -456,7 +456,7 @@ export function LiveTracePanel({ activeRunId = null, scopeToRun = false, isReque
                         <div className="text-sm font-semibold">{reasoningProgress.current_layer ?? '--'}</div>
                       </div>
                       <div>
-                        <div className="text-[10px] uppercase text-slate-500 dark:text-gray-400">Confidence</div>
+                        <div className="text-[10px] uppercase text-slate-500 dark:text-gray-400">Governance score</div>
                         <div className="text-sm font-semibold">{confidenceValue(reasoningProgress.confidence_display)}</div>
                       </div>
                       <div>
@@ -484,7 +484,7 @@ export function LiveTracePanel({ activeRunId = null, scopeToRun = false, isReque
               <div className="space-y-2">
                 <div className="text-xs text-slate-500 dark:text-gray-400 font-mono uppercase tracking-wider">Persona Profile Coverage</div>
                 <p className="text-[10px] text-slate-500 dark:text-slate-400">
-                  Profile construction coverage is not answer confidence.
+                  Profile construction coverage is not an answer governance score.
                 </p>
                 <div className="space-y-2">
                   {reasoningProgress.persona_confidences.slice(0, 6).map((persona) => {

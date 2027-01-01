@@ -183,7 +183,7 @@ export default function PrivacySettingsPage() {
               </li>
               <li className="flex items-start gap-2">
                 <span className="mt-0.5 h-1.5 w-1.5 rounded-full bg-muted-foreground shrink-0 mt-2" />
-                <span><strong className="text-foreground">No telemetry or analytics</strong> — DataLogicEngine does not run any third-party analytics, crash reporters, or ad networks in the background.</span>
+                <span><strong className="text-foreground">Local-only diagnostics, no tracking</strong> — DataLogicEngine runs local-only diagnostics only and does not run any third-party analytics, crash reporters, or ad networks in the background.</span>
               </li>
             </ul>
             <p className="pt-2 text-xs border-t border-border">

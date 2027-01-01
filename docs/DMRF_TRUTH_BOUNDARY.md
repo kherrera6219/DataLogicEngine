@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-04-011 |
 | Title | DMRF TRUTH BOUNDARY |
-| Document version | v1.0.2 |
+| Document version | v1.0.3 |
 | Last updated | 2026-12-31 |
 | Product version | 4.6.0 |
 | Status | Reference |
@@ -29,7 +29,7 @@ Status note: source display corrected; installed verification remains open.
 | Label in UI | Honest meaning |
 |---|---|
 | Trace Explorer truth summary (formerly the Truth Engine page) | Gate/decision trace data and scores from stored runs |
-| Governance score (legacy UI label: `Average run confidence`, reading `confidence`) | Average numeric evidence-support score among available traces — not a separate AGI core or a calibrated probability of truth |
+| Governance score (reading `confidence`; formerly labeled `Average run confidence`) | Average numeric evidence-support score among available traces — not a separate AGI core or a calibrated probability of truth |
 
 The source display distinguishes unavailable scores from a measured zero.
 The owner approved the boundary above. Installed verification remains open in root

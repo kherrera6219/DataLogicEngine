@@ -6,8 +6,8 @@
 |---|---|
 | Document ID | DLE-ASR-006 |
 | Title | Accessibility conformance report |
-| Document version | v1.2.3 |
-| Last updated | 2026-12-27 |
+| Document version | v1.2.5 |
+| Last updated | 2026-12-31 |
 | Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | not_evaluated |
@@ -51,11 +51,13 @@ mobile, macOS, and Linux surfaces are outside the 4.6.0 product scope.
 
 | Evidence | Current result | Limit |
 |---|---|---|
-| Axe route sweep | Phase 13 records 28 production routes with zero detected axe violations | Automated rules do not prove conformance or assistive-technology usability |
-| Browser readiness/keyboard workflows | 10/10 workflows passed | Covers named paths, not every control/state or native Electron behavior |
+| CI a11y gate (`.github/workflows/ci.yml`) | **Hard gate** (`continue-on-error: true` removed under UP-5.8 / `OG-13`); runs `npm run test:a11y:ci` against 27 current routes in `frontend/scripts/run-a11y-ci.mjs` | Requires a green CI run on current source; automated axe checks do not prove WCAG conformance or assistive-technology usability |
+| Local `npm run test:a11y:ci` attempt (2026-12-31) | **Not passed locally (exit 1)** — `browserType.launch: Executable doesn't exist` (`chromium_headless_shell-1248\chrome-headless-shell-win64\chrome-headless-shell.exe`); `next start` also warned about `output: standalone` | Must run in CI (where Playwright Chromium is installed) or after local Playwright browser setup; verify `output: standalone` server behavior |
+| Historical axe route sweep | `reports/app-readiness/a11y-ci-report.json` (`2026-08-09T03:12:29.308Z`) records 28 production routes with `0` detected axe violations (predates navigation cleanup merging `/graph` into `/knowledge?tab=graph`) | Historical checkpoint only; not bound to current source or signed 4.6.0 installer |
+| Browser readiness/keyboard workflows | 10/10 workflows passed at recorded checkpoint | Covers named paths, not every control/state or native Electron behavior |
 | Production control inventory | Source inventory reports zero enabled controls without an obvious action | Does not prove accessible name, focus order, effect, or durable outcome |
 | Targeted Analytics scan | Passed during PR #91 source verification | Does not replace a current full route sweep, installed review, or assistive-technology testing |
-| Type/lint/unit/build | Passing at recorded checkpoints | Does not replace visual/manual/AT review |
+| Frontend unit/lint/typecheck/build (2026-12-31) | `vitest run` (`110` files, `749` passed), `eslint` (exit 0), `typecheck` (exit 0), `next build` (`31/31` routes, exit 0) | Does not replace browser a11y, visual/manual, or AT review |
 
 The evidence is source/browser checkpoint evidence. It must be regenerated and
 bound to the final signed installer, Windows build, display settings, browser/
@@ -97,8 +99,34 @@ and 200% scaling.
 
 Record tester, assistive technology, input devices, display/scaling, app/installer
 hash, route/state, steps, expected/actual, severity, evidence, correction, retest,
-and reviewer disposition. The existing NVDA checklist says it was not executed
+and reviewer disposition. The existing NVDA checklist
+(`reports/app-readiness/nvda-manual-checklist.md`) says it was not executed
 in that environment; it is not a pass.
+
+## Manual ACR/VPAT human-gate checklist (`OG-13` — `pending_manual_review`)
+
+Owner: Kevin Herrera. All items below remain **`pending_manual_review`** until
+executed on the exact signed Windows 11 x64 candidate installer and recorded with
+tester name, date, Windows build, NVDA version, display scaling, and installer
+SHA-256.
+
+| ID | Check | Scope | Status | Evidence / Notes |
+|---|---|---|---|---|
+| `OG-13.1` | NVDA screen reader walkthrough | Launch NVDA before app; inspect Dashboard, Chat, Trace Explorer (`/runs`), Analytics, Knowledge (Sources & Graph), Simulations, Tools (Diagnostics, Algorithms, Run History), MCP, Settings/Privacy, Profile, Admin; verify spoken role/name/state/live-region announcements match visible and backend outcome | `pending_manual_review` | See `reports/app-readiness/nvda-manual-checklist.md` |
+| `OG-13.2` | Keyboard-only navigation | Complete primary CRUD/chat/trace/export/settings flows using keyboard only (`Tab`, `Shift+Tab`, arrows, `Enter`, `Space`, `Esc`); confirm visible focus, logical order, skip link, and zero focus traps across dialogs, menus, tabs, grids, and graph/trace controls | `pending_manual_review` | Not executed on signed candidate |
+| `OG-13.3` | Display scaling & high-DPI (125%–200%) | Verify layout, text reflow, truncation, dialogs, and controls at 100%, 125%, 150%, and 200% Windows scaling (plus multi-monitor DPI transitions where supported) with zero lost content or overlapping controls | `pending_manual_review` | Not executed on signed candidate |
+| `OG-13.4` | Windows forced-colors & themes | Verify light, dark, and Windows forced-colors / high-contrast modes for contrast, focus indicators, non-color status meaning, icons, charts/graphs, and governance-score badges | `pending_manual_review` | Not executed on signed candidate |
+| `OG-13.5` | Native Electron & OS dialogs | Verify native file/folder pickers, save/export dialogs, confirmation/alert prompts, installer/first-run blockers, update/rollback notices, support-bundle export, and uninstall data-choice dialogs via keyboard and NVDA | `pending_manual_review` | Not executed on signed candidate |
+| `OG-13.6` | Current-source CI a11y sweep | Confirm green GitHub CI `frontend-build` `Run Frontend Accessibility Sweep` (hard gate, 27 routes in `frontend/scripts/run-a11y-ci.mjs`) on the release commit; attach report artifact | `pending_manual_review` | Local run 2026-12-31 blocked by missing Playwright Chromium binary |
+
+Sign-off record (to complete at release gate):
+
+- Tester / reviewer: `pending_manual_review`
+- Date: `pending_manual_review`
+- Windows 11 build: `pending_manual_review`
+- NVDA version: `pending_manual_review`
+- Installer SHA-256: `pending_manual_review`
+- Final disposition: `not_evaluated` / `pending_manual_review`
 
 ## Current design/control observations
 

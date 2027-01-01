@@ -74,13 +74,21 @@ failure cause was not isolated.
 
 | Context | Policy |
 |---|---|
-| **CI** (`frontend-build` a11y sweep) | `continue-on-error: true` — soft gate |
-| **Release claims** | Hard a11y fail only when product claims formal a11y conformance for that build |
+| **CI** (`frontend-build` a11y sweep) | **Hard gate** (`continue-on-error: true` removed under UP-5.8 / `OG-13`); runs `npm run test:a11y:ci` across 27 routes in `frontend/scripts/run-a11y-ci.mjs` |
+| **Formal ACR/VPAT conformance** | Remains `not_evaluated` / `pending_manual_review` pending Kevin's manual `OG-13` Windows pass (NVDA, keyboard-only, 125–200% DPI, forced-colors, native Electron dialogs); see `docs/ACCESSIBILITY_CONFORMANCE_REPORT.md` |
 
-The frontend CI job now installs Playwright Chromium and its system dependencies
-before the sweep. The sweep remains `continue-on-error: true` (a soft gate);
-browser setup does not constitute formal a11y conformance. A sweep failure is
-not an approved release claim and must be dispositioned before such a claim.
+The frontend CI job installs Playwright Chromium and its system dependencies
+before the sweep, and any axe violation now hard-fails the PR build. Historical
+report `reports/app-readiness/a11y-ci-report.json` (`2026-08-09T03:12:29.308Z`)
+recorded 28 routes with `0` violations prior to merging `/graph` into
+`/knowledge?tab=graph`.
+
+Local verification checkpoint (`2026-12-31`): `Push-Location frontend; npm run test:a11y:ci; Pop-Location`
+exited `1` because the Playwright Chromium headless shell binary is not
+installed on this workstation (`chromium_headless_shell-1248\chrome-headless-shell-win64\chrome-headless-shell.exe`);
+`next start` also emitted a warning that `output: standalone` expects
+`node .next/standalone/server.js`. Browser automation does not establish formal
+accessibility conformance.
 
 ## Structural guards (hard in CI)
 

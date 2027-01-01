@@ -40,7 +40,7 @@ export async function verifyThemePage(page: Page, route: string, theme: string) 
   await expect(page.locator('body')).toBeVisible();
   expect(page.url()).not.toContain('/login');
   if (route === '/chat') {
-    const title = page.getByTestId('main-chat-area').getByRole('heading', { name: 'UKG Enterprise AI Assistant' });
+    const title = page.getByTestId('main-chat-area').getByRole('heading', { name: 'DataLogicEngine AI Assistant' });
     await expect(title).toBeInViewport({ ratio: 1 });
     await expect.poll(() => title.locator('span').evaluate(el => el.clientWidth >= el.scrollWidth)).toBe(true);
     const composer = await page.getByRole('textbox', { name: 'Message composer' }).boundingBox();

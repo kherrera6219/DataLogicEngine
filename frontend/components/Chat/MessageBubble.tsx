@@ -15,7 +15,7 @@ interface Props {
 export function MessageBubble({ message, isThinking }: Props) {
   const isUser = message.role === 'user';
   const isSystem = message.role === 'system';
-  const messageSpeaker = isUser ? 'User' : isSystem ? 'System trace' : 'UKG Assistant';
+  const messageSpeaker = isUser ? 'User' : isSystem ? 'System trace' : 'DataLogicEngine Assistant';
   const ariaLabel = `${messageSpeaker} message at ${message.timestamp}`;
   
   return (

@@ -145,7 +145,7 @@ describe('LiveTracePanel', () => {
     render(<LiveTracePanel />);
     await screen.findByText('Active Run');
     expect(screen.queryByTestId('progress')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Refresh trace telemetry' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh local trace diagnostics' }));
     expect(await screen.findByTestId('progress')).toHaveAttribute('data-value', '100');
     expect(screen.getByText('0.0%')).toBeInTheDocument();
   });
@@ -291,7 +291,7 @@ describe('LiveTracePanel', () => {
 
     expect((await screen.findAllByText('Persisted stage 26'))[0]).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Complete trace stage log' })).toHaveClass('overflow-y-auto');
-    expect(screen.getByRole('button', { name: 'Refresh trace telemetry' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Refresh local trace diagnostics' })).toBeInTheDocument();
   });
 
   it('surfaces auxiliary live-progress and KA feed errors without blanking the run', async () => {

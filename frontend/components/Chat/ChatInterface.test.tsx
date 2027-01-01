@@ -516,7 +516,7 @@ describe('ChatInterface', () => {
     expect(screen.getByText(/1 of 1 provider attempts used/i)).toBeInTheDocument();
     const response = within(screen.getByText('Measured response').closest('[data-testid="message-item"]') as HTMLElement);
     expect(response.getByText(/Standard mode does not enable the 12-step refinement workflow/i)).toBeInTheDocument();
-    expect(response.getByText(/does not indicate that the answer met a measured confidence threshold/i)).toBeInTheDocument();
+    expect(response.getByText(/does not indicate that the answer met a measured governance score threshold/i)).toBeInTheDocument();
   });
 
   it('makes the conditional Enhanced budget visible before sending', async () => {

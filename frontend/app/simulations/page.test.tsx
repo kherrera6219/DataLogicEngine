@@ -110,7 +110,7 @@ describe('SimulationsPage', () => {
 
     expect(await screen.findByText('Draft scenario')).toBeInTheDocument();
     expect(screen.getByText('2/5')).toBeInTheDocument();
-    expect(screen.getByText(/Confidence: Not measured/)).toBeInTheDocument();
+    expect(screen.getByText(/Governance score: Not measured/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Run simulation' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Pause simulation' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Retry simulation' })).toBeEnabled();
