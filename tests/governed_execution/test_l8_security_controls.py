@@ -336,9 +336,7 @@ def test_up34_l8_uses_live_signals_or_not_measured_without_mock_literals():
 
     # Boundary steps come from committed layers + requested L8 IDs, never "l8-trust-gate".
     stages = GovernedTenLayerStages.__new__(GovernedTenLayerStages)
-    stages.ka_controller = SimpleNamespace(
-        manifest=SimpleNamespace(entries={})
-    )
+    stages.ka_controller = SimpleNamespace(manifest=SimpleNamespace(entries={}))
     planned, allowed_caps, allowed_layers, allowed_classes = (
         stages._build_l8_boundary_inputs(
             _ctx(
@@ -364,9 +362,15 @@ def test_up34_l8_uses_live_signals_or_not_measured_without_mock_literals():
     conflicts = GovernedTenLayerStages._collect_l5_conflicts(
         _ctx(
             evidence=[ev],
-            metadata={"_retrieval_decisions": [{"conflict": True, "reason": "mismatch"}]},
+            metadata={
+                "_retrieval_decisions": [{"conflict": True, "reason": "mismatch"}]
+            },
         ),
-        {"objections": [{"id": "obj-1", "persona": "regulatory", "text": "Needs review"}]},
+        {
+            "objections": [
+                {"id": "obj-1", "persona": "regulatory", "text": "Needs review"}
+            ]
+        },
     )
     assert {item["source"] for item in conflicts} == {
         "L4:KA-012",
@@ -444,3 +448,61 @@ def test_up37_persona_runtime_metadata_and_no_placeholder_in_ten_layers():
     assert GovernedTenLayerStages._resolve_persona_runtime_metadata(
         unknown_ctx, {}
     ) == ("not_measured", "not_measured", None, None)
+
+
+def test_spec06_evaluate_opa_policy_preserves_original_risk_domain():
+    from types import SimpleNamespace
+
+    from backend.governed_execution.ten_layers import (
+        CALIBRATION_STATUS,
+        GovernedTenLayerStages,
+    )
+
+    captured = {}
+
+    def _fake_eval(self, payload):
+        captured.update(payload)
+        return {
+            "available": False,
+            "backend": "python",
+            "allow": True,
+            "violations": [],
+        }
+
+    with patch(
+        "backend.governed_execution.l8_security_controls.OPAPolicyEvaluator.evaluate",
+        new=_fake_eval,
+    ):
+        evaluate_opa_policy(
+            risk_domain="high_risk",
+            original_risk_domain="Healthcare",
+            overall_confidence=0.995,
+            minimum_confidence=0.995,
+        )
+
+    assert captured["risk_domain"] == "high_risk"
+    assert captured["original_risk_domain"] == "healthcare"
+
+    for domain in ("healthcare", "finance", "legal", "safety"):
+        ctx = SimpleNamespace(
+            reasoning=SimpleNamespace(
+                coordinate_17={"axes": {"15": {"value": domain}}},
+                tier="moderate",
+            )
+        )
+        assert GovernedTenLayerStages._risk_domain(ctx) == "high_risk"
+        assert GovernedTenLayerStages._original_risk_domain(ctx) == domain
+
+        # Python fallback enforces critical threshold even via original_risk_domain.
+        fallback = OPAPolicyEvaluator().evaluate(
+            {
+                "risk_domain": "standard",
+                "original_risk_domain": domain,
+                "overall_confidence": 0.994,
+                "minimum_confidence": 0.995,
+            }
+        )
+        assert fallback["allow"] is False
+        assert "critical_domain_confidence_below_0_995" in fallback["violations"]
+
+    assert CALIBRATION_STATUS == "uncalibrated_heuristic_pending_cr_f3"

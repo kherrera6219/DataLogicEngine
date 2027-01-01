@@ -9,7 +9,7 @@ Provides unified interface for vector/embedding storage with support for:
 import inspect
 import logging
 import math
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any, Optional, cast
 from dataclasses import dataclass, field
 from abc import ABC, abstractmethod
 
@@ -38,6 +38,10 @@ class VectorDeleteError(RuntimeError):
 
 class VectorWriteError(RuntimeError):
     """A vector replacement failed or could not be verified."""
+
+
+class VectorStatsError(RuntimeError):
+    """Collection statistics could not be retrieved."""
 
 
 class PrincipalScopeError(ValueError):
@@ -276,9 +280,9 @@ class ChromaDBBackend(VectorBackend):
             return ids
         except ChromaCollectionSecurityError:
             raise
-        except Exception:
+        except Exception as exc:
             logger.error("Failed to add embeddings")
-            return []
+            raise VectorWriteError("vector_add_unavailable") from exc
 
     def search(
         self,
@@ -365,9 +369,9 @@ class ChromaDBBackend(VectorBackend):
             return True
         except ChromaCollectionSecurityError:
             raise
-        except Exception:
+        except Exception as exc:
             logger.error("Failed to delete vectors")
-            return False
+            raise VectorDeleteError("vector_delete_unavailable") from exc
 
     def delete_chat_session(
         self, session_id: str, *, collection: str = "chat_history"
@@ -488,9 +492,11 @@ class ChromaDBBackend(VectorBackend):
         try:
             coll = self._get_collection(collection)
             return {"name": collection, "count": coll.count(), "backend": "chromadb"}
-        except Exception:
+        except ChromaCollectionSecurityError:
+            raise
+        except Exception as exc:
             logger.error("Failed to get collection stats")
-            return {"name": collection, "count": 0, "error": "vector_store_unavailable"}
+            raise VectorStatsError("vector_store_unavailable") from exc
 
     def list_collection_stats(self) -> Dict[str, Dict[str, Any]]:
         """Get statistics for the required ChromaDB collections."""
@@ -519,9 +525,9 @@ class ChromaDBBackend(VectorBackend):
             return True
         except ChromaCollectionSecurityError:
             raise
-        except Exception:
+        except Exception as exc:
             logger.error("Failed to create collection")
-            return False
+            raise VectorWriteError("vector_collection_create_unavailable") from exc
 
     def delete_collection(self, collection: str) -> bool:
         """Delete a collection from ChromaDB."""
@@ -530,9 +536,9 @@ class ChromaDBBackend(VectorBackend):
             if collection in self._collections:
                 del self._collections[collection]
             return True
-        except Exception:
+        except Exception as exc:
             logger.error("Failed to delete collection")
-            return False
+            raise VectorDeleteError("vector_collection_delete_unavailable") from exc
 
 
 class PineconeBackend(VectorBackend):
@@ -564,7 +570,7 @@ class PineconeBackend(VectorBackend):
         """Add embeddings to Pinecone."""
         try:
             vectors = []
-            for i, (id_, emb) in enumerate(zip(ids, embeddings)):
+            for i, (id_, emb) in enumerate(zip(ids, embeddings, strict=True)):
                 meta = (metadata[i] if metadata else {}).copy()
                 meta["text"] = texts[i]
                 meta["collection"] = collection
@@ -576,9 +582,9 @@ class PineconeBackend(VectorBackend):
             return ids
         except EgressDenied:
             raise
-        except Exception as e:
-            logger.error(f"Pinecone upsert failed: {e}")
-            return []
+        except Exception as exc:
+            logger.error(f"Pinecone upsert failed: {exc}")
+            raise VectorWriteError("vector_add_unavailable") from exc
 
     def search(
         self,
@@ -614,9 +620,9 @@ class PineconeBackend(VectorBackend):
             ]
         except EgressDenied:
             raise
-        except Exception as e:
-            logger.error(f"Pinecone search failed: {e}")
-            return []
+        except Exception as exc:
+            logger.error(f"Pinecone search failed: {exc}")
+            raise VectorSearchError("vector_search_unavailable") from exc
 
     def delete(self, collection: str, ids: List[str]) -> bool:
         """Delete from Pinecone."""
@@ -626,9 +632,9 @@ class PineconeBackend(VectorBackend):
             return True
         except EgressDenied:
             raise
-        except Exception as e:
-            logger.error(f"Pinecone delete failed: {e}")
-            return False
+        except Exception as exc:
+            logger.error(f"Pinecone delete failed: {exc}")
+            raise VectorDeleteError("vector_delete_unavailable") from exc
 
     def get_collection_stats(self, collection: str) -> Dict[str, Any]:
         """Get Pinecone index stats."""
@@ -641,9 +647,9 @@ class PineconeBackend(VectorBackend):
             }
         except EgressDenied:
             raise
-        except Exception as e:
-            logger.error(f"Failed to get Pinecone stats: {e}")
-            return {"name": collection, "count": 0, "error": str(e)}
+        except Exception as exc:
+            logger.error(f"Failed to get Pinecone stats: {exc}")
+            raise VectorStatsError("vector_store_unavailable") from exc
 
     def list_collection_stats(self) -> Dict[str, Dict[str, Any]]:
         """Get statistics for the required logical collections."""
@@ -660,9 +666,9 @@ class PineconeBackend(VectorBackend):
             return True
         except EgressDenied:
             raise
-        except Exception as e:
-            logger.error(f"Failed to delete collection: {e}")
-            return False
+        except Exception as exc:
+            logger.error(f"Failed to delete collection: {exc}")
+            raise VectorDeleteError("vector_collection_delete_unavailable") from exc
 
 
 class VectorStore:
@@ -738,7 +744,8 @@ class VectorStore:
             for param in signature.parameters.values()
         )
         if accepts_scope:
-            return self._backend.search(
+            scoped_search = cast(Any, self._backend.search)
+            return scoped_search(
                 collection,
                 query_embedding,
                 k,
@@ -852,7 +859,7 @@ def initialize_collections() -> None:
     for name in REQUIRED_COLLECTIONS:
         try:
             store.create_collection(name)
-        except Exception:
+        except Exception as exc:
             try:
                 from flask import current_app, has_app_context
 
@@ -863,6 +870,11 @@ def initialize_collections() -> None:
                     raise
             except ImportError:
                 pass
+            logger.warning(
+                "Collection initialization failed for %s: %s",
+                name,
+                type(exc).__name__,
+            )
 
 
 def get_collection_counts() -> Dict[str, int]:

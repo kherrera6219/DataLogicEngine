@@ -16,6 +16,12 @@ from backend.governed_execution.contracts import (
     GovernedRequest,
     SourceRecord,
 )
+from backend.governed_execution.web_evidence import (
+    is_web_source_expired,
+    parse_utc_timestamp,
+    source_age_days,
+    web_cache_ttl_days,
+)
 from backend.security.ai_guardrail import contains_override_directive
 
 
@@ -249,6 +255,7 @@ def retrieve_evidence(
     selected_characters = 0
     graph_attempts = 0
     graph_failures = 0
+    retrieval_now = datetime.now(UTC)
     for score, source_kind, item in _ranked_results(raw, decisions):
         text = (item.get("text") or "").strip()
         raw_metadata = item.get("metadata")
@@ -287,6 +294,17 @@ def retrieve_evidence(
         if rejected:
             decisions.append(
                 {**decision, "disposition": "rejected", "reason": rejected}
+            )
+            continue
+        if source_kind == "web_source" and is_web_source_expired(
+            metadata, now=retrieval_now
+        ):
+            decisions.append(
+                {
+                    **decision,
+                    "disposition": "rejected",
+                    "reason": "web_cache_expired",
+                }
             )
             continue
         if not text:
@@ -406,6 +424,34 @@ def retrieve_evidence(
         raw_locator = citation.get("locator")
         locator: dict[str, Any] = raw_locator if isinstance(raw_locator, dict) else {}
         window = _score(metadata.get("freshness_max_age_days"), maximum=math.inf)
+        effective_window = window if window and window > 0 else None
+        age_days = source_age_days(metadata, now=retrieval_now)
+        raw_observed = (
+            metadata.get("effective_at")
+            or metadata.get("published_at")
+            or metadata.get("captured_at")
+            or metadata.get("ingested_at")
+        )
+        parsed_observed = parse_utc_timestamp(raw_observed)
+        if parsed_observed is None:
+            freshness_status = "undated"
+        elif age_days is None:
+            freshness_status = "future_dated"
+        elif effective_window is None:
+            freshness_status = "unmeasured"
+        elif age_days >= effective_window:
+            freshness_status = "stale"
+        else:
+            freshness_status = "fresh"
+        web_cache_meta: dict[str, Any] = {}
+        if source_kind == "web_source":
+            web_cache_meta = {
+                "provider_reported": True,
+                "independently_verified": False,
+                "authority": "low",
+                "from_local_web_index": True,
+                "cache_ttl_days": web_cache_ttl_days(),
+            }
         evidence.append(
             EvidenceRecord(
                 source_id=source_id,
@@ -423,7 +469,9 @@ def retrieve_evidence(
                     "source_quality_score": _score(
                         metadata.get("source_quality_score")
                     ),
-                    "freshness_max_age_days": window if window and window > 0 else None,
+                    "freshness_max_age_days": effective_window,
+                    "age_days": age_days,
+                    "freshness_status": freshness_status,
                     "claim_relationship": metadata.get("claim_relationship"),
                     "source_revision": metadata.get("source_revision"),
                     "document_uid": metadata.get("document_uid"),
@@ -435,16 +483,7 @@ def retrieve_evidence(
                         else {}
                     ),
                     "graph_context": metadata.get("graph_context"),
-                    **(
-                        {
-                            "provider_reported": True,
-                            "independently_verified": False,
-                            "authority": "low",
-                            "from_local_web_index": True,
-                        }
-                        if source_kind == "web_source"
-                        else {}
-                    ),
+                    **web_cache_meta,
                 },
                 source=SourceRecord(
                     source_id=source_id,

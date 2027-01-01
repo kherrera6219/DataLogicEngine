@@ -315,3 +315,44 @@ def test_uncited_negation_or_written_duration_prevents_one_sided_support(
         "supports",
         "contradicts",
     ]
+
+
+def test_rag6_unicode_bullet_prefix_has_no_mojibake():
+    source = _evidence("\u2022 Backups run daily.")
+    result = _validate("\u2022 Backups run daily [S1].", source)
+    assert result["claims"][0].status == "supported"
+
+
+@pytest.mark.parametrize(
+    "source, statement, expected",
+    [
+        (
+            "Access is required for admins.",
+            "Access is not required for admins",
+            "contradicted",
+        ),
+        (
+            "MFA is required to log in.",
+            "MFA is not required to log in",
+            "contradicted",
+        ),
+        (
+            "The retention period is 30 days.",
+            "The retention period is 90 days",
+            "contradicted",
+        ),
+        (
+            "The retention period is 30 days.",
+            "The retention period is not 30 days",
+            "contradicted",
+        ),
+        (
+            "The retention period is 30 days.",
+            "The retention period is not 90 days",
+            "insufficient",
+        ),
+    ],
+)
+def test_nn_r2_25_negation_and_numeric_contradictions(source, statement, expected):
+    result = _validate(f"{statement} [S1].", _evidence(source))
+    assert result["claims"][0].status == expected

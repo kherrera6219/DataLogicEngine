@@ -66,6 +66,8 @@ LAYER_NAMES = {
     "L10": "release_gate",
 }
 
+CALIBRATION_STATUS = "uncalibrated_heuristic_pending_cr_f3"
+
 
 @dataclass(slots=True)
 class LayerExecution:
@@ -385,10 +387,9 @@ class GovernedTenLayerStages:
         construction_mode, persona_mode, subcall_budget, subcall_multiplier = (
             self._resolve_persona_runtime_metadata(context, profiles)
         )
+        raw_dynamic_generation = context.dsqp.get("dynamic_generation")
         dynamic_generation = (
-            context.dsqp.get("dynamic_generation")
-            if isinstance(context.dsqp.get("dynamic_generation"), dict)
-            else {}
+            raw_dynamic_generation if isinstance(raw_dynamic_generation, dict) else {}
         )
         dynamic_subcalls = dynamic_generation.get("provider_subcalls")
         observed_subcalls_used: int | None
@@ -818,9 +819,11 @@ class GovernedTenLayerStages:
         context.reasoning.validators = [
             validator.to_dict() for validator in context.validators
         ]
-        context.reasoning.confidence_measurement = (
-            context.confidence_measurement.to_dict()
-        )
+        confidence_measurement_dict = {
+            **context.confidence_measurement.to_dict(),
+            "calibration_status": CALIBRATION_STATUS,
+        }
+        context.reasoning.confidence_measurement = confidence_measurement_dict
         context.warnings.extend(validation.get("warnings") or [])
         return (
             LayerExecution(
@@ -828,9 +831,7 @@ class GovernedTenLayerStages:
                 outputs={
                     "layer_id": "L6",
                     **validation,
-                    "confidence_measurement": (
-                        context.confidence_measurement.to_dict()
-                    ),
+                    "confidence_measurement": confidence_measurement_dict,
                 },
                 ka_plan=self._stage_plan(
                     "L6",
@@ -1099,6 +1100,7 @@ class GovernedTenLayerStages:
         )
 
         risk_domain = self._risk_domain(context)
+        original_risk_domain = self._original_risk_domain(context)
         min_confidence = risk_domain_threshold(risk_domain)
         measured_confidence, unmeasured_high_stakes = policy_gate_score(
             governance_score=(
@@ -1111,6 +1113,7 @@ class GovernedTenLayerStages:
         )
         opa = evaluate_opa_policy(
             risk_domain=risk_domain,
+            original_risk_domain=original_risk_domain,
             overall_confidence=measured_confidence,
             minimum_confidence=min_confidence,
             axis_17_requires_human=self._requires_human_review(context),
@@ -1161,8 +1164,10 @@ class GovernedTenLayerStages:
             "model_screening": screening,
             "opa_policy": opa,
             "risk_domain": risk_domain,
+            "original_risk_domain": original_risk_domain,
             "minimum_confidence": min_confidence,
             "measured_confidence": measured_confidence,
+            "calibration_status": CALIBRATION_STATUS,
             "linguistic_bias_measurement_status": bias_measurement_status,
             "candidate_privacy_classification": candidate_classification,
             "candidate_privacy_classification_source": classification_source,
@@ -1971,6 +1976,24 @@ class GovernedTenLayerStages:
             context.reasoning.tier, cls._axis15(context.reasoning.coordinate_17)
         )
 
+    @classmethod
+    def _original_risk_domain(cls, context: GovernedContext) -> str:
+        raw_axis = cls._axis15(context.reasoning.coordinate_17)
+        if raw_axis is not None:
+            normalized = (
+                str(raw_axis).strip().casefold().replace("-", "_").replace(" ", "_")
+            )
+            if normalized:
+                return normalized
+        raw_tier = context.reasoning.tier
+        if raw_tier is not None:
+            normalized = (
+                str(raw_tier).strip().casefold().replace("-", "_").replace(" ", "_")
+            )
+            if normalized:
+                return normalized
+        return "standard"
+
     @staticmethod
     def _override_convergence(
         current: ConvergenceDecision,
@@ -2201,9 +2224,8 @@ class GovernedTenLayerStages:
         result = KA010BiasDetection({"content": candidate}).run({"content": candidate})
         if not isinstance(result, dict) or result.get("success") is not True:
             return None, "not_measured"
-        payload = (
-            result.get("output") if isinstance(result.get("output"), dict) else result
-        )
+        raw_output = result.get("output")
+        payload = raw_output if isinstance(raw_output, dict) else result
         if payload.get("success") is False:
             return None, "not_measured"
         is_biased = payload.get("is_biased")
