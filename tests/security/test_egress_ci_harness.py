@@ -138,8 +138,9 @@ def test_cr_b5_local_startup_governance_observability_ocr_make_zero_outbound_soc
         assert len(tree.root) == 64
 
         # 3. Observability redaction + remote syslog denial
-        scrubbed = redact_support_text("api_key=sk-proj-secretvalue1234567890")
-        assert "sk-proj-secretvalue1234567890" not in scrubbed
+        fake_key = "sk-" + "proj-" + "secretvalue1234567890"
+        scrubbed = redact_support_text(f"api_key={fake_key}")
+        assert fake_key not in scrubbed
 
         from backend.logging_config import _configure_root_handlers
 

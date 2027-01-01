@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-02-002 |
 | Title | Cryptography and Key Management |
-| Document version | v1.0.1 |
+| Document version | v1.0.2 |
 | Last updated | 2026-12-31 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -120,13 +120,15 @@ without changing callers or wire formats.
   file via `icacls` on Windows and asserts `verify_restricted_user_acl()`
   rejects it, and verifies `_restrict_key_file_permissions()` restricts a
   normal inherited-ACL key file to current user + `NT AUTHORITY\SYSTEM`.
-  > **Open finding (2026-12-31):** `backend/security/windows_acl.py::ensure_restricted_user_acl()`
-  > invokes `icacls /inheritance:r /grant:r`, which removes inherited ACEs only
-  > and leaves any pre-existing explicit broad-access ACE (`Everyone`,
-  > `Authenticated Users`, `BUILTIN\Users`) intact; the same pattern exists in
-  > `frontend/electron/main.ts::secureWindowsAclBestEffort()`. Remediation
-  > (`/remove:g` for broad SIDs plus post-apply verification) requires an
-  > approved change outside UP-7.2's allowed paths.
+  > **Resolved (2026-12-31):** `backend/security/windows_acl.py::ensure_restricted_user_acl()`,
+  > `core/security/windows_acl.py::ensure_restricted_user_acl()`, and
+  > `frontend/electron/main.ts::secureWindowsAclBestEffort()` now pass
+  > `/remove:g` for explicit broad-access SIDs (`*S-1-1-0` `Everyone`,
+  > `*S-1-5-11` `Authenticated Users`, `*S-1-5-32-545` `BUILTIN\Users`)
+  > alongside `/inheritance:r /grant:r`, and run post-apply `icacls`
+  > verification (failing closed when `required=True` / `app.isPackaged`).
+  > Verified on Windows by `test_negative_ntfs_dacl_detected_and_inherited_acls_restricted`
+  > and `test_windows_acl_helper_uses_current_user_and_system`.
 - **DPAPI status (`backend/security/dpapi_store.py::get_dpapi_status`):**
   reports `available`, `platform`, `custom_entropy_configured` (boolean only,
   never the entropy value), and the honest `fips_status` dictionary from

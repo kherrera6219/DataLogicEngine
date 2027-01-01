@@ -6,17 +6,35 @@
 |---|---|
 | Document ID | DLE-00-005 |
 | Title | Documentation collection changelog |
-| Document version | v1.0.52 |
+| Document version | v1.0.53 |
 | Last updated | 2026-12-31 |
 | Status | Reference |
 | Owner | Platform Engineering |
 | Audience | Readers, maintainers and reviewers |
 | Product version | 4.6.0 |
-| Collection release | 2026.12.31.20 |
+| Collection release | 2026.12.31.21 |
 
 Generated from the [document register](document-register.json).
 
 See the [application changelog](../CHANGELOG.md) for product changes.
+
+## 2026.12.31.21 · Application 4.6.0
+
+Security fix: strip explicit broad-access NTFS ACEs (/remove:g) + post-apply verify in windows_acl.py (backend/core) and electron/main.ts; split fake sk-proj test strings
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.53 | Document register |
+| DLE-00-004 | 1.0.53 | Master documentation index |
+| DLE-00-005 | 1.0.53 | Documentation collection changelog |
+| DLE-00-006 | 1.0.53 | Documentation portal |
+| DLE-00-007 | 2.20.54 | Collection version |
+| DLE-00-008 | 1.0.53 | Documentation authority compatibility view |
+| DLE-02-002 | 1.0.2 | Cryptography and key protection |
+| DLE-04-002 | 1.0.52 | Governed trace explorer |
+| DLE-90-002 | 1.0.53 | Documentation bill of materials |
+| DLE-90-003 | 1.0.53 | Documentation disposition crosswalk |
+| DLE-90-004 | 1.8.7 | File inventory |
 
 ## 2026.12.31.20 · Application 4.6.0
 

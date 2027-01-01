@@ -555,23 +555,45 @@ function secureWindowsAclBestEffort(targetPath: string): void {
   if (os.platform() !== 'win32' || !fs.existsSync(targetPath)) {
     return;
   }
+  const broadAccessSids = ['S-1-1-0', 'S-1-5-11', 'S-1-5-32-545'];
+  const broadAccessMarkers = [
+    'everyone',
+    'authenticated users',
+    'builtin\\users',
+    ...broadAccessSids.map(sid => sid.toLowerCase()),
+  ];
   try {
     const account = os.userInfo().username;
     const inheritance = fs.statSync(targetPath).isDirectory() ? '(OI)(CI)' : '';
+    const env = helperEnvironment(process.env);
+    const removeArgs = broadAccessSids.flatMap(sid => ['/remove:g', `*${sid}`]);
     const result = spawnSync(
       'icacls',
       [
         targetPath,
         '/inheritance:r',
+        ...removeArgs,
         '/grant:r',
         `${account}:${inheritance}F`,
         '/grant:r',
         `*S-1-5-18:${inheritance}F`,
       ],
-      { encoding: 'utf8', windowsHide: true, env: helperEnvironment(process.env) },
+      { encoding: 'utf8', windowsHide: true, env },
     );
     if (result.status !== 0) {
       throw new Error('icacls returned a non-zero status');
+    }
+    const verify = spawnSync('icacls', [targetPath], {
+      encoding: 'utf8',
+      windowsHide: true,
+      env,
+    });
+    if (verify.status !== 0) {
+      throw new Error('icacls verification returned a non-zero status');
+    }
+    const aclOutput = (verify.stdout ?? '').toLowerCase();
+    if (broadAccessMarkers.some(marker => aclOutput.includes(marker))) {
+      throw new Error('Broad-access ACE remained after ACL hardening');
     }
   } catch {
     if (app.isPackaged) {

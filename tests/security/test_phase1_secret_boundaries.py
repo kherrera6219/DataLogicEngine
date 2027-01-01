@@ -199,20 +199,39 @@ def test_windows_acl_helper_uses_current_user_and_system(tmp_path, monkeypatch):
     target = tmp_path / "protected.secret"
     target.write_text("ciphertext", encoding="utf-8")
     calls: list[list[str]] = []
+    fake_acl_stdout = (
+        f"{target} AW1\\owner:(F)\n"
+        "         NT AUTHORITY\\SYSTEM:(F)\n"
+        "Successfully processed 1 files; Failed processing 0 files\n"
+    )
+
+    def fake_run(args, **_kwargs):
+        calls.append(args)
+        if args[0] == "whoami":
+            return SimpleNamespace(returncode=0, stdout="AW1\\owner\n")
+        return SimpleNamespace(returncode=0, stdout=fake_acl_stdout)
 
     monkeypatch.setattr(windows_acl.platform, "system", lambda: "Windows")
     monkeypatch.setattr(windows_acl, "_current_user_sid", lambda: "S-1-5-21-1234")
-    monkeypatch.setattr(
-        windows_acl.subprocess,
-        "run",
-        lambda args, **_kwargs: calls.append(args) or SimpleNamespace(returncode=0),
-    )
+    monkeypatch.setattr(windows_acl.subprocess, "run", fake_run)
 
     assert windows_acl.ensure_restricted_user_acl(target, required=True) is True
     command = calls[0]
     assert "/inheritance:r" in command
+    for sid in ("*S-1-1-0", "*S-1-5-11", "*S-1-5-32-545"):
+        assert sid in command
+    assert "/remove:g" in command
     assert "*S-1-5-21-1234:F" in command
     assert "*S-1-5-18:F" in command
+
+    # Post-apply verification must fail closed if a broad-access ACE persists.
+    fake_acl_stdout = (
+        f"{target} Everyone:(R)\n"
+        "         AW1\\owner:(F)\n"
+        "         NT AUTHORITY\\SYSTEM:(F)\n"
+    )
+    with pytest.raises(RuntimeError, match="broad-access|restrictive Windows ACL"):
+        windows_acl.ensure_restricted_user_acl(target, required=True)
 
 
 def test_wrong_kek_fails_without_overwriting_dek_registry(tmp_path, monkeypatch):

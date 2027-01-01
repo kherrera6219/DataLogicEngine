@@ -343,7 +343,12 @@ def test_negative_ntfs_dacl_detected_and_inherited_acls_restricted(tmp_path):
     assert grant.returncode == 0, grant.stderr
     assert verify_restricted_user_acl(weak_file) is False
 
-    # 2. Normal inherited ACL case: _restrict_key_file_permissions produces a
+    # 2. Hardening a file with a pre-existing explicit Everyone ACE must strip
+    #    that explicit broad ACE and pass verify_restricted_user_acl().
+    _restrict_key_file_permissions(str(weak_file))
+    assert verify_restricted_user_acl(weak_file) is True
+
+    # 3. Normal inherited ACL case: _restrict_key_file_permissions produces a
     #    DACL accepted by verify_restricted_user_acl (current user + SYSTEM).
     key_file = tmp_path / "dek_registry.json"
     key_file.write_text("{}", encoding="utf-8")

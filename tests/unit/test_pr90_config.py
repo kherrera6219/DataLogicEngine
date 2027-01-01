@@ -391,5 +391,7 @@ def test_disposable_windows_helpers_do_not_inherit_secret_values(monkeypatch, tm
     data_at_rest._probe_bitlocker("C:")
     manager = SimpleNamespace(runtime="podman", command_timeout_seconds=15.0)
     PodmanDataPlaneManager._run(manager, ["version"])
-    assert calls.count("icacls") == 2 and calls.count("whoami") == 3
+    # ensure_restricted_user_acl runs whoami + icacls apply + post-apply verify (whoami x2 + icacls);
+    # explicit verify_restricted_user_acl adds whoami x2 + icacls.
+    assert calls.count("icacls") == 3 and calls.count("whoami") == 5
     assert calls[-1] == "podman" and calls[-2].endswith("powershell.exe")

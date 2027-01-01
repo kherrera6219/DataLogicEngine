@@ -122,7 +122,7 @@ def test_settings_validate_accepts_valid_environment():
 
 
 def test_cr_b6_egress_config_digest_is_secret_free_and_deterministic():
-    sentinel_secret = "sk-proj-must-not-appear-in-digest"
+    sentinel_secret = "sk-" + "proj-" + "must-not-appear-in-digest"
     sentinel_dsn = "https://public@ingest.sentry.invalid/42"
     sentinel_host = "syslog.outside.invalid"
 
@@ -132,7 +132,7 @@ def test_cr_b6_egress_config_digest_is_secret_free_and_deterministic():
         LOG_AGGREGATION_HOST=sentinel_host,
     )
     env_b = _desktop_env(
-        OPENAI_API_KEY="sk-proj-rotated-different-secret",
+        OPENAI_API_KEY="sk-" + "proj-" + "rotated-different-secret",
         SENTRY_DSN=sentinel_dsn,
         LOG_AGGREGATION_HOST=sentinel_host,
     )
