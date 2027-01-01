@@ -248,3 +248,104 @@ def test_pluggable_crypto_provider_and_honest_fips_self_check(tmp_path, monkeypa
     posix_status = check_windows_cng_fips_mode(provider)
     assert posix_status.mode_queried is False
     assert posix_status.effective_fips_compliant is False
+
+
+def test_windows_cng_fips_self_check_handles_disabled_and_missing_windll(monkeypatch):
+    monkeypatch.setattr(em_module.os, "name", "nt")
+    monkeypatch.setattr(em_module.ctypes, "windll", None, raising=False)
+    missing_status = check_windows_cng_fips_mode()
+    assert missing_status.mode_queried is False
+    assert missing_status.effective_fips_compliant is False
+
+    def fake_disabled(out_ptr):
+        out_ptr._obj.value = 0
+        return 0
+
+    fake_windll = SimpleNamespace(
+        bcrypt=SimpleNamespace(
+            BCryptGetFipsAlgorithmMode=MagicMock(side_effect=fake_disabled)
+        )
+    )
+    monkeypatch.setattr(em_module.ctypes, "windll", fake_windll, raising=False)
+    disabled_status = check_windows_cng_fips_mode()
+    assert disabled_status.mode_queried is True
+    assert disabled_status.os_fips_mode_enabled is False
+    assert disabled_status.effective_fips_compliant is False
+
+    def fake_os_error(_out_ptr):
+        raise OSError("bcrypt unavailable")
+
+    fake_err_windll = SimpleNamespace(
+        bcrypt=SimpleNamespace(BCryptGetFipsAlgorithmMode=fake_os_error)
+    )
+    monkeypatch.setattr(em_module.ctypes, "windll", fake_err_windll, raising=False)
+    err_status = check_windows_cng_fips_mode()
+    assert err_status.mode_queried is False
+    assert err_status.effective_fips_compliant is False
+    assert "OSError" in err_status.detail
+
+
+def test_dek_rotation_rewrap_drill_and_kek_rewrap(tmp_path, monkeypatch):
+    old_secret = "old-kek-secret-for-rewrap-drill-012345"
+    new_secret = "new-kek-secret-for-rewrap-drill-987654"
+    monkeypatch.setenv("ENCRYPTION_KEK_SECRET", old_secret)
+
+    key_dir = tmp_path / "keys"
+    manager = EncryptionManager(key_dir=str(key_dir))
+    historical = manager.encrypt("historical-record", field_name="notes")
+
+    drill = manager.run_rotation_rewrap_drill(
+        sample_plaintext="drill-canary-payload", field_name="canary"
+    )
+    assert drill["status"] == "pass"
+    assert drill["old_version"] == 1
+    assert drill["new_version"] == 2
+    assert drill["old_ciphertext_readable"] is True
+    assert drill["migrated_to_active"] is True
+    assert drill["aad_tamper_rejected"] is True
+    assert "drill-canary-payload" not in str(drill)
+
+    with pytest.raises(ValueError, match="at least 16"):
+        manager.rewrap_deks("too-short")
+
+    rewrap = manager.rewrap_deks(new_secret)
+    assert rewrap["status"] == "success"
+    assert rewrap["rewrapped_versions"] == 2
+    assert rewrap["active_version"] == 2
+
+    # Reloading with old KEK must fail loudly rather than regenerating keys.
+    monkeypatch.setenv("ENCRYPTION_KEK_SECRET", old_secret)
+    with pytest.raises(RuntimeError, match="Unable to decrypt"):
+        EncryptionManager(key_dir=str(key_dir))
+
+    # Reloading with new KEK preserves both historical v1 and active v2 decryption.
+    monkeypatch.setenv("ENCRYPTION_KEK_SECRET", new_secret)
+    reloaded = EncryptionManager(key_dir=str(key_dir))
+    assert reloaded.decrypt(historical, field_name="notes") == "historical-record"
+    assert reloaded.self_check_fips().effective_fips_compliant is False
+
+
+@pytest.mark.skipif(em_module.os.name != "nt", reason="NTFS DACL test requires Windows")
+def test_negative_ntfs_dacl_detected_and_inherited_acls_restricted(tmp_path):
+    import subprocess
+
+    from backend.security.windows_acl import verify_restricted_user_acl
+
+    # 1. Negative case: explicit Everyone Read (*S-1-1-0:(R)) must be rejected.
+    weak_file = tmp_path / "weak_dek_registry.json"
+    weak_file.write_text("{}", encoding="utf-8")
+    grant = subprocess.run(
+        ["icacls", str(weak_file), "/grant", "*S-1-1-0:(R)"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert grant.returncode == 0, grant.stderr
+    assert verify_restricted_user_acl(weak_file) is False
+
+    # 2. Normal inherited ACL case: _restrict_key_file_permissions produces a
+    #    DACL accepted by verify_restricted_user_acl (current user + SYSTEM).
+    key_file = tmp_path / "dek_registry.json"
+    key_file.write_text("{}", encoding="utf-8")
+    _restrict_key_file_permissions(str(key_file))
+    assert verify_restricted_user_acl(key_file) is True

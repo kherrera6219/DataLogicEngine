@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-02-002 |
 | Title | Cryptography and Key Management |
-| Document version | v1.0.0 |
+| Document version | v1.0.1 |
 | Last updated | 2026-12-31 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -101,16 +101,47 @@ material files (`kek.salt` and `dek_registry.json`) are protected by
 validated provider (for example, a FIPS 140-3 CMVP module) can be supplied
 without changing callers or wire formats.
 
+## Key rotation, re-wrap drill, and NTFS DACL verification (UP-7.2 / SEC-13)
+
+- **KEK re-wrap (`EncryptionManager.rewrap_deks`):** validates the new KEK
+  secret (minimum 16 UTF-8 bytes), decrypts every DEK entry in
+  `dek_registry.json` before mutating state, generates a fresh 32-byte salt
+  (`kek.salt`), re-wraps every DEK under the derived Fernet KEK, reapplies
+  `_restrict_key_file_permissions()`, and logs a `deks_rewrapped` audit event.
+  Reloading with the old KEK fails loudly rather than regenerating keys.
+- **Automated rotation drill (`EncryptionManager.run_rotation_rewrap_drill`):**
+  encrypts a canary payload, rotates the active DEK via `force_rotation()`,
+  verifies the previous-version ciphertext stays readable, migrates it to the
+  active AAD-bound version (`v{new}:aad1:...`), verifies cross-field AAD
+  tampering fails with `InvalidTag`, and returns a secret-free attestation
+  dictionary including `fips_status`.
+- **Negative NTFS DACL verification:** `tests/security/test_encryption_manager_aes_gcm.py`
+  explicitly grants `Everyone` read access (`*S-1-1-0:(R)`) on a temporary key
+  file via `icacls` on Windows and asserts `verify_restricted_user_acl()`
+  rejects it, and verifies `_restrict_key_file_permissions()` restricts a
+  normal inherited-ACL key file to current user + `NT AUTHORITY\SYSTEM`.
+  > **Open finding (2026-12-31):** `backend/security/windows_acl.py::ensure_restricted_user_acl()`
+  > invokes `icacls /inheritance:r /grant:r`, which removes inherited ACEs only
+  > and leaves any pre-existing explicit broad-access ACE (`Everyone`,
+  > `Authenticated Users`, `BUILTIN\Users`) intact; the same pattern exists in
+  > `frontend/electron/main.ts::secureWindowsAclBestEffort()`. Remediation
+  > (`/remove:g` for broad SIDs plus post-apply verification) requires an
+  > approved change outside UP-7.2's allowed paths.
+- **DPAPI status (`backend/security/dpapi_store.py::get_dpapi_status`):**
+  reports `available`, `platform`, `custom_entropy_configured` (boolean only,
+  never the entropy value), and the honest `fips_status` dictionary from
+  `check_windows_cng_fips_mode()`.
+
 ## Windows CNG FIPS mode status (HD-4)
 
 On startup, `EncryptionManager` runs `check_windows_cng_fips_mode()` and stores
-the result in `self.fips_status` (exposed through `get_fips_status()` and
-`get_key_status()`):
+the result in `self.fips_status` (exposed through `get_fips_status()`,
+`self_check_fips()`, and `get_key_status()`):
 
 - **Windows:** invokes `BCryptGetFipsAlgorithmMode` from `bcrypt.dll` via
-  `ctypes.windll.bcrypt`. If the call returns a non-zero `NTSTATUS`, the check
-  reports `mode_queried=False` and `effective_fips_compliant=False` with the
-  exact `NTSTATUS` code.
+  `ctypes.windll.bcrypt`. If `ctypes.windll` is missing, loading `bcrypt`
+  raises `OSError`/`AttributeError`, or the call returns a non-zero `NTSTATUS`,
+  the check reports `mode_queried=False` and `effective_fips_compliant=False`.
 - **Non-Windows:** reports `mode_queried=False`, `os_fips_mode_enabled=False`,
   and `effective_fips_compliant=False`.
 - **Effective compliance rule:**

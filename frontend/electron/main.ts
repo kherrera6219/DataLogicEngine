@@ -218,13 +218,57 @@ function terminateBackendProcess(proc: ChildProcess | null): void {
   }
 }
 
-function desktopContentSecurityPolicyForBackendPort(port: number | null): string {
-  const basePolicy = desktopContentSecurityPolicy();
+function extractInlineScriptHashes(html: string): string[] {
+  const hashes = new Set<string>();
+  const scriptPattern = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
+  let match: RegExpExecArray | null;
+  while ((match = scriptPattern.exec(html)) !== null) {
+    const attrs = match[1] || '';
+    const body = match[2] || '';
+    if (/\bsrc\s*=/i.test(attrs) || body.length === 0) {
+      continue;
+    }
+    const typeMatch = /\btype\s*=\s*["']?([^"'\s>]+)/i.exec(attrs);
+    const scriptType = typeMatch ? typeMatch[1].toLowerCase() : '';
+    if (
+      scriptType === 'application/json' ||
+      scriptType === 'application/ld+json' ||
+      scriptType === 'importmap'
+    ) {
+      continue;
+    }
+    const digest = crypto.createHash('sha256').update(body, 'utf8').digest('base64');
+    hashes.add(`'sha256-${digest}'`);
+  }
+  return Array.from(hashes).sort();
+}
+
+function desktopContentSecurityPolicyForBackendPort(
+  port: number | null,
+  scriptHashes: readonly string[] = [],
+  allowUnsafeInlineScripts = false,
+): string {
+  let policy = desktopContentSecurityPolicy();
+  if (!allowUnsafeInlineScripts) {
+    const replacement = scriptHashes.length > 0 ? scriptHashes.join(' ') : '';
+    policy = policy.replace(
+      /script-src\s+([^;]+)/,
+      (_full, sources: string) => {
+        const cleaned = sources
+          .split(/\s+/)
+          .filter((token) => token && token !== "'unsafe-inline'");
+        if (replacement) {
+          cleaned.push(replacement);
+        }
+        return `script-src ${cleaned.join(' ')}`;
+      },
+    );
+  }
   if (port === null || port === 5000) {
-    return basePolicy;
+    return policy;
   }
   const extraOrigins = `http://localhost:${port} http://127.0.0.1:${port} ws://localhost:${port} ws://127.0.0.1:${port}`;
-  return basePolicy.replace('connect-src ', `connect-src ${extraOrigins} `);
+  return policy.replace('connect-src ', `connect-src ${extraOrigins} `);
 }
 
 async function responseJson<T>(response: Response): Promise<T> {
@@ -1076,7 +1120,16 @@ app.on('ready', async () => {
     }
     try {
       const data = await fs.promises.readFile(resolution.filePath);
-      return new Response(data, { headers: { 'content-type': resolution.mimeType } });
+      const headers: Record<string, string> = { 'content-type': resolution.mimeType };
+      if (resolution.mimeType === 'text/html') {
+        const scriptHashes = extractInlineScriptHashes(data.toString('utf8'));
+        headers['content-security-policy'] = desktopContentSecurityPolicyForBackendPort(
+          backendPort,
+          scriptHashes,
+          false,
+        );
+      }
+      return new Response(data, { headers });
     } catch (error) {
       appendDesktopLog('ERROR', `app:// failed to read ${resolution.filePath}: ${String(error)}`);
       return new Response('Not Found', { status: 404 });
@@ -1114,14 +1167,22 @@ app.on('ready', async () => {
   });
 
   // Security: Set CSP headers on all responses.
-  // Residual risk: 'unsafe-inline' is required for Next static export + inline
-  // styles in the packaged renderer. Mitigations: contextIsolation, sandbox,
-  // no nodeIntegration, navigation lock, IPC allowlist. See docs/DESKTOP_CSP.md.
+  // Packaged app:// HTML responses carry per-page SHA-256 script hashes with zero
+  // 'unsafe-inline' in script-src. style-src keeps 'unsafe-inline' for Radix UI /
+  // Recharts dynamic inline styles. See docs/DESKTOP_CSP.md.
   session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
+    const existingCsp = readHeaderValue(details.responseHeaders ?? {}, 'Content-Security-Policy');
+    if (details.url.startsWith('app://') && existingCsp) {
+      callback({ responseHeaders: { ...details.responseHeaders } });
+      return;
+    }
+    const allowDevInlineScripts = !app.isPackaged && isLocalServiceRequest(details.url, 3000);
     callback({
       responseHeaders: {
         ...details.responseHeaders,
-        'Content-Security-Policy': [desktopContentSecurityPolicyForBackendPort(backendPort)]
+        'Content-Security-Policy': [
+          desktopContentSecurityPolicyForBackendPort(backendPort, [], allowDevInlineScripts),
+        ],
       }
     });
   });

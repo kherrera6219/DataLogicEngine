@@ -44,7 +44,9 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_APP_VERSION: versionAuthority.product.version,
   },
   output: process.env.BUILD_MODE === 'electron' ? 'export' : 'standalone',
-  // Rewrites are supported in standalone mode, but not export.
+  // Rewrites and headers are supported in standalone mode, not static export.
+  // In BUILD_MODE=electron, Electron's protocol.handle('app', ...) computes
+  // per-HTML-response SHA-256 script hashes and strips 'unsafe-inline' from script-src.
   async rewrites() {
      if (process.env.BUILD_MODE === 'electron') return [];
      return [
@@ -53,6 +55,19 @@ const nextConfig: NextConfig = {
          destination: 'http://127.0.0.1:5000/api/:path*',
        },
      ];
+  },
+  async headers() {
+    if (process.env.BUILD_MODE === 'electron') return [];
+    return [
+      {
+        source: '/:path*',
+        headers: [
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'Referrer-Policy', value: 'no-referrer' },
+          { key: 'X-Frame-Options', value: 'DENY' },
+        ],
+      },
+    ];
   },
 };
 

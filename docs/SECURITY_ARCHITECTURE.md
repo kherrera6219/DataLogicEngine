@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ENG-004 |
 | Title | Security architecture and threat model |
-| Document version | v1.6.5 |
+| Document version | v1.6.6 |
 | Last updated | 2026-12-31 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -109,10 +109,15 @@ The private Windows gateway remains disabled until exact signed-release TLS,
 certificate chain/name/revocation, key ACL, firewall source/interface/profile,
 two-machine, failure/recovery, redaction, update/rollback, and owner approval pass.
 
-The packaged renderer's CSP restricts `connect-src` to the loopback backend
-(HTTP and WebSocket on `localhost:5000` / `127.0.0.1:5000`) and `img-src` to
-`'self' data: app:`; see `docs/DESKTOP_CSP.md`. A CSP is not proof of a sealed
-network boundary: CR-B must still measure egress on the exact installed build.
+The packaged renderer's CSP removes `'unsafe-inline'` from `script-src` by
+computing per-HTML-response SHA-256 script hashes inside
+`frontend/electron/main.ts` (`protocol.handle('app', ...)`) and restricts
+`connect-src` to the loopback backend (HTTP and WebSocket on `localhost:5000` /
+`127.0.0.1:5000` plus the allocated dynamic loopback port) and `img-src` to
+`'self' data: app:`; `style-src` retains `'unsafe-inline'` as a documented
+residual risk for dynamic UI styling. See `docs/DESKTOP_CSP.md`. A CSP is not
+proof of a sealed network boundary: CR-B must still measure egress on the exact
+installed build.
 
 The installed app refuses debugging entry points. Electron fuses set at
 packaging (`frontend/electron-builder.yml` `electronFuses`) disable
@@ -164,8 +169,27 @@ shipped.
 
 **Owner-locked migration target (`OG-05`, locked 2026-12-31):** Replace the
 bundled Tesseract 5.5.6 runtime with native Windows WinRT OCR
-(`Windows.Media.Ocr`) in Phase 5/7 to eliminate all unsigned third-party OCR
-binaries and transitive network-capable DLLs from the shipped payload.
+(`Windows.Media.Ocr`) to eliminate all unsigned third-party OCR binaries and
+transitive network-capable DLLs from the shipped payload. Removal of the
+Tesseract entries from `config/windows-ocr.json` remains **blocked** pending
+coordinated replacement of `backend/services/image_ocr.py`,
+`scripts/stage_windows_ocr.py`, `scripts/verify_release_payload.py`,
+`deploy/ocr/THIRD-PARTY-NOTICES.txt`, and
+`tests/unit/test_windows_ocr_packaging.py`.
+
+### CI egress verification harness (`CR-B5`)
+
+`tests/security/test_egress_ci_harness.py` blocks non-loopback `socket.connect`,
+`socket.connect_ex`, and `socket.create_connection` attempts across startup
+profile evaluation, `CR-B6` egress digest generation, `Settings.validate()`,
+local-only Merkle hashing, observability redaction, remote syslog denial,
+retired SSO fail-closed handling, local OCR preparation, and deterministic
+seed fuzzing against `EgressPolicy` / `GuardedHTTPTransport`. The
+`windows-egress-harness` job in `.github/workflows/security.yml` runs this
+suite on `windows-latest` with 40-character commit-SHA-pinned actions and
+uploads `egress-attestation-windows.json`. Note that source-level socket
+interception complements (and does not replace) installed-build OS-level egress
+measurement required to close CR-B.
 
 ### Disabled blockchain anchoring boundary (NN-R2-01)
 

@@ -164,12 +164,25 @@ def check_windows_cng_fips_mode(
             detail="ctypes.windll is unavailable; unable to query Windows CNG FIPS mode.",
         )
 
-    bcrypt = windll.bcrypt
-    query_fn = bcrypt.BCryptGetFipsAlgorithmMode
-    query_fn.argtypes = [ctypes.POINTER(ctypes.c_ubyte)]
-    query_fn.restype = ctypes.c_long
-    enabled = ctypes.c_ubyte(0)
-    status = int(query_fn(ctypes.byref(enabled)))
+    try:
+        bcrypt = windll.bcrypt
+        query_fn = bcrypt.BCryptGetFipsAlgorithmMode
+        query_fn.argtypes = [ctypes.POINTER(ctypes.c_ubyte)]
+        query_fn.restype = ctypes.c_long
+        enabled = ctypes.c_ubyte(0)
+        status = int(query_fn(ctypes.byref(enabled)))
+    except (AttributeError, OSError) as exc:
+        return FipsStatus(
+            platform=host_platform,
+            mode_queried=False,
+            os_fips_mode_enabled=False,
+            provider_name=active_provider.name,
+            provider_fips_validated=active_provider.fips_validated,
+            effective_fips_compliant=False,
+            detail=(
+                f"Unable to invoke BCryptGetFipsAlgorithmMode: {type(exc).__name__}."
+            ),
+        )
     if status != 0:
         return FipsStatus(
             platform=host_platform,
@@ -708,9 +721,125 @@ class EncryptionManager:
                 result[field] = self.decrypt(result[field], field_name=field)
         return result
 
+    def self_check_fips(self) -> FipsStatus:
+        """Re-run the Windows CNG FIPS mode self-check and refresh cached status."""
+        self.fips_status = check_windows_cng_fips_mode(self.crypto_provider)
+        return self.fips_status
+
     def get_fips_status(self) -> Dict[str, Any]:
         """Return the Windows CNG FIPS mode self-check status as a dictionary."""
         return asdict(self.fips_status)
+
+    def rewrap_deks(self, new_kek_secret: str) -> Dict[str, Any]:
+        """Re-wrap every DEK in the registry under a new KEK secret and salt.
+
+        Decrypts and verifies every registered DEK before mutating state so a
+        corrupt entry aborts without losing existing key material.
+        """
+        if (
+            not isinstance(new_kek_secret, str)
+            or len(new_kek_secret.encode("utf-8")) < 16
+        ):
+            raise ValueError("New KEK secret must be at least 16 UTF-8 bytes")
+
+        decrypted_deks: list[tuple[Dict[str, Any], bytes]] = []
+        for entry in self.dek_registry.get("keys", []):
+            encrypted_dek = base64.b64decode(entry["encrypted_key"])
+            dek = self._kek.decrypt(encrypted_dek)
+            decrypted_deks.append((entry, dek))
+
+        new_salt = secrets.token_bytes(32)
+        kdf = PBKDF2HMAC(
+            algorithm=hashes.SHA256(),
+            length=32,
+            salt=new_salt,
+            iterations=600000,
+            backend=default_backend(),
+        )
+        new_kek = Fernet(base64.urlsafe_b64encode(kdf.derive(new_kek_secret.encode())))
+
+        updated_entries: list[Dict[str, Any]] = []
+        for entry, dek in decrypted_deks:
+            new_entry = dict(entry)
+            new_entry["encrypted_key"] = base64.b64encode(new_kek.encrypt(dek)).decode(
+                "utf-8"
+            )
+            updated_entries.append(new_entry)
+
+        salt_file = os.path.join(self.key_dir, "kek.salt")
+        with open(salt_file, "wb") as f:
+            f.write(new_salt)
+        _restrict_key_file_permissions(salt_file)
+
+        self._kek = new_kek
+        self.dek_registry["keys"] = updated_entries
+        self._save_dek_registry()
+
+        rotated_at = datetime.now(UTC).isoformat()
+        self._log_audit(
+            "deks_rewrapped",
+            {
+                "rewrapped_versions": len(updated_entries),
+                "active_version": self.dek_registry["current_version"] - 1,
+                "timestamp": rotated_at,
+            },
+        )
+        return {
+            "status": "success",
+            "rewrapped_versions": len(updated_entries),
+            "active_version": self.dek_registry["current_version"] - 1,
+            "rotated_at": rotated_at,
+        }
+
+    def run_rotation_rewrap_drill(
+        self,
+        sample_plaintext: str = "dle-rotation-drill-canary",
+        field_name: str = "rotation_drill",
+    ) -> Dict[str, Any]:
+        """Run an automated DEK rotation, migration, and AAD tamper drill."""
+        from cryptography.exceptions import InvalidTag
+
+        if not sample_plaintext:
+            raise ValueError("sample_plaintext must be non-empty")
+
+        old_ciphertext = self.encrypt(sample_plaintext, field_name=field_name)
+        rotation = self.force_rotation()
+        old_version = rotation["old_version"]
+        new_version = rotation["new_version"]
+
+        old_readable = (
+            self.decrypt(old_ciphertext, field_name=field_name) == sample_plaintext
+        )
+        migrated_ciphertext = self.migrate_ciphertext(
+            old_ciphertext, field_name=field_name
+        )
+        migrated_to_active = (
+            migrated_ciphertext.startswith(f"v{new_version}:{AAD_PAYLOAD_MARKER}:")
+            and self.decrypt(migrated_ciphertext, field_name=field_name)
+            == sample_plaintext
+        )
+
+        aad_tamper_rejected = False
+        try:
+            self.decrypt(migrated_ciphertext, field_name=f"{field_name}_mismatch")
+        except InvalidTag:
+            aad_tamper_rejected = True
+
+        if not (old_readable and migrated_to_active and aad_tamper_rejected):
+            raise RuntimeError(
+                "DEK rotation/re-wrap drill failed invariant verification"
+            )
+
+        return {
+            "status": "pass",
+            "old_version": old_version,
+            "new_version": new_version,
+            "old_ciphertext_readable": old_readable,
+            "migrated_to_active": migrated_to_active,
+            "aad_tamper_rejected": aad_tamper_rejected,
+            "fips_status": self.get_fips_status(),
+            "verified_at": datetime.now(UTC).isoformat(),
+        }
 
     def get_key_status(self) -> Dict[str, Any]:
         """

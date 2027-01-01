@@ -36,6 +36,28 @@ class TestDPAPICrypto(unittest.TestCase):
         with self.assertRaises(DPAPIError):
             decrypt_data("not-base64-and-not-encrypted")
 
+    def test_empty_input_rejected(self):
+        """Verify empty plaintext and ciphertext raise ValueError loudly."""
+        from backend.security.dpapi_store import decrypt_data, encrypt_data
+
+        with self.assertRaises(ValueError):
+            encrypt_data("")
+        with self.assertRaises(ValueError):
+            decrypt_data("")
+
+    def test_get_dpapi_status_is_secret_free_and_honest(self):
+        """Verify status reports DPAPI and FIPS state honestly without entropy value."""
+        from backend.security.dpapi_store import _DEFAULT_ENTROPY, get_dpapi_status
+
+        status = get_dpapi_status()
+        self.assertIn("available", status)
+        self.assertIn("fips_status", status)
+        fips = status["fips_status"]
+        self.assertIsInstance(fips, dict)
+        self.assertFalse(fips["provider_fips_validated"])
+        self.assertFalse(fips["effective_fips_compliant"])
+        self.assertNotIn(_DEFAULT_ENTROPY, repr(status))
+
 
 if __name__ == "__main__":
     unittest.main()

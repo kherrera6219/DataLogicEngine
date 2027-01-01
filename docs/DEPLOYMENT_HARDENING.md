@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Document version | v1.2.0 |
+| Document version | v1.2.1 |
 | Product version | 4.6.0 |
 | Status | qualification_only |
 | Owner | Platform Operations |

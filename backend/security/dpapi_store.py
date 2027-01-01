@@ -21,6 +21,21 @@ def is_available() -> bool:
     return importlib.util.find_spec("win32crypt") is not None
 
 
+def get_dpapi_status() -> dict[str, object]:
+    """Return honest, secret-free DPAPI and Windows CNG FIPS mode status."""
+    from dataclasses import asdict
+
+    from backend.security.encryption_manager import check_windows_cng_fips_mode
+
+    fips = check_windows_cng_fips_mode()
+    return {
+        "available": is_available(),
+        "platform": os.name,
+        "custom_entropy_configured": bool(os.environ.get("UKG_DPAPI_ENTROPY")),
+        "fips_status": asdict(fips),
+    }
+
+
 def encrypt_data(data: str) -> str:
     """
     Encrypts data using Windows DPAPI (tied to current user/machine).
