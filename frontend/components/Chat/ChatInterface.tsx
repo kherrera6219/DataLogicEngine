@@ -233,6 +233,7 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
   const freshSessionIdsRef = useRef<Set<string>>(new Set());
   const viewGenerationRef = useRef(0);
   const activeRequestRef = useRef<string | null>(null);
+  const cancelOriginRef = useRef<{ requestId: string; button: HTMLButtonElement } | null>(null);
   const pendingSendRef = useRef<{ id: string; prompt: string; cancelled: boolean } | null>(null);
   const visibleSessionRef = useRef<string | null>(null);
   const pendingHistoryRefreshRef = useRef<Set<string>>(new Set());
@@ -512,6 +513,17 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
     activeRequestRef.current = requestId;
     const generation = viewGenerationRef.current;
     const isCurrentView = () => viewGenerationRef.current === generation && activeRequestRef.current === requestId;
+    const restoreCancelFocus = () => {
+      // Cancel hands focus to the composer while awaiting a response. On a
+      // confirmed cancellation, return to the same control as it becomes Send
+      // unless the user has moved on or started a draft.
+      const origin = cancelOriginRef.current;
+      const composer = composerRef.current;
+      if (isCurrentView() && origin?.requestId === requestId && composer &&
+          document.activeElement === composer && !composer.value) {
+        origin.button.focus();
+      }
+    };
     const pending = { id: requestId, prompt: normalizedInput, cancelled: false };
     pendingSendRef.current = pending;
     let sessionId = currentSessionId ?? undefined;
@@ -559,6 +571,7 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
             : [...prev, assistantMsg]);
         }
       } else {
+        if (data?.status === 'cancelled') restoreCancelFocus();
         const blocked = policyBlockReason(data?.failure);
         const queued = !blocked && data?.queued;
         const receipt = queueReceipt(data?.queue_item);
@@ -666,6 +679,7 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
       if (queuedLocally) setQueueRevision((value) => value + 1);
       let content: string;
       if (requestCancelled) {
+        restoreCancelFocus();
         content = 'The request was cancelled. Check the trace and provider usage before resubmitting.';
       } else if (keyRejected) {
         content = 'The model provider rejected its API key. Check the provider key in Settings before sending again.';
@@ -694,11 +708,12 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
         setActiveRequestId(null);
       }
     } finally {
+      if (cancelOriginRef.current?.requestId === requestId) cancelOriginRef.current = null;
       if (!pending.cancelled) setBudgetRevision(value => value + 1);
     }
   };
 
-  const handleCancel = async () => {
+  const handleCancel = async (button: HTMLButtonElement) => {
     const pending = pendingSendRef.current;
     if (pending && pending.id === activeRequestRef.current) {
       pending.cancelled = true;
@@ -712,6 +727,7 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
       return;
     }
     if (!activeRequestId) return;
+    cancelOriginRef.current = { requestId: activeRequestId, button };
     composerRef.current?.focus();
     await request(`/gateway/requests/${activeRequestId}/cancel`, { method: 'POST' })
       .then(() => toast('Cancellation requested.', 'info', 2500))
@@ -1290,7 +1306,7 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
                   <Button
                     className="ml-auto h-9 gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700 sm:ml-1"
                     disabled={uploading || !!confirmation}
-                    onClick={() => void (isLoading ? handleCancel() : handleSend())}
+                    onClick={(event) => void (isLoading ? handleCancel(event.currentTarget) : handleSend())}
                     aria-label={isLoading ? 'Cancel active request' : 'Send message'}
                   >
                     {isLoading ? 'Cancel' : 'Send'} {isLoading ? <X className="h-3 w-3" /> : <ArrowUp className="h-4 w-4" />}
