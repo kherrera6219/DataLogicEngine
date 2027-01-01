@@ -6,17 +6,63 @@
 |---|---|
 | Document ID | DLE-00-005 |
 | Title | Documentation collection changelog |
-| Document version | v1.0.45 |
+| Document version | v1.0.47 |
 | Last updated | 2026-12-31 |
 | Status | Reference |
 | Owner | Platform Engineering |
 | Audience | Readers, maintainers and reviewers |
 | Product version | 4.6.0 |
-| Collection release | 2026.12.31.13 |
+| Collection release | 2026.12.31.15 |
 
 Generated from the [document register](document-register.json).
 
 See the [application changelog](../CHANGELOG.md) for product changes.
+
+## 2026.12.31.15 · Application 4.6.0
+
+Phase 5: preserve CP16-C/F markers in AI_SYSTEM_CARD and ACR
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.47 | Document register |
+| DLE-00-004 | 1.0.47 | Master documentation index |
+| DLE-00-005 | 1.0.47 | Documentation collection changelog |
+| DLE-00-006 | 1.0.47 | Documentation portal |
+| DLE-00-007 | 2.20.48 | Collection version |
+| DLE-00-008 | 1.0.47 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.46 | Governed trace explorer |
+| DLE-90-002 | 1.0.47 | Documentation bill of materials |
+| DLE-90-003 | 1.0.47 | Documentation disposition crosswalk |
+| DLE-ASR-003 | 1.5.7 | AI system card and evaluation report |
+| DLE-ASR-006 | 1.2.5 | Accessibility conformance report |
+
+## 2026.12.31.14 · Application 4.6.0
+
+Phase 5: eval/calibration/system card, OCR notices & licenses, US security package, a11y hard gate, CU-4 copy
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.46 | Document register |
+| DLE-00-004 | 1.0.46 | Master documentation index |
+| DLE-00-005 | 1.0.46 | Documentation collection changelog |
+| DLE-00-006 | 1.0.46 | Documentation portal |
+| DLE-00-007 | 2.20.47 | Collection version |
+| DLE-00-008 | 1.0.46 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.45 | Governed trace explorer |
+| DLE-04-011 | 1.0.3 | DMRF TRUTH BOUNDARY |
+| DLE-06-011 | 1.0.2 | AUTH SURFACE MATRIX |
+| DLE-06-012 | 1.1.2 | DEPLOYMENT HARDENING |
+| DLE-06-015 | 1.0.0 | Third-party licenses, notices, and migration roadmap |
+| DLE-07-013 | 1.0.2 | CI QUALITY POLICY |
+| DLE-09-025 | 1.0.5 | REMEDIATION PLAN |
+| DLE-09-027 | 1.0.2 | remediation tasks |
+| DLE-09-028 | 1.0.0 | US-only product security package |
+| DLE-90-002 | 1.0.46 | Documentation bill of materials |
+| DLE-90-003 | 1.0.46 | Documentation disposition crosswalk |
+| DLE-90-004 | 1.8.2 | File inventory |
+| DLE-ASR-003 | 1.5.6 | AI system card and evaluation report |
+| DLE-ASR-006 | 1.2.4 | Accessibility conformance report |
+| DLE-USER-001 | 4.6.9 | User guide |
 
 ## 2026.12.31.13 · Application 4.6.0
 
