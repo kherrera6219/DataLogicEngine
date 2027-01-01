@@ -152,7 +152,7 @@ class ManagedRestoreEnvironment:
         self.ensure_started(isolated_root)
         return self.adapters[name]
 
-    def verify_cross_store(self, _isolated_root: Path, manifest: Mapping[str, Any]):
+    def verify_cross_store(self, isolated_root: Path, manifest: Mapping[str, Any]):
         components = dict(manifest.get("components") or {})
         if set(components) != set(MANAGED_BACKUP_COMPONENTS):
             return {"status": "fail", "safe_reason": "restore_component_set_invalid"}
@@ -165,6 +165,7 @@ class ManagedRestoreEnvironment:
             return {"status": "fail", "safe_reason": "restore_component_not_verified"}
         from sqlalchemy import create_engine
         from sqlalchemy.orm import Session
+        from backend.retention_service import replay_pending_retention_tombstones
         from backend.storage.restore_relationships import verify_restored_relationships
 
         if self.manager is None:
@@ -172,6 +173,7 @@ class ManagedRestoreEnvironment:
         engine = create_engine(
             self.manager.connection_settings()["database_url"], pool_pre_ping=True
         )
+        memory_path = isolated_root / "databases" / "memory" / "memory_graph.json"
         try:
             with Session(engine) as authority:
                 verify_restored_relationships(
@@ -183,6 +185,15 @@ class ManagedRestoreEnvironment:
                         components["postgresql"].get("outstanding_work") or 0
                     ),
                 )
+                try:
+                    tombstone_replay = replay_pending_retention_tombstones(
+                        authority,
+                        memory_path=memory_path if memory_path.is_file() else None,
+                    )
+                except (RuntimeError, ValueError, OSError) as exc:
+                    raise CoordinatedBackupError(
+                        "restore_tombstone_replay_failed"
+                    ) from exc
         finally:
             engine.dispose()
         return {
@@ -191,6 +202,7 @@ class ManagedRestoreEnvironment:
             "outstanding_work": int(
                 components["postgresql"].get("outstanding_work") or 0
             ),
+            "tombstone_replay": tombstone_replay,
         }
 
     def close(self, *, success: bool) -> None:

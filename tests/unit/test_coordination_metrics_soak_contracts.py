@@ -303,3 +303,127 @@ def test_soak_native_and_proc_measurements(tmp_path, monkeypatch):
     (proc / "bad").mkdir()
     measured = module._proc_process_measurements(proc)
     assert measured["thread_count"] == 4 and measured["handle_count"] == 1
+
+
+@pytest.mark.asyncio
+async def test_event_loop_lag_watchdog_detects_stall_and_stops_cleanly():
+    import asyncio
+    from backend.observability.soak import (
+        DEFAULT_EVENT_LOOP_LAG_THRESHOLD_MS,
+        EventLoopLagWatchdog,
+    )
+
+    assert DEFAULT_EVENT_LOOP_LAG_THRESHOLD_MS == 50.0
+    breaches = []
+    watchdog = EventLoopLagWatchdog(
+        threshold_ms=50.0,
+        interval_seconds=0.01,
+        on_breach=breaches.append,
+    )
+    async with watchdog:
+        await asyncio.sleep(0.03)
+        healthy_sample = watchdog._record_sample(12.5)
+        assert healthy_sample is None
+        breach_sample = watchdog._record_sample(75.25)
+        assert breach_sample is not None
+        assert breach_sample.lag_ms == 75.25
+        assert breach_sample.threshold_ms == 50.0
+
+    snap = watchdog.snapshot()
+    assert snap["threshold_ms"] == 50.0
+    assert snap["breach_count"] >= 1
+    assert snap["healthy"] is False
+    assert snap["max_lag_ms"] >= 75.25
+    assert len(breaches) >= 1
+    assert watchdog._task is None
+
+
+def test_bounded_principal_ttl_cache_isolation_lru_and_expiry():
+    from backend.llm_gateway.api import BoundedPrincipalTTLCache
+
+    now = [100.0]
+    cache = BoundedPrincipalTTLCache(
+        max_entries=2, ttl_seconds=10.0, clock=lambda: now[0]
+    )
+
+    with pytest.raises(ValueError, match="principal_id"):
+        cache.set("  ", "k", "v")
+    with pytest.raises(ValueError, match="principal_id"):
+        cache.get("", "k")
+
+    cache.set("alice", "doc", "alice-secret")
+    cache.set("bob", "doc", "bob-secret")
+    assert cache.get("bob", "doc") == "bob-secret"
+    assert cache.get("alice", "doc") == "alice-secret"
+    assert cache.get("charlie", "doc") is None
+
+    # LRU eviction keeps alice (most recently read) and drops bob when charlie inserts.
+    cache.set("charlie", "doc", "charlie-secret")
+    assert cache.size() == 2
+    assert cache.get("alice", "doc") == "alice-secret"
+    assert cache.get("bob", "doc") is None
+
+    # TTL expiry removes entries cleanly.
+    now[0] += 11.0
+    assert cache.get("alice", "doc") is None
+    assert cache.size() == 0
+
+    # Principal invalidation removes only the target principal.
+    cache.set("alice", "a", 1)
+    cache.set("bob", "b", 2)
+    assert cache.invalidate_principal("alice") == 1
+    assert cache.get("alice", "a") is None
+    assert cache.get("bob", "b") == 2
+
+
+def test_atomic_gateway_limiter_for_app_reuses_single_pool_per_url(monkeypatch):
+    from backend.llm_gateway.admission_limiter import AtomicGatewayLimiter
+
+    created_urls = []
+
+    def fake_from_url(url, **_kwargs):
+        created_urls.append(url)
+        return _Redis()
+
+    monkeypatch.setitem(
+        sys.modules,
+        "redis",
+        SimpleNamespace(Redis=SimpleNamespace(from_url=fake_from_url)),
+    )
+    app = SimpleNamespace(
+        config={"DLE_REDIS_URL": "redis://127.0.0.1:6379/1"},
+        extensions={},
+    )
+    first = AtomicGatewayLimiter.for_app(app)
+    second = AtomicGatewayLimiter.for_app(app)
+    assert first is second
+    assert created_urls == ["redis://127.0.0.1:6379/1"]
+
+    third = AtomicGatewayLimiter.for_app(app, "redis://127.0.0.1:6379/2")
+    assert third is not first
+    assert created_urls == [
+        "redis://127.0.0.1:6379/1",
+        "redis://127.0.0.1:6379/2",
+    ]
+    assert first.redis is not third.redis
+
+
+def test_connection_manager_reuses_pooled_redis_client(monkeypatch):
+    from backend.storage.connection_manager import ConnectionManager
+
+    created = []
+
+    def fake_from_url(url, **_kwargs):
+        client = _Redis()
+        created.append((url, client))
+        return client
+
+    monkeypatch.setitem(
+        sys.modules,
+        "redis",
+        SimpleNamespace(Redis=SimpleNamespace(from_url=fake_from_url)),
+    )
+    manager = ConnectionManager()
+    assert manager.check_health("redis") is True
+    assert manager.check_health("redis") is True
+    assert len(created) == 1

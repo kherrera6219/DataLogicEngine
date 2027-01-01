@@ -16,7 +16,10 @@ answer's own sentence, which would let the answer validate itself.
 
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
 from hashlib import sha256
+import math
+import os
 from typing import Any
 
 from backend.governed_execution.contracts import (
@@ -24,9 +27,84 @@ from backend.governed_execution.contracts import (
     GovernedContext,
     SourceRecord,
 )
+from backend.security.content_defense import evaluate_untrusted_content
 
 CLOUD_PROVIDER_TYPES = frozenset({"google", "openai", "anthropic"})
 WEB_SOURCE_TYPE = "web_search"
+DEFAULT_WEB_CACHE_TTL_DAYS = 7.0
+WEB_CACHE_TTL_ENV = "WEB_SOURCE_CACHE_TTL_DAYS"
+
+
+def web_cache_ttl_days() -> float:
+    """Return configured TTL in days for cached provider web sources."""
+    raw = os.environ.get(WEB_CACHE_TTL_ENV)
+    if raw is None or not raw.strip():
+        return DEFAULT_WEB_CACHE_TTL_DAYS
+    try:
+        parsed = float(raw)
+    except (TypeError, ValueError, OverflowError):
+        return DEFAULT_WEB_CACHE_TTL_DAYS
+    if not math.isfinite(parsed) or parsed <= 0:
+        return DEFAULT_WEB_CACHE_TTL_DAYS
+    return parsed
+
+
+def parse_utc_timestamp(value: Any) -> datetime | None:
+    """Parse an ISO-8601 timestamp into timezone-aware UTC, or return None."""
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
+
+
+def source_age_days(
+    metadata: dict[str, Any], *, now: datetime | None = None
+) -> float | None:
+    """Compute observed source age in days; return None for undated/invalid/future."""
+    observed = parse_utc_timestamp(
+        metadata.get("effective_at")
+        or metadata.get("published_at")
+        or metadata.get("captured_at")
+        or metadata.get("ingested_at")
+    )
+    if observed is None:
+        return None
+    reference = now or datetime.now(UTC)
+    if reference.tzinfo is None:
+        reference = reference.replace(tzinfo=UTC)
+    delta_days = (reference - observed).total_seconds() / 86400.0
+    if not math.isfinite(delta_days) or delta_days < 0:
+        return None
+    return round(delta_days, 4)
+
+
+def is_web_source_expired(
+    metadata: dict[str, Any],
+    *,
+    now: datetime | None = None,
+    ttl_days: float | None = None,
+) -> bool:
+    """Return True when a cached web source is past its explicit or TTL expiry.
+
+    Undated web sources return False here so callers keep them visibly marked
+    with ``age_days: None`` instead of fabricating a timestamp or age.
+    """
+    reference = now or datetime.now(UTC)
+    if reference.tzinfo is None:
+        reference = reference.replace(tzinfo=UTC)
+    expires_at = parse_utc_timestamp(metadata.get("expires_at"))
+    if expires_at is not None and reference >= expires_at:
+        return True
+    age = source_age_days(metadata, now=reference)
+    if age is None:
+        return False
+    effective_ttl = web_cache_ttl_days() if ttl_days is None else float(ttl_days)
+    if not math.isfinite(effective_ttl) or effective_ttl <= 0:
+        return False
+    return age >= effective_ttl
 
 
 def _web_source_id(url: str, quote: str = "") -> str:
@@ -81,6 +159,9 @@ def apply_web_grounding(
         "queries": [],
         "cited_sources": 0,
         "consulted_sources": 0,
+        "flagged_sources": 0,
+        "quarantined_sources": 0,
+        "quarantined": [],
     }
     if not isinstance(grounding, dict):
         summary["status"] = "no_grounding_returned"
@@ -96,6 +177,7 @@ def apply_web_grounding(
         for item in context.evidence
         if item.source_type == WEB_SOURCE_TYPE and item.locator.get("url")
     }
+    quarantined_ids: set[str] = set()
     next_label = len(context.evidence) + 1
     inserts: dict[int, list[str]] = {}
     cited = 0
@@ -120,10 +202,37 @@ def apply_web_grounding(
         if len(cited_text) > 2000:
             continue
         source_id = _web_source_id(url, cited_text)
+        if source_id in quarantined_ids:
+            continue
         record = by_id.get(source_id)
         if record is None:
             title = str(source.get("title") or url)[:500]
-            text = "\n".join(part for part in (title, url, cited_text) if part)
+            defended_input = "\n".join(part for part in (title, cited_text) if part)
+            normalized_content, defense = evaluate_untrusted_content(defended_input)
+            flagged = (
+                defense.disposition != "approved" or not defense.safe_for_retrieval
+            )
+            quarantined = not defense.safe_for_retrieval
+            if quarantined:
+                quarantined_ids.add(source_id)
+                summary["quarantined_sources"] += 1
+                summary["flagged_sources"] += 1
+                summary["quarantined"].append(
+                    {
+                        "source_id": source_id,
+                        "url": url,
+                        "disposition": defense.disposition,
+                        "categories": list(defense.categories),
+                    }
+                )
+                continue
+            if flagged:
+                summary["flagged_sources"] += 1
+                text = "\n".join(part for part in (url, normalized_content) if part)
+            else:
+                text = "\n".join(part for part in (title, url, cited_text) if part)
+            ttl_days = web_cache_ttl_days()
+            captured_dt = datetime.now(UTC)
             record = EvidenceRecord(
                 source_id=source_id,
                 citation_label=f"S{next_label}",
@@ -131,6 +240,7 @@ def apply_web_grounding(
                 source_type=WEB_SOURCE_TYPE,
                 title=title,
                 locator={"url": url},
+                retrieved_at=captured_dt.isoformat(),
                 metadata={
                     "origin": "provider_web_search",
                     "provider": provider,
@@ -140,6 +250,13 @@ def apply_web_grounding(
                     "authority": "low",
                     "retrieval_method": "provider_web_search",
                     "source_text_available": bool(cited_text),
+                    "cache_ttl_days": ttl_days,
+                    "expires_at": (captured_dt + timedelta(days=ttl_days)).isoformat(),
+                    "content_defense": defense.to_dict(),
+                    "content_defense_disposition": defense.disposition,
+                    "content_defense_safe": defense.safe_for_retrieval,
+                    "content_flagged": flagged,
+                    "quarantined": False,
                 },
                 source=SourceRecord(
                     source_id=source_id,
@@ -181,6 +298,8 @@ def index_cited_web_sources(
         for item in evidence
         if item.source_type == WEB_SOURCE_TYPE
         and not item.metadata.get("from_local_web_index")
+        and not item.metadata.get("quarantined")
+        and item.metadata.get("content_defense_safe") is not False
         and f"[{item.citation_label}]" in answer
     ]
     status: dict[str, Any] = {"attempted": len(cited), "stored": 0, "failed": 0}

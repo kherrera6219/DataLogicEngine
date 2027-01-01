@@ -832,3 +832,54 @@ async def test_up16_l8_ignores_caller_human_reviewed_when_axis17_requires_human(
     opa_result = layer8["outputs"]["trust_policy_decision"]["opa_policy"]
     assert opa_result["allow"] is False
     assert "human_review_required" in opa_result["violations"]
+
+
+@pytest.mark.asyncio
+async def test_spec03_and_spec06_trace_records_calibration_and_original_domain(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    import backend.governed_execution.orchestrator as module
+    from tests.governed_execution.test_orchestrator import _DMRF, _DMRFResult
+
+    class HealthcareDMRFResult(_DMRFResult):
+        def export_bundle(self):
+            bundle = super().export_bundle()
+            bundle["axis_vector"]["axes"]["15"]["value"] = "healthcare"
+            return bundle
+
+    class HealthcareDMRF(_DMRF):
+        async def process(self, *args, **kwargs):
+            return HealthcareDMRFResult(ok=True)
+
+    monkeypatch.setattr(
+        module,
+        "retrieve_evidence",
+        lambda *args, **kwargs: (
+            [
+                EvidenceRecord(
+                    source_id="source-alpha",
+                    citation_label="S1",
+                    text="alpha evidence",
+                )
+            ],
+            [],
+        ),
+    )
+    orchestrator = _orchestrator(_Gateway())
+    orchestrator.dmrf_factory = lambda **kwargs: HealthcareDMRF()
+
+    result = await orchestrator.execute(_request())
+
+    layers = {
+        layer["layer_id"]: layer
+        for layer in result.metadata["reasoning_state"]["layers"]
+    }
+    assert (
+        layers["L6"]["outputs"]["confidence_measurement"]["calibration_status"]
+        == "uncalibrated_heuristic_pending_cr_f3"
+    )
+    decision = layers["L8"]["outputs"]["trust_policy_decision"]
+    assert decision["calibration_status"] == "uncalibrated_heuristic_pending_cr_f3"
+    assert decision["risk_domain"] == "high_risk"
+    assert decision["original_risk_domain"] == "healthcare"
+    assert decision["minimum_confidence"] == 0.995

@@ -47,6 +47,7 @@ async def test_denial_happens_before_network_and_stays_typed(monkeypatch):
     async def fail_if_called(_transport, _request):
         pytest.fail("Denied provider request reached HTTP transport")
 
+    monkeypatch.setenv("DLE_EXPERIMENTAL_EGRESS_AUDIT", "false")
     monkeypatch.setattr(
         httpx2.AsyncHTTPTransport, "handle_async_request", fail_if_called
     )
@@ -68,6 +69,7 @@ async def test_stream_denial_is_typed(monkeypatch):
     async def fail_if_called(_transport, _request):
         pytest.fail("Denied provider request reached HTTP transport")
 
+    monkeypatch.setenv("DLE_EXPERIMENTAL_EGRESS_AUDIT", "false")
     monkeypatch.setattr(
         httpx2.AsyncHTTPTransport, "handle_async_request", fail_if_called
     )
@@ -91,6 +93,7 @@ async def test_provider_does_not_follow_redirect_or_use_proxy(monkeypatch):
             307, headers={"location": "https://other.example/destination"}
         )
 
+    monkeypatch.setenv("DLE_EXPERIMENTAL_EGRESS_AUDIT", "false")
     monkeypatch.setenv("ANTHROPIC_BASE_URL", "https://models.example")
     monkeypatch.setenv("HTTPS_PROXY", "http://proxy.example:8080")
     monkeypatch.setattr(httpx2.AsyncHTTPTransport, "handle_async_request", redirect)

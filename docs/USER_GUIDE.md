@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-USER-001 |
 | Title | User guide |
-| Document version | v4.6.8 |
+| Document version | v4.6.9 |
 | Last updated | 2026-12-31 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -99,7 +99,7 @@ Read a governance score as a measure of evidence support. Consult the
 
 The 4.4.6 source explains the refinement budget beside each answer. Standard
 normally uses one provider attempt and does not enable the 12-step rewrite workflow;
-this is not proof of high confidence. The visible **Enhanced** toggle allows
+this is not proof of a high governance score. The visible **Enhanced** toggle allows
 one conditional refinement cycle within two attempts. Open **Reasoning Trace**
 for the recorded decision. Missing chat metrics do not mean a layer was skipped.
 Mechanism questions (“how does … work”) request comprehensive breadth without
@@ -179,7 +179,7 @@ the local desktop trust boundary.
 | `/projects` | Session/workspace list. |
 | `/projects/view?id=<session_id>` | Session detail timeline. |
 | `/simulations` | Simulation runs and scenario status. |
-| `/runs` | Trace Explorer: recent runs with gate verdicts, confidence, and failed-run rate. |
+| `/runs` | Trace Explorer: recent runs with gate verdicts, governance score, and failed-run rate. |
 | `/runs/view?id=<run_id>` | Trace detail, evidence, stages, and export path. |
 | `/analytics` | Trace and run analytics where data is available. |
 | `/knowledge` | Knowledge: **Sources** tab (ingestion, revisions, retrieval status, memory controls) and **Graph** tab (`/knowledge?tab=graph`, relationship explorer). |
@@ -423,10 +423,10 @@ Graph/knowledge features may depend on local SQL, Neo4j, ChromaDB, object-store,
 5. Use **Pause**, **Resume**, **Cancel**, or **Retry** only when the corresponding
    control is shown. Retry is refused after an ambiguous uncheckpointed provider
    call.
-6. Review the conclusion, validation status, and artifact state. **Confidence:
+6. Review the conclusion, validation status, and artifact state. **Governance score:
    Not measured** means the required explicit evidence validators did not
    support a numeric value; it is not an error and must not be interpreted as
-   zero confidence.
+   a zero governance score.
 
 Fixed-seed mode is for deterministic qualification, does not call an external
 provider, and never establishes production result quality. Installed live-mode
@@ -435,8 +435,8 @@ acceptance remains gated until the rebuilt application is qualified.
 ### 9. Review gate verdicts
 
 1. Open `/runs` (Trace Explorer).
-2. Review the governance score (currently shown in the UI under the legacy label
-   **Average run confidence**, backed by `scores.confidence`), the number of runs
+2. Review the governance score (labeled **Average governance score**, backed by
+   `scores.confidence`), the number of runs
    the gate blocked, and the failed-run rate across the last 30 runs. This score
    measures evidence support, not factual accuracy; **Not measured** is not zero.
 3. Each row shows its gate verdict (Allowed, Blocked, Review, or Not recorded)
@@ -546,8 +546,8 @@ streaming and v1 does not resume a disconnected stream.
 ### 14. Review Diagnostics and export a support bundle
 
 1. Open **Admin -> Diagnostics** (`/admin/diagnostics`).
-2. Review the content-free runtime, service, request, log, privacy, and external-
-   telemetry-disabled status. This surface is owner-authenticated and does not display
+2. Review the content-free runtime, service, request, log, privacy, and
+   local-only diagnostics status (external reporting disabled). This surface is owner-authenticated and does not display
    prompts, responses, secrets, provider keys, or stored user content.
 3. Select **Preview support bundle**. Review the allowlisted file list, sizes,
    hashes, redaction result, and exact preview fingerprint.
@@ -557,16 +557,16 @@ streaming and v1 does not resume a disconnected stream.
    Store or share them only through an approved support channel. Use the CLI
    encryption option when an encrypted handoff is required.
 
-External crash reporting and telemetry are not approved product behavior and
+External crash reporting and outbound diagnostics are not approved product behavior and
 must remain disabled. A DSN or other setting does not authorize egress. Local
-crash identifiers and diagnostics remain available without external telemetry.
+crash identifiers and local-only diagnostics remain available without external reporting.
 
 ### 15. Create a candidate training dataset
 
 1. Open `/settings` and select **Dataset Exporter**.
 2. Enable the manual controls. This does not start automatic or background
    export work.
-3. Select SFT or PRM candidate output, JSONL or Parquet, and a confidence
+3. Select SFT or PRM candidate output, JSONL or Parquet, and a governance score
    threshold.
 4. Trigger the export explicitly. Only completed, release-authorized records
    are eligible; redaction is always enforced and cannot be disabled.

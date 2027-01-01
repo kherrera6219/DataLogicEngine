@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 
@@ -17,30 +18,43 @@ class EthicsTrustAxis:
     FRAMEWORK_KEYWORDS = {
         "medical": "HIPAA",
         "patient": "HIPAA",
-        "ai act": "EU_AI_ACT",
         "critical": "NIST_AI_RMF",
         "safety": "NIST_AI_RMF",
         "soc 2": "SOC2",
         "iso 42001": "ISO_42001",
     }
 
+    _CRITICAL_TERMS = ("critical", "life safety", "medical", "patient")
+    _HIGH_TERMS = ("regulated", "security", "privacy", "compliance")
+    _MEDIUM_TERMS = ("internal", "business", "policy")
+
+    _CRITICAL_PATTERNS = tuple(
+        re.compile(rf"\b{re.escape(term)}\b", re.IGNORECASE) for term in _CRITICAL_TERMS
+    )
+    _HIGH_PATTERNS = tuple(
+        re.compile(rf"\b{re.escape(term)}\b", re.IGNORECASE) for term in _HIGH_TERMS
+    )
+    _MEDIUM_PATTERNS = tuple(
+        re.compile(rf"\b{re.escape(term)}\b", re.IGNORECASE) for term in _MEDIUM_TERMS
+    )
+    _FRAMEWORK_PATTERNS: dict[str, re.Pattern[str]] = {
+        keyword: re.compile(rf"\b{re.escape(keyword)}\b", re.IGNORECASE)
+        for keyword in FRAMEWORK_KEYWORDS
+    }
+
     def resolve_context(self, axis_data: Any) -> dict[str, Any]:
-        text = str(axis_data or "").lower()
+        text = str(axis_data or "")
         category = "LOW"
-        if any(
-            term in text for term in ("critical", "life safety", "medical", "patient")
-        ):
+        if any(pattern.search(text) for pattern in self._CRITICAL_PATTERNS):
             category = "CRITICAL"
-        elif any(
-            term in text for term in ("regulated", "security", "privacy", "compliance")
-        ):
+        elif any(pattern.search(text) for pattern in self._HIGH_PATTERNS):
             category = "HIGH"
-        elif any(term in text for term in ("internal", "business", "policy")):
+        elif any(pattern.search(text) for pattern in self._MEDIUM_PATTERNS):
             category = "MEDIUM"
 
         framework = "GENERAL"
         for keyword, candidate in self.FRAMEWORK_KEYWORDS.items():
-            if keyword in text:
+            if self._FRAMEWORK_PATTERNS[keyword].search(text):
                 framework = candidate
                 break
 

@@ -48,13 +48,21 @@ def evaluate_opa_policy(
     axis_17_requires_human: bool = False,
     human_reviewed: bool = False,
     simulation_id: str | None = None,
+    original_risk_domain: str | None = None,
 ) -> dict[str, Any]:
     """Evaluate TruthGate OPA policy; errors deny (fail-closed)."""
     try:
+        normalized_domain = risk_domain or "standard"
+        preserved_domain = (
+            str(original_risk_domain).strip().casefold()
+            if original_risk_domain and str(original_risk_domain).strip()
+            else str(normalized_domain).strip().casefold()
+        )
         return OPAPolicyEvaluator().evaluate(
             {
                 "simulation_id": simulation_id or "governed-l8",
-                "risk_domain": risk_domain or "standard",
+                "risk_domain": normalized_domain,
+                "original_risk_domain": preserved_domain,
                 "overall_confidence": float(overall_confidence),
                 "minimum_confidence": float(minimum_confidence),
                 "status": "pass",

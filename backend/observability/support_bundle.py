@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import heapq
 import json
+import math
 import os
 import platform
 import re
@@ -14,6 +15,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import time
 import zipfile
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -24,14 +26,24 @@ from urllib.parse import urlsplit, urlunsplit
 from backend.product_version import PRODUCT_VERSION
 from core.security.egress_guard import GuardedHTTPError, local_http_get
 
+from backend.dataset_exporter.privacy_redactor import PrivacyRedactor
 from backend.observability.redaction import (
     REDACTED_CONTENT,
     exception_type,
     redact_text,
     redact_value,
 )
+from backend.security.pii_redaction import pii_redactor
+
+REDACTION_ENGINES = (
+    "observability.redaction",
+    "PrivacyRedactor",
+    "PIIRedactor",
+)
 
 SUPPORT_BUNDLE_SCHEMA = "dle.support-bundle.v1"
+DEFAULT_COMMAND_TIMEOUT_SECONDS = 20.0
+DEFAULT_BUNDLE_COMMAND_BUDGET_SECONDS = 30.0
 SAFE_ENV_KEYS = (
     "FLASK_ENV",
     "PORT",
@@ -127,6 +139,7 @@ class SupportBundleBuilder:
                 "mode": "preview",
                 "archive_created": False,
                 "content_policy": "redacted_diagnostics_only",
+                "redaction_engines": list(REDACTION_ENGINES),
                 "user_content_included": False,
                 "files": files,
             }
@@ -191,21 +204,32 @@ class SupportBundleBuilder:
         diagnostics: dict[str, Any] | None,
     ) -> list[dict[str, Any]]:
         bundle_root.mkdir(parents=True, exist_ok=True)
-        write_json(bundle_root / "manifest.json", self._build_manifest())
-        write_json(bundle_root / "environment_sanitized.json", safe_environment())
-        write_json(bundle_root / "source_snapshot.json", self._source_snapshot())
-        write_json(bundle_root / "system_snapshot.json", system_snapshot())
-        write_json(bundle_root / "resource_snapshot.json", resource_snapshot(self.root))
+        command_deadline = time.monotonic() + DEFAULT_BUNDLE_COMMAND_BUDGET_SECONDS
+        _write_snapshot(bundle_root / "manifest.json", self._build_manifest())
+        _write_snapshot(bundle_root / "environment_sanitized.json", safe_environment())
+        _write_snapshot(
+            bundle_root / "source_snapshot.json",
+            self._source_snapshot(deadline=command_deadline),
+        )
+        _write_snapshot(
+            bundle_root / "system_snapshot.json",
+            system_snapshot(deadline=command_deadline),
+        )
+        _write_snapshot(
+            bundle_root / "resource_snapshot.json", resource_snapshot(self.root)
+        )
         if diagnostics is not None:
             write_json(bundle_root / "diagnostics.json", diagnostics)
         if options.include_runtime_precheck:
             (bundle_root / "runtime_precheck.txt").write_text(
-                _precheck_summary(self._runtime_precheck_output()),
+                _precheck_summary(
+                    self._runtime_precheck_output(deadline=command_deadline)
+                ),
                 encoding="utf-8",
                 newline="\n",
             )
         if options.include_http:
-            write_json(bundle_root / "http_probe.json", http_probe_snapshot())
+            _write_snapshot(bundle_root / "http_probe.json", http_probe_snapshot())
         copy_recent_redacted_logs(
             source_dir=self.root / "logs",
             target_dir=bundle_root / "logs",
@@ -223,14 +247,22 @@ class SupportBundleBuilder:
             ).hexdigest()[:16],
             "product_version": PRODUCT_VERSION,
             "content_policy": "redacted_diagnostics_only",
+            "redaction_engines": list(REDACTION_ENGINES),
             "user_content_included": False,
             "external_telemetry_required": False,
         }
 
-    def _source_snapshot(self) -> dict[str, Any]:
-        commit = run_command(["git", "rev-parse", "HEAD"], cwd=self.root).strip()
+    def _source_snapshot(self, *, deadline: float | None = None) -> dict[str, Any]:
+        active_deadline = (
+            time.monotonic() + DEFAULT_BUNDLE_COMMAND_BUDGET_SECONDS
+            if deadline is None
+            else deadline
+        )
+        commit = run_command(
+            ["git", "rev-parse", "HEAD"], cwd=self.root, deadline=active_deadline
+        ).strip()
         dirty_probe = run_command(
-            ["git", "status", "--porcelain"], cwd=self.root
+            ["git", "status", "--porcelain"], cwd=self.root, deadline=active_deadline
         ).strip()
         return {
             "commit": commit
@@ -239,7 +271,7 @@ class SupportBundleBuilder:
             "working_tree_dirty": dirty_probe not in {"", "<no output>"},
         }
 
-    def _runtime_precheck_output(self) -> str:
+    def _runtime_precheck_output(self, *, deadline: float | None = None) -> str:
         script_path = self.root / "scripts" / "runtime_precheck.py"
         if not script_path.is_file():
             return "runtime precheck is unavailable in this installation"
@@ -252,6 +284,7 @@ class SupportBundleBuilder:
             ],
             cwd=self.root,
             max_chars=120_000,
+            deadline=deadline,
         )
 
 
@@ -302,14 +335,19 @@ def redact_service_url(service_url: str) -> str:
         return "***redacted***"
 
 
-def system_snapshot() -> dict[str, Any]:
+def system_snapshot(*, deadline: float | None = None) -> dict[str, Any]:
+    active_deadline = (
+        time.monotonic() + DEFAULT_BUNDLE_COMMAND_BUDGET_SECONDS
+        if deadline is None
+        else deadline
+    )
     return {
         "platform_system": platform.system(),
         "platform_release": platform.release(),
         "machine": platform.machine(),
-        "python": run_command([sys.executable, "--version"]),
-        "node": run_command(["node", "--version"]),
-        "npm": run_command(["npm", "--version"]),
+        "python": run_command([sys.executable, "--version"], deadline=active_deadline),
+        "node": run_command(["node", "--version"], deadline=active_deadline),
+        "npm": run_command(["npm", "--version"], deadline=active_deadline),
     }
 
 
@@ -443,7 +481,8 @@ def _support_log_line(line: bytes) -> bytes:
         ):
             safe[field] = number
     return (
-        json.dumps(redact_value(safe), sort_keys=True, separators=(",", ":")) + "\n"
+        json.dumps(_redact_support_value(safe), sort_keys=True, separators=(",", ":"))
+        + "\n"
     ).encode("ascii")
 
 
@@ -492,6 +531,44 @@ def copy_recent_redacted_logs(
                     destination.write(safe)
 
 
+def _scrub_additional_layers(text: str) -> str:
+    """Apply PrivacyRedactor (secrets/PHI/injections) and PIIRedactor (fail-closed)."""
+    scrubbed = PrivacyRedactor.redact_text(text)
+    redacted, _ = pii_redactor.redact_text(scrubbed)
+    return redacted
+
+
+def _redact_support_value(value: Any) -> Any:
+    """Apply key-aware redaction before visiting any diagnostic fields."""
+    return _scrub_json_tree(redact_value(value))
+
+
+def _scrub_json_tree(sanitized: Any, *, _depth: int = 0) -> Any:
+    """Rebuild the JSON tree with scrubbed text and only primitive scalars."""
+    if _depth > 24:
+        return REDACTED_CONTENT
+    if isinstance(sanitized, str):
+        return _scrub_additional_layers(sanitized)
+    if isinstance(sanitized, dict):
+        return {
+            _scrub_additional_layers(str(key)): _scrub_json_tree(
+                item, _depth=_depth + 1
+            )
+            for key, item in sanitized.items()
+        }
+    if isinstance(sanitized, (list, tuple)):
+        return [_scrub_json_tree(item, _depth=_depth + 1) for item in sanitized]
+    if sanitized is None:
+        return None
+    if isinstance(sanitized, bool):
+        return bool(sanitized)
+    if isinstance(sanitized, int):
+        return int(sanitized)
+    if isinstance(sanitized, float) and math.isfinite(sanitized):
+        return float(sanitized)
+    return REDACTED_CONTENT
+
+
 def redact_support_text(value: str) -> str:
     text = str(value)
     if text.lstrip().startswith(("{", "[")):
@@ -499,8 +576,8 @@ def redact_support_text(value: str) -> str:
             payload = json.loads(text)
         except (ValueError, RecursionError):
             return REDACTED_CONTENT
-        return json.dumps(redact_value(payload), ensure_ascii=True)
-    return redact_text(text)
+        return json.dumps(_redact_support_value(payload), ensure_ascii=True)
+    return _scrub_additional_layers(redact_text(text))
 
 
 def safe_http_headers(headers: dict[str, str]) -> dict[str, str]:
@@ -601,7 +678,15 @@ def run_command(
     *,
     cwd: Path | None = None,
     max_chars: int = 50_000,
+    timeout_seconds: float = DEFAULT_COMMAND_TIMEOUT_SECONDS,
+    deadline: float | None = None,
 ) -> str:
+    effective_timeout = timeout_seconds
+    if deadline is not None:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return "<command skipped: aggregate timeout budget exhausted>"
+        effective_timeout = min(timeout_seconds, remaining)
     try:
         completed = subprocess.run(
             command,
@@ -609,7 +694,7 @@ def run_command(
             capture_output=True,
             text=True,
             check=False,
-            timeout=20,
+            timeout=effective_timeout,
         )
         output = (completed.stdout or "") + (
             ("\n" + completed.stderr) if completed.stderr else ""
@@ -620,9 +705,105 @@ def run_command(
         return f"<command failed: {exception_type(exc)}>"
 
 
-def write_json(path: Path, payload: Any) -> None:
+def _write_snapshot(path: Path, payload: dict[str, Any]) -> None:
+    """Apply all three redactors to product-generated snapshot fields."""
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
-        json.dumps(redact_value(payload), indent=2, ensure_ascii=True),
+        json.dumps(_redact_support_value(payload), indent=2, ensure_ascii=True),
         encoding="utf-8",
     )
+
+
+def _public_status(value: object, allowed: tuple[str, ...]) -> str:
+    """Return a product-owned label, never the supplied text."""
+    return next((label for label in allowed if label == value), "unknown")
+
+
+def _diagnostic_summary(data: dict[str, Any]) -> dict[str, Any]:
+    """Allow only health indicators, bounded metrics and request correlation.
+
+    Runtime exceptions, service payloads, credential sources and arbitrary
+    extensions are not part of the support copy.
+    """
+    result: dict[str, Any] = {}
+    for field, identifier in (
+        ("request_id", data.get("request_id")),
+        ("correlation_id", data.get("correlation_id")),
+        ("trace_id", data.get("trace_id")),
+    ):
+        if isinstance(identifier, str) and _LOG_LABEL.fullmatch(identifier):
+            result[field] = identifier
+    if data.get("schema_version") == "dle.diagnostics.v1":
+        result["schema_version"] = "dle.diagnostics.v1"
+    if "status" in data:
+        result["status"] = _public_status(data["status"], ("ok", "degraded"))
+    config = data.get("config")
+    if isinstance(config, dict):
+        result["config"] = {
+            "environment": _public_status(
+                config.get("environment"), ("production", "development", "testing")
+            )
+        }
+    database = data.get("database")
+    if isinstance(database, dict):
+        result["database"] = {
+            "status": _public_status(database.get("status"), ("ok", "error"))
+        }
+    log_settings = data.get("logging")
+    if isinstance(log_settings, dict):
+        result["logging"] = {
+            "format": _public_status(log_settings.get("format"), ("json", "text"))
+        }
+    runtime = data.get("runtime")
+    if isinstance(runtime, dict):
+        from backend.runtime.models import RuntimePhase
+
+        result["runtime"] = {
+            "phase": _public_status(
+                runtime.get("phase"), tuple(phase.value for phase in RuntimePhase)
+            ),
+        }
+        for flag in ("ready", "shutdown_forced"):
+            if isinstance(runtime.get(flag), bool):
+                result["runtime"][flag] = runtime[flag] is True
+    requests = data.get("requests")
+    if isinstance(requests, dict):
+        measurements = {}
+        for field, number in (
+            ("total", requests.get("total")),
+            ("inflight", requests.get("inflight")),
+            ("uptime_seconds", requests.get("uptime_seconds")),
+        ):
+            if (
+                isinstance(number, (int, float))
+                and not isinstance(number, bool)
+                and 0 <= number <= 10**12
+            ):
+                measurements[field] = number
+        result["requests"] = measurements
+    return result
+
+
+def _redaction_markers(value: Any) -> list[str]:
+    """Record detected redactions without exporting private field names or values."""
+    if isinstance(value, dict):
+        value = list(value.values())
+    if isinstance(value, list):
+        return [marker for item in value for marker in _redaction_markers(item)]
+    if isinstance(value, str):
+        if "[REDACTED_SECRET]" in value:
+            return ["[REDACTED_SECRET]"]
+        if REDACTED_CONTENT in value:
+            return [REDACTED_CONTENT]
+    return []
+
+
+def write_json(path: Path, payload: Any) -> None:
+    """Store only the public diagnostic projection and redaction indicators."""
+    if not isinstance(payload, dict):
+        raise ValueError("support_diagnostics_must_be_an_object")
+    summary = _diagnostic_summary(payload)
+    markers = _redaction_markers(_redact_support_value(payload))
+    if markers:
+        summary["redactions"] = markers
+    _write_snapshot(path, summary)

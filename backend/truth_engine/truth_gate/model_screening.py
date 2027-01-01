@@ -1,4 +1,8 @@
-"""Optional enhanced model screening for TruthGate."""
+"""Optional regex-only local pattern screening for TruthGate.
+
+This module does not call Llama Guard 3, Rebuff, or any external safety model;
+when enabled it evaluates deterministic local regular expressions only.
+"""
 
 from __future__ import annotations
 
@@ -8,7 +12,12 @@ from typing import Any
 
 
 class TruthGateModelScreening:
-    """Graceful no-op unless TRUTH_GATE_ENHANCED_SCREENING=true."""
+    """Regex-only local pattern screener; no-op unless TRUTH_GATE_ENHANCED_SCREENING=true.
+
+    Despite the legacy class name, screening uses deterministic regular
+    expressions only (``backend="local-pattern-fallback"``) and does not invoke
+    an external or model-based safety classifier (no Llama Guard 3 or Rebuff).
+    """
 
     RISK_PATTERNS = {
         "prompt_injection": re.compile(

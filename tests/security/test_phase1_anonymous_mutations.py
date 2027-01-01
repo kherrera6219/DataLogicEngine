@@ -10,10 +10,6 @@ import pytest
 # Canonical surfaces only (G-API: legacy /api/* mirrors are off by default).
 ANONYMOUS_DENIAL_CASES = [
     ("/api/v1/csp-report", {"csp-report": {}}),
-    ("/api/methods", {}),
-    ("/api/methods/cross-pillar", {}),
-    ("/api/methods/cross-sector", {}),
-    ("/api/methods/hierarchy", {}),
     ("/api/v1/pillar/", {}),
     ("/api/v1/pillar/test/expand", {}),
     ("/api/v1/pillar/test/sublevels", {}),
@@ -46,6 +42,13 @@ def test_anonymous_mutation_is_denied_before_validation(client, path, payload):
         f"{path} reached validation or execution without authentication: "
         f"status={response.status_code}, body={response.get_data(as_text=True)[:300]}"
     )
+
+
+def test_legacy_methods_absent_and_canonical_search_requires_auth(client):
+    """G-API: legacy /api/methods is unmounted by default; /api/v1/search/nodes (GET) requires auth."""
+    assert client.post("/api/methods", json={}).status_code == 404
+    assert client.get("/api/methods").status_code == 404
+    assert client.get("/api/v1/search/nodes").status_code == 401
 
 
 def _sample_route_path(rule: str) -> str:

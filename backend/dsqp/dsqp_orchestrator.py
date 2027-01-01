@@ -50,7 +50,7 @@ class DSQPOrchestrator:
         results = await asyncio.gather(*tasks, return_exceptions=True)
         profiles: dict[str, Any] = {}
         failures: dict[str, str] = {}
-        for axis_number, result in zip(axes, results):
+        for axis_number, result in zip(axes, results, strict=True):
             key = str(axis_number)
             if isinstance(result, Exception):
                 failures[key] = str(result)

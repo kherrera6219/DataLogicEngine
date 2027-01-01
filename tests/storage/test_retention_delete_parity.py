@@ -392,3 +392,260 @@ def test_local_json_delete_fails_closed_when_primary_missing_with_backup(tmp_pat
         adapter.delete(subject)
     with pytest.raises(RetentionDeleteError, match="memory_deletion_primary_missing"):
         adapter.remnant_count(subject)
+
+
+def test_local_json_delete_supports_encrypted_memory_graph(tmp_path):
+    import os
+    from backend.memory.unified_memory_service import UnifiedMemoryService
+    from backend.storage.user_deletion import LocalJsonUserDeletionAdapter
+
+    path = tmp_path / "memory_graph.json"
+    key = os.urandom(32)
+    scope = "tenant-enc"
+    service = UnifiedMemoryService(
+        storage_path=path,
+        auto_load=False,
+        strict=True,
+        encryption_key=key,
+        principal_scope=scope,
+    )
+    v1 = service.record_release_commit(
+        content="encrypted user one memory",
+        simulation_id="enc-sim-1",
+        metadata={"owner_user_id": "user-1"},
+    )
+    v2 = service.record_release_commit(
+        content="encrypted user two memory",
+        simulation_id="enc-sim-2",
+        metadata={"owner_user_id": "user-2"},
+    )
+    service.save()
+
+    subject = DeletionSubject("user", "user-1")
+    wrong_adapter = LocalJsonUserDeletionAdapter(
+        path, encryption_key=os.urandom(32), principal_scope=scope
+    )
+    with pytest.raises(
+        RetentionDeleteError, match="memory_deletion_encryption_invalid"
+    ):
+        wrong_adapter.remnant_count(subject)
+
+    adapter = LocalJsonUserDeletionAdapter(
+        path, encryption_key=key, principal_scope=scope
+    )
+    assert adapter.remnant_count(subject) == 1
+    assert adapter.delete(subject).deleted_count == 1
+    assert adapter.remnant_count(subject) == 0
+
+    reloaded = UnifiedMemoryService(
+        storage_path=path,
+        auto_load=True,
+        strict=True,
+        encryption_key=key,
+        principal_scope=scope,
+    )
+    assert v1.vertex_id not in reloaded.graph.vertices
+    assert list(reloaded.graph.vertices.keys()) == [v2.vertex_id]
+
+    path.write_text("{corrupt", encoding="utf-8")
+    recovered = UnifiedMemoryService(
+        storage_path=path,
+        auto_load=True,
+        strict=True,
+        encryption_key=key,
+        principal_scope=scope,
+    )
+    assert v1.vertex_id not in recovered.graph.vertices
+    assert list(recovered.graph.vertices.keys()) == [v2.vertex_id]
+
+
+def test_six_category_retention_diff_receipt_is_deterministic_and_complete():
+    import hashlib
+    from unittest.mock import patch
+    from backend.retention_service import DataRetentionService, RetentionCategory
+
+    expected = [category.value for category in RetentionCategory]
+    assert len(expected) == 6
+
+    srv = DataRetentionService()
+    with (
+        patch.object(
+            srv,
+            "cleanup_sessions",
+            return_value={
+                "category": "sessions",
+                "status": "success",
+                "eligible_count": 3,
+                "deleted_count": 3,
+                "archived_count": 0,
+            },
+        ),
+        patch.object(
+            srv,
+            "cleanup_audit_logs",
+            return_value={
+                "category": "audit_logs",
+                "status": "success",
+                "eligible_count": 5,
+                "deleted_count": 5,
+                "archived_count": 0,
+            },
+        ),
+        patch.object(
+            srv,
+            "cleanup_temp_files",
+            return_value={
+                "category": "temp_files",
+                "status": "success",
+                "eligible_count": 2,
+                "deleted_count": 2,
+                "archived_count": 0,
+            },
+        ),
+        patch.object(
+            srv,
+            "cleanup_archived_data",
+            return_value={
+                "category": "archived_data",
+                "status": "success",
+                "eligible_count": 1,
+                "deleted_count": 1,
+                "archived_count": 0,
+            },
+        ),
+        patch.object(
+            srv,
+            "cleanup_trace_runs",
+            return_value={
+                "category": "trace_runs",
+                "status": "success",
+                "eligible_count": 4,
+                "deleted_count": 4,
+                "archived_count": 0,
+            },
+        ),
+        patch.object(
+            srv,
+            "cleanup_api_logs",
+            return_value={
+                "category": "api_logs",
+                "status": "success",
+                "eligible_count": 6,
+                "deleted_count": 6,
+                "archived_count": 0,
+            },
+        ),
+    ):
+        first = srv.run_cleanup(dry_run=False)
+        second = srv.run_cleanup(dry_run=False)
+
+    receipt = first["diff_receipt"]
+    assert receipt == second["diff_receipt"]
+    assert receipt["schema_version"] == "retention-diff-receipt.v1"
+    assert receipt["expected_categories"] == expected
+    assert set(receipt["processed_categories"]) == set(expected)
+    assert receipt["eligible_total"] == 21
+    assert receipt["deleted_total"] == 21
+    assert receipt["remaining_total"] == 0
+    assert receipt["parity_ok"] is True
+
+    unsigned = dict(receipt)
+    digest = unsigned.pop("receipt_sha256")
+    expected_digest = hashlib.sha256(
+        json.dumps(unsigned, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+    assert digest == expected_digest
+
+    # Partial failure marks parity_ok=False.
+    with patch.object(
+        srv,
+        "cleanup_api_logs",
+        return_value={
+            "category": "api_logs",
+            "status": "partial",
+            "eligible_count": 6,
+            "deleted_count": 2,
+            "archived_count": 0,
+        },
+    ):
+        partial = srv.run_cleanup(dry_run=False)
+    assert partial["status"] == "error"
+    assert partial["diff_receipt"]["parity_ok"] is False
+    assert partial["diff_receipt"]["categories"]["api_logs"]["remaining_count"] == 4
+
+
+def test_offline_replay_pending_retention_tombstones(app, tmp_path):
+    import hashlib
+    import uuid
+    from sqlalchemy.orm import Session
+    from backend.memory.unified_memory_service import UnifiedMemoryService
+    from backend.retention_service import replay_pending_retention_tombstones
+
+    memory_path = tmp_path / "memory_graph.json"
+    backup_path = memory_path.with_suffix(memory_path.suffix + ".bak")
+    trace_id = str(uuid.uuid4())
+    session_id = str(uuid.uuid4())
+
+    svc = UnifiedMemoryService(storage_path=memory_path, auto_load=False, strict=True)
+    svc.record_release_commit(content="trace doomed", simulation_id=trace_id)
+    svc.consolidate("session doomed", metadata={"session_id": session_id})
+    keep = svc.record_release_commit(content="keep me", simulation_id="keep-run")
+    svc.save()
+
+    with app.app_context():
+        for subject_type, key in (
+            ("trace_capture", trace_id),
+            ("session_memory", session_id),
+        ):
+            db.session.add(
+                DataDeletionTombstone(
+                    subject_type=subject_type,
+                    subject_digest=hashlib.sha256(key.encode("utf-8")).hexdigest(),
+                    policy_version=f"{subject_type}-v1",
+                    status="pending",
+                    store_status={"pending": [key]},
+                )
+            )
+        db.session.commit()
+
+        # Run via a plain SQLAlchemy Session (no Flask query helpers).
+        with Session(db.engine) as plain_session:
+            summary = replay_pending_retention_tombstones(
+                plain_session, memory_path=memory_path, purge_captures=False
+            )
+            assert summary == {
+                "status": "pass",
+                "replayed_count": 2,
+                "trace_tombstones": 1,
+                "session_tombstones": 1,
+                "memory_deleted": 2,
+            }
+
+        for copy_path in (memory_path, backup_path):
+            payload = json.loads(copy_path.read_text(encoding="utf-8"))
+            assert [v["vertex_id"] for v in payload["vertices"]] == [keep.vertex_id]
+
+        rows = DataDeletionTombstone.query.filter(
+            DataDeletionTombstone.subject_type.in_(("trace_capture", "session_memory"))
+        ).all()
+        assert len(rows) == 2
+        assert all(row.status == "completed" for row in rows)
+        assert all(row.store_status.get("replayed") is True for row in rows)
+
+        # Tampered digest fails closed.
+        bad_id = str(uuid.uuid4())
+        db.session.add(
+            DataDeletionTombstone(
+                subject_type="session_memory",
+                subject_digest="0" * 64,
+                policy_version="session-retention-v1",
+                status="pending",
+                store_status={"pending": [bad_id]},
+            )
+        )
+        db.session.commit()
+        with Session(db.engine) as plain_session:
+            with pytest.raises(RuntimeError, match="Inconsistent retention tombstone"):
+                replay_pending_retention_tombstones(
+                    plain_session, memory_path=memory_path, purge_captures=False
+                )

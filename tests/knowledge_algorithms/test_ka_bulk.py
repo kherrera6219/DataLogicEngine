@@ -1,5 +1,3 @@
-# ruff: noqa: BLE001
-
 import glob
 import importlib.util
 import inspect
@@ -140,10 +138,7 @@ def test_knowledge_algorithm_contract(scenario, module_name, file_path):
             "backend.extensions": MagicMock(db=mock_db, cache=mock_cache),
         },
     ):
-        try:
-            spec.loader.exec_module(module)
-        except Exception as e:
-            pytest.fail(f"Could not import {module_name}: {e}")
+        spec.loader.exec_module(module)
 
     # 2. Find the KA class
     ka_class = None
@@ -158,7 +153,7 @@ def test_knowledge_algorithm_contract(scenario, module_name, file_path):
             break
 
     if not ka_class:
-        pytest.skip(f"No valid KA class found in {module_name}")
+        pytest.fail(f"No valid KA class found in {module_name}")
 
     # 3. Prepare Rich Context Mock
     mock_context = {
@@ -177,16 +172,13 @@ def test_knowledge_algorithm_contract(scenario, module_name, file_path):
         patch("os.path.exists", return_value=False),
         patch("json.load", return_value={}),
     ):
-        try:
-            ka_instance = ka_class(mock_context)
-        except Exception as e:
-            pytest.fail(f"Failed to instantiate {ka_class.__name__}: {e}")
+        ka_instance = ka_class(mock_context)
 
     # 5. Generate Input
     if not hasattr(ka_class, "input_schema") or not issubclass(
         ka_class.input_schema, BaseModel
     ):
-        pytest.skip(f"KA {ka_class.__name__} has no valid pydantic input_schema")
+        pytest.fail(f"KA {ka_class.__name__} has no valid pydantic input_schema")
 
     input_data = generate_mock_input(ka_class.input_schema)
 
@@ -198,44 +190,36 @@ def test_knowledge_algorithm_contract(scenario, module_name, file_path):
         ),
     ):
         if scenario == "ERROR_STUB":
-            # Inject failures into common dependencies
-            mock_db.session.query.side_effect = Exception("Database Failure")
-            mock_cache.get.side_effect = Exception("Cache Failure")
+            # Phase 19 KAs are pure/effect-proposal adapters; verify poisoned
+            # DB/cache stubs neither crash execution nor yield untyped results.
+            mock_db.session.query.side_effect = RuntimeError("Database Failure")
+            mock_cache.get.side_effect = RuntimeError("Cache Failure")
 
-        try:
-            # Create input object
+        input_model = ka_class.input_schema(**input_data)
+
+        # First try _run_logic (unit style), then run() (integration style).
+        if hasattr(ka_instance, "_run_logic"):
+            result = ka_instance._run_logic(input_model)
+        elif hasattr(ka_instance, "run"):
             try:
-                input_model = ka_class.input_schema(**input_data)
-            except Exception as validation_err:
-                pytest.fail(f"Input validation failed with mock data: {validation_err}")
+                result = ka_instance.run(input_model)
+            except TypeError:
+                result = ka_instance.run(input_data)
+        else:
+            pytest.fail(f"{ka_class.__name__} has no executable method found")
 
-            # Call logic
-            # First try _run_logic (unit style), then run() (integration style)
-            if hasattr(ka_instance, "_run_logic"):
-                result = ka_instance._run_logic(input_model)
-            elif hasattr(ka_instance, "run"):
-                # run() usually takes a dict or the model itself depending on base class
-                # If it's the base run(), it converts model to dict and calls _run_logic
-                try:
-                    result = ka_instance.run(input_model)
-                except TypeError:
-                    # Maybe it expects a dict
-                    result = ka_instance.run(input_data)
-            else:
-                pytest.skip(f"{ka_class.__name__} has no executable method found")
-
-            # 7. Verification
-            if scenario == "HAPPY_PATH":
-                assert isinstance(result, (dict, MagicMock)), (
-                    "Result should be a dictionary or mock"
-                )
-            else:
-                # In error scenario, it might return success=False or raise
-                pass
-
-        except Exception as e:
-            if scenario == "HAPPY_PATH":
-                pytest.fail(f"Execution failed for {ka_class.__name__}: {e}")
-            else:
-                # Expected some failures in ERROR_STUB mode, but shouldn't crash unhandled
-                pass
+    # 7. Strict contract verification for both scenarios (no mocks, no no-ops).
+    assert isinstance(result, dict) and not isinstance(result, MagicMock), (
+        f"{ka_class.__name__} ({scenario}) must return a real dict, "
+        f"got {type(result).__name__}"
+    )
+    assert result, f"{ka_class.__name__} ({scenario}) returned an empty dict"
+    assert "success" in result and isinstance(result["success"], bool), (
+        f"{ka_class.__name__} ({scenario}) must report a boolean 'success' field"
+    )
+    if not result["success"]:
+        status = result.get("status")
+        assert (isinstance(status, str) and status.strip()) or result.get("error"), (
+            f"{ka_class.__name__} ({scenario}) reported success=False "
+            "without a non-empty 'status' or 'error'"
+        )

@@ -62,7 +62,11 @@ from backend.runtime.startup_contract import (
     normalize_runtime_timeouts,
 )
 from backend.storage.retained_data import discover_retained_data
-from backend.security.secret_resolver import resolve_runtime_secret
+from backend.security.privilege_check import check_runtime_privilege
+from backend.security.secret_resolver import (
+    SecretResolutionError,
+    resolve_runtime_secret,
+)
 from extensions import limiter
 
 logger = logging.getLogger(__name__)
@@ -570,6 +574,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from backend.middleware import setup_middleware
+from backend.middleware.resource_governor import derive_bucket_id
 
 
 @login_manager.user_loader
@@ -1828,11 +1833,20 @@ def _configure_application(
     resolved_secret = app.config.get("SECRET_KEY")
     secret_source = "config" if resolved_secret else "missing"
     if not resolved_secret:
-        resolved_secret, secret_source = resolve_runtime_secret(
-            "SESSION_SECRET",
-            required=False,
-            production_mode=bool(app.config.get("DLE_PRODUCTION_MODE")),
-        )
+        try:
+            resolved_secret, secret_source = resolve_runtime_secret(
+                "SESSION_SECRET",
+                required=False,
+                production_mode=bool(app.config.get("DLE_PRODUCTION_MODE")),
+            )
+        except SecretResolutionError:
+            if not (validate_on_start and app.config.get("DLE_PRODUCTION_MODE")):
+                raise
+            resolved_secret = None
+            secret_source = "missing"
+            app.config["DLE_SESSION_SECRET_SOURCE"] = secret_source
+            validate_production_security(app)
+            raise
     if not resolved_secret:
         if app.config.get("DLE_PRODUCTION_MODE"):
             raise RuntimeError(
@@ -1860,8 +1874,81 @@ def _configure_application(
         )
     if trust_proxy_headers:
         # Flask's documented middleware pattern. wsgi_app is declared as a
-        # method, so it is replaced through setattr to keep it type-checked.
-        setattr(app, "wsgi_app", ProxyFix(app.wsgi_app, x_proto=1, x_host=1))
+        # method, so cast(Any, app) keeps the assignment type-checked.
+        cast(Any, app).wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
+
+
+_DEV_CSP_POLICY = "; ".join(
+    [
+        "default-src 'self'",
+        "script-src 'self'",
+        "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' data: blob:",
+        "object-src 'none'",
+        "font-src 'self' data:",
+        "connect-src 'self' http://127.0.0.1:3000 http://localhost:3000 http://127.0.0.1:5000 http://localhost:5000",
+        "frame-ancestors 'self'",
+        "base-uri 'self'",
+        "form-action 'self'",
+    ]
+)
+
+
+def _is_loopback_request() -> bool:
+    if current_app.config.get("DLE_DESKTOP_MODE"):
+        return True
+    return _request_hostname() in {"localhost", "127.0.0.1", "::1"}
+
+
+def _harden_response_headers(response: Response) -> Response:
+    """Drop HSTS on loopback/HTTP responses and tighten dev CSP (SEC-15)."""
+    if has_request_context() and (_is_loopback_request() or not request.is_secure):
+        response.headers.pop("Strict-Transport-Security", None)
+    if (
+        current_app.config.get("ENV") == "development"
+        and "Content-Security-Policy" in response.headers
+    ):
+        response.headers["Content-Security-Policy"] = _DEV_CSP_POLICY
+    return response
+
+
+# Standalone Flask contexts may lack the shared session secret that the
+# application factory provisions before configuring Flask-Limiter.
+_LOCAL_RATE_LIMIT_KEY = secrets.token_bytes(32)
+
+
+def _rate_limit_fingerprint(scope: str, value: str) -> str:
+    """Produce opaque bucket IDs that agree across workers using the same secret."""
+    key = current_app.secret_key or _LOCAL_RATE_LIMIT_KEY
+    if isinstance(key, str):
+        key = key.encode("utf-8")
+    return derive_bucket_id(key, f"rate-limit:{scope}", value, length=8)
+
+
+def _rate_limit_key() -> str:
+    """Key Flask-Limiter by ``(api_key_hash|session_id, remote_addr)`` (SEC-16)."""
+    remote_addr = (request.remote_addr or "unknown").strip()
+    api_key = (request.headers.get("X-API-Key") or "").strip()
+    if not api_key:
+        auth_header = (request.headers.get("Authorization") or "").strip()
+        if auth_header.lower().startswith("bearer "):
+            api_key = auth_header[7:].strip()
+    if api_key:
+        key_hash = _rate_limit_fingerprint("api_key", api_key)
+        return f"api_key:{key_hash}|{remote_addr}"
+
+    for cookie_name in ("session", "session_id", "remember_token"):
+        cookie_val = request.cookies.get(cookie_name)
+        if cookie_val:
+            sess_hash = _rate_limit_fingerprint("session", cookie_val)
+            return f"session:{sess_hash}|{remote_addr}"
+
+    if getattr(current_app, "login_manager", None) is not None and (
+        current_user and current_user.is_authenticated
+    ):
+        return f"user:{current_user.get_id()}|{remote_addr}"
+
+    return f"anon|{remote_addr}"
 
 
 def _rate_limit_storage_uri(app: Flask, redis_url: str, *, use_redis: bool) -> str:
@@ -1914,6 +2001,7 @@ def _configure_caching_and_extensions(app: Flask) -> None:
     login_manager.init_app(app)
     csrf.init_app(app)
     migrate.init_app(app, db)
+    limiter._key_func = _rate_limit_key
     limiter.init_app(app)
     cache.init_app(app)
     compress.init_app(app)
@@ -2325,7 +2413,9 @@ def _register_runtime_callbacks(app: Flask, runtime: ApplicationRuntime) -> None
                 str(active_runtime.runtime_root / "logs" / "audit.log"),
             )
             app.config["LOG_FORMAT"] = _effective_log_format(app)
-            configure_structured_logging(app)
+            if not app.extensions.get("dle_structured_logging_configured"):
+                configure_structured_logging(app, preserve_existing_handlers=True)
+                app.extensions["dle_structured_logging_configured"] = True
 
     def supervisor_phase(active_runtime: ApplicationRuntime) -> None:
         if not app.config.get("DLE_START_MANAGED_SERVICES"):
@@ -2526,6 +2616,9 @@ def create_app(
     application.config["DLE_RETAINED_SOURCE_VERSION"] = retained_data.get(
         "source_version"
     )
+    # Register before setup_middleware so Flask's LIFO after_request order runs
+    # this hardening pass after SecurityHeadersMiddleware adds default headers.
+    application.after_request(_harden_response_headers)
     _configure_runtime_services(application, runtime)
     _configure_caching_and_extensions(application)
     install_axis_system(application)
@@ -2538,6 +2631,10 @@ def create_app(
         if start_runtime is None
         else start_runtime
     )
+    if should_start and not application.config.get("TESTING"):
+        # Ensure direct WSGI create_app(start_runtime=True) entry points also
+        # emit the least-privilege warning when elevated or unknown (SEC-18).
+        check_runtime_privilege(logger)
     if should_start:
         runtime.start()
     return application

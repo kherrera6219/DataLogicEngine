@@ -6,15 +6,22 @@ Provides unified interface for vector/embedding storage with support for:
 - Cloud: Pinecone, Qdrant, Weaviate
 """
 
+import inspect
 import logging
-from typing import List, Dict, Any, Optional
+import math
+from typing import List, Dict, Any, Optional, cast
 from dataclasses import dataclass, field
 from abc import ABC, abstractmethod
 
 from backend.storage.chroma_http import ChromaHttpClient
 from backend.storage.chroma_security import (
+    COSINE_HNSW_CONFIGURATION,
+    ChromaCollectionSecurityError,
+    extract_collection_space,
+    is_cosine_collection_name,
     safe_get_collection,
     safe_get_or_create_collection,
+    validate_collection_configuration,
 )
 from core.security.egress_guard import EgressDenied
 
@@ -31,6 +38,99 @@ class VectorDeleteError(RuntimeError):
 
 class VectorWriteError(RuntimeError):
     """A vector replacement failed or could not be verified."""
+
+
+class VectorStatsError(RuntimeError):
+    """Collection statistics could not be retrieved."""
+
+
+class PrincipalScopeError(ValueError):
+    """A principal-scoped vector query lacked valid principal scope filters."""
+
+
+_PRINCIPAL_FILTER_KEYS = ("user_id", "tenant_id", "principal_id")
+
+
+def _extract_filter_keys(where: Optional[Dict[str, Any]]) -> set[str]:
+    if not isinstance(where, dict):
+        return set()
+    keys: set[str] = set()
+    for key, value in where.items():
+        if key in {"$and", "$or"} and isinstance(value, list):
+            for nested in value:
+                if isinstance(nested, dict):
+                    keys.update(_extract_filter_keys(nested))
+        elif not str(key).startswith("$"):
+            if value is not None and value != "":
+                keys.add(str(key))
+    return keys
+
+
+def merge_chroma_where(
+    base_filters: Optional[Dict[str, Any]],
+    extra_clauses: List[Dict[str, Any]],
+) -> Optional[Dict[str, Any]]:
+    """Combine Chroma ``where`` predicates with ``$and`` for pre-top-k filtering."""
+    clauses: List[Dict[str, Any]] = []
+    if base_filters:
+        if (
+            isinstance(base_filters, dict)
+            and "$and" in base_filters
+            and len(base_filters) == 1
+            and isinstance(base_filters["$and"], list)
+        ):
+            clauses.extend(
+                item for item in base_filters["$and"] if isinstance(item, dict) and item
+            )
+        else:
+            clauses.append(base_filters)
+    for clause in extra_clauses:
+        if isinstance(clause, dict) and clause:
+            clauses.append(clause)
+    if not clauses:
+        return None
+    if len(clauses) == 1:
+        return clauses[0]
+    return {"$and": clauses}
+
+
+def build_principal_where_filter(
+    principal_scope: Optional[Dict[str, Any]],
+    *,
+    required: bool = False,
+    existing_filters: Optional[Dict[str, Any]] = None,
+) -> Optional[Dict[str, Any]]:
+    """Build a Chroma ``where`` filter from principal scope metadata.
+
+    Fails closed with ``PrincipalScopeError`` when ``required=True`` and no
+    valid principal identifier is present in either ``principal_scope`` or
+    ``existing_filters``.
+    """
+    clauses: List[Dict[str, Any]] = []
+    if principal_scope is not None:
+        if not isinstance(principal_scope, dict):
+            raise PrincipalScopeError("principal_scope_invalid")
+        for key in _PRINCIPAL_FILTER_KEYS:
+            value = principal_scope.get(key)
+            if value is None:
+                continue
+            if isinstance(value, bool):
+                raise PrincipalScopeError("principal_scope_invalid")
+            if isinstance(value, str):
+                cleaned = value.strip()
+                if not cleaned:
+                    continue
+                clauses.append({key: {"$eq": cleaned}})
+            elif isinstance(value, (int, float)):
+                normalized_value: Any = str(value) if key == "user_id" else value
+                clauses.append({key: {"$eq": normalized_value}})
+            else:
+                raise PrincipalScopeError("principal_scope_invalid")
+    if required and not clauses:
+        present = _extract_filter_keys(existing_filters)
+        if not (present & set(_PRINCIPAL_FILTER_KEYS)):
+            raise PrincipalScopeError("principal_scope_required")
+    return merge_chroma_where(existing_filters, clauses)
 
 
 @dataclass
@@ -105,10 +205,16 @@ class ChromaDBBackend(VectorBackend):
         *,
         host: Optional[str] = None,
         port: Optional[int] = None,
+        distance_metric: Optional[str] = None,
+        require_principal_scope: bool = False,
     ):
         self.persist_directory = persist_directory
         self.host = host
         self.port = port
+        self.distance_metric = (
+            str(distance_metric).strip().lower() if distance_metric else None
+        )
+        self.require_principal_scope = bool(require_principal_scope)
         self._client = None
         self._collections: Dict[str, Any] = {}
 
@@ -126,14 +232,31 @@ class ChromaDBBackend(VectorBackend):
             logger.info("Connected to supervisor-owned ChromaDB Rust service")
         return self._client
 
+    def _expected_space_for(self, name: str) -> Optional[str]:
+        if is_cosine_collection_name(name):
+            return "cosine"
+        return self.distance_metric
+
     def _get_collection(self, name: str):
-        """Get or create a collection."""
+        """Get or create a collection with explicit distance-metric validation."""
+        expected_space = self._expected_space_for(name)
         if name not in self._collections:
-            self._collections[name] = safe_get_or_create_collection(
-                self.client,
-                name=name,
-            )
-        return self._collections[name]
+            if expected_space == "cosine":
+                self._collections[name] = safe_get_or_create_collection(
+                    self.client,
+                    name=name,
+                    metadata={"dle_distance_metric": "cosine"},
+                    configuration=COSINE_HNSW_CONFIGURATION,
+                )
+            else:
+                self._collections[name] = safe_get_or_create_collection(
+                    self.client,
+                    name=name,
+                )
+        collection = self._collections[name]
+        return validate_collection_configuration(
+            collection, expected_space=expected_space
+        )
 
     def add_embeddings(
         self,
@@ -155,9 +278,11 @@ class ChromaDBBackend(VectorBackend):
             )
             logger.debug(f"Added {len(ids)} embeddings to collection {collection}")
             return ids
-        except Exception:
+        except ChromaCollectionSecurityError:
+            raise
+        except Exception as exc:
             logger.error("Failed to add embeddings")
-            return []
+            raise VectorWriteError("vector_add_unavailable") from exc
 
     def search(
         self,
@@ -165,40 +290,73 @@ class ChromaDBBackend(VectorBackend):
         query_embedding: List[float],
         k: int = 10,
         filters: Optional[Dict[str, Any]] = None,
+        *,
+        principal_scope: Optional[Dict[str, Any]] = None,
+        require_principal_scope: Optional[bool] = None,
     ) -> List[SearchResult]:
-        """Search for similar vectors in ChromaDB."""
+        """Search for similar vectors in ChromaDB with pre-top-k principal filtering."""
+        must_scope = (
+            self.require_principal_scope
+            if require_principal_scope is None
+            else bool(require_principal_scope)
+        )
+        where_clause = build_principal_where_filter(
+            principal_scope,
+            required=must_scope,
+            existing_filters=filters,
+        )
         try:
             coll = self._get_collection(collection)
+            expected_space = self._expected_space_for(collection)
+            actual_space = extract_collection_space(coll)
+            if expected_space is not None and actual_space is not None:
+                validate_collection_configuration(coll, expected_space=expected_space)
 
             results = coll.query(
                 query_embeddings=[query_embedding],
                 n_results=k,
-                where=filters,
+                where=where_clause,
                 include=["documents", "metadatas", "distances"],
             )
 
             search_results = []
+            use_cosine = expected_space == "cosine" or actual_space == "cosine"
             if results and results["ids"] and results["ids"][0]:
+                distances = (
+                    results["distances"][0] if results.get("distances") else None
+                )
+                documents = (
+                    results["documents"][0] if results.get("documents") else None
+                )
+                metadatas = (
+                    results["metadatas"][0] if results.get("metadatas") else None
+                )
                 for i, id_ in enumerate(results["ids"][0]):
+                    raw_distance = distances[i] if distances else 0.0
+                    if isinstance(raw_distance, bool) or not isinstance(
+                        raw_distance, (int, float)
+                    ):
+                        raise VectorSearchError("vector_distance_invalid")
+                    distance = float(raw_distance)
+                    if not math.isfinite(distance):
+                        raise VectorSearchError("vector_distance_invalid")
+                    score = (
+                        max(0.0, min(1.0, 1.0 - distance))
+                        if use_cosine
+                        else 1.0 - distance
+                    )
                     search_results.append(
                         SearchResult(
                             id=id_,
-                            score=1.0
-                            - (
-                                results["distances"][0][i]
-                                if results["distances"]
-                                else 0
-                            ),
-                            text=results["documents"][0][i]
-                            if results["documents"]
-                            else None,
-                            metadata=results["metadatas"][0][i]
-                            if results["metadatas"]
-                            else {},
+                            score=score,
+                            text=documents[i] if documents else None,
+                            metadata=metadatas[i] if metadatas else {},
                         )
                     )
 
             return search_results
+        except (ChromaCollectionSecurityError, PrincipalScopeError, VectorSearchError):
+            raise
         except Exception as exc:
             logger.error("Vector search failed")
             raise VectorSearchError("vector_search_unavailable") from exc
@@ -209,22 +367,30 @@ class ChromaDBBackend(VectorBackend):
             coll = self._get_collection(collection)
             coll.delete(ids=ids)
             return True
-        except Exception:
+        except ChromaCollectionSecurityError:
+            raise
+        except Exception as exc:
             logger.error("Failed to delete vectors")
-            return False
+            raise VectorDeleteError("vector_delete_unavailable") from exc
 
-    def delete_chat_session(self, session_id: str) -> None:
+    def delete_chat_session(
+        self, session_id: str, *, collection: str = "chat_history"
+    ) -> None:
         """Delete and verify all chat vectors for one globally unique session."""
         if not isinstance(session_id, str) or not session_id or len(session_id) > 128:
             raise VectorDeleteError("chat_index_session_invalid")
         try:
-            collection = safe_get_collection(self.client, name="chat_history")
+            target = safe_get_collection(
+                self.client,
+                name=collection,
+                expected_space=self._expected_space_for(collection),
+            )
             selector = {"session_id": {"$eq": session_id}}
-            collection.delete(where=selector)
-            remaining = collection.get(where=selector, limit=1, include=["metadatas"])
+            target.delete(where=selector)
+            remaining = target.get(where=selector, limit=1, include=["metadatas"])
             if not isinstance(remaining, dict) or remaining.get("ids") != []:
                 raise VectorDeleteError("chat_index_deletion_unverified")
-        except VectorDeleteError:
+        except (ChromaCollectionSecurityError, VectorDeleteError):
             raise
         except Exception as exc:
             raise VectorDeleteError("chat_index_deletion_unavailable") from exc
@@ -326,22 +492,42 @@ class ChromaDBBackend(VectorBackend):
         try:
             coll = self._get_collection(collection)
             return {"name": collection, "count": coll.count(), "backend": "chromadb"}
-        except Exception:
+        except ChromaCollectionSecurityError:
+            raise
+        except Exception as exc:
             logger.error("Failed to get collection stats")
-            return {"name": collection, "count": 0, "error": "vector_store_unavailable"}
+            raise VectorStatsError("vector_store_unavailable") from exc
 
     def list_collection_stats(self) -> Dict[str, Dict[str, Any]]:
         """Get statistics for the required ChromaDB collections."""
         return {name: self.get_collection_stats(name) for name in REQUIRED_COLLECTIONS}
 
-    def create_collection(self, collection: str, dimension: int = 1536) -> bool:
+    def create_collection(
+        self,
+        collection: str,
+        dimension: int = 1536,
+        *,
+        configuration: Optional[Dict[str, Any]] = None,
+    ) -> bool:
         """Create a new collection in ChromaDB."""
         try:
-            safe_get_or_create_collection(self.client, name=collection)
+            resolved_config = configuration
+            if (
+                resolved_config is None
+                and self._expected_space_for(collection) == "cosine"
+            ):
+                resolved_config = COSINE_HNSW_CONFIGURATION
+            safe_get_or_create_collection(
+                self.client,
+                name=collection,
+                configuration=resolved_config,
+            )
             return True
-        except Exception:
+        except ChromaCollectionSecurityError:
+            raise
+        except Exception as exc:
             logger.error("Failed to create collection")
-            return False
+            raise VectorWriteError("vector_collection_create_unavailable") from exc
 
     def delete_collection(self, collection: str) -> bool:
         """Delete a collection from ChromaDB."""
@@ -350,9 +536,9 @@ class ChromaDBBackend(VectorBackend):
             if collection in self._collections:
                 del self._collections[collection]
             return True
-        except Exception:
+        except Exception as exc:
             logger.error("Failed to delete collection")
-            return False
+            raise VectorDeleteError("vector_collection_delete_unavailable") from exc
 
 
 class PineconeBackend(VectorBackend):
@@ -384,7 +570,7 @@ class PineconeBackend(VectorBackend):
         """Add embeddings to Pinecone."""
         try:
             vectors = []
-            for i, (id_, emb) in enumerate(zip(ids, embeddings)):
+            for i, (id_, emb) in enumerate(zip(ids, embeddings, strict=True)):
                 meta = (metadata[i] if metadata else {}).copy()
                 meta["text"] = texts[i]
                 meta["collection"] = collection
@@ -396,9 +582,9 @@ class PineconeBackend(VectorBackend):
             return ids
         except EgressDenied:
             raise
-        except Exception as e:
-            logger.error(f"Pinecone upsert failed: {e}")
-            return []
+        except Exception as exc:
+            logger.error(f"Pinecone upsert failed: {exc}")
+            raise VectorWriteError("vector_add_unavailable") from exc
 
     def search(
         self,
@@ -434,9 +620,9 @@ class PineconeBackend(VectorBackend):
             ]
         except EgressDenied:
             raise
-        except Exception as e:
-            logger.error(f"Pinecone search failed: {e}")
-            return []
+        except Exception as exc:
+            logger.error(f"Pinecone search failed: {exc}")
+            raise VectorSearchError("vector_search_unavailable") from exc
 
     def delete(self, collection: str, ids: List[str]) -> bool:
         """Delete from Pinecone."""
@@ -446,9 +632,9 @@ class PineconeBackend(VectorBackend):
             return True
         except EgressDenied:
             raise
-        except Exception as e:
-            logger.error(f"Pinecone delete failed: {e}")
-            return False
+        except Exception as exc:
+            logger.error(f"Pinecone delete failed: {exc}")
+            raise VectorDeleteError("vector_delete_unavailable") from exc
 
     def get_collection_stats(self, collection: str) -> Dict[str, Any]:
         """Get Pinecone index stats."""
@@ -461,9 +647,9 @@ class PineconeBackend(VectorBackend):
             }
         except EgressDenied:
             raise
-        except Exception as e:
-            logger.error(f"Failed to get Pinecone stats: {e}")
-            return {"name": collection, "count": 0, "error": str(e)}
+        except Exception as exc:
+            logger.error(f"Failed to get Pinecone stats: {exc}")
+            raise VectorStatsError("vector_store_unavailable") from exc
 
     def list_collection_stats(self) -> Dict[str, Dict[str, Any]]:
         """Get statistics for the required logical collections."""
@@ -480,9 +666,9 @@ class PineconeBackend(VectorBackend):
             return True
         except EgressDenied:
             raise
-        except Exception as e:
-            logger.error(f"Failed to delete collection: {e}")
-            return False
+        except Exception as exc:
+            logger.error(f"Failed to delete collection: {exc}")
+            raise VectorDeleteError("vector_collection_delete_unavailable") from exc
 
 
 class VectorStore:
@@ -545,19 +731,56 @@ class VectorStore:
         query_embedding: List[float],
         k: int = 10,
         filters: Optional[Dict[str, Any]] = None,
+        *,
+        principal_scope: Optional[Dict[str, Any]] = None,
+        require_principal_scope: Optional[bool] = None,
     ) -> List[SearchResult]:
-        """Search for similar vectors."""
-        return self._backend.search(collection, query_embedding, k, filters)
+        """Search for similar vectors with optional pre-top-k principal scoping."""
+        if principal_scope is None and require_principal_scope is None:
+            return self._backend.search(collection, query_embedding, k, filters)
+        signature = inspect.signature(self._backend.search)
+        accepts_scope = "principal_scope" in signature.parameters or any(
+            param.kind is inspect.Parameter.VAR_KEYWORD
+            for param in signature.parameters.values()
+        )
+        if accepts_scope:
+            scoped_search = cast(Any, self._backend.search)
+            return scoped_search(
+                collection,
+                query_embedding,
+                k,
+                filters,
+                principal_scope=principal_scope,
+                require_principal_scope=require_principal_scope,
+            )
+        merged_filters = build_principal_where_filter(
+            principal_scope,
+            required=bool(require_principal_scope),
+            existing_filters=filters,
+        )
+        return self._backend.search(collection, query_embedding, k, merged_filters)
 
     def delete(self, collection: str, ids: List[str]) -> bool:
         """Delete vectors by ID."""
         return self._backend.delete(collection, ids)
 
-    def delete_chat_session(self, session_id: str) -> None:
+    def delete_chat_session(
+        self, session_id: str, *, collection: str = "chat_history"
+    ) -> None:
         """Delete only when the selected backend supports verified cleanup."""
         delete_session = getattr(self._backend, "delete_chat_session", None)
         if not callable(delete_session):
             raise VectorDeleteError("chat_index_deletion_unsupported")
+        if collection == "chat_history":
+            delete_session(session_id)
+            return
+        signature = inspect.signature(delete_session)
+        if "collection" in signature.parameters or any(
+            param.kind is inspect.Parameter.VAR_KEYWORD
+            for param in signature.parameters.values()
+        ):
+            delete_session(session_id, collection=collection)
+            return
         delete_session(session_id)
 
     def replace_embeddings(
@@ -636,7 +859,7 @@ def initialize_collections() -> None:
     for name in REQUIRED_COLLECTIONS:
         try:
             store.create_collection(name)
-        except Exception:
+        except Exception as exc:
             try:
                 from flask import current_app, has_app_context
 
@@ -647,6 +870,11 @@ def initialize_collections() -> None:
                     raise
             except ImportError:
                 pass
+            logger.warning(
+                "Collection initialization failed for %s: %s",
+                name,
+                type(exc).__name__,
+            )
 
 
 def get_collection_counts() -> Dict[str, int]:

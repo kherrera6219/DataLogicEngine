@@ -14,10 +14,30 @@ import os
 import json
 import time
 import uuid
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING, List, Dict, Any, Optional
 from dataclasses import dataclass
 from backend.security.ai_guardrail import contains_override_directive
+from backend.security.content_defense import evaluate_untrusted_content
+from backend.services.hybrid_bm25 import (
+    BM25Index,
+    OfflineCrossEncoderReranker,
+    is_chunk_fresh,
+    is_chunk_screened_safe,
+    rrf_fuse,
+)
 from backend.services.text_chunking import CHUNKING_REVISION, split_text
+from backend.storage.chroma_security import (
+    COSINE_COLLECTION_SUFFIX,
+    ChromaCollectionSecurityError,
+    is_cosine_collection_name,
+    versioned_cosine_collection_name,
+)
+from backend.storage.vector_store import (
+    PrincipalScopeError,
+    build_principal_where_filter,
+    merge_chroma_where,
+)
 from core.security.egress_guard import loopback_service_url
 
 if TYPE_CHECKING:
@@ -74,6 +94,18 @@ class RAGService:
     # Pages a cloud provider's web search cited. Low authority, never trusted
     # memory: retrieval marks them provider-reported and unverified.
     COLLECTION_WEB_SOURCES = "web_sources"
+    SEMANTIC_COLLECTION_SUFFIX = COSINE_COLLECTION_SUFFIX
+    _BASE_COLLECTION_NAMES = frozenset(
+        {
+            COLLECTION_DOCUMENTS,
+            COLLECTION_KNOWLEDGE,
+            COLLECTION_CHAT_HISTORY,
+            COLLECTION_PERSONA_PROFILES,
+            COLLECTION_CITATION_CACHE,
+            COLLECTION_AUDIT_EVIDENCE,
+            COLLECTION_WEB_SOURCES,
+        }
+    )
     SUSPICIOUS_RETRIEVAL_MARKERS = (
         "ignore previous instructions",
         "system prompt",
@@ -90,16 +122,34 @@ class RAGService:
         *,
         embedding_revision: str | None = None,
         embedding_dimensions: int = 384,
+        use_semantic_collections: bool | None = None,
+        bm25_index: BM25Index | None = None,
+        reranker: OfflineCrossEncoderReranker | None = None,
+        enable_hybrid: bool = False,
+        rrf_k: int = 60,
     ):
         """
         Initialize RAG service.
 
         Args:
             vector_store: VectorStore instance (uses global if None)
-            embedding_provider: Function to generate embeddings (uses mock if None)
+            embedding_provider: Function to generate embeddings (uses offline local
+                model when configured via env vars, otherwise deterministic projection)
         """
         self._vector_store = vector_store
-        self._embedding_provider = embedding_provider or self._default_embedding
+        if embedding_provider is None:
+            from backend.services.local_sentence_embedding import (
+                load_local_embedding_from_env,
+            )
+
+            configured_local = load_local_embedding_from_env()
+            self._embedding_provider = (
+                configured_local
+                if configured_local is not None
+                else self._default_embedding
+            )
+        else:
+            self._embedding_provider = embedding_provider
         self.embedding_revision = str(
             embedding_revision
             or os.environ.get("DLE_EMBEDDING_REVISION")
@@ -117,8 +167,33 @@ class RAGService:
                 embedding_revision
                 or f"local-minilm:{local_model.expected_manifest_sha256}:{CHUNKING_REVISION}"
             )
+        env_semantic = os.environ.get(
+            "DLE_SEMANTIC_COLLECTION_FAMILY", ""
+        ).strip().lower() in {
+            "1",
+            "true",
+            "yes",
+            "on",
+        }
+        self._semantic_family_enabled = (
+            bool(use_semantic_collections)
+            if use_semantic_collections is not None
+            else (local_model is not None or env_semantic)
+        )
         self.embedding_dimensions = max(1, int(embedding_dimensions))
+        self._bm25_index = bm25_index
+        self._reranker = reranker
+        self.enable_hybrid = bool(enable_hybrid)
+        self._rrf_k = max(1, int(rrf_k))
         self._initialized = False
+
+    def resolve_collection_name(self, collection: str) -> str:
+        """Map logical collections to ``*_v2_minilm_cosine`` when semantic mode is active."""
+        if is_cosine_collection_name(collection):
+            return collection
+        if self._semantic_family_enabled and collection in self._BASE_COLLECTION_NAMES:
+            return versioned_cosine_collection_name(collection)
+        return collection
 
     def _get_vector_store(self):
         """Lazy load vector store."""
@@ -243,6 +318,12 @@ class RAGService:
     def set_embedding_provider(self, provider):
         """Set the embedding provider function."""
         self._embedding_provider = provider
+        local_model = self._local_model()
+        if local_model is not None:
+            from backend.services.model_text_chunking import CHUNKING_REVISION
+
+            self._semantic_family_enabled = True
+            self.embedding_revision = f"local-minilm:{local_model.expected_manifest_sha256}:{CHUNKING_REVISION}"
 
     def _local_model(self) -> "LocalSentenceEmbedding | None":
         from backend.services.local_sentence_embedding import LocalSentenceEmbedding
@@ -308,6 +389,9 @@ class RAGService:
         )
         if stored != ids:
             raise RetrievalError("vector_item_write_unacknowledged")
+        if self._bm25_index is not None:
+            self._bm25_index.remove_parent(parent_id, collection=collection)
+            self._bm25_index.add_documents(ids, chunks, metas, collection=collection)
         return len(chunks)
 
     def chunk_text(
@@ -382,14 +466,47 @@ class RAGService:
             logger.warning("VectorStore not available for document ingestion")
             raise RetrievalError("vector_store_unavailable")
 
+        target_collection = self.resolve_collection_name(self.COLLECTION_DOCUMENTS)
         if self._uses_local_model() and text.strip():
+            normalized_text, defense = evaluate_untrusted_content(text)
+            flagged = (
+                defense.disposition != "approved" or not defense.safe_for_retrieval
+            )
+            quarantined = not defense.safe_for_retrieval
+            item_text = (
+                normalized_text
+                if (
+                    defense.disposition == "sanitized"
+                    and defense.safe_for_retrieval
+                    and normalized_text
+                )
+                else text
+            )
+            defense_meta = {
+                "content_defense": defense.to_dict(),
+                "content_defense_disposition": defense.disposition,
+                "content_defense_safe": defense.safe_for_retrieval,
+                "content_defense_categories": ",".join(defense.categories),
+                "content_defense_policy": defense.policy_version,
+                "quarantined": quarantined,
+                "content_flagged": flagged,
+            }
+            if flagged:
+                logger.warning(
+                    "Flagged ingested document doc_id=%s disposition=%s quarantined=%s",
+                    doc_id,
+                    defense.disposition,
+                    quarantined,
+                )
             try:
                 return self._store_local_item(
-                    self.COLLECTION_DOCUMENTS,
+                    target_collection,
                     doc_id,
-                    text,
-                    {**(metadata or {}), "doc_id": str(doc_id)},
+                    item_text,
+                    {**(metadata or {}), **defense_meta, "doc_id": str(doc_id)},
                 )
+            except (ChromaCollectionSecurityError, PrincipalScopeError):
+                raise
             except Exception as exc:
                 raise RetrievalError("document_vector_write_failed") from exc
 
@@ -406,21 +523,52 @@ class RAGService:
             chunk_metadata: list[dict[str, Any]] = []
 
             for i, chunk_text in enumerate(chunks):
+                normalized_chunk, defense = evaluate_untrusted_content(chunk_text)
+                flagged = (
+                    defense.disposition != "approved" or not defense.safe_for_retrieval
+                )
+                quarantined = not defense.safe_for_retrieval
+                stored_text = (
+                    normalized_chunk
+                    if (
+                        defense.disposition == "sanitized"
+                        and defense.safe_for_retrieval
+                        and normalized_chunk
+                    )
+                    else chunk_text
+                )
+                if flagged:
+                    logger.warning(
+                        "Flagged ingested chunk doc_id=%s index=%s disposition=%s quarantined=%s",
+                        doc_id,
+                        i,
+                        defense.disposition,
+                        quarantined,
+                    )
                 chunk_id = f"{doc_id}_chunk_{i}"
                 ids.append(chunk_id)
-                texts.append(chunk_text)
-                embeddings.append(self._embedding_provider(chunk_text))
+                texts.append(stored_text)
+                embeddings.append(self._embedding_provider(stored_text))
                 chunk_metadata.append(
                     {
                         **(metadata or {}),
                         "doc_id": doc_id,
                         "chunk_index": i,
                         "chunk_count": len(chunks),
+                        "content_defense": json.dumps(
+                            defense.to_dict(), sort_keys=True
+                        ),
+                        "content_defense_disposition": defense.disposition,
+                        "content_defense_safe": defense.safe_for_retrieval,
+                        "content_defense_categories": ",".join(defense.categories),
+                        "content_defense_policy": defense.policy_version,
+                        "quarantined": quarantined,
+                        "content_flagged": flagged,
                     }
                 )
 
             stored_ids = store.add_embeddings(
-                collection=self.COLLECTION_DOCUMENTS,
+                collection=target_collection,
                 ids=ids,
                 texts=texts,
                 embeddings=embeddings,
@@ -432,9 +580,13 @@ class RAGService:
                 or set(stored_ids) != set(ids)
             ):
                 raise RetrievalError("document_index_write_incomplete")
+            if self._bm25_index is not None:
+                self._bm25_index.add_documents(
+                    ids, texts, chunk_metadata, collection=target_collection
+                )
             logger.info("Document ingestion acknowledged %s chunks", len(chunks))
             return len(chunks)
-        except RetrievalError:
+        except (RetrievalError, ChromaCollectionSecurityError, PrincipalScopeError):
             raise
         except Exception as exc:
             logger.error("Document ingestion failed")
@@ -469,7 +621,9 @@ class RAGService:
         except Exception as e:
             logger.error("Embedding generation failed for retrieval query")
             raise RetrievalError("query_embedding_unavailable") from e
-        target_collection = collection or self.COLLECTION_DOCUMENTS
+        target_collection = self.resolve_collection_name(
+            collection or self.COLLECTION_DOCUMENTS
+        )
 
         try:
             results = store.search(
@@ -488,9 +642,139 @@ class RAGService:
                 }
                 for r in results
             ]
+        except (ChromaCollectionSecurityError, PrincipalScopeError):
+            raise
         except Exception as e:
             logger.error("Vector retrieval failed")
             raise RetrievalError("vector_search_unavailable") from e
+
+    def hybrid_search(
+        self,
+        query: str,
+        k: int = 5,
+        filters: Optional[Dict[str, Any]] = None,
+        collection: Optional[str] = None,
+        *,
+        principal_scope: Optional[Dict[str, Any]] = None,
+        require_principal_scope: bool = False,
+        candidate_k: Optional[int] = None,
+        exclude_unscreened: bool = True,
+        require_explicit_screening: bool = False,
+        enforce_freshness: bool = True,
+        now: Optional[datetime] = None,
+        rrf_weights: Optional[tuple[float, float]] = None,
+    ) -> List[Dict[str, Any]]:
+        """Run hybrid dense + pure-Python BM25 retrieval fused with RRF.
+
+        Enforces principal scope, metadata ``where`` filters, freshness, and
+        poison-screening flags BEFORE BM25 scoring and RRF fusion. When an
+        enabled ``OfflineCrossEncoderReranker`` is configured, verifies its
+        local SHA-256 digest and reranks the top candidates, failing closed on
+        any verification or load error.
+        """
+        effective_filters = build_principal_where_filter(
+            principal_scope,
+            required=require_principal_scope,
+            existing_filters=filters,
+        )
+        if k <= 0:
+            return []
+        target_collection = self.resolve_collection_name(
+            collection or self.COLLECTION_DOCUMENTS
+        )
+        fetch_k = max(k, candidate_k if candidate_k is not None else max(k * 4, 20))
+        dense_raw = self.search_documents(
+            query,
+            k=fetch_k,
+            filters=effective_filters,
+            collection=target_collection,
+        )
+        reference_now = now or datetime.now(UTC)
+        if reference_now.tzinfo is None:
+            reference_now = reference_now.replace(tzinfo=UTC)
+        dense_ranked = [
+            item
+            for item in dense_raw
+            if (
+                not exclude_unscreened
+                or is_chunk_screened_safe(
+                    item.get("metadata"),
+                    require_explicit_screening=require_explicit_screening,
+                )
+            )
+            and (
+                not enforce_freshness
+                or is_chunk_fresh(item.get("metadata"), now=reference_now)
+            )
+        ]
+        dense_scores = {
+            str(item["id"]): float(item.get("score", 0.0)) for item in dense_ranked
+        }
+
+        bm25_ranked: List[Dict[str, Any]] = []
+        bm25_scores: Dict[str, float] = {}
+        bm25_raw_scores: Dict[str, float] = {}
+        if self._bm25_index is not None:
+            bm25_hits = self._bm25_index.search(
+                query,
+                k=fetch_k,
+                filters=effective_filters,
+                collection=target_collection,
+                exclude_unscreened=exclude_unscreened,
+                require_explicit_screening=require_explicit_screening,
+                enforce_freshness=enforce_freshness,
+                now=reference_now,
+            )
+            for hit in bm25_hits:
+                bm25_scores[hit.id] = hit.score
+                bm25_raw_scores[hit.id] = hit.raw_score
+                bm25_ranked.append(
+                    {
+                        "id": hit.id,
+                        "text": hit.text,
+                        "score": hit.score,
+                        "metadata": hit.metadata,
+                        "citation": self._citation_from_result(hit.id, hit.metadata),
+                    }
+                )
+
+        if self._bm25_index is not None:
+            weights = list(rrf_weights) if rrf_weights is not None else [1.0, 1.0]
+            fused = rrf_fuse(
+                [dense_ranked, bm25_ranked],
+                k_rrf=self._rrf_k,
+                weights=weights,
+                top_k=fetch_k,
+                normalize_score=True,
+            )
+        else:
+            fused = rrf_fuse(
+                [dense_ranked],
+                k_rrf=self._rrf_k,
+                weights=[1.0],
+                top_k=fetch_k,
+                normalize_score=True,
+            )
+
+        for item in fused:
+            doc_id = str(item.get("id") or "")
+            if doc_id in dense_scores:
+                item["dense_score"] = dense_scores[doc_id]
+            if doc_id in bm25_scores:
+                item["bm25_score"] = bm25_scores[doc_id]
+                item["bm25_raw_score"] = bm25_raw_scores[doc_id]
+            item["retrieval_mode"] = (
+                "hybrid" if self._bm25_index is not None else "dense_rrf"
+            )
+            if not item.get("citation"):
+                item["citation"] = self._citation_from_result(
+                    doc_id, item.get("metadata")
+                )
+
+        if self._reranker is not None and self._reranker.enabled:
+            fused = self._reranker.rerank(query, fused, top_k=k)
+            return fused
+        return fused[:k]
 
     def get_context_for_query(
         self,
@@ -523,9 +807,16 @@ class RAGService:
 
         for r in results:
             text = r.get("text", "")
+            metadata = r.get("metadata") or {}
             score = float(r.get("score", 0.0) or 0.0)
             lowered = text.lower()
             if score < min_score:
+                continue
+            if not is_chunk_screened_safe(metadata):
+                logger.warning(
+                    "Skipping quarantined retrieval chunk id=%s",
+                    r.get("id", "unknown"),
+                )
                 continue
             if contains_override_directive(text) or any(
                 marker.lower() in lowered
@@ -577,10 +868,11 @@ class RAGService:
         if store is None:
             return False
 
+        target_collection = self.resolve_collection_name(self.COLLECTION_CHAT_HISTORY)
         try:
             if self._uses_local_model():
                 self._store_local_item(
-                    self.COLLECTION_CHAT_HISTORY,
+                    target_collection,
                     message_id,
                     content,
                     {"session_id": session_id, "role": role, "user_id": user_id or ""},
@@ -588,7 +880,7 @@ class RAGService:
                 return True
             embedding = self._embedding_provider(content)
             stored_ids = store.add_embeddings(
-                collection=self.COLLECTION_CHAT_HISTORY,
+                collection=target_collection,
                 ids=[message_id],
                 texts=[content],
                 embeddings=[embedding],
@@ -614,8 +906,12 @@ class RAGService:
         store = self._get_vector_store()
         if store is None:
             raise RetrievalError("vector_store_unavailable")
+        target_collection = self.resolve_collection_name(self.COLLECTION_CHAT_HISTORY)
         try:
-            store.delete_chat_session(canonical_id)
+            if target_collection == self.COLLECTION_CHAT_HISTORY:
+                store.delete_chat_session(canonical_id)
+            else:
+                store.delete_chat_session(canonical_id, collection=target_collection)
         except Exception as exc:
             raise RetrievalError("chat_index_deletion_unavailable") from exc
 
@@ -732,10 +1028,11 @@ class RAGService:
         store = self._get_vector_store()
         if store is None:
             return False
+        target_collection = self.resolve_collection_name(self.COLLECTION_KNOWLEDGE)
         try:
             if self._uses_local_model():
                 self._store_local_item(
-                    self.COLLECTION_KNOWLEDGE,
+                    target_collection,
                     node_id,
                     content,
                     {**self._metadata_for_chroma(metadata), "node_type": node_type},
@@ -743,7 +1040,7 @@ class RAGService:
                 return True
             embedding = self._embedding_provider(content)
             stored_ids = store.add_embeddings(
-                collection=self.COLLECTION_KNOWLEDGE,
+                collection=target_collection,
                 ids=[node_id],
                 texts=[content],
                 embeddings=[embedding],
@@ -754,6 +1051,13 @@ class RAGService:
             if stored_ids != [node_id]:
                 logger.error("Knowledge node index write was not acknowledged")
                 return False
+            if self._bm25_index is not None:
+                self._bm25_index.add_document(
+                    node_id,
+                    content,
+                    {**self._metadata_for_chroma(metadata), "node_type": node_type},
+                    collection=target_collection,
+                )
             return True
         except Exception:
             logger.error("Failed to ingest knowledge node")
@@ -764,22 +1068,43 @@ class RAGService:
         store = self._get_vector_store()
         if store is None:
             return False
+        target_collection = self.resolve_collection_name(self.COLLECTION_KNOWLEDGE)
         try:
             if self._uses_local_model():
-                store.delete_parent_embeddings(self.COLLECTION_KNOWLEDGE, str(node_id))
+                store.delete_parent_embeddings(target_collection, str(node_id))
+                if self._bm25_index is not None:
+                    self._bm25_index.remove_parent(
+                        str(node_id), collection=target_collection
+                    )
                 return True
-            return bool(store.delete(self.COLLECTION_KNOWLEDGE, [str(node_id)]))
+            deleted = bool(store.delete(target_collection, [str(node_id)]))
+            if deleted and self._bm25_index is not None:
+                self._bm25_index.remove_parent(
+                    str(node_id), collection=target_collection
+                )
+            return deleted
         except Exception:
             logger.error("Failed to delete knowledge node")
             return False
 
     def search_knowledge(
-        self, query: str, k: int = 5, node_type: Optional[str] = None
+        self,
+        query: str,
+        k: int = 5,
+        node_type: Optional[str] = None,
+        filters: Optional[Dict[str, Any]] = None,
     ) -> List[Dict[str, Any]]:
         """Search knowledge graph nodes semantically."""
-        filters = {"node_type": node_type} if node_type else None
+        combined_filters = (
+            merge_chroma_where(filters, [{"node_type": node_type}])
+            if node_type
+            else filters
+        )
         return self.search_documents(
-            query, k=k, filters=filters, collection=self.COLLECTION_KNOWLEDGE
+            query,
+            k=k,
+            filters=combined_filters,
+            collection=self.COLLECTION_KNOWLEDGE,
         )
 
     def ingest_text(
@@ -793,18 +1118,27 @@ class RAGService:
         store = self._get_vector_store()
         if store is None or not text:
             return False
+        target_collection = self.resolve_collection_name(collection)
         try:
             if self._uses_local_model():
-                self._store_local_item(collection, item_id, text, metadata)
+                self._store_local_item(target_collection, item_id, text, metadata)
                 return True
             stored_ids = store.add_embeddings(
-                collection=collection,
+                collection=target_collection,
                 ids=[item_id],
                 texts=[text],
                 embeddings=[self._embedding_provider(text)],
                 metadata=[self._metadata_for_chroma(metadata)],
             )
-            return stored_ids == [item_id]
+            ok = stored_ids == [item_id]
+            if ok and self._bm25_index is not None:
+                self._bm25_index.add_document(
+                    item_id,
+                    text,
+                    self._metadata_for_chroma(metadata),
+                    collection=target_collection,
+                )
+            return ok
         except Exception:
             logger.error("Failed to ingest text item")
             return False
@@ -826,9 +1160,19 @@ class RAGService:
             },
         )
 
-    def search_web_sources(self, query: str, k: int = 3) -> List[Dict[str, Any]]:
+    def search_web_sources(
+        self,
+        query: str,
+        k: int = 3,
+        filters: Optional[Dict[str, Any]] = None,
+    ) -> List[Dict[str, Any]]:
         """Search previously cited web sources."""
-        return self.search_documents(query, k=k, collection=self.COLLECTION_WEB_SOURCES)
+        return self.search_documents(
+            query,
+            k=k,
+            filters=filters,
+            collection=self.COLLECTION_WEB_SOURCES,
+        )
 
     def search_collection(
         self,

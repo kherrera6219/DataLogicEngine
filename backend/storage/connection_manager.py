@@ -9,6 +9,7 @@ part of the runtime model.
 
 import os
 import logging
+import threading
 from enum import Enum
 from pathlib import Path
 from typing import Optional, Dict, Any
@@ -183,6 +184,8 @@ class ConnectionManager:
             self._apply_data_plane(data_plane)
         self._connections: Dict[str, Any] = {}
         self._health_status: Dict[str, bool] = {}
+        self._redis_lock = threading.Lock()
+        self._redis_clients: Dict[str, Any] = {}
 
         logger.info(f"ConnectionManager initialized in {self.config.mode.value} mode")
 
@@ -362,19 +365,35 @@ class ConnectionManager:
             logger.warning("PostgreSQL health check failed: %s", exc)
             return False
 
+    def _get_redis_client(self, connection_url: str) -> Any:
+        import redis
+
+        lock = getattr(self, "_redis_lock", None)
+        if lock is None:
+            lock = threading.Lock()
+            self._redis_lock = lock
+        clients = getattr(self, "_redis_clients", None)
+        if clients is None:
+            clients = {}
+            self._redis_clients = clients
+        with lock:
+            client = clients.get(connection_url)
+            if client is None:
+                client = redis.Redis.from_url(
+                    connection_url,
+                    socket_connect_timeout=3,
+                    socket_timeout=3,
+                )
+                clients[connection_url] = client
+            return client
+
     def _check_redis_health(self) -> bool:
         """Check authenticated Redis command execution."""
         config = replace(
             self.config.redis, host=require_loopback_host(self.config.redis.host)
         )
         try:
-            import redis
-
-            client = redis.Redis.from_url(
-                config.connection_url,
-                socket_connect_timeout=3,
-                socket_timeout=3,
-            )
+            client = self._get_redis_client(config.connection_url)
             return client.ping() is True
         except Exception as exc:
             logger.warning("Redis health check failed: %s", exc)
@@ -414,12 +433,7 @@ class ConnectionManager:
                 response.raise_for_status()
                 payload = response.json()
                 return "nanosecond heartbeat" in payload
-            from backend.storage.vector_store import ChromaDBBackend
-
-            backend = ChromaDBBackend(self.config.vector.local_path)
-            collection = backend._get_collection("healthcheck")
-            collection.count()
-            return True
+            raise RuntimeError("supervisor_owned_chroma_service_required")
         except EgressDenied:
             raise
         except Exception as exc:

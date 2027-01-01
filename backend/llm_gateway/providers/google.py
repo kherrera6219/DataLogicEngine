@@ -2,24 +2,76 @@
 
 from __future__ import annotations
 
+import asyncio
+import logging
 import os
+import threading
 from typing import Any, AsyncIterator
+import weakref
 
 from backend.llm_gateway.completion import (
     CompletionDisposition,
     ProviderCompletion,
     native_reason,
 )
-from backend.llm_gateway.provider_manifest import validate_provider_model
-from backend.llm_gateway.usage_counts import provider_usage
+from backend.llm_gateway.provider_manifest import provider_model_definition
+from backend.llm_gateway.usage_counts import measured_tokens, provider_usage
 from backend.llm_gateway.providers.base import LLMProvider, LLMResponse
 from backend.llm_gateway.web_grounding import google_grounding
 from backend.security.egress_audit_context import resolve_model_egress_audit
 from core.security.egress_guard import (
+    EgressDenied,
+    EgressPolicy,
+    model_async_client,
     model_endpoint_policy,
-    GuardedAsyncHTTPTransport,
-    GuardedHTTPTransport,
+    model_sync_client,
 )
+
+logger = logging.getLogger(__name__)
+
+# Client pools keyed only by (origins, timeout_seconds); API keys are sent per
+# request by the SDK and are never stored on the shared HTTP clients.
+_SYNC_POOL_LOCK = threading.Lock()
+_SYNC_CLIENT_POOL: dict[tuple[tuple[str, ...], float], Any] = {}
+_ASYNC_CLIENT_POOLS: weakref.WeakKeyDictionary[
+    asyncio.AbstractEventLoop, dict[tuple[tuple[str, ...], float], Any]
+] = weakref.WeakKeyDictionary()
+
+
+def _acquire_pooled_sync_client(policy: EgressPolicy, timeout_seconds: float) -> Any:
+    key = (policy.origins(), float(timeout_seconds))
+    with _SYNC_POOL_LOCK:
+        client = _SYNC_CLIENT_POOL.get(key)
+        if client is None or client.is_closed:
+            client = model_sync_client(
+                policy,
+                timeout=timeout_seconds,
+                audit_resolver=resolve_model_egress_audit,
+            )
+            _SYNC_CLIENT_POOL[key] = client
+        return client
+
+
+def _acquire_pooled_async_client(policy: EgressPolicy, timeout_seconds: float) -> Any:
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        return model_async_client(
+            policy,
+            timeout=timeout_seconds,
+            audit_resolver=resolve_model_egress_audit,
+        )
+    pool = _ASYNC_CLIENT_POOLS.setdefault(loop, {})
+    key = (policy.origins(), float(timeout_seconds))
+    client = pool.get(key)
+    if client is None or client.is_closed:
+        client = model_async_client(
+            policy,
+            timeout=timeout_seconds,
+            audit_resolver=resolve_model_egress_audit,
+        )
+        pool[key] = client
+    return client
 
 
 class GoogleMissingOutputError(ValueError):
@@ -28,6 +80,9 @@ class GoogleMissingOutputError(ValueError):
     def __init__(self, usage: dict[str, int]) -> None:
         super().__init__("Malformed provider response: missing output text")
         self.usage = usage
+        tokens_in, tokens_out = measured_tokens(usage)
+        self.tokens_in = tokens_in
+        self.tokens_out = tokens_out
 
 
 class GoogleProvider(LLMProvider):
@@ -50,11 +105,13 @@ class GoogleProvider(LLMProvider):
         from google import genai
         from google.genai import types
 
-        endpoint = (
+        raw_endpoint = (
             base_url
-            or os.environ.get("GOOGLE_GEMINI_BASE_URL")
-            or "https://generativelanguage.googleapis.com/"
+            if base_url is not None
+            else (os.environ.get("GOOGLE_GEMINI_BASE_URL") or "").strip()
         )
+        endpoint = raw_endpoint or "https://generativelanguage.googleapis.com/"
+        self.base_url = endpoint
         self.egress_policy = model_endpoint_policy(
             endpoint, audit_resolver=resolve_model_egress_audit
         )
@@ -64,23 +121,32 @@ class GoogleProvider(LLMProvider):
             http_options=types.HttpOptions(
                 base_url=endpoint,
                 timeout=int(timeout_seconds * 1000),
-                client_args={
-                    "transport": GuardedHTTPTransport(
-                        self.egress_policy, audit_resolver=resolve_model_egress_audit
-                    ),
-                    "trust_env": False,
-                    "follow_redirects": False,
-                },
-                async_client_args={
-                    "transport": GuardedAsyncHTTPTransport(
-                        self.egress_policy, audit_resolver=resolve_model_egress_audit
-                    ),
-                    "trust_env": False,
-                    "follow_redirects": False,
-                },
+                httpx_client=_acquire_pooled_sync_client(
+                    self.egress_policy, timeout_seconds
+                ),
+                httpx_async_client=_acquire_pooled_async_client(
+                    self.egress_policy, timeout_seconds
+                ),
             ),
         )
         self.types = types
+
+    @staticmethod
+    def _reraise_egress_denial(exc: BaseException) -> None:
+        """Unwrap and propagate EgressDenied instead of burying it in SDK errors."""
+        if isinstance(exc, EgressDenied):
+            raise exc
+        seen: set[int] = {id(exc)}
+        pending: list[BaseException | None] = [exc.__cause__, exc.__context__]
+        while pending:
+            candidate = pending.pop(0)
+            if candidate is None or id(candidate) in seen:
+                continue
+            if isinstance(candidate, EgressDenied):
+                raise candidate from None
+            seen.add(id(candidate))
+            pending.append(candidate.__cause__)
+            pending.append(candidate.__context__)
 
     def _request(
         self,
@@ -91,27 +157,55 @@ class GoogleProvider(LLMProvider):
         web_search: bool = False,
     ) -> dict[str, Any]:
         system_parts: list[str] = []
-        prompt_parts: list[str] = []
+        contents: list[Any] = []
         for message in messages:
-            role = str(message.get("role") or "user")
+            role = str(message.get("role") or "").strip().lower()
             content = str(message.get("content") or "")
             if role == "system":
                 system_parts.append(content)
+            elif role == "user":
+                contents.append(
+                    self.types.Content(
+                        role="user",
+                        parts=[self.types.Part.from_text(text=content)],
+                    )
+                )
+            elif role in {"assistant", "model"}:
+                contents.append(
+                    self.types.Content(
+                        role="model",
+                        parts=[self.types.Part.from_text(text=content)],
+                    )
+                )
             else:
-                prompt_parts.append(f"{role.title()}: {content}")
-        return {
-            "model": validate_provider_model("google", model),
-            "contents": "\n".join(prompt_parts),
-            "config": self.types.GenerateContentConfig(
-                temperature=temperature,
-                max_output_tokens=max(1, int(max_tokens or 0)),
-                system_instruction="\n\n".join(system_parts) or None,
-                tools=(
-                    [self.types.Tool(google_search=self.types.GoogleSearch())]
-                    if web_search
-                    else None
-                ),
+                raise ValueError(f"Unsupported Google message role: {role!r}")
+        if not contents:
+            raise ValueError("Google requests must include at least one message")
+        model_contract = provider_model_definition("google", model)
+        config_kwargs: dict[str, Any] = {
+            "max_output_tokens": max(1, int(max_tokens or 0)),
+            "system_instruction": "\n\n".join(system_parts) or None,
+            "tools": (
+                [self.types.Tool(google_search=self.types.GoogleSearch())]
+                if web_search
+                else None
             ),
+        }
+        if model_contract.reasoning_effort:
+            if temperature is not None:
+                logger.warning(
+                    "Dropping temperature=%r for Google reasoning model %s "
+                    "(reasoning_effort=%s)",
+                    temperature,
+                    model_contract.id,
+                    model_contract.reasoning_effort,
+                )
+        else:
+            config_kwargs["temperature"] = temperature
+        return {
+            "model": model_contract.id,
+            "contents": contents,
+            "config": self.types.GenerateContentConfig(**config_kwargs),
         }
 
     async def complete(
@@ -126,7 +220,11 @@ class GoogleProvider(LLMProvider):
         request = self._request(
             messages, model, temperature, max_tokens, web_search=web_search
         )
-        response = await self.client.aio.models.generate_content(**request)
+        try:
+            response = await self.client.aio.models.generate_content(**request)
+        except Exception as exc:
+            self._reraise_egress_denial(exc)
+            raise
         completion = self._completion_metadata(response)
         try:
             value = getattr(response, "text", None)
@@ -199,11 +297,15 @@ class GoogleProvider(LLMProvider):
         max_tokens: int = 1024,
     ) -> AsyncIterator[str]:
         request = self._request(messages, model, temperature, max_tokens)
-        stream = await self.client.aio.models.generate_content_stream(**request)
-        async for chunk in stream:
-            text = str(getattr(chunk, "text", "") or "")
-            if text:
-                yield text
+        try:
+            stream = await self.client.aio.models.generate_content_stream(**request)
+            async for chunk in stream:
+                text = str(getattr(chunk, "text", "") or "")
+                if text:
+                    yield text
+        except Exception as exc:
+            self._reraise_egress_denial(exc)
+            raise
 
     async def close(self) -> None:
         await self.client.aio.aclose()

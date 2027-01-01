@@ -223,3 +223,103 @@ def test_activation_failure_preserves_prior_and_gates_startup(
         assert recover_pending_restore(target)
     assert (target / "sentinel").read_text() == "prior"
     assert not recover_pending_restore(target)
+
+
+def test_managed_restore_replays_pending_retention_tombstones(app, tmp_path):
+    import hashlib
+    from unittest.mock import Mock
+    import uuid
+
+    from backend.memory.unified_memory_service import UnifiedMemoryService
+    from backend.storage.managed_backup import MANAGED_BACKUP_COMPONENTS
+    from backend.storage.managed_restore import ManagedRestoreEnvironment
+    from extensions import db
+    from models import DataDeletionTombstone
+
+    isolated_root = tmp_path / "isolated"
+    memory_path = isolated_root / "databases" / "memory" / "memory_graph.json"
+    backup_path = memory_path.with_suffix(memory_path.suffix + ".bak")
+    trace_id = str(uuid.uuid4())
+    session_id = str(uuid.uuid4())
+
+    svc = UnifiedMemoryService(storage_path=memory_path, auto_load=False, strict=True)
+    svc.record_release_commit(content="deleted trace memory", simulation_id=trace_id)
+    svc.consolidate("deleted session memory", metadata={"session_id": session_id})
+    keep = svc.record_release_commit(content="live memory", simulation_id="live-run")
+    svc.save()
+
+    db_file = tmp_path / "restored.sqlite3"
+    with app.app_context():
+        for subject_type, key in (
+            ("trace_capture", trace_id),
+            ("session_memory", session_id),
+        ):
+            db.session.add(
+                DataDeletionTombstone(
+                    subject_type=subject_type,
+                    subject_digest=hashlib.sha256(key.encode("utf-8")).hexdigest(),
+                    policy_version=f"{subject_type}-v1",
+                    status="pending",
+                    store_status={"pending": [key]},
+                )
+            )
+        db.session.commit()
+        import sqlite3
+        from contextlib import closing
+
+        with (
+            db.engine.connect() as source,
+            closing(sqlite3.connect(db_file)) as dest,
+        ):
+            source.connection.driver_connection.backup(dest)
+
+    env = ManagedRestoreEnvironment(
+        product_version="4.6.0",
+        lock_path=tmp_path / "restore.lock",
+        profile="qualification",
+        runtime_binary="unused",
+    )
+    manager = Mock()
+    manager.connection_settings.return_value = {
+        "database_url": f"sqlite:///{db_file.as_posix()}"
+    }
+    env.manager = manager
+    env.adapters = {
+        name: Mock(_restore_result={"status": "pass"})
+        for name in MANAGED_BACKUP_COMPONENTS
+    }
+    manifest = {
+        "components": {
+            name: {"outstanding_work": 0} for name in MANAGED_BACKUP_COMPONENTS
+        }
+    }
+
+    result = env.verify_cross_store(isolated_root, manifest)
+    assert result["status"] == "pass"
+    assert result["tombstone_replay"]["replayed_count"] == 2
+    assert result["tombstone_replay"]["memory_deleted"] == 2
+
+    for copy_path in (memory_path, backup_path):
+        payload = json.loads(copy_path.read_text(encoding="utf-8"))
+        assert [v["vertex_id"] for v in payload["vertices"]] == [keep.vertex_id]
+
+    # Tampered tombstone digest fails closed with CoordinatedBackupError.
+    with app.app_context():
+        db.session.add(
+            DataDeletionTombstone(
+                subject_type="session_memory",
+                subject_digest="f" * 64,
+                policy_version="session-retention-v1",
+                status="pending",
+                store_status={"pending": [str(uuid.uuid4())]},
+            )
+        )
+        db.session.commit()
+        with (
+            db.engine.connect() as source,
+            closing(sqlite3.connect(db_file)) as dest,
+        ):
+            source.connection.driver_connection.backup(dest)
+
+    with pytest.raises(CoordinatedBackupError, match="restore_tombstone_replay_failed"):
+        env.verify_cross_store(isolated_root, manifest)

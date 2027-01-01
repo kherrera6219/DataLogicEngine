@@ -21,6 +21,18 @@ from backend.ingestion.job_coordination import (
 
 logger = logging.getLogger(__name__)
 
+_ingestion_service_cls: Any = None
+_ingestion_control_exc: type[BaseException] | None = None
+
+
+def register_ingestion_service_types(
+    service_cls: Any, control_exc: type[BaseException]
+) -> None:
+    """Register local ingestion collaborators without a circular import."""
+    global _ingestion_service_cls, _ingestion_control_exc
+    _ingestion_service_cls = service_cls
+    _ingestion_control_exc = control_exc
+
 
 class IngestionJobRunner(DurableWorkerRegistry):
     """Own bounded ingestion workers with PostgreSQL authority and Redis coordination."""
@@ -169,15 +181,13 @@ class IngestionJobRunner(DurableWorkerRegistry):
             if request_options.get("_staging_root"):
                 service_options["staging_root"] = request_options["_staging_root"]
 
-            from backend.ingestion.local_ingestion import (
-                IngestionControlRequested,
-                LocalKnowledgeIngestionService,
-            )
+            if _ingestion_service_cls is None or _ingestion_control_exc is None:
+                raise RuntimeError("ingestion_service_not_registered")
 
             with self._lock:
                 service = self._service_overrides.get(job_id)
             if service is None:
-                service = LocalKnowledgeIngestionService(**service_options)
+                service = _ingestion_service_cls(**service_options)
             try:
                 service.ingest_path(
                     source_path,
@@ -206,7 +216,7 @@ class IngestionJobRunner(DurableWorkerRegistry):
                         request_options.get("_staging_root"),
                     )
                     self._record_state(job_id, durable_job.status)
-            except IngestionControlRequested:
+            except _ingestion_control_exc:
                 controlled = db.session.get(IngestionJob, uuid.UUID(job_id))
                 if controlled is not None:
                     self._record_state(job_id, controlled.status)

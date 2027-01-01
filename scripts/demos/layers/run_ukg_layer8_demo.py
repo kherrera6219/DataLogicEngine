@@ -350,7 +350,7 @@ def print_layer7_results(layer7_context, verbose=False):
         # Show goals
         print("\n  Goals:")
         goals = layer7_context.get("goals", [])
-        for i, goal in enumerate(goals[:5]):  # Show top 5 goals
+        for _i, goal in enumerate(goals[:5]):  # Show top 5 goals
             print(
                 f"    - [{goal.get('id', 'g?')}] {goal.get('content', 'Unknown')} "
                 f"(prob: {goal.get('probability', 0.0):.2f}, depth: {goal.get('depth', 0)})"
@@ -360,7 +360,7 @@ def print_layer7_results(layer7_context, verbose=False):
         conflicts = layer7_context.get("conflicts", [])
         if conflicts:
             print("\n  Conflicts:")
-            for i, conflict in enumerate(conflicts[:3]):  # Show top 3 conflicts
+            for _i, conflict in enumerate(conflicts[:3]):  # Show top 3 conflicts
                 status = (
                     "✅ Resolved"
                     if conflict.get("resolved", False)
@@ -420,7 +420,7 @@ def print_layer8_results(layer8_context, verbose=False):
         # Show collapsed beliefs
         print("\n  Collapsed Belief States:")
         collapsed_beliefs = layer8_context.get("collapsed_beliefs", {})
-        for belief_id, result in list(collapsed_beliefs.items())[
+        for _belief_id, result in list(collapsed_beliefs.items())[
             :5
         ]:  # Show top 5 beliefs
             print(f"    - {result.get('content', 'Unknown')}")

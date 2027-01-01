@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from backend.security.secret_resolver import (
+    SecretResolutionError,
     enforce_production_secret_source,
     is_secure_secret_source,
     resolve_runtime_secret,
@@ -65,13 +66,30 @@ def test_resolve_runtime_secret_required_missing_raises(monkeypatch):
         )
 
 
-def test_resolver_falls_through_invalid_files_and_json_to_defaults(
+def test_resolver_fails_loudly_on_invalid_configured_file_and_json_store(
     tmp_path, monkeypatch
 ):
     missing = tmp_path / "missing.secret"
     monkeypatch.setenv("FALLBACK_SECRET_FILE", str(missing))
-    monkeypatch.setenv("DLE_SECRET_STORE_JSON", str(missing))
+    monkeypatch.delenv("DLE_SECRET_STORE_JSON", raising=False)
     monkeypatch.delenv("FALLBACK_SECRET", raising=False)
+    with pytest.raises(SecretResolutionError, match="Secret file read failed"):
+        resolve_secret_with_source("FALLBACK_SECRET", default=" default-value ")
+
+    empty = tmp_path / "empty.secret"
+    empty.write_text("   \n", encoding="utf-8")
+    monkeypatch.setenv("FALLBACK_SECRET_FILE", str(empty))
+    with pytest.raises(SecretResolutionError, match="Secret file is empty"):
+        resolve_secret_with_source("FALLBACK_SECRET", default=" default-value ")
+
+    monkeypatch.delenv("FALLBACK_SECRET_FILE", raising=False)
+    monkeypatch.setenv("DLE_SECRET_STORE_JSON", str(missing))
+    with pytest.raises(SecretResolutionError, match="JSON secret store load failed"):
+        resolve_secret_with_source("FALLBACK_SECRET", default=" default-value ")
+
+    valid_store = tmp_path / "secrets.json"
+    valid_store.write_text(json.dumps({"OTHER_SECRET": "val"}), encoding="utf-8")
+    monkeypatch.setenv("DLE_SECRET_STORE_JSON", str(valid_store))
     assert resolve_secret_with_source("FALLBACK_SECRET", default=" default-value ") == (
         "default-value",
         "default",
@@ -133,7 +151,18 @@ def test_keyring_failures_and_production_policy_exemptions(monkeypatch):
             )
         ),
     )
-    assert module._resolve_from_keyring("BROKEN_SECRET") is None
+    with pytest.raises(SecretResolutionError, match="OS keyring lookup failed"):
+        module._resolve_from_keyring("BROKEN_SECRET")
+
+    monkeypatch.setattr(
+        module.importlib,
+        "import_module",
+        lambda _name: (_ for _ in ()).throw(
+            ModuleNotFoundError("No module named 'keyring'")
+        ),
+    )
+    with pytest.raises(SecretResolutionError, match="keyring"):
+        module._resolve_from_keyring("BROKEN_SECRET")
 
     assert is_secure_secret_source(" FILE ") is True
     assert is_secure_secret_source("env") is False
@@ -142,3 +171,35 @@ def test_keyring_failures_and_production_policy_exemptions(monkeypatch):
     monkeypatch.setenv("PRODUCTION_VAULT_SECRETS_REQUIRED", "true")
     monkeypatch.setenv("ALLOW_PLAINTEXT_PROD_SECRETS", "false")
     enforce_production_secret_source("SECRET", "json_store")
+
+
+def test_resolution_errors_keep_source_details_out_of_logs(
+    tmp_path, monkeypatch, caplog
+):
+    name = "PRIVATE_TEST_ALIAS"
+    location = tmp_path / "private-file-marker"
+    monkeypatch.setenv("DLE_SECRET_STORE_JSON", str(location))
+    with pytest.raises(
+        SecretResolutionError, match="JSON secret store load failed"
+    ) as store:
+        resolve_secret_with_source(name)
+    assert str(location) not in str(store.value)
+
+    monkeypatch.delenv("DLE_SECRET_STORE_JSON")
+    monkeypatch.setenv("SECRET_KEYRING_ENABLED", "true")
+
+    def unavailable(*args):
+        raise RuntimeError("private-keyring-marker")
+
+    monkeypatch.setitem(
+        sys.modules, "keyring", SimpleNamespace(get_password=unavailable)
+    )
+    with pytest.raises(
+        SecretResolutionError, match="OS keyring lookup failed"
+    ) as keyring:
+        resolve_secret_with_source(name)
+    assert name not in str(keyring.value)
+    assert "JSON secret store load failed" in caplog.text
+    assert "OS keyring lookup failed" in caplog.text
+    for marker in (name, "private-file-marker", "private-keyring-marker"):
+        assert marker not in caplog.text

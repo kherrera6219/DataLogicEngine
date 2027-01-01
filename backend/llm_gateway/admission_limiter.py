@@ -3,8 +3,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import os
+import threading
 import time
 from typing import Any
+
+_POOL_LOCK = threading.Lock()
+_EXTENSION_KEY = "dle_gateway_atomic_limiter"
 
 
 _ADMIT_LUA = """
@@ -62,10 +67,11 @@ class AdmissionDecision:
 class AtomicGatewayLimiter:
     """Apply a fixed-window limit with one atomic Redis Lua operation."""
 
-    def __init__(self, redis_client: Any) -> None:
+    def __init__(self, redis_client: Any, *, redis_url: str | None = None) -> None:
         if redis_client is None:
             raise GatewayLimiterUnavailable("Redis admission client is unavailable")
         self.redis = redis_client
+        self._redis_url = str(redis_url) if redis_url is not None else None
 
     @classmethod
     def from_url(cls, redis_url: str) -> "AtomicGatewayLimiter":
@@ -82,7 +88,37 @@ class AtomicGatewayLimiter:
             raise GatewayLimiterUnavailable(
                 "Redis admission client initialization failed"
             ) from exc
-        return cls(client)
+        return cls(client, redis_url=str(redis_url))
+
+    @classmethod
+    def for_app(cls, app: Any, redis_url: str | None = None) -> "AtomicGatewayLimiter":
+        """Return a single pooled limiter per Flask application instance."""
+        extensions = getattr(app, "extensions", None)
+        config = getattr(app, "config", None)
+        configured_url = config.get("DLE_REDIS_URL") if config is not None else None
+        resolved_url = str(
+            redis_url
+            or configured_url
+            or os.environ.get("REDIS_URL", "redis://127.0.0.1:6379/0")
+        )
+        with _POOL_LOCK:
+            if isinstance(extensions, dict):
+                existing = extensions.get(_EXTENSION_KEY)
+                if isinstance(existing, cls) and (
+                    existing._redis_url is None or existing._redis_url == resolved_url
+                ):
+                    return existing
+            limiter = cls.from_url(resolved_url)
+            if isinstance(extensions, dict) and isinstance(limiter, cls):
+                extensions[_EXTENSION_KEY] = limiter
+            return limiter
+
+    def close(self) -> None:
+        """Release pooled Redis connections held by this limiter."""
+        pool = getattr(self.redis, "connection_pool", None)
+        disconnect = getattr(pool, "disconnect", None)
+        if callable(disconnect):
+            disconnect()
 
     def admit(
         self, bucket: str, *, limit: int, window_seconds: int

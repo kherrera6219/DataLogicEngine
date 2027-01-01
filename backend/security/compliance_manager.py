@@ -16,7 +16,7 @@ import re
 import logging
 import json
 import time
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Dict, List, Any, Optional
 import threading
 import uuid
@@ -64,8 +64,62 @@ _KNOWN_DEV_SECRETS: frozenset = frozenset(
     }
 )
 
-#: Minimum acceptable length (bytes) for ``ENCRYPTION_KEK_SECRET``.
-_MIN_KEK_SECRET_LEN = 16
+#: Minimum acceptable length (UTF-8 bytes) for ``ENCRYPTION_KEK_SECRET`` (256-bit key material).
+_MIN_KEK_SECRET_LEN = 32
+
+#: Minimum distinct characters required to reject trivial repeated-byte secrets.
+_MIN_KEK_DISTINCT_CHARS = 4
+
+# Event storage and ordinary logs use fixed messages. Keep the individual
+# control findings in the local assessment, never in the event narrative.
+_EVENT_MESSAGES = {
+    "check": "Control-map check recorded",
+    "violation": "Control-map check failed",
+    "remediation": "Control-map remediation recorded",
+}
+
+
+#: Route decorator patterns avoid comment/substring false positives in SC-5 checks.
+_EXPORT_ROUTE_PATTERN = re.compile(
+    r"""^\s*@\w+\.route\(\s*['"]/export['"]""", re.MULTILINE
+)
+_DELETE_ROUTE_PATTERN = re.compile(
+    r"""^\s*@\w+\.route\(\s*['"]/delete['"]""", re.MULTILINE
+)
+_AI_TOGGLE_PATTERN = re.compile(r"\bai_processing_enabled\b")
+
+
+def _as_utc(value: datetime) -> datetime:
+    """Normalize a naive timestamp to UTC while preserving aware offsets."""
+    return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
+
+
+def _strip_python_comments(source: str) -> str:
+    """Strip ``#`` comments line-by-line so comment mentions cannot pass SC-5."""
+    return "\n".join(line.split("#", 1)[0] for line in source.splitlines())
+
+
+def _validate_kek_secret(
+    kek_secret: str, *, missing_msg: str, dev_msg: str
+) -> Optional[str]:
+    """Validate ``ENCRYPTION_KEK_SECRET`` presence, dev defaults, entropy, and 32-byte length."""
+    if not kek_secret:
+        return missing_msg
+    normalized = kek_secret.strip()
+    if normalized.lower() in _KNOWN_DEV_SECRETS:
+        return dev_msg
+    if len(kek_secret.encode("utf-8")) < _MIN_KEK_SECRET_LEN:
+        return (
+            f"ENCRYPTION_KEK_SECRET is shorter than {_MIN_KEK_SECRET_LEN} bytes "
+            "— rotate to a 256-bit+ secret before production use"
+        )
+    if len(set(normalized)) < _MIN_KEK_DISTINCT_CHARS:
+        return (
+            "ENCRYPTION_KEK_SECRET has insufficient entropy (repeated characters) "
+            "— rotate before production use"
+        )
+    return None
+
 
 #: Compiled PII detection patterns applied to audit log lines.
 _PII_PATTERNS: List[re.Pattern] = [
@@ -93,26 +147,26 @@ class SOC2ComplianceManager:
                 of compliance violations per hour that triggers non-compliant.
         """
         self.config = config or {}
-        self.compliance_state = {
+        self.compliance_state: Dict[str, Dict[str, Any]] = {
             "security": {
                 "status": "monitored",
-                "last_check": datetime.now().isoformat(),
+                "last_check": datetime.now(UTC).isoformat(),
             },
             "availability": {
                 "status": "monitored",
-                "last_check": datetime.now().isoformat(),
+                "last_check": datetime.now(UTC).isoformat(),
             },
             "processing_integrity": {
                 "status": "monitored",
-                "last_check": datetime.now().isoformat(),
+                "last_check": datetime.now(UTC).isoformat(),
             },
             "confidentiality": {
                 "status": "monitored",
-                "last_check": datetime.now().isoformat(),
+                "last_check": datetime.now(UTC).isoformat(),
             },
             "privacy": {
                 "status": "monitored",
-                "last_check": datetime.now().isoformat(),
+                "last_check": datetime.now(UTC).isoformat(),
             },
         }
 
@@ -165,7 +219,7 @@ class SOC2ComplianceManager:
                 time.sleep(300)
 
             except Exception as e:
-                logger.error(f"Error in compliance monitoring: {str(e)}")
+                logger.error("Error in compliance monitoring: %s", type(e).__name__)
                 time.sleep(60)
 
     # ------------------------------------------------------------------
@@ -187,13 +241,14 @@ class SOC2ComplianceManager:
                     An empty list means the check passed.
             pass_message: Message logged when there are no issues.
         """
-        self.compliance_state[category]["last_check"] = datetime.now().isoformat()
+        self.compliance_state[category]["last_check"] = datetime.now(UTC).isoformat()
         if issues:
             self.compliance_state[category]["status"] = "non_compliant"
             self.compliance_state[category]["issues"] = issues
-            summary = "; ".join(issues)
-            self.log_compliance_event(category, "violation", summary)
-            logger.warning("Control-map check [%s] FAILED: %s", category, summary)
+            self.log_compliance_event(
+                category, "violation", _EVENT_MESSAGES["violation"]
+            )
+            logger.warning("Control-map check [%s] FAILED", category)
         else:
             self.compliance_state[category]["status"] = "compliant"
             self.compliance_state[category].pop("issues", None)
@@ -214,18 +269,17 @@ class SOC2ComplianceManager:
         """
         issues: List[str] = []
 
-        # --- 1. Encryption key present and not a known dev value -------
-        kek_secret = os.environ.get("ENCRYPTION_KEK_SECRET", "")
-        if not kek_secret:
-            issues.append("ENCRYPTION_KEK_SECRET is not configured")
-        elif (
-            len(kek_secret) < _MIN_KEK_SECRET_LEN
-            or kek_secret.lower().strip() in _KNOWN_DEV_SECRETS
-        ):
-            issues.append(
+        # --- 1. Encryption key present, >=32 bytes, and not a known dev value ---
+        kek_issue = _validate_kek_secret(
+            os.environ.get("ENCRYPTION_KEK_SECRET", ""),
+            missing_msg="ENCRYPTION_KEK_SECRET is not configured",
+            dev_msg=(
                 "ENCRYPTION_KEK_SECRET appears to be a development default "
                 "— rotate before production use"
-            )
+            ),
+        )
+        if kek_issue is not None:
+            issues.append(kek_issue)
 
         # --- 2. Key rotation not overdue --------------------------------
         try:
@@ -236,7 +290,7 @@ class SOC2ComplianceManager:
                     f"Encryption key rotation overdue by {days_overdue} day(s)"
                 )
         except Exception as exc:
-            issues.append(f"Encryption manager unavailable: {exc}")
+            issues.append(f"Encryption manager unavailable ({type(exc).__name__})")
 
         # --- 3. Audit log directory writable ----------------------------
         audit_dir = os.path.join(os.getcwd(), "logs", "compliance")
@@ -247,7 +301,7 @@ class SOC2ComplianceManager:
                 fh.write("ok")
             os.unlink(probe)
         except OSError as exc:
-            issues.append(f"Audit directory not writable: {exc}")
+            issues.append(f"Audit directory not writable ({type(exc).__name__})")
 
         self._apply_check_result("security", issues, "Security check passed")
 
@@ -270,13 +324,13 @@ class SOC2ComplianceManager:
             with db.engine.connect() as conn:
                 conn.execute(db.text("SELECT 1"))
         except Exception as exc:
-            issues.append(f"Database connection failed: {exc}")
+            issues.append(f"Database connection failed ({type(exc).__name__})")
 
         # --- 2. No violation spike in the last hour ---------------------
         try:
             threshold = self.config.get("availability_violation_threshold", 10)
             recent_violations = self.get_compliance_events(
-                start_time=datetime.now() - timedelta(hours=1),
+                start_time=datetime.now(UTC) - timedelta(hours=1),
                 event_type="violation",
                 limit=threshold + 1,
             )
@@ -286,7 +340,7 @@ class SOC2ComplianceManager:
                     f"in last hour (threshold: {threshold})"
                 )
         except Exception as exc:
-            issues.append(f"Violation rate check failed: {exc}")
+            issues.append(f"Violation rate check failed ({type(exc).__name__})")
 
         self._apply_check_result("availability", issues, "Availability check passed")
 
@@ -320,12 +374,9 @@ class SOC2ComplianceManager:
                 current_rev = ctx.get_current_revision()
 
             if current_rev != expected_head:
-                issues.append(
-                    f"Database migration not at head: "
-                    f"current={current_rev!r}, head={expected_head!r}"
-                )
+                issues.append("Database migration not at head")
         except Exception as exc:
-            issues.append(f"Migration head check failed: {exc}")
+            issues.append(f"Migration head check failed ({type(exc).__name__})")
 
         # --- 2. Audit hash chain valid ----------------------------------
         try:
@@ -338,10 +389,7 @@ class SOC2ComplianceManager:
                 recorder = TruthAuditRecorder(db_session=db.session)
                 result = recorder.verify_chain(str(latest.session_id))
                 if not result.get("valid"):
-                    issues.append(
-                        f"Audit hash chain broken at event index "
-                        f"{result.get('broken_at')} in session {latest.session_id}"
-                    )
+                    issues.append("Audit hash chain broken")
         except Exception as exc:
             # The check used to order by a nonexistent ``created_at`` column and
             # log the resulting error at debug level, so it never ran. An
@@ -372,20 +420,19 @@ class SOC2ComplianceManager:
         """
         issues: List[str] = []
 
-        # --- 1. Encryption key not a weak/dev value --------------------
-        kek_secret = os.environ.get("ENCRYPTION_KEK_SECRET", "")
-        if not kek_secret:
-            issues.append(
+        # --- 1. Encryption key not a weak/short/dev value --------------
+        kek_issue = _validate_kek_secret(
+            os.environ.get("ENCRYPTION_KEK_SECRET", ""),
+            missing_msg=(
                 "ENCRYPTION_KEK_SECRET not set — data at rest may not be encrypted"
-            )
-        elif (
-            len(kek_secret) < _MIN_KEK_SECRET_LEN
-            or kek_secret.lower().strip() in _KNOWN_DEV_SECRETS
-        ):
-            issues.append(
+            ),
+            dev_msg=(
                 "ENCRYPTION_KEK_SECRET appears to be a weak development default "
                 "— confidential data may not be adequately protected"
-            )
+            ),
+        )
+        if kek_issue is not None:
+            issues.append(kek_issue)
 
         # --- 2. No PII in plain audit log --------------------------------
         events_log = os.path.join(os.getcwd(), "logs", "compliance", "events.jsonl")
@@ -405,8 +452,11 @@ class SOC2ComplianceManager:
                     else:
                         continue
                     break  # only report once per scan
-        except Exception as exc:
-            logger.debug("Audit log PII scan skipped: %s", exc)
+        except OSError as exc:
+            issues.append(
+                f"Audit log PII scan failed ({type(exc).__name__}): "
+                "cannot verify audit log is free of PII"
+            )
 
         self._apply_check_result(
             "confidentiality", issues, "Confidentiality check passed"
@@ -437,19 +487,22 @@ class SOC2ComplianceManager:
             )
         else:
             try:
-                content = open(export_route_file, errors="replace").read()
-                if "/export" not in content:
+                with open(export_route_file, "r", errors="replace") as fh:
+                    content = _strip_python_comments(fh.read())
+                if not _EXPORT_ROUTE_PATTERN.search(content):
                     issues.append(
                         "User data export endpoint (/export) not found in "
                         "routes/user_data_routes.py"
                     )
-                if "/delete" not in content:
+                if not _DELETE_ROUTE_PATTERN.search(content):
                     issues.append(
                         "User data deletion endpoint (/delete) not found in "
                         "routes/user_data_routes.py"
                     )
             except OSError as exc:
-                issues.append(f"Could not read user_data_routes.py: {exc}")
+                issues.append(
+                    f"Could not read user_data_routes.py ({type(exc).__name__})"
+                )
 
         # --- 2. AI processing toggle wired in settings -----------------
         settings_file = os.path.join(cwd, "backend", "routes", "settings_routes.py")
@@ -460,14 +513,17 @@ class SOC2ComplianceManager:
             )
         else:
             try:
-                content = open(settings_file, errors="replace").read()
-                if "ai_processing_enabled" not in content:
+                with open(settings_file, "r", errors="replace") as fh:
+                    content = _strip_python_comments(fh.read())
+                if not _AI_TOGGLE_PATTERN.search(content):
                     issues.append(
                         "AI processing toggle (ai_processing_enabled) not found in "
                         "backend/routes/settings_routes.py"
                     )
             except OSError as exc:
-                issues.append(f"Could not read settings_routes.py: {exc}")
+                issues.append(
+                    f"Could not read settings_routes.py ({type(exc).__name__})"
+                )
 
         self._apply_check_result("privacy", issues, "Privacy check passed")
 
@@ -478,13 +534,14 @@ class SOC2ComplianceManager:
     def _log_compliance_state(self):
         """Log the current compliance state to disk."""
         try:
-            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+            now = datetime.now(UTC)
+            timestamp = now.strftime("%Y%m%d_%H%M%S")
             filename = f"logs/compliance/state_{timestamp}.json"
 
             with open(filename, "w") as f:
                 json.dump(
                     {
-                        "timestamp": datetime.now().isoformat(),
+                        "timestamp": now.isoformat(),
                         "state": self.compliance_state,
                     },
                     f,
@@ -492,7 +549,7 @@ class SOC2ComplianceManager:
                 )
 
         except Exception as e:
-            logger.error(f"Failed to log compliance state: {str(e)}")
+            logger.error("Failed to log compliance state: %s", type(e).__name__)
 
     # ------------------------------------------------------------------
     # Public API
@@ -505,13 +562,22 @@ class SOC2ComplianceManager:
         Args:
             category: The trust service criteria category.
             event_type: The type of event (``check``, ``violation``, ``remediation``).
-            details: Details about the event.
+            details: Only a recognized check result can be retained. Free-form
+                descriptions are replaced by the public event message.
 
         Returns:
             The generated event UUID string, or ``None`` on failure.
         """
+        if category not in self.compliance_state or event_type not in _EVENT_MESSAGES:
+            logger.error("Invalid compliance event category or type")
+            return None
+        message = _EVENT_MESSAGES[event_type]
+        if event_type == "check":
+            passed = category.replace("_", " ").capitalize() + " check passed"
+            if details == passed:
+                message = passed
         try:
-            timestamp = datetime.now().isoformat()
+            timestamp = datetime.now(UTC).isoformat()
             event_id = str(uuid.uuid4())
 
             event_data = {
@@ -519,18 +585,18 @@ class SOC2ComplianceManager:
                 "timestamp": timestamp,
                 "category": category,
                 "type": event_type,
-                "details": details,
+                "details": message,
             }
 
             with open("logs/compliance/events.jsonl", "a") as f:
                 f.write(json.dumps(event_data) + "\n")
 
-            logger.info(f"Compliance event [{category}] {event_type}: {details}")
+            logger.info("Compliance event [%s] %s", category, event_type)
 
             return event_id
 
         except Exception as e:
-            logger.error(f"Failed to log compliance event: {str(e)}")
+            logger.error("Failed to log compliance event: %s", type(e).__name__)
             return None
 
     def get_compliance_status(self) -> Dict[str, Any]:
@@ -542,7 +608,7 @@ class SOC2ComplianceManager:
         """
         category_checks = {}
         for category, state in self.compliance_state.items():
-            internal_state = state.get("status")
+            internal_state = str(state.get("status") or "")
             result = {
                 "compliant": "passed",
                 "non_compliant": "failed",
@@ -568,7 +634,7 @@ class SOC2ComplianceManager:
         )
 
         return {
-            "timestamp": datetime.now().isoformat(),
+            "timestamp": datetime.now(UTC).isoformat(),
             "schema_version": "dle.compliance-check-status.v1",
             "report_classification": "self_assessment_evidence",
             "framework_map": "SOC2",
@@ -600,6 +666,8 @@ class SOC2ComplianceManager:
         """
         events = []
 
+        start_utc = _as_utc(start_time) if start_time is not None else None
+        end_utc = _as_utc(end_time) if end_time is not None else None
         try:
             if not os.path.exists("logs/compliance/events.jsonl"):
                 return []
@@ -608,17 +676,12 @@ class SOC2ComplianceManager:
                 for line in f:
                     if line.strip():
                         event = json.loads(line)
+                        event_ts = _as_utc(datetime.fromisoformat(event["timestamp"]))
 
-                        if (
-                            start_time
-                            and datetime.fromisoformat(event["timestamp"]) < start_time
-                        ):
+                        if start_utc is not None and event_ts < start_utc:
                             continue
 
-                        if (
-                            end_time
-                            and datetime.fromisoformat(event["timestamp"]) > end_time
-                        ):
+                        if end_utc is not None and event_ts > end_utc:
                             continue
 
                         if category and event["category"] != category:
@@ -634,8 +697,8 @@ class SOC2ComplianceManager:
 
             return events
 
-        except Exception as e:
-            logger.error(f"Error retrieving compliance events: {str(e)}")
+        except (json.JSONDecodeError, KeyError, TypeError, ValueError, OSError) as e:
+            logger.error("Error retrieving compliance events: %s", type(e).__name__)
             return []
 
     def generate_compliance_report(
@@ -654,7 +717,7 @@ class SOC2ComplianceManager:
             A compliance report dictionary.
         """
         if not end_date:
-            end_date = datetime.now()
+            end_date = datetime.now(UTC)
 
         if not start_date:
             start_date = end_date - timedelta(days=30)
@@ -703,9 +766,9 @@ class SOC2ComplianceManager:
             "report_classification": "self_assessment_evidence",
             "framework_map": "SOC2",
             "framework_map_is_certification": False,
-            "generated_at": datetime.now().isoformat(),
-            "period_start": start_date.isoformat(),
-            "period_end": end_date.isoformat(),
+            "generated_at": datetime.now(UTC).isoformat(),
+            "period_start": _as_utc(start_date).isoformat(),
+            "period_end": _as_utc(end_date).isoformat(),
             "overall_check_result": overall_result,
             "category_results": category_results,
             "event_counts": event_counts,
@@ -725,6 +788,6 @@ class SOC2ComplianceManager:
             with open(report_file, "w") as f:
                 json.dump(report, f, indent=2)
         except Exception as e:
-            logger.error(f"Failed to save compliance report: {str(e)}")
+            logger.error("Failed to save compliance report: %s", type(e).__name__)
 
         return report

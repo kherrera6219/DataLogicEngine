@@ -125,3 +125,43 @@ def test_unrelated_package_does_not_inherit_file_membership(
     assert report["unresolved_binaries"] == ["library.dll"]
     assert report["binaries"][0]["package"] is None
     assert not report["upstream_static_links"]
+
+
+def test_winrt_inventory_verifies_staged_notice(tmp_path):
+    notice = ocr.stage.NOTICES_PATH
+    content = notice.read_bytes()
+    staged_notice = tmp_path / notice.name
+    staged_notice.write_bytes(content)
+    report = ocr.inspect_runtime(tmp_path)
+    assert report["file_count"] == 1
+    assert report["binary_count"] == 0
+    assert report["runtime_hashes_verified"] and not report["release_authorized"]
+    assert report["supplemental"][0]["path"] == notice.name
+    assert report["supplemental"][0]["sha256"] == hashlib.sha256(content).hexdigest()
+    staged_notice.write_bytes(b"substituted")
+    with pytest.raises(ValueError, match="OCR checksum mismatch"):
+        ocr.inspect_runtime(tmp_path)
+
+
+@pytest.mark.parametrize(
+    "extra", ["library.dll", "tesseract.exe", "tessdata/eng.traineddata"]
+)
+def test_winrt_inventory_rejects_legacy_payload(tmp_path, extra):
+    notice = ocr.stage.NOTICES_PATH
+    (tmp_path / notice.name).write_bytes(notice.read_bytes())
+    legacy = tmp_path / extra
+    legacy.parent.mkdir(parents=True, exist_ok=True)
+    legacy.write_bytes(b"legacy")
+    with pytest.raises(ValueError, match="only the native OCR notice"):
+        ocr.inspect_runtime(tmp_path)
+
+
+def test_winrt_inventory_requires_actual_payload(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(ocr.stage, "ROOT", tmp_path)
+    monkeypatch.setattr(sys, "argv", ["inspect_native_ocr.py"])
+    with pytest.raises(SystemExit) as error:
+        ocr.main()
+    assert error.value.code == 2
+    assert "Missing or linked OCR directory" in capsys.readouterr().err
+    with pytest.raises(ValueError, match="only the native OCR notice"):
+        ocr.inspect_runtime(tmp_path)

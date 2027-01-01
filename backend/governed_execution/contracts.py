@@ -9,15 +9,287 @@ from __future__ import annotations
 
 import time
 import uuid
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
 from hashlib import sha256
+import json
+import re
 from typing import Any
 
 from backend.llm_gateway.completion import ProviderCompletion
 
 GOVERNED_CONTRACT_VERSION = "governed.v1"
+_SHA256_HEX_RE = re.compile(r"^[0-9a-f]{64}$")
+
+
+def _canonical_json(value: Any) -> str:
+    return json.dumps(
+        value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str
+    )
+
+
+def _sha256_json(value: Any) -> str:
+    return sha256(_canonical_json(value).encode("utf-8")).hexdigest()
+
+
+@dataclass(frozen=True, slots=True)
+class LayerMetadataEnvelope:
+    """Typed, immutable view over internal ``_``-prefixed layer handoff keys.
+
+    Preserves backward compatibility with callers that read or write the legacy
+    ``request.metadata`` keys while centralizing validation and conversion.
+    """
+
+    trace_id: str | None = None
+    graph_context_status: str | None = None
+    retrieval_decisions: tuple[dict[str, Any], ...] = ()
+    knowledge_lifecycle: Mapping[str, Any] = field(default_factory=dict)
+    store_chat_history: bool = True
+    provider_call_limit: int | None = None
+    schema_version: str = "dle.layer-metadata-envelope.v1"
+
+    def __post_init__(self) -> None:
+        if self.trace_id is not None and not isinstance(self.trace_id, str):
+            raise ValueError("LayerMetadataEnvelope.trace_id must be a string or None")
+        if self.graph_context_status is not None and not isinstance(
+            self.graph_context_status, str
+        ):
+            raise ValueError(
+                "LayerMetadataEnvelope.graph_context_status must be a string or None"
+            )
+        if not isinstance(self.store_chat_history, bool):
+            raise ValueError("LayerMetadataEnvelope.store_chat_history must be a bool")
+        if self.provider_call_limit is not None:
+            if (
+                isinstance(self.provider_call_limit, bool)
+                or not isinstance(self.provider_call_limit, int)
+                or self.provider_call_limit < 0
+            ):
+                raise ValueError(
+                    "LayerMetadataEnvelope.provider_call_limit must be a non-negative int or None"
+                )
+        if not isinstance(self.knowledge_lifecycle, Mapping):
+            raise ValueError(
+                "LayerMetadataEnvelope.knowledge_lifecycle must be a mapping"
+            )
+        if isinstance(self.retrieval_decisions, (str, bytes)) or not isinstance(
+            self.retrieval_decisions, Sequence
+        ):
+            raise ValueError(
+                "LayerMetadataEnvelope.retrieval_decisions must be a sequence of dicts"
+            )
+        normalized_decisions: list[dict[str, Any]] = []
+        for entry in self.retrieval_decisions:
+            if not isinstance(entry, Mapping):
+                raise ValueError("Each entry in retrieval_decisions must be a mapping")
+            normalized_decisions.append(dict(entry))
+        object.__setattr__(self, "retrieval_decisions", tuple(normalized_decisions))
+        object.__setattr__(self, "knowledge_lifecycle", dict(self.knowledge_lifecycle))
+
+    @classmethod
+    def from_metadata(cls, metadata: Mapping[str, Any]) -> "LayerMetadataEnvelope":
+        raw_decisions = metadata.get("_retrieval_decisions")
+        decisions = tuple(
+            dict(item)
+            for item in (
+                raw_decisions
+                if isinstance(raw_decisions, Sequence)
+                and not isinstance(raw_decisions, (str, bytes))
+                else ()
+            )
+            if isinstance(item, Mapping)
+        )
+        raw_lifecycle = metadata.get("_knowledge_lifecycle")
+        lifecycle = dict(raw_lifecycle) if isinstance(raw_lifecycle, Mapping) else {}
+        raw_limit = metadata.get("_provider_call_limit")
+        if raw_limit is None:
+            call_limit: int | None = None
+        elif isinstance(raw_limit, bool) or not isinstance(raw_limit, int):
+            raise ValueError(
+                "request.metadata['_provider_call_limit'] must be an int or None"
+            )
+        else:
+            call_limit = raw_limit
+        raw_store = metadata.get("_store_chat_history", True)
+        if not isinstance(raw_store, bool):
+            raise ValueError("request.metadata['_store_chat_history'] must be a bool")
+        raw_trace = metadata.get("_trace_id")
+        raw_graph = metadata.get("_graph_context_status")
+        return cls(
+            trace_id=str(raw_trace) if raw_trace is not None else None,
+            graph_context_status=str(raw_graph) if raw_graph is not None else None,
+            retrieval_decisions=decisions,
+            knowledge_lifecycle=lifecycle,
+            store_chat_history=raw_store,
+            provider_call_limit=call_limit,
+        )
+
+    def to_metadata_dict(self) -> dict[str, Any]:
+        payload: dict[str, Any] = {
+            "_store_chat_history": self.store_chat_history,
+        }
+        if self.trace_id is not None:
+            payload["_trace_id"] = self.trace_id
+        if self.graph_context_status is not None:
+            payload["_graph_context_status"] = self.graph_context_status
+        if self.retrieval_decisions:
+            payload["_retrieval_decisions"] = [
+                dict(item) for item in self.retrieval_decisions
+            ]
+        if self.knowledge_lifecycle:
+            payload["_knowledge_lifecycle"] = dict(self.knowledge_lifecycle)
+        if self.provider_call_limit is not None:
+            payload["_provider_call_limit"] = self.provider_call_limit
+        return payload
+
+    def merge_into(self, metadata: dict[str, Any]) -> None:
+        metadata.update(self.to_metadata_dict())
+
+
+@dataclass(frozen=True, slots=True)
+class ReplayManifest:
+    """Deterministic SHA-256 manifest binding inputs, KA plan, model, and policy."""
+
+    input_digest: str
+    ka_plan_digest: str
+    model_provider_digest: str
+    policy_version: str
+    policy_digest: str
+    call_sequence: tuple[str, ...]
+    call_sequence_digest: str
+    provider: str | None = None
+    model: str | None = None
+    prompt_digests: tuple[tuple[str, str], ...] = ()
+    schema_version: str = "dle.replay-manifest.v1"
+
+    def __post_init__(self) -> None:
+        for field_name in (
+            "input_digest",
+            "ka_plan_digest",
+            "model_provider_digest",
+            "policy_digest",
+            "call_sequence_digest",
+        ):
+            digest = getattr(self, field_name)
+            if not isinstance(digest, str) or not _SHA256_HEX_RE.fullmatch(digest):
+                raise ValueError(
+                    f"ReplayManifest.{field_name} must be a lowercase 64-hex SHA-256 digest"
+                )
+        if not isinstance(self.policy_version, str) or not self.policy_version.strip():
+            raise ValueError("ReplayManifest.policy_version must be non-empty")
+        for prompt_id, digest in self.prompt_digests:
+            if not isinstance(prompt_id, str) or not prompt_id.strip():
+                raise ValueError("ReplayManifest prompt_id must be non-empty")
+            if not isinstance(digest, str) or not _SHA256_HEX_RE.fullmatch(digest):
+                raise ValueError(
+                    f"ReplayManifest prompt digest for {prompt_id!r} must be 64-hex SHA-256"
+                )
+        object.__setattr__(self, "call_sequence", tuple(self.call_sequence))
+        object.__setattr__(
+            self,
+            "prompt_digests",
+            tuple(sorted((str(k), str(v)) for k, v in self.prompt_digests)),
+        )
+
+    def _canonical_payload(self) -> dict[str, Any]:
+        return {
+            "schema_version": self.schema_version,
+            "input_digest": self.input_digest,
+            "ka_plan_digest": self.ka_plan_digest,
+            "provider": self.provider,
+            "model": self.model,
+            "model_provider_digest": self.model_provider_digest,
+            "policy_version": self.policy_version,
+            "policy_digest": self.policy_digest,
+            "call_sequence": list(self.call_sequence),
+            "call_sequence_digest": self.call_sequence_digest,
+            "prompt_digests": [
+                {"prompt_id": pid, "sha256": digest}
+                for pid, digest in self.prompt_digests
+            ],
+        }
+
+    def canonical_json(self) -> str:
+        return _canonical_json(self._canonical_payload())
+
+    def compute_digest(self) -> str:
+        return sha256(self.canonical_json().encode("utf-8")).hexdigest()
+
+    def to_dict(self) -> dict[str, Any]:
+        payload = self._canonical_payload()
+        payload["manifest_digest"] = self.compute_digest()
+        return payload
+
+    @classmethod
+    def from_context(
+        cls,
+        context: "GovernedContext",
+        *,
+        policy_version: str = "unknown",
+        policy_payload: Any = None,
+        prompt_versions: Mapping[str, Mapping[str, str]] | None = None,
+    ) -> "ReplayManifest":
+        input_payload = {
+            "query": context.query or context.request.query_text(),
+            "messages": context.request.messages,
+            "mode": context.request.mode.value,
+            "constraints": context.request.constraints,
+            "temperature": context.request.temperature,
+            "max_tokens": context.request.max_tokens,
+        }
+        ka_plan_payload = [
+            {
+                "layer_id": layer.layer_id,
+                "selected_ka_ids": list(layer.selected_ka_ids),
+                "ka_plan": layer.ka_plan,
+            }
+            for layer in context.reasoning.layers
+        ]
+        model_provider_payload = {
+            "provider": context.request.provider,
+            "model": context.request.model,
+        }
+        policy_digest_payload = {
+            "policy_version": policy_version,
+            "policy": policy_payload,
+            "decisions": [
+                {
+                    "policy_id": d.policy_id,
+                    "decision": d.decision,
+                    "stage": d.stage,
+                    "rule_id": d.rule_id,
+                    "flags": sorted(d.flags),
+                }
+                for d in context.policy_decisions
+            ],
+        }
+        call_sequence = tuple(
+            f"{layer.layer_id}:{layer.name}" for layer in context.reasoning.layers
+        )
+        raw_prompts = (
+            prompt_versions
+            if prompt_versions is not None
+            else context.request.metadata.get("prompt_versions")
+        )
+        prompt_pairs: list[tuple[str, str]] = []
+        if isinstance(raw_prompts, Mapping):
+            for pid, meta in sorted(raw_prompts.items(), key=lambda kv: str(kv[0])):
+                if isinstance(meta, Mapping) and isinstance(meta.get("sha256"), str):
+                    prompt_pairs.append((str(pid), meta["sha256"]))
+        return cls(
+            input_digest=_sha256_json(input_payload),
+            ka_plan_digest=_sha256_json(ka_plan_payload),
+            model_provider_digest=_sha256_json(model_provider_payload),
+            policy_version=policy_version,
+            policy_digest=_sha256_json(policy_digest_payload),
+            call_sequence=call_sequence,
+            call_sequence_digest=_sha256_json(list(call_sequence)),
+            provider=context.request.provider,
+            model=context.request.model,
+            prompt_digests=tuple(prompt_pairs),
+        )
 
 
 def _now() -> datetime:
@@ -219,6 +491,16 @@ class GovernedRequest:
         """Compatibility alias used by the existing policy engine."""
 
         return self.metadata
+
+    def metadata_envelope(self) -> LayerMetadataEnvelope:
+        """Return a validated, immutable view of internal layer handoff keys."""
+
+        return LayerMetadataEnvelope.from_metadata(self.metadata)
+
+    def apply_metadata_envelope(self, envelope: LayerMetadataEnvelope) -> None:
+        """Merge typed handoff fields back into ``metadata`` for compatibility."""
+
+        envelope.merge_into(self.metadata)
 
     def to_dict(self) -> dict[str, Any]:
         payload = asdict(self)

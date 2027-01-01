@@ -6,6 +6,8 @@ for real AI responses with knowledge graph context.
 """
 
 import asyncio
+import concurrent.futures
+import contextvars
 import logging
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
@@ -21,13 +23,26 @@ chat_bp = Blueprint("chat", __name__)
 
 
 def run_async(coro):
-    """Run async coroutine in sync context."""
+    """Run async coroutine in sync context, closing any event loop we create."""
     try:
-        loop = asyncio.get_event_loop()
+        asyncio.get_running_loop()
     except RuntimeError:
         loop = asyncio.new_event_loop()
-        asyncio.set_event_loop(loop)
-    return loop.run_until_complete(coro)
+        try:
+            asyncio.set_event_loop(loop)
+            return loop.run_until_complete(coro)
+        finally:
+            try:
+                loop.run_until_complete(loop.shutdown_asyncgens())
+            finally:
+                asyncio.set_event_loop(None)
+                loop.close()
+
+    # An event loop is already running on this thread; isolate execution on a
+    # worker thread so callers never block or nest event loops.
+    context = contextvars.copy_context()
+    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+        return pool.submit(context.run, asyncio.run, coro).result()
 
 
 @chat_bp.route("/chats", methods=["GET"])
@@ -52,7 +67,7 @@ def create_chat():
     return jsonify(new_chat.to_dict()), 201
 
 
-@chat_bp.route("/chats/<int:chat_id>", methods=["GET"])
+@chat_bp.route("/chats/<uuid:chat_id>", methods=["GET"])
 @jwt_required()
 def get_chat(chat_id):
     user_id = get_jwt_identity()
@@ -62,7 +77,7 @@ def get_chat(chat_id):
         return jsonify({"error": "Chat not found"}), 404
 
     messages = (
-        Message.query.filter_by(chat_id=chat_id).order_by(Message.created_at).all()
+        Message.query.filter_by(session_id=chat_id).order_by(Message.created_at).all()
     )
 
     return jsonify(
@@ -73,7 +88,7 @@ def get_chat(chat_id):
     ), 200
 
 
-@chat_bp.route("/chats/<int:chat_id>/messages", methods=["POST"])
+@chat_bp.route("/chats/<uuid:chat_id>/messages", methods=["POST"])
 @jwt_required()
 def add_message(chat_id):
     """Add a message to a chat and get AI response via LLM Gateway."""
@@ -90,27 +105,32 @@ def add_message(chat_id):
         return jsonify({"error": "Chat not found"}), 404
 
     # Add user message
-    user_message = Message(chat_id=chat_id, role="user", content=data["content"])
+    user_message = Message(session_id=chat_id, role="user", content=data["content"])
     db.session.add(user_message)
     db.session.flush()  # Get ID for RAG storage
 
     # Store user message embedding for semantic search
+    rag = None
     try:
         from backend.services.rag_service import get_rag_service
 
         rag = get_rag_service()
-        rag.store_chat_message(
+        stored = rag.store_chat_message(
             session_id=str(chat_id),
             message_id=str(user_message.id),
             role="user",
             content=data["content"],
         )
-    except Exception as e:
+        if stored is False:
+            logger.warning(
+                "User chat embedding storage returned False for chat %s", chat_id
+            )
+    except (ImportError, RuntimeError, OSError, ValueError, TypeError) as e:
         logger.warning(f"Failed to store chat embedding: {e}")
 
     # Get conversation history for context
     history_messages = (
-        Message.query.filter_by(chat_id=chat_id)
+        Message.query.filter_by(session_id=chat_id)
         .order_by(Message.created_at.desc())
         .limit(10)
         .all()
@@ -130,20 +150,31 @@ def add_message(chat_id):
 
     # Add assistant message
     assistant_message = Message(
-        chat_id=chat_id, role="assistant", content=assistant_response["content"]
+        session_id=chat_id, role="assistant", content=assistant_response["content"]
     )
     db.session.add(assistant_message)
+    db.session.flush()  # Get ID for RAG storage
 
     # Store assistant message embedding
-    try:
-        rag.store_chat_message(
-            session_id=str(chat_id),
-            message_id=str(assistant_message.id),
-            role="assistant",
-            content=assistant_response["content"],
-        )
-    except Exception:
-        pass
+    if rag is not None:
+        try:
+            stored = rag.store_chat_message(
+                session_id=str(chat_id),
+                message_id=str(assistant_message.id),
+                role="assistant",
+                content=assistant_response["content"],
+            )
+            if stored is False:
+                logger.warning(
+                    "Assistant chat embedding storage returned False for chat %s",
+                    chat_id,
+                )
+        except (RuntimeError, OSError, ValueError, TypeError) as e:
+            logger.warning(
+                "Failed to store assistant chat embedding for chat %s: %s",
+                chat_id,
+                e,
+            )
 
     db.session.commit()
 
@@ -225,7 +256,7 @@ def _call_llm_gateway(
         }
 
 
-@chat_bp.route("/chats/<int:chat_id>/search", methods=["GET"])
+@chat_bp.route("/chats/<uuid:chat_id>/search", methods=["GET"])
 @jwt_required()
 def search_chat_history(chat_id):
     """Semantic search within chat history."""

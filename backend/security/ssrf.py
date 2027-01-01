@@ -10,6 +10,12 @@ from dataclasses import dataclass
 from typing import Iterable, Optional, Set
 from urllib.parse import urlparse
 
+from core.security.egress_guard import (
+    EgressDenied,
+    EgressPolicy,
+    _require_airgap_origin,
+)
+
 
 class SSRFProtectionError(ValueError):
     """Raised when an outbound URL violates SSRF policy."""
@@ -20,6 +26,23 @@ class OutboundURLValidationResult:
     url: str
     hostname: str
     resolved_ips: tuple[str, ...]
+    pinned_ip: str = ""
+
+    def to_egress_policy(self) -> EgressPolicy:
+        """Return an exact-origin egress policy aligned with core.security.egress_guard."""
+        parsed = urlparse(self.url)
+        port = (
+            parsed.port
+            if parsed.port is not None
+            else (443 if parsed.scheme.lower() == "https" else 80)
+        )
+        ip_literal = self.pinned_ip or (
+            self.resolved_ips[0] if self.resolved_ips else ""
+        )
+        if not ip_literal:
+            raise SSRFProtectionError("No pinned IP is available for egress policy.")
+        origin = (parsed.scheme.lower(), ip_literal.encode("ascii"), port)
+        return EgressPolicy(frozenset({origin}))
 
 
 def normalize_host_tokens(values: Optional[Iterable[str] | str]) -> set[str]:
@@ -34,11 +57,15 @@ def normalize_host_tokens(values: Optional[Iterable[str] | str]) -> set[str]:
 
 def _host_allowed(hostname: str, allowed_hosts: set[str]) -> bool:
     if not allowed_hosts:
-        return True
+        return False
     if hostname in allowed_hosts:
         return True
     for token in allowed_hosts:
-        if token.startswith("*.") and hostname.endswith(token[1:]):
+        if (
+            token.startswith("*.")
+            and len(hostname) > len(token) - 1
+            and hostname.endswith(token[1:])
+        ):
             return True
     return False
 
@@ -79,6 +106,9 @@ def validate_outbound_url(
     if parsed.username or parsed.password:
         raise SSRFProtectionError("Credentials in outbound URL are not allowed.")
 
+    if parsed.port == 0:
+        raise SSRFProtectionError("Outbound URL port 0 is not allowed.")
+
     hostname = (parsed.hostname or "").strip().lower().rstrip(".")
     if not hostname:
         raise SSRFProtectionError("Outbound URL must include a hostname.")
@@ -89,11 +119,14 @@ def validate_outbound_url(
             f"Outbound hostname '{hostname}' is not in the allowlist."
         )
 
+    port = (
+        parsed.port
+        if parsed.port is not None
+        else (443 if parsed.scheme.lower() == "https" else 80)
+    )
     resolved_ips: Set[str] = set()
     try:
-        addr_info = socket.getaddrinfo(
-            hostname, parsed.port or 443, proto=socket.IPPROTO_TCP
-        )
+        addr_info = socket.getaddrinfo(hostname, port, proto=socket.IPPROTO_TCP)
     except socket.gaierror as exc:
         raise SSRFProtectionError(
             f"Unable to resolve outbound hostname '{hostname}'."
@@ -106,6 +139,12 @@ def validate_outbound_url(
             raise SSRFProtectionError(
                 f"Outbound hostname '{hostname}' resolved to disallowed address '{ip_str}'."
             )
+        try:
+            _require_airgap_origin(
+                (parsed.scheme.lower(), ip_str.encode("ascii"), port)
+            )
+        except EgressDenied as exc:
+            raise SSRFProtectionError(str(exc)) from exc
         resolved_ips.add(ip_str)
 
     if not resolved_ips:
@@ -113,10 +152,12 @@ def validate_outbound_url(
             f"Outbound hostname '{hostname}' did not resolve to usable addresses."
         )
 
+    sorted_ips = tuple(sorted(resolved_ips))
     return OutboundURLValidationResult(
         url=url,
         hostname=hostname,
-        resolved_ips=tuple(sorted(resolved_ips)),
+        resolved_ips=sorted_ips,
+        pinned_ip=sorted_ips[0],
     )
 
 

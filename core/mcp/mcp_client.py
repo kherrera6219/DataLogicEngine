@@ -15,7 +15,7 @@ import os
 from pathlib import Path
 from typing import Dict, List, Optional, Any, Callable, cast
 
-from backend.mcp_server.policy import (
+from .policy_primitives import (
     SUPPORTED_MCP_PROTOCOL_VERSION,
     redact_sensitive_text,
 )
@@ -40,6 +40,8 @@ from .mcp_protocol import (
     MCPRequestHandler,
 )
 
+
+from core.ports import resolve_port
 
 logger = logging.getLogger(__name__)
 
@@ -342,7 +344,14 @@ class MCPClient(MCPRequestHandler):
         """Stdout reading loop for JSON-RPC messages from external server"""
         while self.connected and self.process and self.process.stdout:
             try:
-                line = await self.process.stdout.readline()
+                try:
+                    line = await self.process.stdout.readline()
+                except ValueError as exc:
+                    # readline wraps LimitOverrunError with different messages
+                    # depending on whether the newline arrived in this read.
+                    if not isinstance(exc.__context__, asyncio.LimitOverrunError):
+                        raise
+                    raise ValueError("MCP stdout chunk is longer than limit") from exc
                 if not line:
                     break
                 if len(line) > self.max_message_bytes:
@@ -677,17 +686,17 @@ class MCPClient(MCPRequestHandler):
         self.connected = False
         self.server_info = None
         self.server_capabilities = None
-        current_task = None
-        try:
-            current_task = asyncio.current_task()
-        except RuntimeError:
-            pass
-        if self.read_task and self.read_task is not current_task:
-            self.read_task.cancel()
+        readers = [
+            task
+            for task in (self.read_task, self.stderr_task)
+            if task is not None and task is not asyncio.current_task()
+        ]
+        for task in readers:
+            task.cancel()
         self.read_task = None
-        if self.stderr_task:
-            self.stderr_task.cancel()
-            self.stderr_task = None
+        self.stderr_task = None
+        if readers:
+            await asyncio.gather(*readers, return_exceptions=True)
         process = self.process
         guard = self.process_guard
         guard_error = None
@@ -723,15 +732,23 @@ class MCPClient(MCPRequestHandler):
             except Exception:
                 pass
         if process:
+            # Once the readers stop, a full pipe can stay paused indefinitely.
+            # Close it before waiting, without buffering untrusted output.
+            transport = getattr(process, "_transport", None)
             try:
+                if isinstance(transport, asyncio.SubprocessTransport):
+                    for fd in (1, 2):
+                        pipe = transport.get_pipe_transport(fd)
+                        if pipe is not None:
+                            pipe.close()
                 await asyncio.wait_for(process.wait(), timeout=5)
-            except Exception:
-                transport = getattr(process, "_transport", None)
-                if transport is not None:
-                    try:
-                        transport.close()
-                    except Exception:
-                        pass
+            except (OSError, TimeoutError) as exc:
+                logger.error("MCP subprocess shutdown failed: %s", type(exc).__name__)
+                guard_error = guard_error or exc
+            finally:
+                # An exited process can return from wait() before pipe callbacks run.
+                if isinstance(transport, asyncio.SubprocessTransport):
+                    transport.close()
         self.containment_status = "stopped"
 
         # Clean pending requests futures
@@ -764,7 +781,7 @@ class MCPClient(MCPRequestHandler):
         self.connected = False
         try:
             loop = asyncio.get_running_loop()
-        except RuntimeError:
+        except RuntimeError as exc:
             if self.process is None:
                 self.server_info = None
                 self.server_capabilities = None
@@ -772,7 +789,7 @@ class MCPClient(MCPRequestHandler):
                 return
             raise RuntimeError(
                 "MCP process disconnect requires its owning runtime loop"
-            )
+            ) from exc
         if self._disconnect_task is None:
             self._disconnect_task = loop.create_task(self._disconnect_impl())
 
@@ -799,9 +816,7 @@ class MCPClient(MCPRequestHandler):
     ) -> Dict[str, Any]:
         """Handle sampling createMessage request from server"""
         try:
-            from backend.mcp_server.sampling import (
-                sampling_service,
-            )  # inversion:ok (see tests/unit/test_cr_d4_optional_imports.py::test_mcp_sampling_missing_backend_is_a_typed_error) CR-D4 — lazy optional sampling backend
+            sampling_service = resolve_port("mcp_sampling")()
 
             return await sampling_service.create_message(params)
         except MCPError:

@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import os
 import time
+from unittest.mock import Mock
 
 import pytest
+import redis
 
 from backend.security import desktop_local_auth
 
@@ -72,11 +74,13 @@ def test_expired_install_secret_rotates(tmp_path, monkeypatch):
     assert rotated != original
 
 
-def test_signed_desktop_request_nonce_blocks_replay():
+def test_signed_desktop_request_nonce_blocks_replay(monkeypatch):
+    # Exercise the local replay cache independently of the suite's Redis URL.
+    monkeypatch.delenv("REDIS_URL", raising=False)
+    monkeypatch.setattr(desktop_local_auth, "_CONSUMED_REQUEST_NONCES", {})
     timestamp = str(int(time.time()))
-    nonce = "phase1-request-nonce-0001"
+    nonce = f"phase1-request-nonce-{time.time_ns()}"
     secret = "phase1-request-signing-secret"
-    desktop_local_auth._CONSUMED_REQUEST_NONCES.clear()
     signature = desktop_local_auth.build_desktop_request_signature(
         "POST",
         "/api/v1/settings/ai",
@@ -104,3 +108,41 @@ def test_signed_desktop_request_nonce_blocks_replay():
 
     assert first == (True, "")
     assert second == (False, "Desktop request replay detected")
+
+
+def test_configured_nonce_store_rejects_replay_and_fails_closed(monkeypatch):
+    monkeypatch.setenv("REDIS_URL", "redis://127.0.0.1:6379/0")
+    client = Mock(spec=redis.Redis)
+    monkeypatch.setattr(redis.Redis, "from_url", Mock(return_value=client))
+    seen = set()
+
+    def reserve(key, value, *, nx, ex):
+        assert nx is True and ex > 0
+        if key in seen:
+            return None
+        seen.add(key)
+        return True
+
+    client.set.side_effect = reserve
+    timestamp = str(int(time.time()))
+    secret = "test-request-signing-secret"
+
+    def verify(nonce):
+        signature = desktop_local_auth.build_desktop_request_signature(
+            "POST", "/api/v1/settings/ai", timestamp, secret, request_nonce=nonce
+        )
+        return desktop_local_auth.verify_desktop_request_signature(
+            method="POST",
+            full_path="/api/v1/settings/ai",
+            timestamp=timestamp,
+            signature=signature,
+            install_secret=secret,
+            request_nonce=nonce,
+        )
+
+    assert verify("test-shared-nonce-01") == (True, "")
+    assert verify("test-shared-nonce-01") == (False, "Desktop request replay detected")
+    assert client.set.call_count == 2
+    client.set.side_effect = redis.ConnectionError("synthetic outage")
+    with pytest.raises(RuntimeError, match="Desktop nonce store unavailable"):
+        verify("test-shared-nonce-02")

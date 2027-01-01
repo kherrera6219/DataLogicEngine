@@ -52,7 +52,8 @@ def test_dpapi_reports_unavailable_without_win32crypt(monkeypatch):
 
     monkeypatch.setattr(dpapi_store.importlib.util, "find_spec", lambda name: None)
     assert dpapi_store.is_available() is False
-    assert dpapi_store.encrypt_data("secret") == ""
+    with pytest.raises(dpapi_store.DPAPIError, match="not available"):
+        dpapi_store.encrypt_data("secret")
 
 
 @pytest.mark.parametrize(

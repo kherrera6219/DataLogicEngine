@@ -11,17 +11,11 @@ import logging
 from datetime import UTC, datetime
 from typing import Any
 
-from backend.knowledge_algorithms.contracts import (
-    KAExecutionContext,
-    KAExecutionMode,
-    KAExecutionRequest,
-    KAExecutionResult,
+from core.knowledge_algorithm.ka_adapter import (
+    KAControllerProtocol,
+    KARuntimeBundle,
+    load_default_ka_runtime,
 )
-from backend.knowledge_algorithms.controller import (
-    CanonicalKAController,
-    get_ka_controller,
-)
-from backend.knowledge_algorithms.manifest import normalize_ka_id
 
 logger = logging.getLogger(__name__)
 
@@ -35,6 +29,8 @@ class KALoader:
         graph_manager: Any = None,
         memory_manager: Any = None,
         united_system_manager: Any = None,
+        *,
+        runtime: KARuntimeBundle | None = None,
     ):
         self.config = config or {}
         self.gm = graph_manager
@@ -43,7 +39,8 @@ class KALoader:
         self.default_ka_confidence_threshold = float(
             self.config.get("default_ka_confidence_threshold", 0.0)
         )
-        self.controller: CanonicalKAController = get_ka_controller()
+        self._runtime = runtime or load_default_ka_runtime()
+        self.controller: KAControllerProtocol = self._runtime.controller
         self.ka_classes = {
             definition.canonical_id: definition.implementation.entrypoint
             for definition in self.controller.list_definitions()
@@ -102,21 +99,21 @@ class KALoader:
         pass_num: int | None = None,
         layer_num: int | None = None,
         production_workflow: bool = False,
-    ) -> KAExecutionResult:
+    ) -> Any:
         """Execute and optionally persist one canonical typed KA result."""
-        canonical_id = normalize_ka_id(str(ka_id))
+        canonical_id = self._runtime.id_normalizer(str(ka_id))
         result = self.controller.execute(
-            KAExecutionRequest(
+            self._runtime.request_factory(
                 ka_id=canonical_id,
                 input=input_data,
-                context=KAExecutionContext(
+                context=self._runtime.context_factory(
                     session_id=session_id,
                     layer=str(layer_num) if layer_num is not None else None,
                 ),
                 mode=(
-                    KAExecutionMode.PRODUCTION
+                    self._runtime.mode_enum.PRODUCTION
                     if production_workflow
-                    else KAExecutionMode.EVALUATION
+                    else self._runtime.mode_enum.EVALUATION
                 ),
             )
         )
@@ -139,7 +136,7 @@ class KALoader:
         layer_num: int | None,
         ka_id: str,
         input_data: dict[str, Any],
-        result: KAExecutionResult,
+        result: Any,
     ) -> None:
         try:
             output = result.output

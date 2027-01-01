@@ -528,3 +528,50 @@ class TestUnifiedDMRFTrace:
         assert not hasattr(LLMGateway, "_attach_dmrf_trace_metadata")
         assert not hasattr(LLMGateway, "_run_ukg_overlay")
         assert not hasattr(LLMGateway, "_run_quad_analysis")
+
+
+class TestRetryHelpers:
+    def test_retryable_error_excludes_rate_limit_and_unknown_errors(self):
+        for rate_limit in (
+            "HTTP 429",
+            "rate limit exceeded",
+            "rate_limit",
+            "quota exceeded",
+            "insufficient_quota",
+            "billing required",
+        ):
+            assert LLMGateway._is_rate_limit_error(rate_limit) is True
+            assert LLMGateway._is_retryable_error(rate_limit) is False
+
+        assert LLMGateway._is_retryable_error("401 unauthorized") is False
+        assert LLMGateway._is_retryable_error("unexpected schema error") is False
+        assert LLMGateway._is_retryable_error("503 service unavailable") is True
+        assert LLMGateway._is_retryable_error("request timed out") is True
+        assert LLMGateway._is_retryable_error(None) is False
+
+    def test_provider_max_retries_and_effective_budget_clamp_with_warning(
+        self, monkeypatch, caplog
+    ):
+        gateway = LLMGateway()
+        monkeypatch.setenv("LLM_PROVIDER_MAX_RETRIES", "5")
+        with caplog.at_level("WARNING"):
+            env_retries = gateway._provider_max_retries(
+                SimpleNamespace(max_retries=None)
+            )
+        assert env_retries == 2
+        assert "exceeds enhanced cap=2; clamping" in caplog.text
+
+        caplog.clear()
+        provider = SimpleNamespace(max_retries=5)
+        with caplog.at_level("WARNING"):
+            standard_budget = gateway.effective_retry_budget(provider, mode="standard")
+            enhanced_budget = gateway.effective_retry_budget(provider, mode="enhanced")
+            review_budget = gateway.effective_retry_budget(
+                provider, mode="local_review"
+            )
+        assert standard_budget == 1
+        assert enhanced_budget == 2
+        assert review_budget == 0
+        assert "exceeds mode=standard cap=1; clamping" in caplog.text
+        assert "exceeds mode=enhanced cap=2; clamping" in caplog.text
+        assert "exceeds mode=local_review cap=0; clamping" in caplog.text

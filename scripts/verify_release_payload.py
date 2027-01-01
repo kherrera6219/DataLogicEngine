@@ -11,9 +11,9 @@ from typing import Any
 
 
 ROOT = Path(__file__).resolve().parents[1]
-OCR_FILES = json.loads((ROOT / "config/windows-ocr.json").read_text(encoding="utf-8"))[
-    "files"
-]
+OCR_LOCK = json.loads((ROOT / "config/windows-ocr.json").read_text(encoding="utf-8"))
+NATIVE_WINRT_OCR = OCR_LOCK.get("engine") == "windows_media_ocr"
+OCR_FILES = {} if NATIVE_WINRT_OCR else OCR_LOCK["files"]
 
 REQUIRED_BACKEND_FILES = (
     "DataLogic_Backend.exe",
@@ -22,8 +22,14 @@ REQUIRED_BACKEND_FILES = (
     "_internal/cv2/config-3.py",
     "_internal/cv2/load_config_py3.py",
     "_internal/cv2/cv2.pyd",
-    *(f"ocr/{path}" for path in OCR_FILES),
-    "ocr/tesseract.spdx.json",
+    *(
+        ()
+        if NATIVE_WINRT_OCR
+        else (
+            *(f"ocr/{path}" for path in OCR_FILES),
+            "ocr/tesseract.spdx.json",
+        )
+    ),
     "ocr/THIRD-PARTY-NOTICES.txt",
     "_internal/config/product-versions.json",
     "_internal/config/provider_manifest.v1.json",
@@ -79,6 +85,18 @@ def verify_payload(backend_root: Path, electron_compile_root: Path) -> dict[str,
                     "check": "development_tree",
                     "path": relative,
                     "detail": "Test or cache content is forbidden in the release payload.",
+                }
+            )
+        if (
+            NATIVE_WINRT_OCR
+            and relative.startswith("ocr/")
+            and Path(relative).suffix.lower() in {".dll", ".exe", ".traineddata"}
+        ):
+            issues.append(
+                {
+                    "check": "forbidden_ocr_binary",
+                    "path": relative,
+                    "detail": "Legacy bundled OCR binaries are forbidden under Windows.Media.Ocr (OG-05).",
                 }
             )
         if relative.lower().endswith((".py", ".pyc")) and relative.startswith(

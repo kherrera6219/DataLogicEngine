@@ -21,7 +21,7 @@ def _coverage(matrix: dict[str, Any], inventory: list[Combination]) -> dict[str,
     unexpected = sorted(counts.keys() - expected)
     excluded = sorted(
         k
-        for k, r in zip(keys, rows)
+        for k, r in zip(keys, rows, strict=True)
         if k in expected and r.get("release_required") is not True
     )
     return {

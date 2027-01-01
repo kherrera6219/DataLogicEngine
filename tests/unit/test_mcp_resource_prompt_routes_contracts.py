@@ -234,6 +234,8 @@ def test_mcp_resource_and_prompt_validation_boundaries(monkeypatch):
     server.status = "active"
     with app.test_request_context("/prompt", method="POST", json={"arguments": []}):
         assert _route(module.get_prompt, "server-1", 3)[1] == 400
+    with app.test_request_context("/prompt", method="POST", json=["not-a-dict"]):
+        assert _route(module.get_prompt, "server-1", 3)[1] == 400
 
 
 def test_mcp_resource_and_prompt_failure_and_cancel_paths(monkeypatch):

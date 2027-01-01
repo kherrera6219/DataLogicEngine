@@ -13,6 +13,7 @@ import copy
 from datetime import datetime, UTC
 from typing import Dict, List, Any, Optional
 
+from core.ports import resolve_port
 from core.security.integrity import (
     hmac_sha256_hex,
     resolve_hmac_secret,
@@ -40,9 +41,9 @@ class FROSTService:
     3. Branch and merge states for parallel reasoning.
     4. Provide transactional integrity for nested simulations.
 
-    Optional backend services are accepted via constructor so callers (and tests) can
-    inject them directly, removing the need for lazy backend imports in method bodies.
-    When not provided, each method attempts the lazy import as a fallback.
+    Optional services are accepted via constructor so callers (and tests) can
+    inject them directly. When not provided, each method resolves the
+    registered ``frost_storage`` port.
     """
 
     def __init__(
@@ -50,11 +51,16 @@ class FROSTService:
         object_store_getter: Optional[Any] = None,
         memory_service_getter: Optional[Any] = None,
         persist_objects: bool = True,
+        *,
+        artifact_persister: Optional[Any] = None,
+        object_store_error_handler: Optional[Any] = None,
     ):
         self.logger = logging.getLogger(__name__)
         self._object_store_getter = object_store_getter
         self._memory_service_getter = memory_service_getter
         self._persist_objects = bool(persist_objects)
+        self._artifact_persister = artifact_persister
+        self._object_store_error_handler = object_store_error_handler
 
         # In-memory store of snapshots: snapshot_id -> state_dict
         self.snapshots: Dict[str, Dict[str, Any]] = {}
@@ -157,9 +163,12 @@ class FROSTService:
                     "status": "ready",
                 }
             else:
-                from backend.storage.artifact_materialization import (
-                    persist_object_artifact,
-                )
+                if self._artifact_persister is not None:
+                    persist_object_artifact = self._artifact_persister
+                else:
+                    persist_object_artifact = resolve_port(
+                        "frost_storage"
+                    ).persist_object_artifact
 
                 reference = persist_object_artifact(
                     entity_type="frost_snapshot",
@@ -173,7 +182,12 @@ class FROSTService:
                 )
             self.snapshot_metadata[snapshot_id]["object_store"] = reference
         except Exception as exc:  # pylint: disable=broad-except
-            from backend.storage.object_store import raise_if_object_store_required
+            if self._object_store_error_handler is not None:
+                raise_if_object_store_required = self._object_store_error_handler
+            else:
+                raise_if_object_store_required = resolve_port(
+                    "frost_storage"
+                ).raise_if_object_store_required
 
             raise_if_object_store_required(exc, "simulation_write")
             self.logger.debug("FROST snapshot object persistence skipped: %s", exc)
@@ -287,9 +301,9 @@ class FROSTService:
             if self._memory_service_getter is not None:
                 get_unified_memory_service = self._memory_service_getter
             else:
-                from backend.memory import (
-                    get_unified_memory_service,
-                )  # inversion:ok (see tests/unit/test_cr_d4_optional_imports.py::test_frost_checkpoint_and_rollback_do_not_claim_missing_restore) CR-D4 — injected or lazy optional memory service
+                get_unified_memory_service = resolve_port(
+                    "frost_storage"
+                ).get_unified_memory_service
 
             return get_unified_memory_service().restore(f"frost_branch:{branch_name}")
         except Exception as exc:  # pylint: disable=broad-except
@@ -301,9 +315,9 @@ class FROSTService:
             if self._memory_service_getter is not None:
                 get_unified_memory_service = self._memory_service_getter
             else:
-                from backend.memory import (
-                    get_unified_memory_service,
-                )  # inversion:ok (see tests/unit/test_cr_d4_optional_imports.py::test_frost_checkpoint_and_rollback_do_not_claim_missing_restore) CR-D4 — injected or lazy optional memory service
+                get_unified_memory_service = resolve_port(
+                    "frost_storage"
+                ).get_unified_memory_service
 
             get_unified_memory_service().checkpoint(f"frost_branch:{branch_name}")
         except Exception as exc:  # pylint: disable=broad-except

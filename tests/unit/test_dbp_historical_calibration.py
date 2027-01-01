@@ -134,3 +134,30 @@ def test_ka_036_uses_supplied_latency_without_hidden_history_read():
     assert result["signals"]["p95_latency_ms"] == 5000
     assert result["complexity_score"] == 5
     assert result["database_read_performed"] is False
+
+
+def test_convergence_policy_raises_typed_error_on_invalid_config(tmp_path):
+    import pytest
+
+    from backend.dmrf.convergence_policy import (
+        ConvergencePolicy,
+        ConvergencePolicyConfigError,
+    )
+
+    with pytest.raises(ConvergencePolicyConfigError, match="Failed to read"):
+        ConvergencePolicy(config_path=tmp_path / "missing.json")
+
+    bad_json = tmp_path / "bad.json"
+    bad_json.write_text("{not-json", encoding="utf-8")
+    with pytest.raises(ConvergencePolicyConfigError, match="Invalid JSON"):
+        ConvergencePolicy(config_path=bad_json)
+
+    empty_lambdas = tmp_path / "empty.json"
+    empty_lambdas.write_text('{"domain_lambdas": {}}', encoding="utf-8")
+    with pytest.raises(ConvergencePolicyConfigError, match="non-empty"):
+        ConvergencePolicy(config_path=empty_lambdas)
+
+    bad_value = tmp_path / "bad_val.json"
+    bad_value.write_text('{"domain_lambdas": {"general": "abc"}}', encoding="utf-8")
+    with pytest.raises(ConvergencePolicyConfigError, match="Invalid numeric"):
+        ConvergencePolicy(config_path=bad_value)

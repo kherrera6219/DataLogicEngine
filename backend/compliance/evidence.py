@@ -66,7 +66,57 @@ def normalize_evidence_record(value: Any) -> dict[str, Any]:
     return normalized
 
 
-def summarize_evidence(records: list[dict[str, Any]]) -> dict[str, Any]:
+def _parse_aware_datetime(
+    value: Any, *, invalid_error: str, naive_error: str
+) -> datetime:
+    if isinstance(value, datetime):
+        parsed = value
+    else:
+        try:
+            parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        except (TypeError, ValueError) as exc:
+            raise ComplianceEvidenceError(invalid_error) from exc
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise ComplianceEvidenceError(naive_error)
+    return parsed
+
+
+def summarize_evidence(
+    records: list[dict[str, Any]],
+    *,
+    start_date: datetime | None = None,
+    end_date: datetime | None = None,
+) -> dict[str, Any]:
+    if start_date is not None:
+        start_date = _parse_aware_datetime(
+            start_date,
+            invalid_error="compliance_bound_invalid",
+            naive_error="compliance_bound_timezone_required",
+        )
+    if end_date is not None:
+        end_date = _parse_aware_datetime(
+            end_date,
+            invalid_error="compliance_bound_invalid",
+            naive_error="compliance_bound_timezone_required",
+        )
+    if start_date is not None and end_date is not None and start_date > end_date:
+        raise ComplianceEvidenceError("compliance_period_invalid")
+
+    if start_date is not None or end_date is not None:
+        filtered: list[dict[str, Any]] = []
+        for record in records:
+            executed_at = _parse_aware_datetime(
+                record.get("executed_at"),
+                invalid_error="compliance_execution_time_invalid",
+                naive_error="compliance_execution_time_timezone_required",
+            )
+            if start_date is not None and executed_at < start_date:
+                continue
+            if end_date is not None and executed_at > end_date:
+                continue
+            filtered.append(record)
+        records = filtered
+
     counts = {result: 0 for result in sorted(RESULTS)}
     for record in records:
         counts[record["result"]] += 1
@@ -86,6 +136,8 @@ def summarize_evidence(records: list[dict[str, Any]]) -> dict[str, Any]:
         "measured_check_count": measured,
         "passed_check_count": counts["passed"],
         "pass_rate": round(counts["passed"] / measured, 4) if measured else None,
+        "period_start": start_date.isoformat() if start_date is not None else None,
+        "period_end": end_date.isoformat() if end_date is not None else None,
         "certification_claim": False,
         "independent_assessment": False,
     }

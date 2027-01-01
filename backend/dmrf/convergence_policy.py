@@ -7,6 +7,10 @@ from pathlib import Path
 from typing import Any
 
 
+class ConvergencePolicyConfigError(RuntimeError):
+    """Raised when KA-023 convergence lambda configuration cannot be loaded."""
+
+
 class ConvergencePolicy:
     """Use KA-023 domain lambdas to decide whether DMRF should refine."""
 
@@ -55,8 +59,29 @@ class ConvergencePolicy:
 
     def _load_lambdas(self) -> dict[str, float]:
         try:
-            data = json.loads(self.config_path.read_text(encoding="utf-8"))
-            lambdas = data.get("domain_lambdas") or {}
+            raw_text = self.config_path.read_text(encoding="utf-8")
+        except OSError as exc:
+            raise ConvergencePolicyConfigError(
+                f"Failed to read convergence lambda config at {self.config_path}: {exc}"
+            ) from exc
+        try:
+            data = json.loads(raw_text)
+        except json.JSONDecodeError as exc:
+            raise ConvergencePolicyConfigError(
+                f"Invalid JSON in convergence lambda config at {self.config_path}: {exc}"
+            ) from exc
+        if not isinstance(data, dict):
+            raise ConvergencePolicyConfigError(
+                f"Convergence lambda config at {self.config_path} must be a JSON object"
+            )
+        lambdas = data.get("domain_lambdas")
+        if not isinstance(lambdas, dict) or not lambdas:
+            raise ConvergencePolicyConfigError(
+                f"Convergence lambda config at {self.config_path} must define non-empty 'domain_lambdas'"
+            )
+        try:
             return {str(key): float(value) for key, value in lambdas.items()}
-        except Exception:
-            return {"healthcare": 0.05, "finance": 0.02, "general": 0.001}
+        except (TypeError, ValueError) as exc:
+            raise ConvergencePolicyConfigError(
+                f"Invalid numeric lambda value in convergence config {self.config_path}: {exc}"
+            ) from exc

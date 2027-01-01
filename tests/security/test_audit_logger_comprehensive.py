@@ -422,6 +422,26 @@ class TestLogRotation:
 
         assert audit_logger.log_rotation_active is False
 
+    def test_stop_log_rotation_warns_when_thread_remains_alive(
+        self, audit_logger, caplog
+    ):
+        """A rotation thread still alive after join timeout must emit a warning."""
+        joined_timeouts: list[float | None] = []
+
+        class _StubbornThread:
+            def join(self, timeout=None):
+                joined_timeouts.append(timeout)
+
+            def is_alive(self) -> bool:
+                return True
+
+        audit_logger.log_rotation_thread = _StubbornThread()
+        with caplog.at_level("WARNING", logger="UKG-Audit"):
+            audit_logger.stop_log_rotation()
+
+        assert joined_timeouts == [1]
+        assert "Audit log rotation thread did not stop within timeout" in caplog.text
+
 
 class TestEventQuerying:
     """Test audit event querying and filtering"""
@@ -658,7 +678,7 @@ class TestConcurrency:
         import threading
 
         def log_events():
-            for i in range(10):
+            for _i in range(10):
                 audit_logger.log_audit_event(
                     event_type="concurrent_test",
                     user_id=f"user_{threading.current_thread().name}",
@@ -818,3 +838,54 @@ def test_audit_sink_failure_writes_content_free_reconciliation_receipt(
     assert row["request_id"] == "b" * 32
     assert row["event_id"] == receipt
     assert row["failed_sinks"] == ["primary"]
+
+
+def test_governance_record_audit_event_writes_receipt_and_returns_status(
+    tmp_path, monkeypatch
+):
+    import sys
+    from types import SimpleNamespace
+    from unittest.mock import MagicMock
+
+    from backend.llm_gateway.governance import AIGovernanceEngine, AuditWriteStatus
+
+    audit_dir = tmp_path / "gov_audit"
+    monkeypatch.setenv("AUDIT_LOG_DIR", str(audit_dir))
+
+    fake_db = SimpleNamespace(session=MagicMock())
+    fake_db.session.commit.side_effect = RuntimeError("db write outage")
+    fake_models = SimpleNamespace(AIAuditEvent=MagicMock())
+    fake_extensions = SimpleNamespace(db=fake_db)
+    monkeypatch.setitem(sys.modules, "models", fake_models)
+    monkeypatch.setitem(sys.modules, "extensions", fake_extensions)
+
+    engine = AIGovernanceEngine(db_session=fake_db.session)
+    status = engine.record_audit_event(
+        run_id="00000000-0000-4000-8000-000000000001",
+        provider="openai",
+        model="gpt-test",
+        error_message="must-not-leak-to-receipt",
+    )
+
+    assert isinstance(status, AuditWriteStatus)
+    assert status.persisted is False
+    assert status.reason == "audit_db_write_failed"
+    assert status.receipt_written is True
+    assert status.failure_count >= 1
+    fake_db.session.rollback.assert_called_once()
+
+    receipt_file = audit_dir / "pending-reconciliation.jsonl"
+    raw = receipt_file.read_text(encoding="utf-8")
+    assert "must-not-leak-to-receipt" not in raw
+    entry = json.loads(raw.splitlines()[-1])
+    assert entry["event_id"] == status.event_id
+    assert entry["failed_sinks"] == ["ai_audit_db"]
+    assert entry["run_id"] == "00000000-0000-4000-8000-000000000001"
+    assert entry["reason"] == "audit_db_write_failed"
+    assert len(entry["event_hash"]) == 64
+
+    missing = AIGovernanceEngine(db_session=None).record_audit_event(model="gpt-test")
+    assert missing.persisted is False
+    assert missing.reason == "audit_db_session_missing"
+    assert missing.receipt_written is True
+    assert missing.failure_count == status.failure_count + 1

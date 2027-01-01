@@ -81,6 +81,7 @@ async def test_provider_denial_remains_typed_and_non_retryable(
     async def fail_if_called(_transport, _request):
         pytest.fail("Denied provider request reached HTTP transport")
 
+    monkeypatch.setenv("DLE_EXPERIMENTAL_EGRESS_AUDIT", "false")
     monkeypatch.setattr(
         httpx.AsyncHTTPTransport, "handle_async_request", fail_if_called
     )
@@ -123,6 +124,7 @@ async def test_provider_does_not_follow_redirect(
             307, headers={"location": "https://other.example/destination"}
         )
 
+    monkeypatch.setenv("DLE_EXPERIMENTAL_EGRESS_AUDIT", "false")
     monkeypatch.setenv(base_url_env, "https://models.example/v1")
     monkeypatch.setenv("HTTPS_PROXY", "http://proxy.example:8080")
     monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", redirect)
@@ -169,3 +171,30 @@ def test_provider_adapters_do_not_import_http_clients_directly():
             assert not forbidden.intersection(name.split(".")[0] for name in modules), (
                 file
             )
+
+
+@pytest.mark.parametrize(
+    "host",
+    ["syslog.outside.example", "203.0.113.10", "127.0.0.1@outside.example"],
+)
+def test_log_aggregation_host_syslog_egress_denied_by_egress_guard(
+    monkeypatch, tmp_path, host
+):
+    """NN-R2-26: remote LOG_AGGREGATION_HOST is denied before SysLogHandler init."""
+    import logging
+    from unittest.mock import patch
+
+    from backend.logging_config import _configure_root_handlers
+
+    monkeypatch.setenv("LOG_AGGREGATION_HOST", host)
+    root = logging.getLogger()
+    existing_handlers = list(root.handlers)
+    with patch("backend.logging_config.logging.handlers.SysLogHandler") as handler:
+        with pytest.raises(EgressDenied):
+            _configure_root_handlers(
+                log_level=logging.INFO,
+                log_format="json",
+                log_file=str(tmp_path / "app.log"),
+            )
+        handler.assert_not_called()
+    assert root.handlers == existing_handlers

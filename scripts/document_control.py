@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import csv
 from datetime import date
 import hashlib
 import json
@@ -291,6 +292,84 @@ def render(data, config, inventory):
     }
 
 
+SUBPACKAGE_DOC_PREFIXES = (
+    "backend",
+    "core",
+    "frontend",
+    "routes",
+    "scripts",
+    "sdk",
+    "tests",
+)
+FILE_INVENTORY_PATH = "docs/FILE_INVENTORY.csv"
+FORBIDDEN_TEST_ARTIFACTS = ("reports/ingestion/restart.txt",)
+
+
+def _tracked_files(root: Path = ROOT) -> list[str] | None:
+    """Return unquoted git-tracked repository paths, or None if unavailable."""
+    try:
+        raw = subprocess.check_output(
+            ["git", "-C", str(root), "ls-files", "-z"],
+            stderr=subprocess.DEVNULL,
+        )
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return sorted(
+        item for item in raw.decode("utf-8", errors="ignore").split("\0") if item
+    )
+
+
+def _validate_freshness(
+    registered_paths: set[str],
+    *,
+    root: Path = ROOT,
+    tracked: list[str] | None = None,
+) -> list[str]:
+    """Check subpackage doc registration, FILE_INVENTORY.csv drift, and stray artifacts."""
+    errors: list[str] = []
+    tracked_files = _tracked_files(root) if tracked is None else tracked
+    tracked_set = set(tracked_files) if tracked_files is not None else set()
+
+    for artifact in FORBIDDEN_TEST_ARTIFACTS:
+        if (root / artifact).exists() or artifact in tracked_set:
+            errors.append(f"Unexpected test artifact {artifact}")
+
+    if tracked_files is None:
+        return errors
+
+    for path in tracked_files:
+        if (
+            path.endswith(".md")
+            and path.split("/", 1)[0] in SUBPACKAGE_DOC_PREFIXES
+            and path not in registered_paths
+        ):
+            errors.append(f"Unregistered subpackage doc {path}")
+
+    inventory_file = root / FILE_INVENTORY_PATH
+    if not inventory_file.is_file():
+        errors.append(f"Missing {FILE_INVENTORY_PATH}")
+        return errors
+
+    with inventory_file.open(encoding="utf-8", newline="") as handle:
+        reader = csv.DictReader(handle)
+        inventory_paths = {
+            row["Path"].replace("\\", "/") for row in reader if row.get("Path")
+        }
+    missing = sorted(tracked_set - inventory_paths)
+    stale = sorted(inventory_paths - tracked_set)
+    if missing:
+        sample = ", ".join(missing[:5])
+        errors.append(
+            f"{FILE_INVENTORY_PATH} missing {len(missing)} tracked file(s): {sample}"
+        )
+    if stale:
+        sample = ", ".join(stale[:5])
+        errors.append(
+            f"{FILE_INVENTORY_PATH} lists {len(stale)} stale file(s): {sample}"
+        )
+    return errors
+
+
 def validate(data, previous=None):
     docs = data["documents"]
     paths = set()
@@ -363,10 +442,10 @@ def validate(data, previous=None):
                 or review.get("sha256") != entry.get("sha256")
             ):
                 errors.append(f"Missing current review evidence {key}")
-    missing = set(authority.markdown_paths()) - {
-        entry["path"] for entry in docs.values()
-    }
+    registered_paths = {entry["path"] for entry in docs.values()}
+    missing = set(authority.markdown_paths()) - registered_paths
     errors.extend(f"Unregistered {path}" for path in sorted(missing))
+    errors.extend(_validate_freshness(registered_paths))
     if previous and data["history"][: len(previous["history"])] != previous["history"]:
         errors.append("Prior release history changed")
     last = None

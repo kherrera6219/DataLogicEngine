@@ -79,6 +79,7 @@ def test_invalid_experimental_airgap_configuration_fails_closed(monkeypatch, set
 def test_optional_model_call_does_not_hide_airgap_denial(monkeypatch):
     from backend.llm_gateway import active_model
 
+    monkeypatch.setenv("DLE_EXPERIMENTAL_EGRESS_AUDIT", "false")
     monkeypatch.setenv("DLE_EXPERIMENTAL_AIR_GAP", "true")
     monkeypatch.setenv("OPENAI_BASE_URL", "https://models.example/v1")
     monkeypatch.setattr(

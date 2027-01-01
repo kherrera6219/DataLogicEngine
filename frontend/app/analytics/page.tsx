@@ -60,7 +60,7 @@ function RunRow({ run }: { run: TraceAnalyticsRun }) {
         </Link>
       </div>
       <dl className="mt-4 grid grid-cols-2 gap-3 text-sm md:grid-cols-4">
-        <div><dt className="text-xs text-slate-500">Confidence</dt><dd>{measuredPercent(run.confidence)}</dd></div>
+        <div><dt className="text-xs text-slate-500">Governance score</dt><dd>{measuredPercent(run.confidence)}</dd></div>
         <div><dt className="text-xs text-slate-500">Tokens</dt><dd>{run.token_cost ?? 'Not measured'}</dd></div>
         <div><dt className="text-xs text-slate-500">Evidence</dt><dd>{run.evidence_count} evidence links</dd></div>
         <div><dt className="text-xs text-slate-500">Refinement</dt><dd className="capitalize">{readable(run.refinement.status)}</dd></div>
@@ -161,7 +161,7 @@ export default function AnalyticsPage() {
             )}
             <section className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4" aria-label="Trace analytics summary">
               <MetricCard title="Runs" value={String(data.summary.run_count)} detail={`${days}-day observed window`} />
-              <MetricCard title="Average confidence" value={measuredPercent(data.summary.confidence.average)} detail={`${data.summary.confidence.measured_runs} measured runs`} />
+              <MetricCard title="Average governance score" value={measuredPercent(data.summary.confidence.average)} detail={`${data.summary.confidence.measured_runs} measured runs`} />
               <MetricCard title="Tokens" value={data.summary.tokens.total?.toLocaleString() ?? 'Not measured'} detail={`${data.summary.tokens.measured_runs} measured runs`} />
               <MetricCard title="Evidence links" value={String(data.summary.evidence.total)} detail="Counted from persisted trace evidence" />
             </section>

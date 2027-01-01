@@ -43,9 +43,46 @@ def _membership(edge: dict[str, Any]) -> bool:
 
 
 def inspect_runtime(directory: Path) -> dict[str, Any]:
-    stage.verify_runtime(directory)
     lock_bytes = stage.LOCK.read_bytes()
     lock = json.loads(lock_bytes)
+    if stage.is_native_winrt_lock(lock):
+        stage.verify_native_runtime()
+        if not directory.is_dir() or directory.resolve() != directory.absolute():
+            raise ValueError(f"Missing or linked OCR directory: {directory}")
+        notice = stage.NOTICES_PATH
+        # WinRT is supplied by the OS. The only staged file is the notice,
+        # and unexpected subdirectories could contain legacy binaries too.
+        if {entry.name for entry in directory.iterdir()} != {notice.name}:
+            raise ValueError("Expected only the native OCR notice in the payload")
+        digest = hashlib.sha256(notice.read_bytes()).hexdigest()
+        stage.check_file(directory / notice.name, digest)
+        return {
+            "scope": "staged native Windows OCR payload (notice only)",
+            "engine": lock["engine"],
+            "provider": lock["provider"],
+            "bundled_binaries": False,
+            "runtime_hashes_verified": True,
+            "pin": "config/windows-ocr.json",
+            "pin_sha256": hashlib.sha256(lock_bytes).hexdigest(),
+            "file_count": 1,
+            "binary_count": 0,
+            "mapped_package_count": 0,
+            "unresolved_binaries": [],
+            "network_capable_dlls": [],
+            "copyleft_dlls": [],
+            "binaries": [],
+            "supplemental": [
+                {
+                    "path": notice.name,
+                    "sha256": digest,
+                    "origin": "deploy/ocr/THIRD-PARTY-NOTICES.txt",
+                }
+            ],
+            "upstream_static_links": [],
+            "license_review": "native_os_component",
+            "release_authorized": False,
+        }
+    stage.verify_runtime(directory)
     files = stage.expected_files()
     inventory = (directory / "tesseract.spdx.json").read_bytes()
     if (
@@ -136,10 +173,17 @@ def inspect_runtime(directory: Path) -> dict[str, Any]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--runtime", type=Path, default=stage.STAGED)
+    parser.add_argument("--runtime", type=Path)
     args = parser.parse_args()
     try:
-        report = inspect_runtime(args.runtime)
+        runtime = args.runtime
+        if runtime is None:
+            runtime = (
+                stage.ROOT / "dist" / "DataLogic_Backend" / "ocr"
+                if stage.is_native_winrt_lock()
+                else stage.STAGED
+            )
+        report = inspect_runtime(runtime)
     except (OSError, ValueError, KeyError, TypeError) as exc:
         parser.error(f"OCR inventory verification failed: {exc}")
     print(json.dumps(report, indent=2, sort_keys=True))

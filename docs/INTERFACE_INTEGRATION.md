@@ -6,8 +6,8 @@
 |---|---|
 | Document ID | DLE-ENG-003 |
 | Title | Interface and client-integration specification |
-| Document version | v1.11.4 |
-| Last updated | 2026-12-31 |
+| Document version | v1.11.5 |
+| Last updated | 2027-01-01 |
 | Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | active |
@@ -226,6 +226,43 @@ Safe error envelopes contain a stable code/
 class, correlation/trace identity when available, retry guidance, and no secret
 or private content. Validation, policy, provider, rate/quota, timeout,
 cancellation, internal, readiness, and capability errors remain distinguishable.
+
+### Canonical v1 response envelope
+
+New and canonical `/api/v1/*` routes use a consistent JSON envelope:
+
+```json
+{
+  "success": true,
+  "data": {},
+  "message": "optional summary",
+  "correlation_id": "optional-request-correlation-id"
+}
+```
+
+Error responses use:
+
+```json
+{
+  "success": false,
+  "error": "Public error message or structured {code, message, details} object",
+  "code": "STABLE_ERROR_CODE",
+  "correlation_id": "optional-request-correlation-id"
+}
+```
+
+Existing pinned `dle-gateway.v1` endpoints (such as `GET /api/v1/gateway/runs`,
+`GET /api/v1/gateway/capabilities`, and OpenAI-compatible `/v1/*`) keep their
+published v1 shapes verbatim.
+
+### v1 deprecation notices (wire-compatible until v2)
+
+| Field / enum value | Status | Canonical / reserved replacement |
+|---|---|---|
+| `GatewayJob.result_storage`: `"minio_ciphertext"` | Deprecated | Reserved v2 value `"object_store_ciphertext"` (wire-compatible in v1) |
+| `ChatResponse.confidence_score` | Deprecated | `governance_score` |
+| `ChatResponse.confidence_measurement` | Deprecated | `governance_score_measurement` |
+| `TraceRun.confidence` (GraphQL) | Deprecated | `governance_score` |
 
 Since 4.5.0 the native gateway response, the OpenAI-compatible response
 (`dle.sources`) and the stream's `evidence.ready` event also carry an additive

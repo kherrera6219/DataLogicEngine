@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import math
+import os
 from pathlib import Path
 from threading import Lock
 from typing import Any, Callable
@@ -16,6 +17,46 @@ from typing import Any, Callable
 
 class LocalEmbeddingError(RuntimeError):
     """An explicitly supplied local embedding model cannot be used safely."""
+
+
+def _validate_sha256_hex(value: str, error_code: str) -> str:
+    cleaned = str(value or "").strip().lower()
+    if len(cleaned) != 64 or any(ch not in "0123456789abcdef" for ch in cleaned):
+        raise LocalEmbeddingError(error_code)
+    return cleaned
+
+
+def load_local_embedding_from_env() -> LocalSentenceEmbedding | None:
+    """Return a SHA-256-verified LocalSentenceEmbedding when offline env vars are set.
+
+    Returns ``None`` when no local embedding env vars are configured so tests
+    and unconfigured workstations keep safe offline behavior. Raises loudly if
+    configuration is partial or invalid (never falls back silently).
+    """
+    model_path = (os.environ.get("DLE_LOCAL_EMBEDDING_MODEL_PATH") or "").strip()
+    weights_sha = (os.environ.get("DLE_LOCAL_EMBEDDING_WEIGHTS_SHA256") or "").strip()
+    manifest_sha = (os.environ.get("DLE_LOCAL_EMBEDDING_MANIFEST_SHA256") or "").strip()
+    if not any((model_path, weights_sha, manifest_sha)):
+        return None
+    if not all((model_path, weights_sha, manifest_sha)):
+        raise LocalEmbeddingError("local_embedding_configuration_incomplete")
+    raw_dimensions = (os.environ.get("DLE_LOCAL_EMBEDDING_DIMENSIONS") or "384").strip()
+    try:
+        dimensions = int(raw_dimensions)
+    except ValueError as exc:
+        raise LocalEmbeddingError("local_embedding_dimensions_invalid") from exc
+    if dimensions < 1:
+        raise LocalEmbeddingError("local_embedding_dimensions_invalid")
+    return LocalSentenceEmbedding(
+        Path(model_path),
+        expected_weights_sha256=_validate_sha256_hex(
+            weights_sha, "local_embedding_fingerprint_invalid"
+        ),
+        expected_manifest_sha256=_validate_sha256_hex(
+            manifest_sha, "local_embedding_manifest_invalid"
+        ),
+        dimensions=dimensions,
+    )
 
 
 def model_manifest_sha256(path: Path) -> str:

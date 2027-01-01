@@ -1001,7 +1001,7 @@ def list_categories():
         return scope_error
     try:
         categories = {}
-        for ka_id, ka_info in _get_controller().get_available_algorithms().items():
+        for _ka_id, ka_info in _get_controller().get_available_algorithms().items():
             ka = ka_info.get("metadata", {})
             cat = ka.get("Category")
             if not cat:
@@ -1122,7 +1122,7 @@ def list_layers():
         return scope_error
     try:
         layers = {}
-        for ka_id, ka_info in _get_controller().get_available_algorithms().items():
+        for _ka_id, ka_info in _get_controller().get_available_algorithms().items():
             ka = ka_info.get("metadata", {})
             primary = parse_list_field(ka.get("Primary_Layers"))
             allowed = parse_list_field(ka.get("Allowed_Layers"))
@@ -1298,7 +1298,7 @@ def search_algorithms():
             ), 400
 
         results = []
-        for ka_id, ka_info in _get_controller().get_available_algorithms().items():
+        for _ka_id, ka_info in _get_controller().get_available_algorithms().items():
             ka = ka_info.get("metadata", {})
             name = (ka.get("KA_Name") or "").lower()
             purpose = (
@@ -1362,7 +1362,7 @@ def get_dependencies(ka_id):
                 )
 
         dependents = []
-        for other_id, other_info in (
+        for _other_id, other_info in (
             _get_controller().get_available_algorithms().items()
         ):
             other_ka = other_info.get("metadata", {})

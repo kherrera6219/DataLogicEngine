@@ -8,8 +8,24 @@ import os
 import threading
 from collections import defaultdict
 
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from flask import g, jsonify, request
 from flask_login import current_user
+
+
+def derive_bucket_id(key: bytes, scope: str, value: str, length: int) -> str:
+    """Derive an opaque, purpose-specific ID from the server's random key.
+
+    Credentials distinguish buckets only. No password verifier is stored, and
+    the cost of grouping a request must stay low before admission control.
+    """
+    context = f"dle:{scope}\0{value}".encode("utf-8")
+    return (
+        HKDF(algorithm=hashes.SHA256(), length=length, salt=None, info=context)
+        .derive(key)
+        .hex()
+    )
 
 
 def _env_truthy(name: str, default: bool) -> bool:
@@ -34,15 +50,15 @@ class ResourceGovernor:
         self.admin_limit = max(1, int(admin_limit))
         self._lock = threading.Lock()
         self._inflight: defaultdict[str, int] = defaultdict(int)
+        self._bucket_key = os.urandom(32)
 
     def _request_key(self) -> str:
-        tenant = request.headers.get("X-Tenant-ID")
-        if tenant:
-            return f"tenant:{tenant.strip().lower()}"
-
-        api_key = request.headers.get("X-API-Key")
-        if api_key:
-            return f"api_key:{api_key[:12]}"
+        header_token = (request.headers.get("X-API-Key") or "").strip()
+        if header_token:
+            bucket = derive_bucket_id(
+                self._bucket_key, "concurrency:api_key", header_token, length=12
+            )
+            return f"api_key:{bucket}"
 
         if getattr(current_user, "is_authenticated", False):
             user_id = getattr(current_user, "id", None) or getattr(
@@ -98,6 +114,7 @@ class ResourceGovernor:
         request_key = getattr(g, "resource_governor_key", None)
         if not request_key:
             return
+        g.resource_governor_key = None
 
         with self._lock:
             current = self._inflight.get(request_key, 0)
@@ -124,9 +141,8 @@ def configure_resource_governor(app) -> ResourceGovernor:
     def _acquire_governor_slot():
         return governor.acquire_or_reject()
 
-    @app.after_request
-    def _release_governor_slot(response):
+    @app.teardown_request
+    def _release_governor_slot(_exc=None):
         governor.release()
-        return response
 
     return governor

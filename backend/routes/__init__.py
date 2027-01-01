@@ -1,4 +1,7 @@
 import logging
+import os
+
+from flask import request
 
 from .admin_routes import admin_bp
 from .api_routes import api_bp
@@ -17,13 +20,31 @@ from backend.routes.search_routes import search_api
 
 logger = logging.getLogger(__name__)
 
+# Future HTTP-date Sunset header emitted when DLE_LEGACY_API_PREFIXES is enabled
+# for legacy blueprints gated in this module (UP-4.1 / G-API).
+LEGACY_MOUNT_SUNSET = "Wed, 30 Jun 2027 23:59:59 GMT"
+
+_LEGACY_MOUNT_SUCCESSORS = {
+    "/api/search": "/api/v1/search",
+    "/api/contextual": "/api/v1/knowledge",
+    "/api/methods": "/api/v1/knowledge",
+    "/api/honeycomb": "/api/v1/knowledge",
+}
+
+
+def _legacy_mount_successor_path(path: str) -> str | None:
+    for prefix, successor in _LEGACY_MOUNT_SUCCESSORS.items():
+        if path == prefix or path.startswith(f"{prefix}/"):
+            if prefix == "/api/search":
+                return f"{successor}{path[len(prefix) :]}"
+            return successor
+    return None
+
 
 def _legacy_api_prefixes_enabled(app) -> bool:
     """Honor app config from create_app, else env (default off)."""
     if app is not None and "DLE_LEGACY_API_PREFIXES" in app.config:
         return bool(app.config.get("DLE_LEGACY_API_PREFIXES"))
-    import os
-
     raw = (os.environ.get("DLE_LEGACY_API_PREFIXES") or "").strip().lower()
     return raw in {"1", "true", "yes", "on"}
 
@@ -91,17 +112,38 @@ def register_routes(app):
 
     app.register_blueprint(ingestion_api)
 
-    # Search routes (`/api/search/*`)
-    app.register_blueprint(search_api, url_prefix="/api/search")
+    # Search routes (`/api/v1/search/*` unconditional; optional legacy `/api/search/*`)
+    app.register_blueprint(search_api, url_prefix="/api/v1/search")
+    if legacy:
+        app.register_blueprint(
+            search_api, name="search_legacy", url_prefix="/api/search"
+        )
 
-    # Contextual experts routes (`/api/contextual/*`)
-    app.register_blueprint(contextual_bp)
+    # Legacy unversioned blueprints gated behind DLE_LEGACY_API_PREFIXES (default off).
+    if legacy:
+        # Contextual experts routes (`/api/contextual/*`) — 501 stub
+        app.register_blueprint(contextual_bp)
 
-    # Methods routes (`/api/methods/*`)
-    app.register_blueprint(methods_api)
+        # Methods routes (`/api/methods/*`)
+        app.register_blueprint(methods_api)
 
-    # Honeycomb routes (`/api/honeycomb/*`)
-    app.register_blueprint(honeycomb_api)
+        # Honeycomb routes (`/api/honeycomb/*`)
+        app.register_blueprint(honeycomb_api)
+
+        @app.after_request
+        def add_legacy_mount_deprecation_headers(response):
+            successor = _legacy_mount_successor_path(request.path)
+            if successor is None:
+                return response
+            response.headers.setdefault("Deprecation", "true")
+            response.headers.setdefault("Sunset", LEGACY_MOUNT_SUNSET)
+            response.headers.setdefault("X-DataLogicEngine-Route-Status", "legacy")
+            if not any(
+                'rel="successor-version"' in link
+                for link in response.headers.getlist("Link")
+            ):
+                response.headers.add("Link", f'<{successor}>; rel="successor-version"')
+            return response
 
     # Notification preference routes (`/api/v1/user/notifications`)
     from .notification_routes import notification_bp

@@ -1,13 +1,14 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { LiveTracePanel } from './LiveTracePanel';
 
-const { listMock, getMock, getStagesMock, requestMock } = vi.hoisted(() => ({
+const { listMock, getMock, getStagesMock, requestMock, traceStreamMock } = vi.hoisted(() => ({
   listMock: vi.fn(),
   getMock: vi.fn(),
   getStagesMock: vi.fn(),
   requestMock: vi.fn(),
+  traceStreamMock: vi.fn(() => ({ layers: [], connected: false, error: null as string | null })),
 }));
 
 vi.mock('@/lib/api', () => ({
@@ -25,7 +26,7 @@ vi.mock('@/lib/api', () => ({
 }));
 
 vi.mock('@/hooks/useTraceStream', () => ({
-  useTraceStream: () => ({ layers: [], connected: false, error: null }),
+  useTraceStream: traceStreamMock,
 }));
 
 // Mock UI components
@@ -45,6 +46,8 @@ describe('LiveTracePanel', () => {
     getStagesMock.mockReset();
     requestMock.mockReset();
     requestMock.mockResolvedValue(null);
+    traceStreamMock.mockReset();
+    traceStreamMock.mockReturnValue({ layers: [], connected: false, error: null });
     Object.defineProperty(window, 'electronAPI', { configurable: true, value: undefined });
 
     listMock.mockResolvedValue([
@@ -142,7 +145,7 @@ describe('LiveTracePanel', () => {
     render(<LiveTracePanel />);
     await screen.findByText('Active Run');
     expect(screen.queryByTestId('progress')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Refresh trace telemetry' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh local trace diagnostics' }));
     expect(await screen.findByTestId('progress')).toHaveAttribute('data-value', '100');
     expect(screen.getByText('0.0%')).toBeInTheDocument();
   });
@@ -288,6 +291,155 @@ describe('LiveTracePanel', () => {
 
     expect((await screen.findAllByText('Persisted stage 26'))[0]).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Complete trace stage log' })).toHaveClass('overflow-y-auto');
-    expect(screen.getByRole('button', { name: 'Refresh trace telemetry' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Refresh local trace diagnostics' })).toBeInTheDocument();
+  });
+
+  it('surfaces auxiliary live-progress and KA feed errors without blanking the run', async () => {
+    requestMock.mockImplementation((path: string) => {
+      if (path === '/trace/live-progress') {
+        return Promise.reject(new Error('progress timeout'));
+      }
+      if (path.startsWith('/trace/ka-execution-feed')) {
+        return Promise.reject(new Error('feed offline'));
+      }
+      return Promise.resolve(null);
+    });
+
+    render(<LiveTracePanel />);
+
+    expect(await screen.findByText('Active Run')).toBeInTheDocument();
+    expect(screen.getByText('Reasoning progress unavailable: progress timeout')).toBeInTheDocument();
+    expect(screen.getByText('KA execution feed unavailable: feed offline')).toBeInTheDocument();
+  });
+
+  it('surfaces live trace stream errors cleanly', async () => {
+    traceStreamMock.mockReturnValue({
+      layers: [],
+      connected: false,
+      error: 'Trace stream disconnected. Waiting to reconnect.',
+    });
+
+    render(<LiveTracePanel />);
+
+    expect(await screen.findByText('Trace stream disconnected. Waiting to reconnect.')).toBeInTheDocument();
+  });
+
+  it('gates the 15s polling interval on an active running run', async () => {
+    vi.useFakeTimers();
+    try {
+      listMock.mockResolvedValue([
+        { run_id: 'completed-run', status: 'completed', input_message: 'Done' },
+      ]);
+      getStagesMock.mockResolvedValue({ stages: [] });
+
+      let unmount!: () => void;
+      await act(async () => {
+        ({ unmount } = render(<LiveTracePanel />));
+      });
+      expect(listMock).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(45000);
+      });
+      expect(listMock).toHaveBeenCalledTimes(1);
+      unmount();
+
+      listMock.mockClear();
+      listMock.mockResolvedValue([
+        { run_id: 'live-run', status: 'running', input_message: 'Working' },
+      ]);
+      await act(async () => {
+        render(<LiveTracePanel />);
+      });
+      expect(listMock).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(15000);
+      });
+      expect(listMock).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('expands long prompt previews and renders differentiated layer and status badges', async () => {
+    const longPrompt = 'Analyze every regulatory obligation for air-gapped healthcare deployments across HIPAA, NIST 800-53, and state breach rules with citations.';
+    listMock.mockResolvedValueOnce([
+      { run_id: 'run-badges', status: 'running', input_message: longPrompt },
+    ]);
+    getStagesMock.mockResolvedValueOnce({
+      stages: [
+        { stage_id: 's1', name: 'TruthGate', status: 'completed', layer_index: 1, timing: { duration_ms: 42 } },
+        { stage_id: 's2', name: 'Synthesis', status: 'running', layer_index: 3, timing: { duration_ms: 110 } },
+      ],
+    });
+
+    render(<LiveTracePanel />);
+
+    expect(await screen.findByText('Layer 3')).toBeInTheDocument();
+    expect(screen.getByText('L1')).toBeInTheDocument();
+    expect(screen.getByText('L3')).toBeInTheDocument();
+    expect(screen.getByText('completed')).toBeInTheDocument();
+
+    const expandButton = screen.getByRole('button', { name: 'Show full prompt' });
+    expect(expandButton).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(expandButton);
+    expect(screen.getByRole('button', { name: 'Show less' })).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('displays local-only zero-telemetry badge, elapsed timer, and reports active stage name', async () => {
+    vi.useFakeTimers();
+    try {
+      const onActiveStageChange = vi.fn();
+      const createdAt = new Date(Date.now() - 5000).toISOString();
+      listMock.mockResolvedValue([
+        { run_id: 'live-timer-run', status: 'running', created_at: createdAt, input_message: 'Running now' },
+      ]);
+      getStagesMock.mockResolvedValue({
+        stages: [
+          {
+            stage_id: 's-timer',
+            name: 'Evidence Validation',
+            status: 'running',
+            stage_type: 'validation',
+            sequence: 4,
+            layer_index: 2,
+            step_index: 1,
+            error_code: 'NONE',
+            timing: { start_time: createdAt, duration_ms: 210 },
+          },
+        ],
+      });
+
+      await act(async () => {
+        render(
+          <LiveTracePanel
+            activeRunId="live-timer-run"
+            isRequestActive
+            onActiveStageChange={onActiveStageChange}
+          />,
+        );
+      });
+
+      expect(screen.getByTestId('local-diagnostics-badge')).toHaveTextContent(
+        'Local-only diagnostics · Zero telemetry',
+      );
+      expect(onActiveStageChange).toHaveBeenCalledWith('Evidence Validation');
+
+      const timer = screen.getByTestId('trace-elapsed-timer');
+      expect(timer).toHaveAttribute('aria-live', 'off');
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2000);
+      });
+      expect(timer.textContent).toMatch(/00:0[678]/);
+
+      const inspector = screen.getByRole('group', { name: 'Local TraceSpan details for Evidence Validation' });
+      expect(inspector).toHaveTextContent('s-timer');
+      expect(inspector).toHaveTextContent('validation');
+      expect(inspector).toHaveTextContent('210ms');
+      expect(inspector).toHaveTextContent('Zero external telemetry exported.');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

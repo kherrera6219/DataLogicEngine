@@ -10,6 +10,7 @@ import json
 import os
 from pathlib import Path, PurePath, PureWindowsPath
 import re
+import stat
 from collections.abc import Mapping, Sequence
 from typing import Any
 import uuid
@@ -76,6 +77,17 @@ _FILE_DELETE = 0x00010000
 _DIRECTORY_TRAVERSE = 0x00120020
 _PROFILE_PREFIX = "DataLogicEngine.Connector."
 _APP_CONTAINER_SID = re.compile(r"^S-1-15-2-(?:[0-9]+-){6}[0-9]+$")
+STATUS_DLL_NOT_FOUND = 0xC0000135
+
+
+def describe_connector_exit_code(exit_code: int) -> str | None:
+    """Return an explicit diagnostic message for known Windows loader exit codes."""
+    if (exit_code & 0xFFFFFFFF) == STATUS_DLL_NOT_FOUND:
+        return (
+            "0xc0000135 STATUS_DLL_NOT_FOUND: required runtime DLLs were not "
+            "accessible inside the AppContainer DLL search path"
+        )
+    return None
 
 
 class ConnectorIsolationError(RuntimeError):
@@ -120,17 +132,6 @@ def _is_windows_system_dir_path(path_text: str) -> bool:
     return bool(parts & _DISALLOWED_WINDOWS_SYSTEM_DIRS)
 
 
-def _is_reparse_or_symlink(path: Path) -> bool:
-    try:
-        st = os.lstat(path)
-    except OSError:
-        return False
-    if path.is_symlink():
-        return True
-    file_attrs = getattr(st, "st_file_attributes", 0)
-    return bool(file_attrs & _FILE_ATTRIBUTE_REPARSE_POINT)
-
-
 def _has_traversal_or_tilde(path_text: str) -> bool:
     stripped = path_text.strip()
     if stripped.startswith("~") or "\x00" in path_text:
@@ -144,13 +145,6 @@ def _is_absolute_path_text(path_text: str) -> bool:
         or PurePath(path_text).is_absolute()
         or PureWindowsPath(path_text).is_absolute()
     )
-
-
-def _is_within_norm_root(norm_candidate: str, norm_root: str) -> bool:
-    root = norm_root.rstrip("\\/")
-    if not root:
-        return False
-    return norm_candidate == root or norm_candidate.startswith(root + os.sep)
 
 
 def validate_connector_executable(
@@ -191,11 +185,21 @@ def validate_connector_executable(
     if windows_absolute and os.name != "nt":
         raise ConnectorIsolationError("Executable does not exist")
 
-    norm_allowed: set[str] | None = None
-    norm_roots: list[str] = []
+    # Accept only native local paths. UNC/device paths and alternate streams
+    # must never reach the filesystem, even for a preapproved system executable.
+    raw_path = Path(norm_command)
+    if not raw_path.is_absolute() or (
+        os.name == "nt"
+        and (not re.fullmatch(r"[A-Za-z]:", raw_path.drive) or ":" in norm_command[2:])
+    ):
+        raise ConnectorIsolationError("Executable must be an absolute local path")
+
+    # The isolated launcher supplies an already approved executable. A new
+    # definition needs an exact allowlist match or a containing file root.
+    approved_root = raw_path.parent
     if not allow_system_executables:
         if allowed_executables is not None:
-            norm_allowed = set()
+            matched = None
             for item in allowed_executables:
                 item_text = str(item)
                 if _has_traversal_or_tilde(item_text) or not _is_absolute_path_text(
@@ -204,35 +208,53 @@ def validate_connector_executable(
                     raise ConnectorIsolationError(
                         "Allowlisted executable must be an absolute path without traversal or ~"
                     )
-                norm_allowed.add(os.path.normpath(item_text))
-            if norm_command not in norm_allowed:
+                if os.path.normpath(item_text) == norm_command:
+                    matched = item
+            if matched is None:
                 raise ConnectorIsolationError(
                     "Executable is not in the approved allowlist"
                 )
+            # Resolving every allowlist entry would probe unrelated paths.
+            approved_root = Path(matched).parent
         elif require_in_roots:
-            norm_roots = [os.path.normpath(str(root)) for root in (file_roots or ())]
-            if not norm_roots or not any(
-                _is_within_norm_root(norm_command, norm_root)
-                for norm_root in norm_roots
-            ):
+            for grant in file_roots or ():
+                if str(grant).rstrip(r"\/") and raw_path.is_relative_to(grant):
+                    approved_root = Path(grant)
+                    break
+            else:
                 raise ConnectorIsolationError(
                     "Executable must reside inside an approved file root"
                 )
 
-    raw_path = Path(norm_command)
-    if _is_reparse_or_symlink(raw_path):
-        raise ConnectorIsolationError("Executable cannot be a symlink or reparse point")
-
+    if not raw_path.is_relative_to(approved_root):
+        raise ConnectorIsolationError("Executable is outside the approved directory")
     try:
-        canonical = raw_path.resolve(strict=True)
+        # Resolve the parent first, leaving the leaf intact for lstat.
+        # The separator keeps sibling directories outside the grant.
+        root_prefix = os.path.join(os.path.realpath(approved_root, strict=True), "")
+        parent = os.path.realpath(raw_path.parent, strict=True)
+        candidate = os.path.abspath(os.path.join(parent, raw_path.name))
+        if not candidate.startswith(root_prefix):
+            raise ConnectorIsolationError(
+                "Executable is outside the approved directory"
+            )
+        info = os.lstat(candidate)
+        if stat.S_ISLNK(info.st_mode) or (
+            getattr(info, "st_file_attributes", 0) & _FILE_ATTRIBUTE_REPARSE_POINT
+        ):
+            raise ConnectorIsolationError(
+                "Executable cannot be a symlink or reparse point"
+            )
+        canonical_str = os.path.realpath(candidate, strict=True)
     except OSError as exc:
         raise ConnectorIsolationError("Executable does not exist") from exc
-
-    if not canonical.is_file():
+    if not canonical_str.startswith(root_prefix):
+        raise ConnectorIsolationError("Executable is outside the approved directory")
+    if not os.path.isfile(canonical_str):
         raise ConnectorIsolationError("Executable must be a file")
 
+    canonical = Path(canonical_str)
     if not allow_system_executables:
-        canonical_str = str(canonical)
         if _is_windows_system_dir_path(canonical_str):
             raise ConnectorIsolationError(
                 "System shells and unqualified system binaries are not allowed"
@@ -244,22 +266,6 @@ def validate_connector_executable(
             raise ConnectorIsolationError(
                 "Executable extension is not in the allowlist"
             )
-        if norm_allowed is not None:
-            allowed_canonical = {
-                Path(entry).resolve(strict=False) for entry in norm_allowed
-            }
-            if canonical not in allowed_canonical:
-                raise ConnectorIsolationError(
-                    "Executable is not in the approved allowlist"
-                )
-        elif require_in_roots:
-            roots = [Path(root).resolve(strict=False) for root in (file_roots or ())]
-            if not roots or not any(
-                canonical == root or canonical.is_relative_to(root) for root in roots
-            ):
-                raise ConnectorIsolationError(
-                    "Executable must reside inside an approved file root"
-                )
     return canonical
 
 
@@ -1073,6 +1079,7 @@ def _validate_lease(lease: Any) -> None:
             or not isinstance(item.get("write"), bool)
             or not isinstance(item.get("read", True), bool)
             or not isinstance(item.get("execute", True), bool)
+            or not isinstance(item.get("ace_created", True), bool)
             or not isinstance(item.get("id"), list)
             or len(item["id"]) != 3
             or not all(isinstance(part, int) for part in item["id"])
@@ -1083,6 +1090,9 @@ def _validate_lease(lease: Any) -> None:
 def _remove_lease(path: Path, lease: dict[str, Any]) -> None:
     _validate_lease(lease)
     for item in reversed(lease["paths"]):
+        if not item.get("ace_created", True):
+            # Never remove an ACE that pre-existed this lease.
+            continue
         target = Path(item["path"])
         found, _, _, _ = _inspect_connector_acl(target, lease["sid"])
         if not found:
@@ -1098,6 +1108,8 @@ def _remove_lease(path: Path, lease: dict[str, Any]) -> None:
             expected_id=tuple(item["id"]),
         )
     for item in lease["paths"]:
+        if not item.get("ace_created", True):
+            continue
         _windows_acl_change(
             Path(item["path"]),
             lease["sid"],
@@ -1121,7 +1133,7 @@ def recover_connector_access(directory: Path) -> int:
         raise ConnectorIsolationError("Windows connector isolation is required")
     directory = Path(directory).resolve()
     directory.mkdir(parents=True, exist_ok=True)
-    from backend.security.windows_acl import ensure_restricted_user_acl
+    from core.security.windows_acl import ensure_restricted_user_acl
 
     ensure_restricted_user_acl(directory, required=True)
     recovered = 0
@@ -1209,6 +1221,7 @@ class ConnectorAccessLease:
                 _save_lease(path, lease)
                 for target, grant in normalized.items():
                     _require_compatible_acl_tree(target)
+                    already_present, _, _, _ = _inspect_connector_acl(target, sid)
                     identity = _windows_acl_change(
                         target,
                         sid,
@@ -1223,10 +1236,13 @@ class ConnectorAccessLease:
                             "read": grant.read,
                             "write": grant.write,
                             "execute": grant.execute,
+                            "ace_created": not already_present,
                             "id": list(identity),
                         }
                     )
                     _save_lease(path, lease)
+                    if already_present:
+                        continue
                     _require_compatible_acl_tree(target)
                     _windows_acl_change(
                         target,

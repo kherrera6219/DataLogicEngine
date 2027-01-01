@@ -181,3 +181,72 @@ def test_axis_5_context_resolves_as_unmanaged():
     assert resolved["status"] == "success"
     assert resolved["axes"][5]["status"] == "unmanaged"
     assert resolved["confidence"][5] == 0.5
+
+
+def test_axis_14_word_boundary_prevents_so_far_false_positive():
+    from core.axes.axis14_acquisition_lifecycle import AcquisitionLifecycleAxis
+
+    axis = AcquisitionLifecycleAxis()
+    for text in (
+        "so far so good",
+        "That approach is far better",
+        "farther away than expected",
+        "customer reward program",
+        "indisputable fact",
+        "unsolicited feedback",
+    ):
+        result = axis.resolve_context(text)
+        assert result["matched_keywords"] == [], text
+        assert result["stage_code"] == "AL1", text
+        assert result["confidence"] == 0.45, text
+
+    for text in (
+        "FAR 52.212-4 commercial clause",
+        "DFARS 252.204-7012 cybersecurity",
+        "RFP response deadline",
+        "CLIN pricing table",
+    ):
+        result = axis.resolve_context(text)
+        assert result["stage_code"] == "AL2", text
+        assert result["matched_keywords"], text
+
+
+def test_axis_15_word_boundary_prevents_substring_false_positives():
+    from core.axes.axis15_risk_threat import RiskThreatAxis
+
+    axis = RiskThreatAxis()
+    benign = axis.resolve_context("republic costuming in the auditorium")
+    assert benign["composite_score"] == 0.15
+    assert benign["confidence"] == 0.45
+    assert all(score == 0.0 for score in benign["dimensions"].values())
+
+    matched = axis.resolve_context("public audit cost overrun")
+    assert matched["dimensions"]["reputational"] == 0.35
+    assert matched["dimensions"]["compliance"] == 0.35
+    assert matched["dimensions"]["financial"] == 0.35
+
+
+def test_axis_16_removes_eu_ai_act_and_uses_word_boundaries():
+    from core.axes.axis16_ethics_trust import EthicsTrustAxis
+
+    axis = EthicsTrustAxis()
+    assert "EU_AI_ACT" not in axis.FRAMEWORK_KEYWORDS.values()
+
+    eu_query = axis.resolve_context("EU AI Act risk classification")
+    assert eu_query["ethics_framework"] == "GENERAL"
+    assert eu_query["ethics_framework"] != "EU_AI_ACT"
+
+    benign = axis.resolve_context(
+        "noncritical unregulated paramedical impatient review"
+    )
+    assert benign["criticality"] == "LOW"
+    assert benign["ethics_framework"] == "GENERAL"
+    assert benign["requires_human_review"] is False
+
+    hipaa = axis.resolve_context("patient medical record review")
+    assert hipaa["criticality"] == "CRITICAL"
+    assert hipaa["ethics_framework"] == "HIPAA"
+    assert hipaa["requires_human_review"] is True
+
+    assert axis.resolve_context("SOC 2 audit")["ethics_framework"] == "SOC2"
+    assert axis.resolve_context("ISO 42001 program")["ethics_framework"] == "ISO_42001"

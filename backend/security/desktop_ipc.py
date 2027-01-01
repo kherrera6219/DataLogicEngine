@@ -18,7 +18,7 @@ def require_desktop_ipc_capability(expected_capability: str):
         return None
 
     remote_addr = (request.remote_addr or "").strip().lower()
-    if remote_addr not in {"", "127.0.0.1", "::1", "localhost"}:
+    if remote_addr not in {"127.0.0.1", "::1", "localhost"}:
         return jsonify(
             {
                 "success": False,

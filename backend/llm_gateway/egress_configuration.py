@@ -58,8 +58,10 @@ COVERAGE_NOTICE = (
 )
 
 
-def _flag_state(name: str, environ: Mapping[str, str]) -> dict[str, Any]:
-    raw = environ.get(name, "false").strip().lower()
+def _flag_state(
+    name: str, environ: Mapping[str, str], *, default: str = "false"
+) -> dict[str, Any]:
+    raw = environ.get(name, default).strip().lower()
     if raw in _TRUE_VALUES:
         enabled: bool | None = True
         state = "enabled"
@@ -81,7 +83,7 @@ def _egress_audit_state(
     model calls; an app started without it refuses model calls while the
     environment requests auditing (or holds an invalid value).
     """
-    environment = _flag_state(EGRESS_AUDIT_SETTING, environ)
+    environment = _flag_state(EGRESS_AUDIT_SETTING, environ, default="true")
     if application_enabled:
         state = "enabled"
     elif environment["state"] == "disabled":

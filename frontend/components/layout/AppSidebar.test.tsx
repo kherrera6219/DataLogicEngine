@@ -104,7 +104,7 @@ describe('AppSidebar', () => {
     const toggle = screen.getByRole('button', { name: /collapse sidebar/i });
     fireEvent.click(toggle);
 
-    expect(screen.queryByText(/UKG/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/DataLogicEngine/i)).not.toBeInTheDocument();
     expect(screen.queryByText('Dashboard')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /expand sidebar/i })).toBeInTheDocument();
   });

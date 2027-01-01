@@ -1,4 +1,7 @@
-# Backend Dockerfile
+# DEV-ONLY Backend Dockerfile — NOT FOR PRODUCTION USE (O-8)
+# DataLogicEngine ships as a local Windows desktop application, not a hosted
+# containerized service. This image is retained strictly for isolated local
+# development and binds to loopback (127.0.0.1) only.
 FROM python:3.11-slim-bookworm
 
 # Set working directory
@@ -8,7 +11,7 @@ WORKDIR /app
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     FLASK_APP=app.py \
-    FLASK_ENV=production
+    FLASK_ENV=development
 
 # Install system dependencies
 RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
@@ -31,12 +34,12 @@ RUN adduser --disabled-password --gecos '' appuser
 RUN chown -R appuser:appuser /app
 USER appuser
 
-# Expose port
+# Expose port (loopback dev access only)
 EXPOSE 5000
 
 # Health check
 HEALTHCHECK --interval=30s --timeout=30s --start-period=5s --retries=3 \
-    CMD curl -f http://localhost:5000/health || exit 1
+    CMD curl -f http://127.0.0.1:5000/health || exit 1
 
-# Run application
-CMD ["gunicorn", "--bind", "0.0.0.0:5000", "--workers", "4", "--threads", "2", "app:app"]
+# Run application bound strictly to loopback
+CMD ["gunicorn", "--bind", "127.0.0.1:5000", "--workers", "4", "--threads", "2", "app:app"]

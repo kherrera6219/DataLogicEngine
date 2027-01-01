@@ -291,11 +291,11 @@
       "production_policy": "use_only_through_dsqp_truthcore_adapter"
     },
     {
-      "path": "backend/quad_persona/quad_engine.py",
+      "path": "archive/backend_quad_persona/quad_engine.py",
       "system": "quad_persona_dsqp",
-      "disposition": "gateway_compatibility_candidate",
+      "disposition": "archived_zero_caller_reference",
       "target_checkpoint": "CP19-F",
-      "production_policy": "retire_product_entry_after_parity"
+      "production_policy": "archived_hd8_zero_caller_reference"
     },
     {
       "path": "core/persona/quad/quad_engine.py",

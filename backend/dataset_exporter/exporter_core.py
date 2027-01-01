@@ -16,9 +16,196 @@ from .sft_builder import SFTBuilder
 
 logger = logging.getLogger(__name__)
 
+_PRM_PASSED_STATUSES = frozenset(
+    {
+        "completed",
+        "complete",
+        "passed",
+        "pass",
+        "succeeded",
+        "success",
+        "ok",
+        "verified",
+    }
+)
+_PRM_FAILED_STATUSES = frozenset(
+    {
+        "failed",
+        "failure",
+        "error",
+        "vetoed",
+        "rejected",
+        "blocked",
+    }
+)
+_EXPLICIT_PRM_SCORE_KEYS = ("reward", "label", "score")
+
 
 class DatasetExporter:
     """Orchestrates database queries, trace transformation, security screening, and dataset export."""
+
+    @staticmethod
+    def _extract_rejected_trace(trace: dict[str, Any]) -> dict[str, Any]:
+        """Extract a distinct rejected candidate dict without aliasing `trace`."""
+        nested = trace.get("rejected_trace")
+        if nested is not None:
+            if not isinstance(nested, dict):
+                raise ValueError("DPO rejected_trace must be a dict when provided.")
+            if nested is trace:
+                raise ValueError(
+                    "DPO pair builder refuses identical (trace, trace) pair; "
+                    "supply a distinct rejected candidate trace."
+                )
+            return nested
+
+        rejected_answer = trace.get("rejected_answer") or trace.get("draft_answer")
+        rejection_reason = trace.get("rejection_reason")
+        rejected_source_id = trace.get("rejected_source_id")
+        if (
+            not isinstance(rejected_answer, str)
+            or not rejected_answer.strip()
+            or not isinstance(rejection_reason, str)
+            or not rejection_reason.strip()
+            or not isinstance(rejected_source_id, str)
+            or not rejected_source_id.strip()
+        ):
+            raise ValueError(
+                "DPO export requires a real rejected answer, rejection reason, and rejected source ID."
+            )
+        return {
+            "run_id": rejected_source_id,
+            "rejected_source_id": rejected_source_id,
+            "rejected_answer": rejected_answer,
+            "rejection_reason": rejection_reason,
+        }
+
+    @classmethod
+    def _build_dpo_row(
+        cls,
+        chosen_trace: dict[str, Any],
+        rejected_trace: dict[str, Any],
+    ) -> dict[str, Any]:
+        """Build one DPO row after guarding against identical (trace, trace) pairs."""
+        if not isinstance(chosen_trace, dict) or not isinstance(rejected_trace, dict):
+            raise ValueError("DPO chosen and rejected traces must be dicts.")
+        if chosen_trace is rejected_trace:
+            raise ValueError(
+                "DPO pair builder refuses identical (trace, trace) pair; "
+                "supply a distinct rejected candidate trace."
+            )
+        if chosen_trace == rejected_trace:
+            raise ValueError(
+                "DPO pair builder refuses identical chosen and rejected traces."
+            )
+
+        rejected_answer = rejected_trace.get("rejected_answer") or rejected_trace.get(
+            "draft_answer"
+        )
+        rejection_reason = rejected_trace.get("rejection_reason")
+        rejected_source_id = rejected_trace.get(
+            "rejected_source_id"
+        ) or rejected_trace.get("run_id")
+        if (
+            not isinstance(rejected_answer, str)
+            or not rejected_answer.strip()
+            or not isinstance(rejection_reason, str)
+            or not rejection_reason.strip()
+            or not isinstance(rejected_source_id, str)
+            or not rejected_source_id.strip()
+        ):
+            raise ValueError(
+                "DPO export requires a real rejected answer, rejection reason, and rejected source ID."
+            )
+
+        chosen_run_id = str(chosen_trace.get("run_id") or "").strip()
+        if chosen_run_id and rejected_source_id.strip() == chosen_run_id:
+            raise ValueError(
+                "DPO export requires a distinct rejected_source_id different from chosen run_id."
+            )
+
+        chosen_answer = str(chosen_trace.get("released_answer") or "").strip()
+        if chosen_answer and rejected_answer.strip() == chosen_answer:
+            raise ValueError("DPO chosen and rejected answers must differ.")
+
+        return DPOBuilder.build_row(chosen_trace, rejected_trace).model_dump()
+
+    @staticmethod
+    def _resolve_prm_stage_label(stage: dict[str, Any]) -> tuple[float | None, bool]:
+        """Return `(label, used_explicit_score)` without defaulting unmeasured stages to +1.0."""
+        for key in _EXPLICIT_PRM_SCORE_KEYS:
+            if key in stage and stage[key] is not None:
+                raw_score = stage[key]
+                if isinstance(raw_score, bool):
+                    raise ValueError(
+                        f"PRM stage {key!r} must be a finite numeric value, not bool."
+                    )
+                try:
+                    score = float(raw_score)
+                except (TypeError, ValueError) as exc:
+                    raise ValueError(
+                        f"PRM stage {key!r} must be a finite numeric value."
+                    ) from exc
+                if not math.isfinite(score):
+                    raise ValueError(
+                        f"PRM stage {key!r} must be a finite numeric value."
+                    )
+                return score, True
+
+        raw_status = stage.get("status")
+        status = raw_status.strip().lower() if isinstance(raw_status, str) else ""
+        if stage.get("error") or stage.get("veto") or status in _PRM_FAILED_STATUSES:
+            return -1.0, False
+        if status in _PRM_PASSED_STATUSES:
+            return 1.0, False
+        return None, False
+
+    @classmethod
+    def _build_prm_row(cls, trace: dict[str, Any]) -> dict[str, Any]:
+        """Build one PRM row with explicit `None` labels for unmeasured stages."""
+        row = PRMBuilder.build_row(trace).model_dump()
+        stages = (
+            raw_stages if isinstance(raw_stages := trace.get("stages"), list) else []
+        )
+        labels: list[float | None] = []
+        explicit_count = 0
+        for stage in stages:
+            if isinstance(stage, dict):
+                label, used_explicit = cls._resolve_prm_stage_label(stage)
+                labels.append(label)
+                if used_explicit:
+                    explicit_count += 1
+
+        raw_confidence = trace.get("confidence")
+        confidence: float | None
+        if raw_confidence is None or isinstance(raw_confidence, bool):
+            confidence = None
+        else:
+            parsed_conf = float(raw_confidence)
+            confidence = parsed_conf if math.isfinite(parsed_conf) else None
+
+        unmeasured_steps = sum(1 for label in labels if label is None)
+        if explicit_count == len(labels) and labels:
+            label_source = "explicit_stage_score"
+        elif explicit_count > 0:
+            label_source = "mixed_stage_score_and_status"
+        else:
+            label_source = "recorded_stage_status"
+
+        row["labels"] = labels
+        row["metadata"] = {
+            **row["metadata"],
+            "passed_steps": sum(
+                1 for label in labels if label is not None and label > 0
+            ),
+            "failed_steps": sum(
+                1 for label in labels if label is not None and label < 0
+            ),
+            "unmeasured_steps": unmeasured_steps,
+            "has_unmeasured_steps": unmeasured_steps > 0,
+            "confidence": confidence,
+            "label_source": label_source,
+        }
+        return row
 
     @classmethod
     def export_dataset(
@@ -110,13 +297,12 @@ class DatasetExporter:
 
         elif export_type == "dpo":
             for trace in filtered_traces:
-                dpo_row = DPOBuilder.build_row(trace, trace)
-                rows.append(dpo_row.model_dump())
+                rejected_trace = cls._extract_rejected_trace(trace)
+                rows.append(cls._build_dpo_row(trace, rejected_trace))
 
         elif export_type == "prm":
             for trace in filtered_traces:
-                prm_row = PRMBuilder.build_row(trace)
-                rows.append(prm_row.model_dump())
+                rows.append(cls._build_prm_row(trace))
 
         # Redact secrets and PII from all serialized data
         clean_rows = PrivacyRedactor.redact_data(rows)
@@ -159,7 +345,8 @@ class DatasetExporter:
         try:
             from models import TraceRun, TraceStage
 
-            if export_type == "dpo":
+            normalized_export_type = str(export_type).lower().strip()
+            if normalized_export_type == "dpo":
                 raise ValueError(
                     "Database DPO export is unavailable until governed traces persist real rejected candidates."
                 )
@@ -260,7 +447,8 @@ class DatasetExporter:
     ) -> dict[str, Any]:
         """Export previously staged runtime-capture rows through the same gates."""
 
-        if export_type == "dpo":
+        normalized_export_type = str(export_type).lower().strip()
+        if normalized_export_type == "dpo":
             raise ValueError(
                 "Database DPO export is unavailable until governed traces persist real rejected candidates."
             )
