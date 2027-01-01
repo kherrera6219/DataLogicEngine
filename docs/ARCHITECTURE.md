@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ENG-001 |
 | Title | System architecture description |
-| Document version | v5.4.5 |
+| Document version | v5.4.6 |
 | Last updated | 2026-12-31 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -303,6 +303,20 @@ store** and selects SeaweedFS 4.40-dle.1 for rebuilt installed qualification.
 The service remains production-disabled until the retained installed and
 independent release gates pass.
 
+**Five-service operational trade-off (`ADR-0010`, UP-6.1):** Running five
+app-owned rootless Podman services (PostgreSQL, Redis, Neo4j, ChromaDB, and
+SeaweedFS `4.40-dle.1`) delivers production-parity transactional, graph,
+vector, coordination, and S3-compatible object semantics with crash isolation,
+read-only root filesystems, dropped capabilities, loopback-only publishing, and
+vendor-neutral S3 swapability (no SeaweedFS-specific APIs in business logic).
+On a Windows 11 desktop, the trade-off is higher operational overhead: a
+one-time administrator WSL2/Podman prerequisite, greater memory/disk footprint
+and startup/probe latency, ongoing pinned-image CVE rebuild maintenance (e.g.,
+the `google.golang.org/grpc` upgrade in `4.40-dle.1`), and cross-store backup
+coordination requiring a single encrypted 6-component `.dlebackup` archive
+(`postgresql`, `redis`, `neo4j`, `chroma`, `minio` key, `retained`) rather than
+per-store file copies.
+
 DataLogicEngine is a local-first AI governance and knowledge-reasoning platform. It is not centered on a single LLM call. The architecture is built around a governed request lifecycle:
 
 ```text
@@ -494,6 +508,38 @@ suspend, resume, time-change, logoff, and shutdown events and uses bounded
 graceful cleanup. Check the [Client Gateway profile](INTERFACE_INTEGRATION.md#client-gateway-profiles)
 separately. The same-host path uses loopback. The private Windows profile
 still requires qualification.
+
+### Desktop WSGI server evaluation (Werkzeug `make_server` vs. Waitress, UP-6.1)
+
+The packaged backend (`main.py` -> `backend/desktop_server.py`) serves HTTP and
+Flask-SocketIO (`threading` mode) via `werkzeug.serving.make_server` (Werkzeug
+`3.1.8`) bound strictly to loopback through `resolve_loopback_listener_host`.
+
+| Dimension | Current: Werkzeug `make_server` | Candidate: Waitress |
+|---|---|---|
+| Thread pool | `threaded=True` (`daemon_threads=True`, `request_queue_size=128`); spawns one thread per accepted socket | Bounded worker thread pool with async channel queue (reduces thread-exhaustion risk under local bursts) |
+| Slowloris / header limits | `TimeoutRequestHandler` sets `CONNECTION_TIMEOUT_SECONDS = 120` per socket (works on Windows without `SIGALRM`); relies on stdlib `BaseHTTPRequestHandler` for header parsing and Flask/route limits for body size | Adds dedicated `channel_timeout`, `max_request_header_size`, and `max_request_body_size` controls |
+| WebSocket / Socket.IO | Verified with Flask-SocketIO `threading` mode | Requires separate Socket.IO WebSocket compatibility qualification on Windows 11 |
+| Dependency / approval posture | Already bundled with Flask (no new dependency) | **Not added**; adding `waitress` requires owner approval (`AGENTS.md` §5) |
+| Debugger safety | Disabled unconditionally on frozen builds (`debugger_enabled(environ, frozen=True)`) | N/A (no built-in interactive debugger) |
+
+Because `CR-C1` refuses all non-loopback binds and `CR-C2` authenticates every
+request (including localhost), external network slowloris exposure is absent.
+Werkzeug `make_server` remains the 4.6.0 desktop server pending any future
+owner decision to approve `waitress` and qualify WebSocket behavior.
+
+**9-phase startup and bounded shutdown coordination:** `ApplicationRuntime`
+(`backend/runtime/application.py`) executes nine deterministic startup phases
+(`configuration` -> `paths_and_acl` -> `runtime_lock` -> `service_supervisor`
+-> `service_verification` -> `migrations` -> `stores` -> `routes_and_workers`
+-> `readiness`). On `SIGINT`/`SIGTERM` or server exit, `main.py` closes the
+listening socket (`server.server_close()`) and calls `runtime.shutdown()`,
+which transitions to `DRAINING`, writes `shutdown-pending.json`, waits up to
+`drain_timeout_seconds` for in-flight requests, joins the health-monitor thread
+(up to 5 s), runs shutdown callbacks in reverse order, calls
+`supervisor.stop_all()`, enforces the total deadline
+(`drain_timeout_seconds + 10 + 5 * stop_timeout`), removes or updates the
+shutdown receipt, and releases `runtime.lock`.
 
 ## 2026-06-08 architecture baseline
 
@@ -1038,6 +1084,15 @@ Then inspect these implementation files:
 11. `backend/storage/connection_manager.py`
 12. `frontend/components/Chat/LiveTracePanel.tsx`
 13. `.github/workflows/ci.yml`
+
+## Change notes for v5.4.6
+
+1. Documented the Windows 11 loopback WSGI server evaluation comparing
+   Werkzeug `make_server` against Waitress (thread pool, slowloris/header
+   limits, frozen debugger guard, 9-phase startup and bounded shutdown
+   coordination; no `waitress` dependency added) (UP-6.1).
+2. Added explicit `ADR-0010` five-service operational trade-off notes for the
+   rootless Podman data plane (UP-6.1).
 
 ## Change notes for v5.4.5
 

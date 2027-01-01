@@ -1086,6 +1086,8 @@ The agent implements the pipeline and stubs the signing step. **Certificate proc
 
 **Exit gate:** signing step present and parameterized; verification logic tested against a self-signed test certificate; planned output docs/RELEASE_SIGNING.md written.
 
+**Updated 2026-12-31 (UP-6.3):** Created [`docs/RELEASE_SIGNING.md`](../RELEASE_SIGNING.md) (`DLE-09-029`, pending register sync) documenting Azure Trusted Signing (`HD-5`), Sigstore `cosign` / `actions/attest` SLSA in-toto provenance, CycloneDX 1.6 SBOM generation, deterministic build flags (`SOURCE_DATE_EPOCH`, `PYTHONHASHSEED=0`, `TZ=UTC`, `NEXT_TELEMETRY_DISABLED=1`), Microsoft Store WACK items, and the open `CP19-M`/`CHAT-QC-06` checklist. Hardened `frontend/electron-builder.yml`, `frontend/build_installer.ps1`, and `.github/workflows/release-installer-signing.yml` (100% 40-char SHA pins preserved). `config/release-trust-policy.json` remains `production_authorized: false`; **CR-E4 stays OPEN** pending Azure Trusted Signing enrollment and clean-VM signed acceptance.
+
 ---
 
 ### CR-E5 · SLSA provenance attestations

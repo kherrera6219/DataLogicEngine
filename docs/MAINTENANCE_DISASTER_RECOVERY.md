@@ -6,8 +6,8 @@
 |---|---|
 | Document ID | DLE-ENG-007 |
 | Title | Maintenance and disaster-recovery plan |
-| Document version | v1.4.1 |
-| Last updated | 2026-12-27 |
+| Document version | v1.5.0 |
+| Last updated | 2026-12-31 |
 | Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | qualification_only |
@@ -41,11 +41,22 @@ blocked. Production/public release remains **NO-GO**.
 
 ## Recovery objectives
 
-Recovery-point and recovery-time objectives must be ratified from the supported
-hardware, data-size, workload, and signed installed drill. Until that record
-exists, no numeric RPO/RTO is approved. The minimum objective is consistent
-restoration of every required authority and cross-store reference without secret
-exposure, silent data loss, or false readiness.
+Approved operational targets (UP-6.2, ratified 2026-12-31 for the supported
+Windows 11 local-first profile):
+
+| Objective | Approved target | Scope & basis |
+|---|---|---|
+| **RPO (scheduled daily backup)** | **24 hours** | Daily encrypted, hash-verified 6-component `.dlebackup` archive stored off-device or on a separate protected volume |
+| **RPO (graceful coordinated backup)** | **`0` committed transactions** | Quiesced `exclusive_operation("backup")` snapshot after writer drain across all six components |
+| **RTO** | **30 minutes** | Clean-root isolated restore and cross-store verification via `scripts/restore_managed_backup.py` on supported Windows 11 hardware |
+
+**Qualification boundary:** Meeting these numeric targets on a physical clean
+Windows 11 VM with a signed 4.6.0 installer and retained-data drill remains
+open. Automated verification in `tests/storage/test_restore_managed_backup.py`
+exercises isolated `tmp_path` fixtures only and does not clear the December 26
+hold above. The minimum invariant remains consistent restoration of every
+required authority and cross-store reference without secret exposure, silent
+data loss, or false readiness.
 
 ## Protected recovery set
 
@@ -167,9 +178,11 @@ or backup directory as the drill target.
 
 The [managed verifier](../backend/storage/managed_restore.py) checks the set
 of components and their restore results. A passing result still requires the
-record-level comparisons in step 6. The [coordinated restore tests](../tests/storage/test_coordinated_backup_restore.py)
-and [offline drill tests](../tests/storage/test_managed_restore_offline.py)
-use controlled fixtures. Installed clean-machine acceptance remains open.
+record-level comparisons in step 6. The [coordinated restore tests](../tests/storage/test_coordinated_backup_restore.py),
+[offline drill tests](../tests/storage/test_managed_restore_offline.py), and
+[managed restore CLI tests](../tests/storage/test_restore_managed_backup.py)
+use isolated `tmp_path` fixtures. Installed clean-VM Windows 11 acceptance and
+the December 26 hold remain open.
 
 ## Failure and rollback
 

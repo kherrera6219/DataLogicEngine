@@ -20,7 +20,21 @@ try {
 
     Set-Location $FrontendDir
 
-    # 1. Environment Preparation
+    # 1. Environment Preparation (signing mode + deterministic build flags, UP-6.3)
+    if (-not $env:SOURCE_DATE_EPOCH) {
+        $gitEpoch = (& git -C $RepoRoot log -1 --format=%ct 2>$null | Out-String).Trim()
+        if ($LASTEXITCODE -eq 0 -and $gitEpoch -match '^\d+$') {
+            $env:SOURCE_DATE_EPOCH = $gitEpoch
+        }
+        else {
+            Write-Host "Warning: unable to derive SOURCE_DATE_EPOCH from git; continuing without it." -ForegroundColor Yellow
+        }
+    }
+    $env:PYTHONHASHSEED = "0"
+    $env:TZ = "UTC"
+    $env:NEXT_TELEMETRY_DISABLED = "1"
+    Write-Host "Deterministic flags: SOURCE_DATE_EPOCH=$($env:SOURCE_DATE_EPOCH) PYTHONHASHSEED=0 TZ=UTC NEXT_TELEMETRY_DISABLED=1" -ForegroundColor DarkGray
+
     $hasCodeSigningMaterial = [bool]($env:CSC_LINK) -or [bool]($env:WIN_CSC_LINK)
     if ($hasCodeSigningMaterial) {
         Write-Host "Code signing material detected. Enabling signed build mode..." -ForegroundColor Yellow

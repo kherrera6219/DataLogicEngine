@@ -29,6 +29,10 @@ jobs:
   build-installer:
     name: Build Windows Installer
     runs-on: windows-latest
+    env:
+      PYTHONHASHSEED: '0'
+      TZ: 'UTC'
+      NEXT_TELEMETRY_DISABLED: '1'
     outputs:
       release_mode: ${{ steps.release-mode.outputs.value }}
 
@@ -118,6 +122,10 @@ jobs:
 
     - name: Build unsigned installer
       run: |
+        $gitEpoch = (git log -1 --format=%ct).Trim()
+        if ($gitEpoch -match '^\d+$') {
+          "SOURCE_DATE_EPOCH=$gitEpoch" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+        }
         ./scripts/windows/prepare_ocr.ps1 -Fetch
         npm --prefix frontend run electron:dist
 
