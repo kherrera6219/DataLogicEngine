@@ -783,3 +783,157 @@ def test_delete_matching_atomically_updates_primary_and_backup_hashes(tmp_path):
     path.write_text("{corrupt", encoding="utf-8")
     recovered = UnifiedMemoryService(storage_path=path, auto_load=True, strict=True)
     assert list(recovered.graph.vertices.keys()) == [v2.vertex_id]
+
+
+def test_unified_memory_defaults_to_strict_mode(tmp_path):
+    path = tmp_path / "memory_graph.json"
+    service = UnifiedMemoryService(storage_path=path, auto_load=False)
+    assert service.strict is True
+
+    path.write_text("{corrupt-json", encoding="utf-8")
+    with pytest.raises(ValueError):
+        UnifiedMemoryService(storage_path=path, auto_load=True)
+
+    tampered = {
+        "version": UnifiedMemoryService.SCHEMA_VERSION,
+        "saved_at": "2026-01-01T00:00:00+00:00",
+        "last_recall_timestamp": None,
+        "vertices": [],
+        "edges": [],
+        "integrity_sha256": "0" * 64,
+    }
+    path.write_text(json.dumps(tampered), encoding="utf-8")
+    with pytest.raises(ValueError, match="unified_memory_integrity_invalid"):
+        UnifiedMemoryService(storage_path=path, auto_load=True)
+
+
+def test_unified_memory_redacts_secrets_and_pii_before_writing_json(tmp_path):
+    path = tmp_path / "memory_graph.json"
+    backup = path.with_suffix(path.suffix + ".bak")
+    service = UnifiedMemoryService(storage_path=path, auto_load=False)
+
+    secret_openai = "sk-proj-AbCdEfGhIjKlMnOpQrStUvWx"
+    secret_aws = "AKIAIOSFODNN7EXAMPLE"
+    secret_email = "alice@example.com"
+    secret_ssn = "123-45-6789"
+    content = (
+        f"key={secret_openai} aws={secret_aws} email={secret_email} ssn={secret_ssn}"
+    )
+
+    vertex = service.record_release_commit(
+        content=content,
+        simulation_id="sim-redact",
+        metadata={
+            "owner_user_id": "owner-1",
+            "note": f"contact {secret_email}",
+        },
+        principal_scope="org-alpha",
+    )
+    service.save()
+    service.save()
+
+    assert secret_openai not in vertex.content
+    assert secret_aws not in vertex.content
+    assert secret_email not in vertex.content
+    assert secret_ssn not in vertex.content
+
+    for copy_path in (path, backup):
+        raw = copy_path.read_text(encoding="utf-8")
+        assert secret_openai not in raw
+        assert secret_aws not in raw
+        assert secret_email not in raw
+        assert secret_ssn not in raw
+        assert "[REDACTED_SECRET]" in raw
+        parsed = json.loads(raw)
+        assert parsed["integrity_sha256"] == UnifiedMemoryService._payload_sha256(
+            parsed
+        )
+
+    reloaded = UnifiedMemoryService(storage_path=path, auto_load=True)
+    assert reloaded.stats()["memory_vertices"] == 1
+
+
+def test_unified_memory_enforces_principal_scope_fail_closed(tmp_path):
+    path = tmp_path / "memory_graph.json"
+    service = UnifiedMemoryService(storage_path=path, auto_load=False)
+
+    with pytest.raises(ValueError, match="unified_memory_principal_scope_invalid"):
+        service.consolidate("bad", principal_scope="   ")
+    with pytest.raises(ValueError, match="unified_memory_principal_scope_invalid"):
+        service.recall("bad", principal_scope="")
+    with pytest.raises(ValueError, match="unified_memory_scope_mismatch"):
+        service.consolidate(
+            "conflict",
+            metadata={"owner_user_id": "alice"},
+            principal_scope={"owner_user_id": "bob"},
+        )
+    with pytest.raises(ValueError, match="unified_memory_scope_mismatch"):
+        service.recall(
+            "conflict",
+            context={"owner_user_id": "alice"},
+            principal_scope={"owner_user_id": "bob"},
+        )
+
+    v_alice = service.record_release_commit(
+        content="alpha quarterly compliance note",
+        simulation_id="sim-alice",
+        metadata={"owner_user_id": "alice"},
+        principal_scope="tenant-a",
+    )
+    service.record_release_commit(
+        content="alpha quarterly compliance note",
+        simulation_id="sim-unscoped",
+    )
+
+    # Scoped recall excludes unscoped and cross-principal records.
+    alice_hits = service.recall(
+        "alpha quarterly compliance note",
+        context={"owner_user_id": "alice"},
+        principal_scope="tenant-a",
+    )
+    assert [v.vertex_id for v in alice_hits] == [v_alice.vertex_id]
+    assert (
+        service.recall(
+            "alpha quarterly compliance note",
+            context={"owner_user_id": "alice"},
+            principal_scope="tenant-b",
+        )
+        == []
+    )
+    assert (
+        service.recall(
+            "alpha quarterly compliance note",
+            principal_scope="tenant-b",
+        )
+        == []
+    )
+    alice_full_scope = {"owner_user_id": "alice", "principal_scope": "tenant-a"}
+    # Omitting owner_user_id must fail closed (no partial-scope bypass).
+    assert service.review(principal_scope="tenant-a") == []
+    assert [
+        row["vertex_id"] for row in service.review(principal_scope=alice_full_scope)
+    ] == [v_alice.vertex_id]
+    assert service.review(principal_scope="tenant-b") == []
+    assert [
+        row["vertex_id"]
+        for row in service.export_graph(principal_scope=alice_full_scope)["vertices"]
+    ] == [v_alice.vertex_id]
+
+    with pytest.raises(ValueError, match="unified_memory_scope_mismatch"):
+        service.delete(v_alice.vertex_id, principal_scope="tenant-b")
+    with pytest.raises(ValueError, match="unified_memory_scope_mismatch"):
+        service.delete(v_alice.vertex_id, principal_scope="tenant-a")
+    assert service.delete(v_alice.vertex_id, principal_scope=alice_full_scope) is True
+
+    # Working memory isolation prevents cross-scope consolidation overwrites.
+    w_a = service.consolidate(
+        "shared working phrase",
+        metadata={"session_id": "s1", "owner_user_id": "alice"},
+        principal_scope="tenant-a",
+    )
+    w_b = service.consolidate(
+        "shared working phrase",
+        metadata={"session_id": "s1", "owner_user_id": "bob"},
+        principal_scope="tenant-b",
+    )
+    assert w_a.vertex_id != w_b.vertex_id
