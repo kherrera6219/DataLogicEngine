@@ -1,7 +1,7 @@
 {
   "schema_version": "dle.document-register.v1",
   "product_version": "4.6.0",
-  "collection_release": "2026.12.31.22",
+  "collection_release": "2027.01.01.1",
   "sections": {
     "24": "Architecture decisions",
     "25": "Application change history",
@@ -843,10 +843,10 @@
       "id": "DLE-ASR-003",
       "path": "docs/evaluation/AI_SYSTEM_CARD.md",
       "title": "AI system card and evaluation report",
-      "revision": "1.5.10",
+      "revision": "1.5.11",
       "status": "In Review",
       "owner": "AI Assurance",
-      "last_updated": "2026-12-31",
+      "last_updated": "2027-01-01",
       "section": "08",
       "kind": "explanation",
       "class": "assurance_release_external",
@@ -857,7 +857,7 @@
         "DLE-99-092",
         "DLE-99-125"
       ],
-      "sha256": "c7e98546ef65c7e1d0d7bf650977c350f4f1c175f6d2f74caddec3bbf8ec2d95"
+      "sha256": "76d26e85739dafe88c829a0a68d2d6b5095c04e748d74d06c71f77b4f9c39878"
     },
     "DLE-ASR-004": {
       "id": "DLE-ASR-004",
@@ -1021,10 +1021,10 @@
       "id": "DLE-00-003",
       "path": "docs/document-register.json",
       "title": "Document register",
-      "revision": "1.0.54",
+      "revision": "1.0.55",
       "status": "Reference",
       "owner": "Platform Engineering",
-      "last_updated": "2026-12-31",
+      "last_updated": "2027-01-01",
       "section": "00",
       "kind": "reference"
     },
@@ -1032,10 +1032,10 @@
       "id": "DLE-00-004",
       "path": "docs/MASTER_INDEX.md",
       "title": "Master documentation index",
-      "revision": "1.0.54",
+      "revision": "1.0.55",
       "status": "Reference",
       "owner": "Platform Engineering",
-      "last_updated": "2026-12-31",
+      "last_updated": "2027-01-01",
       "section": "00",
       "kind": "reference"
     },
@@ -1043,10 +1043,10 @@
       "id": "DLE-00-005",
       "path": "docs/DOCUMENTATION_CHANGELOG.md",
       "title": "Documentation collection changelog",
-      "revision": "1.0.54",
+      "revision": "1.0.55",
       "status": "Reference",
       "owner": "Platform Engineering",
-      "last_updated": "2026-12-31",
+      "last_updated": "2027-01-01",
       "section": "00",
       "kind": "reference"
     },
@@ -1054,10 +1054,10 @@
       "id": "DLE-00-006",
       "path": "docs/README.md",
       "title": "Documentation portal",
-      "revision": "1.0.54",
+      "revision": "1.0.55",
       "status": "Reference",
       "owner": "Platform Engineering",
-      "last_updated": "2026-12-31",
+      "last_updated": "2027-01-01",
       "section": "00",
       "kind": "reference"
     },
@@ -1065,10 +1065,10 @@
       "id": "DLE-00-007",
       "path": "docs/DOCS_VERSION.json",
       "title": "Collection version",
-      "revision": "2.20.55",
+      "revision": "2.20.56",
       "status": "Reference",
       "owner": "Platform Engineering",
-      "last_updated": "2026-12-31",
+      "last_updated": "2027-01-01",
       "section": "00",
       "kind": "reference"
     },
@@ -1160,10 +1160,10 @@
       "id": "DLE-00-008",
       "path": "config/documentation-authority.json",
       "title": "Documentation authority compatibility view",
-      "revision": "1.0.54",
+      "revision": "1.0.55",
       "status": "Reference",
       "owner": "Platform Engineering",
-      "last_updated": "2026-12-31",
+      "last_updated": "2027-01-01",
       "section": "00",
       "kind": "reference"
     },
@@ -1183,10 +1183,10 @@
       "id": "DLE-90-002",
       "path": "docs/DOCUMENTATION_BOM.md",
       "title": "Documentation bill of materials",
-      "revision": "1.0.54",
+      "revision": "1.0.55",
       "status": "Reference",
       "owner": "Platform Engineering",
-      "last_updated": "2026-12-31",
+      "last_updated": "2027-01-01",
       "section": "90",
       "kind": "reference"
     },
@@ -1194,10 +1194,10 @@
       "id": "DLE-90-003",
       "path": "docs/DOCUMENTATION_CROSSWALK.md",
       "title": "Documentation disposition crosswalk",
-      "revision": "1.0.54",
+      "revision": "1.0.55",
       "status": "Reference",
       "owner": "Platform Engineering",
-      "last_updated": "2026-12-31",
+      "last_updated": "2027-01-01",
       "section": "90",
       "kind": "reference"
     },
@@ -1205,13 +1205,13 @@
       "id": "DLE-90-004",
       "path": "docs/FILE_INVENTORY.csv",
       "title": "File inventory",
-      "revision": "1.8.8",
+      "revision": "1.8.9",
       "status": "Reference",
       "owner": "Platform Engineering",
-      "last_updated": "2026-12-31",
+      "last_updated": "2027-01-01",
       "section": "90",
       "kind": "reference",
-      "sha256": "33ec6b837ae3b51315b7d91af1fd8236df67d234a07adedc2397377d956ef45a"
+      "sha256": "0d8a8db2906b8dc731c42b63bbb5d45955899d3967aa32c66a12ecb25888b0ab"
     },
     "DLE-90-005": {
       "id": "DLE-90-005",
@@ -1229,13 +1229,13 @@
       "id": "DLE-90-006",
       "path": "docs/generated/PRODUCTION_CONTRACT_INDEX.md",
       "title": "Production contract index",
-      "revision": "1.1.3",
+      "revision": "1.1.4",
       "status": "Reference",
       "owner": "Platform Engineering",
-      "last_updated": "2026-12-28",
+      "last_updated": "2027-01-01",
       "section": "90",
       "kind": "reference",
-      "sha256": "b86644eaa274e554ae8f2d8e8b39803754a224c64c74aaa5e68252da7b9cc6c9"
+      "sha256": "01b71b1775244c15b26330e91abf4b90010e883534a8d09adb4ad190a107bd19"
     },
     "DLE-99-001": {
       "id": "DLE-99-001",
@@ -1365,11 +1365,11 @@
       "id": "DLE-04-002",
       "path": "docs/atlas/index.html",
       "title": "Governed trace explorer",
-      "revision": "1.0.53",
+      "revision": "1.0.54",
       "status": "Reference",
       "assurance_status": "qualification_only",
       "owner": "Architecture",
-      "last_updated": "2026-12-31",
+      "last_updated": "2027-01-01",
       "section": "04",
       "kind": "reference",
       "report_sha256_lf": "c6cfe1adebe835ba7c6e35b562601688b65c5c8f07096b76d7907c92305be6ff"
@@ -4267,13 +4267,13 @@
       "id": "DLE-05-012",
       "path": "docs/spec-exports/api_delta.md",
       "title": "api delta",
-      "revision": "1.0.0",
+      "revision": "1.0.1",
       "status": "Reference",
       "owner": "API Engineering",
-      "last_updated": "2026-12-26",
+      "last_updated": "2027-01-01",
       "section": "05",
       "kind": "reference",
-      "sha256": "d3f0866446e41bbd1780817ab3a6b82c254c47326528a917b1380054c4cb41f8"
+      "sha256": "d070071e422da65cdd9c2e409c1757d21239344a74cd0f003f7744c4f0c021d4"
     },
     "DLE-05-013": {
       "id": "DLE-05-013",
@@ -11489,6 +11489,91 @@
           "title": "Third-party licenses, notices, and migration roadmap",
           "revision": "1.0.1",
           "fingerprint": "fc970cf18f4ab35af85582184991630fc2f127fe4f829eff9c21af6d89381b07"
+        }
+      }
+    },
+    {
+      "release": "2027.01.01.1",
+      "product_version": "4.6.0",
+      "note": "Refresh the AI system card and the API and file inventories for the Phase 2–7 and Windows OCR integration.",
+      "changes": {
+        "DLE-ASR-003": {
+          "path": "docs/evaluation/AI_SYSTEM_CARD.md",
+          "title": "AI system card and evaluation report",
+          "revision": "1.5.11",
+          "fingerprint": "9b257c92ca8921fb6a334d1026abd0a3540719ce3382b74aa6bee2ff53b4eb25"
+        },
+        "DLE-00-003": {
+          "path": "docs/document-register.json",
+          "title": "Document register",
+          "revision": "1.0.55",
+          "fingerprint": "3ae4eb0d39f1c8d72f662fa1957b1bcefd04ddbcca9ec325b8f2a854a53ac617"
+        },
+        "DLE-00-004": {
+          "path": "docs/MASTER_INDEX.md",
+          "title": "Master documentation index",
+          "revision": "1.0.55",
+          "fingerprint": "c2aee314ef1c785680b277c8b0195b4c8397d65a730ac906fe60851f4b11f08e"
+        },
+        "DLE-00-005": {
+          "path": "docs/DOCUMENTATION_CHANGELOG.md",
+          "title": "Documentation collection changelog",
+          "revision": "1.0.55",
+          "fingerprint": "6e4db3a0f474dae70105e5b87eb6e7de28bd2bf84d467002cf11a7852529fb1c"
+        },
+        "DLE-00-006": {
+          "path": "docs/README.md",
+          "title": "Documentation portal",
+          "revision": "1.0.55",
+          "fingerprint": "027688e15d3705d83ce799e65e0ab5b41a1efc01700ebdbdf9e3a1ee209e11bf"
+        },
+        "DLE-00-007": {
+          "path": "docs/DOCS_VERSION.json",
+          "title": "Collection version",
+          "revision": "2.20.56",
+          "fingerprint": "fbf428401d9926a9f5c3742316de0a9125bf552a2fda046bb4313335cdf6743f"
+        },
+        "DLE-00-008": {
+          "path": "config/documentation-authority.json",
+          "title": "Documentation authority compatibility view",
+          "revision": "1.0.55",
+          "fingerprint": "d719db73b6c519d286a46c1571c5ee7be0bf1e0906dee4adc5f3b7006bc55916"
+        },
+        "DLE-90-002": {
+          "path": "docs/DOCUMENTATION_BOM.md",
+          "title": "Documentation bill of materials",
+          "revision": "1.0.55",
+          "fingerprint": "98a91ad77d504e08e4a7f1cad702bfde227ef95e59d9c26842ef91118396f50e"
+        },
+        "DLE-90-003": {
+          "path": "docs/DOCUMENTATION_CROSSWALK.md",
+          "title": "Documentation disposition crosswalk",
+          "revision": "1.0.55",
+          "fingerprint": "363e9619f69e09629cdc2235002d1ad115b2c9b0cc4996df2283d17923eb24c8"
+        },
+        "DLE-90-004": {
+          "path": "docs/FILE_INVENTORY.csv",
+          "title": "File inventory",
+          "revision": "1.8.9",
+          "fingerprint": "fa2b36477d098faa85f46f331f47adf9afd6af34e4cb69513780cb51a7a82258"
+        },
+        "DLE-90-006": {
+          "path": "docs/generated/PRODUCTION_CONTRACT_INDEX.md",
+          "title": "Production contract index",
+          "revision": "1.1.4",
+          "fingerprint": "fb811a9a8c1f98a90f7abc8e7c132512f05957b092ef299cc985ce28ff6dfd9d"
+        },
+        "DLE-04-002": {
+          "path": "docs/atlas/index.html",
+          "title": "Governed trace explorer",
+          "revision": "1.0.54",
+          "fingerprint": "55b757c5087b45e90d8863d0a0334a6321ef86e9a2a88045d87ebd0c78cd6b4d"
+        },
+        "DLE-05-012": {
+          "path": "docs/spec-exports/api_delta.md",
+          "title": "api delta",
+          "revision": "1.0.1",
+          "fingerprint": "813593f6b2c54cfd2821356f287312b06661cb08e09053bc63be874d8b6b6407"
         }
       }
     }
