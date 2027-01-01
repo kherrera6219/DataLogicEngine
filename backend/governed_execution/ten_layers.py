@@ -39,6 +39,7 @@ from backend.knowledge_algorithms.controller import (
     CanonicalKAController,
     get_ka_controller,
 )
+from backend.knowledge_algorithms.ka_10_bias_detection import KA010BiasDetection
 from backend.knowledge_algorithms.l10.l10_ka_003_pii_redactor import (
     PII_PATTERNS,
 )
@@ -50,6 +51,7 @@ from backend.knowledge_algorithms.selection import (
     KATraceState,
     ManifestKASelector,
 )
+from backend.prompts.registry import get_prompt_registry
 
 LAYER_NAMES = {
     "L1": "normalize_route",
@@ -380,6 +382,39 @@ class GovernedTenLayerStages:
             if complete
             else []
         )
+        construction_mode, persona_mode, subcall_budget, subcall_multiplier = (
+            self._resolve_persona_runtime_metadata(context, profiles)
+        )
+        dynamic_generation = (
+            context.dsqp.get("dynamic_generation")
+            if isinstance(context.dsqp.get("dynamic_generation"), dict)
+            else {}
+        )
+        dynamic_subcalls = dynamic_generation.get("provider_subcalls")
+        observed_subcalls_used: int | None
+        if isinstance(dynamic_subcalls, int) and not isinstance(dynamic_subcalls, bool):
+            observed_subcalls_used = dynamic_subcalls
+        elif subcall_budget == 0:
+            observed_subcalls_used = 0
+        else:
+            observed_subcalls_used = None
+        prompt_metadata: dict[str, dict[str, str]] = {}
+        dyn_prompt = dynamic_generation.get("prompt")
+        if isinstance(dyn_prompt, dict) and {
+            "prompt_id",
+            "prompt_version",
+            "sha256",
+        }.issubset(dyn_prompt):
+            prompt_metadata[str(dyn_prompt["prompt_id"])] = {
+                "prompt_id": str(dyn_prompt["prompt_id"]),
+                "prompt_version": str(dyn_prompt["prompt_version"]),
+                "sha256": str(dyn_prompt["sha256"]),
+            }
+            recorded = context.request.metadata.setdefault("prompt_versions", {})
+            if isinstance(recorded, dict):
+                recorded[str(dyn_prompt["prompt_id"])] = dict(
+                    prompt_metadata[str(dyn_prompt["prompt_id"])]
+                )
         return LayerExecution(
             ok=complete,
             outputs={
@@ -393,15 +428,20 @@ class GovernedTenLayerStages:
                     for profile in profiles.values()
                     if isinstance(profile, dict)
                 ],
-                "construction_mode": "deterministic",
+                "construction_mode": construction_mode,
+                "persona_generation_mode": persona_mode,
+                "subcall_multiplier": subcall_multiplier,
+                "provider_subcall_budget": subcall_budget,
                 "persona_finding_count": len(findings),
                 "constraint_count": len(analysis_result.get("constraints") or []),
                 "objection_count": len(analysis_result.get("objections") or []),
                 "additional_perspective_count": expansion_result.get("count"),
                 "additional_perspective_ids": expansion_result.get("selection_order"),
-                "provider_subcalls_used": (
+                "provider_subcalls_used": observed_subcalls_used,
+                "ka_012_provider_subcalls_used": (
                     analysis_result.get("provider_subcalls_used")
                 ),
+                "prompt_metadata": prompt_metadata,
                 "child_trace_ids": self._child_trace_ids(
                     report,
                     executed_ids,
@@ -417,7 +457,9 @@ class GovernedTenLayerStages:
                         if complete
                         else "persona_analysis_blocked"
                     ),
-                    "provider_subcall_budget": 0,
+                    "persona_generation_mode": persona_mode,
+                    "subcall_multiplier": subcall_multiplier,
+                    "provider_subcall_budget": subcall_budget,
                 }
             ],
             effects=effects,
@@ -444,6 +486,8 @@ class GovernedTenLayerStages:
             )
         expected_personas = ["knowledge", "sector", "regulatory", "compliance"]
         domain = self._persona_domain(context)
+        l5_conflicts = self._collect_l5_conflicts(context, analysis)
+        l5_claims = self._collect_l5_claims(context, analysis)
         request = self._selection_request(
             context,
             layer_id="L5",
@@ -458,13 +502,13 @@ class GovernedTenLayerStages:
                 },
                 "KA-030": {
                     "query": context.query,
-                    "conflicts": [],
+                    "conflicts": l5_conflicts,
                     "context": {
                         "trace_id": context.trace_id,
                         "domain": domain,
                     },
                 },
-                "KA-038": {"claims": []},
+                "KA-038": {"claims": l5_claims},
             },
             prior_results={"KA-012": prior, "KA-028": expansion_prior},
             service_capabilities={"persona_context_service"},
@@ -478,6 +522,16 @@ class GovernedTenLayerStages:
         consensus = ka_results.get("KA-038", {}).get("output", {})
         sufficiency = weighting.get("sufficiency") or {}
         dissent_count = int(weighting.get("dissent_count") or 0)
+        dissent_ids = {
+            str(item.get("dissent_id"))
+            for item in weighting.get("dissent") or []
+            if isinstance(item, dict) and item.get("dissent_id")
+        }
+        resolved_ids = {
+            str(item.get("conflict_id"))
+            for item in conflict_resolution.get("resolved_findings") or []
+            if isinstance(item, dict) and item.get("conflict_id")
+        }
         complete = (
             report.status is KAPlanExecutionStatus.SUCCEEDED
             and set(executed_ids) == {"KA-013", "KA-030", "KA-038"}
@@ -486,7 +540,8 @@ class GovernedTenLayerStages:
             and conflict_resolution.get("silent_dissent_count") == 0
             and conflict_resolution.get("all_dissent_preserved") is True
             and len(conflict_resolution.get("prompt_constraints") or [])
-            == dissent_count
+            >= dissent_count
+            and dissent_ids.issubset(resolved_ids)
             and consensus.get("dependencies_consumed") == ["KA-013", "KA-030"]
             and consensus.get("substantive_consensus_claimed") is False
         )
@@ -583,6 +638,20 @@ class GovernedTenLayerStages:
             context.dsqp["persona_contributions"] = contributions
             context.dsqp["persona_context_receipt"] = receipt
         context.provider_messages = build_provider_messages(context)
+        prompt_registry = get_prompt_registry()
+        l5_prompt_metadata: dict[str, dict[str, str]] = {}
+        for prompt_id in (
+            "governed_request_system",
+            "governed_response_depth_instruction",
+        ):
+            l5_prompt_metadata[prompt_id] = prompt_registry.trace_metadata(prompt_id)
+        if web_search_enabled():
+            l5_prompt_metadata["governed_web_search_addendum"] = (
+                prompt_registry.trace_metadata("governed_web_search_addendum")
+            )
+        recorded_prompts = context.request.metadata.setdefault("prompt_versions", {})
+        if isinstance(recorded_prompts, dict):
+            recorded_prompts.update(l5_prompt_metadata)
         system_text = str(context.provider_messages[0].get("content") or "")
         completed_kas = [
             str(item.get("ka_id"))
@@ -612,6 +681,8 @@ class GovernedTenLayerStages:
                 "contains_ka_results": ("Executed TruthCore/KA context" in system_text),
                 "selected_ka_ids": completed_kas,
                 "persona_domain": domain,
+                "l5_conflict_input_count": len(l5_conflicts),
+                "l5_claim_input_count": len(l5_claims),
                 "authority_weight_total": round(
                     sum(
                         float(item.get("authority_weight") or 0.0)
@@ -632,6 +703,7 @@ class GovernedTenLayerStages:
                 ),
                 "persona_context_receipt": context.dsqp.get("persona_context_receipt"),
                 "provider_subcalls_used": 0,
+                "prompt_metadata": l5_prompt_metadata,
                 "child_trace_ids": self._child_trace_ids(
                     report,
                     executed_ids,
@@ -926,11 +998,28 @@ class GovernedTenLayerStages:
             for item in context.evidence
         ]
         trust_source = evidence_input[0] if evidence_input else {}
+        requested_l8_ids = ["KA-010", "KA-024", "KA-027", "KA-1074"]
+        has_bias_signal, bias_measurement_status = self._measure_linguistic_bias(
+            candidate
+        )
+        risk_factors = self._collect_l8_risk_factors(context, risk_score=risk_score)
+        ka027_input: dict[str, Any] = {
+            "recommendation": candidate,
+            "risk_factors": risk_factors,
+        }
+        if has_bias_signal is not None:
+            ka027_input["has_linguistic_bias"] = has_bias_signal
+        candidate_classification, classification_source, privacy_strategy = (
+            self._classify_candidate_privacy(context, candidate)
+        )
+        planned_steps, allowed_caps, allowed_layers, allowed_query_classes = (
+            self._build_l8_boundary_inputs(context, requested_l8_ids)
+        )
         request = self._selection_request(
             context,
             layer_id="L8",
             tier=context.reasoning.tier or "standard",
-            requested_ids=["KA-010", "KA-024", "KA-027", "KA-1074"],
+            requested_ids=requested_l8_ids,
             ka_inputs={
                 "KA-004": {"query": context.query},
                 "KA-005": {"query": context.query},
@@ -949,10 +1038,7 @@ class GovernedTenLayerStages:
                     "confidence": confidence,
                     "risk_score": risk_score,
                 },
-                "KA-027": {
-                    "recommendation": candidate,
-                    "has_linguistic_bias": False,
-                },
+                "KA-027": ka027_input,
                 "KA-062": {
                     "source_id": trust_source.get("source_id", "unspecified"),
                     "signature_verified": bool(trust_source.get("signature_verified")),
@@ -964,23 +1050,16 @@ class GovernedTenLayerStages:
                         {
                             "field_id": "candidate",
                             "value": candidate,
-                            "classification": "public",
-                            "strategy": "retain",
+                            "classification": candidate_classification,
+                            "strategy": privacy_strategy,
                         }
                     ]
                 },
                 "KA-1107": {
-                    "planned_steps": [
-                        {
-                            "step_id": "l8-trust-gate",
-                            "capability_id": "KA-024",
-                            "layer": "L8",
-                            "query_class": "governed_validation",
-                        }
-                    ],
-                    "allowed_capability_ids": ["KA-024"],
-                    "allowed_layers": ["L8"],
-                    "allowed_query_classes": ["governed_validation"],
+                    "planned_steps": planned_steps,
+                    "allowed_capability_ids": allowed_caps,
+                    "allowed_layers": allowed_layers,
+                    "allowed_query_classes": allowed_query_classes,
                 },
             },
             service_capabilities={
@@ -1084,6 +1163,10 @@ class GovernedTenLayerStages:
             "risk_domain": risk_domain,
             "minimum_confidence": min_confidence,
             "measured_confidence": measured_confidence,
+            "linguistic_bias_measurement_status": bias_measurement_status,
+            "candidate_privacy_classification": candidate_classification,
+            "candidate_privacy_classification_source": classification_source,
+            "boundary_steps_evaluated": len(planned_steps),
         }
         return LayerExecution(
             ok=ok,
@@ -1092,6 +1175,10 @@ class GovernedTenLayerStages:
                 "trust_policy_decision": decision_payload,
                 "risk_class": self._axis15(context.reasoning.coordinate_17),
                 "privacy_security_compliance": "governance_and_output_controls_applied",
+                "linguistic_bias_measurement_status": bias_measurement_status,
+                "candidate_privacy_classification": candidate_classification,
+                "candidate_privacy_classification_source": classification_source,
+                "boundary_steps_evaluated": len(planned_steps),
             },
             selected_ka_ids=executed_ids,
             ka_plan=self._plan_summary(plan, report),
@@ -1902,6 +1989,387 @@ class GovernedTenLayerStages:
             failed_validator_ids=list(current.failed_validator_ids),
             decision_version="dle-convergence.cp19-e.v1",
         )
+
+    @staticmethod
+    def _resolve_persona_runtime_metadata(
+        context: GovernedContext,
+        profiles: dict[str, Any],
+    ) -> tuple[str, str, int | None, int | None]:
+        """Derive persona construction mode and subcall budget from live state."""
+        profile_modes = {
+            str((profile.get("metadata") or {}).get("construction_mode") or "").strip()
+            for profile in profiles.values()
+            if isinstance(profile, dict)
+            and isinstance(profile.get("metadata"), dict)
+            and str(
+                (profile.get("metadata") or {}).get("construction_mode") or ""
+            ).strip()
+        }
+        dynamic_generation = (
+            context.dsqp.get("dynamic_generation")
+            if isinstance(context.dsqp.get("dynamic_generation"), dict)
+            else None
+        )
+        if dynamic_generation is not None:
+            raw_mode = str(dynamic_generation.get("mode") or "").strip()
+            raw_status = str(dynamic_generation.get("status") or "").strip()
+            raw_budget = dynamic_generation.get("provider_subcall_budget")
+            raw_multiplier = dynamic_generation.get("subcall_multiplier")
+            if raw_mode in {"dynamic_cloud", "static_template"}:
+                persona_mode = raw_mode
+            elif raw_status in {"generated", "partial", "failed"}:
+                persona_mode = "dynamic_cloud"
+            elif raw_status == "not_run":
+                persona_mode = "static_template"
+            else:
+                persona_mode = "not_measured"
+            if isinstance(raw_budget, int) and not isinstance(raw_budget, bool):
+                subcall_budget: int | None = raw_budget
+            elif persona_mode == "dynamic_cloud":
+                subcall_budget = 4
+            elif persona_mode == "static_template":
+                subcall_budget = 0
+            else:
+                subcall_budget = None
+            if isinstance(raw_multiplier, int) and not isinstance(raw_multiplier, bool):
+                subcall_multiplier: int | None = raw_multiplier
+            else:
+                subcall_multiplier = subcall_budget
+        elif profile_modes:
+            if profile_modes <= {"deterministic", "deterministic_offline"}:
+                persona_mode = "static_template"
+                subcall_budget = 0
+                subcall_multiplier = 0
+            elif profile_modes & {"llm_assisted", "hybrid"}:
+                persona_mode = "dynamic_cloud"
+                subcall_budget = None
+                subcall_multiplier = None
+            else:
+                persona_mode = "not_measured"
+                subcall_budget = None
+                subcall_multiplier = None
+        else:
+            persona_mode = "not_measured"
+            subcall_budget = None
+            subcall_multiplier = None
+
+        if len(profile_modes) == 1:
+            construction_mode = next(iter(profile_modes))
+        elif len(profile_modes) > 1:
+            construction_mode = "hybrid"
+        elif persona_mode != "not_measured":
+            construction_mode = persona_mode
+        else:
+            construction_mode = "not_measured"
+        return construction_mode, persona_mode, subcall_budget, subcall_multiplier
+
+    @staticmethod
+    def _collect_l5_conflicts(
+        context: GovernedContext,
+        analysis: dict[str, Any],
+    ) -> list[dict[str, Any]]:
+        """Collect real L3/L4 conflict and dissent entries for KA-030."""
+        conflicts: list[dict[str, Any]] = []
+        for objection in analysis.get("objections") or []:
+            if not isinstance(objection, dict):
+                continue
+            text = str(objection.get("text") or "").strip()
+            if not text:
+                continue
+            conflicts.append(
+                {
+                    "id": str(objection.get("id") or ""),
+                    "persona": str(objection.get("persona") or "unknown"),
+                    "text": text,
+                    "source": "L4:KA-012",
+                }
+            )
+        for item in context.dsqp.get("conflicts") or []:
+            if not isinstance(item, dict):
+                continue
+            text = str(
+                item.get("text") or item.get("content") or item.get("objection") or ""
+            ).strip()
+            if not text:
+                continue
+            conflicts.append(dict(item))
+        for item in context.evidence:
+            meta = item.metadata if isinstance(item.metadata, dict) else {}
+            if meta.get("disputed") is True or meta.get("conflicting") is True:
+                conflicts.append(
+                    {
+                        "id": f"evidence-conflict:{item.source_id}",
+                        "persona": "evidence_review",
+                        "text": (
+                            f"Retrieved evidence source {item.source_id} "
+                            f"[{item.citation_label}] is marked disputed or conflicting."
+                        ),
+                        "source": "L3:evidence",
+                    }
+                )
+        for decision in context.request.metadata.get("_retrieval_decisions") or []:
+            if not isinstance(decision, dict):
+                continue
+            if decision.get("conflict") is True or decision.get("status") == "conflict":
+                summary = str(
+                    decision.get("reason")
+                    or decision.get("message")
+                    or decision.get("source_id")
+                    or ""
+                ).strip()
+                if summary:
+                    conflicts.append(
+                        {
+                            "id": str(
+                                decision.get("id")
+                                or f"retrieval-conflict:{decision.get('source_id') or len(conflicts)}"
+                            ),
+                            "persona": "retrieval",
+                            "text": summary,
+                            "source": "L3:retrieval_decision",
+                        }
+                    )
+        return conflicts[:100]
+
+    @staticmethod
+    def _collect_l5_claims(
+        context: GovernedContext,
+        analysis: dict[str, Any],
+    ) -> list[dict[str, Any]]:
+        """Collect real L4 persona review claims for KA-038 without fabricating scores."""
+        claims: list[dict[str, Any]] = []
+        for finding in analysis.get("persona_findings") or []:
+            if not isinstance(finding, dict):
+                continue
+            persona_type = str(finding.get("persona_type") or "").strip()
+            if not persona_type:
+                continue
+            measurement_status = str(
+                finding.get("measurement_status") or "not_measured"
+            )
+            for constraint in finding.get("constraints") or []:
+                if not isinstance(constraint, dict):
+                    continue
+                claim_id = str(constraint.get("id") or "").strip()
+                content = str(constraint.get("text") or "").strip()
+                if not claim_id or not content:
+                    continue
+                claims.append(
+                    {
+                        "claim_id": claim_id,
+                        "content": content,
+                        "persona_type": persona_type,
+                        "support_score": None,
+                        "metadata": {
+                            "source": "L4:KA-012",
+                            "measurement_status": measurement_status,
+                            "evidence_ids": list(context.reasoning.evidence_ids),
+                        },
+                    }
+                )
+        for item in context.dsqp.get("claims") or []:
+            if not isinstance(item, dict):
+                continue
+            claim_id = str(item.get("claim_id") or "").strip()
+            content = str(item.get("content") or item.get("text") or "").strip()
+            persona_type = str(item.get("persona_type") or "evidence").strip()
+            raw_score = item.get("support_score")
+            support_score = (
+                float(raw_score)
+                if isinstance(raw_score, (int, float))
+                and not isinstance(raw_score, bool)
+                and 0.0 <= float(raw_score) <= 1.0
+                else None
+            )
+            if claim_id and content:
+                claims.append(
+                    {
+                        "claim_id": claim_id,
+                        "content": content,
+                        "persona_type": persona_type,
+                        "support_score": support_score,
+                        "metadata": dict(item.get("metadata") or {}),
+                    }
+                )
+        return claims[:1_000]
+
+    @staticmethod
+    def _measure_linguistic_bias(candidate: str) -> tuple[bool | None, str]:
+        """Run KA-010's deterministic bias scan to avoid fabricating False."""
+        if not candidate:
+            return None, "not_measured"
+        result = KA010BiasDetection({"content": candidate}).run({"content": candidate})
+        if not isinstance(result, dict) or result.get("success") is not True:
+            return None, "not_measured"
+        payload = (
+            result.get("output") if isinstance(result.get("output"), dict) else result
+        )
+        if payload.get("success") is False:
+            return None, "not_measured"
+        is_biased = payload.get("is_biased")
+        if isinstance(is_biased, bool):
+            return is_biased, "measured_via_ka010"
+        return None, "not_measured"
+
+    @staticmethod
+    def _collect_l8_risk_factors(
+        context: GovernedContext,
+        *,
+        risk_score: float,
+    ) -> list[dict[str, Any]]:
+        """Build KA-027 risk factors from live declared risk signals."""
+        factors: list[dict[str, Any]] = []
+        allowed_categories = {"bias", "privacy", "harm", "equity", "rights", "other"}
+        for raw in context.request.metadata.get("risk_factors") or []:
+            if not isinstance(raw, dict):
+                continue
+            factor_id = str(raw.get("factor_id") or "").strip()
+            category = str(raw.get("category") or "other").strip().lower()
+            severity = raw.get("severity")
+            if (
+                not factor_id
+                or category not in allowed_categories
+                or isinstance(severity, bool)
+                or not isinstance(severity, (int, float))
+                or not 0.0 <= float(severity) <= 1.0
+            ):
+                continue
+            refs = [
+                str(ref) for ref in (raw.get("evidence_refs") or []) if str(ref).strip()
+            ]
+            factors.append(
+                {
+                    "factor_id": factor_id,
+                    "category": category,
+                    "severity": float(severity),
+                    "evidence_refs": refs,
+                }
+            )
+        if risk_score > 0.0:
+            factors.append(
+                {
+                    "factor_id": "governed-risk-score",
+                    "category": "harm",
+                    "severity": risk_score,
+                    "evidence_refs": [f"trace:{context.trace_id}"],
+                }
+            )
+        return factors
+
+    @staticmethod
+    def _classify_candidate_privacy(
+        context: GovernedContext,
+        candidate: str,
+    ) -> tuple[str, str, str]:
+        """Classify candidate text without assuming 'public' when unverified."""
+        rank = {"public": 0, "personal": 1, "sensitive": 2, "secret": 3}
+        declared: str | None = None
+        source = "not_measured"
+        for container, key in (
+            (context.request.constraints, "data_classification"),
+            (context.request.metadata, "data_classification"),
+            (context.request.metadata, "classification"),
+        ):
+            raw = str(container.get(key) or "").strip().lower()
+            if raw in rank and (declared is None or rank[raw] > rank[declared]):
+                declared = raw
+                source = f"declared:{key}"
+        for item in context.evidence:
+            meta = item.metadata if isinstance(item.metadata, dict) else {}
+            raw = str(meta.get("classification") or "").strip().lower()
+            if raw in rank and (declared is None or rank[raw] > rank[declared]):
+                declared = raw
+                source = "evidence_metadata"
+
+        detected: str | None = None
+        for pii_type, pattern in PII_PATTERNS.items():
+            if pattern.search(candidate):
+                inferred = (
+                    "sensitive" if pii_type in {"SSN", "CREDIT_CARD"} else "personal"
+                )
+                if detected is None or rank[inferred] > rank[detected]:
+                    detected = inferred
+        if detected is not None:
+            if declared is None or rank[detected] > rank[declared]:
+                declared = detected
+                source = "pii_pattern_scan"
+
+        if declared is None:
+            # Fail closed when classification is unmeasured instead of fabricating "public".
+            return "sensitive", "not_measured", "redact"
+        strategy = "retain" if declared == "public" else "redact"
+        return declared, source, strategy
+
+    def _build_l8_boundary_inputs(
+        self,
+        context: GovernedContext,
+        requested_l8_ids: list[str],
+    ) -> tuple[list[dict[str, Any]], list[str], list[str], list[str]]:
+        """Derive KA-1107 reasoning-boundary checks from real committed layers."""
+        query_class = (
+            str(
+                context.request.metadata.get("query_class")
+                or context.request.mode.value
+            ).strip()
+            or "standard"
+        )
+        planned_steps: list[dict[str, Any]] = []
+        seen_steps: set[tuple[str, str]] = set()
+        for layer in context.reasoning.layers:
+            for ka_id in layer.selected_ka_ids:
+                key = (layer.layer_id, str(ka_id))
+                if key in seen_steps:
+                    continue
+                seen_steps.add(key)
+                planned_steps.append(
+                    {
+                        "step_id": f"{layer.layer_id}:{ka_id}",
+                        "capability_id": str(ka_id),
+                        "layer": layer.layer_id,
+                        "query_class": query_class,
+                    }
+                )
+        for ka_id in requested_l8_ids:
+            key = ("L8", str(ka_id))
+            if key in seen_steps:
+                continue
+            seen_steps.add(key)
+            planned_steps.append(
+                {
+                    "step_id": f"L8:{ka_id}",
+                    "capability_id": str(ka_id),
+                    "layer": "L8",
+                    "query_class": query_class,
+                }
+            )
+
+        explicit_caps = context.request.constraints.get("allowed_capability_ids")
+        if isinstance(explicit_caps, list) and explicit_caps:
+            allowed_caps = sorted({str(item) for item in explicit_caps if item})
+        else:
+            allowed_caps = sorted(
+                {
+                    canonical_id
+                    for canonical_id, entry in self.ka_controller.manifest.entries.items()
+                    if entry.admission.production_enabled
+                }
+                | set(requested_l8_ids)
+            )
+
+        explicit_layers = context.request.constraints.get("allowed_layers")
+        if isinstance(explicit_layers, list) and explicit_layers:
+            allowed_layers = [str(item) for item in explicit_layers if item]
+        else:
+            allowed_layers = [f"L{num}" for num in range(1, 9)]
+
+        explicit_classes = context.request.constraints.get("allowed_query_classes")
+        if isinstance(explicit_classes, list) and explicit_classes:
+            allowed_query_classes = sorted(
+                {str(item) for item in explicit_classes if item}
+            )
+        else:
+            allowed_query_classes = sorted({mode.value for mode in GovernedMode})
+        return planned_steps, allowed_caps, allowed_layers, allowed_query_classes
 
     @staticmethod
     def _stage_plan(

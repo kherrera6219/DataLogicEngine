@@ -120,7 +120,19 @@ async def test_cloud_model_builds_query_specific_personas(monkeypatch):
     l4 = next(stage for stage in result.stages if stage.name.startswith("layer_4"))
     generation = l4.outputs["dsqp"]["dynamic_generation"]
     assert generation["status"] == "generated"
+    assert generation["mode"] == "dynamic_cloud"
+    assert generation["provider_subcall_budget"] == 4
+    assert generation["subcall_multiplier"] == 4
     assert generation["generated_axes"] == 4
+    assert generation["prompt"]["prompt_id"] == "dsqp_persona_construction"
+    assert len(generation["prompt"]["sha256"]) == 64
+    assert l4.outputs["persona_generation_mode"] == "dynamic_cloud"
+    assert l4.outputs["provider_subcall_budget"] == 4
+    assert l4.outputs["subcall_multiplier"] == 4
+    assert (
+        l4.outputs["prompt_metadata"]["dsqp_persona_construction"]["prompt_id"]
+        == "dsqp_persona_construction"
+    )
     profile = l4.outputs["dsqp"]["profiles"]["8"]
     assert profile["components"]["job_role"]["title"] == "Electric Propulsion Engineer"
     assert profile["metadata"]["construction_mode"] == "llm_assisted"
@@ -162,3 +174,24 @@ def test_precomputed_client_serves_by_persona_axis():
     assert (
         client.generate(prompt=json.dumps({"persona_axis": "knowledge"}))["ok"] is False
     )
+
+
+@pytest.mark.asyncio
+async def test_disabled_dynamic_personas_report_static_template_mode(monkeypatch):
+    monkeypatch.setenv("DSQP_DYNAMIC_PERSONAS", "false")
+    gateway = _PersonaGateway()
+
+    result = await _orchestrator(gateway).execute(_request(mode=GovernedMode.STANDARD))
+
+    assert result.ok, result.to_dict()
+    assert gateway.persona_calls == []
+    l4 = next(stage for stage in result.stages if stage.name.startswith("layer_4"))
+    generation = l4.outputs["dsqp"]["dynamic_generation"]
+    assert generation["status"] == "not_run"
+    assert generation["mode"] == "static_template"
+    assert generation["provider_subcall_budget"] == 0
+    assert generation["subcall_multiplier"] == 0
+    assert generation["prompt"]["prompt_id"] == "dsqp_persona_construction"
+    assert l4.outputs["persona_generation_mode"] == "static_template"
+    assert l4.outputs["provider_subcall_budget"] == 0
+    assert l4.outputs["subcall_multiplier"] == 0

@@ -13,6 +13,7 @@
 
 **Prepared for:** Kevin Herrera
 **Date:** August 17, 2026 *(rev. 3 — EU market excluded per Kevin, 2026-08-18)*
+**Document revision:** 1.0.2 *(updated from 1.0.1 — UP-3.7: uninstalled/target-state dependency notes and DSQP dynamic-persona errata)*
 **Scope:** DataLogicEngine v4.4.0 (`release_blocked`), UKG/USKD platform
 **Deployment model:** Installed software on a workstation, server, or VM. Single outbound flow to the LLM provider. Local API surface to client software. Air-gap capable against a local model. No license check-in, no telemetry, no phone-home.
 **Target markets:** US federal / public sector (weighted first) and regulated industry (health/finance). **US only — the product is not being placed on the EU market.**
@@ -181,7 +182,7 @@ Under 45 CFR §160.103, a Business Associate is one who **creates, receives, mai
 **Three things can destroy this position. Guard all three:**
 
 1. **The LLM egress.** If PHI goes into a prompt to a third-party model API, that transmission is a disclosure. It is the *customer's* disclosure, not yours — but it only works if (a) the customer has a BAA with the model provider (Azure OpenAI, AWS Bedrock, and Anthropic all offer them), or (b) the model runs on the customer's own hardware. **Your obligation is to make both configurations first-class, documented, and tested.** Air-gap mode is not a feature here, it is the compliance argument.
-2. **Support access.** The moment a support engineer screen-shares into a session showing PHI, or receives a diagnostic bundle containing it, you are handling PHI. Build **PHI-safe diagnostics**: log bundles that scrub content by default, with the existing Presidio redaction on the export path. Write the support policy before the first support incident, not after.
+2. **Support access.** The moment a support engineer screen-shares into a session showing PHI, or receives a diagnostic bundle containing it, you are handling PHI. Build **PHI-safe diagnostics**: log bundles that scrub content by default, using the implemented regex-based redaction on the export path (note: **Presidio is uninstalled / target-state**, not an active dependency in this repo). Write the support policy before the first support incident, not after.
 3. **Any future telemetry.** You have none today. If you ever add it, the design constraint is metadata-only, and it should be written down now while it's easy.
 
 **Deliverable:** a two-page *HIPAA Deployment Guide* covering the BA analysis, the model-endpoint decision tree, the PHI-safe diagnostics policy, and a mapping of which §164.312 technical safeguards the product supports (access control, audit controls, integrity, transmission security) versus which the customer must supply. Customers' privacy officers will use this document directly, which makes it a sales asset.
@@ -357,8 +358,9 @@ The CRA's 24h/72h ENISA obligation is gone, but a US-market product still needs 
 | DPAPI secret storage | Secrets at rest, tests exist | Tests don't execute; FIPS validation status for this usage unverified | NIST 800-53 IA-5; ISO 27001 A.8.24 |
 | Governance score (`governed_execution/quality.py`, `dle-confidence.v1`; legacy `confidence_calculator.py` is unreferenced) | Deterministic, documented weights; reports `not_measured` instead of a default | **Calibration; a not-measured score must not pass the 0.995 gate; conflict and entropy terms** | ISO 42001 cl. 9.1; NIST AI RMF MEASURE; SR 11-7; FTC Act §5 |
 | KA registry + `limitations` | Explicit non-claims per capability | Aggregate into a system card; reconcile "211 production-enabled" with ~20 live | ISO 42001 A.8.2; CO ADMTA developer duties; NIST AI RMF MAP 3.4 |
-| KA-61 + local regex screening (`PromptInjectionShield`, `AIGuardrailService`, `TruthGateModelScreening`) | Deterministic regex/heuristic prompt-injection and output screening with NFKC/invisible-character normalization (no Llama Guard 3 or Rebuff model integration is implemented) | Red-team evidence; model-based classifier integration not implemented; no coverage of LLM07/08/09 | OWASP GenAI 2026 LLM01/02 |
-| Presidio PII redaction | Pre/post-model filtering, log masking | Effectiveness measurement; **apply to support diagnostic bundles** (§3.2) | HIPAA §164.514 de-identification; CCPA/CPRA; state privacy law |
+| KA-61 + local regex screening (`PromptInjectionShield`, `AIGuardrailService`, `TruthGateModelScreening`) | Deterministic regex/heuristic prompt-injection and output screening with NFKC/invisible-character normalization (**Llama Guard 3** and **Rebuff** are **uninstalled / target-state** — no model-based integration is implemented) | Red-team evidence; model-based classifier integration not implemented; no coverage of LLM07/08/09 | OWASP GenAI 2026 LLM01/02 |
+| Regex PII redaction (`L10-KA-003`, `backend/observability/redaction.py`); **Presidio (uninstalled / target-state)** | Deterministic regex log masking and output redaction; `presidio-analyzer` / `presidio-anonymizer` are **not installed** in this repo | Effectiveness measurement; NER-based redaction target-state; **apply to support diagnostic bundles** (§3.2) | HIPAA §164.514 de-identification; CCPA/CPRA; state privacy law |
+| **OpenTelemetry (uninstalled / target-state)** | Structured JSON logging and correlation ContextVars only; `opentelemetry-api` / `opentelemetry-sdk` are **not installed** (referenced only in `core/data/ka_registry.json` metadata and a placeholder hook in `core/knowledge_algorithm/ka_base.py`) | Distributed tracing exporter not implemented; target-state only | NIST 800-53 AU-6 / SI-4 |
 | MCP integration | Schema allowlists, authz checks | Per-server scoping, HITL gates, SBOM inclusion, **egress-allowlist coverage** | OWASP Agentic; SSDF PW.4 |
 | `core/simulation/` | — | Archive it (§2.5) | ISO 27001 A.8.9; SSDF PW.4 |
 | Build pipeline | Docker, pinned deps | **SBOM, EV signing, SLSA provenance, SAST/SCA, Windows CI** (§2.3) | SLSA L3; SSDF PS.1–3; agency SBOM requests |
@@ -428,6 +430,20 @@ Two weeks of engineering closes all three. That is the whole Phase 0 list, and i
 One genuine upside from the EU exit that I did not expect to find: **Colorado's ADMTA hands you back the one EU obligation you were actually well positioned for.** Documented intended use, documented known limitations, human-oversight instructions, three-year retention — you have or nearly have all four, and you built them because they were good engineering rather than because a statute demanded them. Finish CR-F5 and you are compliant with a 2027 law before most of your competitors have read it. That is the rare case where the compliance artifact and the sales asset are the same document.
 
 Which is, as the external review noted, the same question DataLogicEngine exists to answer for everyone else. Right now the system's answer about itself is weaker than the answer it promises about anything else. That's not a compliance chore. It's the product.
+
+---
+
+## 10. DSQP Dynamic-Persona Errata (UP-3.7)
+
+> **Correction to historical wording in `docs/archive/phase-16/ip/dsqp_technical_disclosure.md`.**
+> That archived disclosure is **hash-frozen under `ADR-0011`** and is intentionally not edited in place. This errata records the current runtime behavior for readers and reviewers.
+
+Historical prose in `dsqp_technical_disclosure.md` describes DSQP persona construction solely as *"offline/deterministic"*. In the current implementation (`backend/governed_execution/dynamic_personas.py` and `backend/dsqp/dsqp_chain.py`), DSQP operates in two explicit modes surfaced on run traces:
+
+- **`static_template`** (`construction_mode = "deterministic_offline"`, `subcall_multiplier = 0`, `provider_subcall_budget = 0`): deterministic local scaffold only; zero provider subcalls. Used in `local_review` mode, when `DSQP_DYNAMIC_PERSONAS` is disabled, when no cloud provider is eligible, or when budget/deadline guards decline dynamic calls.
+- **`dynamic_cloud`** (`construction_mode = "llm_assisted"` or `"hybrid"`, `subcall_multiplier <= 4`, `provider_subcall_budget = 4`): up to four concurrent cloud-model persona subcalls (one per axis 8–11: `knowledge`, `sector`, `regulatory`, `compliance`), recorded separately in the provider usage ledger under `purpose="persona"` and falling back visibly per axis to the deterministic scaffold on failure or timeout.
+
+Claims of strictly offline/deterministic DSQP execution apply **only** when `persona_generation_mode == "static_template"` (`subcall_multiplier == 0`).
 
 ---
 
