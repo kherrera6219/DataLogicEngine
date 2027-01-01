@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 import hashlib
 import logging
 import os
 from threading import Event, Thread
+from typing import Any
 import uuid
 
 from backend.middleware.correlation_id import normalize_correlation_id
@@ -26,13 +28,28 @@ from backend.llm_gateway.job_coordination import (
 
 logger = logging.getLogger(__name__)
 
+_default_job_executor: Callable[..., Any] | None = None
+
+
+def register_gateway_job_executor(executor: Callable[..., Any]) -> None:
+    """Register the async gateway job executor without a circular import."""
+    global _default_job_executor
+    _default_job_executor = executor
+
 
 class GatewayJobRunner(DurableWorkerRegistry):
     """Own a bounded worker pool and reconcile durable jobs on application start."""
 
-    def __init__(self, app, *, max_workers: int = 4) -> None:
+    def __init__(
+        self,
+        app,
+        *,
+        max_workers: int = 4,
+        job_executor: Callable[..., Any] | None = None,
+    ) -> None:
         super().__init__()
         self.app = app
+        self._job_executor = job_executor
         self._executor = ThreadPoolExecutor(
             max_workers=max(1, min(16, int(max_workers))),
             thread_name_prefix="dle-gateway-job",
@@ -352,12 +369,12 @@ class GatewayJobRunner(DurableWorkerRegistry):
             )
             return
         try:
-            from backend.llm_gateway.api import execute_gateway_job_payload
+            executor = self._job_executor or _default_job_executor
+            if executor is None:
+                raise RuntimeError("gateway_job_executor_not_registered")
 
             result_payload, response_status = asyncio.run(
-                execute_gateway_job_payload(
-                    payload, user_id=user_id, api_key_id=api_key_id
-                )
+                executor(payload, user_id=user_id, api_key_id=api_key_id)
             )
         except Exception:
             db.session.rollback()

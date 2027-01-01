@@ -30,7 +30,7 @@ from werkzeug.exceptions import BadRequest, UnsupportedMediaType
 import logging
 import os
 import uuid
-from typing import Any, Optional
+from typing import Any, Optional, cast
 
 from models import (
     LLMProvider,
@@ -53,6 +53,7 @@ from models import (
 from backend.llm_gateway.gateway import LLMGateway, NetworkState
 from backend.llm_gateway.score_fields import measured_score
 from backend.governed_execution import GovernedRequest
+from backend.governed_execution.orchestrator import register_default_orchestrator
 from backend.governed_execution.contracts import GovernedMode
 from backend.llm_gateway.model_defaults import (
     SUPPORTED_PROVIDER_TYPES,
@@ -87,7 +88,10 @@ from backend.llm_gateway.idempotency import (
     complete_idempotent_request,
     request_fingerprint,
 )
-from backend.llm_gateway.jobs import get_gateway_job_runner
+from backend.llm_gateway.jobs import (
+    get_gateway_job_runner,
+    register_gateway_job_executor,
+)
 from backend.llm_gateway.payload_cipher import decrypt_payload, encrypt_payload
 from backend.llm_gateway.schemas import (
     APIKeyCreate,
@@ -868,6 +872,22 @@ async def execute_gateway_job_payload(
         _release_client_concurrency(concurrency_lease)
 
 
+async def _dispatch_gateway_job_payload(
+    data: dict,
+    *,
+    user_id: int,
+    api_key_id: str | None,
+) -> tuple[dict, int]:
+    """Forward through module globals so tests can patch execute_gateway_job_payload."""
+    return await execute_gateway_job_payload(
+        data, user_id=user_id, api_key_id=api_key_id
+    )
+
+
+register_default_orchestrator()
+register_gateway_job_executor(_dispatch_gateway_job_payload)
+
+
 def _rate_limit_response(*, message: str, limit: int, remaining: int, retry_after: int):
     response = jsonify(
         {
@@ -1089,7 +1109,7 @@ def _verified_client_key():
         if api_key and api_key.startswith("ukg_")
         else None
     )
-    setattr(request, "_dle_client_key_check", (api_key, record))
+    cast(Any, request)._dle_client_key_check = (api_key, record)
     return record
 
 

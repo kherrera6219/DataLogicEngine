@@ -68,6 +68,7 @@ from backend.llm_gateway.completion import (
     CompletionDisposition,
     ProviderCompletion,
 )
+from backend.llm_gateway.gateway import register_orchestrator_factory
 from backend.llm_gateway.latency_metrics import (
     record_ai_request,
     record_ai_retry_backoff,
@@ -3550,3 +3551,16 @@ class GovernedExecutionOrchestrator:
         except (TypeError, ValueError):
             parsed = default
         return max(minimum, min(maximum, parsed))
+
+
+def _build_governed_orchestrator(gateway: Any, **kwargs: Any) -> Any:
+    """Resolve GovernedExecutionOrchestrator via module globals for test patching."""
+    return GovernedExecutionOrchestrator(gateway, **kwargs)
+
+
+def register_default_orchestrator() -> None:
+    """Ensure GovernedExecutionOrchestrator is registered with LLMGateway."""
+    register_orchestrator_factory(_build_governed_orchestrator)
+
+
+register_default_orchestrator()

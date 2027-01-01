@@ -50,11 +50,16 @@ class FROSTService:
         object_store_getter: Optional[Any] = None,
         memory_service_getter: Optional[Any] = None,
         persist_objects: bool = True,
+        *,
+        artifact_persister: Optional[Any] = None,
+        object_store_error_handler: Optional[Any] = None,
     ):
         self.logger = logging.getLogger(__name__)
         self._object_store_getter = object_store_getter
         self._memory_service_getter = memory_service_getter
         self._persist_objects = bool(persist_objects)
+        self._artifact_persister = artifact_persister
+        self._object_store_error_handler = object_store_error_handler
 
         # In-memory store of snapshots: snapshot_id -> state_dict
         self.snapshots: Dict[str, Dict[str, Any]] = {}
@@ -157,9 +162,12 @@ class FROSTService:
                     "status": "ready",
                 }
             else:
-                from backend.storage.artifact_materialization import (
-                    persist_object_artifact,
-                )
+                if self._artifact_persister is not None:
+                    persist_object_artifact = self._artifact_persister
+                else:
+                    from backend.storage.artifact_materialization import (
+                        persist_object_artifact,
+                    )  # inversion:ok (see tests/unit/test_import_boundaries.py::test_frost_storage_adapter_injection_and_fallback) UP-4.8 — injected or lazy artifact materializer
 
                 reference = persist_object_artifact(
                     entity_type="frost_snapshot",
@@ -173,7 +181,12 @@ class FROSTService:
                 )
             self.snapshot_metadata[snapshot_id]["object_store"] = reference
         except Exception as exc:  # pylint: disable=broad-except
-            from backend.storage.object_store import raise_if_object_store_required
+            if self._object_store_error_handler is not None:
+                raise_if_object_store_required = self._object_store_error_handler
+            else:
+                from backend.storage.object_store import (
+                    raise_if_object_store_required,
+                )  # inversion:ok (see tests/unit/test_import_boundaries.py::test_frost_storage_adapter_injection_and_fallback) UP-4.8 — injected or lazy required object-store guard
 
             raise_if_object_store_required(exc, "simulation_write")
             self.logger.debug("FROST snapshot object persistence skipped: %s", exc)

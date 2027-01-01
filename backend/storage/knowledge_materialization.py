@@ -13,9 +13,12 @@ from backend.storage.chat_index_coordination import chat_index_guard
 from backend.storage.knowledge_ownership import ownership_ids
 
 
+class MaterializationDeliveryError(RuntimeError):
+    """Redaction-safe materialization failure."""
+
+
 def deliver_owned_knowledge(event, destination):
     from flask import current_app
-    from backend.storage.materialization_dispatcher import MaterializationDeliveryError
     from models import DataDeletionTombstone, KnowledgeGraphNode
 
     event_session = object_session(event)

@@ -414,12 +414,7 @@ class ConnectionManager:
                 response.raise_for_status()
                 payload = response.json()
                 return "nanosecond heartbeat" in payload
-            from backend.storage.vector_store import ChromaDBBackend
-
-            backend = ChromaDBBackend(self.config.vector.local_path)
-            collection = backend._get_collection("healthcheck")
-            collection.count()
-            return True
+            raise RuntimeError("supervisor_owned_chroma_service_required")
         except EgressDenied:
             raise
         except Exception as exc:

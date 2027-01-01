@@ -63,7 +63,7 @@ def deliver_chat_index(event) -> str:
 
     from backend.services.rag_service import get_rag_service
     from backend.storage.chat_index_coordination import chat_index_guard
-    from backend.storage.materialization_dispatcher import MaterializationDeliveryError
+    from backend.storage.knowledge_materialization import MaterializationDeliveryError
     from models import ChatMessage, ChatSession, DataDeletionTombstone
 
     session = object_session(event)

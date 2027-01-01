@@ -15,7 +15,7 @@ import os
 from pathlib import Path
 from typing import Dict, List, Optional, Any, Callable, cast
 
-from backend.mcp_server.policy import (
+from .policy_primitives import (
     SUPPORTED_MCP_PROTOCOL_VERSION,
     redact_sensitive_text,
 )
@@ -764,7 +764,7 @@ class MCPClient(MCPRequestHandler):
         self.connected = False
         try:
             loop = asyncio.get_running_loop()
-        except RuntimeError:
+        except RuntimeError as exc:
             if self.process is None:
                 self.server_info = None
                 self.server_capabilities = None
@@ -772,7 +772,7 @@ class MCPClient(MCPRequestHandler):
                 return
             raise RuntimeError(
                 "MCP process disconnect requires its owning runtime loop"
-            )
+            ) from exc
         if self._disconnect_task is None:
             self._disconnect_task = loop.create_task(self._disconnect_impl())
 

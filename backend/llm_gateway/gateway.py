@@ -394,6 +394,15 @@ class NetworkState:
             return []
 
 
+_default_orchestrator_factory: Any = None
+
+
+def register_orchestrator_factory(factory: Any) -> None:
+    """Register GovernedExecutionOrchestrator factory without a static cycle."""
+    global _default_orchestrator_factory
+    _default_orchestrator_factory = factory
+
+
 class LLMGateway:
     """
     Main gateway class that routes requests through UKG SDK.
@@ -740,16 +749,16 @@ class LLMGateway:
         """Execute the canonical versioned governed contract."""
 
         from backend.governed_execution.contracts import GovernedRequest
-        from backend.governed_execution.orchestrator import (
-            GovernedExecutionOrchestrator,
-        )
+
+        if _default_orchestrator_factory is None:
+            raise RuntimeError("governed_orchestrator_factory_not_registered")
 
         governed_request = (
             request
             if isinstance(request, GovernedRequest)
             else GovernedRequest.from_gateway(request)
         )
-        return await GovernedExecutionOrchestrator(self).execute(governed_request)
+        return await _default_orchestrator_factory(self).execute(governed_request)
 
     async def process(
         self, request: "GatewayRequest | GovernedRequest"
@@ -826,9 +835,9 @@ class LLMGateway:
     ) -> AsyncIterator[dict[str, Any]]:
         """Emit live governed stage events and validated answer deltas."""
         from backend.governed_execution.contracts import GovernedRequest
-        from backend.governed_execution.orchestrator import (
-            GovernedExecutionOrchestrator,
-        )
+
+        if _default_orchestrator_factory is None:
+            raise RuntimeError("governed_orchestrator_factory_not_registered")
 
         governed_request = (
             request
@@ -870,7 +879,7 @@ class LLMGateway:
                 )
 
         execution = asyncio.create_task(
-            GovernedExecutionOrchestrator(self, event_sink=event_sink).execute(
+            _default_orchestrator_factory(self, event_sink=event_sink).execute(
                 governed_request
             )
         )
@@ -1662,6 +1671,10 @@ class LLMGateway:
 
 # Singleton instance
 _gateway_instance = None
+
+from backend.truth_engine.truth_core.engine import register_gateway_factory
+
+register_gateway_factory(LLMGateway)
 
 
 def get_gateway() -> LLMGateway:

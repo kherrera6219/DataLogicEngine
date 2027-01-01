@@ -14,16 +14,13 @@ from threading import Event, Thread, Lock, BoundedSemaphore
 from typing import Callable
 from uuid import UUID
 
+from backend.storage.knowledge_materialization import MaterializationDeliveryError
 from backend.storage.outbox import CrossStoreOutbox
 from models import CrossStoreOutboxEvent
 
 
 logger = logging.getLogger(__name__)
 _SPOOL_TRANSFERS = BoundedSemaphore(2)
-
-
-class MaterializationDeliveryError(RuntimeError):
-    """Redaction-safe materialization failure."""
 
 
 DeliveryHandler = Callable[[CrossStoreOutboxEvent], str]

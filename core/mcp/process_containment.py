@@ -1138,7 +1138,7 @@ def recover_connector_access(directory: Path) -> int:
         raise ConnectorIsolationError("Windows connector isolation is required")
     directory = Path(directory).resolve()
     directory.mkdir(parents=True, exist_ok=True)
-    from backend.security.windows_acl import ensure_restricted_user_acl
+    from core.security.windows_acl import ensure_restricted_user_acl
 
     ensure_restricted_user_acl(directory, required=True)
     recovered = 0
