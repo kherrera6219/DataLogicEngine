@@ -1201,6 +1201,97 @@ function startBackend(): boolean {
   }
 }
 
+// Explicit app-level keys permitted when forwarding .env / parent process values
+// to the Python backend child process. OS baseline keys come from
+// helperEnvironment() (matching backend/child_environment.py).
+const BACKEND_ALLOWED_ENV_KEYS = new Set([
+  'PORT',
+  'IS_DESKTOP_APP',
+  'SESSION_COOKIE_SECURE',
+  'SESSION_COOKIE_SAMESITE',
+  'CORS_ORIGINS',
+  'TRUSTED_HOSTS',
+  'ADMIN_USERNAME',
+  'ADMIN_PASSWORD',
+  'LOG_LEVEL',
+  'LOG_FILE',
+  'PYTHONUNBUFFERED',
+  'PYTHONIOENCODING',
+  'PYTHONUTF8',
+  'PYTHON_DOTENV_DISABLED',
+  'DATALOGIC_STORAGE_SETTINGS_PATH',
+  'PRODUCTION_VAULT_SECRETS_REQUIRED',
+  'ALLOW_PLAINTEXT_PROD_SECRETS',
+  'SECRET_KEYRING_ENABLED',
+  'SECRET_KEYRING_SERVICE',
+  'UKG_DPAPI_ENTROPY',
+  'AUTO_CREATE_SCHEMA',
+  'HF_HOME',
+  'TRANSFORMERS_CACHE',
+  'TOKENIZERS_PARALLELISM',
+  'REQUEST_TIMEOUT_SECONDS',
+  'DATABASE_URL',
+  'REDIS_URL',
+  'NEO4J_URI',
+  'NEO4J_USER',
+  'NEO4J_USERNAME',
+  'NEO4J_PASSWORD',
+  'CHROMA_HOST',
+  'CHROMA_PORT',
+  'CHROMA_URL',
+  'OBJECT_STORE_ENDPOINT',
+  'OBJECT_STORE_BUCKET',
+  'OBJECT_STORE_ACCESS_KEY',
+  'OBJECT_STORE_SECRET_KEY',
+  'MINIO_ENDPOINT',
+  'MINIO_ACCESS_KEY',
+  'MINIO_SECRET_KEY',
+  'OPENAI_API_KEY',
+  'OPENAI_MODEL',
+  'OPENAI_BASE_URL',
+  'GOOGLE_API_KEY',
+  'GEMINI_API_KEY',
+  'GEMINI_MODEL',
+  'ANTHROPIC_API_KEY',
+  'ANTHROPIC_MODEL',
+  'DEFAULT_LLM_PROVIDER',
+  'LLM_PROVIDER',
+  'DESKTOP_INSTALL_SECRET_FILE',
+  'DESKTOP_INSTALL_SECRET_ROTATION_DAYS',
+  'DESKTOP_AUTH_NONCE_TTL_SECONDS',
+  'DESKTOP_AUTH_MAX_SKEW_SECONDS',
+]);
+
+function isAllowedBackendEnvKey(key: string): boolean {
+  return (
+    BACKEND_ALLOWED_ENV_KEYS.has(key)
+    || key.startsWith('DLE_')
+    || key.startsWith('FLASK_')
+  );
+}
+
+function buildBackendEnvironment(
+  sourceEnv: Readonly<Record<string, string | undefined>>,
+  dotenvKeys: Readonly<Record<string, string>>,
+  overrides: Readonly<Record<string, string | undefined>>,
+): NodeJS.ProcessEnv {
+  const allowlisted: NodeJS.ProcessEnv = helperEnvironment(sourceEnv);
+  for (const [key, value] of Object.entries(dotenvKeys)) {
+    if (isAllowedBackendEnvKey(key)) {
+      allowlisted[key] = value;
+    }
+  }
+  for (const [key, value] of Object.entries(sourceEnv)) {
+    if (value !== undefined && isAllowedBackendEnvKey(key)) {
+      allowlisted[key] = value;
+    }
+  }
+  return {
+    ...allowlisted,
+    ...overrides,
+  };
+}
+
 function launchBackend() {
   intentionalBackendShutdown = false;
   console.log(`Starting Python backend... v${app.getVersion()}`);
@@ -1248,9 +1339,14 @@ function launchBackend() {
     }
   }
 
-  const env: NodeJS.ProcessEnv = {
-    ...dotenvKeys,       // .env values first (lowest priority)
-    ...process.env,      // Electron inherited env overrides .env
+  // UP-4.5: Inherit only explicit OS keys (matching backend/child_environment.py)
+  // and allowlisted backend/DLE_*/FLASK_* keys. NOTE: the 3 desktop handoff keys
+  // (DESKTOP_INSTALL_SECRET, SESSION_SECRET, ENCRYPTION_KEK_SECRET) remain on the
+  // current DLE_DESKTOP_SECRET_HANDOFF=true contract enforced by
+  // backend/runtime/production_profile.py and tests/unit/test_pr90_config.py; full
+  // pipe/FD handoff requires a coordinated backend/launcher change (deferred to
+  // Phase 6 runtime hardening).
+  const env: NodeJS.ProcessEnv = buildBackendEnvironment(process.env, dotenvKeys, {
     PORT: String(requireBackendPort()),
     FLASK_ENV: isDev ? 'development' : 'production',
     IS_DESKTOP_APP: 'true',
@@ -1268,11 +1364,10 @@ function launchBackend() {
     AUTO_CREATE_SCHEMA: 'False',
     HF_HOME: path.join(runtimeDir, 'cache', 'huggingface'),
     TRANSFORMERS_CACHE: path.join(runtimeDir, 'cache', 'huggingface'),
-    NLTK_DATA: path.join(runtimeDir, 'cache', 'nltk_data'),
     DLE_TRUTHGATE_POLICY: isDev
       ? path.join(rootDir, 'policies', 'truthgate.rego')
       : path.join(process.resourcesPath, 'policies', 'truthgate.rego'),
-  };
+  });
   shutdownTiming = shutdownBudget(env);
   env.DLE_DRAIN_TIMEOUT_SECONDS = String(shutdownTiming.drain);
   env.DLE_SERVICE_STOP_TIMEOUT_SECONDS = String(shutdownTiming.stop);
@@ -1285,7 +1380,6 @@ function launchBackend() {
   // Ensure cache directories exist
   secureDirectoryBestEffort(path.join(runtimeDir, 'cache'));
   secureDirectoryBestEffort(path.join(runtimeDir, 'cache', 'huggingface'));
-  secureDirectoryBestEffort(path.join(runtimeDir, 'cache', 'nltk_data'));
 
   const child = spawn(pythonPath, args, { env, cwd: runtimeDir });
   backendProcess = child;

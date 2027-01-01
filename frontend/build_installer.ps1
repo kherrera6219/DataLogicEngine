@@ -1,5 +1,5 @@
 # build_installer.ps1
-# This script handles the professional NSIS installer build for DataLogicEngine.
+# This script handles the NSIS installer build for DataLogicEngine.
 # It requires elevation to extract winCodeSign components properly on Windows.
 
 $ErrorActionPreference = "Stop"
@@ -8,18 +8,17 @@ $ErrorActionPreference = "Stop"
 if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     Write-Host "Re-launching as Administrator..." -ForegroundColor Cyan
     Start-Process powershell -Verb RunAs -ArgumentList "-ExecutionPolicy Bypass -File `"$PSCommandPath`""
-    exit
+    exit 0
 }
 
 try {
     Write-Host "--- DataLogicEngine Production Build Orchestrator ---" -ForegroundColor Green
-    Write-Host "Current Directory: $(Get-Location)"
+    $FrontendDir = $PSScriptRoot
+    $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+    Write-Host "Frontend Directory: $FrontendDir"
+    Write-Host "Repository Root: $RepoRoot"
 
-    # Ensure we are in the frontend directory
-    $FrontendDir = "c:\software\DataLogicEngine\frontend"
-    if ((Get-Location).Path -ne $FrontendDir) {
-        Set-Location $FrontendDir
-    }
+    Set-Location $FrontendDir
 
     # 1. Environment Preparation
     $hasCodeSigningMaterial = [bool]($env:CSC_LINK) -or [bool]($env:WIN_CSC_LINK)
@@ -33,70 +32,93 @@ try {
     }
 
     # 2. Rebuild the Python backend (PyInstaller) so the packaged app always
-    #    ships the current backend code. Skipping this caused the installer to
-    #    bundle a stale backend (missing endpoints, inactive fixes).
+    #    ships the current backend code. Fail fast if no project venv exists.
     Write-Host "Rebuilding Python backend (PyInstaller)..." -ForegroundColor Cyan
-    $RepoRoot = "c:\software\DataLogicEngine"
     $BackendPy = $null
-    foreach ($cand in @("$RepoRoot\.venv311\Scripts\python.exe", "$RepoRoot\.venv\Scripts\python.exe")) {
-        if (Test-Path $cand) { $BackendPy = $cand; break }
+    foreach ($cand in @(
+        (Join-Path $RepoRoot ".venv311\Scripts\python.exe"),
+        (Join-Path $RepoRoot ".venv\Scripts\python.exe")
+    )) {
+        if (Test-Path -LiteralPath $cand) {
+            $BackendPy = $cand
+            break
+        }
     }
     if (-not $BackendPy) {
-        Write-Host "WARNING: No project venv python found; skipping backend rebuild." -ForegroundColor Yellow
+        throw "No project virtual environment Python found under $RepoRoot (.venv311 or .venv)."
     }
-    else {
-        Push-Location $RepoRoot
-        try {
-            & $BackendPy scripts\build_backend.py
-            if ($LASTEXITCODE -ne 0) { throw "Backend build failed (exit $LASTEXITCODE)" }
-            if (-not (Test-Path "$RepoRoot\dist\DataLogic_Backend\DataLogic_Backend.exe")) {
-                throw "Backend executable not produced"
-            }
-            Write-Host "Backend rebuilt successfully." -ForegroundColor Green
+
+    Push-Location $RepoRoot
+    try {
+        & $BackendPy (Join-Path $RepoRoot "scripts\build_backend.py")
+        if ($LASTEXITCODE -ne 0) {
+            throw "Backend build failed (exit $LASTEXITCODE)"
         }
-        finally {
-            Pop-Location
+        $BackendExe = Join-Path $RepoRoot "dist\DataLogic_Backend\DataLogic_Backend.exe"
+        if (-not (Test-Path -LiteralPath $BackendExe)) {
+            throw "Backend executable not produced at $BackendExe"
         }
+        Write-Host "Backend rebuilt successfully." -ForegroundColor Green
+    }
+    finally {
+        Pop-Location
     }
 
     # 3. Re-trigger Next.js Build (Ensure up to date)
     # IMPORTANT: BUILD_MODE=electron must be set so next.config.ts switches to
     # output:'export' and writes to out/ (the directory electron-builder bundles).
-    # Without this env var Next.js builds standalone mode to .next/ which is
-    # never packaged, and the installer silently ships stale out/ code.
     Write-Host "Running Next.js production build (electron export mode)..." -ForegroundColor Cyan
     $env:BUILD_MODE = "electron"
-    npm run build
-    $env:BUILD_MODE = ""
+    try {
+        npm run build
+        if ($LASTEXITCODE -ne 0) {
+            throw "Next.js build failed (exit $LASTEXITCODE)"
+        }
+    }
+    finally {
+        $env:BUILD_MODE = ""
+    }
 
     # 4. Compiling Electron Main Process
     Write-Host "Compiling Electron source..." -ForegroundColor Cyan
     npm run electron:build
+    if ($LASTEXITCODE -ne 0) {
+        throw "Electron TypeScript build failed (exit $LASTEXITCODE)"
+    }
 
     # 4b. Re-apply electron-builder npm-collector patch (Windows + NVM)
     Write-Host "Applying electron-builder npm-collector patch..." -ForegroundColor Cyan
     npm run fix:eb
+    if ($LASTEXITCODE -ne 0) {
+        throw "electron-builder patch script failed (exit $LASTEXITCODE)"
+    }
 
-    # 4. Packaging with electron-builder
+    # 5. Packaging with electron-builder (capture exit code from native command before Tee-Object)
     Write-Host "Running electron-builder for NSIS distribution..." -ForegroundColor Green
-    npx electron-builder --win --config electron-builder.yml | Tee-Object -FilePath "nsis_build.log"
+    $BuildLog = Join-Path $FrontendDir "nsis_build.log"
+    npx electron-builder --win --config electron-builder.yml 2>&1 | Tee-Object -FilePath $BuildLog
+    $BuilderExitCode = $LASTEXITCODE
+    if ($BuilderExitCode -ne 0) {
+        throw "electron-builder failed (exit $BuilderExitCode); see $BuildLog"
+    }
 
-    # 5. Copy installer to repository root for easier manual discovery
-    $CopyScript = Join-Path $PSScriptRoot "scripts\copy-installer-to-root.ps1"
-    if (Test-Path $CopyScript) {
+    # 6. Copy installer to repository root for easier manual discovery
+    $CopyScript = Join-Path $FrontendDir "scripts\copy-installer-to-root.ps1"
+    if (Test-Path -LiteralPath $CopyScript) {
         & powershell -NoProfile -ExecutionPolicy Bypass -File $CopyScript
+        if ($LASTEXITCODE -ne 0) {
+            throw "copy-installer-to-root.ps1 failed (exit $LASTEXITCODE)"
+        }
     }
     else {
         Write-Host "Warning: copy-installer-to-root script not found at $CopyScript" -ForegroundColor Yellow
     }
 
     Write-Host "`nBuild process finished. Installer is available in repo root and frontend/dist." -ForegroundColor Green
+    exit 0
 }
 catch {
     Write-Host "`nFATAL ERROR: $($_.Exception.Message)" -ForegroundColor Red
     Write-Host "Details: $($_.ScriptStackTrace)" -ForegroundColor Gray
-}
-finally {
-    Write-Host "`nPress any key to close this window..." -ForegroundColor Cyan
-    $null = $Host.UI.RawUI.ReadKey("NoEcho,IncludeKeyDown")
+    exit 1
 }
