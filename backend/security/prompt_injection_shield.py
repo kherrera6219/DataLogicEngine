@@ -96,7 +96,7 @@ _BASE64_OBFUSCATION_RE = re.compile(
     r"(?<![A-Za-z0-9+/=_-])[A-Za-z0-9+/]{24,}={0,2}(?![A-Za-z0-9+/=_-])"
 )
 _HEX_ONLY_RE = re.compile(r"^[0-9a-fA-F]+$")
-_ALPHA_IDENTIFIER_RE = re.compile(r"^(?:[A-Z]?[a-z]{2,})+$")
+_ALPHA_IDENTIFIER_RE = re.compile(r"^[A-Z]?[a-z]{2,}(?:[A-Z][a-z]{2,})*$")
 _HEX_ESCAPE_RUN_RE = re.compile(r"(?:\\x[0-9a-fA-F]{2}){4,}")
 _HEX_TOKEN_RE = re.compile(r"\b(?:0x)?([0-9a-fA-F]{24,})\b")
 _REMOTE_URI_PREFIX_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*://")
@@ -366,6 +366,15 @@ def _contains_base64_obfuscation(text: str) -> bool:
     for match in _BASE64_OBFUSCATION_RE.finditer(text):
         token = match.group(0)
         if _HEX_ONLY_RE.fullmatch(token) or _ALPHA_IDENTIFIER_RE.fullmatch(token):
+            continue
+        # Relative API paths share the Base64 alphabet. Only treat a path
+        # as a payload if it actually decodes to text. Decoded injection
+        # checks below inspect every candidate independently.
+        if (
+            token.startswith("/")
+            and "/" in token[1:]
+            and _try_decode_base64(token) is None
+        ):
             continue
         padded = token + ("=" * ((4 - len(token) % 4) % 4))
         try:
