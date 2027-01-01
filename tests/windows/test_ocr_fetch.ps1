@@ -19,7 +19,9 @@ function Invoke-FixtureVerify {
         throw "Unexpected verify command: $($args -join ' ')"
     }
     $Probe.Verifies++
-    $global:LASTEXITCODE = $Probe.VerifyExit
+    # Simulate the native command exit in prepare_ocr.ps1 only. The expected
+    # failure must not be inherited by the GitHub Actions PowerShell wrapper.
+    Set-Variable -Name LASTEXITCODE -Scope 1 -Value $Probe.VerifyExit
 }
 
 function Test-NativeOcrPrepare {

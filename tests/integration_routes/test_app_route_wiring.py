@@ -66,6 +66,9 @@ def test_unimplemented_context_expert_routes_answer_501_when_signed_in(
         start_runtime=False,
     )
     legacy_client = legacy_app.test_client()
+    unsigned = legacy_client.get("/api/contextual/experts")
+    assert unsigned.status_code == 401
+    assert unsigned.get_json()["code"] == "UNAUTHORIZED"
     monkeypatch.setattr(api_decorators, "check_api_auth", lambda: (True, object()))
     for path in (
         "/api/contextual/experts",

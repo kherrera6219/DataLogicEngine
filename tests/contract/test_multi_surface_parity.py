@@ -291,6 +291,8 @@ def test_socketio_event_contract_and_nonce_replay_guard() -> None:
 
 
 def test_desktop_ipc_signature_and_replay_protection(monkeypatch) -> None:
+    # This contract uses the process-local cache isolated below.
+    monkeypatch.delenv("REDIS_URL", raising=False)
     monkeypatch.setenv("FLASK_ENV", "production")
     monkeypatch.setenv("IS_DESKTOP_APP", "true")
     secret = "contract-test-install-secret"

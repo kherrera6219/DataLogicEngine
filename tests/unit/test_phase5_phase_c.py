@@ -90,6 +90,27 @@ def test_gateway_has_no_duplicate_quad_or_overlay_pipeline():
 
 
 def test_quad_engine_returns_gateway_contract_without_live_provider():
+    from core.persona.quad.quad_engine import create_quad_persona_engine
+
+    result = create_quad_persona_engine().process_query(
+        "Assess data retention policy", {"risk_domain": "compliance"}
+    )
+    rows = result["perspectives"]
+    assert len(rows) == 4
+    assert {row["persona"] for row in rows} == {
+        "Knowledge Expert",
+        "Sector Expert",
+        "Regulatory Expert",
+        "Compliance Expert",
+    }
+    for row in rows:
+        assert row["perspective"].strip()
+        assert "ImportError" not in row["perspective"]
+    assert result["confidence"] > 0
+    assert result["recommendations"]
+
+
+def test_archived_backend_quad_engine_stays_unregistered():
     """Retired legacy backend.quad_persona.quad_engine must stay absent (HD-8)."""
     import importlib.util
 

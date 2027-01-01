@@ -96,6 +96,10 @@ def test_authenticated_session_connect_accepted(app, monkeypatch):
 
 
 def test_desktop_ipc_credential_connect_and_replay_rejected(app, monkeypatch):
+    monkeypatch.delenv("REDIS_URL", raising=False)
+    monkeypatch.setattr(
+        "backend.security.desktop_local_auth._CONSUMED_REQUEST_NONCES", {}
+    )
     secret = "test-desktop-install-secret-value"
     monkeypatch.setenv("IS_DESKTOP_APP", "true")
     monkeypatch.setenv("DESKTOP_INSTALL_SECRET", secret)

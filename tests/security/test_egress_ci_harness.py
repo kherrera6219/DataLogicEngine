@@ -7,6 +7,7 @@ and deterministic fuzzing against ``EgressPolicy`` / ``GuardedHTTPTransport``.
 
 from __future__ import annotations
 
+import base64
 import ipaddress
 import json
 import logging
@@ -17,6 +18,7 @@ import subprocess
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import patch
 
@@ -179,31 +181,45 @@ def test_cr_b5_local_startup_governance_observability_ocr_make_zero_outbound_soc
         )
         fake_ps.parent.mkdir(parents=True)
         fake_ps.write_bytes(b"stub")
-        with (
-            patch.object(
-                image_ocr,
-                "_winrt_ocr_command",
-                return_value=[
-                    str(fake_ps),
-                    "-NoProfile",
-                    "-NonInteractive",
-                    "-EncodedCommand",
-                    "QQ==",
-                ],
-            ),
-            patch.object(
-                image_ocr.subprocess,
-                "run",
-                return_value=subprocess.CompletedProcess(
-                    args=[str(fake_ps)], returncode=0, stdout=b"ok", stderr=b""
-                ),
-            ) as run_mock,
-        ):
-            ocr_result = image_ocr.extract_image_text(png_bytes, "PNG")
-            assert ocr_result["text"] == "ok"
-            cmd = run_mock.call_args.args[0]
-            assert "-EncodedCommand" in cmd
-            assert not any("http://" in part or "https://" in part for part in cmd)
+        linux_exe = tmp_path / "tesseract"
+        linux_exe.write_bytes(b"stub")
+        # Scope platform and executable discovery to the OCR module. Exercise
+        # both command builders on every runner without starting any process.
+        host = SimpleNamespace(
+            environ={"SystemRoot": str(tmp_path)},
+            get_exec_path=lambda: [str(tmp_path)],
+        )
+        finder = SimpleNamespace(
+            which=lambda path: path if Path(path).is_file() else None
+        )
+        for platform in ("win32", "linux"):
+            with (
+                patch.object(image_ocr, "sys", SimpleNamespace(platform=platform)),
+                patch.object(image_ocr, "os", host),
+                patch.object(image_ocr, "shutil", finder),
+                patch.object(
+                    image_ocr.subprocess,
+                    "run",
+                    return_value=subprocess.CompletedProcess(
+                        args=[], returncode=0, stdout=b"ok", stderr=b""
+                    ),
+                ) as run_mock,
+            ):
+                ocr_result = image_ocr.extract_image_text(png_bytes, "PNG")
+                assert ocr_result["text"] == "ok"
+                run_mock.assert_called_once()
+                cmd = run_mock.call_args.args[0]
+                options = run_mock.call_args.kwargs
+                assert options["stdout"] == subprocess.PIPE
+                assert options["shell"] is False
+                if platform == "win32":
+                    assert cmd[0] == str(fake_ps)
+                    assert "-EncodedCommand" in cmd
+                    assert base64.b64decode(options["input"], validate=True) == prepared
+                else:
+                    assert cmd == [str(linux_exe), "stdin", "stdout", "-l", "eng"]
+                    assert options["input"] == prepared
+                assert not any("http://" in part or "https://" in part for part in cmd)
 
     assert attempts == []
 
@@ -228,6 +244,7 @@ def test_cr_b5_local_startup_governance_observability_ocr_make_zero_outbound_soc
                         "syslog_egress_denial",
                         "sso_retired_fail_closed",
                         "ocr_local_stdin_stdout",
+                        "ocr_subprocess_mocked_windows_and_linux",
                     ],
                 },
                 indent=2,

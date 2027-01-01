@@ -52,7 +52,15 @@ async def run_functional_tests():
     try:
         quad_engine = create_quad_persona_engine()
         assert quad_engine is not None
-        print("  ✓ PASS: core QuadPersonaEngine initializes")
+        result = quad_engine.process_query(
+            "Analyze data retention policy", {"region": "EU"}
+        )
+        assert len(result["perspectives"]) == 4
+        assert any(
+            row["persona"] == "Knowledge Expert" for row in result["perspectives"]
+        )
+        assert result["recommendations"]
+        print("  ✓ PASS: core QuadPersonaEngine combines four perspectives")
     except Exception as e:
         errors.append(f"QuadPersonaEngine: {e}")
         print(f"  ✗ FAIL: {e}")

@@ -627,7 +627,9 @@ def test_generate_compliance_report_with_counts(manager):
 
 def test_security_and_confidentiality_reject_short_16_byte_kek(manager, monkeypatch):
     """A 16-byte KEK secret must fail both SC-1 and SC-4 (32-byte minimum)."""
-    monkeypatch.setenv("ENCRYPTION_KEK_SECRET", "x" * 16)  # 16 bytes
+    monkeypatch.setenv(
+        "ENCRYPTION_KEK_SECRET", bytes(range(65, 81)).decode("ascii")
+    )  # 16 distinct bytes
     mock_mgr = MagicMock()
     mock_mgr.get_key_status.return_value = {"rotation_needed": False}
 

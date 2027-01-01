@@ -56,6 +56,12 @@ class TestSecurityHardening(unittest.TestCase):
         self.assertFalse(is_safe)
         self.assertTrue(any("obfuscation" in p for p in patterns))
 
+    def test_api_paths_are_not_encoded_prompts(self):
+        for path in ("/api/v1/gateway/sessions", "/api/v1/gateway/capabilities"):
+            with self.subTest(path=path):
+                safe, patterns = self.shield.analyze_prompt(f"What does {path} return?")
+                self.assertTrue(safe, patterns)
+
     def test_redact_dict(self):
         data = {
             "name": "Bob",
