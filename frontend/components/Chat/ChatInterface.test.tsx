@@ -269,6 +269,100 @@ describe('ChatInterface', () => {
     expect(api.trace.get).toHaveBeenCalledWith('run-1');
   });
 
+  function savedPairs(count: number) {
+    return Array.from({ length: count }, (_, index) => {
+      const saved = { run_id: `run-${index}`, timestamp: '12:00', created_at: '2026-12-31T12:00:00Z' };
+      return [
+        { ...saved, id: `q-${index}`, role: 'user' as const, content: `Question ${index}` },
+        { ...saved, id: `a-${index}`, role: 'assistant' as const, content: `Answer ${index}`, model_used: 'recorded' },
+      ];
+    }).flat();
+  }
+
+  it('opens at the newest turns, keeps the full send context and restores older evidence on demand', async () => {
+    const history = savedPairs(27);
+    history[1].content = stockNotice;
+    vi.mocked(api.chat.getSessionMessages).mockResolvedValueOnce({ messages: history });
+    vi.mocked(api.trace.get).mockResolvedValueOnce({
+      run_id: 'run-0', session_id: 'session-1', status: 'abstained', final_answer: stockNotice, created_at: null,
+      data_snapshot: { governed_mode: 'enhanced', source_ids: [], convergence: noSources },
+    });
+    (api.trace.getBundle as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      run_id: 'run-1', run: { run_id: 'run-1' }, citations: [], evidence_sources: [],
+    });
+    renderChatInterface();
+    await screen.findByText('Answer 26');
+    expect(screen.getAllByTestId('message-item')).toHaveLength(50);
+    expect(screen.queryByText('Question 1')).toBeNull();
+    expect(api.trace.get).not.toHaveBeenCalled();
+    await sendTestQuestion('Current turn');
+    await screen.findByText('Core Response');
+    const sent = vi.mocked(api.chat.sendMessage).mock.calls[0][0].messages;
+    expect(sent.map(message => message.content)).toEqual([...history.map(m => m.content), 'Current turn']);
+    expect(screen.getByText('Question 2')).toBeVisible();
+    const older = screen.getByText('Load earlier messages');
+    older.focus();
+    fireEvent.click(older);
+    await screen.findByText(/no supporting sources/i);
+    const rows = screen.getAllByTestId('message-item');
+    expect(rows).toHaveLength(56);
+    expect(rows[4]).toHaveFocus();
+    expect(rows[0]).toHaveTextContent('Question 0');
+    expect(rows.at(-1)).toHaveTextContent('Core Response');
+    expect(screen.queryByText('Load earlier messages')).toBeNull();
+    fireEvent.click(within(rows[3]).getByRole('button', { name: 'Sources' }));
+    expect(await screen.findByText(/No resolved citations/)).toBeVisible();
+    expect(api.trace.getBundle).toHaveBeenCalledWith('run-1');
+    expect(api.chat.getSessionMessages).toHaveBeenCalledTimes(1);
+    expect(api.chat.sendMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not request even the latest trace until its saved message is displayed', async () => {
+    const messages = savedPairs(26).map((message, index) => ({
+      ...message, run_id: index === 1 ? 'earlier' : undefined, model_used: undefined,
+    }));
+    vi.mocked(api.chat.getSessionMessages).mockResolvedValueOnce({ messages });
+    (api.trace.get as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      run_id: 'earlier', session_id: 'session-1', model_name: 'earlier-model',
+    });
+    renderChatInterface();
+    const earlier = await screen.findByText('Load earlier messages');
+    expect(api.trace.get).not.toHaveBeenCalled();
+    expect(api.trace.getStages).not.toHaveBeenCalled();
+    fireEvent.click(earlier);
+    expect(await screen.findByText('Answered by earlier-model')).toBeVisible();
+    expect(api.trace.get).toHaveBeenCalledTimes(1);
+    expect(api.trace.getStages).toHaveBeenCalledWith('earlier');
+  });
+
+  it('bounds trace reads across pages and discards late results on switch and reopen', async () => {
+    const history = savedPairs(26).map(message => ({ ...message, model_used: undefined }));
+    vi.mocked(api.chat.getSessionMessages)
+      .mockResolvedValueOnce({ messages: history })
+      .mockResolvedValueOnce({ messages: [{ id: 'other', role: 'user', content: 'Other history', timestamp: '12:01' }] })
+      .mockResolvedValueOnce({ messages: savedPairs(26) });
+    let finish!: (value: unknown) => void;
+    const delayed = new Promise(resolve => { finish = resolve; });
+    (api.trace.get as ReturnType<typeof vi.fn>).mockReturnValue(delayed);
+    renderChatInterface();
+    const earlier = await screen.findByText('Load earlier messages');
+    await waitFor(() => expect(api.trace.get).toHaveBeenCalledTimes(4));
+    expect(api.trace.get).toHaveBeenNthCalledWith(1, 'run-25');
+    fireEvent.click(earlier);
+    expect(screen.getByText('Question 0')).toBeVisible();
+    expect(api.trace.get).toHaveBeenCalledTimes(4);
+    fireEvent.click(screen.getByText('Session 2'));
+    await screen.findByText('Other history');
+    expect(screen.queryByText('Load earlier messages')).toBeNull();
+    fireEvent.click(screen.getByText('Session 1'));
+    await screen.findByText('Answer 25');
+    await act(async () => finish({ model_name: 'stale-model' }));
+    expect(screen.queryByText(/stale-model/)).toBeNull();
+    expect(api.trace.get).toHaveBeenCalledTimes(4);
+    expect(screen.getAllByTestId('message-item')).toHaveLength(50);
+    expect(screen.queryByText('Question 0')).toBeNull();
+  });
+
   it('uses the saved fallback preference for a desktop chat request', async () => {
     localStorage.setItem('dle.desktop.providerFallback', 'enabled');
     renderChatInterface();

@@ -32,7 +32,7 @@ import { TraceVisualizer } from './TraceVisualizer';
 import { ChatTracePanel } from './ChatTracePanel';
 import { OfflineQueueManager } from './OfflineQueueManager';
 import { ConfidenceDisplayCard } from './ConfidenceDisplayCard';
-import { chatUpload, formatMessageTimestamp, quotaMessage, reconcileHistory, uploadHints, uploadResult } from './chatOperations';
+import { chatUpload, formatMessageTimestamp, historyPageStart, quotaMessage, reconcileHistory, uploadHints, uploadResult } from './chatOperations';
 import { AnswerContent } from './AnswerContent';
 import { AnswerSources } from './AnswerSources';
 import { readLocalStorageItem } from '@/lib/state/storage';
@@ -163,7 +163,9 @@ function normalizeApiMessage(message: ApiChatMessage): ChatMessage {
     timestamp: formatMessageTimestamp(message.created_at ?? message.timestamp),
     modelUsed: message.model_used ?? undefined,
     providerUsed: message.provider_used ?? undefined,
-    modelStatus: message.model_used === null ? 'unavailable' : undefined,
+    modelStatus: message.model_used === null ? 'unavailable'
+      : message.role === 'assistant' && message.run_id && !unavailable && !message.model_used
+        ? 'loading' : undefined,
     unsupportedClaimCount: message.unsupported_claim_count,
     warnings: message.warnings,
     isEnhanced: message.is_enhanced,
@@ -204,7 +206,19 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
   const [providerBudget, setProviderBudget] = useState<ProviderBudgetSnapshot | null>(null);
   const [mode, setMode] = useState<'chat' | 'quad'>('chat');
   const [currentSessionId, setCurrentSessionId] = useState<string | null>(null);
-  const { viewport: messageViewport, showJumpToLatest, jumpToLatest } = useMessageViewport(messages, currentSessionId);
+  // Preserve the complete transcript for sends, replay and live reconciliation.
+  // The opening boundary stays put as new replies arrive.
+  const [historyWindow, setHistoryWindow] = useState<{
+    start: number;
+    loadTraces: (start: number) => void;
+  } | null>(null);
+  const hiddenCount = historyWindow?.start ?? 0;
+  const visibleMessages = useMemo(
+    () => hiddenCount ? messages.slice(hiddenCount) : messages, [messages, hiddenCount],
+  );
+  const { viewport: messageViewport, showJumpToLatest, jumpToLatest, preserveReadingPosition } =
+    useMessageViewport(visibleMessages, currentSessionId);
+  useEffect(() => { historyWindow?.loadTraces(historyWindow.start); }, [historyWindow]);
   const [historyRefresh, setHistoryRefresh] = useState(0);
   const [queueRevision, setQueueRevision] = useState(0);
   const [historyError, setHistoryError] = useState(false);
@@ -323,21 +337,21 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
         setHistoryError(false);
         if (!Array.isArray(data.messages)) throw new Error('Invalid message history');
         if (data.messages.length) {
-          const history = data.messages.map(normalizeApiMessage).map((message) => (
-            message.role === 'assistant' && !message.notice && message.runId && !message.modelUsed && !message.modelStatus
-              ? { ...message, modelStatus: 'loading' as const }
-              : message
-          ));
+          const history = data.messages.map(normalizeApiMessage);
           setMessages(current => reconcileHistory(history, current));
-          const runIds = [...new Set(history.filter((message) =>
-            message.role === 'assistant' && message.runId && !message.notice &&
-            (message.modelStatus === 'loading' || needsAbstentionCheck(message.content))
-          ).map((message) => message.runId!))];
-          // Bound concurrent local requests for long conversations.
-          let nextRun = 0;
+          // Walk only the displayed part of this snapshot, newest first.
+          // Repeated clicks extend the same four-worker queue.
+          const requested = new Set<string>();
+          let next = history.length;
+          let boundary = next;
+          let workers = 0;
           const loadTraceMetadata = async () => {
-            while (!cancelled && nextRun < runIds.length) {
-              const runId = runIds[nextRun++];
+            while (!cancelled && next > boundary) {
+              const saved = history[--next];
+              const runId = saved.runId;
+              if (saved.role !== 'assistant' || !runId || saved.notice || requested.has(runId)
+                || (saved.modelStatus !== 'loading' && !needsAbstentionCheck(saved.content))) continue;
+              requested.add(runId);
               try {
                 const trace = await api.trace.get(runId);
                 if (cancelled) return;
@@ -372,7 +386,18 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
               }
             }
           };
-          void Promise.all(Array.from({ length: Math.min(4, runIds.length) }, () => loadTraceMetadata()));
+          const loadTraces = (start: number) => {
+            boundary = start;
+            while (!cancelled && workers < 4 && next > boundary) {
+              workers++;
+              void loadTraceMetadata().finally(() => { workers--; });
+            }
+          };
+          const openingStart = historyPageStart(history, history.length);
+          setHistoryWindow(previous => ({
+            start: Math.min(previous?.start ?? openingStart, openingStart),
+            loadTraces,
+          }));
         }
       } catch (err) {
         if (cancelled) return;
@@ -744,6 +769,7 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
     setHistoryError(false);
     activeRequestRef.current = null;
     setCurrentSessionId(null);
+    setHistoryWindow(null);
     draftSessionIdRef.current = null;
     sessionCreationRef.current = null;
     setMessages([]);
@@ -769,6 +795,7 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
     setIsLoading(false);
     setActiveRequestId(null);
     setActiveStageName(null);
+    setHistoryWindow(null);
     setCurrentSessionId(id);
   };
 
@@ -869,7 +896,7 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
     () => messages.some((message) => message.role === 'user'),
     [messages]
   );
-  const selectedTraceId = activeRequestId || [...messages].reverse().find((message) => message.runId)?.runId || null;
+  const selectedTraceId = activeRequestId || visibleMessages.findLast((message) => message.runId)?.runId || null;
   const searchNote = searchExplanation(recordedTrace?.stages, recordedTrace?.runId);
 
   useEffect(() => {
@@ -1040,8 +1067,21 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
               </div>
          )}
          <div ref={messageViewport} className={cn('min-h-0 space-y-6 overflow-y-auto overscroll-contain px-4 sm:px-6', messages.length ? 'flex-1 py-5' : 'h-0')} data-testid="messages-container" aria-live="polite" aria-busy={isLoading}>
-            {messages.map((msg) => (
-                <div key={msg.id} data-testid="message-item" className="mx-auto flex max-w-4xl gap-3">
+            {historyWindow && hiddenCount > 0 && (
+              <div className="flex justify-center">
+                <Button type="button" variant="outline" className="gap-2 rounded-full text-sm"
+                  onClick={event => {
+                    preserveReadingPosition(event.currentTarget);
+                    setHistoryWindow({ ...historyWindow, start: historyPageStart(messages, hiddenCount) });
+                  }}>
+                  <ArrowUp aria-hidden="true" className="h-4 w-4" />
+                  Load earlier messages
+                  <span className="text-xs text-slate-600 dark:text-slate-400">({hiddenCount.toLocaleString()} left)</span>
+                </Button>
+              </div>
+            )}
+            {visibleMessages.map((msg) => (
+                <div key={msg.id} data-testid="message-item" tabIndex={-1} className="mx-auto flex max-w-4xl gap-3 focus-visible:outline-2 focus-visible:outline-blue-500">
                    <div className={cn('min-w-0 space-y-2 [overflow-wrap:anywhere]', msg.role === 'user'
                      ? 'ml-auto max-w-[85%] rounded-2xl rounded-br-md bg-blue-50 px-4 py-3 dark:bg-blue-950/60'
                      : 'flex-1')}>

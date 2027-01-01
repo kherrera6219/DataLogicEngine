@@ -11,17 +11,20 @@ function reply(id: string, top: number, height: number): Turn {
 }
 
 function Conversation({ turns, session = 'one' }: { turns: Turn[]; session?: string }) {
-  const { viewport, showJumpToLatest, jumpToLatest } = useMessageViewport(turns, session);
+  const { viewport, showJumpToLatest, jumpToLatest, preserveReadingPosition } = useMessageViewport(turns, session);
   return (
     <>
       <div data-testid="pane" ref={viewport}>
         {turns.map(turn => (
-          <div key={turn.id} data-testid="message-item">
+          <div key={turn.id} data-testid="message-item" data-top={turn.top} data-height={turn.height} tabIndex={-1}>
             <span>Model and status</span>
             <div data-message-body data-top={turn.top} data-height={turn.height}>{turn.content}</div>
           </div>
         ))}
       </div>
+      {turns[0]?.id === 'anchor' && (
+        <button type="button" onClick={event => preserveReadingPosition(event.currentTarget)}>Load earlier</button>
+      )}
       {showJumpToLatest && <button type="button" onClick={jumpToLatest}>Jump to latest</button>}
       <textarea aria-label="Composer" />
     </>
@@ -42,6 +45,31 @@ describe('message viewport', () => {
   });
 
   afterEach(() => { vi.restoreAllMocks(); });
+
+  it('holds the reading position through a prepend, live reply and late metadata until manual scrolling', () => {
+    const { rerender } = render(<Conversation turns={[reply('anchor', 55, 250), reply('tail', 420, 100)]} />);
+    const pane = screen.getByTestId('pane');
+    pane.scrollTop = 85;
+    fireEvent.scroll(pane);
+    const anchor = screen.getByText('anchor');
+    const offset = anchor.getBoundingClientRect().top;
+    const load = screen.getByText('Load earlier');
+    load.focus();
+    fireEvent.click(load);
+    const expanded = (height: number) => [
+      reply('older', 10, height), reply('anchor', 55 + height, 250),
+      reply('tail', 420 + height, 100), reply('live', 560 + height, 270),
+    ];
+    rerender(<Conversation turns={expanded(300)} />);
+    expect(anchor.getBoundingClientRect().top).toBe(offset);
+    expect(anchor.closest('[data-testid="message-item"]')).toHaveFocus();
+    rerender(<Conversation turns={expanded(358)} />);
+    expect(anchor.getBoundingClientRect().top).toBe(offset);
+    pane.scrollTop = 10;
+    fireEvent.scroll(pane);
+    rerender(<Conversation turns={expanded(380)} />);
+    expect(pane.scrollTop).toBe(10);
+  });
 
   it('reveals an asynchronous reply without scrolling the page or losing the start of a long answer', () => {
     const question: Turn = { ...reply('question', 20, 40), role: 'user' };
