@@ -6,17 +6,35 @@
 |---|---|
 | Document ID | DLE-00-005 |
 | Title | Documentation collection changelog |
-| Document version | v1.0.55 |
+| Document version | v1.0.56 |
 | Last updated | 2027-01-01 |
 | Status | Reference |
 | Owner | Platform Engineering |
 | Audience | Readers, maintainers and reviewers |
 | Product version | 4.6.0 |
-| Collection release | 2027.01.01.1 |
+| Collection release | 2027.01.01.2 |
 
 Generated from the [document register](document-register.json).
 
 See the [application changelog](../CHANGELOG.md) for product changes.
+
+## 2027.01.01.2 · Application 4.6.0
+
+Include the January 1 Windows checkpoint, the archived persona module and links to the gateway and cryptography guides.
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.56 | Document register |
+| DLE-00-004 | 1.0.56 | Master documentation index |
+| DLE-00-005 | 1.0.56 | Documentation collection changelog |
+| DLE-00-006 | 1.0.56 | Documentation portal |
+| DLE-00-007 | 2.20.57 | Collection version |
+| DLE-00-008 | 1.0.56 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.55 | Governed trace explorer |
+| DLE-90-002 | 1.0.56 | Documentation bill of materials |
+| DLE-90-003 | 1.0.56 | Documentation disposition crosswalk |
+| DLE-99-210 | 1.0.0 | Archived legacy backend quad persona package |
+| DLE-ROOT-001 | 3.3.1 | Product entry point |
 
 ## 2027.01.01.1 · Application 4.6.0
 
