@@ -6,6 +6,7 @@ import { spawn, spawnSync, ChildProcess } from 'child_process';
 import * as os from 'os';
 import * as fs from 'fs';
 import * as crypto from 'crypto';
+import * as net from 'net';
 import { runBoundedShutdown, shutdownBudget } from './lifecycle';
 import { loadOrCreateSecret, readSecret } from './protected-secret';
 import { evaluateUpdateTrustPolicy, type ReleaseTrustPolicy } from './update-trust';
@@ -41,10 +42,14 @@ for (const stream of [process.stdout, process.stderr]) {
 let mainWindow: BrowserWindow | null = null;
 let splashWindow: BrowserWindow | null = null;
 let backendProcess: ChildProcess | null = null;
+let backendPort: number | null = null;
 let desktopInstallSecret = '';
 let updateCheckTimer: NodeJS.Timeout | null = null;
 let intentionalBackendShutdown = false;
 let backendRestartAttempts = 0;
+let backendRestartTimer: NodeJS.Timeout | null = null;
+let backendHealthyResetTimer: NodeJS.Timeout | null = null;
+let backendQuitTimer: NodeJS.Timeout | null = null;
 let gracefulQuitStarted = false;
 let shutdownTiming = shutdownBudget({});
 let clockDriftTimer: NodeJS.Timeout | null = null;
@@ -98,6 +103,7 @@ const MAX_DESKTOP_LOG_FILE_BYTES = 5 * 1024 * 1024;
 const MAX_DESKTOP_LOG_BACKUPS = 4;
 const AUTO_UPDATE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
 const BACKEND_HEALTH_TIMEOUT_MS = 180 * 1000;
+const BACKEND_HEALTHY_UPTIME_RESET_MS = 60 * 1000;
 const MAX_BACKEND_RESTART_ATTEMPTS = 3;
 const DESKTOP_SECRET_ROTATION_DAYS = 180;
 const PATH_CAPABILITY_TTL_MS = 5 * 60 * 1000;
@@ -113,6 +119,113 @@ const updateState: UpdateState = {
   availableVersion: null,
   message: 'Auto-update is disabled.',
 };
+
+function requireBackendPort(): number {
+  if (backendPort === null || !Number.isInteger(backendPort) || backendPort <= 0) {
+    throw new Error('Backend loopback port has not been allocated');
+  }
+  return backendPort;
+}
+
+function backendUrl(pathname: string): string {
+  return `http://127.0.0.1:${requireBackendPort()}${pathname}`;
+}
+
+function findFreeLoopbackPort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const server = net.createServer();
+    server.unref();
+    server.on('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const address = server.address();
+      if (!address || typeof address === 'string') {
+        server.close(() => reject(new Error('Unable to determine allocated loopback port')));
+        return;
+      }
+      const { port } = address;
+      server.close((closeErr) => {
+        if (closeErr) {
+          reject(closeErr);
+          return;
+        }
+        resolve(port);
+      });
+    });
+  });
+}
+
+function clearBackendQuitTimer(): void {
+  if (backendQuitTimer) {
+    clearTimeout(backendQuitTimer);
+    backendQuitTimer = null;
+  }
+}
+
+function clearBackendLifecycleTimers(): void {
+  if (backendRestartTimer) {
+    clearTimeout(backendRestartTimer);
+    backendRestartTimer = null;
+  }
+  if (backendHealthyResetTimer) {
+    clearTimeout(backendHealthyResetTimer);
+    backendHealthyResetTimer = null;
+  }
+  clearBackendQuitTimer();
+}
+
+function clearAllDesktopTimers(): void {
+  clearBackendLifecycleTimers();
+  if (updateCheckTimer) {
+    clearInterval(updateCheckTimer);
+    updateCheckTimer = null;
+  }
+  if (clockDriftTimer) {
+    clearInterval(clockDriftTimer);
+    clockDriftTimer = null;
+  }
+}
+
+function terminateBackendProcess(proc: ChildProcess | null): void {
+  if (!proc || proc.exitCode !== null) {
+    return;
+  }
+  intentionalBackendShutdown = true;
+  const pid = proc.pid;
+  if (os.platform() === 'win32' && typeof pid === 'number' && pid > 0) {
+    const result = spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], {
+      encoding: 'utf8',
+      windowsHide: true,
+      timeout: 10_000,
+      env: helperEnvironment(process.env),
+    });
+    if (result.status !== 0 && proc.exitCode === null) {
+      appendDesktopLog(
+        'WARN',
+        `taskkill exited with status ${String(result.status)} for backend PID ${pid}; falling back to process.kill().`,
+      );
+      try {
+        proc.kill();
+      } catch {
+        // Process may have exited between taskkill and fallback kill.
+      }
+    }
+    return;
+  }
+  try {
+    proc.kill();
+  } catch {
+    // Process may have already exited.
+  }
+}
+
+function desktopContentSecurityPolicyForBackendPort(port: number | null): string {
+  const basePolicy = desktopContentSecurityPolicy();
+  if (port === null || port === 5000) {
+    return basePolicy;
+  }
+  const extraOrigins = `http://localhost:${port} http://127.0.0.1:${port} ws://localhost:${port} ws://127.0.0.1:${port}`;
+  return basePolicy.replace('connect-src ', `connect-src ${extraOrigins} `);
+}
 
 async function responseJson<T>(response: Response): Promise<T> {
   return (await response.json()) as T;
@@ -820,7 +933,7 @@ async function notifyBackendLifecycleEvent(
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await desktopFetch(
-      'http://127.0.0.1:5000/api/v1/system/lifecycle/event',
+      backendUrl('/api/v1/system/lifecycle/event'),
       {
         method: 'POST',
         body: JSON.stringify({ event }),
@@ -899,7 +1012,7 @@ async function waitForBackendReady(timeoutMs = BACKEND_HEALTH_TIMEOUT_MS): Promi
       return false;
     }
     try {
-      const response = await fetch('http://127.0.0.1:5000/ready', {
+      const response = await fetch(backendUrl('/ready'), {
         // A half-open loopback connection must not freeze the entire startup
         // deadline. Each probe gets a short bound and the outer loop retries.
         signal: AbortSignal.timeout(2_000),
@@ -975,7 +1088,7 @@ app.on('ready', async () => {
       setHeaderValue(requestHeaders, 'X-DataLogic-Desktop', 'true');
     }
 
-    if (isLocalServiceRequest(details.url, 5000)) {
+    if (backendPort !== null && isLocalServiceRequest(details.url, backendPort)) {
       setHeaderValue(requestHeaders, 'X-DataLogic-Desktop', 'true');
       const timestamp = Math.floor(Date.now() / 1000).toString();
       const requestNonce = crypto.randomBytes(24).toString('base64url');
@@ -1006,7 +1119,7 @@ app.on('ready', async () => {
     callback({
       responseHeaders: {
         ...details.responseHeaders,
-        'Content-Security-Policy': [desktopContentSecurityPolicy()]
+        'Content-Security-Policy': [desktopContentSecurityPolicyForBackendPort(backendPort)]
       }
     });
   });
@@ -1015,6 +1128,18 @@ app.on('ready', async () => {
     ensureManagedPodmanMachineAvailable();
   } catch (error) {
     const message = error instanceof Error ? error.message : 'The local data runtime is unavailable.';
+    appendDesktopLog('ERROR', message);
+    splashWindow?.close();
+    dialog.showErrorBox('DataLogicEngine could not start', message);
+    app.quit();
+    return;
+  }
+
+  try {
+    backendPort = await findFreeLoopbackPort();
+    appendDesktopLog('INFO', `Allocated dynamic backend loopback port: ${backendPort}`);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Unable to allocate a local port.';
     appendDesktopLog('ERROR', message);
     splashWindow?.close();
     dialog.showErrorBox('DataLogicEngine could not start', message);
@@ -1126,7 +1251,7 @@ function launchBackend() {
   const env: NodeJS.ProcessEnv = {
     ...dotenvKeys,       // .env values first (lowest priority)
     ...process.env,      // Electron inherited env overrides .env
-    PORT: '5000', 
+    PORT: String(requireBackendPort()),
     FLASK_ENV: isDev ? 'development' : 'production',
     IS_DESKTOP_APP: 'true',
     SESSION_COOKIE_SECURE: 'false',
@@ -1162,21 +1287,47 @@ function launchBackend() {
   secureDirectoryBestEffort(path.join(runtimeDir, 'cache', 'huggingface'));
   secureDirectoryBestEffort(path.join(runtimeDir, 'cache', 'nltk_data'));
 
-  backendProcess = spawn(pythonPath, args, { env, cwd: runtimeDir });
+  const child = spawn(pythonPath, args, { env, cwd: runtimeDir });
+  backendProcess = child;
 
-  backendProcess.stdout?.on('data', (data) => {
+  if (backendHealthyResetTimer) {
+    clearTimeout(backendHealthyResetTimer);
+    backendHealthyResetTimer = null;
+  }
+  backendHealthyResetTimer = setTimeout(() => {
+    backendHealthyResetTimer = null;
+    if (
+      backendProcess === child &&
+      child.exitCode === null &&
+      !intentionalBackendShutdown &&
+      backendRestartAttempts > 0
+    ) {
+      backendRestartAttempts = 0;
+      appendDesktopLog('INFO', 'Reset backend restart counter after healthy uptime.');
+    }
+  }, BACKEND_HEALTHY_UPTIME_RESET_MS);
+  backendHealthyResetTimer.unref?.();
+
+  child.stdout?.on('data', (data) => {
     const log = redactDesktopLogText(data.toString(), os.homedir());
     mainWindow?.webContents.send('backend-log', log);
     appendDesktopLog('INFO', `[Backend] ${log}`);
   });
 
-  backendProcess.stderr?.on('data', (data) => {
+  child.stderr?.on('data', (data) => {
     const log = redactDesktopLogText(data.toString(), os.homedir());
     mainWindow?.webContents.send('backend-error', log);
     appendDesktopLog('ERROR', `[Backend Error] ${log}`);
   });
 
-  backendProcess.on('close', (code) => {
+  child.on('close', (code) => {
+    if (backendHealthyResetTimer) {
+      clearTimeout(backendHealthyResetTimer);
+      backendHealthyResetTimer = null;
+    }
+    if (intentionalBackendShutdown || gracefulQuitStarted) {
+      clearBackendQuitTimer();
+    }
     appendDesktopLog('WARN', `Backend process exited with code ${String(code)}`);
     if (!intentionalBackendShutdown && backendRestartAttempts < MAX_BACKEND_RESTART_ATTEMPTS) {
       backendRestartAttempts += 1;
@@ -1184,7 +1335,13 @@ function launchBackend() {
         'WARN',
         `Restarting backend after unexpected exit (${backendRestartAttempts}/${MAX_BACKEND_RESTART_ATTEMPTS}).`,
       );
-      setTimeout(() => startBackend(), 1500);
+      if (backendRestartTimer) {
+        clearTimeout(backendRestartTimer);
+      }
+      backendRestartTimer = setTimeout(() => {
+        backendRestartTimer = null;
+        startBackend();
+      }, 1500);
       return;
     }
     if (!intentionalBackendShutdown && backendRestartAttempts >= MAX_BACKEND_RESTART_ATTEMPTS) {
@@ -1208,35 +1365,46 @@ app.on('window-all-closed', () => {
 
 app.on('before-quit', (event) => {
   if (gracefulQuitStarted || !backendProcess || backendProcess.exitCode !== null) {
+    clearAllDesktopTimers();
     return;
   }
   event.preventDefault();
   gracefulQuitStarted = true;
   intentionalBackendShutdown = true;
+  if (backendRestartTimer) {
+    clearTimeout(backendRestartTimer);
+    backendRestartTimer = null;
+  }
+  if (backendHealthyResetTimer) {
+    clearTimeout(backendHealthyResetTimer);
+    backendHealthyResetTimer = null;
+  }
+  clearBackendQuitTimer();
+  backendQuitTimer = setTimeout(() => {
+    backendQuitTimer = null;
+    terminateBackendProcess(backendProcess);
+    app.quit();
+  }, shutdownTiming.terminationMs + 2000);
+  backendQuitTimer.unref?.();
+
   void runBoundedShutdown(
     () => notifyBackendLifecycleEvent('shutdown'),
     () => {
-      intentionalBackendShutdown = true;
-      backendProcess?.kill();
+      terminateBackendProcess(backendProcess);
     },
     shutdownTiming.terminationMs,
-  ).finally(() => app.quit());
+  ).finally(() => {
+    clearBackendQuitTimer();
+    app.quit();
+  });
 });
 
 app.on('quit', () => {
-  if (updateCheckTimer) {
-    clearInterval(updateCheckTimer);
-    updateCheckTimer = null;
-  }
-  if (clockDriftTimer) {
-    clearInterval(clockDriftTimer);
-    clockDriftTimer = null;
-  }
+  clearAllDesktopTimers();
 
   if (backendProcess) {
     console.log('Terminating Python backend...');
-    intentionalBackendShutdown = true;
-    backendProcess.kill();
+    terminateBackendProcess(backendProcess);
     appendDesktopLog('INFO', 'Backend process termination requested.');
   }
 });
@@ -1265,7 +1433,7 @@ ipcMain.handle('get-db-status', async (event, ...args: unknown[]) => {
   }
 
   try {
-    const response = await desktopFetch('http://127.0.0.1:5000/api/v1/system/diagnostics/health');
+    const response = await desktopFetch(backendUrl('/api/v1/system/diagnostics/health'));
     const payload = await responseJson<{
       runtime?: {
         phase?: string;
@@ -1303,7 +1471,7 @@ ipcMain.handle('quad-analysis-status', async (event, ...args: unknown[]) => {
   }
 
   try {
-    const response = await desktopFetch('http://127.0.0.1:5000/api/v1/gateway/quad-analysis-status');
+    const response = await desktopFetch(backendUrl('/api/v1/gateway/quad-analysis-status'));
     const payload = await responseJson<{
       pod_count?: number;
       collective_confidence?: number;
@@ -1326,7 +1494,7 @@ ipcMain.handle('dmrf-status', async (event, ...args: unknown[]) => {
   }
 
   try {
-    const response = await desktopFetch('http://127.0.0.1:5000/api/v1/gateway/dmrf-status');
+    const response = await desktopFetch(backendUrl('/api/v1/gateway/dmrf-status'));
     const payload = await responseJson<{
       status?: string;
       tier?: string | null;
@@ -1353,7 +1521,7 @@ ipcMain.handle('dsqp-persona-profiles', async (event, ...args: unknown[]) => {
   }
 
   try {
-    const response = await desktopFetch('http://127.0.0.1:5000/api/v1/gateway/dsqp-persona-profiles');
+    const response = await desktopFetch(backendUrl('/api/v1/gateway/dsqp-persona-profiles'));
     const payload = await responseJson<{
       success?: boolean;
       profiles?: unknown[];
@@ -1378,7 +1546,7 @@ ipcMain.handle('network-status', async (event, ...args: unknown[]) => {
   }
 
   try {
-    const response = await desktopFetch('http://127.0.0.1:5000/api/v1/gateway/network-status');
+    const response = await desktopFetch(backendUrl('/api/v1/gateway/network-status'));
     const payload = await responseJson<{
       state?: string;
       last_checked?: string;
@@ -1420,7 +1588,7 @@ ipcMain.handle('reasoning-layer-progress', async (event, ...args: unknown[]) => 
   }
 
   try {
-    const response = await desktopFetch('http://127.0.0.1:5000/api/v1/trace/live-progress');
+    const response = await desktopFetch(backendUrl('/api/v1/trace/live-progress'));
     if (!response.ok) {
       throw new Error(`Backend returned ${response.status}`);
     }
@@ -1447,7 +1615,7 @@ ipcMain.handle('ka-execution-feed', async (event, ...args: unknown[]) => {
   }
 
   try {
-    const response = await desktopFetch('http://127.0.0.1:5000/api/v1/trace/ka-execution-feed?limit=20');
+    const response = await desktopFetch(backendUrl('/api/v1/trace/ka-execution-feed?limit=20'));
     if (!response.ok) {
       throw new Error(`Backend returned ${response.status}`);
     }
@@ -1463,7 +1631,7 @@ ipcMain.handle('get-desktop-storage-metrics', async (event, ...args: unknown[]) 
     return null;
   }
 
-  const response = await desktopFetch('http://127.0.0.1:5000/api/v1/storage/desktop-metrics');
+  const response = await desktopFetch(backendUrl('/api/v1/storage/desktop-metrics'));
   const payload = await responseJson<{ data?: unknown }>(response);
   return payload?.data ?? payload;
 });
@@ -1526,7 +1694,7 @@ ipcMain.handle('run-database-backup', async (event, payload?: unknown, ...args: 
     : undefined;
 
   const response = await withCancellableDesktopOperation(operationId, (signal) =>
-    desktopIpcFetch('http://127.0.0.1:5000/api/v1/storage/backup', 'backup', {
+    desktopIpcFetch(backendUrl('/api/v1/storage/backup'), 'backup', {
       method: 'POST',
       body: JSON.stringify({ target_dir: targetDir, recovery_secret: recoverySecret }),
       signal,
@@ -1662,8 +1830,8 @@ ipcMain.handle('run-local-ingestion', async (event, payload?: unknown, ...args: 
       : {}),
   };
   const endpoint = asyncMode
-    ? 'http://127.0.0.1:5000/api/v1/ingestion/local/async'
-    : 'http://127.0.0.1:5000/api/v1/ingestion/local';
+    ? backendUrl('/api/v1/ingestion/local/async')
+    : backendUrl('/api/v1/ingestion/local');
   const response = await withCancellableDesktopOperation(operationId, (signal) =>
     desktopIpcFetch(endpoint, 'ingestion', {
       method: 'POST',
