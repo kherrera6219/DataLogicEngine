@@ -10,11 +10,14 @@ import hashlib
 import json
 import logging
 import os
+import re
 import time
 import uuid
 from datetime import UTC, datetime
+from typing import Any
 
 from flask import Blueprint, current_app, g, has_app_context, jsonify, request
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from backend.auth.api_decorators import (
     api_admin_required,
@@ -142,8 +145,156 @@ def get_fallback_mcp_manager():
     return mcp_manager
 
 
-def _mcp_error(message, status=500):
-    return jsonify({"success": False, "error": message}), status
+def _mcp_error(message, status=500, *, code: str | None = None):
+    payload: dict[str, Any] = {"success": False, "error": message}
+    if code is not None:
+        payload["code"] = code
+    return jsonify(payload), status
+
+
+_SEMVER_RE = re.compile(
+    r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)"
+    r"(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?"
+    r"(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$"
+)
+
+
+def _validate_non_empty_schema(value: Any, *, field_name: str) -> dict[str, Any]:
+    if not isinstance(value, dict) or not value:
+        raise MCPPolicyError(
+            "MCP_SCHEMA_INVALID",
+            f"{field_name} must be a non-empty JSON schema object",
+        )
+    return value
+
+
+class _MCPServerCreateDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(..., min_length=1, max_length=128)
+    version: str = Field(default="1.0.0")
+    description: str = Field(default="")
+    config: dict[str, Any] | None = None
+    credentials: dict[str, Any] | None = None
+    metadata: dict[str, Any] = Field(default_factory=dict)
+    tools: list[dict[str, Any]] | None = None
+    input_schema: dict[str, Any] | None = None
+    inputSchema: dict[str, Any] | None = None
+    # Optional flat stdio definition fields (legacy flat registration payloads).
+    transport: str | None = None
+    protocol_version: str | None = None
+    command: str | None = None
+    args: list[str] | None = None
+    cwd: str | None = None
+    env: dict[str, Any] | None = None
+    credential_env: dict[str, Any] | None = None
+    file_roots: list[str] | None = None
+    allowed_executables: list[str] | None = None
+    network_destinations: list[str] | None = None
+    requested_scopes: list[str] | None = None
+    limits: dict[str, Any] | None = None
+
+    @field_validator("name")
+    @classmethod
+    def _strip_name(cls, v: str) -> str:
+        stripped = v.strip()
+        if not stripped:
+            raise ValueError("Server name is required")
+        return stripped
+
+    @field_validator("version")
+    @classmethod
+    def _check_semver(cls, v: str) -> str:
+        stripped = v.strip()
+        if not _SEMVER_RE.fullmatch(stripped):
+            raise ValueError("version must be a valid semantic version string")
+        return stripped
+
+
+class _MCPClientCreateDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(default="DataLogicEngine", min_length=1, max_length=128)
+    version: str = Field(default="1.0.0")
+
+    @field_validator("name")
+    @classmethod
+    def _strip_name(cls, v: str) -> str:
+        stripped = v.strip()
+        if not stripped:
+            raise ValueError("Client name is required")
+        return stripped
+
+    @field_validator("version")
+    @classmethod
+    def _check_semver(cls, v: str) -> str:
+        stripped = v.strip()
+        if not _SEMVER_RE.fullmatch(stripped):
+            raise ValueError("version must be a valid semantic version string")
+        return stripped
+
+
+class _MCPConsentApproveDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    command_fingerprint: str = Field(..., min_length=1)
+    approved_scopes: list[str] = Field(default_factory=list)
+
+
+class _MCPToolCallDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    arguments: dict[str, Any] = Field(default_factory=dict)
+    context: dict[str, Any] | None = None
+
+
+class _MCPPromptGetDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    arguments: dict[str, Any] = Field(default_factory=dict)
+
+
+class _MCPConsoleDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    command: str = Field(..., min_length=1)
+
+
+def _validation_error_response(
+    exc: ValidationError, *, default_code: str = "MCP_REQUEST_INVALID"
+):
+    errors = exc.errors(include_url=False)
+    has_version_error = any(
+        err.get("loc") and "version" in err["loc"] for err in errors
+    )
+    code = "MCP_VERSION_INVALID" if has_version_error else default_code
+    message = (
+        errors[0].get("msg", "Invalid MCP request payload")
+        if errors
+        else "Invalid MCP request payload"
+    )
+    return jsonify({"success": False, "error": message, "code": code}), 400
+
+
+def _read_json_object(*, allow_empty: bool = False):
+    """Parse JSON body and reject non-dict JSON values with HTTP 400."""
+    raw_bytes = request.get_data(cache=True)
+    if not raw_bytes or not raw_bytes.strip():
+        if allow_empty:
+            return {}, None
+        return None, _mcp_error(
+            "Request body must be a JSON object",
+            400,
+            code="MCP_INVALID_JSON_OBJECT",
+        )
+    parsed = request.get_json(silent=True)
+    if not isinstance(parsed, dict):
+        return None, _mcp_error(
+            "Request body must be a JSON object",
+            400,
+            code="MCP_INVALID_JSON_OBJECT",
+        )
+    return parsed, None
 
 
 def _principal_id() -> str:
@@ -556,7 +707,9 @@ def _without_caller_context(payload: dict) -> dict:
 def mcp_rpc():
     """Handle active MCP JSON-RPC requests, including sampling and subscriptions."""
     try:
-        payload = request.get_json() or {}
+        payload, err = _read_json_object(allow_empty=False)
+        if err is not None:
+            return err
         if _caller_supplied_identity_context(payload):
             return jsonify(
                 {
@@ -635,14 +788,68 @@ def list_servers():
 def create_server():
     """Register a validated stdio connector without executing it."""
     try:
-        data = request.get_json(silent=True) or {}
+        raw_data, err = _read_json_object(allow_empty=False)
+        if err is not None:
+            return err
 
-        name = str(data.get("name") or "").strip()
-        version = data.get("version", "1.0.0")
-        description = data.get("description", "")
+        try:
+            dto = _MCPServerCreateDTO.model_validate(raw_data)
+        except ValidationError as exc:
+            return _validation_error_response(exc, default_code="MCP_REQUEST_INVALID")
 
-        if not name:
-            return jsonify({"success": False, "error": "Server name is required"}), 400
+        name = dto.name
+        version = dto.version
+        description = dto.description
+        data = raw_data
+
+        if dto.input_schema is not None:
+            _validate_non_empty_schema(dto.input_schema, field_name="input_schema")
+        if dto.inputSchema is not None:
+            _validate_non_empty_schema(dto.inputSchema, field_name="inputSchema")
+        if dto.tools is not None:
+            for idx, tool_def in enumerate(dto.tools):
+                if (
+                    not isinstance(tool_def, dict)
+                    or not str(tool_def.get("name") or "").strip()
+                ):
+                    raise MCPPolicyError(
+                        "MCP_SCHEMA_INVALID",
+                        f"tools[{idx}] must be an object with a non-empty name",
+                    )
+                tool_schema = tool_def.get("inputSchema", tool_def.get("input_schema"))
+                _validate_non_empty_schema(
+                    tool_schema, field_name=f"tools[{idx}].inputSchema"
+                )
+        if isinstance(dto.config, dict):
+            if "input_schema" in dto.config:
+                _validate_non_empty_schema(
+                    dto.config["input_schema"], field_name="config.input_schema"
+                )
+            if "inputSchema" in dto.config:
+                _validate_non_empty_schema(
+                    dto.config["inputSchema"], field_name="config.inputSchema"
+                )
+            if "tools" in dto.config:
+                if not isinstance(dto.config["tools"], list):
+                    raise MCPPolicyError(
+                        "MCP_SCHEMA_INVALID",
+                        "config.tools must be a list of tool definitions",
+                    )
+                for idx, tool_def in enumerate(dto.config["tools"]):
+                    if (
+                        not isinstance(tool_def, dict)
+                        or not str(tool_def.get("name") or "").strip()
+                    ):
+                        raise MCPPolicyError(
+                            "MCP_SCHEMA_INVALID",
+                            f"config.tools[{idx}] must be an object with a non-empty name",
+                        )
+                    tool_schema = tool_def.get(
+                        "inputSchema", tool_def.get("input_schema")
+                    )
+                    _validate_non_empty_schema(
+                        tool_schema, field_name=f"config.tools[{idx}].inputSchema"
+                    )
 
         if MCPServerModel.query.filter_by(name=name).first():
             return jsonify(
@@ -746,8 +953,14 @@ def approve_server_consent(server_id):
         server = MCPServerModel.query.filter_by(server_id=server_id).first()
         if not server:
             return _mcp_error("Server not found", 404)
-        data = request.get_json(silent=True) or {}
-        fingerprint = str(data.get("command_fingerprint") or "")
+        data, err = _read_json_object(allow_empty=False)
+        if err is not None:
+            return err
+        try:
+            dto = _MCPConsentApproveDTO.model_validate(data)
+        except ValidationError as exc:
+            return _validation_error_response(exc, default_code="MCP_CONSENT_INVALID")
+        fingerprint = dto.command_fingerprint.strip()
         if not fingerprint or fingerprint != server.command_fingerprint:
             return jsonify(
                 {
@@ -757,7 +970,7 @@ def approve_server_consent(server_id):
                 }
             ), 409
         approved_scopes = sorted(
-            set(str(scope).strip().lower() for scope in data.get("approved_scopes", []))
+            set(str(scope).strip().lower() for scope in dto.approved_scopes)
         )
         requested_scopes = set(
             str(scope).lower() for scope in (server.requested_scopes or [])
@@ -1163,10 +1376,8 @@ def call_tool(server_id, tool_id):
         if not tool:
             return jsonify({"success": False, "error": "Tool not found"}), 404
 
-        raw_data = request.get_json(silent=True)
-        if raw_data is None:
-            data = {}
-        elif not isinstance(raw_data, dict):
+        data, err = _read_json_object(allow_empty=True)
+        if err is not None:
             return jsonify(
                 {
                     "success": False,
@@ -1174,10 +1385,12 @@ def call_tool(server_id, tool_id):
                     "code": "MCP_ARGUMENTS_INVALID",
                 }
             ), 400
-        else:
-            data = raw_data
-        if isinstance(data.get("context"), dict) and (
-            _CALLER_IDENTITY_CONTEXT_FIELDS & data["context"].keys()
+        try:
+            dto = _MCPToolCallDTO.model_validate(data)
+        except ValidationError as exc:
+            return _validation_error_response(exc, default_code="MCP_ARGUMENTS_INVALID")
+        if isinstance(dto.context, dict) and (
+            _CALLER_IDENTITY_CONTEXT_FIELDS & dto.context.keys()
         ):
             return jsonify(
                 {
@@ -1186,13 +1399,13 @@ def call_tool(server_id, tool_id):
                     "code": "MCP_CALLER_CONTEXT_REJECTED",
                 }
             ), 400
-        arguments = data.get("arguments", {})
-        if not isinstance(arguments, dict):
+        arguments = dto.arguments
+        if not isinstance(tool.input_schema, dict) or not tool.input_schema:
             return jsonify(
                 {
                     "success": False,
-                    "error": "Tool arguments must be an object",
-                    "code": "MCP_ARGUMENTS_INVALID",
+                    "error": "Tool input schema must be a non-empty JSON schema object",
+                    "code": "MCP_SCHEMA_INVALID",
                 }
             ), 400
         connector_id = db_server.name.lower()
@@ -1597,23 +1810,19 @@ def get_prompt(server_id, prompt_id):
         if not prompt:
             return jsonify({"success": False, "error": "Prompt not found"}), 404
 
-        raw_data = request.get_json(silent=True)
-        if raw_data is None:
-            data = {}
-        elif not isinstance(raw_data, dict):
+        data, err = _read_json_object(allow_empty=True)
+        if err is not None:
             return jsonify(
                 {
                     "success": False,
                     "error": "Prompt request payload must be a JSON object",
                 }
             ), 400
-        else:
-            data = raw_data
-        arguments = data.get("arguments", {})
-        if not isinstance(arguments, dict):
-            return jsonify(
-                {"success": False, "error": "Prompt arguments must be an object"}
-            ), 400
+        try:
+            dto = _MCPPromptGetDTO.model_validate(data)
+        except ValidationError as exc:
+            return _validation_error_response(exc, default_code="MCP_ARGUMENTS_INVALID")
+        arguments = dto.arguments
 
         consent = _active_consent(db_server)
         required_scopes = (prompt.prompt_metadata or {}).get(
@@ -1780,10 +1989,16 @@ def list_clients():
 def create_client():
     """Create a new MCP client"""
     try:
-        data = request.get_json()
+        data, err = _read_json_object(allow_empty=False)
+        if err is not None:
+            return err
+        try:
+            dto = _MCPClientCreateDTO.model_validate(data)
+        except ValidationError as exc:
+            return _validation_error_response(exc, default_code="MCP_REQUEST_INVALID")
 
-        name = data.get("name", "DataLogicEngine")
-        version = data.get("version", "1.0.0")
+        name = dto.name
+        version = dto.version
 
         manager = get_mcp_manager()
         client = manager.create_client(name=name, version=version)
@@ -1858,8 +2073,14 @@ def setup_default_servers():
 def mcp_console():
     """Execute a raw MCP console command (admin only)."""
     try:
-        data = request.get_json() or {}
-        command = str(data.get("command", "")).strip()
+        data, err = _read_json_object(allow_empty=False)
+        if err is not None:
+            return err
+        try:
+            dto = _MCPConsoleDTO.model_validate(data)
+        except ValidationError as exc:
+            return _validation_error_response(exc, default_code="MCP_REQUEST_INVALID")
+        command = dto.command.strip()
         if not command:
             return jsonify({"success": False, "error": "command is required"}), 400
 

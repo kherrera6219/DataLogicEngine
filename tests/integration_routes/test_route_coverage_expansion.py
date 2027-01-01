@@ -151,7 +151,7 @@ class TestIngestionRoutes:
 
 
 # ====================================================================
-# 3. Search Routes  (/api/search/*)
+# 3. Search Routes  (/api/v1/search/*)
 # ====================================================================
 
 
@@ -159,22 +159,22 @@ class TestSearchRoutes:
     """Integration tests for backend/routes/search_routes.py."""
 
     def test_search_nodes_requires_auth(self, client):
-        resp = client.get("/api/search/nodes?q=test")
+        resp = client.get("/api/v1/search/nodes?q=test")
         _assert_json_unauthorized(resp)
 
     def test_search_nodes_requires_query(self, app, client):
         _login(client, app)
-        resp = client.get("/api/search/nodes")
+        resp = client.get("/api/v1/search/nodes")
         assert resp.status_code == 400
 
     def test_search_nodes_rejects_short_query(self, app, client):
         _login(client, app)
-        resp = client.get("/api/search/nodes?q=a")
+        resp = client.get("/api/v1/search/nodes?q=a")
         assert resp.status_code == 400
 
     def test_search_nodes_valid(self, app, client):
         _login(client, app)
-        resp = client.get("/api/search/nodes?q=knowledge")
+        resp = client.get("/api/v1/search/nodes?q=knowledge")
         # SQLite lacks PostgreSQL to_tsvector; UP-3.2 surfaces HTTP 503 instead of fake 200.
         assert resp.status_code in (200, 503)
         body = resp.get_json()
@@ -197,7 +197,7 @@ class TestSearchRoutes:
             fail_search,
         )
 
-        resp = client.get("/api/search/nodes?q=knowledge")
+        resp = client.get("/api/v1/search/nodes?q=knowledge")
 
         assert resp.status_code == 500
         body = resp.get_json()
@@ -207,7 +207,7 @@ class TestSearchRoutes:
 
     def test_search_global_tolerates_invalid_limit(self, app, client):
         _login(client, app)
-        resp = client.get("/api/search/global?q=compliance&limit=bad")
+        resp = client.get("/api/v1/search/global?q=compliance&limit=bad")
         assert resp.status_code in (200, 503)
         body = resp.get_json()
         if resp.status_code == 503:
@@ -216,7 +216,7 @@ class TestSearchRoutes:
 
     def test_global_search(self, app, client):
         _login(client, app)
-        resp = client.get("/api/search/global?q=compliance")
+        resp = client.get("/api/v1/search/global?q=compliance")
         assert resp.status_code in (200, 503)
         body = resp.get_json()
         if resp.status_code == 503:

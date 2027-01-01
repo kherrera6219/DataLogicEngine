@@ -18,6 +18,30 @@ export type * from "./ka-types.js";
 
 export const GATEWAY_CONTRACT_VERSION = "dle-gateway.v1" as const;
 
+/** Canonical v1 success response envelope used across `/api/v1/*` endpoints. */
+export type CanonicalV1Envelope<T = Record<string, unknown>> = {
+  success: true;
+  data?: T;
+  message?: string;
+  correlation_id?: string;
+  [key: string]: unknown;
+};
+
+/** Canonical v1 error response envelope used across `/api/v1/*` endpoints. */
+export type CanonicalV1ErrorEnvelope = {
+  success: false;
+  error:
+    | string
+    | {
+        code?: string;
+        message: string;
+        details?: unknown;
+      };
+  code?: string | null;
+  correlation_id?: string;
+  [key: string]: unknown;
+};
+
 export type GatewayMessage = {
   role: "user" | "assistant" | "system";
   content: string | Array<Record<string, unknown>>;
@@ -55,6 +79,8 @@ export type GatewayResult = {
   governance_score_measurement?: Record<string, unknown> | null;
   /** @deprecated Use governance_score. Kept for older gateways and callers. */
   confidence_score: number | null;
+  /** @deprecated Use governance_score_measurement. Kept for v1 wire compatibility. */
+  confidence_measurement?: Record<string, unknown> | null;
   citations: Array<Record<string, unknown>>;
   /** Sources the answer cites; web results carry a url. Empty from older gateways. */
   sources: CitedSource[];
@@ -121,6 +147,11 @@ export type GatewayJob = {
   response_status: number | null;
   error_code: string | null;
   error_message: string | null;
+  /**
+   * Storage location for the encrypted job result.
+   * @deprecated `"minio_ciphertext"` is deprecated in v1 and retained for wire
+   * compatibility. The reserved v2 replacement is `"object_store_ciphertext"`.
+   */
   result_storage: "postgresql_ciphertext" | "minio_ciphertext";
   result_size_bytes: number | null;
   gateway_contract_version: typeof GATEWAY_CONTRACT_VERSION;

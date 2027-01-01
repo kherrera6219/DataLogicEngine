@@ -47,17 +47,18 @@ def test_compliance_exception_is_normalized(app, monkeypatch):
     assert SENTINEL not in response.get_data(as_text=True)
 
 
-def test_methods_exception_is_normalized(app):
+def test_methods_exception_is_normalized(app, monkeypatch):
+    from backend.methods_api import get_methods
+
     class BrokenAxisSystem:
         @property
         def axis_managers(self):
             raise RuntimeError(SENTINEL)
 
-    app.config["AXIS_SYSTEM"] = BrokenAxisSystem()
+    monkeypatch.setitem(app.config, "AXIS_SYSTEM", BrokenAxisSystem())
 
-    view = app.view_functions["methods_api.get_methods"]
     with app.test_request_context("/api/methods"):
-        response = app.make_response(inspect.unwrap(view)())
+        response = app.make_response(inspect.unwrap(get_methods)())
 
     assert response.status_code == 500
     assert SENTINEL not in response.get_data(as_text=True)
