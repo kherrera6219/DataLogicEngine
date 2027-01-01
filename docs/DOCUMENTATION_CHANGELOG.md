@@ -6,17 +6,41 @@
 |---|---|
 | Document ID | DLE-00-005 |
 | Title | Documentation collection changelog |
-| Document version | v1.0.42 |
+| Document version | v1.0.43 |
 | Last updated | 2026-12-31 |
 | Status | Reference |
 | Owner | Platform Engineering |
 | Audience | Readers, maintainers and reviewers |
 | Product version | 4.6.0 |
-| Collection release | 2026.12.31.10 |
+| Collection release | 2026.12.31.11 |
 
 Generated from the [document register](document-register.json).
 
 See the [application changelog](../CHANGELOG.md) for product changes.
+
+## 2026.12.31.11 · Application 4.6.0
+
+Phase 3 AI Core & RAG: align Axis 14-17 specs, STANDARDS_BLUEPRINT errata, REMEDIATION_PLAN, and Anthropic OpenAPI v1 parity
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.43 | Document register |
+| DLE-00-004 | 1.0.43 | Master documentation index |
+| DLE-00-005 | 1.0.43 | Documentation collection changelog |
+| DLE-00-006 | 1.0.43 | Documentation portal |
+| DLE-00-007 | 2.20.44 | Collection version |
+| DLE-00-008 | 1.0.43 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.42 | Governed trace explorer |
+| DLE-05-001 | 1.4.0 | OpenAPI contract |
+| DLE-05-002 | 1.2.0 | Gateway compatibility contract |
+| DLE-09-025 | 1.0.4 | REMEDIATION PLAN |
+| DLE-09-026 | 1.0.2 | STANDARDS BLUEPRINT |
+| DLE-90-002 | 1.0.43 | Documentation bill of materials |
+| DLE-90-003 | 1.0.43 | Documentation disposition crosswalk |
+| DLE-90-004 | 1.8.0 | File inventory |
+| DLE-90-005 | 1.8.0 | Repository structure |
+| DLE-ASR-001 | 1.4.7 | Requirements traceability matrix |
+| DLE-ENG-001 | 5.4.5 | System architecture description |
 
 ## 2026.12.31.10 · Application 4.6.0
 
