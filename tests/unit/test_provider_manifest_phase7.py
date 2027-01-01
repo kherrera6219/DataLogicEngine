@@ -208,3 +208,15 @@ def test_model_defaults_expose_tier_metadata_without_invented_models() -> None:
         assert meta.openai_alias == OPENAI_LATEST_MODEL
         assert meta.google_alias == GOOGLE_LATEST_MODEL
         assert meta.distinct_model_ids_configured is False
+
+
+def test_manifest_models_declare_lifecycle_and_sunset_at() -> None:
+    raw = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+    total_models = 0
+    for provider in raw["providers"]:
+        for model in provider["models"]:
+            total_models += 1
+            assert model["lifecycle"] == "active"
+            assert "sunset_at" in model
+            assert model["sunset_at"] is None
+    assert total_models == 13

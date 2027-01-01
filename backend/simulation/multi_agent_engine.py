@@ -5,8 +5,9 @@ Authoritative multi-agent counterfactual simulation using bounded provider calls
 This is the backend-layer engine for running adversarial multi-persona
 debates and synthesizing conclusions through the LLM gateway.
 
-The older engines under ``core/simulation`` are compatibility-only and are not
-production entry points. This engine owns user-triggered simulation execution.
+The older engines under ``archive/core_simulation/`` are compatibility-only
+and are not production entry points. This engine owns user-triggered
+simulation execution.
 """
 
 import logging
@@ -275,17 +276,12 @@ class MultiAgentSimulationEngine:
     Runs an adversarial multi-persona debate loop and synthesizes a conclusion.
     This is the sole production engine for user-triggered simulation routes.
 
-    Architecture:
-    1. Scenario Contextualization (Axis Mapping)
-    2. Persona Selection (Quad/Hexa configurations)
-    3. Initial Stance Generation
-    4. Adversarial Debate (Turn-based)
-    5. Fact Checking (Truth Link)
-    6. Bias Detection (KA-010 Integration)
-    7. Convergence/Synthesis
-    8. Outcome Projection
-    9. Final Drafting
-    10. Meta-Review
+    Executed Steps (``run_simulation``):
+    1. Context Analysis (``CONTEXTUALIZE`` event)
+    2. Participant/Persona Selection from ``SimulationPlan`` (``SELECT_AGENTS`` event)
+    3. Turn-Based Adversarial Debate (``ARGUE`` events)
+    4. Synthesis (``SYNTHESIZE`` event)
+    5. Deterministic Consensus Evaluation and Budget Snapshot Recording
     """
 
     def __init__(self, llm_gateway=None, max_concurrent_simulations: int = 100):

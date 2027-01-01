@@ -2,6 +2,8 @@
 
 from types import SimpleNamespace
 
+import pytest
+
 from core.self_evolving.sekre_engine import SekreEngine
 
 
@@ -189,5 +191,13 @@ def test_conflicts_history_stats_and_toggle_contracts():
     assert resolved["resolved"]
     assert engine.get_improvement_history(1, 1) == [{"id": 2}]
     assert engine.get_stats()["knowledge_conflicts_resolved"] == 1
-    assert engine.set_auto_improve(True)
-    assert engine.auto_improve
+    with pytest.raises(PermissionError, match="human_approved=True"):
+        engine.set_auto_improve(True)
+    assert engine.auto_improve is False
+    with pytest.raises(PermissionError, match="human_approved=True"):
+        engine.set_auto_improve(True, human_approved=False)
+    assert engine.auto_improve is False
+    assert engine.set_auto_improve(True, human_approved=True)
+    assert engine.auto_improve is True
+    assert engine.set_auto_improve(False)
+    assert engine.auto_improve is False

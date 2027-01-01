@@ -676,16 +676,31 @@ class SekreEngine:
         """
         return self.stats.copy()
 
-    def set_auto_improve(self, enabled: bool) -> bool:
+    def set_auto_improve(self, enabled: bool, *, human_approved: bool = False) -> bool:
         """
         Enable or disable automatic knowledge improvement.
 
+        Enabling auto-improvement requires explicit ``human_approved=True``
+        so self-modification cannot be activated unattended.
+
         Args:
             enabled: Whether to enable auto-improvement
+            human_approved: Explicit human approval token required when
+                ``enabled`` is ``True``.
 
         Returns:
             bool: Success flag
+
+        Raises:
+            PermissionError: If ``enabled`` is ``True`` without
+                ``human_approved=True``.
         """
-        self.auto_improve = enabled
-        logging.info(f"[{datetime.now()}] SEKRE auto-improvement set to {enabled}")
+        if enabled and human_approved is not True:
+            raise PermissionError(
+                "Enabling SEKRE auto-improvement requires explicit human_approved=True."
+            )
+        self.auto_improve = bool(enabled)
+        logging.info(
+            f"[{datetime.now()}] SEKRE auto-improvement set to {self.auto_improve}"
+        )
         return True

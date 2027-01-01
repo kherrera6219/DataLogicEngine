@@ -1,18 +1,18 @@
 """
-backend/quad_persona/quad_engine.py — Gateway-path Quad Persona Engine
------------------------------------------------------------------------
-Runs concurrent analysis using 4 expert personas through the LLM gateway.
-This is the *backend gateway layer* entry point: it handles async LLM routing,
-request lifecycle, and mode="quad" dispatch.
+backend/quad_persona/quad_engine.py — DEPRECATED / DORMANT Quad Persona Engine
+-----------------------------------------------------------------------------
+.. deprecated::
+    This module is dormant and archived for backwards compatibility only. It is
+    no longer wired into the live gateway request path (active persona routing
+    uses ``backend/dsqp/`` and ``core/persona/quad/quad_engine.py``).
 
-DISTINCT FROM core/persona/quad/quad_engine.py, which is the *shared library*
-version with deterministic local fallback and no gateway dependency. The two
-files coexist intentionally — do not merge them. The backend version is what
-the gateway calls; the core version is imported by tests and the simulation path.
+    Do not add new callers. Imports are retained temporarily so legacy tests
+    and compatibility callers continue to function without breakage.
 """
 
 import asyncio
 import logging
+import warnings
 from datetime import UTC, datetime
 from typing import Any, Dict
 
@@ -21,7 +21,10 @@ logger = logging.getLogger(__name__)
 
 class QuadPersonaEngine:
     """
-    Runs analyses concurrently using four distinct personas.
+    .. deprecated::
+        Dormant compatibility-only engine. Prefer ``backend/dsqp/`` for live
+        gateway execution or ``core/persona/quad/quad_engine.py`` for the
+        shared library implementation.
     """
 
     def __init__(
@@ -30,6 +33,12 @@ class QuadPersonaEngine:
         max_concurrent_queries: int = 50,
         query_timeout: int = 120,
     ):
+        warnings.warn(
+            "backend.quad_persona.quad_engine.QuadPersonaEngine is deprecated "
+            "and dormant; use backend.dsqp or core.persona.quad.quad_engine.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
         self.personas = {
             "knowledge": {
                 "name": "Knowledge Expert (Axis 8)",
@@ -386,5 +395,5 @@ Provide a synthesized conclusion that:
 
 
 def create_quad_persona_engine(llm_gateway=None):
-    """Factory function to create the engine instance."""
+    """Deprecated factory function retained for compatibility."""
     return QuadPersonaEngine(llm_gateway=llm_gateway)

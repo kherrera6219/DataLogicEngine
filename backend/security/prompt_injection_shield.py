@@ -7,6 +7,7 @@ and heuristic analysis.
 
 import re
 import logging
+import threading
 import unicodedata
 from typing import Dict, Any, List, Tuple
 
@@ -56,8 +57,21 @@ class PromptInjectionShield:
             r"[13][a-km-zA-HJ-NP-Z1-9]{25,34}",  # Potential crypto addresses
         ]
 
-        self.blocked_count = 0
+        self._blocked_count_lock = threading.Lock()
+        self._blocked_count = 0
         logger.info("PromptInjectionShield initialized")
+
+    @property
+    def blocked_count(self) -> int:
+        """Return the number of blocked prompts (thread-safe)."""
+        with self._blocked_count_lock:
+            return self._blocked_count
+
+    @blocked_count.setter
+    def blocked_count(self, value: int) -> None:
+        """Set the blocked prompt counter (thread-safe)."""
+        with self._blocked_count_lock:
+            self._blocked_count = value
 
     def analyze_prompt(self, prompt: str) -> Tuple[bool, List[str]]:
         """
@@ -94,7 +108,8 @@ class PromptInjectionShield:
         is_safe = len(detected_patterns) == 0
 
         if not is_safe:
-            self.blocked_count += 1
+            with self._blocked_count_lock:
+                self._blocked_count += 1
             logger.warning(f"Prompt injection detected: {detected_patterns}")
 
         return is_safe, detected_patterns
