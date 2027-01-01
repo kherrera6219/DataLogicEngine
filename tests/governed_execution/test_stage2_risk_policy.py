@@ -154,6 +154,14 @@ async def test_high_risk_never_releases_or_promotes_even_perfect_evidence(
     assert not memory.graph.vertices
     assert not reopened.graph.vertices
     assert gateway.persisted[0]["failure"]["code"] == result.failure.code
+    if tier == "autonomous":
+        assert policy["decision"] == "block"
+        assert "human_review_required" in policy["opa_policy"]["violations"]
+        assert result.failure.code == "L8_TRUST_POLICY_BLOCK"
+        assert "L10" not in layers
+        assert result.metadata["memory_lifecycle"] is None
+        return
+
     if after_decay is None:
         assert policy["decision"] == "block"
         assert result.failure.code == "L8_TRUST_POLICY_BLOCK"
