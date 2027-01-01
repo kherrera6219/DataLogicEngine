@@ -6,8 +6,8 @@
 |---|---|
 | Document ID | DLE-ENG-004 |
 | Title | Security architecture and threat model |
-| Document version | v1.6.4 |
-| Last updated | 2026-12-28 |
+| Document version | v1.6.5 |
+| Last updated | 2026-12-31 |
 | Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | release_blocked |
@@ -130,6 +130,51 @@ timeout/cancellation, and a Windows Job Object that terminates the process tree.
 Network connectors, shells/package runners, unrestricted file roots, and
 repository hot-start are outside the initial contract.
 
+### Bundled Windows OCR runtime boundary (OG-05 / NN-R2-02)
+
+Windows builds currently bundle Tesseract OCR 5.5.6 (`config/windows-ocr.json`,
+installer `tesseract-ocr-w64-setup-5.5.6.20261219.exe`, SHA-256
+`094084a2c183be3b2d834ae5e15a942ebb85695ea164b1364e50d650c931d7e8`). Upstream
+MSYS2 packaging pulls in seven network-capable or URL/domain-support DLLs
+transitively alongside the OCR engine:
+
+| DLL | Upstream package | SHA-256 (`config/windows-ocr.json`) | Authenticode | Role |
+|---|---|---|---|---|
+| `libcurl-4.dll` | `curl-winssl 8.24.0-1` | `8775d156f76e95d854949cd607bdf1930088b10c21aea87a76318295d845d4f6` | `NotSigned` (unsigned) | HTTP/HTTPS/FTP client library (WinSSL/Schannel backend) |
+| `libssh2-1.dll` | `libssh2-wincng 1.11.1-4` | `6d93582afac88cab94e395ea9628b05bbbd28da3a6bad61bbf36f0be81ca1653` | `NotSigned` (unsigned) | SSH2/SFTP transport library (WinCNG backend) |
+| `libidn2-0.dll` | `libidn2 2.3.8-5` | `8e92dfa1a0cc08cc509f5c2136c9d379da5d29207827233ab3e28d5d1bdbab74` | `NotSigned` (unsigned) | IDNA2008 internationalized domain name support |
+| `libpsl-5.dll` | `libpsl 0.23.3-1` | `ba71af8275bb177f14d7a35700a9462ca2e625a3d6e6aefc73ff41a8797dd986` | `NotSigned` (unsigned) | Public Suffix List domain-boundary support |
+| `libintl-8.dll` | `gettext-runtime 1.0-1` | `b648dfd190711371bedd58f36cf7bf80cc60be0ff78e574e57f3bd81135eeff5` | `NotSigned` (unsigned) | Internationalization runtime supporting `libcurl`/`libidn2`/`libpsl` |
+| `libunistring-5.dll` | `libunistring 1.5-1` | `2b6310e0635b3b8b6f00994420d609bf7bea08ad31caf15741e2ba8d0cdf6a93` | `NotSigned` (unsigned) | Unicode string handling supporting `libidn2`/URL processing |
+| `libiconv-2.dll` | `libiconv 1.19.1-1` | `de91a00fc21d31a7a672ab04f44cd86db05d8711e07c873a8d5c57cd4a093d7a` | `NotSigned` (unsigned) | Character-set conversion supporting `libintl`/`libidn2` |
+
+**Authenticode status:** Checked on 2026-12-31 against the staged runtime in
+`.build-tools/ocr/`; all 31 PE binaries (`tesseract.exe` and 30 DLLs, including
+all 7 DLLs above) are `NotSigned` (unsigned).
+
+**No-egress containment posture:** `backend/services/image_ocr.py` invokes the
+pinned `tesseract.exe` directly with `["stdin", "stdout"]` and `--tessdata-dir`
+pointed at the bundled `tessdata/` directory, `shell=False`, a bounded timeout
+(`<= 60 s`), no URLs or user-supplied file paths, and no `PATH` fallback in
+frozen builds. `scripts/stage_windows_ocr.py` enforces exact file-set and
+SHA-256 verification against `config/windows-ocr.json`. Because these binaries
+remain unsigned and network-capable libraries are present on disk, exact
+installed-build no-egress measurement (CR-B) remains required while Tesseract is
+shipped.
+
+**Owner-locked migration target (`OG-05`, locked 2026-12-31):** Replace the
+bundled Tesseract 5.5.6 runtime with native Windows WinRT OCR
+(`Windows.Media.Ocr`) in Phase 5/7 to eliminate all unsigned third-party OCR
+binaries and transitive network-capable DLLs from the shipped payload.
+
+### Disabled blockchain anchoring boundary (NN-R2-01)
+
+`backend/truth_engine/truth_link/blockchain_adapter.py` retains pure local
+SHA-256 `MerkleTree` hashing only. External Web3/RPC anchoring is disabled
+(`status="disabled"`, `reason="not_configured"`, `transaction_hash=None`,
+`confirmed=False`), with no `web3` import, no module-level RPC client, and no
+simulated-production fake transaction hashes.
+
 ## Governed AI and content controls
 
 Requests pass the API/security envelope, injection defense, TruthGate policy and
@@ -225,6 +270,7 @@ unauthorized artifacts fail closed.
 | Backup/update/supply-chain tampering | Encryption/manifests, signatures, exact locks, SBOMs, attestations, trust policy | Signed clean restore/update and independent review |
 | Gateway network exposure | Loopback default, disabled private profile, TLS/firewall/client scopes | Two-machine signed qualification |
 | Dependency vulnerability | Locked inventory, Dependabot/CodeQL/scans, release-blocking severity policy | Alert 389 patched or owner-accepted under policy |
+| Bundled unsigned OCR / transitive network DLLs (`NN-R2-02` / `OG-05`) | SHA-256-locked staging, `stdin`/`stdout`-only invocation, no `PATH` fallback, `shell=False`, bounded timeout | CR-B installed no-egress proof; migrate to Windows WinRT OCR (`Windows.Media.Ocr`) in Phase 5/7 |
 
 ## Incident response
 
