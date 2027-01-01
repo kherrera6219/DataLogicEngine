@@ -33,8 +33,14 @@ from backend.storage.chroma_security import (
     is_cosine_collection_name,
     versioned_cosine_collection_name,
 )
+from backend.storage.semantic_index_profile import (
+    LOGICAL_COLLECTIONS,
+    ProfiledChromaBackend,
+    SemanticProfileError,
+)
 from backend.storage.vector_store import (
     PrincipalScopeError,
+    VectorStore,
     build_principal_where_filter,
     merge_chroma_where,
 )
@@ -188,7 +194,23 @@ class RAGService:
         self._initialized = False
 
     def resolve_collection_name(self, collection: str) -> str:
-        """Map logical collections to ``*_v2_minilm_cosine`` when semantic mode is active."""
+        """Leave physical naming to a bound profile, including for deletes."""
+        store = self._vector_store
+        backend = store._backend if isinstance(store, VectorStore) else store
+        if isinstance(backend, ProfiledChromaBackend):
+            if collection not in LOGICAL_COLLECTIONS:
+                raise SemanticProfileError("semantic_logical_collection_invalid")
+            model = self._local_model()
+            profile = backend.profile
+            if (
+                model is None
+                or model.expected_weights_sha256 != profile.weights_sha256
+                or model.expected_manifest_sha256 != profile.manifest_sha256
+                or model.dimensions != profile.dimensions
+                or self.embedding_dimensions != profile.dimensions
+            ):
+                raise SemanticProfileError("semantic_profile_model_mismatch")
+            return collection
         if is_cosine_collection_name(collection):
             return collection
         if self._semantic_family_enabled and collection in self._BASE_COLLECTION_NAMES:
