@@ -368,7 +368,7 @@ class AGIPlannerService:
         vocab = sorted(tokens_a.union(tokens_b))
         vec_a = [1.0 if token in tokens_a else 0.0 for token in vocab]
         vec_b = [1.0 if token in tokens_b else 0.0 for token in vocab]
-        dot = sum(a * b for a, b in zip(vec_a, vec_b))
+        dot = sum(a * b for a, b in zip(vec_a, vec_b, strict=True))
         norm_a = math.sqrt(sum(a * a for a in vec_a))
         norm_b = math.sqrt(sum(b * b for b in vec_b))
         if norm_a == 0 or norm_b == 0:

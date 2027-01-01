@@ -230,7 +230,7 @@ def test_optional_precheck_preserves_only_summary_and_no_local_db_paths(
     monkeypatch.setattr(
         builder,
         "_runtime_precheck_output",
-        lambda: f"[WARN] {MARKER}\nSummary\n-------\n{summary}\n[INFO] {MARKER}",
+        lambda **_kw: f"[WARN] {MARKER}\nSummary\n-------\n{summary}\n[INFO] {MARKER}",
     )
     result = builder.export(
         tmp_path / "output",
@@ -251,8 +251,8 @@ def test_oversized_and_malformed_probe_payloads_are_not_copied(monkeypatch):
         monkeypatch.setattr(
             bundle,
             "local_http_get",
-            lambda *a, **kw: SimpleNamespace(
-                content=content, status_code=200, headers={}
+            lambda *a, _content=content, **kw: SimpleNamespace(
+                content=_content, status_code=200, headers={}
             ),
         )
         result = bundle.probe_http_endpoint("http://127.0.0.1:5000/health")

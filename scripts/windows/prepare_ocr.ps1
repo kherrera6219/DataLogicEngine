@@ -5,7 +5,7 @@ Param(
     [switch]$Fetch
 )
 
-# Build host only. An offline builder can pass the three locked inputs instead.
+# Build host only. Native Windows.Media.Ocr requires zero downloads or 7-Zip.
 $ErrorActionPreference = 'Stop'
 
 function Save-LockedOcrInput {
@@ -28,6 +28,12 @@ function Save-LockedOcrInput {
 
 $Root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $Lock = Get-Content -Raw -LiteralPath (Join-Path $Root 'config\windows-ocr.json') | ConvertFrom-Json
+if ($Lock.engine -eq 'windows_media_ocr') {
+    & $Python (Join-Path $Root 'scripts\stage_windows_ocr.py') --verify-native
+    if ($LASTEXITCODE -ne 0) { throw "Native Windows OCR verification failed with exit code $LASTEXITCODE" }
+    return
+}
+
 if (-not $Inputs) { $Inputs = Join-Path $Root '.build-tools\ocr-inputs' }
 if ($Fetch) {
     New-Item -ItemType Directory -Force -Path $Inputs | Out-Null

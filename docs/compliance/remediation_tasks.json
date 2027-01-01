@@ -1202,9 +1202,9 @@
       "human_gate": false,
       "premise": "The moment a support engineer receives a diagnostic bundle containing PHI, the Business Associate position is destroyed.",
       "steps": [
-        "Diagnostic bundles scrub content by default via the existing Presidio path."
+        "Diagnostic bundles scrub content by default via backend/observability/redaction.py, PrivacyRedactor (backend/dataset_exporter/privacy_redactor.py), and PIIRedactor (backend/security/pii_redaction.py). No Presidio dependency is installed or used."
       ],
-      "exit_gate": "Test proves no PHI-shaped content appears in a generated bundle."
+      "exit_gate": "Synthetic PHI/secret corpus test in tests/unit/test_support_bundle.py proves zero leaks in a generated bundle."
     },
     {
       "id": "CR-G10",
@@ -1234,7 +1234,7 @@
         "Confabulated-output-caused harm",
         "Context/data leak"
       ],
-      "exit_gate": "Plan present with named roles and triggers."
+      "exit_gate": "Plan present with named roles and triggers (see docs/compliance/US_PRODUCT_SECURITY_PACKAGE.md)."
     },
     {
       "id": "CR-G12",

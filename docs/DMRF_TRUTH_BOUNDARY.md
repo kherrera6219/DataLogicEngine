@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-04-011 |
 | Title | DMRF TRUTH BOUNDARY |
-| Document version | v1.0.1 |
+| Document version | v1.0.3 |
 | Last updated | 2026-12-31 |
 | Product version | 4.6.0 |
 | Status | Reference |
@@ -29,11 +29,20 @@ Status note: source display corrected; installed verification remains open.
 | Label in UI | Honest meaning |
 |---|---|
 | Trace Explorer truth summary (formerly the Truth Engine page) | Gate/decision trace data and scores from stored runs |
-| Governance score (legacy UI label: `Average run confidence`, reading `confidence`) | Average numeric evidence-support score among available traces — not a separate AGI core or a calibrated probability of truth |
+| Governance score (reading `confidence`; formerly labeled `Average run confidence`) | Average numeric evidence-support score among available traces — not a separate AGI core or a calibrated probability of truth |
 
 The source display distinguishes unavailable scores from a measured zero.
 The owner approved the boundary above. Installed verification remains open in root
 `TODO.md`; the earlier 4.4.6 installer predates the source change.
+
+### Calibration status (`SPEC-03` / `G06`)
+
+The `dle-confidence.v1` governance score weights, the `0.995` high-risk OPA
+threshold, and the Layer 10 2% confidence decay factor (`0.98` evaluated against
+the `0.985` high-risk threshold) are **uncalibrated heuristics**, not empirically
+calibrated probabilities of factual correctness. Layer 6 and Layer 8 trace metadata
+emit `"calibration_status": "uncalibrated_heuristic_pending_cr_f3"` until empirical
+calibration is completed under CR-F3.
 
 Public TruthCore entry points that process user queries must route through the **gateway / governed path** (enforced by `tests/governed_execution/test_single_path.py`).
 

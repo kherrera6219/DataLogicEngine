@@ -1,0 +1,60 @@
+{
+  "schema_version": "dle.perf-baseline.v1",
+  "captured_on": "2026-12-31",
+  "platform": "windows",
+  "notes": "Measured baselines on local Windows workstation with realistic CI regression ceilings to avoid runner flakiness while catching order-of-magnitude regressions.",
+  "dsqp_benchmark": {
+    "min_score": 95.3,
+    "observed_ms": {
+      "p50": 30.384,
+      "p95": 40.081,
+      "p99": 53.886
+    },
+    "thresholds_ms": {
+      "p50": 250.0,
+      "p95": 400.0,
+      "p99": 600.0
+    }
+  },
+  "pr90_governed_workload": {
+    "post_to_readback_ms": {
+      "observed_ms": {
+        "p50": 373.23,
+        "p95": 725.92,
+        "p99": 790.63
+      },
+      "thresholds_ms": {
+        "p50": 2500.0,
+        "p95": 4500.0,
+        "p99": 6000.0
+      }
+    },
+    "sql_checkout_ms": {
+      "observed_ms": {
+        "p50": 0.01,
+        "p95": 0.02,
+        "p99": 5.77
+      },
+      "thresholds_ms": {
+        "p50": 25.0,
+        "p95": 50.0,
+        "p99": 150.0
+      }
+    },
+    "refusal_ms": {
+      "observed_ms": {
+        "p50": 10.18,
+        "p95": 17.15,
+        "p99": 17.48
+      },
+      "thresholds_ms": {
+        "p50": 250.0,
+        "p95": 400.0,
+        "p99": 600.0
+      }
+    }
+  },
+  "event_loop_lag_watchdog": {
+    "threshold_ms": 50.0
+  }
+}

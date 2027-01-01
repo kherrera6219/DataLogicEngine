@@ -117,7 +117,7 @@ class NLCoordinateMapper:
             config: Configuration dictionary
         """
         self.config = config or {}
-        self.cache = {}
+        self.cache: Dict[int, Dict[str, Any]] = {}
 
         self.stats = {"queries_mapped": 0, "ai_calls": 0, "cache_hits": 0}
 
@@ -393,7 +393,7 @@ class QueryToCoordinatePipeline:
         """
         self.config = config or {}
         self.mapper = NLCoordinateMapper(config)
-        self.orchestrator = None
+        self.orchestrator: Optional[Any] = None
 
         self._initialize_orchestrator()
 
@@ -437,6 +437,7 @@ class QueryToCoordinatePipeline:
         if context:
             pipeline_context.update(context)
 
+        result: Dict[str, Any]
         if self.orchestrator:
             result = self.orchestrator.execute(query, pipeline_context)
         else:

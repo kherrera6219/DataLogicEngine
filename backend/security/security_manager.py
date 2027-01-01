@@ -5,7 +5,9 @@ This module provides security management capabilities for the UKG enterprise arc
 supporting SOC 2 Type 2 compliance requirements.
 """
 
+import hmac
 import os
+import platform
 import logging
 import json
 import time
@@ -63,31 +65,24 @@ class SecurityManager:
         logger.info("Security Manager initialized")
 
     def _initialize_encryption(self):
-        """Initialize encryption capabilities"""
-        try:
-            # Check for existing key
-            key_file = "data/security/encryption.key"
+        """Initialize encryption capabilities; fail loudly on any error."""
+        key_file = "data/security/encryption.key"
 
-            if os.path.exists(key_file):
-                with open(key_file, "rb") as f:
-                    self.encryption_key = f.read()
-            else:
-                # Generate a new key
-                self.encryption_key = Fernet.generate_key()
+        if os.path.exists(key_file):
+            with open(key_file, "rb") as f:
+                self.encryption_key = f.read()
+        else:
+            # Generate a new key
+            self.encryption_key = Fernet.generate_key()
 
-                # Save the key
-                with open(key_file, "wb") as f:
-                    f.write(self.encryption_key)
+            # Save the key
+            with open(key_file, "wb") as f:
+                f.write(self.encryption_key)
 
-            # Initialize the cipher
-            self.cipher = Fernet(self.encryption_key)
+        # Initialize the cipher
+        self.cipher = Fernet(self.encryption_key)
 
-            logger.info("Encryption initialized")
-
-        except Exception as e:
-            logger.error(f"Error initializing encryption: {str(e)}")
-            self.encryption_key = None
-            self.cipher = None
+        logger.info("Encryption initialized")
 
     def start_security_scanning(self):
         """Start the security scanning thread"""
@@ -159,16 +154,34 @@ class SecurityManager:
             logger.error(f"Error performing security scan: {str(e)}")
 
     def _check_file_permissions(self, scan_results):
-        """Check file permissions for security issues"""
-        # In a real implementation, this would check file permissions
-        # For this demo, we'll just add a placeholder warning
-        scan_results["warnings"].append(
-            {
-                "type": "file_permissions",
-                "description": "File permission checks are simulated in this environment",
-                "severity": "low",
-            }
-        )
+        """Check sensitive security file permissions."""
+        key_file = "data/security/encryption.key"
+        if not os.path.exists(key_file):
+            return
+
+        if platform.system() == "Windows":
+            from backend.security.windows_acl import verify_restricted_user_acl
+
+            if not verify_restricted_user_acl(key_file):
+                scan_results["vulnerabilities"].append(
+                    {
+                        "type": "file_permissions",
+                        "description": f"Overly broad or unverified Windows ACL on {key_file}",
+                        "severity": "high",
+                        "details": {"file": key_file},
+                    }
+                )
+        else:
+            mode = os.stat(key_file).st_mode
+            if mode & 0o077:
+                scan_results["vulnerabilities"].append(
+                    {
+                        "type": "file_permissions",
+                        "description": f"Encryption key file {key_file} is accessible to group/other (mode={oct(mode & 0o777)})",
+                        "severity": "high",
+                        "details": {"file": key_file, "mode": oct(mode & 0o777)},
+                    }
+                )
 
     def _check_log_files(self, scan_results):
         """Check log files for security issues"""
@@ -347,7 +360,7 @@ class SecurityManager:
 
     def verify_password(self, password: str, hashed_password: str, salt: bytes) -> bool:
         """
-        Verify a password against a stored hash.
+        Verify a password against a stored hash using constant-time comparison.
 
         Args:
             password: The password to verify
@@ -357,16 +370,8 @@ class SecurityManager:
         Returns:
             True if the password matches, False otherwise
         """
-        try:
-            # Hash the provided password with the same salt
-            new_hash, _ = self.hash_password(password, salt)
-
-            # Compare the hashes
-            return new_hash == hashed_password
-
-        except Exception as e:
-            logger.error(f"Password verification error: {str(e)}")
-            return False
+        new_hash, _ = self.hash_password(password, salt)
+        return hmac.compare_digest(new_hash, hashed_password)
 
     def generate_token(self, length: int = 32) -> str:
         """

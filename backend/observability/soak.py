@@ -2,8 +2,13 @@
 
 from __future__ import annotations
 
+import asyncio
+from collections import deque
+from collections.abc import Callable
 import hashlib
 import json
+import logging
+import math
 import os
 import platform
 import threading
@@ -11,15 +16,144 @@ import time
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
+logger = logging.getLogger(__name__)
 
 SOAK_REPORT_SCHEMA = "dle.soak-report.v1"
+DEFAULT_EVENT_LOOP_LAG_THRESHOLD_MS = 50.0
+DEFAULT_EVENT_LOOP_LAG_INTERVAL_SECONDS = 0.02
 INSTALLED_IMAGES = (
     "DataLogicEngine Desktop.exe",
     "resources/backend/DataLogic_Backend.exe",
     "resources/app.asar",
 )
+
+
+@dataclass(frozen=True, slots=True)
+class EventLoopLagSample:
+    """Single event-loop scheduling lag measurement."""
+
+    timestamp: str
+    lag_ms: float
+    threshold_ms: float
+
+
+class EventLoopLagWatchdog:
+    """Detect asyncio event-loop stalls exceeding the configured lag threshold."""
+
+    def __init__(
+        self,
+        *,
+        threshold_ms: float = DEFAULT_EVENT_LOOP_LAG_THRESHOLD_MS,
+        interval_seconds: float = DEFAULT_EVENT_LOOP_LAG_INTERVAL_SECONDS,
+        max_breaches: int = 100,
+        on_breach: Callable[[EventLoopLagSample], Any] | None = None,
+    ) -> None:
+        if (
+            isinstance(threshold_ms, bool)
+            or not math.isfinite(float(threshold_ms))
+            or float(threshold_ms) <= 0.0
+        ):
+            raise ValueError("threshold_ms must be a positive finite number")
+        if (
+            isinstance(interval_seconds, bool)
+            or not math.isfinite(float(interval_seconds))
+            or float(interval_seconds) <= 0.0
+        ):
+            raise ValueError("interval_seconds must be a positive finite number")
+        if isinstance(max_breaches, bool) or int(max_breaches) < 1:
+            raise ValueError("max_breaches must be a positive integer")
+        self.threshold_ms = float(threshold_ms)
+        self.interval_seconds = float(interval_seconds)
+        self._on_breach = on_breach
+        self._task: asyncio.Task[None] | None = None
+        self._stop_event: asyncio.Event | None = None
+        self._sample_count = 0
+        self._breach_count = 0
+        self._max_lag_ms = 0.0
+        self._last_lag_ms = 0.0
+        self._breaches: deque[EventLoopLagSample] = deque(maxlen=int(max_breaches))
+
+    async def start(self) -> EventLoopLagWatchdog:
+        """Start sampling on the currently running event loop."""
+        if self._task is not None and not self._task.done():
+            return self
+        self._stop_event = asyncio.Event()
+        self._task = asyncio.create_task(
+            self._watch_loop(), name="dle-event-loop-lag-watchdog"
+        )
+        return self
+
+    async def _watch_loop(self) -> None:
+        assert self._stop_event is not None
+        while not self._stop_event.is_set():
+            expected = time.perf_counter() + self.interval_seconds
+            try:
+                await asyncio.wait_for(
+                    self._stop_event.wait(), timeout=self.interval_seconds
+                )
+                return
+            except TimeoutError:
+                pass
+            lag_ms = max(0.0, (time.perf_counter() - expected) * 1000.0)
+            self._record_sample(lag_ms)
+
+    def _record_sample(self, lag_ms: float) -> EventLoopLagSample | None:
+        self._sample_count += 1
+        self._last_lag_ms = lag_ms
+        if lag_ms > self._max_lag_ms:
+            self._max_lag_ms = lag_ms
+        if lag_ms <= self.threshold_ms:
+            return None
+        sample = EventLoopLagSample(
+            timestamp=datetime.now(UTC).isoformat(),
+            lag_ms=round(lag_ms, 3),
+            threshold_ms=self.threshold_ms,
+        )
+        self._breach_count += 1
+        self._breaches.append(sample)
+        logger.warning(
+            "Event loop lag watchdog breach: lag_ms=%.3f threshold_ms=%.3f",
+            sample.lag_ms,
+            sample.threshold_ms,
+        )
+        if self._on_breach is not None:
+            self._on_breach(sample)
+        return sample
+
+    async def stop(self) -> None:
+        """Stop and await the watchdog task so zero background tasks linger."""
+        if self._stop_event is not None:
+            self._stop_event.set()
+        task = self._task
+        self._task = None
+        if task is None:
+            return
+        try:
+            await task
+        except asyncio.CancelledError:
+            if not task.cancelled():
+                raise
+
+    def snapshot(self) -> dict[str, Any]:
+        """Return a content-free snapshot of observed event-loop lag metrics."""
+        return {
+            "threshold_ms": self.threshold_ms,
+            "interval_seconds": self.interval_seconds,
+            "sample_count": self._sample_count,
+            "breach_count": self._breach_count,
+            "max_lag_ms": round(self._max_lag_ms, 3),
+            "last_lag_ms": round(self._last_lag_ms, 3),
+            "healthy": self._breach_count == 0,
+            "recent_breaches": [asdict(item) for item in self._breaches],
+        }
+
+    async def __aenter__(self) -> EventLoopLagWatchdog:
+        return await self.start()
+
+    async def __aexit__(self, _exc_type: Any, _exc: Any, _tb: Any) -> None:
+        await self.stop()
 
 
 @dataclass(frozen=True)
@@ -516,7 +650,7 @@ def _proc_process_measurements(proc_root: Path) -> dict[str, int | None]:
     process_id = os.getpid()
     statm = (proc_root / "self" / "statm").read_text(encoding="ascii").split()
     # os.sysconf is POSIX-only; typeshed omits it when checking as Windows.
-    page_size = getattr(os, "sysconf")("SC_PAGE_SIZE")
+    page_size = cast(Any, os).sysconf("SC_PAGE_SIZE")
     rss_bytes = int(statm[1]) * int(page_size)
     status_lines = (
         (proc_root / "self" / "status").read_text(encoding="ascii").splitlines()

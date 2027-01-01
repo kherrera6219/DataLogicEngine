@@ -146,7 +146,7 @@ def main() -> None:
                 query = query_hash if name == "hash" else semantic_questions[index]
                 vectors = hash_documents if name == "hash" else semantic_documents
                 l2_scores = [
-                    1.0 - sum((a - b) ** 2 for a, b in zip(query, target))
+                    1.0 - sum((a - b) ** 2 for a, b in zip(query, target, strict=True))
                     for target in vectors
                 ]
                 l2_ordered = sorted(
@@ -173,7 +173,7 @@ def main() -> None:
         )
     negative_scores = [
         max(
-            1.0 - sum((a - b) ** 2 for a, b in zip(question, document))
+            1.0 - sum((a - b) ** 2 for a, b in zip(question, document, strict=True))
             for document in semantic_documents
         )
         for question in unrelated_vectors

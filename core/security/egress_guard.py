@@ -9,7 +9,7 @@ import os
 import re
 import threading
 import uuid
-from typing import Any, Callable, NoReturn, cast
+from typing import Any, AsyncIterator, Callable, Iterator, NoReturn, cast
 from urllib.parse import unquote, urlsplit
 
 import httpx
@@ -45,6 +45,20 @@ class EgressAuditEndpointError(EgressDenied):
 
 class EgressAuditStartError(EgressDenied):
     """The required durable start did not provide a valid attempt identity."""
+
+
+class EgressAuditConfigurationError(EgressDenied):
+    """Egress auditing cannot safely identify its owner, binding, or request."""
+
+
+def _egress_audit_enabled() -> bool:
+    """Return True unless DLE_EXPERIMENTAL_EGRESS_AUDIT is explicitly disabled."""
+    setting = os.environ.get("DLE_EXPERIMENTAL_EGRESS_AUDIT", "true").strip().lower()
+    if setting in {"0", "false", "no", "off"}:
+        return False
+    if setting in {"1", "true", "yes", "on"}:
+        return True
+    raise EgressAuditConfigurationError("Invalid DLE_EXPERIMENTAL_EGRESS_AUDIT setting")
 
 
 class _DisabledPasswordBreachHTTP:
@@ -218,27 +232,32 @@ def model_endpoint_policy(
     """Record a model-origin policy refusal before constructing its SDK client."""
     try:
         return EgressPolicy.for_endpoint(endpoint)
-    except EgressDenied:
+    except EgressDenied as exc:
         binding = audit_resolver()
-        if binding is not None:
-            try:
-                host = httpx.URL(endpoint).raw_host.decode("ascii")
-            except (httpx.InvalidURL, UnicodeError) as exc:
-                raise EgressAuditEndpointError(
-                    "Cannot audit a rejected model endpoint without a valid host"
+        if binding is None:
+            if _egress_audit_enabled():
+                raise EgressAuditConfigurationError(
+                    "Egress audit binding is required for governed outbound calls"
                 ) from exc
-            if not host:
-                raise EgressAuditEndpointError(
-                    "Cannot audit a rejected model endpoint without a valid host"
-                )
-            sink, request_id = binding[:2]
-            sink(
-                destination_host=host,
-                bytes_out=0,
-                bytes_in=0,
-                result="deny",
-                request_id=request_id,
-            )
+            raise
+        try:
+            host = httpx.URL(endpoint).raw_host.decode("ascii")
+        except (httpx.InvalidURL, UnicodeError) as host_exc:
+            raise EgressAuditEndpointError(
+                "Cannot audit a rejected model endpoint without a valid host"
+            ) from host_exc
+        if not host:
+            raise EgressAuditEndpointError(
+                "Cannot audit a rejected model endpoint without a valid host"
+            ) from exc
+        sink, request_id = binding[:2]
+        sink(
+            destination_host=host,
+            bytes_out=0,
+            bytes_in=0,
+            result="deny",
+            request_id=request_id,
+        )
         raise
 
 
@@ -332,7 +351,7 @@ class _CountingSyncRequest(httpx.SyncByteStream):
     def __init__(self, stream: httpx.SyncByteStream, audit: _AuditAttempt) -> None:
         self.stream, self.audit = stream, audit
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[bytes]:
         for chunk in self.stream:
             self.audit.count(outgoing=True, size=len(chunk))
             yield chunk
@@ -345,7 +364,7 @@ class _CountingSyncResponse(httpx.SyncByteStream):
     def __init__(self, stream: httpx.SyncByteStream, audit: _AuditAttempt) -> None:
         self.stream, self.audit = stream, audit
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[bytes]:
         try:
             for chunk in self.stream:
                 self.audit.count(outgoing=False, size=len(chunk))
@@ -364,7 +383,7 @@ class _CountingAsyncRequest(httpx.AsyncByteStream):
     def __init__(self, stream: httpx.AsyncByteStream, audit: _AuditAttempt) -> None:
         self.stream, self.audit = stream, audit
 
-    async def __aiter__(self):
+    async def __aiter__(self) -> AsyncIterator[bytes]:
         async for chunk in self.stream:
             self.audit.count(outgoing=True, size=len(chunk))
             yield chunk
@@ -377,7 +396,7 @@ class _CountingAsyncResponse(httpx.AsyncByteStream):
     def __init__(self, stream: httpx.AsyncByteStream, audit: _AuditAttempt) -> None:
         self.stream, self.audit = stream, audit
 
-    async def __aiter__(self):
+    async def __aiter__(self) -> AsyncIterator[bytes]:
         try:
             async for chunk in self.stream:
                 self.audit.count(outgoing=False, size=len(chunk))
@@ -403,6 +422,7 @@ class GuardedHTTPTransport(httpx.HTTPTransport):
         audit_sink: Callable[..., object] | None = None,
         request_id: str | None = None,
         audit_resolver: Callable[[], AuditBinding | None] | None = None,
+        require_audit_binding: bool = False,
     ) -> None:
         if limits is None:
             super().__init__(trust_env=False)
@@ -413,6 +433,9 @@ class GuardedHTTPTransport(httpx.HTTPTransport):
             raise ValueError("An audit request ID is required")
         self.audit_sink, self.request_id = audit_sink, request_id
         self.audit_resolver = audit_resolver
+        self.require_audit_binding = require_audit_binding or (
+            audit_resolver is not None
+        )
 
     def handle_request(self, request: httpx.Request) -> httpx.Response:
         binding = (
@@ -425,6 +448,10 @@ class GuardedHTTPTransport(httpx.HTTPTransport):
             )
         )
         if binding is None:
+            if self.require_audit_binding and _egress_audit_enabled():
+                raise EgressAuditConfigurationError(
+                    "Egress audit binding is required for governed outbound calls"
+                )
             self.policy.check(request)
             return super().handle_request(request)
         sink, request_id = binding[:2]
@@ -465,6 +492,7 @@ class GuardedAsyncHTTPTransport(httpx.AsyncHTTPTransport):
         audit_sink: Callable[..., object] | None = None,
         request_id: str | None = None,
         audit_resolver: Callable[[], AuditBinding | None] | None = None,
+        require_audit_binding: bool = False,
     ) -> None:
         super().__init__(trust_env=False)
         self.policy = policy
@@ -472,6 +500,9 @@ class GuardedAsyncHTTPTransport(httpx.AsyncHTTPTransport):
             raise ValueError("An audit request ID is required")
         self.audit_sink, self.request_id = audit_sink, request_id
         self.audit_resolver = audit_resolver
+        self.require_audit_binding = require_audit_binding or (
+            audit_resolver is not None
+        )
 
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
         binding = (
@@ -484,6 +515,10 @@ class GuardedAsyncHTTPTransport(httpx.AsyncHTTPTransport):
             )
         )
         if binding is None:
+            if self.require_audit_binding and _egress_audit_enabled():
+                raise EgressAuditConfigurationError(
+                    "Egress audit binding is required for governed outbound calls"
+                )
             self.policy.check(request)
             return await super().handle_async_request(request)
         sink, request_id = binding[:2]
@@ -518,7 +553,7 @@ class _CountingAsyncX2Request(httpx2.AsyncByteStream):
     def __init__(self, stream: httpx2.AsyncByteStream, audit: _AuditAttempt) -> None:
         self.stream, self.audit = stream, audit
 
-    async def __aiter__(self):
+    async def __aiter__(self) -> AsyncIterator[bytes]:
         async for chunk in self.stream:
             self.audit.count(outgoing=True, size=len(chunk))
             yield chunk
@@ -531,7 +566,7 @@ class _CountingAsyncX2Response(httpx2.AsyncByteStream):
     def __init__(self, stream: httpx2.AsyncByteStream, audit: _AuditAttempt) -> None:
         self.stream, self.audit = stream, audit
 
-    async def __aiter__(self):
+    async def __aiter__(self) -> AsyncIterator[bytes]:
         try:
             async for chunk in self.stream:
                 self.audit.count(outgoing=False, size=len(chunk))
@@ -560,6 +595,7 @@ class GuardedAsyncHTTPX2Transport(httpx2.AsyncHTTPTransport):
         audit_sink: Callable[..., object] | None = None,
         request_id: str | None = None,
         audit_resolver: Callable[[], AuditBinding | None] | None = None,
+        require_audit_binding: bool = False,
     ) -> None:
         super().__init__(trust_env=False)
         self.policy = policy
@@ -567,6 +603,9 @@ class GuardedAsyncHTTPX2Transport(httpx2.AsyncHTTPTransport):
             raise ValueError("An audit request ID is required")
         self.audit_sink, self.request_id = audit_sink, request_id
         self.audit_resolver = audit_resolver
+        self.require_audit_binding = require_audit_binding or (
+            audit_resolver is not None
+        )
 
     async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
         binding = (
@@ -579,6 +618,10 @@ class GuardedAsyncHTTPX2Transport(httpx2.AsyncHTTPTransport):
             )
         )
         if binding is None:
+            if self.require_audit_binding and _egress_audit_enabled():
+                raise EgressAuditConfigurationError(
+                    "Egress audit binding is required for governed outbound calls"
+                )
             self.policy.check(cast(httpx.Request, request))
             return await super().handle_async_request(request)
         sink, request_id = binding[:2]
@@ -764,6 +807,23 @@ def local_http_get(url: str, *, timeout: float) -> httpx.Response:
         return client.get(request_url)
 
 
+def model_sync_client(
+    policy: EgressPolicy,
+    *,
+    timeout: float,
+    audit_resolver: Callable[[], AuditBinding | None] | None = None,
+) -> httpx.Client:
+    return httpx.Client(
+        transport=GuardedHTTPTransport(
+            policy,
+            audit_resolver=audit_resolver,
+        ),
+        trust_env=False,
+        follow_redirects=False,
+        timeout=timeout,
+    )
+
+
 def model_async_client(
     policy: EgressPolicy,
     *,
@@ -771,7 +831,11 @@ def model_async_client(
     audit_resolver: Callable[[], AuditBinding | None] | None = None,
 ) -> httpx.AsyncClient:
     return httpx.AsyncClient(
-        transport=GuardedAsyncHTTPTransport(policy, audit_resolver=audit_resolver),
+        transport=GuardedAsyncHTTPTransport(
+            policy,
+            audit_resolver=audit_resolver,
+            require_audit_binding=True,
+        ),
         follow_redirects=False,
         trust_env=False,
         timeout=timeout,
@@ -786,7 +850,11 @@ def model_async_httpx2_client(
 ) -> httpx2.AsyncClient:
     """``model_async_client`` for SDKs built on ``httpx2`` (Anthropic 2.x)."""
     return httpx2.AsyncClient(
-        transport=GuardedAsyncHTTPX2Transport(policy, audit_resolver=audit_resolver),
+        transport=GuardedAsyncHTTPX2Transport(
+            policy,
+            audit_resolver=audit_resolver,
+            require_audit_binding=True,
+        ),
         follow_redirects=False,
         trust_env=False,
         timeout=timeout,

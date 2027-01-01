@@ -37,6 +37,14 @@ logger = logging.getLogger(__name__)
 # governed product assembly.
 RefinementOrchestrator: Any = None
 
+_default_gateway_factory: Any = None
+
+
+def register_gateway_factory(factory: Any) -> None:
+    """Register the LLMGateway constructor without introducing a static cycle."""
+    global _default_gateway_factory
+    _default_gateway_factory = factory
+
 
 class TruthCoreEngine:
     """
@@ -145,14 +153,18 @@ class TruthCoreEngine:
         simulation_engine=None,
         ka_controller=None,
         axis_system=None,
+        *,
+        gateway_factory: Any = None,
     ):
         """Initialize TruthCore with optional integrations."""
         self.db_session = db_session
+        self._gateway_factory = gateway_factory
         self.simulation_engine = simulation_engine
         self.ka_controller = ka_controller
         self.axis_system = axis_system
 
         # Initialize Layer 6 Service
+        self.quant_service: Optional[Any]
         try:
             from backend.truth_engine.truth_gate.quant import QuantValidationService
 
@@ -162,6 +174,7 @@ class TruthCoreEngine:
             self.quant_service = None
 
         # Initialize Layer 7 AGI Planner
+        self.agi_planner: Optional[Any]
         try:
             from backend.truth_engine.truth_core.agi_planner import AGIPlannerService
 
@@ -174,6 +187,7 @@ class TruthCoreEngine:
             self.agi_planner = None
 
         # Initialize Layer 8 Trust Validation Gateway
+        self.trust_gateway: Optional[Any]
         try:
             from backend.truth_engine.truth_gate.trust_validation_gateway import (
                 TrustValidationGateway,
@@ -185,6 +199,7 @@ class TruthCoreEngine:
             self.trust_gateway = None
 
         # Initialize Layer 9 MetaReasoningController
+        self.meta_reasoning: Optional[Any]
         try:
             from backend.truth_engine.truth_core.meta_reasoning_controller import (
                 MetaReasoningController,
@@ -196,6 +211,7 @@ class TruthCoreEngine:
             self.meta_reasoning = None
 
         # Initialize Layer 10 EmergenceDetectionController
+        self.emergence_gate: Optional[Any]
         try:
             from backend.truth_engine.truth_core.emergence_controller import (
                 EmergenceDetectionController,
@@ -214,6 +230,7 @@ class TruthCoreEngine:
             if hasattr(self.ka_controller, "process_with_persona")
             else None
         )
+        self.persona_construction: Optional[Any]
         try:
             from core.system.persona_construction_service import (
                 PersonaConstructionService,
@@ -229,6 +246,7 @@ class TruthCoreEngine:
             if RefinementOrchestrator is not None
             else None
         )
+        self.memory_service: Optional[Any]
         try:
             from backend.memory import get_unified_memory_service
 
@@ -237,7 +255,7 @@ class TruthCoreEngine:
             logger.warning("UnifiedMemoryService unavailable: %s", exc)
             self.memory_service = None
 
-        self.active_sessions = {}
+        self.active_sessions: dict[str, Any] = {}
         logger.info("TruthCore Engine initialized with Final Assembly stack")
 
     async def execute_governed_preflight(
@@ -546,14 +564,17 @@ class TruthCoreEngine:
                 GovernedMode,
                 GovernedRequest,
             )
-            from backend.llm_gateway.gateway import LLMGateway
+
+            gateway_factory = self._gateway_factory or _default_gateway_factory
+            if gateway_factory is None:
+                raise RuntimeError("truth_core_gateway_factory_not_registered")
 
             mode = (
                 GovernedMode.ENHANCED
                 if tier in {"high_stakes", "extreme", "autonomous"}
                 else GovernedMode.STANDARD
             )
-            governed = await LLMGateway(db_session=self.db_session).execute(
+            governed = await gateway_factory(db_session=self.db_session).execute(
                 GovernedRequest(
                     messages=[{"role": "user", "content": query}],
                     mode=mode,
@@ -1182,14 +1203,14 @@ class TruthCoreEngine:
                     persona_results=context.get("persona_results", {}),
                     risk_domain=context.get("risk_domain", "standard"),
                 )
-                result = self.trust_gateway.validate(l8_input)
+                l8_result = self.trust_gateway.validate(l8_input)
                 return {
                     "step": step,
                     "ka_id": "L8-GATEWAY",
                     "status": "completed",
-                    "gate_decision": result.status.value,
-                    "output": result.model_dump(),
-                    "confidence": result.overall_confidence,
+                    "gate_decision": l8_result.status.value,
+                    "output": l8_result.model_dump(),
+                    "confidence": l8_result.overall_confidence,
                 }
             except Exception as e:
                 logger.error(f"Layer 8 TrustValidationGateway failed: {e}")
@@ -1218,14 +1239,14 @@ class TruthCoreEngine:
                     iteration_state=context.get("iteration_state", {}),
                     risk_domain=context.get("risk_domain", "standard"),
                 )
-                result = self.meta_reasoning.evaluate(l9_input)
+                l9_result = self.meta_reasoning.evaluate(l9_input)
                 return {
                     "step": step,
                     "ka_id": "L9-CONTROLLER",
                     "status": "completed",
-                    "gate_decision": result.decision.value,
-                    "output": result.model_dump(),
-                    "readiness_score": result.readiness_score,
+                    "gate_decision": l9_result.decision.value,
+                    "output": l9_result.model_dump(),
+                    "readiness_score": l9_result.readiness_score,
                 }
             except Exception as e:
                 logger.error(f"Layer 9 MetaReasoningController failed: {e}")
@@ -1254,14 +1275,14 @@ class TruthCoreEngine:
                     coordinate_vector=context.get("coordinate_vector", {}),
                     risk_domain=context.get("risk_domain", "standard"),
                 )
-                result = self.emergence_gate.authorize(l10_input)
+                l10_result = self.emergence_gate.authorize(l10_input)
                 return {
                     "step": step,
                     "ka_id": "L10-SENTINEL",
                     "status": "completed",
-                    "decision": result.decision.value,
-                    "output": result.model_dump(),
-                    "final_answer": result.final_answer,
+                    "decision": l10_result.decision.value,
+                    "output": l10_result.model_dump(),
+                    "final_answer": l10_result.final_answer,
                 }
             except Exception as e:
                 logger.error(f"Layer 10 EmergenceDetectionController failed: {e}")
@@ -1279,12 +1300,12 @@ class TruthCoreEngine:
         if ka_id and self.ka_controller:
             try:
                 ka_input = {"query": query, **context}
-                result = execute_required_ka(
+                ka_result = execute_required_ka(
                     self.ka_controller,
                     ka_id,
                     ka_input,
                 )
-                output = result.require_output()
+                output = ka_result.require_output()
                 confidence = (
                     output["confidence"]
                     if "confidence" in output
@@ -1293,11 +1314,11 @@ class TruthCoreEngine:
 
                 return {
                     "step": step,
-                    "ka_id": result.canonical_id,
+                    "ka_id": ka_result.canonical_id,
                     "status": "completed",
                     "output": output,
                     "confidence": confidence,
-                    "trace_id": result.trace_id,
+                    "trace_id": ka_result.trace_id,
                 }
             except Exception as e:
                 logger.error(f"KA {ka_id} failed for step {step}: {e}")

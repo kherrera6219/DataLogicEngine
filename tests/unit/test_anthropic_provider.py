@@ -7,7 +7,11 @@ from types import SimpleNamespace
 import pytest
 
 from backend.llm_gateway.completion import CompletionDisposition
-from backend.llm_gateway.providers.anthropic import AnthropicProvider
+from backend.llm_gateway.providers.anthropic import (
+    AnthropicMissingOutputError,
+    AnthropicProvider,
+    ProviderRequestError,
+)
 
 
 def test_system_messages_become_the_system_prompt_and_effort_comes_from_manifest():
@@ -168,16 +172,54 @@ async def test_refusal_without_text_is_safety_blocked_not_malformed(monkeypatch)
 @pytest.mark.asyncio
 async def test_empty_completed_response_is_malformed(monkeypatch):
     message = SimpleNamespace(
-        id="msg_empty", stop_reason="end_turn", content=[], usage=None
+        id="msg_empty",
+        stop_reason="end_turn",
+        content=[],
+        usage=SimpleNamespace(input_tokens=19, output_tokens=3),
     )
     provider, _ = _provider(monkeypatch, message)
     try:
-        with pytest.raises(ValueError, match="missing output text"):
+        with pytest.raises(
+            AnthropicMissingOutputError, match="missing output text"
+        ) as exc_info:
             await provider.complete(
                 messages=[{"role": "user", "content": "Hi"}], model="claude-opus-5-5"
             )
     finally:
         await provider.close()
+    assert exc_info.value.usage == {
+        "prompt_tokens": 19,
+        "completion_tokens": 3,
+        "total_tokens": 22,
+    }
+    assert exc_info.value.tokens_in == 19
+    assert exc_info.value.tokens_out == 3
+
+
+@pytest.mark.parametrize("bad_role", ["tool", "developer", "function", ""])
+def test_unrecognized_role_raises_provider_request_error(bad_role):
+    with pytest.raises(
+        ProviderRequestError, match="Unsupported Anthropic message role"
+    ):
+        AnthropicProvider._request(
+            [{"role": bad_role, "content": "Spoofed"}], "claude-opus-5-5", 64
+        )
+
+
+@pytest.mark.asyncio
+async def test_anthropic_pools_guarded_http_client_without_key_in_key():
+    first = AnthropicProvider(
+        api_key="key-one", base_url="https://api.anthropic.com", timeout_seconds=15.0
+    )
+    await first.close()
+    second = AnthropicProvider(
+        api_key="key-two", base_url="https://api.anthropic.com", timeout_seconds=15.0
+    )
+    try:
+        assert first.client._client is second.client._client
+        assert not first.client._client.is_closed
+    finally:
+        await second.close()
 
 
 @pytest.mark.asyncio

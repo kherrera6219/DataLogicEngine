@@ -82,6 +82,21 @@ def test_packaged_entry_point_runs_the_check_before_starting_the_runtime():
     assert lines["check_runtime_privilege"] < lines["create_app"]
 
 
+def test_direct_wsgi_create_app_checks_runtime_privilege():
+    tree = ast.parse((REPO / "app.py").read_text(encoding="utf-8"))
+    create_app_fn = next(
+        node
+        for node in tree.body
+        if isinstance(node, ast.FunctionDef) and node.name == "create_app"
+    )
+    called = {
+        node.func.id
+        for node in ast.walk(create_app_fn)
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+    }
+    assert "check_runtime_privilege" in called
+
+
 def test_hardening_guide_documents_the_required_rights():
     guide = (REPO / "docs" / "DEPLOYMENT_HARDENING.md").read_text(encoding="utf-8")
     for required in (

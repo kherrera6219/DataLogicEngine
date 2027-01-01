@@ -112,3 +112,94 @@ async def test_conflict_disclosure_precedes_stale_notice():
     assert [c.status for c in result.claims] == ["contradicted", "insufficient"]
     assert "conflict" in result.answer.lower()
     assert "30 days" not in result.answer
+
+
+def test_rag5_pre_retrieval_freshness_and_web_cache_ttl():
+    from datetime import UTC, datetime, timedelta
+
+    from backend.governed_execution.contracts import GovernedContext, GovernedRequest
+    from backend.governed_execution.retrieval import retrieve_evidence
+    from backend.governed_execution.web_evidence import (
+        DEFAULT_WEB_CACHE_TTL_DAYS,
+        apply_web_grounding,
+    )
+
+    now = datetime.now(UTC)
+    old_web = (now - timedelta(days=DEFAULT_WEB_CACHE_TTL_DAYS + 1)).isoformat()
+    fresh_doc = (now - timedelta(days=2)).isoformat()
+
+    rag = SimpleNamespace(
+        search_documents=lambda query, k: [
+            {
+                "id": "undated-doc",
+                "text": "Undated policy text.",
+                "score": 0.9,
+                "metadata": {},
+            },
+            {
+                "id": "dated-doc",
+                "text": "Dated policy text.",
+                "score": 0.85,
+                "metadata": {"captured_at": fresh_doc, "freshness_max_age_days": 30},
+            },
+        ],
+        search_knowledge=lambda query, k: [],
+        search_web_sources=lambda query, k: [
+            {
+                "id": "web_expired",
+                "text": "Expired cached web answer.",
+                "score": 0.95,
+                "metadata": {
+                    "url": "https://example.org/old",
+                    "title": "Old",
+                    "captured_at": old_web,
+                },
+            },
+            {
+                "id": "web_undated",
+                "text": "Undated cached web answer.",
+                "score": 0.8,
+                "metadata": {"url": "https://example.org/undated", "title": "Undated"},
+            },
+        ],
+    )
+    request = GovernedRequest(messages=[{"role": "user", "content": "policy"}])
+    evidence, _ = retrieve_evidence(request, "policy", rag_service=rag)
+    by_id = {item.source_id: item for item in evidence}
+
+    assert "web_expired" not in by_id
+    assert any(
+        d.get("source_id") == "web_expired" and d.get("reason") == "web_cache_expired"
+        for d in request.metadata["_retrieval_decisions"]
+    )
+    assert by_id["undated-doc"].metadata["age_days"] is None
+    assert by_id["undated-doc"].metadata["freshness_status"] == "undated"
+    assert by_id["web_undated"].metadata["age_days"] is None
+    assert by_id["web_undated"].metadata["freshness_status"] == "undated"
+    assert by_id["dated-doc"].metadata["age_days"] is not None
+    assert 1.9 <= by_id["dated-doc"].metadata["age_days"] <= 2.1
+    assert by_id["dated-doc"].metadata["freshness_status"] == "fresh"
+
+    context = GovernedContext(request=request)
+    answer = "Example claim."
+    _, summary = apply_web_grounding(
+        context,
+        answer,
+        {
+            "sources": [
+                {
+                    "url": "https://example.org/fresh",
+                    "title": "Fresh",
+                    "cited_text": "Example claim.",
+                    "spans": [[0, len(answer)]],
+                }
+            ]
+        },
+        provider="anthropic",
+        model="test",
+    )
+    assert summary["cited_sources"] == 1
+    meta = context.evidence[0].metadata
+    assert meta["cache_ttl_days"] == DEFAULT_WEB_CACHE_TTL_DAYS
+    assert "expires_at" in meta
+    assert context.evidence[0].freshness_score is None

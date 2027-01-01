@@ -1,6 +1,12 @@
 appId: com.ukg.datalogicengine
 productName: DataLogicEngine Desktop
 copyright: Copyright © 2026 Kevin Herrera
+# Deterministic packaging posture (UP-6.3): pin ASAR packaging and compression;
+# build orchestration sets SOURCE_DATE_EPOCH, PYTHONHASHSEED=0, TZ=UTC, and
+# NEXT_TELEMETRY_DISABLED=1. Default differentialPackage remains enabled so
+# release-installer-signing.yml produces DataLogicEngine Setup *.exe.blockmap.
+asar: true
+compression: normal
 directories:
   output: dist
   buildResources: build

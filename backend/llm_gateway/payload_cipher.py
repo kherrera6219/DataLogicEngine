@@ -10,21 +10,26 @@ from typing import Any
 
 from cryptography.fernet import Fernet, InvalidToken
 
-from backend.security.dpapi_store import decrypt_data, encrypt_data, is_available
+from backend.security.dpapi_store import (
+    DPAPIError,
+    decrypt_data,
+    encrypt_data,
+    is_available,
+)
 
 
 def _fallback_cipher() -> Fernet:
-    secret = (
-        os.environ.get("ENCRYPTION_KEK_SECRET")
-        or os.environ.get("SESSION_SECRET")
-        or os.environ.get("FLASK_SECRET_KEY")
-    )
+    secret = (os.environ.get("ENCRYPTION_KEK_SECRET") or "").strip()
     production_desktop = (
         os.environ.get("FLASK_ENV", "").lower() == "production"
         and os.environ.get("IS_DESKTOP_APP", "false").lower() == "true"
     )
-    if production_desktop or not secret:
+    if production_desktop:
         raise RuntimeError("DPAPI is required for production gateway job payloads")
+    if not secret:
+        raise RuntimeError(
+            "Dedicated ENCRYPTION_KEK_SECRET is required for gateway job payloads when DPAPI is unavailable"
+        )
     key = base64.urlsafe_b64encode(hashlib.sha256(secret.encode("utf-8")).digest())
     return Fernet(key)
 
@@ -48,7 +53,10 @@ def encrypt_payload(payload: dict[str, Any]) -> tuple[str, str]:
 
 def decrypt_payload(encryption: str, ciphertext: str) -> dict[str, Any]:
     if encryption == "dpapi:v1":
-        serialized = decrypt_data(ciphertext)
+        try:
+            serialized = decrypt_data(ciphertext)
+        except DPAPIError as exc:
+            raise ValueError("DPAPI gateway payload decryption failed") from exc
         if not serialized:
             raise ValueError("DPAPI gateway payload decryption failed")
     elif encryption == "fernet:v1":

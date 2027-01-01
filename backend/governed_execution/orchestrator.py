@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import inspect
-import json
 import logging
 import os
 import random
@@ -69,10 +68,19 @@ from backend.llm_gateway.completion import (
     CompletionDisposition,
     ProviderCompletion,
 )
-from backend.llm_gateway.latency_metrics import record_ai_request
-from backend.llm_gateway.provider_budget import AttemptEstimate, ProviderBudgetPolicy
+from backend.llm_gateway.gateway import register_orchestrator_factory
+from backend.llm_gateway.latency_metrics import (
+    record_ai_request,
+    record_ai_retry_backoff,
+)
+from backend.llm_gateway.provider_budget import (
+    AttemptEstimate,
+    ProviderBudgetPolicy,
+    estimate_messages_tokens,
+)
 from backend.llm_gateway.web_grounding import web_search_enabled
 from backend.llm_gateway.provider_manifest import (
+    normalize_provider_type,
     provider_model_definition,
     validate_provider_model,
 )
@@ -80,6 +88,15 @@ from backend.llm_gateway.provider_errors import (
     ProviderFailureClass,
     classify_provider_failure,
 )
+from backend.observability.context import (
+    bound_trace_span,
+    current_parent_span_id,
+    current_span_id,
+    current_trace_id,
+    is_valid_trace_id,
+    trace_id_from_run_id,
+)
+from backend.runtime.metrics import GATEWAY_PROMETHEUS_METRICS
 
 logger = logging.getLogger(__name__)
 
@@ -166,6 +183,12 @@ class GovernedExecutionOrchestrator:
         context = GovernedContext(request=request)
         request.metadata["_trace_id"] = context.trace_id
         token = _ACTIVE_TRACE.set(context.trace_id)
+        active_w3c_trace_id = (
+            current_trace_id()
+            if is_valid_trace_id(current_trace_id())
+            else trace_id_from_run_id(context.trace_id)
+        )
+        parent_w3c_span_id = current_span_id() or current_parent_span_id()
         server_deadline = self._bounded_int(
             os.environ.get("GOVERNED_REQUEST_DEADLINE_SECONDS"), 240, 5, 300
         )
@@ -183,32 +206,36 @@ class GovernedExecutionOrchestrator:
         execution_task: asyncio.Task[GovernedResult] | None = None
         cancellation_task: asyncio.Task[bool] | None = None
         try:
-            execution_task = asyncio.create_task(self._execute(context))
-            cancellation_task = asyncio.create_task(
-                context.cancellation_entry.event.wait()
-            )
-            async with asyncio.timeout(requested_deadline):
-                done, _ = await asyncio.wait(
-                    {execution_task, cancellation_task},
-                    return_when=asyncio.FIRST_COMPLETED,
+            with bound_trace_span(
+                trace_id=active_w3c_trace_id,
+                parent_span_id=parent_w3c_span_id,
+            ):
+                execution_task = asyncio.create_task(self._execute(context))
+                cancellation_task = asyncio.create_task(
+                    context.cancellation_entry.event.wait()
                 )
-                if cancellation_task in done:
-                    execution_task.cancel()
-                    with suppress(asyncio.CancelledError):
-                        await execution_task
-                    return await self._failure(
-                        context,
-                        kind=GovernedFailureKind.CANCELLED,
-                        code="REQUEST_CANCELLED",
-                        message="Request cancelled",
-                        stage=context.stages[-1].name
-                        if context.stages
-                        else "admission",
+                async with asyncio.timeout(requested_deadline):
+                    done, _ = await asyncio.wait(
+                        {execution_task, cancellation_task},
+                        return_when=asyncio.FIRST_COMPLETED,
                     )
-                cancellation_task.cancel()
-                with suppress(asyncio.CancelledError):
-                    await cancellation_task
-                return await execution_task
+                    if cancellation_task in done:
+                        execution_task.cancel()
+                        with suppress(asyncio.CancelledError):
+                            await execution_task
+                        return await self._failure(
+                            context,
+                            kind=GovernedFailureKind.CANCELLED,
+                            code="REQUEST_CANCELLED",
+                            message="Request cancelled",
+                            stage=context.stages[-1].name
+                            if context.stages
+                            else "admission",
+                        )
+                    cancellation_task.cancel()
+                    with suppress(asyncio.CancelledError):
+                        await cancellation_task
+                    return await execution_task
         except _PreferencesUnavailable:
             logger.warning(
                 "Account AI preferences unavailable for trace %s", context.trace_id
@@ -1137,7 +1164,12 @@ class GovernedExecutionOrchestrator:
                 context, provider_result=provider_result, validation=validation
             ),
         )
-        self._index_web_sources(context, result)
+        GATEWAY_PROMETHEUS_METRICS.record_governance_score(
+            context.confidence_measurement.value
+            if context.confidence_measurement is not None
+            else None
+        )
+        await asyncio.to_thread(self._index_web_sources, context, result)
         await self._persist_release(context, result)
         if (
             request.session_id
@@ -1400,7 +1432,9 @@ class GovernedExecutionOrchestrator:
                             )
                             else []
                         ),
-                        "human_reviewed": bool(request.metadata.get("human_reviewed")),
+                        "human_reviewed": GovernedTenLayerStages._has_verified_human_approval(
+                            context
+                        ),
                     }
                 ]
             },
@@ -2060,17 +2094,43 @@ class GovernedExecutionOrchestrator:
             and request.metadata.get("desktop_fallback_enabled") is True
         )
         if desktop_fallback:
-            # Gemini is the everyday default; OpenAI is the alternate only
-            # when Gemini itself was first.
-            alternate = (
-                "openai" if first_provider.provider_type == "google" else "google"
-            )
-            providers += await self.gateway._get_eligible_providers(
-                alternate,
-                request.metadata,
-                allowed_provider_types=allowed_provider_types or None,
-                allowed_models=allowed_models or None,
-            )
+            raw_fallback = request.metadata.get("fallback_provider_allowlist")
+            if raw_fallback is None:
+                raw_fallback = request.metadata.get("fallback_providers")
+            if raw_fallback is not None:
+                items = (
+                    [raw_fallback]
+                    if isinstance(raw_fallback, str)
+                    else list(raw_fallback)
+                    if isinstance(raw_fallback, (list, tuple))
+                    else []
+                )
+                fallback_order: list[str] = []
+                for item in items:
+                    try:
+                        candidate_type = normalize_provider_type(str(item))
+                    except ValueError:
+                        continue
+                    if (
+                        candidate_type in {"openai", "google", "anthropic"}
+                        and candidate_type != first_provider.provider_type
+                        and candidate_type not in fallback_order
+                    ):
+                        fallback_order.append(candidate_type)
+            elif first_provider.provider_type in {"google", "openai"}:
+                fallback_order = [
+                    "openai" if first_provider.provider_type == "google" else "google"
+                ]
+            else:
+                # No implicit asymmetric fallback from anthropic without opt-in list.
+                fallback_order = []
+            for alternate in fallback_order:
+                providers += await self.gateway._get_eligible_providers(
+                    alternate,
+                    request.metadata,
+                    allowed_provider_types=allowed_provider_types or None,
+                    allowed_models=allowed_models or None,
+                )
         first_model = self.gateway._resolve_model(request, first_provider)
         model_contract = provider_model_definition(
             first_provider.provider_type, first_model
@@ -2087,11 +2147,12 @@ class GovernedExecutionOrchestrator:
                     "replayable": False,
                 },
             }
+        output_reserve = min(request.max_tokens, model_contract.max_output_tokens)
         model_input_limit = model_contract.max_input_tokens
         if model_contract.max_context_tokens is not None:
             model_input_limit = min(
                 model_input_limit,
-                model_contract.max_context_tokens - request.max_tokens,
+                model_contract.max_context_tokens - output_reserve,
             )
         requested_input_limit = request.constraints.get("max_input_tokens")
         input_token_budget = (
@@ -2105,20 +2166,38 @@ class GovernedExecutionOrchestrator:
             else model_input_limit
         )
         if desktop_fallback and len(providers) > 1:
-            alternate_contract = provider_model_definition(
-                providers[1].provider_type, getattr(providers[1], "model_id", None)
-            )
-            alternate_input_limit = alternate_contract.max_input_tokens
-            if alternate_contract.max_context_tokens is not None:
-                alternate_input_limit = min(
-                    alternate_input_limit,
-                    alternate_contract.max_context_tokens - request.max_tokens,
+            for alternate_provider in providers[1:]:
+                alternate_contract = provider_model_definition(
+                    alternate_provider.provider_type,
+                    getattr(alternate_provider, "model_id", None),
                 )
-            if (
-                request.max_tokens <= alternate_contract.max_output_tokens
-                and alternate_input_limit > 0
-            ):
-                input_token_budget = min(input_token_budget, alternate_input_limit)
+                alternate_input_limit = alternate_contract.max_input_tokens
+                if alternate_contract.max_context_tokens is not None:
+                    alternate_input_limit = min(
+                        alternate_input_limit,
+                        alternate_contract.max_context_tokens - output_reserve,
+                    )
+                if (
+                    request.max_tokens <= alternate_contract.max_output_tokens
+                    and alternate_input_limit > 0
+                ):
+                    input_token_budget = min(input_token_budget, alternate_input_limit)
+
+        calibrated_input_tokens = estimate_messages_tokens(context.provider_messages)
+        request.metadata["estimated_input_tokens"] = calibrated_input_tokens
+        request.metadata["output_token_reserve"] = output_reserve
+        if calibrated_input_tokens > input_token_budget:
+            return {
+                "ok": False,
+                "error": "Prompt exceeds the selected model input token budget",
+                "retryable": False,
+                "attempts": [],
+                "failure": {
+                    "class": ProviderFailureClass.POLICY_BLOCK.value,
+                    "code": "MODEL_INPUT_LIMIT_EXCEEDED",
+                    "replayable": False,
+                },
+            }
 
         try:
             provider_plan = await self.extended_subsystems.plan_provider_request(
@@ -2192,6 +2271,7 @@ class GovernedExecutionOrchestrator:
         last_failure = classify_provider_failure(last_error)
         last_failure_payload: dict[str, Any] | None = None
         started = datetime.now(UTC)
+        total_backoff_ms = 0.0
         purpose = "refinement" if context.refinement_cycles else "answer"
         # A refinement rewrites an already-cited answer against the same
         # evidence, so only the answer call searches the web.
@@ -2228,18 +2308,14 @@ class GovernedExecutionOrchestrator:
                         alternate_input_limit,
                         alternate_contract.max_context_tokens - request.max_tokens,
                     )
-                input_bytes = sum(
-                    len(str(message.get("content") or "").encode("utf-8"))
-                    for message in context.provider_messages
-                )
                 if (
                     request.max_tokens > alternate_contract.max_output_tokens
                     or alternate_input_limit < input_token_budget
-                    or input_bytes > alternate_input_limit
+                    or calibrated_input_tokens > alternate_input_limit
                 ):
                     return {
                         "ok": False,
-                        "error": "Fallback model cannot accept this request within its configured limits",
+                        "error": "Fallback model cannot accept this request within its configured token limits",
                         "attempts": attempts,
                     }
             if allowed_models and model.strip().lower() not in allowed_models:
@@ -2252,12 +2328,25 @@ class GovernedExecutionOrchestrator:
                 )
                 continue
             circuit = self.gateway._get_circuit_breaker(f"{provider_type}:{model}")
+            if desktop_fallback:
+                configured_retries = 1
+            else:
+                effective_budget_fn = getattr(
+                    self.gateway, "effective_retry_budget", None
+                )
+                if callable(effective_budget_fn):
+                    configured_retries = effective_budget_fn(
+                        provider_record, request.mode
+                    )
+                else:
+                    configured_retries = self.gateway._provider_max_retries(
+                        provider_record
+                    )
             max_attempts = min(
-                1
-                if desktop_fallback
-                else self.gateway._provider_max_retries(provider_record),
+                configured_retries,
                 max_calls - context.provider_call_count,
             )
+            request.metadata["effective_retry_budget"] = max_attempts
             for retry_index in range(max_attempts):
                 # Every retry must be admitted again. Another request can open
                 # the circuit while we are awaiting a call or backing off.
@@ -2302,12 +2391,10 @@ class GovernedExecutionOrchestrator:
                         "attempts": attempts,
                         "failure": {"class": ProviderFailureClass.TIMEOUT.value},
                     }
-                # Reserve a conservative input projection including prompt framing.
+                # Reserve a calibrated input token projection including prompt framing.
                 # Hosted search has no tool price in the installed token price table.
-                estimated_input_tokens = len(
-                    json.dumps(context.provider_messages, ensure_ascii=False).encode(
-                        "utf-8"
-                    )
+                estimated_input_tokens = estimate_messages_tokens(
+                    context.provider_messages
                 )
                 attempt = AttemptEstimate(
                     provider_id=provider_record.id,
@@ -2422,10 +2509,24 @@ class GovernedExecutionOrchestrator:
                             "completion": provider_output.get("completion"),
                         }
                     )
+                    total_latency_ms = max(
+                        0,
+                        int((datetime.now(UTC) - started).total_seconds() * 1000),
+                    )
                     record_ai_request(
                         provider=provider_type,
                         duration_ms=duration_ms,
                         success=True,
+                        attempt_latency_ms=duration_ms,
+                        total_latency_ms=total_latency_ms,
+                        retry_backoff_ms=total_backoff_ms,
+                        mode=request.mode.value,
+                    )
+                    GATEWAY_PROMETHEUS_METRICS.record_usage(
+                        provider_type,
+                        tokens_in=tokens_in,
+                        tokens_out=tokens_out,
+                        estimated_cost_usd=cost,
                     )
                     persisted = await self.gateway._record_usage(
                         provider_record.id,
@@ -2536,7 +2637,22 @@ class GovernedExecutionOrchestrator:
                             },
                         }
                     self._audit_success(context, provider_record, model, usage)
+                    fallback_disclosure: dict[str, Any] | None = None
                     if provider_index:
+                        fallback_disclosure = {
+                            "fallback_used": True,
+                            "from_provider": first_provider.provider_type,
+                            "to_provider": provider_type,
+                            "reason": last_failure.failure_class.value,
+                            "header": {
+                                "X-DLE-Provider-Fallback": (
+                                    f"{first_provider.provider_type}->{provider_type}"
+                                )
+                            },
+                        }
+                        request.metadata["provider_fallback_disclosure"] = (
+                            fallback_disclosure
+                        )
                         context.warnings.append("provider_fallback_used")
                         context.warnings.append(
                             f"provider_fallback_reason:{last_failure.failure_class.value}"
@@ -2554,6 +2670,7 @@ class GovernedExecutionOrchestrator:
                         "model_used": model,
                         "completion": provider_output.get("completion"),
                         "attempts": attempts,
+                        "fallback_disclosure": fallback_disclosure,
                         "ka_lifecycle": {
                             "request_governance": (
                                 self.extended_subsystems.lifecycle_evidence(
@@ -2601,16 +2718,28 @@ class GovernedExecutionOrchestrator:
                     ProviderFailureClass.NETWORK,
                     ProviderFailureClass.PROVIDER_OUTAGE,
                     ProviderFailureClass.TIMEOUT,
-                    ProviderFailureClass.UNKNOWN,
                 }:
                     admission.record_failure()
+                total_latency_ms = max(
+                    0, int((datetime.now(UTC) - started).total_seconds() * 1000)
+                )
                 record_ai_request(
                     provider=provider_type,
                     duration_ms=duration_ms,
                     success=False,
+                    attempt_latency_ms=duration_ms,
+                    total_latency_ms=total_latency_ms,
+                    retry_backoff_ms=total_backoff_ms,
+                    mode=request.mode.value,
                 )
                 _, failed_in, failed_out, failed_cost = self._price_provider_usage(
                     provider_output, model, started, web_search=web_search
+                )
+                GATEWAY_PROMETHEUS_METRICS.record_usage(
+                    provider_type,
+                    tokens_in=failed_in,
+                    tokens_out=failed_out,
+                    estimated_cost_usd=failed_cost,
                 )
                 persisted = await self.gateway._record_usage(
                     provider_record.id,
@@ -2658,6 +2787,14 @@ class GovernedExecutionOrchestrator:
                         delay = random.uniform(ceiling / 2, ceiling)
                     remaining = self._remaining_seconds(context)
                     if remaining > delay:
+                        backoff_ms = max(0.0, float(delay) * 1000.0)
+                        total_backoff_ms += backoff_ms
+                        record_ai_retry_backoff(
+                            provider=provider_type,
+                            backoff_ms=backoff_ms,
+                            mode=request.mode.value,
+                        )
+                        GATEWAY_PROMETHEUS_METRICS.record_retry(provider_type)
                         await asyncio.sleep(delay)
                         continue
                 break
@@ -2972,8 +3109,9 @@ class GovernedExecutionOrchestrator:
                 and context.memory_proposal is not None
                 and context.memory_proposal.awaiting_trace
             ):
-                self.knowledge_lifecycle.confirm_validated_memory(
-                    context.memory_proposal
+                await asyncio.to_thread(
+                    self.knowledge_lifecycle.confirm_validated_memory,
+                    context.memory_proposal,
                 )
             result.stages = context.stages
             return True
@@ -3431,3 +3569,16 @@ class GovernedExecutionOrchestrator:
         except (TypeError, ValueError):
             parsed = default
         return max(minimum, min(maximum, parsed))
+
+
+def _build_governed_orchestrator(gateway: Any, **kwargs: Any) -> Any:
+    """Resolve GovernedExecutionOrchestrator via module globals for test patching."""
+    return GovernedExecutionOrchestrator(gateway, **kwargs)
+
+
+def register_default_orchestrator() -> None:
+    """Ensure GovernedExecutionOrchestrator is registered with LLMGateway."""
+    register_orchestrator_factory(_build_governed_orchestrator)
+
+
+register_default_orchestrator()

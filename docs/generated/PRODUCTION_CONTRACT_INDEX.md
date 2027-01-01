@@ -65,7 +65,7 @@ Status: `engineering_candidates_not_production_approved`. Runtime: `podman 6.0.1
 | OpenAPI format | `3.0.3` |
 | OpenAPI title | `DataLogicEngine API` |
 | OpenAPI document version | `4.6.0` |
-| OpenAPI path count | `67` |
+| OpenAPI path count | `286` |
 | Live Flask route count | `351` |
 | Unclassified live routes | `0` |
 | GraphQL operations | `12` |

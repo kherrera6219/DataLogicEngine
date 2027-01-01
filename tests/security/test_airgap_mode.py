@@ -11,6 +11,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from backend.llm_gateway.gateway import GatewayRequest, LLMGateway
+from backend.observability.context import bound_observation_context
 
 
 @pytest.mark.asyncio
@@ -66,7 +67,7 @@ async def test_governed_request_uses_loopback_model(app, monkeypatch):
         from extensions import db
         from models import TraceRun, TraceStage
 
-        with app.app_context():
+        with app.app_context(), bound_observation_context("airgap-loopback-proof"):
             gateway = LLMGateway(db_session=db.session)
             provider = MagicMock()
             provider.id = uuid.uuid4()

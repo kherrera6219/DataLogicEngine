@@ -99,13 +99,13 @@ export default function TraceRunsPage() {
   return (
     <PageLayout
       title="Trace Explorer"
-      description="Recent governed runs with their gate verdicts, confidence and execution details."
+      description="Recent governed runs with their gate verdicts, governance scores and execution details."
       breadcrumbs={[{ label: 'Dashboard', href: '/dashboard' }, { label: 'Trace Explorer' }]}
     >
       <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-3" data-testid="trace-summary">
         <Card>
           <CardHeader className="pb-2">
-            <CardDescription>Average run confidence</CardDescription>
+            <CardDescription>Average governance score</CardDescription>
             <CardTitle className="text-3xl">{summaryValue(formatPercent(summary.averageConfidence))}</CardTitle>
           </CardHeader>
           <CardContent className="text-xs text-muted-foreground">
@@ -146,7 +146,7 @@ export default function TraceRunsPage() {
                 <TableHead>Start Time</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Gate verdict</TableHead>
-                <TableHead className="text-right">Confidence</TableHead>
+                <TableHead className="text-right">Governance score</TableHead>
                 <TableHead>Model</TableHead>
                 <TableHead className="text-right">Action</TableHead>
               </TableRow>

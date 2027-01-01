@@ -618,7 +618,7 @@ class BranchManager:
                 if node_uid == target_uid:
                     # Found a path
                     formatted_path: list[dict[str, Any]] = []
-                    for i, (node_id, edge, parent_id) in enumerate(path):
+                    for i, (node_id, edge, _parent_id) in enumerate(path):
                         node = self.db_manager.get_node(node_id)
                         if node is None:
                             raise LookupError(f"Node {node_id} not found")

@@ -21,12 +21,14 @@ def _session(app):
         password="SecureTest789$#@",
     )
     session_id = uuid.uuid4()
+    old_stamp = datetime.now(UTC) - timedelta(days=100)
     db.session.add(
         ChatSession(
             id=session_id,
             user_id=user_id,
             mode="chat",
-            created_at=datetime.now(UTC) - timedelta(days=100),
+            created_at=old_stamp,
+            updated_at=old_stamp,
         )
     )
     db.session.add(ChatMessage(session_id=session_id, role="user", content="synthetic"))
@@ -106,12 +108,14 @@ def test_session_cleanup_reports_remaining_batch(app, monkeypatch):
         session_id = _session(app)
         owner = db.session.get(ChatSession, session_id).user_id
         second_id = uuid.uuid4()
+        old_stamp = datetime.now(UTC) - timedelta(days=99)
         db.session.add(
             ChatSession(
                 id=second_id,
                 user_id=owner,
                 mode="chat",
-                created_at=datetime.now(UTC) - timedelta(days=99),
+                created_at=old_stamp,
+                updated_at=old_stamp,
             )
         )
         db.session.commit()

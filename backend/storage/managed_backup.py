@@ -19,6 +19,7 @@ from backend.storage.coordinated_backup import (
     BackupComponent,
     CoordinatedBackupCoordinator,
     CoordinatedBackupError,
+    CoordinatedStoreAdapter,
 )
 from backend.storage.chroma_security import (
     safe_create_collection,
@@ -93,14 +94,14 @@ class PostgreSQLDumpBackupAdapter(_ManagedAdapter):
             outstanding_work=self.outstanding,
         )
 
-    def restore(self, source: Path, _isolated_root: Path) -> None:
+    def restore(self, source: Path, isolated_root: Path) -> None:
         result = dict(
             self.manager.restore_postgresql_logical_backup(source / "datalogic.pg_dump")
         )
         result.update({"status": "pass", "item_count": 1})
         self._restore_result = result
 
-    def verify_restore(self, _isolated_root: Path, component: BackupComponent):
+    def verify_restore(self, isolated_root: Path, component: BackupComponent):
         result = self._verified_result(component)
         if result.get("status") != "pass":
             return result
@@ -172,7 +173,7 @@ class RedisDurableExportAdapter(_ManagedAdapter):
             disposable_state=tuple(sorted(disposable)),
         )
 
-    def restore(self, source: Path, _isolated_root: Path) -> None:
+    def restore(self, source: Path, isolated_root: Path) -> None:
         path = source / "redis-durable.jsonl"
         if not path.is_file():
             raise CoordinatedBackupError("redis_restore_export_missing")
@@ -197,7 +198,7 @@ class RedisDurableExportAdapter(_ManagedAdapter):
             raise CoordinatedBackupError("redis_restore_export_invalid") from exc
         self._restore_result = {"status": "pass", "item_count": restored}
 
-    def verify_restore(self, _isolated_root: Path, component: BackupComponent):
+    def verify_restore(self, isolated_root: Path, component: BackupComponent):
         result = self._verified_result(component)
         if result.get("status") != "pass":
             return result
@@ -322,7 +323,7 @@ class Neo4jLogicalBackupAdapter(_ManagedAdapter):
             raise CoordinatedBackupError("neo4j_restore_schema_statement_invalid")
         return statement
 
-    def restore(self, source: Path, _isolated_root: Path) -> None:
+    def restore(self, source: Path, isolated_root: Path) -> None:
         path = source / "neo4j-logical.json"
         count = 0
         schema = []
@@ -375,7 +376,7 @@ class Neo4jLogicalBackupAdapter(_ManagedAdapter):
             "restored_schema_statements": restored_schema,
         }
 
-    def verify_restore(self, _isolated_root: Path, component: BackupComponent):
+    def verify_restore(self, isolated_root: Path, component: BackupComponent):
         result = self._verified_result(component)
         if result.get("status") != "pass":
             return result
@@ -477,7 +478,7 @@ class ChromaCollectionBackupAdapter(_ManagedAdapter):
         values = page.get(key)
         return values if isinstance(values, list) else None
 
-    def restore(self, source: Path, _isolated_root: Path) -> None:
+    def restore(self, source: Path, isolated_root: Path) -> None:
         try:
             manifest = json.loads(
                 (source / "collections.json").read_text(encoding="utf-8")
@@ -524,7 +525,7 @@ class ChromaCollectionBackupAdapter(_ManagedAdapter):
                 restored += len(ids)
         self._restore_result = {"status": "pass", "item_count": restored}
 
-    def verify_restore(self, _isolated_root: Path, component: BackupComponent):
+    def verify_restore(self, isolated_root: Path, component: BackupComponent):
         result = self._verified_result(component)
         if result.get("status") != "pass":
             return result
@@ -575,7 +576,7 @@ class MinIOPortableBackupAdapter(_ManagedAdapter):
             logical_size_bytes=logical_size,
         )
 
-    def restore(self, source: Path, _isolated_root: Path) -> None:
+    def restore(self, source: Path, isolated_root: Path) -> None:
         item_count = 0
         logical_size = 0
         for bucket in self.buckets:
@@ -591,7 +592,7 @@ class MinIOPortableBackupAdapter(_ManagedAdapter):
             "logical_size_bytes": logical_size,
         }
 
-    def verify_restore(self, _isolated_root: Path, component: BackupComponent):
+    def verify_restore(self, isolated_root: Path, component: BackupComponent):
         result = self._verified_result(component)
         if result.get("status") != "pass":
             return result
@@ -743,7 +744,7 @@ def build_managed_backup_coordinator(app, runtime, resources):
     chroma_client = resources.own(
         ChromaHttpClient(host=settings["chroma_host"], port=settings["chroma_port"])
     )
-    adapters = {
+    adapters: dict[str, CoordinatedStoreAdapter] = {
         "postgresql": PostgreSQLDumpBackupAdapter(
             manager,
             str(metadata["postgresql"]["version"]),

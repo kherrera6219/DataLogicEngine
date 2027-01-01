@@ -479,7 +479,7 @@ class TestPasswordStrengthScoring:
             (15, "Very Weak"),
         ]
 
-        for test_score, expected_label in test_cases:
+        for test_score, _expected_label in test_cases:
             # Create password that yields approximately this score
             if test_score >= 80:
                 password = "MyV3ry!Str0ng&C0mpl3x#P@ssw0rd123"

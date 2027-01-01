@@ -169,7 +169,7 @@ export default function SimulationsPage() {
                   </div>
                 )}
               </div>
-              <div className="text-[10px] text-slate-500 dark:text-gray-400 font-mono uppercase tracking-widest">UKG Enterprise Validation Framework</div>
+              <div className="text-[10px] text-slate-500 dark:text-gray-400 font-mono uppercase tracking-widest">DataLogicEngine Validation Framework</div>
             </div>
           </div>
           <Button
@@ -356,7 +356,7 @@ export default function SimulationsPage() {
                       )}
                       {sim.results?.validation?.status && (
                         <div className="mt-1 text-[10px] font-mono uppercase text-gray-500">
-                          Confidence: {sim.results.confidence_score == null ? 'Not measured' : `${Math.round(sim.results.confidence_score * 100)}%`} · {sim.results.validation.status}
+                          Governance score: {sim.results.confidence_score == null ? 'Not measured' : `${Math.round(sim.results.confidence_score * 100)}%`} · {sim.results.validation.status}
                         </div>
                       )}
                     </TableCell>

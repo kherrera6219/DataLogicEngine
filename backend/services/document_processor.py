@@ -232,7 +232,7 @@ class DocumentProcessor:
                     "lines": len(text.split("\n")),
                 },
             }
-        except UnicodeDecodeError:
+        except UnicodeDecodeError as exc:
             # Try other encodings
             for encoding in ["latin-1", "cp1252", "iso-8859-1"]:
                 try:
@@ -247,7 +247,9 @@ class DocumentProcessor:
                     }
                 except UnicodeDecodeError:
                     continue
-            raise ValueError("Unable to decode text file with any common encoding")
+            raise ValueError(
+                "Unable to decode text file with any common encoding"
+            ) from exc
 
 
 _fallback_document_processor: DocumentProcessor | None = None

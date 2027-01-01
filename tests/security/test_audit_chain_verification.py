@@ -233,3 +233,131 @@ def test_cli_and_runtime_share_one_audit_configuration(
     assert config["log_dir"] == str(tmp_path / "logs" / "audit")
     assert config["immutable_replica_dir"] == str(tmp_path / "logs" / "audit_immutable")
     assert config.get("immutable_replica_enabled", False) is replica
+
+
+def _write_synthetic_chain(logger: AuditLogger, count: int) -> tuple[str, list[str]]:
+    """Write ``count`` valid chained replica entries without per-line fsync overhead."""
+    path = Path(logger._immutable_log_file_path())
+    path.parent.mkdir(parents=True, exist_ok=True)
+    previous = ""
+    ids: list[str] = []
+    with path.open("w", encoding="utf-8", newline="\n") as stream:
+        for index in range(count):
+            event_id = f"evt-{index:05d}"
+            event = {
+                "id": event_id,
+                "timestamp": "2026-12-31T00:00:00+00:00",
+                "event_type": "data_access",
+                "status": "success",
+                "user_id": "u1",
+                "action": f"read-{index}",
+            }
+            event_hash = AuditLogger._hash_json(event)
+            event_with_hash = {**event, "hash": event_hash}
+            ts = "2026-12-31T00:00:00+00:00"
+            replica_hash = logger._compute_immutable_replica_hash(
+                event_hash, previous, ts
+            )
+            record = {
+                "replica_timestamp": ts,
+                "event_id": event_id,
+                "event_hash": event_hash,
+                "previous_replica_hash": previous,
+                "replica_hash": replica_hash,
+                "event": event_with_hash,
+            }
+            stream.write(json.dumps(record) + "\n")
+            previous = replica_hash
+            ids.append(event_id)
+    return str(path), ids
+
+
+def test_signed_daily_checkpoint_verifies_and_detects_tampering(tmp_path):
+    logger = _logger(tmp_path)
+    _write_three(logger)
+
+    checkpoint = logger.write_daily_checkpoint()
+    assert checkpoint["schema"] == "dle.audit-checkpoint.v1"
+    assert checkpoint["entry_count"] == 3
+    assert len(checkpoint["tail_hash"]) == 64
+    assert len(checkpoint["signature"]) == 64
+
+    result = logger.verify_daily_checkpoint()
+    assert result["verified"] is True
+    assert result["checkpoint_entry_count"] == 3
+    assert result["replica_entry_count"] == 3
+    assert logger.verify_all()["checkpoints_verified"] == 1
+
+    # Appending after a checkpoint still verifies against the anchored prefix.
+    logger.log_audit_event("data_access", user_id="u1", action="read-3")
+    after_append = logger.verify_daily_checkpoint()
+    assert after_append["checkpoint_entry_count"] == 3
+    assert after_append["replica_entry_count"] == 4
+    with pytest.raises(AuditChainError, match="checkpoint_count_mismatch"):
+        logger.verify_daily_checkpoint(strict_exact_count=True)
+
+    # Corrupt checkpoint signature must fail closed.
+    cp_path = Path(logger._daily_checkpoint_path())
+    tampered_cp = json.loads(cp_path.read_text(encoding="utf-8"))
+    tampered_cp["signature"] = "f" * 64
+    cp_path.write_text(json.dumps(tampered_cp), encoding="utf-8")
+    with pytest.raises(AuditChainError, match="checkpoint_signature_invalid"):
+        logger.verify_daily_checkpoint()
+
+    # Truncating the replica below the checkpoint entry count must fail closed.
+    logger.write_daily_checkpoint()
+    replica_lines = _lines(logger._immutable_log_file_path())
+    _rewrite(logger._immutable_log_file_path(), replica_lines[:-2])
+    with pytest.raises(AuditChainError, match="checkpoint_count_mismatch"):
+        logger.verify_daily_checkpoint()
+
+    # Rebuilding a valid chain of the same length with different content fails tail anchor.
+    rebuilt_logger = _logger(tmp_path / "rebuilt")
+    _write_synthetic_chain(rebuilt_logger, 4)
+    cp_path.write_text(
+        Path(logger._daily_checkpoint_path()).read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
+    _rewrite(
+        logger._immutable_log_file_path(),
+        _lines(rebuilt_logger._immutable_log_file_path()),
+    )
+    with pytest.raises(AuditChainError, match="checkpoint_tail_hash_mismatch"):
+        logger.verify_daily_checkpoint()
+
+
+def test_ten_thousand_entry_chain_linear_verification_and_tamper_detection(tmp_path):
+    import time
+
+    small_logger = _logger(tmp_path / "small")
+    _write_synthetic_chain(small_logger, 1_000)
+    t0 = time.perf_counter()
+    assert len(small_logger.verify_replica_chain()) == 1_000
+    t_1k = max(time.perf_counter() - t0, 1e-6)
+
+    large_logger = _logger(tmp_path / "large")
+    replica_path, ids = _write_synthetic_chain(large_logger, 10_000)
+    checkpoint = large_logger.write_daily_checkpoint()
+    assert checkpoint["entry_count"] == 10_000
+
+    t1 = time.perf_counter()
+    cp_check = large_logger.verify_daily_checkpoint(strict_exact_count=True)
+    t_10k = time.perf_counter() - t1
+
+    assert cp_check["verified"] is True
+    assert cp_check["replica_entry_count"] == 10_000
+    # Guard against O(n^2) regression (10x input must stay well under 50x time).
+    assert t_10k / t_1k < 50.0, f"Non-linear scaling: 1k={t_1k:.4f}s, 10k={t_10k:.4f}s"
+
+    # Tamper entry #5000 (middle) and confirm exact broken link reported.
+    lines = _lines(replica_path)
+    lines[4_999] = lines[4_999].replace("read-4999", "read-TAMPERED")
+    _rewrite(replica_path, lines)
+
+    with pytest.raises(AuditChainError) as excinfo:
+        large_logger.verify_daily_checkpoint()
+    assert (excinfo.value.line, excinfo.value.event_id, excinfo.value.reason) == (
+        5_000,
+        ids[4_999],
+        "event_hash_mismatch",
+    )

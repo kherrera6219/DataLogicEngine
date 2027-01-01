@@ -27,7 +27,9 @@ def _desktop_auth_headers(client, install_secret: str):
 def test_desktop_auto_login_requires_desktop_header(app, client, monkeypatch):
     monkeypatch.setenv("IS_DESKTOP_APP", "true")
     monkeypatch.setenv("DESKTOP_INSTALL_SECRET", "test-install-secret")
-    monkeypatch.setattr("backend.routes.auth_routes.os.name", "nt", raising=False)
+    monkeypatch.setattr(
+        "backend.routes.auth_routes._is_windows_desktop_host", lambda: True
+    )
 
     response = client.post("/api/v1/auth/desktop/auto-login")
     assert response.status_code == 403
@@ -38,7 +40,9 @@ def test_desktop_auto_login_requires_desktop_header(app, client, monkeypatch):
 def test_desktop_auto_login_rejects_fallback_identity(app, client, monkeypatch):
     monkeypatch.setenv("IS_DESKTOP_APP", "true")
     monkeypatch.setenv("DESKTOP_INSTALL_SECRET", "test-install-secret")
-    monkeypatch.setattr("backend.routes.auth_routes.os.name", "nt", raising=False)
+    monkeypatch.setattr(
+        "backend.routes.auth_routes._is_windows_desktop_host", lambda: True
+    )
     monkeypatch.setattr(
         "backend.auth.windows_identity.get_windows_user_identity",
         lambda: {
@@ -63,7 +67,9 @@ def test_desktop_auto_login_rejects_invalid_challenge_signature(
 ):
     monkeypatch.setenv("IS_DESKTOP_APP", "true")
     monkeypatch.setenv("DESKTOP_INSTALL_SECRET", "test-install-secret")
-    monkeypatch.setattr("backend.routes.auth_routes.os.name", "nt", raising=False)
+    monkeypatch.setattr(
+        "backend.routes.auth_routes._is_windows_desktop_host", lambda: True
+    )
 
     nonce = _issue_desktop_challenge(client)
     response = client.post(
@@ -83,7 +89,9 @@ def test_desktop_auto_login_defaults_first_user_to_standard_role(
     monkeypatch.setenv("IS_DESKTOP_APP", "true")
     monkeypatch.setenv("DESKTOP_INSTALL_SECRET", "test-install-secret")
     monkeypatch.setenv("DESKTOP_AUTOLOGIN_BOOTSTRAP_OWNER", "false")
-    monkeypatch.setattr("backend.routes.auth_routes.os.name", "nt", raising=False)
+    monkeypatch.setattr(
+        "backend.routes.auth_routes._is_windows_desktop_host", lambda: True
+    )
     monkeypatch.setattr(
         "backend.auth.windows_identity.get_windows_user_identity",
         lambda: {
@@ -116,7 +124,9 @@ def test_desktop_auto_login_accepts_stateless_app_protocol_challenge(
     monkeypatch.setenv("IS_DESKTOP_APP", "true")
     monkeypatch.setenv("DESKTOP_INSTALL_SECRET", "test-install-secret")
     monkeypatch.setenv("DESKTOP_AUTOLOGIN_BOOTSTRAP_OWNER", "true")
-    monkeypatch.setattr("backend.routes.auth_routes.os.name", "nt", raising=False)
+    monkeypatch.setattr(
+        "backend.routes.auth_routes._is_windows_desktop_host", lambda: True
+    )
     monkeypatch.setattr(
         "backend.auth.windows_identity.get_windows_user_identity",
         lambda: {
@@ -148,7 +158,9 @@ def test_desktop_auto_login_can_bootstrap_owner_when_explicitly_enabled(
     monkeypatch.setenv("IS_DESKTOP_APP", "true")
     monkeypatch.setenv("DESKTOP_INSTALL_SECRET", "test-install-secret")
     monkeypatch.setenv("DESKTOP_AUTOLOGIN_BOOTSTRAP_OWNER", "true")
-    monkeypatch.setattr("backend.routes.auth_routes.os.name", "nt", raising=False)
+    monkeypatch.setattr(
+        "backend.routes.auth_routes._is_windows_desktop_host", lambda: True
+    )
     monkeypatch.setattr(
         "backend.auth.windows_identity.get_windows_user_identity",
         lambda: {

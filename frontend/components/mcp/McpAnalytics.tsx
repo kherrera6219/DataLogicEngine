@@ -178,7 +178,7 @@ export function McpAnalytics() {
                         </ResponsiveContainer>
                       ) : (
                         <div className="h-full w-full flex items-center justify-center text-xs text-gray-500">
-                          No error telemetry available.
+                          No local error diagnostics available.
                         </div>
                       )}
                    </div>

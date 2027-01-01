@@ -10,6 +10,7 @@ from typing import Optional, TYPE_CHECKING
 from flask import Blueprint, request, jsonify, Response, stream_with_context
 from functools import wraps
 from backend.auth.api_decorators import api_login_required
+from backend.product_version import PRODUCT_VERSION
 
 if TYPE_CHECKING:
     from backend.truth_engine.truth_core.engine import TruthCoreEngine
@@ -198,18 +199,19 @@ def get_truth_engine_status():
 @truth_api.route("/health", methods=["GET"])
 def health():
     """Health check for Truth Engine."""
+    components = {
+        "truth_core": _truth_core is not None,
+        "truth_gate": _truth_gate is not None,
+        "truth_memory": _truth_memory is not None,
+        "truth_link": _truth_link is not None,
+    }
     return jsonify(
         {
             "status": "healthy",
-            "version": "7.3",
-            "components": {
-                "truth_core": _truth_core is not None,
-                "truth_gate": _truth_gate is not None,
-                "truth_memory": _truth_memory is not None,
-                "truth_link": _truth_link is not None,
-            },
+            "version": PRODUCT_VERSION,
+            "components": components,
         }
-    )
+    ), 200
 
 
 @truth_api.route("/core/session", methods=["POST"])

@@ -250,7 +250,7 @@ def run_simulation_demo():
                     and isinstance(layer5_enhancements, list)
                     and len(layer5_enhancements) > 0
                 ):
-                    for j, enh in enumerate(
+                    for _j, enh in enumerate(
                         layer5_enhancements[:3]
                     ):  # Show up to 3 enhancements
                         if isinstance(enh, dict):

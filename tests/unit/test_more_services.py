@@ -170,13 +170,21 @@ def test_run_cleanup_all():
     with (
         patch.object(srv, "cleanup_sessions") as m_sess,
         patch.object(srv, "cleanup_trace_runs") as m_trace,
+        patch.object(srv, "cleanup_audit_logs") as m_audit,
+        patch.object(srv, "cleanup_temp_files") as m_temp,
+        patch.object(srv, "cleanup_archived_data") as m_arch,
+        patch.object(srv, "cleanup_api_logs") as m_api,
     ):
         m_sess.return_value = {"category": "sessions", "status": "success"}
         m_trace.return_value = {"category": "trace_runs", "status": "success"}
+        m_audit.return_value = {"category": "audit_logs", "status": "success"}
+        m_temp.return_value = {"category": "temp_files", "status": "success"}
+        m_arch.return_value = {"category": "archived_data", "status": "success"}
+        m_api.return_value = {"category": "api_logs", "status": "success"}
 
         summary = srv.run_cleanup()
         assert summary["status"] == "success"
-        assert len(summary["cleanups"]) == 2
+        assert len(summary["cleanups"]) == 6
 
 
 def test_retention_summary_reports_category_failure():
@@ -212,13 +220,32 @@ def test_retention_cleanup_failures_hide_exception_details():
             "cleanup_trace_runs",
             side_effect=RuntimeError(sentinel),
         ),
+        patch.object(
+            srv,
+            "cleanup_audit_logs",
+            side_effect=RuntimeError(sentinel),
+        ),
+        patch.object(
+            srv,
+            "cleanup_temp_files",
+            side_effect=RuntimeError(sentinel),
+        ),
+        patch.object(
+            srv,
+            "cleanup_archived_data",
+            side_effect=RuntimeError(sentinel),
+        ),
+        patch.object(
+            srv,
+            "cleanup_api_logs",
+            side_effect=RuntimeError(sentinel),
+        ),
     ):
         summary = srv.run_cleanup()
 
     assert [item["error"] for item in summary["cleanups"]] == [
-        "Category cleanup failed",
-        "Category cleanup failed",
-    ]
+        "Category cleanup failed"
+    ] * 6
     assert sentinel not in repr(summary)
 
 

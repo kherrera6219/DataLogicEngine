@@ -471,7 +471,7 @@ class QuadPersonaEngine:
         confidence_sum = 0.0
         recommendations = []
 
-        for persona_id, result in persona_results.items():
+        for _persona_id, result in persona_results.items():
             perspectives.append(
                 {
                     "persona": result["name"],

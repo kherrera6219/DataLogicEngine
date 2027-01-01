@@ -3,9 +3,14 @@
 from __future__ import annotations
 
 import json
+import logging
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
+from threading import Event, Thread
 from typing import Any
+
+logger = logging.getLogger(__name__)
 
 _RELEASE_LEASE_LUA = """
 if redis.call('GET', KEYS[1]) == ARGV[1] then
@@ -179,3 +184,90 @@ class RedisGatewayJobCoordinator:
             raise GatewayJobCoordinatorUnavailable(
                 "Gateway job cancellation read failed"
             ) from exc
+
+    def start_lease_heartbeat(
+        self,
+        job_id: str,
+        *,
+        worker_id: str,
+        lease_seconds: int,
+        interval_seconds: float | None = None,
+        on_lease_lost: Callable[[], None] | None = None,
+    ) -> LeaseRenewalHeartbeat:
+        """Start a periodic CAS lease-renewal thread (default interval = ttl/3)."""
+        return LeaseRenewalHeartbeat(
+            self,
+            job_id=job_id,
+            worker_id=worker_id,
+            lease_seconds=lease_seconds,
+            interval_seconds=interval_seconds,
+            on_lease_lost=on_lease_lost,
+        ).start()
+
+
+class LeaseRenewalHeartbeat:
+    """Periodic Redis CAS lease renewal stopped via Event and joined in finally."""
+
+    def __init__(
+        self,
+        coordinator: RedisGatewayJobCoordinator,
+        *,
+        job_id: str,
+        worker_id: str,
+        lease_seconds: int,
+        interval_seconds: float | None = None,
+        on_lease_lost: Callable[[], None] | None = None,
+    ) -> None:
+        self._coordinator = coordinator
+        self._job_id = str(job_id)
+        self._worker_id = str(worker_id)
+        self._lease_seconds = max(5, int(lease_seconds))
+        self._interval_seconds = (
+            max(0.05, float(self._lease_seconds) / 3.0)
+            if interval_seconds is None
+            else max(0.01, float(interval_seconds))
+        )
+        self._on_lease_lost = on_lease_lost
+        self._stop = Event()
+        self.lost = Event()
+        self._thread: Thread | None = None
+
+    def start(self) -> LeaseRenewalHeartbeat:
+        if self._thread is not None:
+            return self
+        self._thread = Thread(
+            target=self._run,
+            name=f"dle-job-lease-{self._job_id[:8]}",
+            daemon=True,
+        )
+        self._thread.start()
+        return self
+
+    def _handle_loss(self, reason: str) -> None:
+        if self.lost.is_set():
+            return
+        self.lost.set()
+        logger.error("Gateway job %s lost Redis lease (%s)", self._job_id, reason)
+        if callable(self._on_lease_lost):
+            self._on_lease_lost()
+
+    def _run(self) -> None:
+        while not self._stop.wait(self._interval_seconds):
+            try:
+                renewed = self._coordinator.renew(
+                    self._job_id,
+                    worker_id=self._worker_id,
+                    lease_seconds=self._lease_seconds,
+                )
+            except GatewayJobCoordinatorUnavailable:
+                self._handle_loss("coordinator_unavailable")
+                return
+            if not renewed:
+                self._handle_loss("cas_mismatch")
+                return
+
+    def stop(self, *, timeout: float = 5.0) -> None:
+        self._stop.set()
+        if self._thread is not None:
+            self._thread.join(timeout=timeout)
+            self._thread = None

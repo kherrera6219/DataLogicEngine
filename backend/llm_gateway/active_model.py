@@ -20,14 +20,36 @@ from __future__ import annotations
 
 import asyncio
 import concurrent.futures
+from contextlib import ExitStack
 import contextvars
 import logging
 import os
+from types import SimpleNamespace
 from typing import Optional
+import uuid
 
-from core.security.egress_guard import EgressDenied
+from core.security.egress_guard import EgressDenied, model_endpoint_policy
 
 logger = logging.getLogger(__name__)
+
+DEFAULT_ACTIVE_MODEL_SYNC_TIMEOUT_SECONDS = 130.0
+
+_DEFAULT_ENDPOINTS: dict[str, tuple[str, str]] = {
+    "openai": ("OPENAI_BASE_URL", "https://api.openai.com/v1"),
+    "google": ("GOOGLE_GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/"),
+    "anthropic": ("ANTHROPIC_BASE_URL", "https://api.anthropic.com"),
+}
+
+
+def _active_model_sync_timeout() -> float:
+    raw = str(os.environ.get("ACTIVE_MODEL_SYNC_TIMEOUT_SECONDS", "") or "").strip()
+    if not raw:
+        return DEFAULT_ACTIVE_MODEL_SYNC_TIMEOUT_SECONDS
+    try:
+        parsed = float(raw)
+    except ValueError:
+        return DEFAULT_ACTIVE_MODEL_SYNC_TIMEOUT_SECONDS
+    return parsed if parsed > 0 else DEFAULT_ACTIVE_MODEL_SYNC_TIMEOUT_SECONDS
 
 
 def _preferred_env_provider() -> str | None:
@@ -98,8 +120,12 @@ def _resolve_active_cloud_configuration() -> Optional[tuple[str, str, str, str |
                     continue
                 try:
                     key = row.get_api_key()
-                except Exception:  # noqa: BLE001
-                    key = None
+                except (ValueError, TypeError, RuntimeError) as exc:
+                    logger.warning(
+                        "Active cloud provider key could not be loaded (%s)",
+                        type(exc).__name__,
+                    )
+                    continue
                 if not key:
                     continue
                 model = validate_provider_model(
@@ -128,7 +154,7 @@ def _resolve_active_cloud_configuration() -> Optional[tuple[str, str, str, str |
             return hit
     except EgressDenied:
         raise
-    except Exception as exc:  # noqa: BLE001
+    except (ImportError, RuntimeError, AttributeError, ValueError, OSError) as exc:
         logger.debug("Active cloud model resolution (DB) failed: %s", exc)
 
     # 2. Environment fallback.
@@ -171,8 +197,9 @@ def resolve_active_cloud_model() -> Optional[tuple[str, str, str]]:
     return configured[:3] if configured else None
 
 
-def _run_coro_sync(coro):
+def _run_coro_sync(coro, *, timeout: float | None = None):
     """Run *coro* to completion from sync code, even inside a running loop."""
+    resolved_timeout = _active_model_sync_timeout() if timeout is None else timeout
     try:
         loop = asyncio.get_running_loop()
     except RuntimeError:
@@ -180,8 +207,19 @@ def _run_coro_sync(coro):
     if loop is not None and loop.is_running():
         context = contextvars.copy_context()
         with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
-            return pool.submit(context.run, asyncio.run, coro).result()
+            return pool.submit(context.run, asyncio.run, coro).result(
+                timeout=resolved_timeout
+            )
     return asyncio.run(coro)
+
+
+def _resolve_endpoint(provider_type: str, endpoint: str | None) -> str:
+    if endpoint:
+        return endpoint
+    env_var, default = _DEFAULT_ENDPOINTS.get(
+        provider_type, ("OPENAI_BASE_URL", "https://api.openai.com/v1")
+    )
+    return os.environ.get(env_var) or default
 
 
 def generate_with_active_model(
@@ -191,17 +229,99 @@ def generate_with_active_model(
     temperature: float = 0.0,
     max_tokens: int = 512,
 ) -> Optional[str]:
-    """Run one completion on the active cloud model. Returns text or ``None``.
+    """Run one completion on the active cloud model via gateway hooks.
 
-    Policy denials propagate; other resolution/SDK/network failures return
-    ``None`` so the caller can fall back to its deterministic path.
+    Routes through egress policy verification, circuit breaker admission, and
+    provider budget checks. ``EgressDenied`` always propagates loudly.
     """
     resolved = _resolve_active_cloud_configuration()
     if not resolved:
         return None
     provider_type, api_key, model, endpoint = resolved
 
+    from backend.llm_gateway.gateway import get_gateway
+    from backend.llm_gateway.provider_budget import (
+        AttemptEstimate,
+        ProviderBudgetPolicy,
+        estimate_messages_tokens,
+    )
+    from backend.llm_gateway.provider_errors import (
+        ProviderFailureClass,
+        classify_provider_failure,
+    )
+    from backend.security.egress_audit_context import resolve_model_egress_audit
+
+    # Enforce egress policy before opening any client or reserving budget.
+    resolved_endpoint = _resolve_endpoint(provider_type, endpoint)
+    model_endpoint_policy(resolved_endpoint, audit_resolver=resolve_model_egress_audit)
+
+    messages: list[dict[str, str]] = []
+    if system:
+        messages.append({"role": "system", "content": system})
+    messages.append({"role": "user", "content": prompt})
+
+    gateway = get_gateway()
+    breaker = gateway._get_circuit_breaker(f"{provider_type}:{model}")
+    estimated_in = estimate_messages_tokens(messages)
+    trace_id = str(uuid.uuid4())
+    pseudo_context = SimpleNamespace(
+        request=SimpleNamespace(
+            mode="standard",
+            constraints={},
+            user_id=None,
+            api_key_id=None,
+            session_id=None,
+            metadata={},
+        ),
+        trace_id=trace_id,
+        provider_call_count=0,
+    )
+
+    budget_policy: ProviderBudgetPolicy | None = None
+    reservation_id = None
     try:
+        from flask import current_app, has_app_context
+
+        if has_app_context() and "sqlalchemy" in current_app.extensions:
+            budget_policy = ProviderBudgetPolicy.for_gateway(gateway)
+        else:
+            budget_policy = ProviderBudgetPolicy(None)
+    except ImportError:
+        budget_policy = ProviderBudgetPolicy(None)
+
+    attempt = AttemptEstimate(
+        provider_id=None,
+        provider_type=provider_type,
+        model=model,
+        purpose="active_model_helper",
+        request_stage="active_model",
+        attempt_number=1,
+        idempotency_key=f"active-model:{trace_id}",
+        tokens_in=estimated_in,
+        tokens_out=max(1, int(max_tokens)),
+        cost_usd=None,
+    )
+    decision, reservations = budget_policy.reserve(
+        context=pseudo_context, attempts=[attempt]
+    )
+    if not decision.allowed:
+        logger.warning(
+            "generate_with_active_model blocked by budget policy: %s", decision.code
+        )
+        return None
+    reservation_id = reservations[0] if reservations else None
+
+    with ExitStack() as stack:
+        admission = breaker.acquire_attempt(stack)
+        if admission is None:
+            budget_policy.cancel(reservation_id)
+            logger.warning(
+                "generate_with_active_model blocked by open circuit: %s:%s",
+                provider_type,
+                model,
+            )
+            return None
+
         from backend.llm_gateway.providers import (
             AnthropicProvider,
             GoogleProvider,
@@ -216,11 +336,6 @@ def generate_with_active_model(
         else:
             provider = OpenAIProvider(api_key=api_key, base_url=endpoint)
 
-        messages: list[dict[str, str]] = []
-        if system:
-            messages.append({"role": "system", "content": system})
-        messages.append({"role": "user", "content": prompt})
-
         async def _call():
             try:
                 return await provider.complete(
@@ -232,11 +347,60 @@ def generate_with_active_model(
             finally:
                 await provider.close()
 
-        response = _run_coro_sync(_call())
+        try:
+            response = _run_coro_sync(_call())
+        except EgressDenied:
+            budget_policy.cancel(reservation_id)
+            raise
+        except (
+            TimeoutError,
+            concurrent.futures.TimeoutError,
+            ConnectionError,
+            OSError,
+            RuntimeError,
+            ValueError,
+        ) as exc:
+            budget_policy.cancel(reservation_id)
+            failure = classify_provider_failure(exc)
+            if failure.failure_class in {
+                ProviderFailureClass.NETWORK,
+                ProviderFailureClass.PROVIDER_OUTAGE,
+                ProviderFailureClass.TIMEOUT,
+            }:
+                admission.record_failure()
+            logger.warning(
+                "generate_with_active_model failed (%s): %s",
+                failure.failure_class.value,
+                exc,
+            )
+            return None
+
+        admission.record_success()
+        if reservation_id is not None and budget_policy.db is not None:
+            from datetime import UTC, datetime
+            from sqlalchemy import update
+            from models import LLMProviderUsage
+
+            usage = getattr(response, "usage", None) or {}
+            tokens_in = usage.get("prompt_tokens")
+            tokens_out = usage.get("completion_tokens")
+            update_values = {
+                "status": "completed",
+                "success": True,
+                "ended_at": datetime.now(UTC),
+            }
+            if isinstance(tokens_in, int) and not isinstance(tokens_in, bool):
+                update_values["tokens_in"] = max(0, tokens_in)
+            if isinstance(tokens_out, int) and not isinstance(tokens_out, bool):
+                update_values["tokens_out"] = max(0, tokens_out)
+            with budget_policy.db.get_bind().begin() as conn:
+                conn.execute(
+                    update(LLMProviderUsage)
+                    .where(
+                        LLMProviderUsage.id == reservation_id,
+                        LLMProviderUsage.status == "reserved",
+                    )
+                    .values(**update_values)
+                )
         text = getattr(response, "text", None)
         return text if text else None
-    except EgressDenied:
-        raise
-    except Exception as exc:  # noqa: BLE001
-        logger.debug("generate_with_active_model failed: %s", exc)
-        return None

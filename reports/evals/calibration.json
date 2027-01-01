@@ -1,0 +1,143 @@
+{
+  "bins": [
+    {
+      "accuracy": null,
+      "bin_index": 0,
+      "calibration_gap": null,
+      "count": 0,
+      "ece_contribution": 0.0,
+      "lower": 0.0,
+      "mean_confidence": null,
+      "upper": 0.1
+    },
+    {
+      "accuracy": null,
+      "bin_index": 1,
+      "calibration_gap": null,
+      "count": 0,
+      "ece_contribution": 0.0,
+      "lower": 0.1,
+      "mean_confidence": null,
+      "upper": 0.2
+    },
+    {
+      "accuracy": 1.0,
+      "bin_index": 2,
+      "calibration_gap": 0.75,
+      "count": 1,
+      "ece_contribution": 0.075,
+      "lower": 0.2,
+      "mean_confidence": 0.25,
+      "upper": 0.3
+    },
+    {
+      "accuracy": null,
+      "bin_index": 3,
+      "calibration_gap": null,
+      "count": 0,
+      "ece_contribution": 0.0,
+      "lower": 0.3,
+      "mean_confidence": null,
+      "upper": 0.4
+    },
+    {
+      "accuracy": 1.0,
+      "bin_index": 4,
+      "calibration_gap": 0.58,
+      "count": 1,
+      "ece_contribution": 0.058,
+      "lower": 0.4,
+      "mean_confidence": 0.42,
+      "upper": 0.5
+    },
+    {
+      "accuracy": 0.0,
+      "bin_index": 5,
+      "calibration_gap": 0.55,
+      "count": 1,
+      "ece_contribution": 0.055,
+      "lower": 0.5,
+      "mean_confidence": 0.55,
+      "upper": 0.6
+    },
+    {
+      "accuracy": 0.0,
+      "bin_index": 6,
+      "calibration_gap": 0.65,
+      "count": 1,
+      "ece_contribution": 0.065,
+      "lower": 0.6,
+      "mean_confidence": 0.65,
+      "upper": 0.7
+    },
+    {
+      "accuracy": 0.5,
+      "bin_index": 7,
+      "calibration_gap": 0.25,
+      "count": 2,
+      "ece_contribution": 0.05,
+      "lower": 0.7,
+      "mean_confidence": 0.75,
+      "upper": 0.8
+    },
+    {
+      "accuracy": 1.0,
+      "bin_index": 8,
+      "calibration_gap": 0.14,
+      "count": 2,
+      "ece_contribution": 0.028,
+      "lower": 0.8,
+      "mean_confidence": 0.86,
+      "upper": 0.9
+    },
+    {
+      "accuracy": 1.0,
+      "bin_index": 9,
+      "calibration_gap": 0.085,
+      "count": 2,
+      "ece_contribution": 0.017,
+      "lower": 0.9,
+      "mean_confidence": 0.915,
+      "upper": 1.0
+    }
+  ],
+  "brier": 0.22452,
+  "corpus_version": "2026.12.25.2",
+  "dataset_kind": "synthetic_ci_fixture",
+  "ece": 0.348,
+  "empirical_accuracy": 0.7,
+  "hallucination": {
+    "breakdown": {
+      "contradicted": 1,
+      "insufficient": 2,
+      "supported": 8,
+      "unsupported": 2
+    },
+    "case_hallucination_rate": 0.3,
+    "cases_with_hallucination": 3,
+    "evaluated_case_count": 10,
+    "hallucinated_claim_count": 3,
+    "hallucination_rate": 0.230769,
+    "methodology": "Ratio of factual claims verified as 'unsupported' or 'contradicted' to all evaluated factual claims (excluding non-factual statements). Claims marked 'insufficient' are tracked separately as unverified/abstention-eligible and included only in unsupported_or_insufficient_rate. When total_factual_claims == 0, status is 'not_measured' and hallucination_rate is None (never silently 0.0).",
+    "methodology_version": "dle-hallucination.v1",
+    "non_supported_claim_count": 5,
+    "status": "measured",
+    "supported_claim_count": 8,
+    "total_factual_claims": 13,
+    "unsupported_or_insufficient_rate": 0.384615,
+    "unverified_claim_count": 2
+  },
+  "human_labeled_baseline": false,
+  "mean_predicted_score": 0.692,
+  "mock_only": true,
+  "num_bins": 10,
+  "provenance": {
+    "human_labeled": false,
+    "note": "Zero fabricated human labels. Do not cite these numbers as human-labeled accuracy or calibration.",
+    "origin": "deterministic_ci_fixture",
+    "purpose": "Exercises ECE, Brier, reliability-diagram, and hallucination-rate computation paths in CI."
+  },
+  "sample_count": 10,
+  "schema_version": "dle.calibration-report.v1",
+  "source_dataset": "ci_fixture_v1.json"
+}

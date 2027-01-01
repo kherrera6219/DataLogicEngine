@@ -44,7 +44,7 @@ export default function AboutPage() {
                       <CardTitle>Truth Engine & KAs</CardTitle>
                    </CardHeader>
                    <CardContent className="text-gray-600 dark:text-gray-300">
-                      More than 100 specialized Knowledge Algorithms (KAs) support distributed reasoning, validation, confidence scoring, provenance tracking, and provider-aware analysis.
+                      More than 100 specialized Knowledge Algorithms (KAs) support distributed reasoning, validation, governance scoring, provenance tracking, and provider-aware analysis.
                    </CardContent>
                 </Card>
                 <Card>

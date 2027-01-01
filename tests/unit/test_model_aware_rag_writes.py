@@ -42,7 +42,9 @@ class Store:
         self, collection, parent_id, *, ids, texts, embeddings, metadata
     ):
         self.delete_parent_embeddings(collection, parent_id)
-        for item_id, text, vector, meta in zip(ids, texts, embeddings, metadata):
+        for item_id, text, vector, meta in zip(
+            ids, texts, embeddings, metadata, strict=True
+        ):
             self.rows[(collection, item_id)] = (text, vector, meta)
         return ids if self.acknowledge else []
 

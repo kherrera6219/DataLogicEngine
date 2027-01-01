@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import UTC, datetime
 import json
+import math
 from pathlib import Path
 from typing import Any
 
@@ -41,6 +43,9 @@ class ProviderDefinition:
     buffered_output: bool
     pricing_status: str
     pricing_reason: str
+    pricing_effective_from: str | None = None
+    pricing_effective_until: str | None = None
+    pricing_web_search_cost_usd: float | None = None
 
     @property
     def model_ids(self) -> tuple[str, ...]:
@@ -52,6 +57,44 @@ def _required_text(value: Any, field: str) -> str:
     if not text:
         raise ValueError(f"Provider manifest field {field!r} must be non-empty")
     return text
+
+
+def _optional_iso_timestamp(
+    value: Any, field: str
+) -> tuple[str | None, datetime | None]:
+    if value is None:
+        return None, None
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(
+            f"Provider manifest field {field!r} must be an ISO-8601 string"
+        )
+    raw = value.strip()
+    normalized = f"{raw[:-1]}+00:00" if raw.endswith("Z") else raw
+    try:
+        parsed = datetime.fromisoformat(normalized)
+    except ValueError as exc:
+        raise ValueError(
+            f"Provider manifest field {field!r} must be a valid ISO-8601 timestamp"
+        ) from exc
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=UTC)
+    return raw, parsed.astimezone(UTC)
+
+
+def _optional_non_negative_float(value: Any, field: str) -> float | None:
+    if value is None:
+        return None
+    if isinstance(value, bool):
+        raise ValueError(f"Provider manifest field {field!r} must be a number")
+    try:
+        parsed = float(value)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"Provider manifest field {field!r} must be a number") from exc
+    if not math.isfinite(parsed) or parsed < 0:
+        raise ValueError(
+            f"Provider manifest field {field!r} must be a finite non-negative number"
+        )
+    return parsed
 
 
 def _load_manifest() -> tuple[dict[str, Any], tuple[ProviderDefinition, ...]]:
@@ -133,6 +176,27 @@ def _load_manifest() -> tuple[dict[str, Any], tuple[ProviderDefinition, ...]]:
 
         capabilities = entry.get("capabilities") or {}
         pricing = entry.get("pricing") or {}
+        effective_from_raw, effective_from_dt = _optional_iso_timestamp(
+            pricing.get("effective_from"),
+            f"providers[{provider_id}].pricing.effective_from",
+        )
+        effective_until_raw, effective_until_dt = _optional_iso_timestamp(
+            pricing.get("effective_until"),
+            f"providers[{provider_id}].pricing.effective_until",
+        )
+        if (
+            effective_from_dt is not None
+            and effective_until_dt is not None
+            and effective_until_dt < effective_from_dt
+        ):
+            raise ValueError(
+                f"Provider manifest field 'providers[{provider_id}].pricing.effective_until' "
+                "must not precede 'effective_from'"
+            )
+        web_search_cost_usd = _optional_non_negative_float(
+            pricing.get("web_search_cost_usd"),
+            f"providers[{provider_id}].pricing.web_search_cost_usd",
+        )
         providers.append(
             ProviderDefinition(
                 id=provider_id,
@@ -164,6 +228,9 @@ def _load_manifest() -> tuple[dict[str, Any], tuple[ProviderDefinition, ...]]:
                 pricing_reason=_required_text(
                     pricing.get("reason"), f"providers[{provider_id}].pricing.reason"
                 ),
+                pricing_effective_from=effective_from_raw,
+                pricing_effective_until=effective_until_raw,
+                pricing_web_search_cost_usd=web_search_cost_usd,
             )
         )
 

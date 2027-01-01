@@ -7,8 +7,11 @@ Also includes admin endpoints for provider and API key management.
 """
 
 import asyncio
+from collections import OrderedDict
+from collections.abc import Callable
 from contextlib import nullcontext
 from threading import Lock
+import time
 from datetime import datetime, timedelta, UTC
 from functools import wraps
 from flask import (
@@ -24,12 +27,13 @@ from backend.utils.flask_app import current_flask_app
 from flask_login import current_user
 import hashlib
 import json
+import math
 from http import HTTPStatus
 from werkzeug.exceptions import BadRequest, UnsupportedMediaType
 import logging
 import os
 import uuid
-from typing import Any, Optional
+from typing import Any, Optional, cast
 
 from models import (
     LLMProvider,
@@ -52,6 +56,7 @@ from models import (
 from backend.llm_gateway.gateway import LLMGateway, NetworkState
 from backend.llm_gateway.score_fields import measured_score
 from backend.governed_execution import GovernedRequest
+from backend.governed_execution.orchestrator import register_default_orchestrator
 from backend.governed_execution.contracts import GovernedMode
 from backend.llm_gateway.model_defaults import (
     SUPPORTED_PROVIDER_TYPES,
@@ -86,7 +91,10 @@ from backend.llm_gateway.idempotency import (
     complete_idempotent_request,
     request_fingerprint,
 )
-from backend.llm_gateway.jobs import get_gateway_job_runner
+from backend.llm_gateway.jobs import (
+    get_gateway_job_runner,
+    register_gateway_job_executor,
+)
 from backend.llm_gateway.payload_cipher import decrypt_payload, encrypt_payload
 from backend.llm_gateway.schemas import (
     APIKeyCreate,
@@ -188,10 +196,151 @@ def _positive_int(value):
     return parsed if parsed > 0 else None
 
 
+DEFAULT_MAX_HISTORY_MESSAGES = 40
+DEFAULT_MAX_HISTORY_TOKENS = 16_000
+
+
+class BoundedPrincipalTTLCache:
+    """Thread-safe, bounded, TTL-expiring cache strictly partitioned by principal."""
+
+    def __init__(
+        self,
+        *,
+        max_entries: int = 256,
+        ttl_seconds: float = 30.0,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        if isinstance(max_entries, bool) or int(max_entries) < 1:
+            raise ValueError("max_entries must be a positive integer")
+        if (
+            isinstance(ttl_seconds, bool)
+            or not math.isfinite(float(ttl_seconds))
+            or float(ttl_seconds) <= 0.0
+        ):
+            raise ValueError("ttl_seconds must be a positive finite number")
+        self.max_entries = int(max_entries)
+        self.ttl_seconds = float(ttl_seconds)
+        self._clock = clock
+        self._lock = Lock()
+        self._entries: OrderedDict[tuple[str, str], tuple[Any, float]] = OrderedDict()
+
+    @staticmethod
+    def _scoped_key(principal_id: str, key: str) -> tuple[str, str]:
+        principal = str(principal_id).strip()
+        if not principal:
+            raise ValueError("principal_id is required for cache isolation")
+        return (principal, str(key))
+
+    def _evict_expired(self, now: float) -> int:
+        expired = [
+            k for k, (_v, expires_at) in self._entries.items() if expires_at <= now
+        ]
+        for k in expired:
+            self._entries.pop(k, None)
+        return len(expired)
+
+    def get(self, principal_id: str, key: str, default: Any = None) -> Any:
+        scoped = self._scoped_key(principal_id, key)
+        now = self._clock()
+        with self._lock:
+            entry = self._entries.get(scoped)
+            if entry is None:
+                return default
+            value, expires_at = entry
+            if expires_at <= now:
+                self._entries.pop(scoped, None)
+                return default
+            self._entries.move_to_end(scoped)
+            return value
+
+    def set(
+        self,
+        principal_id: str,
+        key: str,
+        value: Any,
+        *,
+        ttl_seconds: float | None = None,
+    ) -> None:
+        scoped = self._scoped_key(principal_id, key)
+        effective_ttl = self.ttl_seconds if ttl_seconds is None else float(ttl_seconds)
+        if not math.isfinite(effective_ttl) or effective_ttl <= 0.0:
+            raise ValueError("ttl_seconds must be a positive finite number")
+        now = self._clock()
+        expires_at = now + effective_ttl
+        with self._lock:
+            if scoped in self._entries:
+                self._entries.move_to_end(scoped)
+                self._entries[scoped] = (value, expires_at)
+                return
+            if len(self._entries) >= self.max_entries:
+                self._evict_expired(now)
+            while len(self._entries) >= self.max_entries:
+                self._entries.popitem(last=False)
+            self._entries[scoped] = (value, expires_at)
+
+    def invalidate_principal(self, principal_id: str) -> int:
+        principal = str(principal_id).strip()
+        if not principal:
+            raise ValueError("principal_id is required for cache isolation")
+        with self._lock:
+            keys = [k for k in self._entries if k[0] == principal]
+            for k in keys:
+                self._entries.pop(k, None)
+            return len(keys)
+
+    def clear(self) -> None:
+        with self._lock:
+            self._entries.clear()
+
+    def size(self) -> int:
+        now = self._clock()
+        with self._lock:
+            self._evict_expired(now)
+            return len(self._entries)
+
+
+def _estimate_message_tokens(role: str, content: str) -> int:
+    """Calibrated local token estimate without downloading a tokenizer."""
+    chars = len(role or "") + len(content or "")
+    return math.ceil(chars / 3.5) + 4
+
+
+def _history_window_limits(
+    max_messages: int | None = None,
+    max_tokens: int | None = None,
+) -> tuple[int, int]:
+    if max_messages is None:
+        raw_messages = os.environ.get(
+            "DLE_MAX_HISTORY_MESSAGES", str(DEFAULT_MAX_HISTORY_MESSAGES)
+        )
+        try:
+            resolved_messages = int(raw_messages)
+        except (TypeError, ValueError):
+            resolved_messages = DEFAULT_MAX_HISTORY_MESSAGES
+    else:
+        resolved_messages = int(max_messages)
+    if max_tokens is None:
+        raw_tokens = os.environ.get(
+            "DLE_MAX_HISTORY_TOKENS", str(DEFAULT_MAX_HISTORY_TOKENS)
+        )
+        try:
+            resolved_tokens = int(raw_tokens)
+        except (TypeError, ValueError):
+            resolved_tokens = DEFAULT_MAX_HISTORY_TOKENS
+    else:
+        resolved_tokens = int(max_tokens)
+    return max(1, min(200, resolved_messages)), max(256, min(128_000, resolved_tokens))
+
+
 def _desktop_session_messages(
-    messages: list[dict], *, session_id: str | None, user_id: int
+    messages: list[dict],
+    *,
+    session_id: str | None,
+    user_id: int,
+    max_messages: int | None = None,
+    max_tokens: int | None = None,
 ) -> list[dict]:
-    """Use the authenticated session transcript as chat continuation authority."""
+    """Use a bounded authenticated session transcript as continuation authority."""
     if not session_id or not messages or messages[-1].get("role") != "user":
         return messages
     try:
@@ -204,16 +353,33 @@ def _desktop_session_messages(
     preferences = UserAIPreferences.query.filter_by(user_id=user_id).first()
     if preferences is not None and not preferences.store_chat_history:
         return messages
+    message_limit, token_limit = _history_window_limits(max_messages, max_tokens)
     transcript = (
         ChatMessage.query.filter_by(session_id=session.id)
-        .order_by(ChatMessage.created_at.asc(), ChatMessage.id.asc())
+        .filter(ChatMessage.role.in_(("user", "assistant")))
+        .order_by(ChatMessage.created_at.desc(), ChatMessage.id.desc())
+        .limit(message_limit)
         .all()
     )
-    return [
-        {"role": row.role, "content": row.content}
-        for row in transcript
-        if row.role in {"user", "assistant"} and row.content.strip()
-    ] + [messages[-1]]
+    current_message = messages[-1]
+    used_tokens = _estimate_message_tokens(
+        str(current_message.get("role") or "user"),
+        str(current_message.get("content") or ""),
+    )
+    selected: list[dict] = []
+    for row in transcript:
+        content = row.content or ""
+        if not content.strip():
+            continue
+        message_tokens = _estimate_message_tokens(row.role, content)
+        if used_tokens + message_tokens > token_limit:
+            break
+        selected.append({"role": row.role, "content": content})
+        used_tokens += message_tokens
+        if len(selected) >= message_limit:
+            break
+    selected.reverse()
+    return selected + [current_message]
 
 
 async def _chat_output_tokens(
@@ -808,6 +974,22 @@ async def execute_gateway_job_payload(
         _release_client_concurrency(concurrency_lease)
 
 
+async def _dispatch_gateway_job_payload(
+    data: dict,
+    *,
+    user_id: int,
+    api_key_id: str | None,
+) -> tuple[dict, int]:
+    """Forward through module globals so tests can patch execute_gateway_job_payload."""
+    return await execute_gateway_job_payload(
+        data, user_id=user_id, api_key_id=api_key_id
+    )
+
+
+register_default_orchestrator()
+register_gateway_job_executor(_dispatch_gateway_job_payload)
+
+
 def _rate_limit_response(*, message: str, limit: int, remaining: int, retry_after: int):
     response = jsonify(
         {
@@ -858,7 +1040,7 @@ def _enforce_client_admission_limits(key_record):
             "REDIS_URL", "redis://127.0.0.1:6379/0"
         )
         try:
-            admission = AtomicGatewayLimiter.from_url(redis_url)
+            admission = AtomicGatewayLimiter.for_app(current_app, redis_url)
             for bucket, limit, window, message in limits:
                 decision = admission.admit(bucket, limit=limit, window_seconds=window)
                 if not decision.allowed:
@@ -907,7 +1089,7 @@ def _gateway_atomic_limiter() -> AtomicGatewayLimiter:
     redis_url = current_app.config.get("DLE_REDIS_URL") or os.environ.get(
         "REDIS_URL", "redis://127.0.0.1:6379/0"
     )
-    limiter_instance = AtomicGatewayLimiter.from_url(redis_url)
+    limiter_instance = AtomicGatewayLimiter.for_app(current_app, redis_url)
     g._gateway_atomic_limiter = limiter_instance
     return limiter_instance
 
@@ -1029,7 +1211,7 @@ def _verified_client_key():
         if api_key and api_key.startswith("ukg_")
         else None
     )
-    setattr(request, "_dle_client_key_check", (api_key, record))
+    cast(Any, request)._dle_client_key_check = (api_key, record)
     return record
 
 

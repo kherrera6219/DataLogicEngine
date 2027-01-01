@@ -48,6 +48,18 @@ def npm_lock(path="node_modules/example", **fields):
     }
 
 
+def ocr_notice_block(name="example 1.0-1", files="example.dll", lic="MIT"):
+    return (
+        "==========================================================================\n"
+        f"{name}\n"
+        "==========================================================================\n"
+        "\n"
+        f"Included files   {files}\n"
+        f"Package license  {lic}\n"
+        "Package URL      https://example.invalid/example.pkg.tar.zst\n"
+    )
+
+
 class LicenseInventoryTests(unittest.TestCase):
     def test_all_services_including_additional_roles_are_checked(self):
         lock = service_lock()
@@ -155,6 +167,8 @@ class LicenseInventoryTests(unittest.TestCase):
             (root / "deploy/internal-data-plane.candidate-lock.json").write_text(
                 json.dumps(service_lock())
             )
+            (root / "deploy/ocr").mkdir()
+            (root / "deploy/ocr/THIRD-PARTY-NOTICES.txt").write_text(ocr_notice_block())
             (root / "requirements.lock").write_text(f"example==1 --hash=sha256:{HASH}")
             (root / "frontend").mkdir()
             lock = root / "frontend/package-lock.json"
@@ -172,6 +186,184 @@ class LicenseInventoryTests(unittest.TestCase):
             self.assertIn("Duplicate key", json.loads(output.read_text())["error"])
             lock.unlink()
             self.assertEqual(inventory.main(args), 1)
+
+    def test_ocr_notices_inventory_rejects_noassertion_and_invalid_entries(self):
+        parsed = inventory.ocr_notices_inventory(ocr_notice_block())
+        self.assertEqual(parsed["package_count"], 1)
+        self.assertEqual(parsed["packages"]["example 1.0-1"]["license"], "MIT")
+        for invalid_lic in ("NOASSERTION", "UNKNOWN", "NONE", "N/A", "UNLICENSED", " "):
+            with (
+                self.subTest(license=invalid_lic),
+                self.assertRaisesRegex(ValueError, "license"),
+            ):
+                inventory.ocr_notices_inventory(ocr_notice_block(lic=invalid_lic))
+        with self.assertRaisesRegex(ValueError, "duplicate"):
+            inventory.ocr_notices_inventory(
+                ocr_notice_block() + "\n" + ocr_notice_block()
+            )
+        with self.assertRaisesRegex(ValueError, "no package license"):
+            inventory.ocr_notices_inventory("empty notices")
+        with self.assertRaisesRegex(ValueError, "malformed"):
+            inventory.ocr_notices_inventory("Package license  MIT\n")
+
+    def test_repo_ocr_notices_have_no_unresolved_noassertion(self):
+        notices_path = inventory.ROOT / "deploy/ocr/THIRD-PARTY-NOTICES.txt"
+        result = inventory.ocr_notices_inventory(notices_path.read_text("utf-8"))
+        self.assertEqual(result["mode"], "native_os_winrt")
+        self.assertEqual(result["package_count"], 0)
+        self.assertEqual(result["packages"], {})
+        violations = inventory.strict_violations(
+            {"services": {}, "frontend": {}, "ocr_notices": result},
+            inventory.ROOT,
+        )
+        self.assertFalse(any(v.startswith("ocr:") or ":ocr:" in v for v in violations))
+        root_notices = (inventory.ROOT / "THIRD-PARTY-NOTICES.txt").read_text("utf-8")
+        self.assertIn("OG-05", root_notices)
+        self.assertIn("Windows.Media.Ocr", root_notices)
+
+    def _write_fixture(
+        self,
+        root: Path,
+        *,
+        service_license: str = "Apache-2.0",
+        npm_license: str = "MIT",
+        ocr_license: str = "MIT",
+        ocr_upstream_spdx: str | None = None,
+        include_root_notices: bool = True,
+    ) -> Path:
+        lock = service_lock()
+        for row in lock["services"].values():
+            row["license"] = service_license
+        (root / "deploy/ocr").mkdir(parents=True, exist_ok=True)
+        (root / "frontend").mkdir(parents=True, exist_ok=True)
+        (root / "deploy/internal-data-plane.candidate-lock.json").write_text(
+            json.dumps(lock), encoding="utf-8"
+        )
+        (root / "frontend/package-lock.json").write_text(
+            json.dumps(npm_lock(license=npm_license)), encoding="utf-8"
+        )
+        (root / "requirements.lock").write_text(
+            f"example==1 --hash=sha256:{HASH}\n", encoding="utf-8"
+        )
+        ocr_text = ocr_notice_block(lic=ocr_license)
+        if ocr_upstream_spdx is not None:
+            ocr_text += f"Upstream SPDX    {ocr_upstream_spdx}\n"
+        (root / "deploy/ocr/THIRD-PARTY-NOTICES.txt").write_text(
+            ocr_text, encoding="utf-8"
+        )
+        if include_root_notices:
+            (root / "THIRD-PARTY-NOTICES.txt").write_text("notices\n", encoding="utf-8")
+        return root / "report.json"
+
+    def test_strict_mode_passes_on_permissive_fixture_with_notices(self):
+        with (
+            tempfile.TemporaryDirectory() as temp,
+            patch.object(inventory, "ROOT", Path(temp)),
+            redirect_stdout(io.StringIO()),
+        ):
+            output = self._write_fixture(Path(temp))
+            self.assertEqual(
+                inventory.main(["--json-report", str(output), "--strict"]), 0
+            )
+            report = json.loads(output.read_text(encoding="utf-8"))
+            self.assertTrue(report["strict"])
+            self.assertEqual(report["strict_violations"], [])
+            self.assertEqual(
+                report["status"], "inventory_complete_for_services_and_frontend"
+            )
+
+    def test_strict_mode_flags_noassertion_missing_notice_and_copyleft(self):
+        cases = [
+            (
+                "ocr-noassertion",
+                {"ocr_upstream_spdx": "NOASSERTION"},
+                "noassertion:ocr:",
+            ),
+            (
+                "missing-root-notices",
+                {"include_root_notices": False},
+                "missing_license_file:repo:THIRD-PARTY-NOTICES.txt",
+            ),
+            (
+                "service-gpl",
+                {"service_license": "GPL-3.0"},
+                "unapproved_copyleft:services:",
+            ),
+            (
+                "service-agpl",
+                {"service_license": "AGPL-3.0-selected-from-tri-license"},
+                "unapproved_copyleft:services:",
+            ),
+            (
+                "npm-lgpl",
+                {"npm_license": "LGPL-3.0-or-later"},
+                "unapproved_copyleft:frontend:",
+            ),
+            (
+                "ocr-gpl",
+                {"ocr_license": "BSD-2-Clause AND GPL-2.0-or-later"},
+                "unapproved_copyleft:ocr:",
+            ),
+        ]
+        for label, kwargs, expected_prefix in cases:
+            with (
+                self.subTest(case=label),
+                tempfile.TemporaryDirectory() as temp,
+                patch.object(inventory, "ROOT", Path(temp)),
+                redirect_stdout(io.StringIO()),
+            ):
+                output = self._write_fixture(Path(temp), **kwargs)
+                # Default mode stays backwards-compatible (exits 0).
+                self.assertEqual(inventory.main(["--json-report", str(output)]), 0)
+                default_report = json.loads(output.read_text(encoding="utf-8"))
+                self.assertNotIn("strict", default_report)
+                # --strict must fail closed and record the exact violation.
+                self.assertEqual(
+                    inventory.main(["--json-report", str(output), "--strict"]), 1
+                )
+                strict_report = json.loads(output.read_text(encoding="utf-8"))
+                self.assertEqual(strict_report["status"], "failed_strict")
+                self.assertTrue(
+                    any(
+                        v.startswith(expected_prefix)
+                        for v in strict_report["strict_violations"]
+                    ),
+                    strict_report["strict_violations"],
+                )
+
+    def test_strict_mode_flags_missing_frontend_license_file_evidence(self):
+        report = {
+            "services": {},
+            "frontend": {"node_modules/missing": {"version": "1.0.0", "license": None}},
+            "ocr_notices": {"packages": {}},
+        }
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "deploy/ocr").mkdir(parents=True)
+            (root / "THIRD-PARTY-NOTICES.txt").write_text("ok\n", encoding="utf-8")
+            (root / "deploy/ocr/THIRD-PARTY-NOTICES.txt").write_text(
+                "ok\n", encoding="utf-8"
+            )
+            violations = inventory.strict_violations(report, root)
+            self.assertEqual(
+                violations, ["missing_license_file:frontend:node_modules/missing"]
+            )
+
+    def test_strict_mode_fails_on_current_repo_open_gaps(self):
+        with tempfile.TemporaryDirectory() as temp, redirect_stdout(io.StringIO()):
+            output = Path(temp) / "strict-repo.json"
+            self.assertEqual(
+                inventory.main(["--json-report", str(output), "--strict"]), 1
+            )
+            report = json.loads(output.read_text(encoding="utf-8"))
+            self.assertEqual(report["status"], "failed_strict")
+            self.assertTrue(
+                any("unapproved_copyleft:" in v for v in report["strict_violations"])
+            )
+            self.assertFalse(
+                any("noassertion:" in v for v in report["strict_violations"])
+            )
+            self.assertFalse(any(":ocr:" in v for v in report["strict_violations"]))
 
 
 if __name__ == "__main__":

@@ -6,6 +6,7 @@ import logging
 import sys
 from types import SimpleNamespace
 
+import pytest
 from flask import Flask, g
 
 
@@ -169,8 +170,16 @@ def test_persona_quad_and_ka_response_paths(monkeypatch):
     config = module.PersonaEnhancer.TRUTH_PERSONAS["knowledge_expert"]
 
     class Quad:
-        async def process_with_persona(self, *_args):
-            return {"response": "Quad answer", "confidence": 0.9}
+        async def run_quad_analysis(self, *_args):
+            return {
+                "perspectives": {
+                    "knowledge": {
+                        "status": "completed",
+                        "response": "Quad answer",
+                        "confidence": 0.9,
+                    }
+                }
+            }
 
     enhancer = module.PersonaEnhancer(Quad())
     quad = asyncio.run(
@@ -179,8 +188,14 @@ def test_persona_quad_and_ka_response_paths(monkeypatch):
     assert quad["source"] == "quad_persona_engine"
 
     class BrokenQuad:
-        async def process_with_persona(self, *_args):
+        async def run_quad_analysis(self, *_args):
             raise RuntimeError("quad unavailable")
+
+    enhancer = module.PersonaEnhancer(BrokenQuad())
+    with pytest.raises(
+        module.PersonaEnhancementError, match="QuadPersonaEngine failed"
+    ):
+        asyncio.run(enhancer._get_persona_response("knowledge_expert", config, "Q", {}))
 
     result = SimpleNamespace(
         trace_id="trace-1",
@@ -200,17 +215,15 @@ def test_persona_quad_and_ka_response_paths(monkeypatch):
             },
         ],
     )
-    enhancer = module.PersonaEnhancer(BrokenQuad())
+    enhancer = module.PersonaEnhancer(None)
     ka = asyncio.run(
         enhancer._get_persona_response("knowledge_expert", config, "Q", {})
     )
     assert ka["source"] == "KA-012" and ka["trace_id"] == "trace-1"
 
     monkeypatch.setattr(module, "require_output_field", lambda *_args: [])
-    failed = asyncio.run(
-        enhancer._get_persona_response("knowledge_expert", config, "Q", {})
-    )
-    assert failed["source"] == "ka_failure"
+    with pytest.raises(module.PersonaEnhancementError):
+        asyncio.run(enhancer._get_persona_response("knowledge_expert", config, "Q", {}))
     monkeypatch.setattr(
         module,
         "require_output_field",
@@ -218,10 +231,8 @@ def test_persona_quad_and_ka_response_paths(monkeypatch):
             {"persona_type": "knowledge", "response": "", "confidence": "unknown"},
         ],
     )
-    failed = asyncio.run(
-        enhancer._get_persona_response("knowledge_expert", config, "Q", {})
-    )
-    assert failed["measurement_status"] == "failed"
+    with pytest.raises(module.PersonaEnhancementError):
+        asyncio.run(enhancer._get_persona_response("knowledge_expert", config, "Q", {}))
 
 
 def test_persona_async_resolution_and_synthesis_fallback():

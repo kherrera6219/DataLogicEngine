@@ -538,7 +538,7 @@ class PodState:
         total_weight = sum(weights)
 
         self.collective_confidence = (
-            sum(c * w for c, w in zip(sorted_conf, weights)) / total_weight
+            sum(c * w for c, w in zip(sorted_conf, weights, strict=True)) / total_weight
         )
         return self.collective_confidence
 

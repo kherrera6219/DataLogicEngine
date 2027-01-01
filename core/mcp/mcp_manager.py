@@ -37,6 +37,7 @@ class MCPManager:
         # External dynamic servers configuration and clients
         self.external_configs: Dict[str, Dict[str, Any]] = {}
         self.external_clients: Dict[str, MCPClient] = {}
+        self.external_approved_scopes: Dict[str, List[str]] = {}
         self.runtime_loop = MCPRuntimeLoop()
 
         # Statistics
@@ -168,6 +169,7 @@ class MCPManager:
             except Exception as e:
                 logger.error(f"Error stopping external client '{name}': {e}")
         self.external_clients.clear()
+        self.external_approved_scopes.clear()
         logger.info("Cleared all active external MCP server processes")
 
     async def _start_external_server(
@@ -194,6 +196,7 @@ class MCPManager:
             )
             self.external_clients[server_key] = client
             self.external_configs[server_key] = dict(definition)
+            self.external_approved_scopes[server_key] = list(approved_scopes)
             self.client_connections[client.client_id] = f"external-{server_key}"
 
             discovery: Dict[str, Any] = {
@@ -246,6 +249,7 @@ class MCPManager:
     async def _stop_external_server(self, server_key: str) -> bool:
         client = self.external_clients.pop(server_key, None)
         self.external_configs.pop(server_key, None)
+        self.external_approved_scopes.pop(server_key, None)
         if client is None:
             return False
         await client.disconnect_async()
@@ -262,10 +266,18 @@ class MCPManager:
         server_key: str,
         definition: Dict[str, Any],
         resolved_env: Dict[str, str],
+        approved_scopes: Optional[List[str]] = None,
     ) -> Dict[str, Any]:
+        preserved_scopes = (
+            list(approved_scopes)
+            if approved_scopes is not None
+            else list(self.external_approved_scopes.get(server_key, []))
+        )
         if server_key in self.external_clients:
             self.stop_external_server_sync(server_key)
-        return self.start_external_server_sync(server_key, definition, resolved_env)
+        return self.start_external_server_sync(
+            server_key, definition, resolved_env, preserved_scopes
+        )
 
     def call_external_tool_sync(
         self,

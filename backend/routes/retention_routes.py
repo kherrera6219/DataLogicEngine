@@ -132,10 +132,11 @@ def update_policy(category: str):
             ), 400
 
         service = DataRetentionService()
+        default_archive = retention_category != RetentionCategory.TEMP_FILES
         policy = service.set_policy(
             category=retention_category,
             retention_days=retention_days,
-            archive_before_delete=data.get("archive_before_delete", True),
+            archive_before_delete=data.get("archive_before_delete", default_archive),
             enabled=data.get("enabled", True),
         )
 

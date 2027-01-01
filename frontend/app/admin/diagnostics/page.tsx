@@ -135,10 +135,10 @@ export default function DiagnosticsPage() {
               <CardTitle className="flex items-center gap-2">
                 <ShieldCheck className="h-5 w-5" aria-hidden="true" /> Privacy boundary
               </CardTitle>
-              <CardDescription>Diagnostic collection and external telemetry truth.</CardDescription>
+              <CardDescription>Local-only diagnostic collection and outbound reporting status.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3 text-sm">
-              <div className="flex justify-between gap-4"><span>External telemetry</span><span>{data.external_telemetry.enabled ? 'Enabled by opt-in' : 'Disabled'}</span></div>
+              <div className="flex justify-between gap-4"><span>External reporting</span><span>{data.external_telemetry.enabled ? 'Enabled by opt-in' : 'Disabled'}</span></div>
               <div className="flex justify-between gap-4"><span>Log schema</span><code>{data.logging.schema_version}</code></div>
               <div className="flex justify-between gap-4"><span>User content in bundle</span><span>{data.support_bundle.user_content_included ? 'Included' : 'Excluded'}</span></div>
               <div className="flex justify-between gap-4"><span>Generic reports</span><span>{data.support_bundle.generic_reports_included ? 'Included' : 'Excluded'}</span></div>

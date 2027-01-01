@@ -265,3 +265,26 @@ def test_cleanup_reports_a_child_that_keeps_connector_access(tmp_path):
     finally:
         containment._windows_acl_change(child, sid, write=False, revoke=True)
         lease.close()
+
+
+def test_cleanup_skips_preexisting_ace_not_created_by_lease(tmp_path):
+    if os.name != "nt":
+        with pytest.raises(ConnectorIsolationError, match="Windows"):
+            ConnectorAccessLease.create(tmp_path / "journal", [(tmp_path, False)])
+        return
+    target = tmp_path / "approved.txt"
+    target.write_text("fixture", encoding="utf-8")
+    journal = tmp_path / "journal"
+    lease = ConnectorAccessLease.create(journal, [(target, False)])
+    sid = lease.lease["sid"]
+    try:
+        record = json.loads(lease.path.read_text(encoding="utf-8"))
+        record["paths"][0]["ace_created"] = False
+        lease.lease = record
+        lease.path.write_text(json.dumps(record), encoding="utf-8")
+        lease.close()
+        # Pre-existing ACE must remain untouched when ace_created is False.
+        assert sid in _acl(target)
+    finally:
+        containment._windows_acl_change(target, sid, write=False, revoke=True)
+        assert sid not in _acl(target)

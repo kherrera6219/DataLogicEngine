@@ -22,7 +22,7 @@ from backend.governed_execution.quality import stable_validator_id
 
 _CITATION_PATTERN = re.compile(r"\[(S\d+)\]")
 _BOUNDARY = re.compile(r"[\r\n]+|(?<=[;.!?])(?=\s|$)")
-_LIST_PREFIX = re.compile(r"^(?:[-*â€¢]|\d+[.)])\s+")
+_LIST_PREFIX = re.compile(r"^(?:[-*\u2022]|\d+[.)])\s+")
 _QUANTITY = re.compile(
     r"(?<![\w.])[+-]?\d+(?:(?:[.:/-])\d+)*"
     r"(?:\s+(?:seconds?|minutes?|hours?|days?|weeks?|months?|years?|"
@@ -52,9 +52,12 @@ _RULE = re.compile(
     r"(?:the )?(?:control|policy) (requires|prohibits|does not require|allows) (.+)"
 )
 _STATE = re.compile(
-    r"(.+) (?:is|are) (not required|not mandatory|not permitted|required|mandatory|optional|"
-    r"prohibited|forbidden|permitted|enabled|disabled|not enabled|not disabled)"
+    r"(.+) (?:is|are) (not required|not mandatory|not permitted|not enabled|not disabled|"
+    r"required|mandatory|optional|prohibited|forbidden|permitted|enabled|disabled)"
+    r"(?: ((?:for|to|when|if|during|in|on|at|with|without|by|from|under|after|before) .+))?"
 )
+_NEGATED_COPULA = re.compile(r"(.+) (is|are) not (.+)")
+_POSITIVE_COPULA = re.compile(r"(.+) (is|are) (.+)")
 _MEANING = {
     "requires": "required",
     "mandatory": "required",
@@ -117,7 +120,8 @@ def _proposition(text: str) -> _Proposition | None:
     if rule := _RULE.fullmatch(body):
         mode, body = rule.groups()
     elif state := _STATE.fullmatch(body):
-        body, mode = state.groups()
+        subject, mode, tail = state.groups()
+        body = f"{subject} {tail}" if tail else subject
     elif modal := _MODAL.fullmatch(body):
         subject, mode, action = modal.groups()
         # Only an explicitly named operational role can corroborate the
@@ -134,6 +138,14 @@ def _proposition(text: str) -> _Proposition | None:
                 verb, subject, duration = active.groups()
                 action = f"be {verb}ed for {duration}"
         body = f"{subject} {action}"
+    elif negated := _NEGATED_COPULA.fullmatch(body):
+        subject, copula, rest = negated.groups()
+        mode = "negated"
+        body = f"{subject} {copula} {rest}"
+    elif positive := _POSITIVE_COPULA.fullmatch(body):
+        subject, copula, rest = positive.groups()
+        mode = "literal"
+        body = f"{subject} {copula} {rest}"
     return _Proposition(body, _MEANING.get(mode, mode), quantities, actor)
 
 
@@ -217,6 +229,10 @@ def _relationship(
         elif (
             passage.modality == claim.modality
             or {passage.modality, claim.modality} <= {"enabled", "disabled"}
+            or (
+                {passage.modality, claim.modality} == {"literal", "negated"}
+                and passage.quantities == claim.quantities
+            )
             or {passage.modality, claim.modality}
             <= {"required", "optional", "permitted", "prohibited"}
         ):

@@ -586,3 +586,74 @@ def test_invalid_audit_setting_is_not_silently_disabled(monkeypatch, value):
     monkeypatch.setenv("DLE_EXPERIMENTAL_EGRESS_AUDIT", value)
     with pytest.raises(EgressAuditConfigurationError, match="Invalid"):
         experimental_egress_audit_enabled()
+
+
+def test_egress_audit_defaults_enabled_when_unset(monkeypatch):
+    from backend.security.egress_audit_context import (
+        experimental_egress_audit_enabled,
+        resolve_model_egress_audit,
+    )
+
+    monkeypatch.delenv("DLE_EXPERIMENTAL_EGRESS_AUDIT", raising=False)
+    assert experimental_egress_audit_enabled() is True
+    with pytest.raises(EgressAuditConfigurationError, match="application context"):
+        resolve_model_egress_audit()
+
+
+@pytest.mark.asyncio
+async def test_governed_outbound_calls_fail_closed_when_binding_is_none(monkeypatch):
+    import httpx
+    import httpx2
+    from core.security.egress_guard import (
+        GuardedAsyncHTTPTransport,
+        GuardedAsyncHTTPX2Transport,
+        GuardedHTTPTransport,
+        model_async_client,
+        model_async_httpx2_client,
+        model_endpoint_policy,
+    )
+
+    monkeypatch.delenv("DLE_EXPERIMENTAL_EGRESS_AUDIT", raising=False)
+    monkeypatch.setenv("DLE_EXPERIMENTAL_AIR_GAP", "true")
+    with pytest.raises(EgressAuditConfigurationError, match="binding is required"):
+        model_endpoint_policy(
+            "https://models.example.test/v1", audit_resolver=lambda: None
+        )
+
+    policy = EgressPolicy.for_endpoint("http://127.0.0.1:8080/v1")
+
+    def never_sync(*_args, **_kwargs):
+        pytest.fail("sync transport ran without audit binding")
+
+    async def never_async(*_args, **_kwargs):
+        pytest.fail("async transport ran without audit binding")
+
+    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", never_sync)
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", never_async)
+    monkeypatch.setattr(httpx2.AsyncHTTPTransport, "handle_async_request", never_async)
+
+    with httpx.Client(
+        transport=GuardedHTTPTransport(policy, audit_resolver=lambda: None)
+    ) as client:
+        with pytest.raises(EgressAuditConfigurationError, match="binding is required"):
+            client.get("http://127.0.0.1:8080/v1")
+
+    async with httpx.AsyncClient(
+        transport=GuardedAsyncHTTPTransport(policy, audit_resolver=lambda: None)
+    ) as client:
+        with pytest.raises(EgressAuditConfigurationError, match="binding is required"):
+            await client.get("http://127.0.0.1:8080/v1")
+
+    async with model_async_client(policy, timeout=5) as client:
+        with pytest.raises(EgressAuditConfigurationError, match="binding is required"):
+            await client.get("http://127.0.0.1:8080/v1")
+
+    async with httpx2.AsyncClient(
+        transport=GuardedAsyncHTTPX2Transport(policy, audit_resolver=lambda: None)
+    ) as client:
+        with pytest.raises(EgressAuditConfigurationError, match="binding is required"):
+            await client.get("http://127.0.0.1:8080/v1")
+
+    async with model_async_httpx2_client(policy, timeout=5) as client:
+        with pytest.raises(EgressAuditConfigurationError, match="binding is required"):
+            await client.get("http://127.0.0.1:8080/v1")

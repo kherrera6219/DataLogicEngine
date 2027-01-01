@@ -4,6 +4,8 @@ In-process resource governor for API request concurrency caps.
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import os
 import threading
 from collections import defaultdict
@@ -34,15 +36,17 @@ class ResourceGovernor:
         self.admin_limit = max(1, int(admin_limit))
         self._lock = threading.Lock()
         self._inflight: defaultdict[str, int] = defaultdict(int)
+        self._bucket_hmac_key = os.urandom(32)
 
     def _request_key(self) -> str:
-        tenant = request.headers.get("X-Tenant-ID")
-        if tenant:
-            return f"tenant:{tenant.strip().lower()}"
-
-        api_key = request.headers.get("X-API-Key")
-        if api_key:
-            return f"api_key:{api_key[:12]}"
+        header_token = (request.headers.get("X-API-Key") or "").strip()
+        if header_token:
+            key_digest = hmac.new(
+                self._bucket_hmac_key,
+                header_token.encode("utf-8"),
+                hashlib.sha256,
+            ).hexdigest()[:24]
+            return f"api_key:{key_digest}"
 
         if getattr(current_user, "is_authenticated", False):
             user_id = getattr(current_user, "id", None) or getattr(
@@ -98,6 +102,7 @@ class ResourceGovernor:
         request_key = getattr(g, "resource_governor_key", None)
         if not request_key:
             return
+        g.resource_governor_key = None
 
         with self._lock:
             current = self._inflight.get(request_key, 0)
@@ -124,9 +129,8 @@ def configure_resource_governor(app) -> ResourceGovernor:
     def _acquire_governor_slot():
         return governor.acquire_or_reject()
 
-    @app.after_request
-    def _release_governor_slot(response):
+    @app.teardown_request
+    def _release_governor_slot(_exc=None):
         governor.release()
-        return response
 
     return governor

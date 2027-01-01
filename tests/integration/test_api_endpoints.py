@@ -376,7 +376,7 @@ class TestRateLimiting:
         """
         # Make many rapid requests using form data
         responses = []
-        for i in range(50):
+        for _i in range(50):
             response = client.post(
                 "/api/v1/auth/login", json={"username": "test", "password": "test"}
             )

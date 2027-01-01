@@ -88,3 +88,14 @@ def test_dependency_order_and_budgets_are_published():
     status = supervisor.snapshot()["workers"]
     assert status["start_timeout_seconds"] == 12
     assert status["stop_timeout_seconds"] == 4
+
+
+def test_unknown_service_preserves_chained_key_error_cause():
+    import pytest
+
+    supervisor = ServiceSupervisor()
+
+    with pytest.raises(KeyError, match="Unknown supervised service: missing") as exc:
+        supervisor.start("missing")
+
+    assert isinstance(exc.value.__cause__, KeyError)

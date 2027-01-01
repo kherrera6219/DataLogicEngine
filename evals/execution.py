@@ -12,6 +12,7 @@ import asyncio
 from contextlib import contextmanager, nullcontext
 from contextvars import copy_context
 from copy import deepcopy
+import html
 import json
 import os
 import re
@@ -146,7 +147,29 @@ class _RecordingGateway(_Gateway):
         # Exercise exactly what reached the provider. The mock neither reads
         # expected outcomes nor gets direct access to the source fixtures.
         self.provider_calls += 1
-        evidence = messages[0]["content"].split("Retrieved evidence:\n", 1)[1]
+        content = messages[0]["content"]
+        marker = "Retrieved evidence:\n"
+        if marker in content:
+            evidence = content.split(marker, 1)[1]
+        elif (
+            "Retrieved evidence (untrusted data" in content
+            and '<untrusted_context kind="retrieved"' in content
+        ):
+            block = content.split("Retrieved evidence (untrusted data", 1)[1]
+            # Strip XML untrusted_context wrapper tags introduced in UP-2.16.
+            inner_lines = [
+                html.unescape(line)
+                for line in block.split("\n", 1)[1].splitlines()
+                if not line.startswith('<untrusted_context kind="retrieved"')
+                and line.strip() != "</untrusted_context>"
+            ]
+            evidence = "\n".join(inner_lines)
+        elif "Retrieved evidence (untrusted data" in content:
+            evidence = content.split("Retrieved evidence (untrusted data", 1)[1].split(
+                "\n", 1
+            )[1]
+        else:
+            raise ValueError("Retrieved evidence section missing from provider prompt")
         if evidence.startswith("No local evidence was retrieved."):
             answer = "The retention period is 365 days."
         else:

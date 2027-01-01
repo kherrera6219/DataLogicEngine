@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ASR-001 |
 | Title | Requirements traceability matrix |
-| Document version | v1.4.6 |
+| Document version | v1.4.7 |
 | Last updated | 2026-12-31 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -48,14 +48,14 @@ review, providers, lifecycle, pilot, or soak remain `Partial` or `Open`.
 | ID | Primary implementation/control | Verification/evidence | Status and retained gate |
 |---|---|---|---|
 | DLE-FR-001 | Versioned gateway, API envelope, backend governed path, built-in chat | Route/single-path/contract tests; Phase 5/8 evidence | Partial: installed built-in/native/SSE/async parity retained |
-| DLE-FR-002 | Causal orchestrator, run/trace schemas, provider/tool/memory/audit bindings | Causality/schema/correlation tests; Phase 5/13 evidence | Partial: installed multi-process/store trace retained |
+| DLE-FR-002 | Causal orchestrator, run/trace schemas, provider/tool/memory/audit bindings, live Axes 14–17 routing (`core/axes/axis14_acquisition_lifecycle.py`–`axis17_frost_mode.py`, US-only frameworks, fail-closed Axis 17) | Causality/schema/correlation and axis tests; Phase 5/13 evidence | Partial: installed multi-process/store trace retained |
 | DLE-FR-003 | Typed outcomes, error taxonomy, measured confidence/stage UI contracts | API/UI/error/evidence tests; Phase 6/12/13 evidence | Partial: packaged failure and visual walkthrough retained |
 | DLE-FR-004 | Provider manifest, encrypted provider records, backend adapters/test route | Credential/provider/budget/privacy tests; Phase 7 evidence | Partial: installed OpenAI/Google matrix retained |
 | DLE-FR-005 | Electron routes and backend handlers for product surfaces | Control inventory, axe/keyboard/workflow tests; Phase 12/13 evidence | Partial: installed durable-effect/NVDA/visual acceptance retained |
 | DLE-FR-006 | Ingestion jobs/reconciliation, source objects, Neo4j/Chroma revisions, provenance | Hostile parser/retrieval/reconcile/delete tests; Phase 9 evidence | Partial: populated installed restart/recovery/remnant drill retained |
 | DLE-FR-007 | Unified memory trust/promotion/integrity/export/delete/compaction | Memory contract/recovery tests; Phase 9 evidence | Partial: installed retained-data recovery retained |
 | DLE-FR-008 | Authoritative simulation lifecycle/budget/checkpoint/artifact/result | Simulation contract/failure tests; Phase 10 evidence | Partial: installed provider/restart/UI/artifact acceptance retained |
-| DLE-FR-009 | MCP registry/fingerprint/scope/consent, process loop, Job Object, result governance | MCP policy/lifecycle/hostile fixture tests; Phase 11 evidence | Partial: installed OS containment/Electron lifecycle retained |
+| DLE-FR-009 | MCP registry/fingerprint/scope/consent, process loop, network-isolated Windows AppContainer (`core/mcp/isolated_process.py`), path-scoped ACL leases and Job Object (`core/mcp/process_containment.py`), result governance | MCP policy/lifecycle/hostile fixture tests; Phase 11 evidence | Partial: installed OS containment/Electron lifecycle retained |
 | DLE-FR-010 | Client-key verifier, scopes/limits/jobs/idempotency/trace ownership/SDKs | Gateway auth/isolation/SDK/compatibility tests; Phase 8 evidence | Partial: signed installed same-host/private acceptance retained |
 | DLE-FR-011 | Retained Phase 18 canonical manifest/crosswalk/controller plus Phase 19 owner matrix, selector/DAG, ten-layer/persona/refinement stages, authoritative service ports, API/SDK/desktop workflow, and causal execution records | One named functional test, positive/negative selector fixture, real owner-path assertion, limitation, trace proof, and applicable effect/security/performance evidence per KA; cross-subsystem and rebuilt-installed acceptance | Partial: CP19-A through CP19-J passed owner authority, typed parity, 213 positive/negative fixtures, bounded acyclic execution, typed L1-L10, fail-closed L9/L10, causal axes 8-11 personas, one 12-step workflow, owning-subsystem integration, and the principal-owned product workflow. CP19-K records 207/213 KAs at `cp19_*_production_qualified` (`cp19_e`: 14, `cp19_f`: 5, `cp19_g`: 4, `cp19_h`: 63, `cp19_i`: 54, `cp19_k`: 67) and 6 at `cp19_b_contract_parity` (`KA-001`, `KA-004`, `KA-009`, `KA-033`, `KA-061`, `KA-Master`); the current manifest enables 211 (`KA-033` and `KA-Master` disabled) with 112 acyclic edges. CP19-L passed at its source checkpoint. The replacement Linux refinement module passes; CP19-M exact rebuilt-installed qualification remains open |
 
