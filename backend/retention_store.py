@@ -149,7 +149,7 @@ def queue_trace_cleanup(db, ids):
     )
 
 
-def finish_trace_cleanup(db) -> bool:
+def finish_trace_cleanup(db, *, memory_path: Path | None = None) -> bool:
     """Idempotent after any crash between SQL commit, unlink and acknowledgement."""
     from backend.dataset_exporter.runtime_capture import purge_staged_capture_runs
     from models import DataDeletionTombstone, TraceRun
@@ -175,9 +175,113 @@ def finish_trace_cleanup(db) -> bool:
         if hashlib.sha256(",".join(keys).encode()).hexdigest() != item.subject_digest:
             raise RuntimeError("Inconsistent trace retention intent")
         purge_staged_capture_runs(keys)
+        memory_deleted = 0
+        if memory_path is not None:
+            from backend.memory.unified_memory_service import UnifiedMemoryService
+
+            key_set = set(keys)
+            memory_deleted = UnifiedMemoryService(
+                storage_path=memory_path, auto_load=False, strict=True
+            ).delete_matching(
+                lambda vertex: (
+                    str((vertex.get("metadata") or {}).get("source_run_id") or "")
+                    in key_set
+                )
+            )
         item.status = "completed"
-        item.store_status = {"purged": len(ids)}
+        item.store_status = (
+            {"purged": len(ids), "memory_deleted": memory_deleted}
+            if memory_deleted
+            else {"purged": len(ids)}
+        )
         item.completed_at = datetime.now(UTC)
     if pending:
         db.session.commit()
     return len(pending) <= 10
+
+
+def queue_session_cleanup(db, ids) -> None:
+    """Record a replayable session-memory deletion intent in the caller's transaction."""
+    from models import DataDeletionTombstone
+
+    keys = [str(session_id) for session_id in ids]
+    if not keys:
+        raise ValueError("Missing session retention identifiers")
+    db.session.add(
+        DataDeletionTombstone(
+            subject_type="session_memory",
+            subject_digest=hashlib.sha256(",".join(keys).encode()).hexdigest(),
+            policy_version="session-retention-v1",
+            status="pending",
+            store_status={"pending": keys},
+        )
+    )
+
+
+def finish_session_cleanup(db, *, memory_path: Path | None = None) -> bool:
+    """Idempotently purge session-scoped memory vertices for committed deletions."""
+    from models import ChatSession, DataDeletionTombstone
+
+    pending = (
+        DataDeletionTombstone.query.filter_by(
+            subject_type="session_memory", status="pending"
+        )
+        .order_by(DataDeletionTombstone.requested_at)
+        .limit(11)
+        .with_for_update()
+        .all()
+    )
+    for item in pending[:10]:
+        ids = [UUID(key) for key in item.store_status["pending"]]
+        if (
+            not ids
+            or len(ids) > TRACE_BATCH_SIZE
+            or ChatSession.query.filter(ChatSession.id.in_(ids)).first()
+        ):
+            raise RuntimeError("Inconsistent session retention intent")
+        keys = [str(key) for key in ids]
+        if hashlib.sha256(",".join(keys).encode()).hexdigest() != item.subject_digest:
+            raise RuntimeError("Inconsistent session retention intent")
+        memory_deleted = 0
+        if memory_path is not None:
+            from backend.memory.unified_memory_service import UnifiedMemoryService
+
+            key_set = set(keys)
+            memory_deleted = UnifiedMemoryService(
+                storage_path=memory_path, auto_load=False, strict=True
+            ).delete_matching(
+                lambda vertex: (
+                    str((vertex.get("metadata") or {}).get("session_id") or "")
+                    in key_set
+                )
+            )
+        item.status = "completed"
+        item.store_status = {"purged": len(ids), "memory_deleted": memory_deleted}
+        item.completed_at = datetime.now(UTC)
+    if pending:
+        db.session.commit()
+    return len(pending) <= 10
+
+
+def record_retention_tombstone(
+    db,
+    *,
+    subject_type: str,
+    keys: list[str],
+    policy_version: str,
+    deleted_count: int,
+) -> None:
+    """Record a completed non-PII retention tombstone inside the active transaction."""
+    from models import DataDeletionTombstone
+
+    digest = hashlib.sha256(",".join(keys).encode("utf-8")).hexdigest()
+    db.session.add(
+        DataDeletionTombstone(
+            subject_type=subject_type,
+            subject_digest=digest,
+            policy_version=policy_version,
+            status="completed",
+            store_status={"deleted": int(deleted_count)},
+            completed_at=datetime.now(UTC),
+        )
+    )
