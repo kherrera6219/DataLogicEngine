@@ -9,6 +9,7 @@ import pytest
 from backend.storage.semantic_family_verification import (
     SemanticFamilyVerificationError,
     verify_semantic_family,
+    verify_semantic_inventory,
 )
 
 
@@ -66,6 +67,17 @@ def test_synthetic_family_verification_with_embedded_chroma(monkeypatch):
             )
 
         assert verify() == 2
+        families = [("synthetic-parent", 2)]
+        assert verify_semantic_inventory(collection, families=families) == 2
+        collection.add(ids=["orphan"], documents=["other"], embeddings=[vectors[0]])
+        # A complete individual family can coexist with an unrelated orphan.
+        assert verify() == 2
+        with pytest.raises(
+            SemanticFamilyVerificationError, match="membership_mismatch"
+        ):
+            verify_semantic_inventory(collection, families=families)
+        collection.delete(ids=["orphan"])
+        assert verify_semantic_inventory(collection, families=families) == 2
         collection.update(ids=[ids[0]], metadatas=[{**metadata[0], "user_id": "other"}])
         with pytest.raises(SemanticFamilyVerificationError, match="content_mismatch"):
             verify()

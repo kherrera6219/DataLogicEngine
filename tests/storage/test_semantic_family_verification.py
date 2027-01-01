@@ -6,6 +6,7 @@ import pytest
 from backend.storage.semantic_family_verification import (
     SemanticFamilyVerificationError,
     verify_semantic_family,
+    verify_semantic_inventory,
 )
 
 
@@ -132,6 +133,40 @@ def test_complete_family_passes():
         )
         == 2
     )
+
+
+def test_inventory_checks_all_parents_independently_of_metadata(monkeypatch):
+    from backend.storage import semantic_family_verification as module
+
+    monkeypatch.setattr(module, "_INVENTORY_PAGE_SIZE", 2)
+    expected = [("first", 2), ("second", 1)]
+    ids = ["first:chunk:1", "second", "first"]
+    target = Collection({}, inventory=ids)
+    assert verify_semantic_inventory(target, families=iter(expected)) == 3
+    ids[1] = "orphan"
+    with pytest.raises(SemanticFamilyVerificationError, match="membership_mismatch"):
+        verify_semantic_inventory(target, families=expected)
+    ids.clear()
+    assert verify_semantic_inventory(target, families=[]) == 0
+    with pytest.raises(SemanticFamilyVerificationError, match="membership_mismatch"):
+        verify_semantic_inventory(target, families=expected)
+
+
+@pytest.mark.parametrize(
+    "families",
+    [
+        [("p", 1), ("p", 1)],
+        [("p", False)],
+        [("p", 0)],
+        [("p", 1.0)],
+        [("p:chunk:1", 1)],
+        [("", 1)],
+        [("p", 10001)],
+    ],
+)
+def test_inventory_rejects_ambiguous_source_families(families):
+    with pytest.raises(SemanticFamilyVerificationError, match="authority_invalid"):
+        verify_semantic_inventory(None, families=families)
 
 
 def test_orphaned_child_is_found_without_parent_metadata():
