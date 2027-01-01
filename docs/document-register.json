@@ -1,7 +1,7 @@
 {
   "schema_version": "dle.document-register.v1",
   "product_version": "4.6.0",
-  "collection_release": "2026.12.31.9",
+  "collection_release": "2026.12.31.10",
   "sections": {
     "24": "Architecture decisions",
     "25": "Application change history",
@@ -1017,7 +1017,7 @@
       "id": "DLE-00-003",
       "path": "docs/document-register.json",
       "title": "Document register",
-      "revision": "1.0.41",
+      "revision": "1.0.42",
       "status": "Reference",
       "owner": "Platform Engineering",
       "last_updated": "2026-12-31",
@@ -1028,7 +1028,7 @@
       "id": "DLE-00-004",
       "path": "docs/MASTER_INDEX.md",
       "title": "Master documentation index",
-      "revision": "1.0.41",
+      "revision": "1.0.42",
       "status": "Reference",
       "owner": "Platform Engineering",
       "last_updated": "2026-12-31",
@@ -1039,7 +1039,7 @@
       "id": "DLE-00-005",
       "path": "docs/DOCUMENTATION_CHANGELOG.md",
       "title": "Documentation collection changelog",
-      "revision": "1.0.41",
+      "revision": "1.0.42",
       "status": "Reference",
       "owner": "Platform Engineering",
       "last_updated": "2026-12-31",
@@ -1050,7 +1050,7 @@
       "id": "DLE-00-006",
       "path": "docs/README.md",
       "title": "Documentation portal",
-      "revision": "1.0.41",
+      "revision": "1.0.42",
       "status": "Reference",
       "owner": "Platform Engineering",
       "last_updated": "2026-12-31",
@@ -1061,7 +1061,7 @@
       "id": "DLE-00-007",
       "path": "docs/DOCS_VERSION.json",
       "title": "Collection version",
-      "revision": "2.20.42",
+      "revision": "2.20.43",
       "status": "Reference",
       "owner": "Platform Engineering",
       "last_updated": "2026-12-31",
@@ -1156,7 +1156,7 @@
       "id": "DLE-00-008",
       "path": "config/documentation-authority.json",
       "title": "Documentation authority compatibility view",
-      "revision": "1.0.41",
+      "revision": "1.0.42",
       "status": "Reference",
       "owner": "Platform Engineering",
       "last_updated": "2026-12-31",
@@ -1179,7 +1179,7 @@
       "id": "DLE-90-002",
       "path": "docs/DOCUMENTATION_BOM.md",
       "title": "Documentation bill of materials",
-      "revision": "1.0.41",
+      "revision": "1.0.42",
       "status": "Reference",
       "owner": "Platform Engineering",
       "last_updated": "2026-12-31",
@@ -1190,7 +1190,7 @@
       "id": "DLE-90-003",
       "path": "docs/DOCUMENTATION_CROSSWALK.md",
       "title": "Documentation disposition crosswalk",
-      "revision": "1.0.41",
+      "revision": "1.0.42",
       "status": "Reference",
       "owner": "Platform Engineering",
       "last_updated": "2026-12-31",
@@ -1201,25 +1201,25 @@
       "id": "DLE-90-004",
       "path": "docs/FILE_INVENTORY.csv",
       "title": "File inventory",
-      "revision": "1.6.0",
+      "revision": "1.7.0",
       "status": "Reference",
       "owner": "Platform Engineering",
       "last_updated": "2026-12-31",
       "section": "90",
       "kind": "reference",
-      "sha256": "1b49bff9c73b7a9b858d94c8f7c5cdc3ac25d84d263f228e31943a80b8e4109a"
+      "sha256": "5100950ddb102303dd1eb2bc2bd69fa243a91ae91f19c9d5f7a22cd4f45afd67"
     },
     "DLE-90-005": {
       "id": "DLE-90-005",
       "path": "docs/GENERATED_STRUCTURE.md",
       "title": "Repository structure",
-      "revision": "1.6.0",
+      "revision": "1.7.0",
       "status": "Reference",
       "owner": "Platform Engineering",
       "last_updated": "2026-12-31",
       "section": "90",
       "kind": "reference",
-      "sha256": "915e0260ad761416e5e314b160a64db3eef3a6f526abe36c48213be098db1ef8"
+      "sha256": "b4ea2f29ad7edad05b31e400af97cfe7ec12507067a08e7c71cf1ea3af9206fc"
     },
     "DLE-90-006": {
       "id": "DLE-90-006",
@@ -1361,7 +1361,7 @@
       "id": "DLE-04-002",
       "path": "docs/atlas/index.html",
       "title": "Governed trace explorer",
-      "revision": "1.0.40",
+      "revision": "1.0.41",
       "status": "Reference",
       "assurance_status": "qualification_only",
       "owner": "Architecture",
@@ -4155,13 +4155,13 @@
       "id": "DLE-09-025",
       "path": "docs/compliance/REMEDIATION_PLAN.md",
       "title": "REMEDIATION PLAN",
-      "revision": "1.0.2",
+      "revision": "1.0.3",
       "status": "Reference",
       "owner": "Production Program Owner",
       "last_updated": "2026-12-31",
       "section": "09",
       "kind": "record",
-      "sha256": "3130b0005a3a43bebc86a25f18b5369623064163376c817a8fb0e0e264add1cb"
+      "sha256": "e5af215b0c983223d11da6cfed06c9a3e09986411128aa7b0f9809a8c383deff"
     },
     "DLE-09-026": {
       "id": "DLE-09-026",
@@ -10241,6 +10241,85 @@
           "title": "Cryptography and key protection",
           "revision": "1.0.0",
           "fingerprint": "f05cc2a7f559449915e67ebbb5526551ec919664afe0cb6d56499c24af3a2fb8"
+        }
+      }
+    },
+    {
+      "release": "2026.12.31.10",
+      "product_version": "4.6.0",
+      "note": "Phase 2 Wave 2B: prune 7 dead lockfile packages, record swagger/jwt dispositions in REMEDIATION_PLAN.md v1.0.3",
+      "changes": {
+        "DLE-00-003": {
+          "path": "docs/document-register.json",
+          "title": "Document register",
+          "revision": "1.0.42",
+          "fingerprint": "2dc6fce80f2369e7a571adff6c19f7a9b4422bf56ba638bec5b50fb288100fe9"
+        },
+        "DLE-00-004": {
+          "path": "docs/MASTER_INDEX.md",
+          "title": "Master documentation index",
+          "revision": "1.0.42",
+          "fingerprint": "81d87593b7cc3ec75a3c0b22dbf40fbe2e67a02a0a1d02dcbd1a475a9cd448c8"
+        },
+        "DLE-00-005": {
+          "path": "docs/DOCUMENTATION_CHANGELOG.md",
+          "title": "Documentation collection changelog",
+          "revision": "1.0.42",
+          "fingerprint": "5f596c25b708858ff621ca1c82910bdd69309220a884e58065dd3e2eb6916637"
+        },
+        "DLE-00-006": {
+          "path": "docs/README.md",
+          "title": "Documentation portal",
+          "revision": "1.0.42",
+          "fingerprint": "f1d64573339daf92869f5f0c9d555e6067a45f3ec1ae371a51e8504f5844ad62"
+        },
+        "DLE-00-007": {
+          "path": "docs/DOCS_VERSION.json",
+          "title": "Collection version",
+          "revision": "2.20.43",
+          "fingerprint": "a66704ad1b8b914c6d4b5d7fd2e1233bc1a45add0601e901dca0d670067a50ba"
+        },
+        "DLE-00-008": {
+          "path": "config/documentation-authority.json",
+          "title": "Documentation authority compatibility view",
+          "revision": "1.0.42",
+          "fingerprint": "4e4209aec4022f6357ea44a6ad2cd23a69b4a78beac0612007a0113081153bb8"
+        },
+        "DLE-90-002": {
+          "path": "docs/DOCUMENTATION_BOM.md",
+          "title": "Documentation bill of materials",
+          "revision": "1.0.42",
+          "fingerprint": "c5823bb30d099dbd757790af197a9364dd4ee4d8a5187324c87247248a56ee14"
+        },
+        "DLE-90-003": {
+          "path": "docs/DOCUMENTATION_CROSSWALK.md",
+          "title": "Documentation disposition crosswalk",
+          "revision": "1.0.42",
+          "fingerprint": "1be6ecf1e3148a6829d121c1cfc1b0110fdc25c7ff73a0e2b539f016c6eccef7"
+        },
+        "DLE-90-004": {
+          "path": "docs/FILE_INVENTORY.csv",
+          "title": "File inventory",
+          "revision": "1.7.0",
+          "fingerprint": "fcc56393fc95a0c1521a6a314710d526500947488a6b05737b88bfafe34758a6"
+        },
+        "DLE-90-005": {
+          "path": "docs/GENERATED_STRUCTURE.md",
+          "title": "Repository structure",
+          "revision": "1.7.0",
+          "fingerprint": "7a64ad28f7cbc383315295c6f6c222e2774a51f70a0ceeb8d1d747e6716a156b"
+        },
+        "DLE-04-002": {
+          "path": "docs/atlas/index.html",
+          "title": "Governed trace explorer",
+          "revision": "1.0.41",
+          "fingerprint": "dec3070ca18008631269d040b5a428b7683ee57adb01b78f88479f5389d1eee0"
+        },
+        "DLE-09-025": {
+          "path": "docs/compliance/REMEDIATION_PLAN.md",
+          "title": "REMEDIATION PLAN",
+          "revision": "1.0.3",
+          "fingerprint": "222ab086337b5f5075fa578e63365ef220ee9441068dd599542a19279d85a142"
         }
       }
     }

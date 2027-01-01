@@ -6,17 +6,36 @@
 |---|---|
 | Document ID | DLE-00-005 |
 | Title | Documentation collection changelog |
-| Document version | v1.0.41 |
+| Document version | v1.0.42 |
 | Last updated | 2026-12-31 |
 | Status | Reference |
 | Owner | Platform Engineering |
 | Audience | Readers, maintainers and reviewers |
 | Product version | 4.6.0 |
-| Collection release | 2026.12.31.9 |
+| Collection release | 2026.12.31.10 |
 
 Generated from the [document register](document-register.json).
 
 See the [application changelog](../CHANGELOG.md) for product changes.
+
+## 2026.12.31.10 · Application 4.6.0
+
+Phase 2 Wave 2B: prune 7 dead lockfile packages, record swagger/jwt dispositions in REMEDIATION_PLAN.md v1.0.3
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.42 | Document register |
+| DLE-00-004 | 1.0.42 | Master documentation index |
+| DLE-00-005 | 1.0.42 | Documentation collection changelog |
+| DLE-00-006 | 1.0.42 | Documentation portal |
+| DLE-00-007 | 2.20.43 | Collection version |
+| DLE-00-008 | 1.0.42 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.41 | Governed trace explorer |
+| DLE-09-025 | 1.0.3 | REMEDIATION PLAN |
+| DLE-90-002 | 1.0.42 | Documentation bill of materials |
+| DLE-90-003 | 1.0.42 | Documentation disposition crosswalk |
+| DLE-90-004 | 1.7.0 | File inventory |
+| DLE-90-005 | 1.7.0 | Repository structure |
 
 ## 2026.12.31.9 · Application 4.6.0
 
