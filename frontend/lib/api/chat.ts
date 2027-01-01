@@ -45,6 +45,11 @@ export interface ApiChatMessage {
   provider_call_budget?: ProviderCallBudget | null;
 }
 
+export interface SessionMessages {
+  messages: ApiChatMessage[];
+  next_cursor?: string | null;
+}
+
 export const chat = {
   /**
    * List all chat sessions for the current user
@@ -54,10 +59,20 @@ export const chat = {
   },
 
   /**
-   * Get messages for a specific session
+   * Omit the page for callers that need the complete transcript.
    */
-  getSessionMessages: async (sessionId: string) => {
-    return request<{ messages: ApiChatMessage[] }>(`/gateway/sessions/${sessionId}/messages`);
+  getSessionMessages: async (sessionId: string, page?: { limit: number; before?: string }) => {
+    const path = `/gateway/sessions/${sessionId}/messages`;
+    if (!page) return request<SessionMessages>(path);
+    const params = new URLSearchParams({ limit: String(page.limit) });
+    if (page.before !== undefined) params.set('before', page.before);
+    const result = await request<SessionMessages>(`${path}?${params}`);
+    if (result.next_cursor === undefined || !Array.isArray(result.messages)
+      || result.messages.length > page.limit
+      || (result.next_cursor !== null && result.messages.length !== page.limit)) {
+      throw new Error('Incomplete conversation page');
+    }
+    return result;
   },
 
   /**

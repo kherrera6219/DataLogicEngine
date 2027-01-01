@@ -279,6 +279,184 @@ describe('ChatInterface', () => {
     }).flat();
   }
 
+  function pagedHistory(pairs: number) {
+    const history = savedPairs(pairs).map((message, index) => ({
+      ...message, id: '00000000-0000-4000-8000-' + String(index).padStart(12, '0'),
+    }));
+    const page = (end = history.length) => {
+      const messages = history.slice(Math.max(0, end - 50), end);
+      return { messages, next_cursor: end > 50 ? messages[0].id : null };
+    };
+    return { history, page };
+  }
+
+  it('keeps the question at a split cursor, reveals cached rows and preserves keyboard focus', async () => {
+    const { history, page } = pagedHistory(54);
+    history.pop(); // The newest question is unanswered.
+    vi.mocked(api.chat.getSessionMessages)
+      .mockResolvedValueOnce(page()).mockResolvedValueOnce(page(57)).mockResolvedValueOnce(page(7));
+    renderChatInterface();
+    await screen.findByText('Question 53');
+    expect(screen.getAllByTestId('message-item')).toHaveLength(51);
+    expect(screen.getByText('Question 28')).toBeVisible();
+    expect(screen.queryByText('Answer 27')).toBeNull();
+    const earlier = screen.getByText('Load earlier messages');
+    earlier.focus();
+    fireEvent.click(earlier);
+    await screen.findByText('Question 3');
+    expect(screen.getAllByTestId('message-item')[50]).toHaveFocus();
+    fireEvent.click(screen.getByText('Load earlier messages'));
+    const rows = screen.getAllByTestId('message-item');
+    expect(rows).toHaveLength(history.length);
+    history.forEach(({ content }, i) => expect(rows[i]).toHaveTextContent(content));
+    expect(screen.queryByText('Load earlier messages')).toBeNull();
+    await sendTestQuestion('Follow-up');
+    await screen.findByText('Core Response');
+    expect(vi.mocked(api.chat.getSessionMessages).mock.calls).toEqual([
+      ['session-1', { limit: 50 }],
+      ['session-1', { limit: 50, before: history[57].id }],
+      ['session-1', { limit: 50, before: history[7].id }],
+    ]);
+    expect(vi.mocked(api.chat.sendMessage).mock.calls[0][0].messages).toHaveLength(108);
+  });
+
+  it('retries the same cursor after a failed read or overlap without duplicating history', async () => {
+    const { history, page } = pagedHistory(26);
+    vi.mocked(api.chat.getSessionMessages).mockResolvedValueOnce(page())
+      .mockRejectedValueOnce(new Error('/gateway/sessions/private-session/messages?limit=50&before=private-cursor'))
+      .mockResolvedValueOnce(page(3)) // Repeats the first displayed ID.
+      .mockResolvedValueOnce(page(2));
+    renderChatInterface();
+    const earlier = await screen.findByText('Load earlier messages');
+    for (let i = 0; i < 2; i++) {
+      fireEvent.click(earlier);
+      await screen.findByText(/Could not load earlier messages/);
+      expect(screen.getAllByTestId('message-item')).toHaveLength(50);
+      expect(api.chat.getSessionMessages).toHaveBeenLastCalledWith('session-1', { limit: 50, before: history[2].id });
+    }
+    fireEvent.click(earlier);
+    await screen.findByText('Question 0');
+    expect(screen.getAllByTestId('message-item')).toHaveLength(52);
+    expect(screen.queryByText(/Could not load earlier messages/)).toBeNull();
+    expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toMatch(/private-session|private-cursor/);
+  });
+
+  it('keeps the draft and never dispatches or queues incomplete context, then sends every turn once', async () => {
+    const { history, page } = pagedHistory(27);
+    vi.mocked(api.chat.getSessionMessages).mockResolvedValueOnce(page())
+      .mockRejectedValueOnce(new Error('Failed to fetch'))
+      .mockResolvedValueOnce({ messages: page().messages })
+      .mockResolvedValueOnce({ messages: history });
+    renderChatInterface();
+    await screen.findByText('Answer 26');
+    const composer = screen.getByRole('textbox', { name: 'Message composer' });
+    fireEvent.change(composer, { target: { value: 'Continue' } });
+    for (let i = 0; i < 2; i++) {
+      fireEvent.click(screen.getByText('Send'));
+      await screen.findByText(/Could not load the complete conversation/);
+      expect(composer).toHaveValue('Continue');
+      expect(composer).toHaveFocus();
+      expect(api.chat.sendMessage).not.toHaveBeenCalled();
+      expect(request).not.toHaveBeenCalledWith('/gateway/offline-queue', expect.objectContaining({ method: 'POST' }));
+    }
+    fireEvent.click(screen.getByText('Send'));
+    await screen.findByText('Core Response');
+    expect(api.chat.getSessionMessages).toHaveBeenLastCalledWith('session-1');
+    expect(api.chat.sendMessage).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(api.chat.sendMessage).mock.calls[0][0].messages.map(msg => msg.content))
+      .toEqual([...history.map(msg => msg.content), 'Continue']);
+    expect(screen.queryByText('Question 0')).toBeNull();
+    expect(composer).toHaveValue('');
+  });
+
+  it('ignores competing clicks and stale page and context reads after a session switch', async () => {
+    const { history, page } = pagedHistory(26);
+    let resolveScroll!: () => void;
+    let resolveContext!: () => void;
+    vi.mocked(api.chat.getSessionMessages).mockResolvedValueOnce(page())
+      .mockImplementationOnce(() => new Promise(resolve => { resolveScroll = () => resolve(page(2)); }))
+      .mockImplementationOnce(() => new Promise(resolve => { resolveContext = () => resolve({ messages: history }); }))
+      .mockResolvedValueOnce({ messages: [{ ...history[0], content: 'Other session' }], next_cursor: null });
+    renderChatInterface();
+    const earlier = await screen.findByText('Load earlier messages');
+    fireEvent.click(earlier);
+    fireEvent.click(earlier);
+    expect(api.chat.getSessionMessages).toHaveBeenCalledTimes(2);
+    await sendTestQuestion('Pending question');
+    fireEvent.click(screen.getByText('Session 2'));
+    await screen.findByText('Other session');
+    await act(async () => { resolveScroll(); resolveContext(); });
+    expect(screen.getAllByTestId('message-item')).toHaveLength(1);
+    expect(screen.queryByText('Question 0')).toBeNull();
+    expect(screen.getByRole('textbox', { name: 'Message composer' })).toHaveValue('');
+    expect(api.chat.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it('keeps expanded history in order when a background turn refreshes the newest page', async () => {
+    const { history, page } = pagedHistory(26);
+    const refreshed = pagedHistory(27);
+    let finish!: () => void;
+    vi.mocked(api.chat.sendMessage).mockImplementationOnce(() => new Promise(resolve => {
+      finish = () => resolve({ response: 'Answer 26', run_id: 'run-26' });
+    }));
+    vi.mocked(api.chat.getSessionMessages).mockResolvedValueOnce(page())
+      .mockResolvedValueOnce({ messages: history })
+      .mockResolvedValueOnce({ messages: [], next_cursor: null })
+      .mockResolvedValueOnce(page())
+      .mockResolvedValueOnce(page(2))
+      .mockResolvedValueOnce(refreshed.page());
+    renderChatInterface();
+    await screen.findByText('Answer 25');
+    await sendTestQuestion('Question 26');
+    await waitFor(() => expect(api.chat.sendMessage).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByText('Session 2'));
+    await screen.findByText('What can I help you with?');
+    fireEvent.click(screen.getByText('Session 1'));
+    fireEvent.click(await screen.findByText('Load earlier messages'));
+    await screen.findByText('Question 0');
+    await act(async () => finish());
+    await screen.findByText('Answer 26');
+    const rows = screen.getAllByTestId('message-item');
+    expect(rows).toHaveLength(54);
+    refreshed.history.forEach(({ content }, i) => expect(rows[i]).toHaveTextContent(content));
+    expect(screen.queryByText('Load earlier messages')).toBeNull();
+  });
+
+  it('matches optimistic turns to their saved run when the next full read uses different row IDs', async () => {
+    const { history, page } = pagedHistory(26);
+    const persisted = [
+      { ...history[0], id: 'saved-question', run_id: 'gateway-run', content: 'Follow-up' },
+      { ...history[1], id: 'saved-answer', run_id: 'gateway-run', content: 'Returned answer' },
+    ];
+    vi.mocked(api.chat.getSessionMessages).mockResolvedValueOnce(page())
+      .mockResolvedValueOnce({ messages: history })
+      .mockResolvedValueOnce({ messages: history.concat(persisted) });
+    vi.mocked(api.chat.sendMessage).mockResolvedValueOnce({ run_id: 'gateway-run', response: 'Returned answer' });
+    renderChatInterface();
+    await screen.findByText('Answer 25');
+    await sendTestQuestion('Follow-up');
+    await screen.findByText('Returned answer');
+    await sendTestQuestion('Follow-up');
+    await screen.findByText('Core Response');
+    expect(vi.mocked(api.chat.sendMessage).mock.calls[1][0].messages.map(msg => msg.content))
+      .toEqual([...history.map(msg => msg.content), 'Follow-up', 'Returned answer', 'Follow-up']);
+  });
+
+  it('cancels a pending context read without dispatching or losing the question', async () => {
+    const { history, page } = pagedHistory(26);
+    let finish!: () => void;
+    vi.mocked(api.chat.getSessionMessages).mockResolvedValueOnce(page())
+      .mockImplementationOnce(() => new Promise(resolve => { finish = () => resolve({ messages: history }); }));
+    renderChatInterface();
+    await screen.findByText('Answer 25');
+    await sendTestQuestion('Pending question');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel active request' }));
+    await act(async () => finish());
+    expect(screen.getByRole('textbox', { name: 'Message composer' })).toHaveValue('Pending question');
+    expect(api.chat.sendMessage).not.toHaveBeenCalled();
+    expect(request).not.toHaveBeenCalledWith(expect.stringMatching(/\/cancel$/), expect.anything());
+  });
+
   it('opens at the newest turns, keeps the full send context and restores older evidence on demand', async () => {
     const history = savedPairs(27);
     history[1].content = stockNotice;
@@ -431,7 +609,7 @@ describe('ChatInterface', () => {
     );
     renderChatInterface();
     await screen.findByRole('button', { name: 'Session 2' });
-    await waitFor(() => expect(api.chat.getSessionMessages).toHaveBeenCalledWith('session-1'));
+    await waitFor(() => expect(api.chat.getSessionMessages).toHaveBeenCalledWith('session-1', { limit: 50 }));
     fireEvent.click(screen.getByRole('button', { name: 'Session 2' }));
     expect(await screen.findByText('Session B history')).toBeInTheDocument();
     await act(async () => resolveOld({ messages: [{ id: 'a', role: 'assistant', content: 'Session A history' }] }));
@@ -447,7 +625,7 @@ describe('ChatInterface', () => {
     }));
     renderChatInterface();
     await screen.findByRole('button', { name: 'Session 1' });
-    await waitFor(() => expect(api.chat.getSessionMessages).toHaveBeenCalledWith('session-1'));
+    await waitFor(() => expect(api.chat.getSessionMessages).toHaveBeenCalledWith('session-1', { limit: 50 }));
     fireEvent.change(screen.getByRole('textbox', { name: /message composer/i }), { target: { value: 'Question for A' } });
     fireEvent.click(screen.getByRole('button', { name: /send message/i }));
     await waitFor(() => expect(api.chat.sendMessage).toHaveBeenCalled());
@@ -492,7 +670,7 @@ describe('ChatInterface', () => {
     }));
     renderChatInterface();
     await screen.findByRole('button', { name: 'Session 1' });
-    await waitFor(() => expect(api.chat.getSessionMessages).toHaveBeenCalledWith('session-1'));
+    await waitFor(() => expect(api.chat.getSessionMessages).toHaveBeenCalledWith('session-1', { limit: 50 }));
     fireEvent.change(screen.getByRole('textbox', { name: /message composer/i }), { target: { value: 'Question' } });
     fireEvent.click(screen.getByRole('button', { name: /send message/i }));
     await waitFor(() => expect(api.chat.sendMessage).toHaveBeenCalled());
@@ -1235,7 +1413,7 @@ describe('ChatInterface', () => {
     fireEvent.click(screen.getByText('Session 2'));
     
     await waitFor(() => {
-      expect(api.chat.getSessionMessages).toHaveBeenCalledWith('session-2');
+      expect(api.chat.getSessionMessages).toHaveBeenCalledWith('session-2', { limit: 50 });
     });
   });
 
@@ -1321,7 +1499,7 @@ describe('ChatInterface', () => {
       }
     };
     const firstView = renderChatInterface();
-    await waitFor(() => expect(api.chat.getSessionMessages).toHaveBeenCalledWith('session-1'));
+    await waitFor(() => expect(api.chat.getSessionMessages).toHaveBeenCalledWith('session-1', { limit: 50 }));
     fireEvent.change(screen.getByRole('textbox', { name: /message composer/i }), { target: { value: 'When are the buses?' } });
     fireEvent.click(screen.getByRole('button', { name: /send message/i }));
     await inspectSources();

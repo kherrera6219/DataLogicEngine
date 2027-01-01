@@ -54,8 +54,10 @@ export function formatMessageTimestamp(value?: string | null): string {
   return messageClock.format(parsed);
 }
 
+export const historyPageSize = 50;
+
 export function historyPageStart(history: ChatMessage[], end: number): number {
-  const start = Math.max(0, end - 50);
+  const start = Math.max(0, end - historyPageSize);
   // An unanswered question or a notice can put the cut between a pair.
   return start > 0 && history[start].role === 'assistant' && history[start - 1].role === 'user'
     ? start - 1 : start;

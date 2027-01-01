@@ -33,6 +33,7 @@ import { ChatTracePanel } from './ChatTracePanel';
 import { OfflineQueueManager } from './OfflineQueueManager';
 import { ConfidenceDisplayCard } from './ConfidenceDisplayCard';
 import { chatUpload, formatMessageTimestamp, historyPageStart, quotaMessage, reconcileHistory, uploadHints, uploadResult } from './chatOperations';
+import { readCompleteHistory, readHistoryWindow, refreshWindow, type SavedWindow } from './sessionHistory';
 import { AnswerContent } from './AnswerContent';
 import { AnswerSources } from './AnswerSources';
 import { readLocalStorageItem } from '@/lib/state/storage';
@@ -206,19 +207,21 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
   const [providerBudget, setProviderBudget] = useState<ProviderBudgetSnapshot | null>(null);
   const [mode, setMode] = useState<'chat' | 'quad'>('chat');
   const [currentSessionId, setCurrentSessionId] = useState<string | null>(null);
-  // Preserve the complete transcript for sends, replay and live reconciliation.
-  // The opening boundary stays put as new replies arrive.
-  const [historyWindow, setHistoryWindow] = useState<{
-    start: number;
-    loadTraces: (start: number) => void;
+  // Keep the opening boundary fixed when live replies arrive.
+  const [historyWindow, setHistoryWindow] = useState<SavedWindow & {
+    active: () => boolean;
+    loadTraces: (rows: ChatMessage[]) => void;
   } | null>(null);
+  const [earlierState, setEarlierState] = useState<'idle' | 'loading' | 'failed'>('idle');
+  const [contextError, setContextError] = useState(false);
+  const savedWindowRef = useRef<SavedWindow | null>(null);
+  useEffect(() => { savedWindowRef.current = historyWindow; }, [historyWindow]);
   const hiddenCount = historyWindow?.start ?? 0;
   const visibleMessages = useMemo(
     () => hiddenCount ? messages.slice(hiddenCount) : messages, [messages, hiddenCount],
   );
   const { viewport: messageViewport, showJumpToLatest, jumpToLatest, preserveReadingPosition } =
     useMessageViewport(visibleMessages, currentSessionId);
-  useEffect(() => { historyWindow?.loadTraces(historyWindow.start); }, [historyWindow]);
   const [historyRefresh, setHistoryRefresh] = useState(0);
   const [queueRevision, setQueueRevision] = useState(0);
   const [historyError, setHistoryError] = useState(false);
@@ -231,7 +234,6 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
   const [confirmation, setConfirmation] = useState<{ prompt: string; mode: 'chat' | 'quad' } | null>(null);
   const confirmationButton = useRef<HTMLButtonElement>(null);
   useEffect(() => { if (confirmation) confirmationButton.current?.focus(); }, [confirmation]);
-  useEffect(() => () => uploadAbort.current?.abort(), []);
   const [recordedTrace, setRecordedTrace] = useState<{ runId: string; trace: TracePipeline | null; stages?: TraceStage[]; unavailable: boolean } | null>(null);
   const [sessions, setSessions] = useState<ChatSession[]>([]);
   const [sessionSearch, setSessionSearch] = useState('');
@@ -251,6 +253,10 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
   const pendingSendRef = useRef<{ id: string; prompt: string; cancelled: boolean } | null>(null);
   const visibleSessionRef = useRef<string | null>(null);
   const pendingHistoryRefreshRef = useRef<Set<string>>(new Set());
+  useEffect(() => () => {
+    uploadAbort.current?.abort();
+    activeRequestRef.current = null;
+  }, []);
 
   const strictInputSanitization = isEnabled('strictInputSanitization');
   const filteredSessions = sessions.filter((session) =>
@@ -322,6 +328,8 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
   useEffect(() => {
     if (!currentSessionId) return;
     let cancelled = false;
+    const generation = viewGenerationRef.current;
+    const active = () => !cancelled && generation === viewGenerationRef.current;
     
     // Join WebSocket room for this session
     socketClient.joinRoom(`chat_${currentSessionId}`);
@@ -330,31 +338,33 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
     const fetchHistory = async () => {
       if (isFreshSession) return;
       setLoadingHistory(true);
+      setEarlierState('idle');
       try {
-        const data = await api.chat.getSessionMessages(currentSessionId);
-        if (cancelled) return;
+        const newest = await readHistoryWindow(currentSessionId, normalizeApiMessage, active);
+        if (!newest || !active()) return;
+        const previous = savedWindowRef.current;
+        const page = refreshWindow(newest, previous);
         pendingHistoryRefreshRef.current.delete(currentSessionId);
         setHistoryError(false);
-        if (!Array.isArray(data.messages)) throw new Error('Invalid message history');
-        if (data.messages.length) {
-          const history = data.messages.map(normalizeApiMessage);
-          setMessages(current => reconcileHistory(history, current));
+        const previousIds = new Set(previous?.saved.map(message => message.id));
+        setMessages(current => reconcileHistory(page.saved, current.filter(message => !previousIds.has(message.id))));
+        if (page.saved.length) {
+          const history = page.saved;
           // Walk only the displayed part of this snapshot, newest first.
           // Repeated clicks extend the same four-worker queue.
           const requested = new Set<string>();
-          let next = history.length;
-          let boundary = next;
+          const queue: ChatMessage[] = [];
           let workers = 0;
           const loadTraceMetadata = async () => {
-            while (!cancelled && next > boundary) {
-              const saved = history[--next];
+            while (active() && queue.length) {
+              const saved = queue.pop()!;
               const runId = saved.runId;
               if (saved.role !== 'assistant' || !runId || saved.notice || requested.has(runId)
                 || (saved.modelStatus !== 'loading' && !needsAbstentionCheck(saved.content))) continue;
               requested.add(runId);
               try {
                 const trace = await api.trace.get(runId);
-                if (cancelled) return;
+                if (!active()) return;
                 // Older records can omit the ID. Never attribute another run's metadata.
                 if ((trace.run_id != null && trace.run_id !== runId)
                   || (trace.session_id != null && trace.session_id !== currentSessionId)) {
@@ -377,7 +387,7 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
                   return { ...message, ...metadata, abstention: matches ? savedAbstention(trace) : message.abstention };
                 }));
               } catch {
-                if (cancelled) return;
+                if (!active()) return;
                 setMessages((current) => current.map((message) => (
                   message.role === 'assistant' && message.runId === runId && message.modelStatus === 'loading'
                     ? { ...message, modelStatus: 'unavailable' }
@@ -386,25 +396,24 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
               }
             }
           };
-          const loadTraces = (start: number) => {
-            boundary = start;
-            while (!cancelled && workers < 4 && next > boundary) {
+          const loadTraces = (rows: ChatMessage[]) => {
+            queue.unshift(...rows);
+            while (active() && workers < 4 && queue.length) {
               workers++;
               void loadTraceMetadata().finally(() => { workers--; });
             }
           };
-          const openingStart = historyPageStart(history, history.length);
-          setHistoryWindow(previous => ({
-            start: Math.min(previous?.start ?? openingStart, openingStart),
-            loadTraces,
-          }));
+          setHistoryWindow({ ...page, active, loadTraces });
+          loadTraces(history.slice(page.start));
+        } else {
+          setHistoryWindow(null);
         }
-      } catch (err) {
-        if (cancelled) return;
+      } catch {
+        if (!active()) return;
         setHistoryError(true);
-        reportClientError(err, { module: 'ChatInterface', action: 'getSessionMessages' });
+        reportClientError('Conversation read failed', { module: 'ChatInterface', action: 'getSessionMessages' });
       } finally {
-        if (!cancelled) setLoadingHistory(false);
+        if (active()) setLoadingHistory(false);
       }
     };
     fetchHistory();
@@ -414,6 +423,31 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
       socketClient.leaveRoom(`chat_${currentSessionId}`);
     };
   }, [currentSessionId, historyRefresh]);
+
+  const loadEarlier = async (button: HTMLButtonElement) => {
+    if (!currentSessionId || !historyWindow?.active() || earlierState === 'loading') return;
+    const { saved, start, cursor, active, loadTraces } = historyWindow;
+    try {
+      if (cursor) setEarlierState('loading');
+      const page = cursor
+        ? await readHistoryWindow(currentSessionId, normalizeApiMessage, active, historyWindow)
+        : { saved, cursor, start: historyPageStart(saved, start) };
+      if (!page || !active()) return;
+      const added = page.saved.length - saved.length;
+      preserveReadingPosition(button);
+      if (added) {
+        const older = page.saved.slice(0, added);
+        setMessages(current => reconcileHistory(older, current));
+      }
+      setHistoryWindow({ ...page, active, loadTraces });
+      setEarlierState('idle');
+      loadTraces(page.saved.slice(page.start, added + start));
+    } catch {
+      if (!active()) return;
+      setEarlierState('failed');
+      reportClientError('Earlier messages unavailable', { module: 'ChatInterface', action: 'loadEarlier' });
+    }
+  };
 
   useEffect(() => {
     visibleSessionRef.current = currentSessionId;
@@ -530,9 +564,8 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
       timestamp: formatMessageTimestamp(new Date().toISOString())
     };
 
-    setMessages(prev => [...prev, userMsg]);
-    setInputValue("");
     setConfirmation(null);
+    setContextError(false);
     if (approvedPrompt) composerRef.current?.focus();
     setIsLoading(true);
     activeRequestRef.current = requestId;
@@ -552,16 +585,43 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
     const pending = { id: requestId, prompt: normalizedInput, cancelled: false };
     pendingSendRef.current = pending;
     let sessionId = currentSessionId ?? undefined;
-    const gatewayMessages = buildGatewayMessages(messages, userMsg);
+    let transcript = messages;
+    if (sessionId && (historyWindow?.cursor || loadingHistory || historyError)) {
+      try {
+        transcript = await readCompleteHistory(sessionId, normalizeApiMessage, messages, historyWindow);
+      } catch {
+        if (!isCurrentView()) return;
+        pendingSendRef.current = null;
+        activeRequestRef.current = null;
+        setIsLoading(false);
+        setContextError(true);
+        composerRef.current?.focus();
+        reportClientError('Conversation context unavailable', { module: 'ChatInterface', action: 'loadSendContext' });
+        return;
+      }
+      if (!isCurrentView()) return;
+    }
+    setMessages(prev => [...prev, userMsg]);
+    setInputValue(current => current === inputValue ? '' : current);
+    const gatewayMessages = buildGatewayMessages(transcript, userMsg);
     const sentMode = mode === 'quad' ? 'enhanced' : 'standard';
+    // Saved question/answer IDs are independent of the client request ID.
+    // Both rows share the gateway run, even if only the question was saved.
+    const bindQuestion = (payload?: GatewayTracePayload) => {
+      const runId = extractGatewayTraceFields(payload).runId;
+      if (runId && isCurrentView()) {
+        setMessages(current => current.map(message =>
+          message.id === requestId ? { ...message, runId } : message));
+      }
+    };
 
     try {
       // A later send can share this session promise. Cancel only this turn.
       sessionId = await ensureCurrentSession(generation).finally(() => {
         if (pendingSendRef.current === pending) pendingSendRef.current = null;
       });
-      if (pending.cancelled) return;
-      if (isCurrentView()) setActiveRequestId(requestId);
+      if (pending.cancelled || !isCurrentView()) return;
+      setActiveRequestId(requestId);
       // Use the centralized API
       const data = await api.chat.sendMessage({
         messages: gatewayMessages,
@@ -571,6 +631,7 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
         run_ukg_pipeline: true,
         meta: { budget_warning_confirmed: budgetWarningConfirmed, ...(desktopFallbackEnabled ? { desktop_fallback_enabled: true } : {}) },
       });
+      bindQuestion(data);
       
       if (hasWrittenAnswer(data)) {
         const traceFields = extractGatewayTraceFields(data);
@@ -648,6 +709,7 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
         action: 'sendMessage',
       });
       const errorPayload = getGatewayErrorPayload(error);
+      bindQuestion(errorPayload);
       const blocked = policyBlockReason(errorPayload?.failure);
       const code = (errorPayload as { code?: string } | undefined)?.code;
       const keyRejected = error instanceof ApiError && error.status === 401 && code === 'INVALID_API_KEY';
@@ -767,6 +829,9 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
     setConfirmation(null);
     setLoadingHistory(false);
     setHistoryError(false);
+    setContextError(false);
+    if (pendingSendRef.current) setInputValue('');
+    pendingSendRef.current = null;
     activeRequestRef.current = null;
     setCurrentSessionId(null);
     setHistoryWindow(null);
@@ -788,8 +853,11 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
     uploadAbort.current = null;
     setUploading(false);
     setConfirmation(null);
-    setLoadingHistory(false);
+    setLoadingHistory(true);
     setHistoryError(false);
+    setContextError(false);
+    if (pendingSendRef.current) setInputValue('');
+    pendingSendRef.current = null;
     activeRequestRef.current = null;
     setMessages([]);
     setIsLoading(false);
@@ -1058,6 +1126,11 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
              <Button variant="outline" onClick={() => setHistoryRefresh(value => value + 1)}>Retry conversation</Button>
            </div>
          )}
+         {contextError && (
+           <p className="px-6 py-2" role="alert">
+             Could not load the complete conversation. Your message was not sent. Try sending again.
+           </p>
+         )}
          {/* Messages */}
          {!messages.length && !loadingHistory && !historyError && !isLoading && (
               <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 overflow-auto px-3 text-center">
@@ -1067,16 +1140,17 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
               </div>
          )}
          <div ref={messageViewport} className={cn('min-h-0 space-y-6 overflow-y-auto overscroll-contain px-4 sm:px-6', messages.length ? 'flex-1 py-5' : 'h-0')} data-testid="messages-container" aria-live="polite" aria-busy={isLoading}>
-            {historyWindow && hiddenCount > 0 && (
-              <div className="flex justify-center">
+            {historyWindow && (hiddenCount > 0 || historyWindow.cursor) && (
+              <div className="flex flex-col items-center gap-2">
+                {earlierState === 'failed' && <p role="alert">Could not load earlier messages. Try again.</p>}
                 <Button type="button" variant="outline" className="gap-2 rounded-full text-sm"
-                  onClick={event => {
-                    preserveReadingPosition(event.currentTarget);
-                    setHistoryWindow({ ...historyWindow, start: historyPageStart(messages, hiddenCount) });
-                  }}>
+                  aria-disabled={earlierState === 'loading' || loadingHistory}
+                  onClick={event => void loadEarlier(event.currentTarget)}>
                   <ArrowUp aria-hidden="true" className="h-4 w-4" />
-                  Load earlier messages
-                  <span className="text-xs text-slate-600 dark:text-slate-400">({hiddenCount.toLocaleString()} left)</span>
+                  {earlierState === 'loading' ? 'Loading earlier messages…' : 'Load earlier messages'}
+                  {!historyWindow.cursor && (
+                    <span className="text-xs text-slate-600 dark:text-slate-400">({hiddenCount.toLocaleString()} left)</span>
+                  )}
                 </Button>
               </div>
             )}

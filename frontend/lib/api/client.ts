@@ -520,13 +520,15 @@ export async function request<T>(endpoint: string, options: RequestInit = {}): P
 
     return parseResponse<T>(response);
   } catch (error) {
-    // A queue continuation contains a job ID and timestamp. Keep both the
-    // query string and any echoed request URL out of the local error log.
-    const queuePage = endpoint.startsWith('/gateway/runs?');
-    reportClientError(queuePage ? new Error('Gateway job list request failed') : error, {
+    // Neither a continuation nor an echoed URL should identify a job,
+    // chat session or message in a local error report.
+    const safeRoute = endpoint.startsWith('/gateway/runs?') ? '/gateway/runs'
+      : /^\/gateway\/sessions\/[^/?]+\/messages(?:\?|$)/.test(endpoint)
+        ? '/gateway/sessions/{session_id}/messages' : null;
+    reportClientError(safeRoute ? new Error('Gateway list request failed') : error, {
       module: 'api.request',
       action: 'fetch',
-      endpoint: queuePage ? '/gateway/runs' : endpoint,
+      endpoint: safeRoute ?? endpoint,
     });
     if (
       error instanceof TypeError &&

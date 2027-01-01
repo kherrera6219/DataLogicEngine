@@ -32,6 +32,25 @@ describe('Chat API', () => {
     expect(request).toHaveBeenCalledWith('/gateway/sessions/123/messages');
   });
 
+  it('requests a bounded initial history and uses the exclusive cursor on scrollback', async () => {
+    const before = 'f7d7bbd1-3262-4dc8-88de-df04eb5d0839';
+    const messages = Array.from({ length: 50 }, (_, i) => ({ id: i ? String(i) : before }));
+    vi.mocked(request).mockResolvedValueOnce({ messages, next_cursor: before })
+      .mockResolvedValueOnce({ messages: [{ id: 'older' }], next_cursor: null });
+    const page = await chat.getSessionMessages('123', { limit: 50 });
+    expect(request).toHaveBeenCalledWith('/gateway/sessions/123/messages?limit=50');
+    expect(page.next_cursor).toBe(before);
+    await chat.getSessionMessages('123', { limit: 50, before });
+    expect(request).toHaveBeenCalledWith('/gateway/sessions/123/messages?limit=50&before=' + before);
+  });
+
+  it('rejects missing cursors and short nonterminal history pages', async () => {
+    vi.mocked(request).mockResolvedValueOnce({ messages: [] })
+      .mockResolvedValueOnce({ messages: [{ id: 'one' }], next_cursor: 'one' });
+    await expect(chat.getSessionMessages('123', { limit: 50 })).rejects.toThrow();
+    await expect(chat.getSessionMessages('123', { limit: 50 })).rejects.toThrow();
+  });
+
   it('sendMessage should post payload', async () => {
     const payload = { 
         messages: [{ role: 'user' as const, content: 'hello' }], 
