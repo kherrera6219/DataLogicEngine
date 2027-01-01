@@ -239,9 +239,15 @@ def test_seed_data_guards_existing_rows_and_orchestrates(monkeypatch):
 
 
 def test_confidence_calculator_covers_evidence_ka_persona_and_gate_paths():
-    from backend.truth_engine.confidence_calculator import ConfidenceCalculator
+    from backend.truth_engine.confidence_calculator import (
+        ConfidenceCalculator,
+        GovernanceScoreCalculationError,
+        GovernanceScoreCalculator,
+        GovernanceScoreResult,
+    )
 
-    calculator = ConfidenceCalculator()
+    assert ConfidenceCalculator is GovernanceScoreCalculator
+    calculator = GovernanceScoreCalculator()
     run = SimpleNamespace(
         evidence_items=[
             SimpleNamespace(status="verified"),
@@ -258,17 +264,65 @@ def test_confidence_calculator_covers_evidence_ka_persona_and_gate_paths():
         truthgate_decision="allow",
     )
     assert calculator.calculate(run) == pytest.approx(0.533)
+    measured = calculator.evaluate(run)
+    assert isinstance(measured, GovernanceScoreResult)
+    assert measured.status == "measured"
+    assert measured.governance_score == pytest.approx(0.533)
+    assert measured.missing_components == ()
+    assert measured.components == {
+        "evidence_quality": pytest.approx(0.38),
+        "ka_consensus": pytest.approx(0.5),
+        "persona_agreement": pytest.approx(0.5),
+        "gate_factor": pytest.approx(1.0),
+    }
+
     assert calculator._gate_factor(" BLOCK ") == 0.0
-    assert calculator._gate_factor("unknown") == 0.8
+    assert calculator._gate_factor("unknown") is None
+    assert calculator._gate_factor(None) is None
+    assert calculator._gate_factor("   ") is None
+    unknown_gate = calculator.evaluate(run, gate_decision="unknown")
+    assert unknown_gate.status == "not_measured"
+    assert unknown_gate.governance_score is None
+    assert unknown_gate.missing_components == ("gate_factor",)
+    assert calculator.calculate(run, gate_decision="unknown") is None
+
+    empty_gate = calculator.evaluate(run, gate_decision="")
+    assert empty_gate.status == "not_measured"
+    assert empty_gate.governance_score is None
+    assert empty_gate.missing_components == ("gate_factor",)
+
     assert (
         calculator._ka_consensus(
             SimpleNamespace(ka_invocations=[]), [{"status": "pass"}, {"status": "fail"}]
         )
         == 0.5
     )
-    assert calculator._ka_consensus(SimpleNamespace(ka_invocations=[]), None) == 0.5
-    assert calculator._evidence_quality(SimpleNamespace(evidence_items=[])) == 0.5
-    assert calculator._persona_agreement(SimpleNamespace(personas=[])) == 0.5
+    assert calculator._ka_consensus(SimpleNamespace(ka_invocations=[]), None) is None
+    assert calculator._evidence_quality(SimpleNamespace(evidence_items=[])) is None
+    assert calculator._persona_agreement(SimpleNamespace(personas=[])) is None
+
+    empty_run = SimpleNamespace(
+        evidence_items=[],
+        ka_invocations=[],
+        personas=[],
+        truthgate_decision=None,
+    )
+    not_measured = calculator.evaluate(empty_run)
+    assert not_measured.status == "not_measured"
+    assert not_measured.governance_score is None
+    assert not_measured.missing_components == (
+        "evidence_quality",
+        "ka_consensus",
+        "persona_agreement",
+        "gate_factor",
+    )
+    assert not_measured.components == {
+        "evidence_quality": None,
+        "ka_consensus": None,
+        "persona_agreement": None,
+        "gate_factor": None,
+    }
+    assert calculator.calculate(empty_run) is None
 
     class Broken:
         @property
@@ -284,16 +338,26 @@ def test_confidence_calculator_covers_evidence_ka_persona_and_gate_paths():
             raise RuntimeError("lazy load failed")
 
     broken = Broken()
-    assert calculator._evidence_quality(broken) == 0.5
-    assert calculator._ka_consensus(broken, None) == 0.5
-    assert calculator._persona_agreement(broken) == 0.5
+    with pytest.raises(GovernanceScoreCalculationError):
+        calculator._evidence_quality(broken)
+    with pytest.raises(GovernanceScoreCalculationError):
+        calculator._ka_consensus(broken, None)
+    with pytest.raises(GovernanceScoreCalculationError):
+        calculator._persona_agreement(broken)
+    with pytest.raises(GovernanceScoreCalculationError):
+        calculator.evaluate(broken)
+    with pytest.raises(GovernanceScoreCalculationError):
+        calculator.calculate(broken)
 
-    class BrokenCalculator(ConfidenceCalculator):
+    class BrokenCalculator(GovernanceScoreCalculator):
         @staticmethod
         def _evidence_quality(_run):
             raise RuntimeError("calculation failed")
 
-    assert BrokenCalculator().calculate(run) == 0.5
+    with pytest.raises(GovernanceScoreCalculationError):
+        BrokenCalculator().calculate(run)
+    with pytest.raises(GovernanceScoreCalculationError):
+        BrokenCalculator().evaluate(run)
 
 
 def _call_route(function, *args):

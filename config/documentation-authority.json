@@ -53,6 +53,7 @@
     "docs/adr/ADR-0010-app-owned-s3-compatible-object-store.md",
     "docs/audits/DataLogicEngine_Design_vs_Implementation_Audit_2026-07-12.md",
     "docs/adr/ADR-0011-document-control.md",
+    "docs/adr/ADR-0012-cloud-byok-only-generative-boundary.md",
     "docs/atlas/README.md",
     "docs/user/README.md",
     "docs/setup/README.md",

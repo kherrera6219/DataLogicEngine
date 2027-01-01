@@ -6,8 +6,8 @@
 |---|---|
 | Document ID | DLE-PROD-001 |
 | Title | Product requirements and acceptance specification |
-| Document version | v1.6.3 |
-| Last updated | 2026-12-27 |
+| Document version | v1.6.4 |
+| Last updated | 2026-12-31 |
 | Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | active |
@@ -169,10 +169,17 @@ dependency edges acyclic, enforces bounded effect proposals, and retains
 authoritative owning-service receipts. CP19-J now also passes the
 principal-owned encrypted/idempotent durable API/SDK/desktop plan, exact
 confirmation, execute/cancel/recovery, and result/trace/artifact/effect
-workflow. CP19-K then qualified 213/213 KAs and the current manifest
-`2026.08.11-al10.2` production-enables 211 capabilities with 112 acyclic
-dependency edges. CP19-L passed; CP19-M exact installed acceptance remains
-open.
+workflow. In `docs/spec-exports/ka_registry_213.yaml` (manifest
+`2026.08.11-al10.2`), all 213 KAs record `implementation.status:
+implemented_cp19_b_contract_parity`, 207 carry `contract.status:
+cp19_*_production_qualified` (`cp19_e`: 14, `cp19_f`: 5, `cp19_g`: 4,
+`cp19_h`: 63, `cp19_i`: 54, `cp19_k`: 67), and 6 remain at
+`cp19_b_contract_parity` (`KA-001` Algorithm of Thought, `KA-004` Input
+Validation & Normalization, `KA-009` Evidence Validation, `KA-033` Reserved
+(Expansion Slot), `KA-061` Adversarial Input Shield, and `KA-Master` KA Master
+Controller). The manifest production-enables 211 capabilities (excluding
+`KA-033` and `KA-Master`) with 112 acyclic dependency edges. CP19-L passed;
+CP19-M exact installed acceptance remains open.
 Dependabot alert 389 is fixed. The historical NLTK dependency and Linux
 refinement-workflow failures are retained as negative evidence. The 4.4.6
 repair removed the NLTK path and the replacement scans and refinement module

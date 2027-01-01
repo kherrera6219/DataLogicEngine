@@ -6,17 +6,43 @@
 |---|---|
 | Document ID | DLE-00-005 |
 | Title | Documentation collection changelog |
-| Document version | v1.0.38 |
+| Document version | v1.0.39 |
 | Last updated | 2026-12-31 |
 | Status | Reference |
 | Owner | Platform Engineering |
 | Audience | Readers, maintainers and reviewers |
 | Product version | 4.6.0 |
-| Collection release | 2026.12.31.6 |
+| Collection release | 2026.12.31.7 |
 
 Generated from the [document register](document-register.json).
 
 See the [application changelog](../CHANGELOG.md) for product changes.
+
+## 2026.12.31.7 · Application 4.6.0
+
+Phase 0 execution (UP-0.1..UP-0.7): harden .dockerignore, remove CI Sentry probes, resolve HD-1/4/5/6/8 & CR-C3/E4 contradictions, publish ADR-0012 (Cloud-BYOK-only), clean reports/BOM clutter, and eliminate silent 0.5/0.8 defaults in GovernanceScoreCalculator
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.39 | Document register |
+| DLE-00-004 | 1.0.39 | Master documentation index |
+| DLE-00-005 | 1.0.39 | Documentation collection changelog |
+| DLE-00-006 | 1.0.39 | Documentation portal |
+| DLE-00-007 | 2.20.40 | Collection version |
+| DLE-00-008 | 1.0.39 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.38 | Governed trace explorer |
+| DLE-09-025 | 1.0.2 | REMEDIATION PLAN |
+| DLE-09-027 | 1.0.1 | remediation tasks |
+| DLE-24-002 | 2.16.0 | Architecture Decision Records (ADR) |
+| DLE-24-012 | 1.0.0 | ADR-0012 · Cloud-BYOK-only generative boundary (G-GEN=B0) |
+| DLE-90-002 | 1.0.39 | Documentation bill of materials |
+| DLE-90-003 | 1.0.39 | Documentation disposition crosswalk |
+| DLE-90-004 | 1.4.0 | File inventory |
+| DLE-90-005 | 1.4.0 | Repository structure |
+| DLE-ASR-001 | 1.4.6 | Requirements traceability matrix |
+| DLE-PROD-001 | 1.6.4 | Product requirements and acceptance specification |
+| DLE-ROOT-005 | 1.39.21 | Open production work and release blockers |
+| DLE-ROOT-006 | 1.41.21 | Current checkpoint and next action |
 
 ## 2026.12.31.6 · Application 4.6.0
 

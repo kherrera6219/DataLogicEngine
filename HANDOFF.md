@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-006 |
 | Title | Current checkpoint and next action |
-| Document version | v1.41.20 |
+| Document version | v1.41.21 |
 | Last updated | 2026-12-31 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -217,7 +217,10 @@ All ten scores were missing, so calibration remains unknown.
   traffic in an authorized isolated environment, including denied calls,
   startup, failures and restart. Reconcile observed calls with the audit journal.
   Verify that the installed endpoint and CLI agree on effective policy.
-  Keep air-gap claims open pending evidence.
+  Keep air-gap claims open pending evidence. Per
+  [ADR-0012](docs/adr/ADR-0012-cloud-byok-only-generative-boundary.md)
+  (`G-GEN=B0`, accepted 2026-12-31), Cloud-BYOK-only is authoritative and
+  `CR-B4` local Ollama/vLLM/LM Studio models are deferred out of scope.
 - **CR-G9 and CR-E6.** Review [redaction](backend/observability/redaction.py),
   [bundle generation](backend/observability/support_bundle.py) and
   [rotated log tests](tests/integration/test_pr90_support_rotation.py).
@@ -1210,8 +1213,11 @@ recorded installed acceptance (hashes in the
    recorded triage (one was a real issue and is fixed).
 3. Rebuild the 4.5.0 installer from a recorded commit after PR #142, install
    it, and run on-screen QC, including a live Gemini chat with web citations.
-4. Phase B: CR-B4/CR-B5 whole-product air-gap proof and a dated egress
-   attestation from real network observation, now covering
+4. Phase B: per
+   [ADR-0012](docs/adr/ADR-0012-cloud-byok-only-generative-boundary.md)
+   (`G-GEN=B0`), CR-B4 local Ollama/vLLM/LM Studio runtimes are deferred out of
+   scope and egress-disabled proof is rescoped to loopback mock tests; CR-B5
+   dated egress attestation from real network observation must cover
    `api.anthropic.com` and provider-hosted web search; decide whether model
    egress auditing is on by default (CR-B3); verify CR-B6 in an installed build.
 5. Phase D: CR-D3 to CR-D6.
@@ -1236,7 +1242,10 @@ Production/public release remains **NO-GO**.
 - PostgreSQL, Redis, Neo4j, ChromaDB, and app-owned S3-compatible object store
   are required app-owned production services.
 - OpenAI, Google and Anthropic are the supported optional model providers
-  (Anthropic approved December 16, 2026). Any other provider needs an owner
+  (Anthropic approved December 16, 2026), locked as Cloud-BYOK-only (`G-GEN=B0`)
+  under [ADR-0012](docs/adr/ADR-0012-cloud-byok-only-generative-boundary.md).
+  Local generative model runtimes (Ollama/vLLM/LM Studio, `CR-B4`) are deferred
+  out of scope for this release track. Any other provider needs an owner
   decision and the CR-B egress controls.
 - Cloud SaaS, multi-tenancy, Kubernetes, mobile, macOS/Linux packaging, public
   registration, and public-internet gateway exposure are out of scope.

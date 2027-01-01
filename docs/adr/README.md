@@ -4,8 +4,8 @@
 
 | Field | Value |
 |---|---|
-| Document version | v2.15.0 |
-| Last updated | 2026-12-26 |
+| Document version | v2.16.0 |
+| Last updated | 2026-12-31 |
 | Status | Reference |
 | Owner | Platform Architecture |
 | Review cadence | Every 60 days |
@@ -36,6 +36,7 @@ ADR-0010. Its production-approval withholding remains in force.
 | [ADR-0009 session library product model](../archive/phase-16/adr/ADR-0009-session-library-product-model.md) | Session Library over an implied independent Project/workspace model | Accepted / Phase 12 product semantics |
 | [ADR-0010 app-owned S3-compatible object store](ADR-0010-app-owned-s3-compatible-object-store.md) | Capability requirement and SeaweedFS implementation selection | Accepted for rebuilt installed qualification; production approval withheld |
 | [ADR-0011 document control](ADR-0011-document-control.md) | Document register, generated catalog and revision history | Accepted for the documentation system |
+| [ADR-0012 Cloud-BYOK-only generative boundary](ADR-0012-cloud-byok-only-generative-boundary.md) | Locks `G-GEN=B0` (OpenAI, Google Gemini, Anthropic Claude + provider-hosted web search) and defers local Ollama/vLLM/LM Studio (`CR-B4`) out of scope | Accepted (2026-12-31) |
 
 ---
 
@@ -108,6 +109,12 @@ Positive, negative, and operational consequences.
 - Supersedes: none
 - Superseded by: none
 ```
+
+## Change notes for v2.16.0
+
+1. Added ADR-0012 locking `G-GEN=B0` (Cloud-BYOK-only generative boundary) and
+   deferring local Ollama/vLLM/LM Studio air-gap generative models (`CR-B4`)
+   out of scope for this release track.
 
 ## Change notes for v2.15.0
 

@@ -44,11 +44,12 @@
   "human_decisions": [
     {
       "id": "HD-1",
-      "decision": "Name for the renamed confidence score",
+      "decision": "Name for the renamed confidence score (approved 2026-12-12)",
       "blocks": [
         "CR-D1"
       ],
-      "status": "open"
+      "status": "resolved",
+      "resolution": "governance_score"
     },
     {
       "id": "HD-2",
@@ -71,7 +72,8 @@
       "blocks": [
         "CR-E6"
       ],
-      "status": "open"
+      "status": "resolved",
+      "resolution": "Windows CNG FIPS mode (native Windows 11 x64, approved 2026-12-31)"
     },
     {
       "id": "HD-5",
@@ -79,7 +81,8 @@
       "blocks": [
         "CR-E4"
       ],
-      "status": "open"
+      "status": "resolved",
+      "resolution": "Azure Trusted Signing (OIDC cloud Authenticode) + Sigstore cosign; production_authorized gated on Azure account enrollment (approved 2026-12-31)"
     },
     {
       "id": "HD-6",
@@ -87,7 +90,8 @@
       "blocks": [
         "CR-F2"
       ],
-      "status": "open"
+      "status": "resolved",
+      "resolution": "Private external held-out dataset at C:\\Users\\kevin\\.datalogicengine-evals\\heldout_v1\\ (>=200 GA / >=500 SOTA) + deterministic CI fixture profile (approved 2026-12-31)"
     },
     {
       "id": "HD-7",
@@ -104,7 +108,8 @@
         "CR-A3",
         "CR-D3"
       ],
-      "status": "open"
+      "status": "resolved",
+      "resolution": "Retire tests only for zero-caller dead modules strictly after migrating unique assertions to live-path tests with zero net coverage loss (approved 2026-12-31)"
     },
     {
       "id": "HD-9",
@@ -449,12 +454,14 @@
     {
       "id": "CR-B4",
       "phase": "B",
-      "title": "Air-gap mode",
+      "title": "Air-gap mode (deferred per ADR-0012; loopback mock proof only)",
       "depends_on": [
         "CR-B1"
       ],
       "sessions": 1,
       "human_gate": false,
+      "status": "deferred_per_adr_0012",
+      "adr": "docs/adr/ADR-0012-cloud-byok-only-generative-boundary.md",
       "allowed_paths": [
         "config module",
         "core/security/egress_guard.py",
@@ -467,12 +474,13 @@
         "HANDOFF.md"
       ],
       "steps": [
-        "Single explicit setting disabling all egress, requiring a locally-reachable model endpoint (Ollama, vLLM, LM Studio, customer-hosted OpenAI-compatible). Fully functional in this mode. Any path requiring a remote call fails with a clear actionable error rather than degrading."
+        "Per ADR-0012 (G-GEN=B0, accepted 2026-12-31), Cloud-BYOK-only (OpenAI, Google Gemini, Anthropic Claude + provider-hosted web search) is authoritative. Local generative model servers (Ollama, vLLM, LM Studio, customer-hosted OpenAI-compatible) are deferred out of scope for this release track.",
+        "Egress-disabled proof is rescoped to loopback mock tests proving non-loopback calls fail closed with an explicit error and a governed request completes only against a loopback mock model with an empty non-loopback allowlist."
       ],
-      "rationale": "Removes the HIPAA Business Associate question, the EU transfer question, and the federal data-egress objection in one move.",
+      "rationale": "Superseded for this release track by ADR-0012 (G-GEN=B0). Revisit only under a new or superseding ADR.",
       "exit_gate": "python -m pytest tests/security/test_airgap_mode.py --no-cov -q",
       "required_test_cases": [
-        "A full governed request completes end-to-end with air-gap enabled and a local mock model, allowlist empty for all non-loopback hosts"
+        "A full governed request completes end-to-end with egress disabled and a loopback mock model, allowlist empty for all non-loopback hosts"
       ]
     },
     {
@@ -585,7 +593,7 @@
         "backend/truth_engine/truth_memory/",
         "tests/security/"
       ],
-      "premise": "SHA-512 hash chain is written. Whether production code verifies it on read is unconfirmed. An unverified chain is a data structure, not a control.",
+      "premise": "SHA-256 hash chain is written (per-record hashlib.sha256 and optional HMAC-SHA-256 replica chain; no SHA-512 in live backend/security/audit_logger.py). Whether production code verifies it on read is unconfirmed. An unverified chain is a data structure, not a control.",
       "carries_controls": [
         "EU AI Act Art. 12",
         "NIST 800-53 AU-9",
@@ -1250,7 +1258,7 @@
   "program_exit_criteria": [
     "Full test suite green on Windows CI with zero collection errors; collected count >= 3126",
     "Dated CI egress attestation showing exactly one contacted host class, reproducible on demand",
-    "Air-gap mode proven end-to-end against a local model",
+    "Egress-disabled mode proven end-to-end against a loopback mock model (local Ollama/vLLM/LM Studio deferred per ADR-0012 G-GEN=B0)",
     "Every local-API security test executing and passing on the shipping platform",
     "No default-on-failure return anywhere in the governance score path",
     "core/simulation archived; zero references to the nonexistent backend.knowledge_algorithm",

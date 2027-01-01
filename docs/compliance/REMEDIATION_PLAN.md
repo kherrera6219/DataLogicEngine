@@ -1,6 +1,6 @@
 # DataLogicEngine — Compliance Remediation Plan (Agent-Executed)
 
-**Version:** 1.1 *(rev. — US-only market decision applied, 2026-08-18)*
+**Version:** 1.0.2 *(rev. — US-only market decision 2026-08-18; Phase 0 governance & ADR-0012 update, 2026-12-31)*
 **Date:** August 17, 2026
 **Original target:** `C:\software\DataLogicEngine` @ main, v4.4.4 (`release_blocked`)
 **Executor:** Codex (autonomous coding agent), reviewed by Kevin Herrera
@@ -14,7 +14,7 @@ post-merge Linux Deploy run independently failed one refinement-workflow test
 and the Python security scan was red on `nltk==3.10.3` at that checkpoint.
 CR-A0 must capture a new commit-bound baseline before CR-A1 is treated as
 open work. Other findings retain their task-level verify-first requirements;
-CR-E1 and CR-E4 were found already satisfied.
+CR-E1 was found already satisfied; CR-E4 was reopened 2026-12-31 (`config/release-trust-policy.json` has `production_authorized: false` and `Setup 4.6.0.exe` is unsigned; `HD-5` resolved to Azure Trusted Signing + Sigstore `cosign`).
 
 **October 26 checkpoint:** owner-approved 4.4.6 maintenance passes 3,373 Windows
 tests (19 skipped; zero test/setup/collection errors), all 506 frontend tests,
@@ -34,6 +34,20 @@ experimental loopback model restriction. The current audit work is in draft
 PR #116, with a Linux failure at implementation commit `71dcd9e5`.
 See the [November 25 handoff](../../docs/archive/session-history/HANDOFF_2026-07-13_through_2026-12-10.md#november-25-restart-point) before
 continuing. Phase A disposition and the Phase B exit gate remain open.
+
+**December 31 Phase 0 governance update:** Kevin Herrera resolved `HD-1`
+(`governance_score`, approved 2026-12-12), `HD-4` (Windows CNG FIPS mode),
+`HD-5` (Azure Trusted Signing OIDC + Sigstore cosign; `production_authorized`
+gated on Azure account enrollment), `HD-6` (private external held-out dataset
+at `C:\Users\kevin\.datalogicengine-evals\heldout_v1\` plus deterministic CI
+fixture profile), and `HD-8` (retire tests only for zero-caller dead modules
+after migrating unique assertions with zero net coverage loss).
+[ADR-0012](../adr/ADR-0012-cloud-byok-only-generative-boundary.md) locks
+`G-GEN=B0` (Cloud-BYOK-only) and defers `CR-B4` local Ollama/vLLM/LM Studio
+runtimes out of scope for this release track (rescoping egress-disabled proof
+to loopback mock tests). `CR-E4` remains **OPEN** (`config/release-trust-policy.json`
+has `production_authorized: false` and `Setup 4.6.0.exe` is unsigned). `CR-C3`
+premise is corrected to **SHA-256** matching `backend/security/audit_logger.py`.
 
 **December 19 status:** No CR item closed since December 13. The model
 selector added Anthropic under the CR-B egress guard, so the CR-B4/CR-B5
@@ -431,7 +445,16 @@ this commit remain open, so CR-B3 is not closed.
 
 ---
 
-### CR-B4 · Air-gap mode
+### CR-B4 · Air-gap mode *(deferred per ADR-0012; loopback mock proof only)*
+
+> **ADR-0012 decision (2026-12-31):** Under
+> [ADR-0012](../adr/ADR-0012-cloud-byok-only-generative-boundary.md),
+> **`G-GEN=B0` (Cloud-BYOK-only: OpenAI, Google Gemini, Anthropic Claude +
+> provider-hosted web search)** is locked as the authoritative generative
+> boundary. Support for local generative model servers (Ollama, vLLM, LM
+> Studio, or customer-hosted OpenAI-compatible services) is **deferred out of
+> scope for this release track**. The egress-disabled proof below is rescoped
+> to loopback mock tests (`tests/security/test_airgap_mode.py`).
 
 **Depends on:** CR-B1
 **Allowed paths:** config module, `core/security/egress_guard.py`, `backend/llm_gateway/active_model.py`, `backend/llm_gateway/gateway.py`, `backend/llm_gateway/providers/google.py`, `backend/dsqp/dsqp_answer_generator.py`, docs, `tests/security/`, `HANDOFF.md`
@@ -612,7 +635,7 @@ is added to the allowlist deliberately.
 **Allowed paths:** `backend/security/audit_logger.py`, `backend/truth_engine/truth_memory/`
 **Sessions:** 1
 
-The SHA-512 hash chain is written. Confirm that production code **verifies** it when reading, and that verification failure surfaces as a loud, explicit error.
+The SHA-256 hash chain is written (per-record `hashlib.sha256` and optional HMAC-SHA-256 replica chain in `backend/security/audit_logger.py`; no SHA-512). Confirm that production code **verifies** it when reading, and that verification failure surfaces as a loud, explicit error.
 
 An unverified chain is a data structure, not a control — and it is the control that carries EU AI Act Art. 12, NIST 800-53 AU-9, HIPAA §164.312(b), and SEC 17a-4 WORM-equivalence simultaneously.
 
@@ -1040,9 +1063,9 @@ Pinned toolchain, committed lockfile, no network access during build, determinis
 
 ---
 
-### CR-E4 · Signed installer and signed updates — ✅ ALREADY SATISFIED (verified 2026-08-20)
+### CR-E4 · Signed installer and signed updates — **OPEN** (reopened 2026-12-31; `HD-5` resolved to Azure Trusted Signing + `cosign`)
 
-> Implemented 2026-02-16. `release-installer-signing.yml` performs unsigned build → secret validation → PFX decode → sign, and `code-signing-governance.yml` runs certificate rotation and revocation drills on `windows-latest`. **Close this task.** Owner signing authority (G-SIGN) is a separate, deferred decision. Remaining gap is rollback protection on the update path — fold into CR-E5.
+> Signing workflow scaffolding was implemented 2026-02-16 (`release-installer-signing.yml`, `code-signing-governance.yml`), **but production signing is not yet active**: `config/release-trust-policy.json` has `production_authorized: false` (all 8 `updates.*` gates `false`) and `Setup 4.6.0.exe` is `NotSigned`. Reopened 2026-12-31 (`UP-0.4`); owner resolved `HD-5` to **Azure Trusted Signing (OIDC cloud Authenticode) + Sigstore `cosign`**, gating `production_authorized: true` on Azure account enrollment before GA. Remaining rollback protection on the update path is tracked alongside CR-E5.
 
 **Allowed paths:** `scripts/build/`, `.github/workflows/`, docs
 **Sessions:** 1–2
@@ -1217,11 +1240,11 @@ The agent must halt at each of these. None should be guessed.
 | 1 | ~~Name for the renamed confidence score~~ | ~~CR-D1~~ | **RESOLVED 2026-12-12: `governance_score`.** See the December 12 Phase D checkpoint for where the live score is computed. |
 | 2 | Disposition of the 91 uncommitted working-tree changes | CR-A0 | Only Kevin knows what is in flight |
 | 3 | ~~Is the product placed on the EU market?~~ | ~~CR-G1, CR-G2~~ | **RESOLVED 2026-08-18: no. US market only.** CRA, EU AI Act, GDPR, NIS2, and DORA are all out of scope. CR-G2 replaced with a US incident reporting runbook. |
-| 4 | FIPS crypto module choice (OpenSSL FIPS / Windows CNG / HSM) | CR-E6 | Procurement and platform-support decision |
-| 5 | EV code-signing certificate procurement | CR-E4 | Purchase and identity verification |
-| 6 | Labeled evaluation set content and ground truth | CR-F2 | Domain expertise; synthetic ground truth is not ground truth |
+| 4 | ~~FIPS crypto module choice (OpenSSL FIPS / Windows CNG / HSM)~~ | ~~CR-E6~~ | **RESOLVED 2026-12-31: Windows CNG FIPS mode** (native Windows 11 x64). |
+| 5 | ~~EV code-signing certificate procurement~~ | ~~CR-E4~~ | **RESOLVED 2026-12-31: Azure Trusted Signing** (OIDC cloud Authenticode) + Sigstore cosign; `production_authorized` gated on Azure account enrollment. |
+| 6 | ~~Labeled evaluation set content and ground truth~~ | ~~CR-F2~~ | **RESOLVED 2026-12-31:** Private external held-out dataset at `C:\Users\kevin\.datalogicengine-evals\heldout_v1\` (`>=200` GA / `>=500` SOTA) + deterministic CI fixture profile. |
 | 7 | Retire vs. re-header the January assessment | CR-D6 | Do not silently delete a document |
-| 8 | Retiring any test | CR-A3, CR-D3 | A deleted test is a removed control |
+| 8 | ~~Retiring any test~~ | ~~CR-A3, CR-D3~~ | **RESOLVED 2026-12-31:** Retire tests only for zero-caller dead modules strictly after migrating unique assertions to live-path tests with zero net coverage loss. |
 | 9 | Does this supersede Phase 19 or run parallel? | plan-wide | Release strategy |
 
 ---
@@ -1243,7 +1266,7 @@ Things that will look like progress and are not:
 
 1. Full test suite green on Windows CI with zero collection errors; collected count ≥ 3,126.
 2. A dated CI egress attestation showing exactly one contacted host class, reproducible on demand.
-3. Air-gap mode proven end-to-end against a local model.
+3. Egress-disabled mode proven end-to-end against a loopback mock model (local Ollama/vLLM/LM Studio deferred per [ADR-0012](../adr/ADR-0012-cloud-byok-only-generative-boundary.md), `G-GEN=B0`).
 4. Every local-API security test executing and passing on the shipping platform.
 5. No default-on-failure return anywhere in the governance score path.
 6. `core/simulation/` archived; zero references to the nonexistent `backend.knowledge_algorithm`.
