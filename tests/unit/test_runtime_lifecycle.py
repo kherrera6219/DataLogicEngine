@@ -293,7 +293,27 @@ def test_runtime_advances_supported_candidate_version_only_after_migration(
     InstallationIdentity.load_or_create(installation_path, version="4.3.0")
     migration_calls = []
 
+    # The migration contract runs on both hosts. Keep the real credential
+    # vault and filesystem, substituting only the Windows API on Linux.
+    if os.name != "nt":
+        from cryptography.fernet import Fernet
+
+        from backend.runtime import data_plane_delivery
+
+        cipher = Fernet(Fernet.generate_key())
+        monkeypatch.setattr(
+            data_plane_delivery,
+            "encrypt_data",
+            lambda value: cipher.encrypt(value.encode()).decode(),
+        )
+        monkeypatch.setattr(
+            data_plane_delivery,
+            "decrypt_data",
+            lambda value: cipher.decrypt(value.encode()).decode(),
+        )
+
     def migration_passed(app, runtime):
+        assert InstallationIdentity.load(installation_path).version == "4.3.0"
         migration_calls.append((app.config["APP_VERSION"], runtime.runtime_root))
         return {"status": "ready"}
 
@@ -308,13 +328,20 @@ def test_runtime_advances_supported_candidate_version_only_after_migration(
     )
     runtime = app.extensions["dle_runtime"]
 
-    runtime.start()
-
-    assert migration_calls == [("4.4.0", root)]
-    assert InstallationIdentity.load(installation_path).version == "4.4.0"
-    assert runtime.ownership.identity is not None
-    assert runtime.ownership.identity.version == "4.4.0"
-    runtime.shutdown()
+    try:
+        runtime.start()
+        assert migration_calls == [("4.4.0", root)]
+        assert InstallationIdentity.load(installation_path).version == "4.4.0"
+        assert runtime.ownership.identity is not None
+        assert runtime.ownership.identity.version == "4.4.0"
+        manager = app.extensions["dle_data_plane_manager"]
+        assert manager.vault.path.is_file()
+        assert (
+            manager.vault.load_or_prepare(manager.installation_id)
+            == manager.credentials
+        )
+    finally:
+        runtime.shutdown()
 
 
 def test_required_service_failure_stops_before_verification_and_migrations(tmp_path):
