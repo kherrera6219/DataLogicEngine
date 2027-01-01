@@ -12,6 +12,9 @@ from hashlib import sha256
 import hashlib
 import hmac
 import json
+import os
+from pathlib import Path
+import tempfile
 from uuid import UUID
 
 from sqlalchemy.orm import Session
@@ -192,8 +195,96 @@ def _source(session, kind, record_id, deletion_key):
     }
 
 
+class _BatchCheckpoint:
+    """Progress only. A saved UUID cannot establish whole-index parity."""
+
+    def __init__(self, runtime_root, kind, binding):
+        if kind not in ("chat", "knowledge"):
+            raise SemanticMigrationError("semantic_migration_configuration_invalid")
+        root = Path(runtime_root).resolve(strict=True)
+        self.path = root / "migrations" / f"semantic-{kind}.checkpoint"
+        self.binding = json.dumps(
+            ["semantic-batch-v1", kind, *binding], separators=(",", ":")
+        ).encode()
+
+    def _encode(self, cursor: UUID) -> bytes:
+        # Detect accidental damage or reuse against a different destination.
+        # Only the cursor and checksum go on disk, never the source or settings.
+        return cursor.bytes + sha256(self.binding + cursor.bytes).digest()
+
+    def read(self) -> UUID | None:
+        if (
+            not self.path.parent.is_dir()
+            or self.path.resolve() != self.path
+            or self.path.is_symlink()
+        ):
+            raise SemanticMigrationError("semantic_checkpoint_path_invalid")
+        try:
+            with self.path.open("rb") as stream:
+                raw = stream.read(49)
+        except FileNotFoundError:
+            return None
+        except OSError as exc:
+            raise SemanticMigrationError("semantic_checkpoint_unreadable") from exc
+        if len(raw) != 48:
+            raise SemanticMigrationError("semantic_checkpoint_invalid")
+        cursor = UUID(bytes=raw[:16])
+        if raw != self._encode(cursor):
+            raise SemanticMigrationError("semantic_checkpoint_mismatch")
+        return cursor
+
+    def publish(self, previous: UUID | None, cursor: UUID) -> None:
+        """Caller holds chat_index_guard across comparison and replacement."""
+        if self.read() != previous or (previous is not None and cursor <= previous):
+            raise SemanticMigrationError("semantic_checkpoint_changed")
+        temporary = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                dir=self.path.parent, prefix=".semantic-", delete=False
+            ) as stream:
+                temporary = Path(stream.name)
+                stream.write(self._encode(cursor))
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(temporary, self.path)
+        except OSError as exc:
+            raise SemanticMigrationError("semantic_checkpoint_write_failed") from exc
+        finally:
+            if temporary is not None:
+                temporary.unlink(missing_ok=True)
+
+
+def _verify_source_family(rag, store, collection, source, revision):
+    if source["kind"] == "chat":
+        expected = {key: source[key] for key in ("session_id", "user_id", "role")}
+    else:
+        expected = rag._metadata_for_chroma(
+            {**source["metadata"], "node_type": source["node_type"]}
+        )
+    expected.update(store.profile.record_metadata)
+    expected["embedding_revision"] = revision
+    spans = rag._embedding_provider.chunk_spans(source["text"], max_tokens=512)
+    verify_semantic_family(
+        collection,
+        parent_id=source["id"],
+        source_text=source["text"],
+        spans=spans,
+        expected_metadata=expected,
+        dimensions=store.profile.dimensions,
+        expected_vectors=[rag._embedding_provider(text) for text, _, _ in spans],
+    )
+
+
 def stage_semantic_sql_batch(
-    *, engine, runtime, rag, kind, cursor=None, limit=25, cancel_event=None
+    *,
+    engine,
+    runtime,
+    rag,
+    kind,
+    cursor=None,
+    limit=25,
+    cancel_event=None,
+    resume=False,
 ):
     """Stage one bounded, retryable batch; return the last committed cursor.
 
@@ -201,6 +292,8 @@ def stage_semantic_sql_batch(
     family idempotently. Cursor is an opaque SQL UUID, not evidence of parity.
     Cancellation is cooperative. A completed write is verified before yielding
     the mutation lock, even if cancellation arrives during the write.
+    With resume=True the managed ledger directory owns the cursor. Reverify
+    the last committed family before selecting any later SQL rows.
     """
     _require_staging_prerequisites()
 
@@ -217,6 +310,8 @@ def stage_semantic_sql_batch(
         or not isinstance(limit, int)
         or isinstance(limit, bool)
         or not 1 <= limit <= 100
+        or not isinstance(resume, bool)
+        or (resume and cursor is not None)
         or not rag._uses_local_model()
     ):
         raise SemanticMigrationError("semantic_migration_configuration_invalid")
@@ -228,15 +323,17 @@ def stage_semantic_sql_batch(
     revision = rag.embedding_revision
     deletion_key = _installation_key(runtime)
     try:
-        after = UUID(cursor) if cursor else None
+        after = UUID(cursor) if cursor is not None else None
     except (TypeError, ValueError, AttributeError) as exc:
         raise SemanticMigrationError("semantic_migration_cursor_invalid") from exc
     entity = ChatMessage if kind == "chat" else IngestionChunk
     logical = (
         rag.COLLECTION_CHAT_HISTORY if kind == "chat" else rag.COLLECTION_KNOWLEDGE
     )
+    checkpoint = None
+    collection_id = None
 
-    def check_binding():
+    def check_binding(*, for_verification=False):
         if (
             rag._get_vector_store() is not store
             or store.profile.profile_id != profile_id
@@ -245,6 +342,49 @@ def stage_semantic_sql_batch(
             or _require_managed_runtime(engine, runtime, store) != destination
         ):
             raise SemanticMigrationError("semantic_migration_destination_changed")
+        if checkpoint is not None or for_verification:
+            collection = store._get_collection(logical)
+            if checkpoint is not None and collection.id != collection_id:
+                raise SemanticMigrationError("semantic_migration_destination_changed")
+            return collection
+
+    if resume:
+        with chat_index_guard(runtime.runtime_root):
+            check_cancelled()
+            check_binding()
+            collection_id = store._get_collection(logical).id
+            if not isinstance(collection_id, str) or not collection_id:
+                raise SemanticMigrationError("semantic_migration_destination_invalid")
+            _, host, port = destination
+            checkpoint = _BatchCheckpoint(
+                runtime.runtime_root,
+                kind,
+                (
+                    deletion_key,
+                    profile_id,
+                    revision,
+                    logical,
+                    host,
+                    port,
+                    collection_id,
+                ),
+            )
+            after = checkpoint.read()
+            if after is not None:
+                with Session(engine) as session:
+                    if session.connection().get_isolation_level() != "READ COMMITTED":
+                        raise SemanticMigrationError(
+                            "semantic_migration_isolation_invalid"
+                        )
+                    anchor = _source(session, kind, after, deletion_key)
+                    check_cancelled()
+                    collection = check_binding(for_verification=True)
+                    _verify_source_family(rag, store, collection, anchor, revision)
+                    session.expire_all()
+                    if _source(session, kind, after, deletion_key) != anchor:
+                        raise SemanticMigrationError("semantic_source_changed")
+                    check_binding()
+                cursor = str(after)
 
     # Select candidate IDs only. Re-read authority inside a separate critical
     # section for each family so retention and live writers can run between them.
@@ -263,6 +403,8 @@ def stage_semantic_sql_batch(
         with chat_index_guard(runtime.runtime_root):
             check_cancelled()
             check_binding()
+            if checkpoint is not None and checkpoint.read() != after:
+                raise SemanticMigrationError("semantic_checkpoint_changed")
             with Session(engine) as session:
                 if session.connection().get_isolation_level() != "READ COMMITTED":
                     raise SemanticMigrationError("semantic_migration_isolation_invalid")
@@ -277,11 +419,6 @@ def stage_semantic_sql_batch(
                         before["text"],
                         user_id=before["user_id"],
                     )
-                    expected = {
-                        "session_id": before["session_id"],
-                        "user_id": before["user_id"],
-                        "role": before["role"],
-                    }
                 else:
                     acknowledged = rag.ingest_knowledge_node(
                         before["id"],
@@ -289,34 +426,27 @@ def stage_semantic_sql_batch(
                         before["node_type"],
                         before["metadata"],
                     )
-                    expected = rag._metadata_for_chroma(
-                        {**before["metadata"], "node_type": before["node_type"]}
-                    )
                 if not acknowledged:
                     raise SemanticMigrationError("semantic_staging_unacknowledged")
-                check_binding()
-                expected.update(store.profile.record_metadata)
-                expected["embedding_revision"] = revision
-                spans = rag._embedding_provider.chunk_spans(
-                    before["text"], max_tokens=512
-                )
-                verify_semantic_family(
-                    store._get_collection(logical),
-                    parent_id=before["id"],
-                    source_text=before["text"],
-                    spans=spans,
-                    expected_metadata=expected,
-                    dimensions=store.profile.dimensions,
-                    expected_vectors=[
-                        rag._embedding_provider(text) for text, _, _ in spans
-                    ],
-                )
+                collection = check_binding(for_verification=True)
+                _verify_source_family(rag, store, collection, before, revision)
                 session.expire_all()
                 if _source(session, kind, record_id, deletion_key) != before:
                     raise SemanticMigrationError("semantic_source_changed")
                 check_binding()
-    check_binding()
-    check_cancelled()
+            if checkpoint is not None and record_id == ids[-1]:
+                # Keep the final family's lock until its checkpoint is visible.
+                check_cancelled()
+                checkpoint.publish(after, record_id)
+    if checkpoint is None:
+        check_binding()
+        check_cancelled()
+    elif not ids:
+        with chat_index_guard(runtime.runtime_root):
+            check_binding()
+            check_cancelled()
+            if checkpoint.read() != after:
+                raise SemanticMigrationError("semantic_checkpoint_changed")
     return {
         "status": "staged_not_activated",
         "kind": kind,

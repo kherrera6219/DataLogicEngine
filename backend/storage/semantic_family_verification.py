@@ -20,6 +20,22 @@ _INVENTORY_PAGE_SIZE = 500
 _INVENTORY_LIMIT = 100_000
 
 
+class _CheckedCollectionReads:
+    """Recheck fixture eligibility before each read, including between pages."""
+
+    def __init__(self, collection, check_binding):
+        self._collection = collection
+        self._check_binding = check_binding
+
+    def count(self):
+        self._check_binding()
+        return self._collection.count()
+
+    def get(self, **kwargs):
+        self._check_binding()
+        return self._collection.get(**kwargs)
+
+
 def _bounded_inventory_count(collection) -> int:
     count = collection.count()
     if isinstance(count, bool) or not isinstance(count, int) or count < 0:
@@ -110,6 +126,30 @@ def verify_semantic_family(
     ``spans`` must be generated from the authoritative text with the bound
     tokenizer. Extra, missing, stale, or malformed records fail closed.
     """
+    return _verify_family(
+        collection,
+        parent_id=parent_id,
+        source_text=source_text,
+        spans=spans,
+        expected_metadata=expected_metadata,
+        dimensions=dimensions,
+        expected_vectors=expected_vectors,
+        verified_inventory_size=None,
+    )
+
+
+def _verify_family(
+    collection,
+    *,
+    parent_id,
+    source_text,
+    spans,
+    expected_metadata,
+    dimensions,
+    expected_vectors,
+    verified_inventory_size,
+):
+    """Share row checks with a quiescent batch bracketed by full inventory checks."""
     if (
         not isinstance(parent_id, str)
         or not parent_id
@@ -152,16 +192,23 @@ def verify_semantic_family(
             "source_span_sha256": sha256(text.encode("utf-8")).hexdigest(),
             "source_parent_sha256": parent_hash,
         }
+        if verified_inventory_size is not None and not parent_id.startswith("ki_"):
+            # The local writer preserves ingestion positions for knowledge and
+            # supplies per-vector positions for chat.
+            metadata.update(chunk_index=index, chunk_count=len(spans))
         expected[item_id] = (text, metadata, expected_vectors[index])
-    inventory = _inventory_ids(collection)
-    initial_count = len(inventory)
-    family_ids = {
-        value
-        for value in inventory
-        if value == parent_id or value.startswith(f"{parent_id}:chunk:")
-    }
-    if family_ids != set(expected):
-        raise SemanticFamilyVerificationError("semantic_family_membership_mismatch")
+    if verified_inventory_size is None:
+        inventory = _inventory_ids(collection)
+        initial_count = len(inventory)
+        family_ids = {
+            value
+            for value in inventory
+            if value == parent_id or value.startswith(f"{parent_id}:chunk:")
+        }
+        if family_ids != set(expected):
+            raise SemanticFamilyVerificationError("semantic_family_membership_mismatch")
+    else:
+        initial_count = verified_inventory_size
     page = collection.get(
         where={"vector_parent_id": {"$eq": parent_id}},
         limit=len(spans) + 1,
@@ -193,6 +240,18 @@ def verify_semantic_family(
             text != wanted_text
             or not isinstance(metadata, dict)
             or any(metadata.get(key) != value for key, value in wanted_metadata.items())
+            # Reconciliation has the complete SQL metadata. Reject additional
+            # ownership aliases and values such as True in place of user ID 1.
+            or (
+                verified_inventory_size is not None
+                and (
+                    metadata.keys() != wanted_metadata.keys()
+                    or any(
+                        type(metadata[key]) is not type(value)
+                        for key, value in wanted_metadata.items()
+                    )
+                )
+            )
         ):
             raise SemanticFamilyVerificationError("semantic_family_content_mismatch")
         try:
