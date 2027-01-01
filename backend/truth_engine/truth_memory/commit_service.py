@@ -205,7 +205,7 @@ class TruthMemoryCommitService:
             return False
 
     @staticmethod
-    def _anchor_merkle_root(run, merkle_root: str) -> dict:
+    def _anchor_merkle_root(run, merkle_root: str) -> dict[str, Any]:
         try:
             from backend.truth_engine.truth_link.blockchain_adapter import (
                 blockchain_adapter,
@@ -216,7 +216,7 @@ class TruthMemoryCommitService:
                 "tier": getattr(run, "tier", None),
                 "status": getattr(run, "status", None),
             }
-            return blockchain_adapter.disabled_anchor(merkle_root, metadata)
+            return dict(blockchain_adapter.disabled_anchor(merkle_root, metadata))
         except Exception as exc:
             logger.error(
                 "Blockchain anchor unavailable for run %s: %s",

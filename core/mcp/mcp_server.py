@@ -261,6 +261,30 @@ class MCPServer(MCPRequestHandler):
 
         return {"tools": tools}
 
+    async def handle_request(
+        self,
+        message: MCPMessage,
+        *,
+        execution_context: Optional[Dict[str, Any]] = None,
+    ) -> MCPMessage:
+        """Handle an incoming MCP request with server-owned execution context."""
+        if (
+            message.method == MCPMethod.TOOLS_CALL.value
+            and self.handlers.get(message.method) == self._handle_tools_call
+        ):
+            try:
+                result = await self._handle_tools_call(
+                    message.params or {},
+                    execution_context=execution_context,
+                )
+                return MCPMessage(id=message.id, result=result)
+            except MCPError as e:
+                return MCPMessage(id=message.id, error=e.to_dict())
+            except Exception:
+                error = MCPError(MCPErrorCode.INTERNAL_ERROR, "Internal MCP error")
+                return MCPMessage(id=message.id, error=error.to_dict())
+        return await super().handle_request(message)
+
     async def _handle_tools_call(
         self,
         params: Dict[str, Any],

@@ -8,7 +8,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 import json
 import os
-from pathlib import Path, PureWindowsPath
+from pathlib import Path, PurePath, PureWindowsPath
 import re
 from collections.abc import Mapping, Sequence
 from typing import Any
@@ -142,6 +142,28 @@ def _is_reparse_or_symlink(path: Path) -> bool:
     return bool(file_attrs & _FILE_ATTRIBUTE_REPARSE_POINT)
 
 
+def _has_traversal_or_tilde(path_text: str) -> bool:
+    stripped = path_text.strip()
+    if stripped.startswith("~") or "\x00" in path_text:
+        return True
+    return ".." in PurePath(path_text).parts or ".." in PureWindowsPath(path_text).parts
+
+
+def _is_absolute_path_text(path_text: str) -> bool:
+    return (
+        os.path.isabs(path_text)
+        or PurePath(path_text).is_absolute()
+        or PureWindowsPath(path_text).is_absolute()
+    )
+
+
+def _is_within_norm_root(norm_candidate: str, norm_root: str) -> bool:
+    root = norm_root.rstrip("\\/")
+    if not root:
+        return False
+    return norm_candidate == root or norm_candidate.startswith(root + os.sep)
+
+
 def validate_connector_executable(
     command_value: str,
     *,
@@ -153,14 +175,17 @@ def validate_connector_executable(
     """Validate an executable via canonical path, extension, and allowlist checks."""
     if not isinstance(command_value, str) or not command_value.strip():
         raise ConnectorIsolationError("An executable is required")
-    raw_path = Path(command_value).expanduser()
+    if _has_traversal_or_tilde(command_value):
+        raise ConnectorIsolationError("Executable path must not contain traversal or ~")
     windows_path = PureWindowsPath(command_value)
     windows_absolute = windows_path.is_absolute()
-    if not raw_path.is_absolute() and not windows_absolute:
+    if not _is_absolute_path_text(command_value):
         raise ConnectorIsolationError("Executable must be an absolute path")
 
+    norm_command = os.path.normpath(command_value)
+
     if not allow_system_executables and (
-        _is_windows_system_dir_path(command_value)
+        _is_windows_system_dir_path(norm_command)
         or (
             os.name == "nt"
             and windows_path.suffix.lower() not in _ALLOWED_WINDOWS_EXECUTABLE_SUFFIXES
@@ -177,6 +202,35 @@ def validate_connector_executable(
     if windows_absolute and os.name != "nt":
         raise ConnectorIsolationError("Executable does not exist")
 
+    norm_allowed: set[str] | None = None
+    norm_roots: list[str] = []
+    if not allow_system_executables:
+        if allowed_executables is not None:
+            norm_allowed = set()
+            for item in allowed_executables:
+                item_text = str(item)
+                if _has_traversal_or_tilde(item_text) or not _is_absolute_path_text(
+                    item_text
+                ):
+                    raise ConnectorIsolationError(
+                        "Allowlisted executable must be an absolute path without traversal or ~"
+                    )
+                norm_allowed.add(os.path.normpath(item_text))
+            if norm_command not in norm_allowed:
+                raise ConnectorIsolationError(
+                    "Executable is not in the approved allowlist"
+                )
+        elif require_in_roots:
+            norm_roots = [os.path.normpath(str(root)) for root in (file_roots or ())]
+            if not norm_roots or not any(
+                _is_within_norm_root(norm_command, norm_root)
+                for norm_root in norm_roots
+            ):
+                raise ConnectorIsolationError(
+                    "Executable must reside inside an approved file root"
+                )
+
+    raw_path = Path(norm_command)
     if _is_reparse_or_symlink(raw_path):
         raise ConnectorIsolationError("Executable cannot be a symlink or reparse point")
 
@@ -201,9 +255,9 @@ def validate_connector_executable(
             raise ConnectorIsolationError(
                 "Executable extension is not in the allowlist"
             )
-        if allowed_executables is not None:
+        if norm_allowed is not None:
             allowed_canonical = {
-                Path(item).resolve(strict=False) for item in allowed_executables
+                Path(entry).resolve(strict=False) for entry in norm_allowed
             }
             if canonical not in allowed_canonical:
                 raise ConnectorIsolationError(
