@@ -174,37 +174,35 @@ def test_cr_b5_local_startup_governance_observability_ocr_make_zero_outbound_soc
         prepared = image_ocr._prepare_scan(png_bytes, "PNG", width, height)
         assert prepared.startswith(b"\x89PNG")
 
-        fake_exe = tmp_path / "ocr" / "tesseract.exe"
-        fake_tessdata = tmp_path / "ocr" / "tessdata"
-        fake_tessdata.mkdir(parents=True)
-        fake_exe.write_bytes(b"stub")
-        (fake_tessdata / "eng.traineddata").write_bytes(b"stub")
+        fake_ps = (
+            tmp_path / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
+        )
+        fake_ps.parent.mkdir(parents=True)
+        fake_ps.write_bytes(b"stub")
         with (
             patch.object(
                 image_ocr,
-                "_tesseract_command",
+                "_winrt_ocr_command",
                 return_value=[
-                    str(fake_exe),
-                    "stdin",
-                    "stdout",
-                    "--tessdata-dir",
-                    str(fake_tessdata),
-                    "-l",
-                    "eng",
+                    str(fake_ps),
+                    "-NoProfile",
+                    "-NonInteractive",
+                    "-EncodedCommand",
+                    "QQ==",
                 ],
             ),
             patch.object(
                 image_ocr.subprocess,
                 "run",
                 return_value=subprocess.CompletedProcess(
-                    args=[str(fake_exe)], returncode=0, stdout=b"ok", stderr=b""
+                    args=[str(fake_ps)], returncode=0, stdout=b"ok", stderr=b""
                 ),
             ) as run_mock,
         ):
             ocr_result = image_ocr.extract_image_text(png_bytes, "PNG")
             assert ocr_result["text"] == "ok"
             cmd = run_mock.call_args.args[0]
-            assert "stdin" in cmd and "stdout" in cmd
+            assert "-EncodedCommand" in cmd
             assert not any("http://" in part or "https://" in part for part in cmd)
 
     assert attempts == []

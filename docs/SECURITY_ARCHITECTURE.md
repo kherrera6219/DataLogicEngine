@@ -6,8 +6,8 @@
 |---|---|
 | Document ID | DLE-ENG-004 |
 | Title | Security architecture and threat model |
-| Document version | v1.6.6 |
-| Last updated | 2026-12-31 |
+| Document version | v1.6.7 |
+| Last updated | 2027-01-01 |
 | Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | release_blocked |
@@ -135,47 +135,30 @@ timeout/cancellation, and a Windows Job Object that terminates the process tree.
 Network connectors, shells/package runners, unrestricted file roots, and
 repository hot-start are outside the initial contract.
 
-### Bundled Windows OCR runtime boundary (OG-05 / NN-R2-02)
+### Native Windows OCR runtime boundary (`OG-05` / `NN-R2-02` — Complete)
 
-Windows builds currently bundle Tesseract OCR 5.5.6 (`config/windows-ocr.json`,
-installer `tesseract-ocr-w64-setup-5.5.6.20261219.exe`, SHA-256
-`094084a2c183be3b2d834ae5e15a942ebb85695ea164b1364e50d650c931d7e8`). Upstream
-MSYS2 packaging pulls in seven network-capable or URL/domain-support DLLs
-transitively alongside the OCR engine:
+As of 2027-01-01, **`OG-05` cutover is complete**: Windows builds use the
+built-in Windows OS **`Windows.Media.Ocr`** WinRT API (`config/windows-ocr.json`,
+schema `dle.windows-ocr.v2`, `engine: "windows_media_ocr"`,
+`bundled_binaries: false`, `network_capable_dlls: []`, `copyleft_dlls: []`,
+`files: {}`).
 
-| DLL | Upstream package | SHA-256 (`config/windows-ocr.json`) | Authenticode | Role |
-|---|---|---|---|---|
-| `libcurl-4.dll` | `curl-winssl 8.24.0-1` | `8775d156f76e95d854949cd607bdf1930088b10c21aea87a76318295d845d4f6` | `NotSigned` (unsigned) | HTTP/HTTPS/FTP client library (WinSSL/Schannel backend) |
-| `libssh2-1.dll` | `libssh2-wincng 1.11.1-4` | `6d93582afac88cab94e395ea9628b05bbbd28da3a6bad61bbf36f0be81ca1653` | `NotSigned` (unsigned) | SSH2/SFTP transport library (WinCNG backend) |
-| `libidn2-0.dll` | `libidn2 2.3.8-5` | `8e92dfa1a0cc08cc509f5c2136c9d379da5d29207827233ab3e28d5d1bdbab74` | `NotSigned` (unsigned) | IDNA2008 internationalized domain name support |
-| `libpsl-5.dll` | `libpsl 0.23.3-1` | `ba71af8275bb177f14d7a35700a9462ca2e625a3d6e6aefc73ff41a8797dd986` | `NotSigned` (unsigned) | Public Suffix List domain-boundary support |
-| `libintl-8.dll` | `gettext-runtime 1.0-1` | `b648dfd190711371bedd58f36cf7bf80cc60be0ff78e574e57f3bd81135eeff5` | `NotSigned` (unsigned) | Internationalization runtime supporting `libcurl`/`libidn2`/`libpsl` |
-| `libunistring-5.dll` | `libunistring 1.5-1` | `2b6310e0635b3b8b6f00994420d609bf7bea08ad31caf15741e2ba8d0cdf6a93` | `NotSigned` (unsigned) | Unicode string handling supporting `libidn2`/URL processing |
-| `libiconv-2.dll` | `libiconv 1.19.1-1` | `de91a00fc21d31a7a672ab04f44cd86db05d8711e07c873a8d5c57cd4a093d7a` | `NotSigned` (unsigned) | Character-set conversion supporting `libintl`/`libidn2` |
+All 31 previously bundled unsigned Tesseract 5.5.6 MSYS2 binaries
+(`tesseract.exe`, `tessdata/eng.traineddata`, and 30 DLLs — including
+`libcurl-4.dll`, `libssh2-1.dll`, `libidn2-0.dll`, `libpsl-5.dll`,
+`libintl-8.dll`, `libunistring-5.dll`, and `libiconv-2.dll`) have been removed
+from the Windows payload and `config/windows-ocr.json`.
 
-**Authenticode status:** Checked on 2026-12-31 against the staged runtime in
-`.build-tools/ocr/`; all 31 PE binaries (`tesseract.exe` and 30 DLLs, including
-all 7 DLLs above) are `NotSigned` (unsigned).
-
-**No-egress containment posture:** `backend/services/image_ocr.py` invokes the
-pinned `tesseract.exe` directly with `["stdin", "stdout"]` and `--tessdata-dir`
-pointed at the bundled `tessdata/` directory, `shell=False`, a bounded timeout
-(`<= 60 s`), no URLs or user-supplied file paths, and no `PATH` fallback in
-frozen builds. `scripts/stage_windows_ocr.py` enforces exact file-set and
-SHA-256 verification against `config/windows-ocr.json`. Because these binaries
-remain unsigned and network-capable libraries are present on disk, exact
-installed-build no-egress measurement (CR-B) remains required while Tesseract is
-shipped.
-
-**Owner-locked migration target (`OG-05`, locked 2026-12-31):** Replace the
-bundled Tesseract 5.5.6 runtime with native Windows WinRT OCR
-(`Windows.Media.Ocr`) to eliminate all unsigned third-party OCR binaries and
-transitive network-capable DLLs from the shipped payload. Removal of the
-Tesseract entries from `config/windows-ocr.json` remains **blocked** pending
-coordinated replacement of `backend/services/image_ocr.py`,
-`scripts/stage_windows_ocr.py`, `scripts/verify_release_payload.py`,
-`deploy/ocr/THIRD-PARTY-NOTICES.txt`, and
-`tests/unit/test_windows_ocr_packaging.py`.
+**Containment posture:** `backend/services/image_ocr.py` decodes and validates
+bounded PNG/JPEG dimensions before re-encoding pixels in memory via OpenCV, then
+invokes `%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe`
+(absolute `SystemRoot` only; zero CWD or `PATH` fallback; symlink rejected)
+with a fixed UTF-16LE `-EncodedCommand` script, `shell=False`, minimal
+`helper_environment()`, `CREATE_NO_WINDOW`, and a 30-second timeout. Base64
+pixel bytes travel exclusively on `stdin` and UTF-8 text returns on `stdout`
+with zero temp files, user paths, or outbound network access.
+`scripts/verify_release_payload.py` fails closed with `forbidden_ocr_binary` if
+any `.dll`, `.exe`, or `.traineddata` file appears under `ocr/`.
 
 ### CI egress verification harness (`CR-B5`)
 

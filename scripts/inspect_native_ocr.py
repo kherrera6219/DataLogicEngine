@@ -43,9 +43,31 @@ def _membership(edge: dict[str, Any]) -> bool:
 
 
 def inspect_runtime(directory: Path) -> dict[str, Any]:
-    stage.verify_runtime(directory)
     lock_bytes = stage.LOCK.read_bytes()
     lock = json.loads(lock_bytes)
+    if stage.is_native_winrt_lock(lock):
+        stage.verify_native_runtime()
+        return {
+            "scope": "native Windows.Media.Ocr runtime",
+            "engine": lock["engine"],
+            "provider": lock["provider"],
+            "bundled_binaries": False,
+            "runtime_hashes_verified": True,
+            "pin": "config/windows-ocr.json",
+            "pin_sha256": hashlib.sha256(lock_bytes).hexdigest(),
+            "file_count": 0,
+            "binary_count": 0,
+            "mapped_package_count": 0,
+            "unresolved_binaries": [],
+            "network_capable_dlls": [],
+            "copyleft_dlls": [],
+            "binaries": [],
+            "supplemental": [],
+            "upstream_static_links": [],
+            "license_review": "native_os_component",
+            "release_authorized": False,
+        }
+    stage.verify_runtime(directory)
     files = stage.expected_files()
     inventory = (directory / "tesseract.spdx.json").read_bytes()
     if (

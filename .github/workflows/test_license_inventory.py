@@ -209,22 +209,17 @@ class LicenseInventoryTests(unittest.TestCase):
     def test_repo_ocr_notices_have_no_unresolved_noassertion(self):
         notices_path = inventory.ROOT / "deploy/ocr/THIRD-PARTY-NOTICES.txt"
         result = inventory.ocr_notices_inventory(notices_path.read_text("utf-8"))
-        self.assertEqual(result["package_count"], 26)
-        expected = {
-            "bzip2 1.0.8-4": "bzip2-1.0.6",
-            "libb2 0.98.1-3": "CC0-1.0",
-            "libiconv 1.19.1-1": "GPL-3.0-or-later AND LGPL-2.1-or-later",
-            "libjpeg-turbo 3.2.2-1": "IJG AND BSD-3-Clause AND Zlib",
-            "libpng 1.6.59-2": "libpng-2.0",
-        }
-        for pkg, expected_license in expected.items():
-            with self.subTest(package=pkg):
-                self.assertEqual(result["packages"][pkg]["license"], expected_license)
-                self.assertIn("NOASSERTION", result["packages"][pkg]["upstream_spdx"])
+        self.assertEqual(result["mode"], "native_os_winrt")
+        self.assertEqual(result["package_count"], 0)
+        self.assertEqual(result["packages"], {})
+        violations = inventory.strict_violations(
+            {"services": {}, "frontend": {}, "ocr_notices": result},
+            inventory.ROOT,
+        )
+        self.assertFalse(any(v.startswith("ocr:") or ":ocr:" in v for v in violations))
         root_notices = (inventory.ROOT / "THIRD-PARTY-NOTICES.txt").read_text("utf-8")
         self.assertIn("OG-05", root_notices)
-        self.assertIn("libiconv-2.dll", root_notices)
-        self.assertIn("three (3) years", root_notices)
+        self.assertIn("Windows.Media.Ocr", root_notices)
 
     def _write_fixture(
         self,
@@ -365,9 +360,10 @@ class LicenseInventoryTests(unittest.TestCase):
             self.assertTrue(
                 any("unapproved_copyleft:" in v for v in report["strict_violations"])
             )
-            self.assertTrue(
+            self.assertFalse(
                 any("noassertion:" in v for v in report["strict_violations"])
             )
+            self.assertFalse(any(":ocr:" in v for v in report["strict_violations"]))
 
 
 if __name__ == "__main__":

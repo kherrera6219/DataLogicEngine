@@ -6,17 +6,36 @@
 |---|---|
 | Document ID | DLE-00-005 |
 | Title | Documentation collection changelog |
-| Document version | v1.0.53 |
+| Document version | v1.0.54 |
 | Last updated | 2026-12-31 |
 | Status | Reference |
 | Owner | Platform Engineering |
 | Audience | Readers, maintainers and reviewers |
 | Product version | 4.6.0 |
-| Collection release | 2026.12.31.21 |
+| Collection release | 2026.12.31.22 |
 
 Generated from the [document register](document-register.json).
 
 See the [application changelog](../CHANGELOG.md) for product changes.
+
+## 2026.12.31.22 · Application 4.6.0
+
+OG-05: Cut over Windows OCR from bundled Tesseract 5.5.6 to native Windows.Media.Ocr (zero bundled OCR binaries/DLLs)
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.54 | Document register |
+| DLE-00-004 | 1.0.54 | Master documentation index |
+| DLE-00-005 | 1.0.54 | Documentation collection changelog |
+| DLE-00-006 | 1.0.54 | Documentation portal |
+| DLE-00-007 | 2.20.55 | Collection version |
+| DLE-00-008 | 1.0.54 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.53 | Governed trace explorer |
+| DLE-06-015 | 1.0.1 | Third-party licenses, notices, and migration roadmap |
+| DLE-90-002 | 1.0.54 | Documentation bill of materials |
+| DLE-90-003 | 1.0.54 | Documentation disposition crosswalk |
+| DLE-90-004 | 1.8.8 | File inventory |
+| DLE-ENG-004 | 1.6.7 | Security architecture and threat model |
 
 ## 2026.12.31.21 · Application 4.6.0
 

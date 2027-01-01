@@ -164,9 +164,15 @@ def python_pins(text: str) -> list[str]:
     return pins
 
 
+NATIVE_WINRT_OCR_MARKER = (
+    "OCR runtime mode  native-os-winrt (zero bundled third-party OCR packages)"
+)
+
+
 def ocr_notices_inventory(text: str) -> dict[str, Any]:
     """Validate explicit package license declarations in deploy/ocr/THIRD-PARTY-NOTICES.txt."""
     lines = text.splitlines()
+    has_native_marker = any(line.strip() == NATIVE_WINRT_OCR_MARKER for line in lines)
     packages: dict[str, dict[str, str]] = {}
     for index, line in enumerate(lines):
         if not line.startswith("Package license  "):
@@ -201,6 +207,8 @@ def ocr_notices_inventory(text: str) -> dict[str, Any]:
                 break
         packages[package_name] = entry
     if not packages:
+        if has_native_marker:
+            return {"mode": "native_os_winrt", "package_count": 0, "packages": {}}
         raise ValueError("OCR notices: no package license entries found")
     return {"package_count": len(packages), "packages": packages}
 
