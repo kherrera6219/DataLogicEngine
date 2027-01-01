@@ -19,6 +19,23 @@ from core.persona.quad.mathematical_framework import IntegrationFunction
 logger = logging.getLogger(__name__)
 
 
+class PersonaEnhancementError(RuntimeError):
+    """Typed error raised when persona reasoning execution fails."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        persona: str,
+        stage: str,
+        cause: Exception | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.persona = persona
+        self.stage = stage
+        self.cause = cause
+
+
 class PersonaEnhancer:
     """
     Enhances persona-based reasoning with TruthCore capabilities.
@@ -149,6 +166,13 @@ class PersonaEnhancer:
         with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
             return executor.submit(asyncio.run, value).result()
 
+    _PERSONA_TYPE_BY_NAME: dict[str, str] = {
+        "knowledge_expert": "knowledge",
+        "sector_expert": "sector",
+        "regulatory_expert": "regulatory",
+        "compliance_expert": "compliance",
+    }
+
     async def _get_persona_response(
         self,
         persona_name: str,
@@ -156,24 +180,74 @@ class PersonaEnhancer:
         query: str,
         context: dict[str, Any],
     ) -> dict[str, Any]:
-        """Get response from a specific persona with production fallback to KA-Master."""
-        if self.quad_persona_engine:
-            try:
-                result = await self.quad_persona_engine.process_with_persona(
-                    query, persona_name, context
-                )
-                return {
-                    "persona": persona_name,
-                    "role": persona_config["role"],
-                    "response": result.get("response", ""),
-                    "confidence": result.get("confidence", 0.0),
-                    "source": "quad_persona_engine",
-                }
-            except Exception as e:
-                logger.warning(f"QuadPersonaEngine failed for {persona_name}: {e}")
+        """Get response from QuadPersonaEngine or KA-012, propagating typed errors."""
+        expected_type = self._PERSONA_TYPE_BY_NAME.get(persona_name, persona_name)
 
-        # Production Fallback: Use KA-012 (Persona Simulation) via the global controller if available
-        # This replaces the hardcoded placeholder strings.
+        if self.quad_persona_engine is not None:
+            run_quad = getattr(self.quad_persona_engine, "run_quad_analysis", None)
+            if not callable(run_quad):
+                raise PersonaEnhancementError(
+                    "Configured quad_persona_engine does not implement run_quad_analysis",
+                    persona=persona_name,
+                    stage="quad_persona_engine",
+                )
+            try:
+                result = await run_quad(query, context)
+            except PersonaEnhancementError:
+                raise
+            except Exception as exc:
+                logger.error(
+                    "QuadPersonaEngine execution failed for %s: %s",
+                    persona_name,
+                    exc,
+                )
+                raise PersonaEnhancementError(
+                    f"QuadPersonaEngine failed for persona {persona_name!r}: {type(exc).__name__}",
+                    persona=persona_name,
+                    stage="quad_persona_engine",
+                    cause=exc,
+                ) from exc
+
+            perspectives = (
+                result.get("perspectives") if isinstance(result, dict) else None
+            )
+            selected = (
+                perspectives.get(expected_type)
+                if isinstance(perspectives, dict)
+                else None
+            )
+            if not isinstance(selected, dict):
+                raise PersonaEnhancementError(
+                    f"QuadPersonaEngine returned no perspective for persona {expected_type!r}",
+                    persona=persona_name,
+                    stage="quad_persona_engine",
+                )
+            if selected.get("status") == "error":
+                raise PersonaEnhancementError(
+                    f"QuadPersonaEngine returned an error for persona {expected_type!r}",
+                    persona=persona_name,
+                    stage="quad_persona_engine",
+                )
+            response = selected.get("response")
+            if not isinstance(response, str) or not response.strip():
+                raise PersonaEnhancementError(
+                    f"QuadPersonaEngine returned an empty response for persona {expected_type!r}",
+                    persona=persona_name,
+                    stage="quad_persona_engine",
+                )
+            measured_confidence = selected.get("confidence")
+            return {
+                "persona": persona_name,
+                "role": persona_config["role"],
+                "response": response,
+                "confidence": (
+                    float(measured_confidence)
+                    if isinstance(measured_confidence, (int, float))
+                    else 0.0
+                ),
+                "source": "quad_persona_engine",
+            }
+
         try:
             master = get_controller()
             ka_result = execute_required_ka(
@@ -189,13 +263,6 @@ class PersonaEnhancer:
                 ka_result,
                 "persona_results",
             )
-            persona_type_by_name = {
-                "knowledge_expert": "knowledge",
-                "sector_expert": "sector",
-                "regulatory_expert": "regulatory",
-                "compliance_expert": "compliance",
-            }
-            expected_type = persona_type_by_name.get(persona_name, persona_name)
             selected = next(
                 (
                     item
@@ -206,13 +273,17 @@ class PersonaEnhancer:
                 None,
             )
             if selected is None:
-                raise RuntimeError(
-                    f"KA-012 returned no result for persona {expected_type!r}"
+                raise PersonaEnhancementError(
+                    f"KA-012 returned no result for persona {expected_type!r}",
+                    persona=persona_name,
+                    stage="ka_012",
                 )
             response = selected.get("response")
-            if not isinstance(response, str) or not response:
-                raise RuntimeError(
-                    f"KA-012 returned no response for persona {expected_type!r}"
+            if not isinstance(response, str) or not response.strip():
+                raise PersonaEnhancementError(
+                    f"KA-012 returned no response for persona {expected_type!r}",
+                    persona=persona_name,
+                    stage="ka_012",
                 )
             measured_confidence = selected.get("confidence")
             return {
@@ -231,21 +302,20 @@ class PersonaEnhancer:
                 "source": "KA-012",
                 "trace_id": ka_result.trace_id,
             }
+        except PersonaEnhancementError:
+            raise
         except Exception as exc:
             logger.error(
                 "KA-012 persona execution failed for %s: %s",
                 persona_name,
                 exc,
             )
-            return {
-                "persona": persona_name,
-                "role": persona_config["role"],
-                "response": "",
-                "confidence": 0.0,
-                "measurement_status": "failed",
-                "source": "ka_failure",
-                "error": "Persona reasoning was unavailable.",
-            }
+            raise PersonaEnhancementError(
+                f"KA-012 persona execution failed for {persona_name!r}: {type(exc).__name__}",
+                persona=persona_name,
+                stage="ka_012",
+                cause=exc,
+            ) from exc
 
     def _synthesize_responses(
         self, responses: dict[str, dict[str, Any]], weights: dict[str, float]

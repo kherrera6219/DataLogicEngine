@@ -439,5 +439,109 @@ class TestAxis17FrostModeFailClosed:
         assert result["confidence"] == 0.0
 
 
+class TestPersonaEnhancerErrorPropagation:
+    """UP-3.5: PersonaEnhancer propagates typed errors and never calls broken methods."""
+
+    def test_rejects_legacy_process_with_persona_interface(self):
+        import asyncio
+        from backend.truth_engine.truth_core.personas import (
+            PersonaEnhancementError,
+            PersonaEnhancer,
+        )
+
+        class LegacyQuad:
+            def __init__(self):
+                self.called = False
+
+            async def process_with_persona(self, *_args):
+                self.called = True
+                return {"response": "legacy", "confidence": 0.9}
+
+        legacy = LegacyQuad()
+        enhancer = PersonaEnhancer(quad_persona_engine=legacy)
+        config = PersonaEnhancer.TRUTH_PERSONAS["knowledge_expert"]
+
+        with pytest.raises(PersonaEnhancementError) as exc_info:
+            asyncio.run(
+                enhancer._get_persona_response("knowledge_expert", config, "Q", {})
+            )
+
+        assert legacy.called is False
+        assert exc_info.value.stage == "quad_persona_engine"
+        assert exc_info.value.persona == "knowledge_expert"
+
+    def test_quad_persona_engine_success_and_error_propagation(self):
+        import asyncio
+        from backend.truth_engine.truth_core.personas import (
+            PersonaEnhancementError,
+            PersonaEnhancer,
+        )
+
+        class WorkingQuad:
+            async def run_quad_analysis(self, query, _context):
+                return {
+                    "perspectives": {
+                        "knowledge": {
+                            "status": "success",
+                            "response": f"Knowledge analysis for {query}",
+                            "confidence": 0.91,
+                        }
+                    }
+                }
+
+        config = PersonaEnhancer.TRUTH_PERSONAS["knowledge_expert"]
+        working = PersonaEnhancer(quad_persona_engine=WorkingQuad())
+        out = asyncio.run(
+            working._get_persona_response("knowledge_expert", config, "Q", {})
+        )
+        assert out["source"] == "quad_persona_engine"
+        assert out["response"] == "Knowledge analysis for Q"
+        assert out["confidence"] == 0.91
+
+        class FailingQuad:
+            async def run_quad_analysis(self, _query, _context):
+                raise RuntimeError("quad backend unavailable")
+
+        failing = PersonaEnhancer(quad_persona_engine=FailingQuad())
+        with pytest.raises(PersonaEnhancementError) as exc_info:
+            asyncio.run(
+                failing._get_persona_response("knowledge_expert", config, "Q", {})
+            )
+        assert exc_info.value.stage == "quad_persona_engine"
+        assert isinstance(exc_info.value.cause, RuntimeError)
+
+    def test_ka012_failures_propagate_typed_error_instead_of_default(
+        self, monkeypatch
+    ):
+        from types import SimpleNamespace
+        import backend.truth_engine.truth_core.personas as module
+
+        enhancer = module.PersonaEnhancer()
+
+        monkeypatch.setattr(module, "get_controller", lambda: object())
+        monkeypatch.setattr(
+            module,
+            "execute_required_ka",
+            lambda *_args, **_kwargs: SimpleNamespace(
+                trace_id="trace-1", output={"persona_results": []}
+            ),
+        )
+        monkeypatch.setattr(module, "require_output_field", lambda *_args: [])
+
+        with pytest.raises(module.PersonaEnhancementError) as exc_info:
+            enhancer.enhance_query("Q", {}, ["knowledge_expert"])
+        assert exc_info.value.stage == "ka_012"
+        assert exc_info.value.persona == "knowledge_expert"
+
+        monkeypatch.setattr(
+            module,
+            "require_output_field",
+            lambda *_args: [{"persona_type": "knowledge", "response": "   "}],
+        )
+        with pytest.raises(module.PersonaEnhancementError) as empty_exc:
+            enhancer.enhance_query("Q", {}, ["knowledge_expert"])
+        assert empty_exc.value.stage == "ka_012"
+
+
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])

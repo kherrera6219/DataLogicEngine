@@ -6,6 +6,7 @@ remain knowledge-node metadata, not Axis 14 coordinates.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 
@@ -46,12 +47,23 @@ class AcquisitionLifecycleAxis:
         "dispute": "AL7",
     }
 
+    # Case-sensitive acronym matching prevents prose like "so far" from triggering FAR.
+    _KEYWORD_PATTERNS: dict[str, re.Pattern[str]] = {
+        keyword: re.compile(
+            rf"\b{re.escape(keyword.upper())}\b"
+            if keyword == "far"
+            else rf"\b{re.escape(keyword)}\b",
+            0 if keyword == "far" else re.IGNORECASE,
+        )
+        for keyword in KEYWORDS
+    }
+
     def resolve_context(self, axis_data: Any) -> dict[str, Any]:
-        text = str(axis_data or "").lower()
+        text = str(axis_data or "")
         selected = "AL1"
         matched = []
         for keyword, stage in self.KEYWORDS.items():
-            if keyword in text:
+            if self._KEYWORD_PATTERNS[keyword].search(text):
                 selected = stage
                 matched.append(keyword)
 
