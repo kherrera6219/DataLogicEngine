@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-002 |
 | Title | Product change log |
-| Document version | v1.17.12 |
+| Document version | v1.17.13 |
 | Last updated | 2027-01-01 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -21,6 +21,13 @@
 | Requirements and evidence | Commit history and `reports/production-readiness/2026/` |
 
 ## 4.6.0 pre-production source
+
+January 1, 2027 · Search migration checks
+
+- The disabled migration prototype can save progress and recheck the
+  last verified record on restart. Read-only checks on disposable data
+  detect differences from SQL and records left in inactive indexes.
+  [Verification results](docs/VERIFICATION_VALIDATION_REPORT.md#restart-and-inactive-index-checks)
 
 January 1, 2027 · Conversation paging and evaluation safeguards
 

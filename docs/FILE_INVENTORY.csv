@@ -707,10 +707,12 @@ backend\storage\retention.py,11395,.py,2026-12-31 05:34:52 UTC
 backend\storage\runtime_endpoints.py,1165,.py,2026-08-09 05:13:54 UTC
 backend\storage\runtime_migrations.py,11698,.py,2026-12-18 07:07:36 UTC
 backend\storage\runtime_settings.py,12017,.py,2026-12-16 22:41:59 UTC
-backend\storage\semantic_family_verification.py,8875,.py,2027-01-01 23:48:44 UTC
+backend\storage\semantic_family_verification.py,10824,.py,2027-01-01 23:57:18 UTC
 backend\storage\semantic_index_preparation.py,6921,.py,2027-01-01 02:06:36 UTC
 backend\storage\semantic_index_profile.py,9358,.py,2026-12-18 07:07:36 UTC
-backend\storage\semantic_sql_migration.py,13441,.py,2027-01-01 23:43:05 UTC
+backend\storage\semantic_retention_verification.py,6803,.py,2027-01-01 23:57:18 UTC
+backend\storage\semantic_sql_migration.py,18949,.py,2027-01-01 23:56:25 UTC
+backend\storage\semantic_sql_reconciliation.py,7881,.py,2027-01-01 23:57:18 UTC
 backend\storage\store_migration_adapters.py,14579,.py,2026-12-12 06:20:12 UTC
 backend\storage\uninstall_retention.py,3158,.py,2026-12-16 22:41:59 UTC
 backend\storage\user_deletion.py,30308,.py,2027-01-01 02:39:32 UTC
@@ -783,7 +785,7 @@ backend\utils\safe_path.py,603,.py,2026-12-24 08:49:24 UTC
 backend\utils\validation.py,10499,.py,2026-12-16 22:41:59 UTC
 backend\websocket.py,21824,.py,2027-01-01 00:40:07 UTC
 backend\worker_registry.py,2368,.py,2026-12-31 05:34:52 UTC
-CHANGELOG.md,164647,.md,2027-01-01 23:48:33 UTC
+CHANGELOG.md,164999,.md,2027-01-01 23:59:15 UTC
 CODE_OF_CONDUCT.md,9089,.md,2026-03-11 01:16:01 UTC
 COMMERCIAL_LICENSE.md,1725,.md,2026-10-30 17:08:35 UTC
 config.py,4838,.py,2027-01-01 01:40:14 UTC
@@ -1237,7 +1239,7 @@ docs\THIRD_PARTY_SOFTWARE_INDEX.md,12988,.md,2026-12-31 05:34:52 UTC
 docs\TROUBLESHOOTING_SUPPORT_GUIDE.md,13023,.md,2026-12-31 05:34:52 UTC
 docs\user\README.md,1322,.md,2026-12-26 08:39:00 UTC
 docs\USER_GUIDE.md,41843,.md,2027-01-01 23:48:34 UTC
-docs\VERIFICATION_VALIDATION_REPORT.md,142843,.md,2027-01-01 23:48:34 UTC
+docs\VERIFICATION_VALIDATION_REPORT.md,144757,.md,2027-01-01 23:59:15 UTC
 docs\VULNERABILITY_MANAGEMENT.md,8811,.md,2027-01-01 02:10:41 UTC
 evals\__init__.py,85,.py,2026-12-26 06:43:53 UTC
 evals\__main__.py,5140,.py,2026-12-31 06:54:35 UTC
@@ -1680,7 +1682,7 @@ frontend\types\electron.d.ts,4818,.ts,2026-07-14 09:25:11 UTC
 frontend\vitest.config.ts,953,.ts,2026-10-27 01:37:56 UTC
 frontend\vitest.setup.ts,1087,.ts,2026-05-22 06:33:58 UTC
 frontend\vitest.shims.d.ts,52,.ts,2026-01-28 18:00:50 UTC
-HANDOFF.md,82082,.md,2027-01-01 23:48:34 UTC
+HANDOFF.md,82531,.md,2027-01-01 23:59:15 UTC
 LICENSE,1103,,2026-10-30 17:08:35 UTC
 main.py,2187,.py,2026-12-28 04:24:30 UTC
 migrations\alembic.ini,857,.ini,2026-01-06 20:11:25 UTC
@@ -3079,11 +3081,13 @@ tests\storage\test_pr90_volume_diagnostics.py,6398,.py,2026-12-31 05:34:52 UTC
 tests\storage\test_prepare_semantic_index_cli.py,2195,.py,2026-10-27 20:08:30 UTC
 tests\storage\test_restore_managed_backup.py,12668,.py,2027-01-01 02:39:29 UTC
 tests\storage\test_retention_delete_parity.py,24489,.py,2027-01-01 02:41:00 UTC
-tests\storage\test_semantic_family_real_chroma.py,4671,.py,2027-01-01 23:44:53 UTC
+tests\storage\test_semantic_family_real_chroma.py,7622,.py,2027-01-01 23:58:34 UTC
 tests\storage\test_semantic_family_verification.py,8150,.py,2027-01-01 23:44:53 UTC
 tests\storage\test_semantic_index_preparation.py,6804,.py,2027-01-01 02:06:42 UTC
 tests\storage\test_semantic_index_profile.py,10419,.py,2027-01-01 23:14:03 UTC
-tests\storage\test_semantic_sql_migration.py,14395,.py,2027-01-01 23:43:09 UTC
+tests\storage\test_semantic_retention_verification.py,8248,.py,2027-01-01 23:57:18 UTC
+tests\storage\test_semantic_sql_migration.py,23778,.py,2027-01-01 23:56:25 UTC
+tests\storage\test_semantic_sql_reconciliation.py,13486,.py,2027-01-01 23:56:27 UTC
 tests\storage\test_semantic_sql_sources.py,5025,.py,2026-10-29 20:15:02 UTC
 tests\test_app_security.py,751,.py,2026-12-16 22:42:00 UTC
 tests\test_config.py,3385,.py,2026-12-16 22:42:00 UTC
@@ -3320,5 +3324,5 @@ tests\windows\test_ocr_fetch.ps1,2009,.ps1,2027-01-01 10:22:17 UTC
 tests\windows\test_windows_platform.py,2039,.py,2026-12-16 22:42:00 UTC
 tests\windows\verify_registry.ps1,799,.ps1,2026-01-30 05:59:22 UTC
 THIRD-PARTY-NOTICES.txt,4620,.txt,2027-01-01 09:22:44 UTC
-TODO.md,146145,.md,2027-01-01 23:48:33 UTC
+TODO.md,146474,.md,2027-01-01 23:59:15 UTC
 wsgi.py,767,.py,2027-01-01 02:07:19 UTC

@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-006 |
 | Title | Current checkpoint and next action |
-| Document version | v1.44.0 |
+| Document version | v1.45.0 |
 | Last updated | 2027-01-01 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -170,10 +170,17 @@ Preserve source authorization and freshness checks.
 At `3d886d65` a batch pins its installation, profile, revision and managed
 Chroma destination. The [migration tests](tests/storage/test_semantic_sql_migration.py)
 at `46177132` exercise cancellation, retry and changes between families.
-The lock now covers one family at a time. Its duration still depends on
-the model and store. Use disposable stores to qualify durable checkpoints,
-full SQL parity, inactive-index deletion, restart, concurrent writes and
-rollback before considering cutover.
+The lock covers one family at a time. Its duration still depends on
+the model and store.
+
+The [restart and inactive-index checks](docs/VERIFICATION_VALIDATION_REPORT.md#restart-and-inactive-index-checks)
+exercise the disabled coordinator and read-only verifiers on disposable
+data. A saved cursor identifies the last verified family. Earlier rows can
+still change. Compare all authoritative records and all candidate IDs
+before any cutover. Deleting from one profile left records in another.
+Next, qualify profile discovery, deletion propagation, bounded lock time,
+restart, SQL parity, concurrent writes and rollback on disposable managed
+services. The verifiers cannot perform cleanup or change routing.
 Keep the old index available for recovery. Obtain separate approval before
 activating a different index or touching retained records.
 

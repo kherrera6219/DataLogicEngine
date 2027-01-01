@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ASR-002 |
 | Title | Verification and validation plan and report |
-| Document version | v1.12.0 |
+| Document version | v1.13.0 |
 | Last updated | 2027-01-01 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -205,6 +205,38 @@ before reading the runtime. No retained data, live destination, installed
 service or index cutover was used. One family per lock does not bound
 elapsed time. Durable checkpoint recovery, inactive-index deletion, full
 SQL parity, concurrent cutover and rollback remain open.
+
+## Restart and inactive-index checks
+
+**January 1, 2027 · R-3.** The [disabled coordinator](../backend/storage/semantic_sql_migration.py)
+at `7f52a45e` uses a 48-byte checkpoint for each source kind. A checksum
+binds the last SQL UUID to the installation, model, profile and collection.
+It detects accidental corruption. An interrupted child process left the
+previous UUID before replacement and the new UUID after replacement.
+In both cases the next process acquired the lock and advanced again.
+The simulated coordinator rechecked the last source and vector family
+on resume. A changed destination or missing source stopped the batch.
+
+The [read-only comparison](../backend/storage/semantic_sql_reconciliation.py)
+checked the complete in-memory SQLite fixture against disposable embedded
+Chroma 1.5.9. One knowledge record produced one vector. Twenty messages
+produced 60 vectors. Both cases rejected a changed owner, a substituted
+vector and an orphan that left the total count unchanged. The test used
+synthetic embeddings and the embedded Rust interface for vector-only
+provisioning. The Python creation helper adds a legacy embedding setting
+that the existing profile check rejects.
+
+The [deletion check](../backend/storage/semantic_retention_verification.py)
+found remaining chat and knowledge records in a second synthetic profile
+after deletion in the first. It also detected a mislabeled child by its
+independent message ID. It checks only supplied profiles and targets.
+
+On Windows, 153 focused checks passed with Python 3.11. The Python 3.13
+run passed the same checks plus three embedded Chroma cases, 156 total.
+There were no failures, skips or collection or setup errors. The checks
+used disposable data and left staging disabled. Managed PostgreSQL and
+Chroma, discovery and deletion across all profiles, lock duration, changes
+behind a saved cursor, concurrent cutover and rollback remain open.
 
 ## Private evaluation intake
 
