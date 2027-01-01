@@ -1,4 +1,4 @@
-"""UP-4.8 AST import boundary gate and adapter-safety tests for core/."""
+"""UP-4.8 / UP-7.17 AST import boundary gate and adapter-safety tests for core/."""
 
 from __future__ import annotations
 
@@ -12,11 +12,11 @@ from unittest.mock import Mock
 
 import pytest
 
+from scripts.check_circular_deps import analyze_dependencies
 from scripts.find_core_backend_inversions import inspect_file
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 _MARKER = re.compile(r"\binversion[:]ok\b")
-_TASK_ID = re.compile(r"\b(?:CR-[A-G]\d+|UP-\d+\.\d+)\b")
 
 
 def _is_backend_import(node: ast.AST) -> bool:
@@ -37,23 +37,20 @@ def _iter_core_files() -> list[Path]:
     )
 
 
-def test_core_has_no_unannotated_backend_imports_or_invalid_markers():
+def test_core_has_no_backend_imports_or_inversion_markers():
     violations: list[str] = []
     for path in _iter_core_files():
         rel = path.relative_to(REPO_ROOT).as_posix()
         text = path.read_text(encoding="utf-8-sig")
-        findings = inspect_file(path, REPO_ROOT)
-        for item in findings:
-            if item.status != "referenced":
-                violations.append(
-                    f"{rel}:{item.line} [{item.status}] {item.statement}".rstrip()
-                )
+        for item in inspect_file(path, REPO_ROOT):
+            violations.append(
+                f"{rel}:{item.line} [{item.status}] {item.statement}".rstrip()
+            )
         for token in tokenize.generate_tokens(io.StringIO(text).readline):
             if token.type == tokenize.COMMENT and _MARKER.search(token.string):
-                if not _TASK_ID.search(token.string):
-                    violations.append(
-                        f"{rel}:{token.start[0]} [missing-task-id] {token.string}"
-                    )
+                violations.append(
+                    f"{rel}:{token.start[0]} [inversion-marker] {token.string}"
+                )
     assert not violations, "core -> backend boundary violations:\n" + "\n".join(
         violations
     )
@@ -72,6 +69,37 @@ def test_core_has_no_module_level_backend_imports():
     assert not top_level, "module-level core -> backend imports:\n" + "\n".join(
         top_level
     )
+
+
+def test_python_import_graph_has_zero_cycles():
+    result = analyze_dependencies(REPO_ROOT, ("backend", "core"))
+    assert result["parse_errors"] == [], result["parse_errors"]
+    assert result["cycle_count"] == 0, result["cycles"]
+    assert result["cycles"] == []
+    assert result["passed"] is True
+
+
+def test_core_ports_registry_round_trip_and_missing_error():
+    from core.ports import (
+        PortNotRegisteredError,
+        clear_port,
+        register_port,
+        resolve_port,
+    )
+
+    name = "_test_up_7_17_ephemeral_port"
+    clear_port(name)
+    with pytest.raises(PortNotRegisteredError) as exc_info:
+        resolve_port(name)
+    assert isinstance(exc_info.value, ImportError)
+    sentinel = object()
+    try:
+        register_port(name, sentinel)
+        assert resolve_port(name) is sentinel
+    finally:
+        clear_port(name)
+    with pytest.raises(PortNotRegisteredError):
+        resolve_port(name)
 
 
 def test_ka_compatibility_adapters_injection_and_fallback():

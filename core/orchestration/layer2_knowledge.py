@@ -15,6 +15,8 @@ import logging
 from datetime import datetime, UTC
 from typing import Dict, List, Any, Optional
 
+from core.ports import resolve_port
+
 logger = logging.getLogger(__name__)
 
 
@@ -42,8 +44,8 @@ class Layer2KnowledgeEngine:
             config: Optional configuration dictionary
             graph_manager: Optional graph manager for knowledge traversal
             memory_graph_getter: Optional callable returning a UnifiedMemoryGraph instance.
-                When provided, used instead of the lazy backend import in
-                ``_find_live_graph_links``.
+                When provided, used instead of the registered ``uskd_memory_graph``
+                port in ``_find_live_graph_links``.
         """
         self.config = config or {}
         self.graph_manager = graph_manager
@@ -330,9 +332,7 @@ class Layer2KnowledgeEngine:
             if self._memory_graph_getter is not None:
                 get_uskd_memory_graph = self._memory_graph_getter
             else:
-                from backend.storage import (
-                    get_uskd_memory_graph,
-                )  # inversion:ok (see tests/unit/test_cr_d4_optional_imports.py::test_graph_links_do_not_invent_missing_neighbors) CR-D4 — injected or lazy optional graph
+                get_uskd_memory_graph = resolve_port("uskd_memory_graph")
 
             graph = get_uskd_memory_graph()
             anchors = []

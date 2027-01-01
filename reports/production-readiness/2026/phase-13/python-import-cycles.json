@@ -1,9 +1,9 @@
 {
   "cycle_count": 0,
   "cycles": [],
-  "module_count": 588,
+  "module_count": 680,
   "parse_errors": [],
   "passed": true,
-  "scanned_files": 588,
+  "scanned_files": 680,
   "schema_version": "dle.python-import-analysis.v1"
 }

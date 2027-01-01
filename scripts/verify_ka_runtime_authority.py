@@ -107,10 +107,21 @@ def _verify_runtime_boundaries() -> list[str]:
     canonical_module = "from backend.knowledge_algorithms.controller import"
     adapter_module = ROOT / "core" / "knowledge_algorithm" / "ka_adapter.py"
     adapter_text = adapter_module.read_text(encoding="utf-8")
-    if canonical_module not in adapter_text or (
-        "CanonicalKAController" not in adapter_text
-        and "get_ka_controller" not in adapter_text
-    ):
+    core_ports_module = ROOT / "backend" / "core_ports.py"
+    core_ports_text = core_ports_module.read_text(encoding="utf-8")
+    delegates_via_direct_import = canonical_module in adapter_text and (
+        "CanonicalKAController" in adapter_text or "get_ka_controller" in adapter_text
+    )
+    delegates_via_port = (
+        'resolve_port("ka_runtime")' in adapter_text
+        and 'register_port("ka_runtime", _load_ka_runtime)' in core_ports_text
+        and "backend.knowledge_algorithms.controller" in core_ports_text
+        and (
+            "CanonicalKAController" in core_ports_text
+            or "get_ka_controller" in core_ports_text
+        )
+    )
+    if not (delegates_via_direct_import or delegates_via_port):
         errors.append(
             "core/knowledge_algorithm/ka_adapter.py: "
             "does not delegate to CanonicalKAController"

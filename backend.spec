@@ -111,7 +111,7 @@ a = Analysis(
         'graphql.error',
         'sqlalchemy.dialects.postgresql',
         'sqlalchemy.pool',
-    ] + collect_submodules('chromadb', filter=chroma_runtime_submodule) + collect_submodules('ukg_sdk', filter=runtime_submodule) + collect_submodules('backend.desktop', filter=runtime_submodule) + collect_submodules('backend.ingestion', filter=runtime_submodule) + collect_submodules('backend.dsqp', filter=runtime_submodule) + collect_submodules('backend.dmrf', filter=runtime_submodule) + collect_submodules('backend.knowledge_algorithms', filter=runtime_submodule) + collect_submodules('backend.local_model_acceleration', filter=runtime_submodule) + collect_submodules('core.self_evolving', filter=runtime_submodule),
+    ] + collect_submodules('chromadb', filter=chroma_runtime_submodule) + collect_submodules('ukg_sdk', filter=runtime_submodule) + collect_submodules('backend.desktop', filter=runtime_submodule) + collect_submodules('backend.ingestion', filter=runtime_submodule) + collect_submodules('backend.dsqp', filter=runtime_submodule) + collect_submodules('backend.dmrf', filter=runtime_submodule) + collect_submodules('backend.knowledge_algorithms', filter=runtime_submodule) + collect_submodules('core.self_evolving', filter=runtime_submodule),
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],

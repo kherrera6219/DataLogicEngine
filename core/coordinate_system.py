@@ -22,6 +22,8 @@ from datetime import datetime, UTC
 from typing import Dict, List, Any, Optional, Tuple
 from dataclasses import dataclass, field
 
+from core.ports import resolve_port
+
 logger = logging.getLogger(__name__)
 
 
@@ -883,9 +885,7 @@ class CrosswalkTraversal:
     def _get_octopus_connections(self, hub_id: int) -> List[Dict[str, Any]]:
         """Get octopus hub connections from Neo4j with static fallback."""
         try:
-            from backend.storage import (
-                get_graph_store,
-            )  # inversion:ok (see tests/unit/test_cr_d4_optional_imports.py::test_octopus_uses_live_rows_or_static_links) CR-D4 — optional Neo4j octopus traversal with static fallback
+            get_graph_store = resolve_port("graph_store")
 
             rows = get_graph_store().cached_run_query(
                 """

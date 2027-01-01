@@ -8,7 +8,9 @@ New callers should pass an explicit ``runtime`` / ``controller`` implementing
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Callable, Protocol
+from typing import Any, Callable, Protocol, cast
+
+from core.ports import resolve_port
 
 
 class KAControllerProtocol(Protocol):
@@ -33,23 +35,6 @@ class KARuntimeBundle:
 
 
 def load_default_ka_runtime() -> KARuntimeBundle:
-    """Resolve the canonical backend KA runtime when callers do not inject one."""
-    from backend.knowledge_algorithms.contracts import (
-        KAExecutionContext,
-        KAExecutionMode,
-        KAExecutionRequest,
-    )  # inversion:ok (see tests/unit/test_import_boundaries.py::test_ka_compatibility_adapters_injection_and_fallback) UP-4.8 — lazy default runtime for legacy KA facades
-    from backend.knowledge_algorithms.controller import (
-        get_ka_controller,
-    )  # inversion:ok (see tests/unit/test_import_boundaries.py::test_ka_compatibility_adapters_injection_and_fallback) UP-4.8 — lazy default controller for legacy KA facades
-    from backend.knowledge_algorithms.manifest import (
-        normalize_ka_id,
-    )  # inversion:ok (see tests/unit/test_import_boundaries.py::test_ka_compatibility_adapters_injection_and_fallback) UP-4.8 — lazy default KA ID normalizer for legacy KA facades
-
-    return KARuntimeBundle(
-        controller=get_ka_controller(),
-        context_factory=KAExecutionContext,
-        mode_enum=KAExecutionMode,
-        request_factory=KAExecutionRequest,
-        id_normalizer=normalize_ka_id,
-    )
+    """Resolve the registered default KA runtime port when callers do not inject one."""
+    loader = resolve_port("ka_runtime")
+    return cast(KARuntimeBundle, loader())

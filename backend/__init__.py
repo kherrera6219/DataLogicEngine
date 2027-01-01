@@ -2,7 +2,10 @@ from flask import Flask, jsonify
 from flask_cors import CORS
 from flask_jwt_extended import JWTManager
 import os
+from backend.core_ports import register_default_core_ports
 from backend.utils.cors_policy import resolve_service_cors_policy
+
+register_default_core_ports()
 
 
 def _required_secret_config(name: str, *, pytest_default: str) -> str:

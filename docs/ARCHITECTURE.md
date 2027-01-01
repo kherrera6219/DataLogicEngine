@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ENG-001 |
 | Title | System architecture description |
-| Document version | v5.4.6 |
+| Document version | v5.4.7 |
 | Last updated | 2026-12-31 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -316,6 +316,38 @@ the `google.golang.org/grpc` upgrade in `4.40-dle.1`), and cross-store backup
 coordination requiring a single encrypted 6-component `.dlebackup` archive
 (`postgresql`, `redis`, `neo4j`, `chroma`, `minio` key, `retained`) rather than
 per-store file copies.
+
+#### Windows 11 five-service resource budget (`UP-7.13`)
+
+The table below separates **configured container ceilings** enforced in code
+([`data_plane_delivery.py`](../backend/runtime/data_plane_delivery.py) and
+[`podman_data_plane.py`](../backend/runtime/podman_data_plane.py)) from
+**unmeasured host runtime metrics**. Configured ceilings are hard Podman flags
+(`--memory`, `--cpus`, `--pids-limit`, `--tmpfs`), not measured idle/peak RSS
+or disk usage benchmarks.
+
+| Service | Memory ceiling (configured) | CPU ceiling (configured) | PIDs limit (configured) | `tmpfs` budget (configured) | Notable service-level limits (configured) |
+|---|---:|---:|---:|---:|---|
+| PostgreSQL (`postgresql`) | 1,024 MiB (1.0 GiB) | 1.0 vCPU | 256 | 80 MiB (`/var/run/postgresql` 16 MiB, `/tmp` 64 MiB) | `scram-sha-256` local/host auth |
+| Redis (`redis`) | 512 MiB (0.5 GiB) | 0.5 vCPU | 128 | 32 MiB (`/tmp` 32 MiB) | Content-free coordination and rate limiting |
+| Neo4j (`neo4j`) | 2,048 MiB (2.0 GiB) | 1.5 vCPU | 512 | 256 MiB (`/tmp` 256 MiB) | Heap `384m` init / `768m` max; pagecache `384m` |
+| ChromaDB (`chroma`) | 1,536 MiB (1.5 GiB) | 1.0 vCPU | 256 | 128 MiB (`/tmp` 128 MiB) | `ANONYMIZED_TELEMETRY=FALSE`; persistent `/data` |
+| SeaweedFS `4.40-dle.1` (`object_store_candidate`) | 1,024 MiB (1.0 GiB) | 1.0 vCPU | 256 | 64 MiB (`/tmp` 64 MiB) | `volumeSizeLimitMB=1024`; `fileSizeLimitMB=64`; `concurrentUploadLimitMB=64`; `concurrentFileUploadLimit=8` |
+| **Total configured ceiling** | **6,144 MiB (6.0 GiB)** | **5.0 vCPU** | **1,408** | **560 MiB** | Enforced per installation container group |
+
+**Measurement status:**
+
+- **Configured / enforced:** All memory, CPU, PID, `tmpfs`, JVM heap/pagecache,
+  and SeaweedFS volume/upload limits above come directly from source code.
+- **Measured (scoped test artifact only):** SeaweedFS disposable volume
+  disk-full failure and recovery was exercised on a `512 MiB` disposable
+  `tmpfs` mount during Windows qualification
+  ([seaweedfs-qualification-summary.md](../reports/production-readiness/2026/phase-03/seaweedfs-qualification-summary.md)).
+- **Not yet measured (open release requirement):** Clean-host Windows 11 WSL2
+  VM idle/peak working-set RAM, per-container steady-state RSS, cold-start and
+  warm-start probe latency, and minimum/recommended host disk footprint remain
+  unmeasured and must be captured on the target hardware profile before release
+  authorization (see [INSTALLATION_GUIDE.md](INSTALLATION_GUIDE.md)).
 
 DataLogicEngine is a local-first AI governance and knowledge-reasoning platform. It is not centered on a single LLM call. The architecture is built around a governed request lifecycle:
 
@@ -1057,6 +1089,42 @@ The current validation architecture includes:
 
 `docs/VERIFICATION_VALIDATION_REPORT.md` records the quality baseline and required release gates.
 
+### Modularization status (`UP-7.13`) and `CU-3` split roadmap
+
+Wave 7C extracts cohesive, side-effect-free helpers with zero behavior changes
+and full re-export compatibility for existing imports and test patch targets:
+
+| Source module | Before | After | Extracted helper module | Lines |
+|---|---:|---:|---|---:|
+| [`frontend/electron/main.ts`](../frontend/electron/main.ts) | 2,075 | 2,027 | [`frontend/electron/csp-hashes.ts`](../frontend/electron/csp-hashes.ts) | 61 |
+| [`backend/routes/mcp_routes.py`](../backend/routes/mcp_routes.py) | 2,312 | 2,130 | [`backend/routes/mcp_schemas.py`](../backend/routes/mcp_schemas.py) | 234 |
+
+- `frontend/electron/csp-hashes.ts` holds `extractInlineScriptHashes` and
+  `desktopContentSecurityPolicyForBackendPort` with zero Electron `app` or
+  `BrowserWindow` imports; both remain re-exported from `main.ts`.
+- `backend/routes/mcp_schemas.py` holds the six Pydantic request DTOs
+  (`_MCPServerCreateDTO`, `_MCPClientCreateDTO`, `_MCPConsentApproveDTO`,
+  `_MCPToolCallDTO`, `_MCPPromptGetDTO`, `_MCPConsoleDTO`), `_SEMVER_RE`,
+  `_CALLER_IDENTITY_CONTEXT_FIELDS`, `_validate_non_empty_schema`,
+  `_validation_error_response`, `_caller_supplied_identity_context`,
+  `_without_caller_context`, and `validate_server_create_schemas`; all
+  existing private and public symbols remain re-exported from `mcp_routes.py`.
+
+**Sequential 1-module-per-PR `CU-3` roadmap** for the remaining files over
+1,500 lines (preserve public exports and `unittest.mock.patch` targets on each
+PR):
+
+| Order | File | Current lines | Planned extraction boundary |
+|---:|---|---:|---|
+| 1 | [`backend/governed_execution/orchestrator.py`](../backend/governed_execution/orchestrator.py) | 3,584 | Separate stage dispatch helpers, provider/refinement execution helpers, and finalization/trace-binding helpers behind `GovernedExecutionOrchestrator`. |
+| 2 | [`app.py`](../app.py) | 2,689 | Separate middleware/security-header setup, blueprint registration, and compatibility error/health hooks out of `create_app()`. |
+| 3 | [`backend/governed_execution/ten_layers.py`](../backend/governed_execution/ten_layers.py) | 2,426 | Split candidate-preparation stages (L1–L5) and validation/release stages (L6–L10) behind the existing layer facade. |
+| 4 | [`core/orchestration/refinement_orchestrator.py`](../core/orchestration/refinement_orchestrator.py) | 2,133 | Split refinement step handlers and proposal/state builders behind the existing orchestrator API. |
+
+**Owner gate (`HD-8`):** Legacy prototype modules and their associated tests
+(`quad_engine`, `sekre_engine`) remain untouched pending explicit owner
+disposition under `HD-8`.
+
 ## Reviewer architecture path
 
 A technical reviewer should inspect these controlled documents first:
@@ -1084,6 +1152,17 @@ Then inspect these implementation files:
 11. `backend/storage/connection_manager.py`
 12. `frontend/components/Chat/LiveTracePanel.tsx`
 13. `.github/workflows/ci.yml`
+
+## Change notes for v5.4.7
+
+1. Added the `UP-7.13` modularization summary (exact line counts before/after
+   for `frontend/electron/main.ts` and `backend/routes/mcp_routes.py`) and the
+   sequential 1-module-per-PR `CU-3` split roadmap for the remaining four
+   `>1,500`-line modules, noting the `HD-8` owner gate for legacy prototype
+   test retirements (`quad_engine`, `sekre_engine`).
+2. Added the Windows 11 five-service resource-budget summary separating
+   configured Podman container ceilings (6,144 MiB memory, 5.0 vCPU, 1,408
+   PIDs, 560 MiB `tmpfs`) from unmeasured host runtime metrics.
 
 ## Change notes for v5.4.6
 

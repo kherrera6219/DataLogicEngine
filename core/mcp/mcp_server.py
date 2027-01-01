@@ -13,7 +13,7 @@ import time
 from typing import Dict, List, Optional, Any, Callable
 import logging
 
-from backend.observability.context import (
+from core.observability.context import (
     bound_trace_span,
     current_parent_span_id,
     current_span_id,

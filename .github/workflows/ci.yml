@@ -306,6 +306,24 @@ jobs:
       env:
         PYTHONPATH: "."
 
+    - name: Config schema parity guard
+      run: |
+        python scripts/verify_config_schema_parity.py --check
+      env:
+        PYTHONPATH: "."
+
+    - name: AI system card parity guard
+      run: |
+        python scripts/generate_system_card.py --check
+      env:
+        PYTHONPATH: "."
+
+    - name: KA runtime authority guard
+      run: |
+        python scripts/verify_ka_runtime_authority.py --no-write
+      env:
+        PYTHONPATH: "."
+
     - name: Run API contract tests
       run: |
         python -m pytest -q --no-cov tests/contract/

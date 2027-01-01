@@ -2,6 +2,7 @@
 
 | Field | Value |
 |---|---|
+| Document version | v1.0.1 |
 | Last reviewed | 2026-12-31 |
 | Applies to | `.github/workflows/ci.yml` |
 
@@ -98,6 +99,9 @@ accessibility conformance.
 | Route uniqueness | `python scripts/verify_route_uniqueness.py` |
 | OpenAPI parity | `python -m pytest -q --no-cov tests/unit/test_openapi_parity.py -rE` |
 | Import boundary (`core -> backend`) | `python -m pytest -q --no-cov tests/unit/test_import_boundaries.py -rE` |
+| Config schema parity | `python scripts/verify_config_schema_parity.py --check` |
+| AI system card parity | `python scripts/generate_system_card.py --check` |
+| KA runtime authority | `python scripts/verify_ka_runtime_authority.py --no-write` (see Wave 7C follow-up note below) |
 | Single governed path | `tests/governed_execution/test_single_path.py` (suite) |
 | Security wiring | `tests/security/test_security_module_wiring.py` (suite) |
 | PostgreSQL User concurrency (16 cases, zero skips) | `tests/unit/test_user_model_concurrency.py` in `postgres-metering` |
@@ -123,6 +127,64 @@ Optional CI hooks (excluded from `docker-build.needs` so default runs without op
   - Live paid Anthropic acceptance receipt remains pending an external paid API key run per `OG-04`/`OG-07`.
   - Live PostgreSQL 18.4 execution of `G09.postgresql` (`sql_sent_to_server > 0`) and `tests/unit/test_user_model_concurrency.py` remains pending a PG 18.4 host or GitHub `postgres-metering` CI run (the local Windows workstation has no PG 18.4 installed; port 5432 is bound by another project's `devonz-db` `pgvector/pgvector:pg15` container).
   - Committed production effects for the 57 effect-oriented KAs remain `unverified` pending installed/production receipt evidence; see `reports/remediation/UP-4.15_UP-4.16_QA_STATUS.md`.
+
+## Wave 7C quality & architecture checkpoint (2026-12-31 — UP-7.14 / UP-7.15 / UP-7.17)
+
+### Architecture boundaries (`UP-7.17`)
+
+- **Zero `core -> backend` inversions** and **zero `# inversion:ok` markers in `core/`** (`core/observability/context.py` owns W3C trace context; `core/ports.py` and `backend/core_ports.py` register the 6 lazy adapters).
+- **Zero Python import cycles:** `reports/production-readiness/2026/phase-13/python-import-cycles.json` (`680` files, `cycle_count: 0`, `cycles: []`, `parse_errors: []`, `passed: true`).
+- **Packaging cleanup:** removed stale `backend.local_model_acceleration` collection entry from `backend.spec`.
+- Enforced by `tests/unit/test_import_boundaries.py`.
+
+### Scoped `mypy --strict` and Ruff expansion (`UP-7.14`)
+
+- **Baseline:** `config/mypy-baseline.json` remains `total: 0` across `backend`, `core`, `app.py`, and `sdk`.
+- **Strict override (`pyproject.toml`):** `disallow_untyped_defs = true`, `no_implicit_optional = true`, `warn_redundant_casts = true`, `warn_unused_ignores = true`, `check_untyped_defs = true` enabled for `core.ports`, `core.security.*`, `core.observability.*`, `backend.config.*`, `backend.prompts.registry`, `backend.services.hybrid_bm25`, and `backend.governed_execution.layer_contracts` (fixed 6 missing `Iterator[bytes]` / `AsyncIterator[bytes]` return annotations in `core/security/egress_guard.py`; zero `# type: ignore`).
+- **Repo-wide `mypy --strict` backlog:** `3,130` error lines measured via `mypy --strict --no-error-summary backend core app.py sdk` (2026-12-31). Future PRs expand strict overrides package-by-package.
+- **Ruff (`0.15.0`) active selection:** `["E4", "E7", "E9", "F", "B", "T10", "W605", "PLE"]` (`B904` is already included in `B`). Passes with `0` warnings and `1,540` files formatted.
+- **Probed Ruff backlog (deferred to avoid blind mass rewrites):**
+
+| Rule set | Total warnings | Auto-fixable (`--fix`) | Hidden unsafe fixes | Notes |
+|---|---:|---:|---:|---|
+| `T10` / `W605` / `PLE` / `B904` | 0 | 0 | 0 | Enabled (`B904` via `B`) |
+| `PIE` | 33 | 27 | 6 | `PIE790` (21), `PIE807` (6), `PIE810` (6) |
+| `C4` | 42 | 19 | 23 | `C420` (19), `C408` (7), `C401` (6), `C405` (6), `C416` (4) |
+| `SIM` | 190 | 54 | 49 | Led by `SIM117` (79), `SIM102` (25), `SIM105` (18) |
+| `BLE` | 667 | 0 | 0 | `BLE001` blind `except` ratchet target |
+| `RUF` | 903 | 410 | 62 | Led by `RUF010` (273), `RUF001` (259), `RUF100` (107), `RUF012` (86) |
+| `UP` | 3,664 | 3,327 | 24 | Led by `UP006` (2,097), `UP045` (1,014), `UP035` (369) |
+
+### CI parity gates and workflow pin integrity
+
+- Added three deterministic parity guards in `backend-test` (`.github/workflows/ci.yml`), keeping **100% 40-char SHA action pins** (`105` references, `0` errors via `scripts/verify_workflow_pins.py`):
+  - `python scripts/verify_config_schema_parity.py --check` (`pass`: `settings=67 env_template=79 shared=24 child_os=34 doc_tokens=4 issues=0`).
+  - `python scripts/generate_system_card.py --check` (`pass`: system card current).
+  - `python scripts/verify_ka_runtime_authority.py --no-write` (**follow-up required:** fails after `UP-7.17` moved the `CanonicalKAController` import from `core/knowledge_algorithm/ka_adapter.py` into `backend/core_ports.py`; script check must be updated to recognize `core.ports.resolve_port("ka_runtime")` and `backend/core_ports.py`).
+
+### Live 5-store CI matrix and coverage ratchet target
+
+| Store | CI status |
+|---|---|
+| PostgreSQL 18.4 | Live in `postgres-metering` (G09 9 cases, gateway admission 6 cases, `test_user_model_concurrency.py` 16 cases; zero skips) |
+| Neo4j 5.26.28 | Opt-in job `neo4j-memory-integration` gated on `vars.ENABLE_NEO4J_CI == 'true'` (digest-pinned) |
+| ChromaDB | Synthetic-test-only hash-lock `requirements-test-chroma.lock` (excluded from desktop installer; advisories tracked in Wave 4B above) |
+| SeaweedFS | Mock/fault-injection chaos tests in default suite; live CI service container not yet enabled |
+| Redis | Mock/fault-injection chaos tests in default suite; live CI service container not yet enabled |
+
+- **Coverage ratchet target:** `>=88%` SOTA target; `python-coverage-gate` remains enforced at **`--minimum 80`** pending measured merged Windows + Linux CI coverage proof.
+
+### Phase 7 property, fuzz, chaos, and SOTA test inventory
+
+- `tests/mcp/test_mcp_sota_redteam.py`
+- `tests/security/test_guardrails_redteam_sota.py`
+- `tests/integration/test_runtime_chaos_fault_injection.py`
+- `tests/integration/test_provider_chaos_failover.py`
+- `tests/storage/test_memory_crash_fuzz.py`
+- `tests/integration/test_windows_concurrency_soak.py`
+- `tests/storage/test_hybrid_rag_sota.py`
+- `tests/evaluation/test_sota_calibration_ratchet.py`
+- `tests/contract/test_multi_surface_parity.py`
 
 ## Packaging smoke
 

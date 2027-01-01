@@ -9,7 +9,7 @@ import os
 import re
 import threading
 import uuid
-from typing import Any, Callable, NoReturn, cast
+from typing import Any, AsyncIterator, Callable, Iterator, NoReturn, cast
 from urllib.parse import unquote, urlsplit
 
 import httpx
@@ -351,7 +351,7 @@ class _CountingSyncRequest(httpx.SyncByteStream):
     def __init__(self, stream: httpx.SyncByteStream, audit: _AuditAttempt) -> None:
         self.stream, self.audit = stream, audit
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[bytes]:
         for chunk in self.stream:
             self.audit.count(outgoing=True, size=len(chunk))
             yield chunk
@@ -364,7 +364,7 @@ class _CountingSyncResponse(httpx.SyncByteStream):
     def __init__(self, stream: httpx.SyncByteStream, audit: _AuditAttempt) -> None:
         self.stream, self.audit = stream, audit
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[bytes]:
         try:
             for chunk in self.stream:
                 self.audit.count(outgoing=False, size=len(chunk))
@@ -383,7 +383,7 @@ class _CountingAsyncRequest(httpx.AsyncByteStream):
     def __init__(self, stream: httpx.AsyncByteStream, audit: _AuditAttempt) -> None:
         self.stream, self.audit = stream, audit
 
-    async def __aiter__(self):
+    async def __aiter__(self) -> AsyncIterator[bytes]:
         async for chunk in self.stream:
             self.audit.count(outgoing=True, size=len(chunk))
             yield chunk
@@ -396,7 +396,7 @@ class _CountingAsyncResponse(httpx.AsyncByteStream):
     def __init__(self, stream: httpx.AsyncByteStream, audit: _AuditAttempt) -> None:
         self.stream, self.audit = stream, audit
 
-    async def __aiter__(self):
+    async def __aiter__(self) -> AsyncIterator[bytes]:
         try:
             async for chunk in self.stream:
                 self.audit.count(outgoing=False, size=len(chunk))
@@ -553,7 +553,7 @@ class _CountingAsyncX2Request(httpx2.AsyncByteStream):
     def __init__(self, stream: httpx2.AsyncByteStream, audit: _AuditAttempt) -> None:
         self.stream, self.audit = stream, audit
 
-    async def __aiter__(self):
+    async def __aiter__(self) -> AsyncIterator[bytes]:
         async for chunk in self.stream:
             self.audit.count(outgoing=True, size=len(chunk))
             yield chunk
@@ -566,7 +566,7 @@ class _CountingAsyncX2Response(httpx2.AsyncByteStream):
     def __init__(self, stream: httpx2.AsyncByteStream, audit: _AuditAttempt) -> None:
         self.stream, self.audit = stream, audit
 
-    async def __aiter__(self):
+    async def __aiter__(self) -> AsyncIterator[bytes]:
         try:
             async for chunk in self.stream:
                 self.audit.count(outgoing=False, size=len(chunk))
