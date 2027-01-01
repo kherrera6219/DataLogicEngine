@@ -24,6 +24,14 @@ class UsageUnavailable(RuntimeError):
     """Daily consumption could not be established for a metered request."""
 
 
+class PromptTemplateUnavailable(RuntimeError):
+    """A requested prompt template or pinned version could not be resolved."""
+
+
+class RoutingPolicyUnavailable(RuntimeError):
+    """A requested routing policy or pinned version could not be resolved."""
+
+
 @dataclass
 class GovernanceDecision:
     ok: bool
@@ -86,32 +94,97 @@ class AIGovernanceEngine:
     def _resolve_prompt_template(self, template_key: str, version: Optional[str]):
         try:
             from models import PromptTemplate
-        except Exception:
-            return None
+        except ImportError as exc:
+            raise PromptTemplateUnavailable(
+                "prompt_template_model_unavailable"
+            ) from exc
 
-        query = PromptTemplate.query.filter_by(
-            template_key=template_key, is_active=True, approval_state="approved"
-        )
-        if version:
-            template = query.filter_by(version=version).first()
-            if template:
+        try:
+            query = PromptTemplate.query.filter_by(
+                template_key=template_key, is_active=True, approval_state="approved"
+            )
+            if version:
+                template = query.filter_by(version=version).first()
+                if template is None:
+                    raise PromptTemplateUnavailable(
+                        f"prompt_template_version_not_found:{template_key}@{version}"
+                    )
                 return template
-        return query.order_by(PromptTemplate.created_at.desc()).first()
+            template = query.order_by(PromptTemplate.created_at.desc()).first()
+        except PromptTemplateUnavailable:
+            raise
+        except (
+            SQLAlchemyError,
+            RuntimeError,
+            AttributeError,
+            TypeError,
+            ValueError,
+        ) as exc:
+            raise PromptTemplateUnavailable("prompt_template_lookup_failed") from exc
+
+        if template is None:
+            raise PromptTemplateUnavailable(f"prompt_template_not_found:{template_key}")
+        return template
 
     def _resolve_routing_policy(self, policy_name: str, version: Optional[str]):
         try:
             from models import ModelRoutingPolicy
-        except Exception:
-            return None
+        except ImportError as exc:
+            raise RoutingPolicyUnavailable("routing_policy_model_unavailable") from exc
 
-        query = ModelRoutingPolicy.query.filter_by(
-            policy_name=policy_name, is_active=True
-        )
-        if version:
-            policy = query.filter_by(version=version).first()
-            if policy:
+        try:
+            query = ModelRoutingPolicy.query.filter_by(
+                policy_name=policy_name, is_active=True
+            )
+            if version:
+                policy = query.filter_by(version=version).first()
+                if policy is None:
+                    raise RoutingPolicyUnavailable(
+                        f"routing_policy_version_not_found:{policy_name}@{version}"
+                    )
                 return policy
-        return query.order_by(ModelRoutingPolicy.created_at.desc()).first()
+            policy = query.order_by(ModelRoutingPolicy.created_at.desc()).first()
+        except RoutingPolicyUnavailable:
+            raise
+        except (
+            SQLAlchemyError,
+            RuntimeError,
+            AttributeError,
+            TypeError,
+            ValueError,
+        ) as exc:
+            raise RoutingPolicyUnavailable("routing_policy_lookup_failed") from exc
+
+        if policy is None:
+            raise RoutingPolicyUnavailable(f"routing_policy_not_found:{policy_name}")
+        return policy
+
+    @classmethod
+    def _iter_string_values(cls, value: Any):
+        if isinstance(value, str):
+            yield value
+        elif isinstance(value, dict):
+            for nested in value.values():
+                yield from cls._iter_string_values(nested)
+        elif isinstance(value, (list, tuple, set)):
+            for nested in value:
+                yield from cls._iter_string_values(nested)
+
+    def _check_input_safety(self, text: str) -> Optional[tuple[str, list[str]]]:
+        shield_result = validate_user_input(text, strict_mode=False)
+        if not shield_result.get("is_safe", False):
+            return (
+                "Prompt blocked by guardrail policy",
+                ["prompt_injection_blocked"],
+            )
+
+        input_ok, input_reason = self.guardrail.validate_input(text)
+        if not input_ok:
+            return (
+                input_reason or "Prompt blocked by guardrail policy",
+                ["guardrail_input_blocked"],
+            )
+        return None
 
     def _daily_usage_tokens(
         self, user_id: Optional[int], api_key_id: Optional[str]
@@ -139,11 +212,10 @@ class AIGovernanceEngine:
             query = query.filter(LLMProviderUsage.user_id == user_id)
         if api_key_id:
             try:
-                query = query.filter(
-                    LLMProviderUsage.api_key_id == uuid.UUID(str(api_key_id))
-                )
-            except (TypeError, ValueError, AttributeError):
-                pass
+                parsed_api_key_id = uuid.UUID(str(api_key_id))
+            except (TypeError, ValueError, AttributeError) as exc:
+                raise UsageUnavailable("invalid_api_key_id") from exc
+            query = query.filter(LLMProviderUsage.api_key_id == parsed_api_key_id)
 
         total = query.scalar()
         # SQL coalesce already returns zero for a successful empty sum.
@@ -156,22 +228,14 @@ class AIGovernanceEngine:
         if not normalized_query:
             return GovernanceDecision(ok=False, query="", error="Empty user query")
 
-        shield_result = validate_user_input(normalized_query, strict_mode=False)
-        if not shield_result.get("is_safe", False):
+        initial_block = self._check_input_safety(normalized_query)
+        if initial_block is not None:
+            error_message, flags = initial_block
             return GovernanceDecision(
                 ok=False,
                 query=normalized_query,
-                error="Prompt blocked by guardrail policy",
-                governance_flags=["prompt_injection_blocked"],
-            )
-
-        input_ok, input_reason = self.guardrail.validate_input(normalized_query)
-        if not input_ok:
-            return GovernanceDecision(
-                ok=False,
-                query=normalized_query,
-                error=input_reason or "Prompt blocked by guardrail policy",
-                governance_flags=["guardrail_input_blocked"],
+                error=error_message,
+                governance_flags=flags,
             )
 
         governance_flags: list[str] = []
@@ -179,29 +243,80 @@ class AIGovernanceEngine:
         prompt_template_version = None
 
         meta = request.meta if isinstance(request.meta, dict) else {}
+        if "prompt_variables" in meta and meta.get("prompt_variables") is not None:
+            raw_variables = meta.get("prompt_variables")
+            if not isinstance(raw_variables, dict):
+                return GovernanceDecision(
+                    ok=False,
+                    query=normalized_query,
+                    error="prompt_variables must be a mapping",
+                    governance_flags=["prompt_variables_invalid"],
+                )
+            if any(
+                isinstance(key, str) and key.strip() == "user_query"
+                for key in raw_variables
+            ):
+                return GovernanceDecision(
+                    ok=False,
+                    query=normalized_query,
+                    error="prompt_variables cannot override reserved key 'user_query'",
+                    governance_flags=["prompt_variable_reserved_key_blocked"],
+                )
+            for variable_value in self._iter_string_values(raw_variables):
+                variable_block = self._check_input_safety(variable_value)
+                if variable_block is not None:
+                    error_message, flags = variable_block
+                    return GovernanceDecision(
+                        ok=False,
+                        query=normalized_query,
+                        error=error_message,
+                        governance_flags=flags,
+                    )
+        else:
+            raw_variables = {}
+
         template_key = str(meta.get("prompt_template_key") or "").strip()
         template_version = (
             str(meta.get("prompt_template_version") or "").strip() or None
         )
         if template_key:
-            template = self._resolve_prompt_template(template_key, template_version)
-            if template:
-                variables = (
-                    meta.get("prompt_variables", {})
-                    if isinstance(meta.get("prompt_variables"), dict)
-                    else {}
+            try:
+                template = self._resolve_prompt_template(template_key, template_version)
+            except PromptTemplateUnavailable as exc:
+                return GovernanceDecision(
+                    ok=False,
+                    query=normalized_query,
+                    error=f"Prompt template unavailable: {exc}",
+                    governance_flags=["prompt_template_unavailable"],
                 )
-                rendered = self._safe_format_template(
-                    template.template_body,
-                    {
-                        "user_query": normalized_query,
-                        **variables,
-                    },
+            template_body = getattr(template, "template_body", None)
+            if not isinstance(template_body, str):
+                return GovernanceDecision(
+                    ok=False,
+                    query=normalized_query,
+                    error="Prompt template body is invalid",
+                    governance_flags=["prompt_template_unavailable"],
                 )
-                normalized_query = rendered
-                prompt_template_key = template.template_key
-                prompt_template_version = template.version
-                governance_flags.append("prompt_template_applied")
+            rendered = self._safe_format_template(
+                template_body,
+                {
+                    **raw_variables,
+                    "user_query": normalized_query,
+                },
+            )
+            rendered_block = self._check_input_safety(rendered)
+            if rendered_block is not None:
+                error_message, flags = rendered_block
+                return GovernanceDecision(
+                    ok=False,
+                    query=normalized_query,
+                    error=error_message,
+                    governance_flags=flags,
+                )
+            normalized_query = rendered
+            prompt_template_key = template.template_key
+            prompt_template_version = template.version
+            governance_flags.append("prompt_template_applied")
 
         allowed_models: set[str] = set()
         allowed_provider_types: set[str] = set()
@@ -211,19 +326,26 @@ class AIGovernanceEngine:
         policy_name = str(meta.get("routing_policy_name") or "").strip()
         policy_version = str(meta.get("routing_policy_version") or "").strip() or None
         if policy_name:
-            policy = self._resolve_routing_policy(policy_name, policy_version)
-            if policy:
-                policy_rules = policy.rules if isinstance(policy.rules, dict) else {}
-                allowed_models = self._normalize_allowlist(
-                    policy_rules.get("allowed_models")
+            try:
+                policy = self._resolve_routing_policy(policy_name, policy_version)
+            except RoutingPolicyUnavailable as exc:
+                return GovernanceDecision(
+                    ok=False,
+                    query=normalized_query,
+                    error=f"Routing policy unavailable: {exc}",
+                    governance_flags=["routing_policy_unavailable"],
                 )
-                allowed_provider_types = self._normalize_allowlist(
-                    policy_rules.get("allowed_provider_types")
-                    or policy_rules.get("allowed_providers")
-                )
-                routing_policy_name = policy.policy_name
-                routing_policy_version = policy.version
-                governance_flags.append("routing_policy_applied")
+            policy_rules = policy.rules if isinstance(policy.rules, dict) else {}
+            allowed_models = self._normalize_allowlist(
+                policy_rules.get("allowed_models")
+            )
+            allowed_provider_types = self._normalize_allowlist(
+                policy_rules.get("allowed_provider_types")
+                or policy_rules.get("allowed_providers")
+            )
+            routing_policy_name = policy.policy_name
+            routing_policy_version = policy.version
+            governance_flags.append("routing_policy_applied")
 
         estimated_prompt_tokens = self._estimate_prompt_tokens(normalized_query)
         estimated_completion_tokens = self._positive_int(
