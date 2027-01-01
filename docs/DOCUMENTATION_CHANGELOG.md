@@ -6,17 +6,41 @@
 |---|---|
 | Document ID | DLE-00-005 |
 | Title | Documentation collection changelog |
-| Document version | v1.0.47 |
+| Document version | v1.0.48 |
 | Last updated | 2026-12-31 |
 | Status | Reference |
 | Owner | Platform Engineering |
 | Audience | Readers, maintainers and reviewers |
 | Product version | 4.6.0 |
-| Collection release | 2026.12.31.15 |
+| Collection release | 2026.12.31.16 |
 
 Generated from the [document register](document-register.json).
 
 See the [application changelog](../CHANGELOG.md) for product changes.
+
+## 2026.12.31.16 · Application 4.6.0
+
+Phase 6: Waitress eval, RPO/RTO + 6-component restore test, release signing, resilience/data/AI P3 polish
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.48 | Document register |
+| DLE-00-004 | 1.0.48 | Master documentation index |
+| DLE-00-005 | 1.0.48 | Documentation collection changelog |
+| DLE-00-006 | 1.0.48 | Documentation portal |
+| DLE-00-007 | 2.20.49 | Collection version |
+| DLE-00-008 | 1.0.48 | Documentation authority compatibility view |
+| DLE-03-011 | 1.1.0 | Deployment disaster-recovery pointer |
+| DLE-04-002 | 1.0.47 | Governed trace explorer |
+| DLE-06-012 | 1.2.0 | DEPLOYMENT HARDENING |
+| DLE-09-025 | 1.0.6 | REMEDIATION PLAN |
+| DLE-09-029 | 1.0.0 | Release signing, SBOM, deterministic builds, and acceptance checklist |
+| DLE-90-002 | 1.0.48 | Documentation bill of materials |
+| DLE-90-003 | 1.0.48 | Documentation disposition crosswalk |
+| DLE-90-004 | 1.8.3 | File inventory |
+| DLE-ENG-001 | 5.4.6 | System architecture description |
+| DLE-ENG-007 | 1.5.0 | Maintenance and disaster-recovery plan |
+| DLE-ROOT-005 | 1.39.22 | Open production work and release blockers |
 
 ## 2026.12.31.15 · Application 4.6.0
 

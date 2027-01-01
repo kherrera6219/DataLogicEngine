@@ -80,7 +80,8 @@
     "docs/CRYPTOGRAPHY.md",
     "docs/GATEWAY_COMPATIBILITY_POLICY.md",
     "docs/THIRD_PARTY_LICENSES.md",
-    "docs/compliance/US_PRODUCT_SECURITY_PACKAGE.md"
+    "docs/compliance/US_PRODUCT_SECURITY_PACKAGE.md",
+    "docs/RELEASE_SIGNING.md"
   ],
   "supporting_review_prefixes": [
     "docs/audits/",
