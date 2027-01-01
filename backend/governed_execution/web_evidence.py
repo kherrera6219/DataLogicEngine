@@ -24,6 +24,7 @@ from backend.governed_execution.contracts import (
     GovernedContext,
     SourceRecord,
 )
+from backend.security.content_defense import evaluate_untrusted_content
 
 CLOUD_PROVIDER_TYPES = frozenset({"google", "openai", "anthropic"})
 WEB_SOURCE_TYPE = "web_search"
@@ -81,6 +82,9 @@ def apply_web_grounding(
         "queries": [],
         "cited_sources": 0,
         "consulted_sources": 0,
+        "flagged_sources": 0,
+        "quarantined_sources": 0,
+        "quarantined": [],
     }
     if not isinstance(grounding, dict):
         summary["status"] = "no_grounding_returned"
@@ -96,6 +100,7 @@ def apply_web_grounding(
         for item in context.evidence
         if item.source_type == WEB_SOURCE_TYPE and item.locator.get("url")
     }
+    quarantined_ids: set[str] = set()
     next_label = len(context.evidence) + 1
     inserts: dict[int, list[str]] = {}
     cited = 0
@@ -120,10 +125,35 @@ def apply_web_grounding(
         if len(cited_text) > 2000:
             continue
         source_id = _web_source_id(url, cited_text)
+        if source_id in quarantined_ids:
+            continue
         record = by_id.get(source_id)
         if record is None:
             title = str(source.get("title") or url)[:500]
-            text = "\n".join(part for part in (title, url, cited_text) if part)
+            defended_input = "\n".join(part for part in (title, cited_text) if part)
+            normalized_content, defense = evaluate_untrusted_content(defended_input)
+            flagged = (
+                defense.disposition != "approved" or not defense.safe_for_retrieval
+            )
+            quarantined = not defense.safe_for_retrieval
+            if quarantined:
+                quarantined_ids.add(source_id)
+                summary["quarantined_sources"] += 1
+                summary["flagged_sources"] += 1
+                summary["quarantined"].append(
+                    {
+                        "source_id": source_id,
+                        "url": url,
+                        "disposition": defense.disposition,
+                        "categories": list(defense.categories),
+                    }
+                )
+                continue
+            if flagged:
+                summary["flagged_sources"] += 1
+                text = "\n".join(part for part in (url, normalized_content) if part)
+            else:
+                text = "\n".join(part for part in (title, url, cited_text) if part)
             record = EvidenceRecord(
                 source_id=source_id,
                 citation_label=f"S{next_label}",
@@ -140,6 +170,11 @@ def apply_web_grounding(
                     "authority": "low",
                     "retrieval_method": "provider_web_search",
                     "source_text_available": bool(cited_text),
+                    "content_defense": defense.to_dict(),
+                    "content_defense_disposition": defense.disposition,
+                    "content_defense_safe": defense.safe_for_retrieval,
+                    "content_flagged": flagged,
+                    "quarantined": False,
                 },
                 source=SourceRecord(
                     source_id=source_id,
@@ -181,6 +216,8 @@ def index_cited_web_sources(
         for item in evidence
         if item.source_type == WEB_SOURCE_TYPE
         and not item.metadata.get("from_local_web_index")
+        and not item.metadata.get("quarantined")
+        and item.metadata.get("content_defense_safe") is not False
         and f"[{item.citation_label}]" in answer
     ]
     status: dict[str, Any] = {"attempted": len(cited), "stored": 0, "failed": 0}

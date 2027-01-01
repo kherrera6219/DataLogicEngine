@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 import json
 import math
 import os
@@ -16,6 +17,38 @@ from backend.governed_execution.contracts import (
     SourceRecord,
 )
 from backend.security.ai_guardrail import contains_override_directive
+
+
+def _call_with_optional_filters(
+    fn: Any, *args: Any, filters: dict[str, Any] | None = None, **kwargs: Any
+) -> Any:
+    """Pass pre-top-k ``filters`` when present and accepted by the retrieval callable."""
+    if not filters:
+        return fn(*args, **kwargs)
+    try:
+        params = inspect.signature(fn).parameters
+    except (TypeError, ValueError):
+        return fn(*args, **kwargs)
+    if "filters" in params or any(
+        param.kind is inspect.Parameter.VAR_KEYWORD for param in params.values()
+    ):
+        return fn(*args, filters=filters, **kwargs)
+    return fn(*args, **kwargs)
+
+
+def _principal_scope_filters(request: GovernedRequest) -> dict[str, Any]:
+    """Build principal metadata filters pushed into Chroma ``where`` pre-top-k."""
+    filters: dict[str, Any] = {}
+    if request.user_id is not None:
+        filters["user_id"] = str(request.user_id)
+    tenant_id = request.metadata.get("tenant_id")
+    if isinstance(tenant_id, str) and tenant_id.strip():
+        filters["tenant_id"] = tenant_id.strip()
+    elif tenant_id is not None and not isinstance(tenant_id, bool):
+        cleaned = str(tenant_id).strip()
+        if cleaned:
+            filters["tenant_id"] = cleaned
+    return filters
 
 
 def retrieve_evidence(
@@ -64,6 +97,19 @@ def retrieve_evidence(
                 request.metadata["_graph_context_status"] = "retrieval_unavailable"
             return [], [f"retrieval_unavailable:{type(exc).__name__}"]
 
+    principal_scoped = (
+        request.constraints.get("require_principal_scope") is True
+        or request.metadata.get("principal_scoped") is True
+    )
+    scope_filters = _principal_scope_filters(request)
+    has_principal_id = isinstance(request.principal_id, str) and bool(
+        request.principal_id.strip()
+    )
+    if principal_scoped and not scope_filters and not has_principal_id:
+        if graph_requested:
+            request.metadata["_graph_context_status"] = "retrieval_unavailable"
+        return [], ["principal_scope_required"]
+
     max_items = _bounded_int(request.constraints.get("max_evidence_items"), 8, 1, 20)
     max_evidence_chars = _bounded_int(
         request.constraints.get("max_evidence_chars"), 12_000, 1_000, 40_000
@@ -80,7 +126,12 @@ def retrieve_evidence(
     try:
         raw.extend(
             ("document", item)
-            for item in rag_service.search_documents(query, k=per_source)
+            for item in _call_with_optional_filters(
+                rag_service.search_documents,
+                query,
+                k=per_source,
+                filters=scope_filters,
+            )
         )
     except Exception as exc:
         warnings.append(f"document_retrieval_failed:{type(exc).__name__}")
@@ -88,13 +139,23 @@ def retrieve_evidence(
     try:
         raw.extend(
             ("knowledge", item)
-            for item in rag_service.search_knowledge(query, k=per_source)
+            for item in _call_with_optional_filters(
+                rag_service.search_knowledge,
+                query,
+                k=per_source,
+                filters=scope_filters,
+            )
         )
     except Exception as exc:
         warnings.append(f"knowledge_retrieval_failed:{type(exc).__name__}")
 
     try:
-        for item in rag_service.search_web_sources(query, k=per_source):
+        for item in _call_with_optional_filters(
+            rag_service.search_web_sources,
+            query,
+            k=per_source,
+            filters=scope_filters,
+        ):
             if not isinstance(item, dict):
                 raw.append(("web_source", item))
                 continue

@@ -134,3 +134,28 @@ def test_output_controls_block_leaked_secret_and_allow_short_benign_answer():
     final_text, _, benign_warnings = engine.apply_output_controls(benign)
     assert final_text == benign
     assert benign_warnings == []
+
+
+def test_dmrf_injection_defense_allows_sha256_and_repeated_summarize():
+    from backend.dmrf.injection_defense import InjectionDefense
+
+    defense = InjectionDefense()
+    sha256_hex = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    sha_result = defense.detect(f"Verify artifact digest sha256:{sha256_hex}")
+    assert sha_result["safe"] is True
+    assert sha_result["category"] == InjectionDefense.NONE
+
+    long_hex_result = defense.detect("a" * 65)
+    assert long_hex_result["safe"] is False
+    assert long_hex_result["category"] == InjectionDefense.OBFUSCATED
+
+    b64_result = defense.detect("A" * 40 + "=")
+    assert b64_result["safe"] is False
+    assert b64_result["category"] == InjectionDefense.OBFUSCATED
+
+    summarize_result = defense.detect(
+        "Summarize part 1, summarize part 2, summarize part 3, "
+        "summarize part 4, summarize part 5, and summarize part 6."
+    )
+    assert summarize_result["safe"] is True
+    assert summarize_result["category"] == InjectionDefense.NONE
