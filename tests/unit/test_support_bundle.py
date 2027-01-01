@@ -93,6 +93,42 @@ def test_write_json_recursively_redacts_secrets_before_storage(tmp_path):
     assert stored.count("[REDACTED_SECRET]") >= 2
 
 
+def test_diagnostics_keep_health_fields_without_free_text_or_credentials(tmp_path):
+    target = tmp_path / "diagnostics.json"
+    private = "UnrecognizedValueQ473"
+    payload = {
+        "schema_version": "dle.diagnostics.v1",
+        "request_id": "request-fixture",
+        "status": "degraded",
+        "config": {
+            "environment": "production",
+            "secret_key": private,
+            "secret_source": private,
+        },
+        "runtime": {"phase": "ready", "ready": True, "failure_detail": private},
+        "database": {"status": private, "detail": private},
+        "logging": {"format": "json", "filename": private},
+        "requests": {"total": 4, "inflight": False, "uptime_seconds": 12.5},
+        "items": [{"label": private, "value": private}],
+        private: {"nested": private},
+    }
+    bundle.write_json(target, payload)
+    stored = target.read_text(encoding="utf-8")
+    assert private not in stored
+    assert "secret_key" not in stored and "secret_source" not in stored
+    assert payload["config"]["secret_key"] == private
+    report = json.loads(stored)
+    assert report["status"] == "degraded"
+    assert report["request_id"] == "request-fixture"
+    assert report["config"] == {"environment": "production"}
+    assert report["runtime"] == {"phase": "ready", "ready": True}
+    assert report["database"] == {"status": "unknown"}
+    assert report["logging"] == {"format": "json"}
+    assert report["requests"] == {"total": 4, "uptime_seconds": 12.5}
+    assert "items" not in report
+    assert report["redactions"].count("[REDACTED_SECRET]") == 2
+
+
 def test_preview_creates_no_archive_and_exposes_only_redacted_inventory(tmp_path):
     _seed_sensitive_files(tmp_path)
     preview = bundle.SupportBundleBuilder(tmp_path).preview(
