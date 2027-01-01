@@ -6,17 +6,37 @@
 |---|---|
 | Document ID | DLE-00-005 |
 | Title | Documentation collection changelog |
-| Document version | v1.0.50 |
+| Document version | v1.0.51 |
 | Last updated | 2026-12-31 |
 | Status | Reference |
 | Owner | Platform Engineering |
 | Audience | Readers, maintainers and reviewers |
 | Product version | 4.6.0 |
-| Collection release | 2026.12.31.18 |
+| Collection release | 2026.12.31.19 |
 
 Generated from the [document register](document-register.json).
 
 See the [application changelog](../CHANGELOG.md) for product changes.
+
+## 2026.12.31.19 · Application 4.6.0
+
+Phase 7 Wave 7B: UP-7.12/7.16/7.18..7.25, OpenAPI OTLP-JSON parity, ACR v1.2.6, AI_SYSTEM_CARD v1.5.9, CR-D5 refresh
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.51 | Document register |
+| DLE-00-004 | 1.0.51 | Master documentation index |
+| DLE-00-005 | 1.0.51 | Documentation collection changelog |
+| DLE-00-006 | 1.0.51 | Documentation portal |
+| DLE-00-007 | 2.20.52 | Collection version |
+| DLE-00-008 | 1.0.51 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.50 | Governed trace explorer |
+| DLE-05-001 | 1.5.1 | OpenAPI contract |
+| DLE-90-002 | 1.0.51 | Documentation bill of materials |
+| DLE-90-003 | 1.0.51 | Documentation disposition crosswalk |
+| DLE-90-004 | 1.8.5 | File inventory |
+| DLE-ASR-003 | 1.5.9 | AI system card and evaluation report |
+| DLE-ASR-006 | 1.2.6 | Accessibility conformance report |
 
 ## 2026.12.31.18 · Application 4.6.0
 

@@ -60,7 +60,7 @@ STAGE4_PREFLIGHT_PATH = ROOT / "reports" / "evals" / "stage4-preflight.json"
 SCORED_FIXTURE_PATH = (
     ROOT / "reports" / "evals" / "stage4-preflight-scored-fixture.json"
 )
-REGISTER_DOC_VERSION = "v1.5.8"
+REGISTER_DOC_VERSION = "v1.5.9"
 REGISTER_LAST_UPDATED = "2026-12-31"
 REGISTER_LAST_REVIEWED = "2026-12-19"
 
