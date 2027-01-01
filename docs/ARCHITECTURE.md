@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ENG-001 |
 | Title | System architecture description |
-| Document version | v5.4.3 |
+| Document version | v5.4.4 |
 | Last updated | 2026-12-31 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -16,7 +16,7 @@
 | Approver | Kevin Herrera, Product Owner |
 | Source of authority | Approved product boundary, implemented runtime, ADRs, and qualification evidence |
 | Confidentiality | Public |
-| Last reviewed | 2026-12-19 |
+| Last reviewed | 2026-12-31 |
 | Next-review trigger | Runtime boundary, service, interface, data-flow, or deployment-architecture change |
 | Requirements and evidence | Root plan, source tree, ADRs, diagrams, and production-readiness reports |
 
@@ -974,6 +974,10 @@ Observability surfaces include:
 - `/metrics` Prometheus output;
 - exact governed stages with start/end time, measured duration, status, and
   stable trace ID;
+- local `TraceSpan` records (non-OTLP, zero outbound egress) persisted for
+  L1-L10 transitions;
+- redacted persisted trace prompts, answers, and evidence with preserved
+  SHA-256 digests and principal-scoped trace filtering;
 - DMRF tier, axes, DSQP, TruthCore, KA, policy, provider, evidence, and claim
   records only when those activities execute;
 - Truth Engine status/stats endpoints;
@@ -1030,6 +1034,13 @@ Then inspect these implementation files:
 11. `backend/storage/connection_manager.py`
 12. `frontend/components/Chat/LiveTracePanel.tsx`
 13. `.github/workflows/ci.yml`
+
+## Change notes for v5.4.4
+
+1. Documented local `TraceSpan` records (non-OTLP, zero outbound egress) for
+   L1-L10 transitions, redacted persisted trace payloads with preserved SHA-256
+   digests, and principal-scoped trace filtering (UP-2.10). Confirmed no
+   phantom external tracing/OTLP claims remain.
 
 ## Change notes for v4.4.0
 

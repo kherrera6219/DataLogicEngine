@@ -102,10 +102,82 @@ def user_has_permission(permission: str) -> bool:
     return False
 
 
+def _current_principal_id() -> Any:
+    try:
+        if getattr(current_user, "is_authenticated", False):
+            return getattr(current_user, "id", None)
+    except RuntimeError:
+        return None
+    return None
+
+
+def _current_principal_tenant_id() -> Any:
+    try:
+        if getattr(current_user, "is_authenticated", False):
+            return getattr(current_user, "tenant_id", None)
+    except RuntimeError:
+        return None
+    return None
+
+
+def _extract_scoped_field(data: dict[str, Any], field: str) -> Any:
+    if field in data and data[field] is not None:
+        return data[field]
+    run_obj = data.get("run")
+    if isinstance(run_obj, dict) and run_obj.get(field) is not None:
+        return run_obj[field]
+    return None
+
+
 def filter_by_permissions(data: dict) -> dict:
-    """Filter response data based on user permissions."""
-    # For now, return full data - implement redaction as needed
-    return data
+    """Scope and filter trace response data based on principal permissions."""
+    if not isinstance(data, dict):
+        return {}
+
+    if not _user_is_owner():
+        owner_id = _extract_scoped_field(data, "user_id")
+        if owner_id is not None:
+            principal_id = _current_principal_id()
+            if principal_id is None or str(owner_id) != str(principal_id):
+                return {}
+        record_tenant_id = _extract_scoped_field(data, "tenant_id")
+        if record_tenant_id is not None:
+            principal_tenant_id = _current_principal_tenant_id()
+            if principal_tenant_id is None or str(record_tenant_id) != str(
+                principal_tenant_id
+            ):
+                return {}
+
+    filtered: dict[str, Any] = dict(data)
+    permission_field_groups = {
+        "TRACE_VIEW_EVIDENCE": (
+            "evidence",
+            "evidence_sources",
+            "claims",
+            "citations",
+        ),
+        "TRACE_VIEW_ARTIFACTS": (
+            "artifacts",
+            "inputs",
+            "outputs",
+            "input_message",
+            "final_answer",
+            "data_snapshot",
+        ),
+        "TRACE_VIEW_POLICIES": ("policy_decisions",),
+        "TRACE_VIEW_MEMORY": ("memory_events",),
+        "TRACE_EXPORT_BUNDLE": ("export_url",),
+    }
+    for permission, fields in permission_field_groups.items():
+        if not user_has_permission(permission):
+            for field in fields:
+                filtered.pop(field, None)
+            if isinstance(filtered.get("run"), dict):
+                run_copy = dict(filtered["run"])
+                for field in fields:
+                    run_copy.pop(field, None)
+                filtered["run"] = run_copy
+    return filtered
 
 
 def _user_can_access_run(run: TraceRun) -> bool:
@@ -1125,13 +1197,28 @@ def update_session(session_id):
     return jsonify(session.to_dict())
 
 
-# ============== Phase 4: Spans (OpenTelemetry) ==============
+# ============== Phase 4: Spans (local TraceSpan records, non-OTLP, zero outbound egress) ==============
+
+
+def _serialize_trace_span(span: TraceSpan) -> dict[str, Any]:
+    if hasattr(span, "to_dict"):
+        return span.to_dict()
+    return {
+        "span_id": str(span.span_id),
+        "run_id": str(span.run_id),
+        "parent_id": str(span.parent_id) if span.parent_id else None,
+        "name": span.name,
+        "service": span.service,
+        "start_time": span.start_time.isoformat() if span.start_time else None,
+        "end_time": span.end_time.isoformat() if span.end_time else None,
+        "tags": span.tags or {},
+    }
 
 
 @trace_bp.route("/runs/<run_id>/spans", methods=["GET"])
 @api_session_login_required
 def get_run_spans(run_id):
-    """Get OpenTelemetry spans for a run."""
+    """Get local TraceSpan records (non-OTLP, zero outbound egress) for a run."""
 
     run = _get_run_or_404(run_id)
 
@@ -1144,7 +1231,7 @@ def get_run_spans(run_id):
         .all()
     )
 
-    return jsonify({"spans": [s.to_dict() for s in spans]})
+    return jsonify({"spans": [_serialize_trace_span(s) for s in spans]})
 
 
 # ============== Phase 4: Logs ==============

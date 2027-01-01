@@ -380,3 +380,199 @@ def test_design_layer_index_is_the_layer_not_the_stage_position():
     assert _design_layer_index("layer_10_release_gate", {"input": {}}) == 10
     assert _design_layer_index("dmrf_routing", {"input": {"layer_id": None}}) is None
     assert _design_layer_index("provider_execution", {}) is None
+
+
+@pytest.mark.asyncio
+async def test_trace_persistence_redacts_secrets_preserves_digests_and_emits_local_spans(
+    app,
+):
+    import hashlib
+    from types import SimpleNamespace
+
+    from backend.tracing import api as tracing_api
+    from extensions import db
+    from models import TraceEvidence, TraceRun, TraceSpan
+
+    run_id = uuid.uuid4()
+    raw_query = (
+        "Check patient alice@example.com DOB: 1990-05-14 MRN: 12345678 "
+        "at 742 Evergreen Terrace key sk-proj-AbCdEfGhIjKlMnOpQrStUvWx123456"
+    )
+    raw_answer = (
+        "Line one summary.\n"
+        "Line two with AKIAIOSFODNN7EXAMPLE and ghp_1234567890abcdefghijklmnopqrstuvwx "
+        "and 555-123-4567."
+    )
+    raw_evidence = (
+        "Evidence body with SSN 123-45-6789 and "
+        "-----BEGIN PRIVATE KEY-----\nMIIEowIBAAKCAQEA\n-----END PRIVATE KEY-----"
+    )
+    evidence_digest = hashlib.sha256(raw_evidence.encode("utf-8")).hexdigest()
+    payload = {
+        "contract_version": "governed.v1",
+        "ok": True,
+        "status": "completed",
+        "answer": raw_answer,
+        "trace": [
+            {
+                "stage_name": "layer_1_normalize_route",
+                "stage_type": "reasoning_layer",
+                "status": "completed",
+                "start_time": "2026-07-13T20:00:00+00:00",
+                "end_time": "2026-07-13T20:00:00.010000+00:00",
+                "duration_ms": 10,
+                "input": {
+                    "layer_id": "L1",
+                    "api_key": "raw-secret-value",
+                },
+                "output": {"route": "standard"},
+                "metrics": {},
+            },
+            {
+                "stage_name": "layer_2_retrieve_context",
+                "stage_type": "reasoning_layer",
+                "status": "completed",
+                "start_time": "2026-07-13T20:00:00.010000+00:00",
+                "end_time": "2026-07-13T20:00:00.025000+00:00",
+                "duration_ms": 15,
+                "input": {"layer_id": "L2"},
+                "output": {"evidence_ids": ["ev-1"]},
+                "metrics": {},
+            },
+            {
+                "stage_name": "provider_execution",
+                "stage_type": "provider",
+                "status": "completed",
+                "start_time": "2026-07-13T20:00:00.025000+00:00",
+                "end_time": "2026-07-13T20:00:00.040000+00:00",
+                "duration_ms": 15,
+                "input": {},
+                "output": {},
+                "metrics": {},
+            },
+        ],
+        "evidence": [
+            {
+                "evidence_id": str(uuid.uuid4()),
+                "source_id": "ev-1",
+                "text": raw_evidence,
+                "content_hash": evidence_digest,
+            }
+        ],
+        "claims": [],
+        "citations": [],
+        "usage": {},
+        "metadata": {
+            "dmrf": {"query_digest": "raw-query-digest"},
+        },
+    }
+
+    with app.app_context():
+        gateway = LLMGateway(db_session=db.session)
+        assert (
+            await gateway._create_trace_run(
+                payload,
+                raw_query,
+                str(run_id),
+                "anonymous",
+                None,
+                "test-model",
+            )
+            is True
+        )
+        run = db.session.get(TraceRun, run_id)
+        assert "alice@example.com" not in run.input_message
+        assert "1990-05-14" not in run.input_message
+        assert "12345678" not in run.input_message
+        assert "Evergreen Terrace" not in run.input_message
+        assert "sk-proj-" not in run.input_message
+        assert "Line one summary.\nLine two" in run.final_answer
+        assert "AKIAIOSFODNN7EXAMPLE" not in run.final_answer
+        assert "ghp_" not in run.final_answer
+        assert "555-123-4567" not in run.final_answer
+        assert (
+            run.data_snapshot["input_sha256"]
+            == hashlib.sha256(raw_query.encode("utf-8")).hexdigest()
+        )
+        assert (
+            run.data_snapshot["answer_sha256"]
+            == hashlib.sha256(raw_answer.encode("utf-8")).hexdigest()
+        )
+        assert run.data_snapshot["dmrf"]["query_digest"] == "raw-query-digest"
+
+        from models import TraceStage
+
+        l1_stage = TraceStage.query.filter_by(
+            run_id=run_id, name="layer_1_normalize_route"
+        ).one()
+        assert l1_stage.inputs["api_key"] == "[REDACTED_SECRET]"
+
+        ev = TraceEvidence.query.filter_by(run_id=run_id).one()
+        assert "123-45-6789" not in ev.snippet
+        assert "PRIVATE KEY" not in ev.snippet
+        assert ev.content_hash == evidence_digest
+        assert (
+            run.evidence_pack_hash
+            == hashlib.sha256(evidence_digest.encode("utf-8")).hexdigest()
+        )
+
+        spans = (
+            TraceSpan.query.filter_by(run_id=run_id)
+            .order_by(TraceSpan.start_time)
+            .all()
+        )
+        assert len(spans) == 2
+        assert spans[0].name == "L1:layer_1_normalize_route"
+        assert spans[0].parent_id is None
+        assert spans[0].service == "datalogicengine.local"
+        assert spans[0].tags["otlp_exported"] is False
+        assert spans[0].tags["span_kind"] == "local_trace_span"
+        assert spans[1].name == "L2:layer_2_retrieve_context"
+        assert spans[1].parent_id == spans[0].span_id
+        assert spans[1].tags["previous_layer"] == "L1"
+
+        serialized = tracing_api._serialize_trace_span(spans[1])
+        assert serialized["span_id"] == str(spans[1].span_id)
+        assert serialized["tags"]["layer"] == "L2"
+
+        # Principal scoping in filter_by_permissions().
+        foreign_bundle = {
+            "user_id": 999,
+            "tenant_id": "tenant-b",
+            "input_message": "secret prompt",
+            "evidence": [{"id": "e1"}],
+            "policy_decisions": [{"id": "p1"}],
+            "memory_events": [{"id": "m1"}],
+            "export_url": "/export",
+        }
+        with (
+            patch.object(tracing_api, "_user_is_owner", return_value=False),
+            patch.object(
+                tracing_api,
+                "current_user",
+                SimpleNamespace(is_authenticated=True, id=42, tenant_id="tenant-a"),
+            ),
+        ):
+            assert tracing_api.filter_by_permissions(foreign_bundle) == {}
+
+        same_user_bundle = dict(foreign_bundle, user_id=42, tenant_id="tenant-a")
+        with (
+            patch.object(tracing_api, "_user_is_owner", return_value=False),
+            patch.object(
+                tracing_api,
+                "current_user",
+                SimpleNamespace(is_authenticated=True, id=42, tenant_id="tenant-a"),
+            ),
+            patch.object(
+                tracing_api,
+                "user_has_permission",
+                side_effect=lambda p: p == "TRACE_VIEW_BASIC",
+            ),
+        ):
+            filtered = tracing_api.filter_by_permissions(same_user_bundle)
+            assert "evidence" not in filtered
+            assert "input_message" not in filtered
+            assert "policy_decisions" not in filtered
+            assert "memory_events" not in filtered
+            assert "export_url" not in filtered
+            assert filtered["user_id"] == 42
