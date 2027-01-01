@@ -6,17 +6,38 @@
 |---|---|
 | Document ID | DLE-00-005 |
 | Title | Documentation collection changelog |
-| Document version | v1.0.56 |
+| Document version | v1.0.57 |
 | Last updated | 2027-01-01 |
 | Status | Reference |
 | Owner | Platform Engineering |
 | Audience | Readers, maintainers and reviewers |
 | Product version | 4.6.0 |
-| Collection release | 2027.01.01.2 |
+| Collection release | 2027.01.01.3 |
 
 Generated from the [document register](document-register.json).
 
 See the [application changelog](../CHANGELOG.md) for product changes.
+
+## 2027.01.01.3 · Application 4.6.0
+
+Explain how to read earlier Chat turns and record the PER-02 and CON-06 measurements and pending server paging decision.
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.57 | Document register |
+| DLE-00-004 | 1.0.57 | Master documentation index |
+| DLE-00-005 | 1.0.57 | Documentation collection changelog |
+| DLE-00-006 | 1.0.57 | Documentation portal |
+| DLE-00-007 | 2.20.58 | Collection version |
+| DLE-00-008 | 1.0.57 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.56 | Governed trace explorer |
+| DLE-90-002 | 1.0.57 | Documentation bill of materials |
+| DLE-90-003 | 1.0.57 | Documentation disposition crosswalk |
+| DLE-ASR-002 | 1.10.0 | Verification and validation plan and report |
+| DLE-ROOT-002 | 1.17.10 | Product change log |
+| DLE-ROOT-005 | 1.40.0 | Open production work and release blockers |
+| DLE-ROOT-006 | 1.42.0 | Current checkpoint and next action |
+| DLE-USER-001 | 4.7.0 | User guide |
 
 ## 2027.01.01.2 · Application 4.6.0
 

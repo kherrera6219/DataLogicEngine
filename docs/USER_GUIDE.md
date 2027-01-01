@@ -6,8 +6,8 @@
 |---|---|
 | Document ID | DLE-USER-001 |
 | Title | User guide |
-| Document version | v4.6.9 |
-| Last updated | 2026-12-31 |
+| Document version | v4.7.0 |
+| Last updated | 2027-01-01 |
 | Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | release_blocked |
@@ -295,14 +295,21 @@ data classes and spending limit before sending any content.
    ceiling cannot be bypassed from the app.
 6. Use **Cancel request** to cancel an active client request. The request keeps
    one stable request/trace identity and finalizes as cancelled.
-7. Review the answer. Chat shows the start of the latest reply. If you
-   scroll up to read earlier messages, use **Jump to latest** to return
-   to the end. Expand **Usage and file limits** for the upload rules.
+7. Review the answer. Chat shows the start of the latest reply. Expand
+   **Usage and file limits** for the upload rules.
 8. Follow run/session links to inspect trace details.
 9. Open the **Sources** panel to see each cited source once. `[S#]` markers in
    the answer point to local sources or to web pages found by the provider's
    hosted web search. Web pages are marked provider-reported, open in your
    default browser, and cannot raise the governance score.
+
+**Read an earlier turn.** In the [January 1 source build](VERIFICATION_VALIDATION_REPORT.md#opening-long-conversations),
+Chat opens the most recent 50 messages and includes the preceding question
+if the first message is an answer. At the top of the conversation, select
+**Load earlier messages**. The count shows how many messages remain.
+Your reading position stays on the same message. Scroll up or press
+**Page Up** to read the messages added above it. Select **Jump to latest**
+to return to the end. Reopening the conversation starts at the newest turns.
 
 **Answer withheld** means the app could not verify the proposed answer.
 Select **Review this trace** to see the reason and the original notice.

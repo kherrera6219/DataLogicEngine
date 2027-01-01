@@ -6,8 +6,8 @@
 |---|---|
 | Document ID | DLE-ROOT-006 |
 | Title | Current checkpoint and next action |
-| Document version | v1.41.21 |
-| Last updated | 2026-12-31 |
+| Document version | v1.42.0 |
+| Last updated | 2027-01-01 |
 | Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | active |
@@ -28,25 +28,28 @@
 | Release verdict | Production/public release: **NO-GO** |
 | Historical handoff | `docs/archive/session-history/HANDOFF_2026-12-11_through_2026-12-13.md`, `docs/archive/session-history/HANDOFF_2026-07-13_through_2026-12-10.md` and `docs/archive/session-history/HANDOFF_through_2026-07-12.md` |
 
-## December 31 development handoff
+## Development handoff
 
-**Gemini Orchestrator / Neon Swarm** takes the next development work
-at Kevin Herrera’s request. Kevin is the sole maintainer, human reviewer
-and release approver. The product is **4.6.0 for engineering evaluation**.
-Production and public release remain **NO-GO**.
+**January 1, 2027.** [PR #169](https://github.com/kherrera6219/DataLogicEngine/pull/169)
+integrated the work from PRs #162 through #168 at `707359fb`.
+The [post-merge pipeline](https://github.com/kherrera6219/DataLogicEngine/actions/runs/53135078735)
+passed with 6,185 Windows tests and 6,174 Linux tests. These results
+predate the local Chat history work at `507ab89d`. Kevin remains the sole
+maintainer, human reviewer and release approver. Version **4.6.0** is
+for engineering evaluation. Production and public release remain **NO-GO**.
 
-Start with the [coding checklist](TODO.md#december-31-coding-backlog).
-For the first user-facing improvement, measure long conversations with
-synthetic data. For the compliance program, the next evaluation decision
-is CR-F2. Neither task requires opening the installed app.
+Start with the [coding checklist](TODO.md#coding-backlog). Continue the
+local search and operator warning work with disposable fixtures. History
+paging and CR-F2 labels need owner decisions. Source verification can run without
+opening the installed app.
 
 [Which build to test](#which-build-to-test) · [Chat checks](#installed-chat-checks) · [Long conversations](#long-conversations) · [Search](#local-document-search) · [Diagnostics](#local-operator-warnings) · [Evaluation](#answer-quality) · [Production](#production-and-optional-work)
 
 ### Before starting
 
 1. Check the current branch, working tree, open PRs and `main` and
-   `backup` tips. Preserve unrelated local files. The product code used
-   for this review is [`68e714b4`](https://github.com/kherrera6219/DataLogicEngine/commit/68e714b4f8a7752d9a0e3566497fe5b74a30002c).
+   `backup` tips. Preserve unrelated local files. The earlier desktop review
+   used [`68e714b4`](https://github.com/kherrera6219/DataLogicEngine/commit/68e714b4f8a7752d9a0e3566497fe5b74a30002c).
    [PR #158](https://github.com/kherrera6219/DataLogicEngine/pull/158)
    merged at `e07f30bd` after [22 checks passed](https://github.com/kherrera6219/DataLogicEngine/pull/158/checks).
    Only documentation and images changed. The
@@ -125,23 +128,21 @@ browser checks leave installed behavior and live provider quality open.
 
 ### Long conversations
 
-[PER-02 and CON-06](docs/VERIFICATION_VALIDATION_REPORT.md#job-admission-and-history)
-already fixed inconsistent ordering. The
-[session endpoint](backend/llm_gateway/api.py) still fetches all messages
-and batches trace metadata in groups of 400 IDs. The
-[client](frontend/lib/api/chat.ts) requests the full transcript and
-[ChatInterface](frontend/components/Chat/ChatInterface.tsx) normalizes
-and renders it. The job-list pagination decision applies only to jobs.
+At `507ab89d`, [Chat](frontend/components/Chat/ChatInterface.tsx) keeps
+the full history for follow-up requests but initially renders the newest
+50 messages and, when needed, one preceding question. Earlier turns and
+missing trace details appear on demand. The [synthetic comparison](docs/VERIFICATION_VALIDATION_REPORT.md#opening-long-conversations)
+measured 150 ms median first display at 5,000 pairs, down from 3,330 ms.
+The [session endpoint](backend/llm_gateway/api.py) still returns all
+messages and reads trace metadata in batches of 400 IDs.
 
-Start with [the history regression](tests/integration/test_pr90_chat_history.py)
-and [Chat tests](frontend/components/Chat/ChatInterface.test.tsx). Measure
-time to the newest complete turn, transfer size, rendered rows and trace
-lookups as history grows. Consider bounded rendering first. For server
-pagination, present Kevin with the proposed opt-in request and existing
-default response before changing the contract. Retain chronological
-`created_at` and message ID ordering, session ownership and live turn
-reconciliation. Check page boundaries for duplicates, missing messages
-and scroll jumps when timestamps tie or a reply arrives during a read.
+**Pending owner decision.** Preserve the default GET response
+`{"messages": [...]}`. The proposal would let Chat request `?limit=50`
+and use `before=<message ID>` for earlier pages. Only opted-in requests
+would receive `next_cursor`. Keep the [history checks](tests/integration/test_pr90_chat_history.py)
+for session ownership and chronological ordering by `created_at` and
+message ID. Verify partial reads, tied timestamps, retries and replies
+arriving between pages before using paged history for continuation.
 
 ### Local document search
 

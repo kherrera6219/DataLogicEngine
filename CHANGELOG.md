@@ -6,8 +6,8 @@
 |---|---|
 | Document ID | DLE-ROOT-002 |
 | Title | Product change log |
-| Document version | v1.17.9 |
-| Last updated | 2026-12-30 |
+| Document version | v1.17.10 |
+| Last updated | 2027-01-01 |
 | Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | active |
@@ -21,6 +21,15 @@
 | Requirements and evidence | Commit history and `reports/production-readiness/2026/` |
 
 ## 4.6.0 pre-production source
+
+January 1, 2027 · Chat history at `507ab89d`
+
+- Long conversations open with the most recent 50 messages. Chat includes
+  one extra question when needed to keep it with its answer. Use
+  **Load earlier messages** to read back without losing your place.
+- Chat requests missing model details for the displayed messages first.
+  The [source measurements](docs/VERIFICATION_VALIDATION_REPORT.md#opening-long-conversations)
+  cover synthetic conversations. The gateway still sends the complete transcript.
 
 December 30, 2026. [Verified on the source branch](docs/VERIFICATION_VALIDATION_REPORT.md#december-30-source-checks).
 

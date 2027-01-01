@@ -6,8 +6,8 @@
 |---|---|
 | Document ID | DLE-ASR-002 |
 | Title | Verification and validation plan and report |
-| Document version | v1.9.16 |
-| Last updated | 2026-12-30 |
+| Document version | v1.10.0 |
+| Last updated | 2027-01-01 |
 | Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | release_blocked |
@@ -19,6 +19,50 @@
 | Last reviewed | 2026-11-25 |
 | Next-review trigger | Requirement, test method/result, candidate artifact, finding, risk acceptance, or release decision change |
 | Requirements and evidence | Requirements traceability, test suites, CI/release workflows, Phase 0-16 reports, and final release record |
+
+## Opening long conversations
+
+**January 1, 2027 · PER-02 and CON-06.** The [Chat client](../frontend/components/Chat/ChatInterface.tsx)
+at `507ab89d` renders recent turns first. The baseline `f19f266e` has the
+same source tree as [the merge at `707359fb`](https://github.com/kherrera6219/DataLogicEngine/pull/169).
+Both runs used Windows, Chrome 159 at 1920 × 1080 and a local Next.js
+development server. Each case used a synthetic session with tied timestamps.
+
+| Question and answer pairs | Browser response bytes | Rows before → after | Median first display before → after | Trace requests with missing metadata before → after |
+|---:|---:|---:|---:|---:|
+| 50 | 46,688 | 100 → 50 | 205 → 96 ms | 52 → 27 |
+| 500 | 468,191 | 1,000 → 50 | 709 → 101 ms | 502 → 27 |
+| 5,000 | 4,696,694 | 10,000 → 50 | 3,330 → 150 ms | 5,002 → 27 |
+
+The size and time columns use inline model metadata. Time is the median of
+three runs from selecting a saved session in a ready Chat page to the next
+animation frame after both parts of the newest turn were visible. The
+browser supplied uncompressed JSON in memory and released trace responses
+after first display. This excludes app startup, backend work and transport.
+The client still receives the same bytes at each size.
+
+With inline metadata the open trace pane made two requests at every size.
+The last column removes that metadata and counts all requests including the
+pane. At 5,000 pairs the original run reached the 55-second observation
+limit after 422 requests. A separate run released the synthetic responses
+in batches to confirm the full count. The updated client requested details
+for 25 distinct visible answers plus two calls for the selected trace.
+
+In a separate [Flask and SQLite fixture](../tests/integration/test_pr90_chat_history.py)
+at `707359fb`, the three response sizes were 32,783, 330,133 and 3,321,633
+bytes. Median times for five warm reads were 12.5, 35.5 and 340.7 ms.
+The endpoint issued 1, 2 and 13 trace queries. A different owner received
+HTTP 404 before any message or trace lookup. These fixtures have different
+payloads from the browser cases. The two sets of timings cannot be added.
+
+All four backend cases and 110 focused frontend tests passed. Twelve
+keyboard and pointer checks covered the three sizes with and without
+metadata. After earlier messages appeared, the previous first visible
+row retained focus and moved less than one pixel. Reopening displayed
+50 rows. The [component tests](../frontend/components/Chat/ChatInterface.test.tsx)
+also cover retries, switching sessions, sources and saved explanations.
+Server paging requires a separate contract decision. Installed acceptance
+and live-provider qualification remain open.
 
 ## Phase F offline evaluation
 

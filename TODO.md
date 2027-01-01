@@ -6,8 +6,8 @@
 |---|---|
 | Document ID | DLE-ROOT-005 |
 | Title | Open production work and release blockers |
-| Document version | v1.39.22 |
-| Last updated | 2026-12-31 |
+| Document version | v1.40.0 |
+| Last updated | 2027-01-01 |
 | Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | release_blocked |
@@ -29,11 +29,11 @@
 This file contains current open work only. Detailed requirements, stop
 conditions, and exit gates remain authoritative in the active root plan.
 
-## December 31 coding backlog
+## Coding backlog
 
 Kevin assigned the next development work to **Gemini Orchestrator / Neon
 Swarm**. Kevin remains the sole human reviewer. Start with the
-[handoff](HANDOFF.md#december-31-development-handoff) for build identity,
+[handoff](HANDOFF.md#development-handoff) for build identity,
 prior decisions and safe starting points. This is a prioritized index of
 existing work. Check [scope and dependencies](docs/compliance/remediation_tasks.json)
 and [approval rules](AGENTS.md) before implementation. These priorities
@@ -41,15 +41,14 @@ do not authorize a contract change, data migration, live request or release.
 
 ### User-facing work
 
-- [ ] **PER-02 and CON-06 · Open long conversations quickly.** Measure
-      first display, response size, rendered messages and trace lookups with
-      50, 500 and 5,000 synthetic question and answer pairs. Load the newest
-      messages first and older messages on demand. Keep the same visible
-      message when prepending history. Verify tied timestamps, rapid session
-      switches, new replies during loading, interrupted reads, retries and
-      reopening. Preserve citations, withheld-answer explanations, keyboard
-      focus and account isolation. Get Kevin’s approval before any API change.
-      [Code and test starting points](HANDOFF.md#long-conversations)
+- [x] **PER-02 and CON-06 · Open long conversations quickly.** At
+      `507ab89d`, Chat shows recent turns first and preserves the reading
+      position when loading earlier messages. [Measurements and checks](docs/VERIFICATION_VALIDATION_REPORT.md#opening-long-conversations)
+      cover 50, 500 and 5,000 synthetic pairs.
+- [ ] **PER-02 and CON-06 · Reduce history transfer size.** Kevin must
+      approve the [optional paging contract](HANDOFF.md#long-conversations)
+      before any API change. Preserve the current response for existing
+      callers, account isolation, ordering and the context of follow-up requests.
 - [ ] **R-3 · Improve local document search safely.** Compare retrieval
       quality and latency against the current projection using approved
       paraphrases, exact matches and unrelated documents. Complete resumable
@@ -125,8 +124,8 @@ entries. The remaining qualification work below still applies.
 
 ## PR90 follow-up
 
-**December 31, 2026 · 4.6.0 · Source integration authorized. Release blocked.** Start at the
-[latest handoff](HANDOFF.md#december-31-development-handoff). The [full report](reports/production-readiness/2026/pr90/README.md)
+**January 1, 2027 · 4.6.0 · Release blocked.** Start at the
+[latest handoff](HANDOFF.md#development-handoff). The [full report](reports/production-readiness/2026/pr90/README.md)
 contains all 14 areas, evidence, recommendations and acceptance checks.
 The [register at `a8aa70ec`](reports/production-readiness/2026/pr90/Remediation-status-4.6.0.csv) records 25 locally
 verified cases, 49 partial responses, 3 recorded decisions and 13 items
