@@ -27,20 +27,34 @@ class FrostModeAxis:
     }
 
     def resolve_context(self, axis_data: Any) -> dict[str, Any]:
+        raw_tier: Any
         if isinstance(axis_data, dict):
-            tier = str(
-                axis_data.get("tier") or axis_data.get("risk_tier") or "moderate"
-            ).lower()
+            if axis_data.get("tier") is not None:
+                raw_tier = axis_data.get("tier")
+            else:
+                raw_tier = axis_data.get("risk_tier")
         else:
-            tier = str(axis_data or "moderate").lower()
-        tier = tier if tier in self.MODE_BY_TIER else "moderate"
+            raw_tier = axis_data
+
+        normalized = raw_tier.strip().lower() if isinstance(raw_tier, str) else ""
+        if normalized in self.MODE_BY_TIER:
+            tier = normalized
+            unrecognized_tier = False
+            confidence = 0.9
+        else:
+            tier = "high_stakes"
+            unrecognized_tier = True
+            confidence = 0.0
+
         mode = self.MODE_BY_TIER[tier]
         return {
             "axis": self.axis_number,
             "name": self.axis_name,
             "tier": tier,
             **mode,
-            "confidence": 0.9,
+            "unrecognized_tier": unrecognized_tier,
+            "requires_human_review": unrecognized_tier or tier == "autonomous",
+            "confidence": confidence,
         }
 
     def navigate(self, **kwargs: Any) -> dict[str, Any]:

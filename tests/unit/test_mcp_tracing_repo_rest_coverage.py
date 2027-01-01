@@ -92,7 +92,7 @@ def test_mcp_router_paths(monkeypatch):
             execution_context=context,
         )
     )
-    assert call_result["result"]["content"][0]["text"] == "{'message': 'done'}"
+    assert call_result["result"]["content"][0]["text"] == '{"message": "done"}'
 
     mock_registry.execute_tool.side_effect = RuntimeError("execution failed")
     call_error = asyncio.run(

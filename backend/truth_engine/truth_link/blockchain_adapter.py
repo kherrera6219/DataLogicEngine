@@ -1,24 +1,54 @@
 """
-Blockchain Adapter - PRODUCTION VERSION
----------------------------------------
-Implements Merkle Tree hashing and real anchoring to Ethereum via Web3.
+Blockchain Adapter — Local Merkle hashing only (external anchoring disabled).
+
+Provides deterministic local SHA-256 Merkle tree computation for audit bundles.
+External Web3/blockchain RPC anchoring is intentionally disabled and returns an
+explicit typed ``disabled`` / ``not_configured`` result without fabricating
+transaction hashes or confirmations.
 """
+
+from __future__ import annotations
 
 import hashlib
 import logging
 import os
-from typing import List, Dict, Any, Optional
-from datetime import datetime, UTC
-from web3 import Web3
+from datetime import UTC, datetime
+from typing import Any, Dict, List, Literal, Optional, TypedDict
+from urllib.parse import urlsplit
 
-from core.security.egress_guard import loopback_requests_session
+from core.security.egress_guard import EgressDenied, loopback_service_url
 
 logger = logging.getLogger(__name__)
+
+ANCHOR_STATUS_DISABLED: Literal["disabled"] = "disabled"
+ANCHOR_REASON_NOT_CONFIGURED: Literal["not_configured"] = "not_configured"
+
+
+class BlockchainAnchorResult(TypedDict):
+    """Explicit result returned when external blockchain anchoring is disabled."""
+
+    status: Literal["disabled"]
+    reason: Literal["not_configured"]
+    merkle_root: str
+    network: None
+    transaction_hash: None
+    confirmed: Literal[False]
+    timestamp: str
+    metadata: Dict[str, Any]
+
+
+def _validate_loopback_rpc_url(rpc_url: str) -> str:
+    """Validate an explicitly provided RPC URL stays on loopback with no userinfo."""
+    normalized = loopback_service_url(rpc_url, schemes=frozenset({"http", "https"}))
+    parts = urlsplit(normalized)
+    if parts.username is not None or parts.password is not None:
+        raise EgressDenied("Local service URL must not contain credentials")
+    return normalized
 
 
 class MerkleTree:
     """
-    Merkle Tree implementation for creating tamper-proof audit trails.
+    Merkle Tree implementation for creating tamper-evident local audit hashes.
     """
 
     def __init__(self, data_blocks: List[str]):
@@ -52,32 +82,30 @@ class MerkleTree:
 
 class BlockchainAdapter:
     """
-    Adapter for anchoring audit trails to blockchain networks using Web3.
+    Local Merkle root helper with external blockchain anchoring disabled.
+
+    External Web3 transports, RPC clients, and simulated transaction hashes have
+    been removed. Any anchoring request returns an explicit ``disabled`` /
+    ``not_configured`` result with ``transaction_hash=None`` and
+    ``confirmed=False``.
     """
 
     def __init__(
         self, rpc_url: Optional[str] = None, private_key: Optional[str] = None
     ):
+        del private_key  # External signing is disabled; never retain keys.
         configured_url = (
-            rpc_url
-            if rpc_url
-            else os.getenv("BLOCKCHAIN_RPC_URL", "http://127.0.0.1:8545")
+            rpc_url if rpc_url is not None else os.getenv("BLOCKCHAIN_RPC_URL")
         )
-        self.rpc_url, session = loopback_requests_session(configured_url)
-        self.private_key = private_key or os.getenv("BLOCKCHAIN_PRIVATE_KEY")
-
-        self.w3 = Web3(Web3.HTTPProvider(self.rpc_url, session=session))
-        self.account = None
-        if self.private_key:
-            self.account = self.w3.eth.account.from_key(self.private_key)
-
-        logger.info(
-            f"BlockchainAdapter initialized (PRODUCTION MODE) for {self.rpc_url}"
+        self.rpc_url: Optional[str] = (
+            _validate_loopback_rpc_url(configured_url) if configured_url else None
         )
+        self.enabled: bool = False
+        logger.info("BlockchainAdapter initialized with external anchoring disabled")
 
     def create_audit_hash(self, trace_events: List[Dict[str, Any]]) -> str:
         """
-        Create a Merkle root hash from trace events.
+        Create a deterministic SHA-256 Merkle root hash from trace events.
         """
         event_strings = [
             f"{e.get('timestamp')}:{e.get('stage')}:{e.get('data')}"
@@ -87,75 +115,39 @@ class BlockchainAdapter:
         tree = MerkleTree(event_strings)
         root_hash = tree.get_root()
 
-        logger.info(f"Created Merkle root: {root_hash[:16]}...")
+        logger.info("Created local Merkle root: %s...", root_hash[:16])
         return root_hash
 
-    async def anchor_to_blockchain(
-        self, merkle_root: str, metadata: Dict[str, Any]
-    ) -> Dict[str, Any]:
-        """
-        Anchor a Merkle root hash to the blockchain via a transaction memo or data field.
-        """
-        if not self.w3.is_connected():
-            if not self.account:
-                logger.warning(
-                    "Web3 unavailable and no private key configured; returning local simulated anchor."
-                )
-                return self._simulated_anchor(merkle_root, metadata)
-            logger.error("Web3 is not connected to any node.")
-            return {"error": "Blockchain node unreachable"}
-
-        try:
-            # In a real system, we'd send a transaction with 'merkle_root' in the 'data' field
-            # For EVM, we can send to self or a registry contract
-            if not self.account:
-                logger.warning(
-                    "No private key provided, returning simulated proof of work."
-                )
-                return self._simulated_anchor(merkle_root, metadata)
-
-            nonce = self.w3.eth.get_transaction_count(self.account.address)
-            tx = {
-                "nonce": nonce,
-                "to": self.account.address,  # Sending to self as a checkpoint
-                "value": 0,
-                "gas": 21000,
-                "gasPrice": self.w3.eth.gas_price,
-                "data": self.w3.to_hex(text=f"DATALOGIC_ANCHOR:{merkle_root}"),
-                "chainId": self.w3.eth.chain_id,
-            }
-
-            signed_tx = self.w3.eth.account.sign_transaction(tx, self.private_key)
-            tx_hash = self.w3.eth.send_raw_transaction(signed_tx.raw_transaction)
-
-            logger.info(f"Transaction sent: {tx_hash.hex()}")
-
-            return {
-                "merkle_root": merkle_root,
-                "network": "ethereum-web3",
-                "timestamp": datetime.now(UTC).isoformat(),
-                "transaction_hash": tx_hash.hex(),
-                "account": self.account.address,
-                "metadata": metadata,
-            }
-        except Exception as e:
-            logger.error(f"Blockchain anchoring failed: {e}")
-            return {"error": str(e)}
-
-    def _simulated_anchor(
-        self, merkle_root: str, metadata: Dict[str, Any]
-    ) -> Dict[str, Any]:
-        """High-integrity fallover when PK is missing."""
-        tx_hash = hashlib.sha256(f"{merkle_root}:{datetime.now()}".encode()).hexdigest()
+    def disabled_anchor(
+        self, merkle_root: str, metadata: Optional[Dict[str, Any]] = None
+    ) -> BlockchainAnchorResult:
+        """Return the explicit disabled result without fabricating an anchor."""
         return {
+            "status": ANCHOR_STATUS_DISABLED,
+            "reason": ANCHOR_REASON_NOT_CONFIGURED,
             "merkle_root": merkle_root,
-            "network": "simulated-production",
+            "network": None,
+            "transaction_hash": None,
+            "confirmed": False,
             "timestamp": datetime.now(UTC).isoformat(),
-            "transaction_hash": f"0x{tx_hash}",
-            "metadata": metadata,
-            "warning": "Private key missing, anchors are locally signed only",
+            "metadata": dict(metadata) if metadata else {},
         }
 
+    async def anchor_to_blockchain(
+        self, merkle_root: str, metadata: Optional[Dict[str, Any]] = None
+    ) -> BlockchainAnchorResult:
+        """
+        External blockchain anchoring is disabled.
 
-# Global Instance
+        Returns an explicit typed ``disabled`` / ``not_configured`` result with
+        no transaction hash and no confirmation.
+        """
+        logger.info(
+            "External blockchain anchoring disabled; merkle_root=%s...",
+            merkle_root[:16],
+        )
+        return self.disabled_anchor(merkle_root, metadata)
+
+
+# Module-level local-only adapter (no Web3 client, no network connection).
 blockchain_adapter = BlockchainAdapter()

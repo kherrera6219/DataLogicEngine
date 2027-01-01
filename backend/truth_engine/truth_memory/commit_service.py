@@ -9,7 +9,6 @@ On every Tier 2+ run completion this service:
 """
 
 import hashlib
-import asyncio
 import json
 import logging
 from typing import Any, Optional
@@ -206,7 +205,7 @@ class TruthMemoryCommitService:
             return False
 
     @staticmethod
-    def _anchor_merkle_root(run, merkle_root: str) -> dict:
+    def _anchor_merkle_root(run, merkle_root: str) -> dict[str, Any]:
         try:
             from backend.truth_engine.truth_link.blockchain_adapter import (
                 blockchain_adapter,
@@ -217,18 +216,21 @@ class TruthMemoryCommitService:
                 "tier": getattr(run, "tier", None),
                 "status": getattr(run, "status", None),
             }
-            try:
-                asyncio.get_running_loop()
-            except RuntimeError:
-                return asyncio.run(
-                    blockchain_adapter.anchor_to_blockchain(merkle_root, metadata)
-                )
-            return blockchain_adapter._simulated_anchor(  # pylint: disable=protected-access
-                merkle_root,
-                metadata,
-            )
+            return dict(blockchain_adapter.disabled_anchor(merkle_root, metadata))
         except Exception as exc:
-            return {"error": str(exc), "merkle_root": merkle_root}
+            logger.error(
+                "Blockchain anchor unavailable for run %s: %s",
+                getattr(run, "run_id", None),
+                type(exc).__name__,
+            )
+            return {
+                "status": "error",
+                "reason": "anchor_unavailable",
+                "error": "external_anchoring_unavailable",
+                "merkle_root": merkle_root,
+                "transaction_hash": None,
+                "confirmed": False,
+            }
 
     @staticmethod
     def _write_audit_event(
@@ -334,9 +336,14 @@ class TruthMemoryCommitService:
                 event.object_store_key = object_ref.get("key")
             event.merkle_root = merkle_root
             event.blockchain_anchor_tx = anchor.get("transaction_hash")
-            event.blockchain_anchor_status = (
-                "error" if anchor.get("error") else ("anchored" if anchor else None)
-            )
+            if anchor.get("error"):
+                event.blockchain_anchor_status = "error"
+            elif anchor.get("status") == "disabled":
+                event.blockchain_anchor_status = "disabled"
+            elif anchor.get("transaction_hash"):
+                event.blockchain_anchor_status = "anchored"
+            else:
+                event.blockchain_anchor_status = None
             db_session.add(event)
             db_session.flush()
         except Exception as exc:

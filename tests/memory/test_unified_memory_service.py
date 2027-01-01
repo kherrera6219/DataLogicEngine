@@ -743,3 +743,43 @@ def test_resolving_one_proposal_keeps_its_neighbor_pending(tmp_path, outcome):
     assert {row["source_run_id"] for row in reopened.review()} == expected | {
         "other-run"
     }
+
+
+def test_delete_matching_atomically_updates_primary_and_backup_hashes(tmp_path):
+    from core.persona.quad.mathematical_framework import MemoryEdge
+
+    path = tmp_path / "memory_graph.json"
+    backup = path.with_suffix(path.suffix + ".bak")
+    service = UnifiedMemoryService(storage_path=path, auto_load=False, strict=True)
+    v1 = service.record_release_commit(
+        content="delete me",
+        simulation_id="sim-del",
+        metadata={"owner_user_id": "alice"},
+    )
+    v2 = service.record_release_commit(
+        content="keep me",
+        simulation_id="sim-keep",
+        metadata={"owner_user_id": "bob"},
+    )
+    service.graph.add_edge(MemoryEdge(v1.vertex_id, v2.vertex_id, "related"))
+    service.save()
+    service.save()
+
+    def _predicate(vertex):
+        return (vertex.get("metadata") or {}).get("owner_user_id") == "alice"
+
+    assert service.count_matching(_predicate) == 1
+    assert service.delete_matching(_predicate) == 2
+    assert service.count_matching(_predicate) == 0
+
+    for copy_path in (path, backup):
+        payload = json.loads(copy_path.read_text(encoding="utf-8"))
+        assert payload["integrity_sha256"] == UnifiedMemoryService._payload_sha256(
+            payload
+        )
+        assert [row["vertex_id"] for row in payload["vertices"]] == [v2.vertex_id]
+        assert payload["edges"] == []
+
+    path.write_text("{corrupt", encoding="utf-8")
+    recovered = UnifiedMemoryService(storage_path=path, auto_load=True, strict=True)
+    assert list(recovered.graph.vertices.keys()) == [v2.vertex_id]

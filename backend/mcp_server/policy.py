@@ -12,34 +12,21 @@ from copy import deepcopy
 import hashlib
 import json
 import os
-from pathlib import Path, PureWindowsPath
+from pathlib import Path, PurePath, PureWindowsPath
 import re
 from typing import Any, Mapping
+
+from core.mcp.process_containment import (
+    BLOCKED_ENV_OVERRIDE_NAMES,
+    ConnectorIsolationError,
+    validate_connector_executable,
+    validate_stdio_env,
+)
 
 
 SUPPORTED_MCP_PROTOCOL_VERSION = "2025-11-25"
 SUPPORTED_MCP_TRANSPORT = "stdio"
 
-_DENIED_EXECUTABLES = frozenset(
-    {
-        "bitsadmin.exe",
-        "certutil.exe",
-        "cmd.exe",
-        "cscript.exe",
-        "mshta.exe",
-        "npm.cmd",
-        "npm.exe",
-        "npx.cmd",
-        "npx.exe",
-        "pip.exe",
-        "powershell.exe",
-        "pwsh.exe",
-        "regsvr32.exe",
-        "rundll32.exe",
-        "uvx.exe",
-        "wscript.exe",
-    }
-)
 _SHELL_ARGUMENT_PATTERN = re.compile(r"[\x00\r\n;&|<>]")
 _ENV_NAME_PATTERN = re.compile(r"^[A-Z_][A-Z0-9_]{0,127}$", re.IGNORECASE)
 _SECRET_ENV_PATTERN = re.compile(
@@ -117,6 +104,29 @@ def _resolve_existing_directory(value: Any, *, field: str, code_prefix: str) -> 
     return resolved
 
 
+def _has_traversal_or_tilde(value: str) -> bool:
+    stripped = value.strip()
+    if stripped.startswith("~") or "\x00" in value:
+        return True
+    return ".." in PurePath(value).parts or ".." in PureWindowsPath(value).parts
+
+
+def _is_absolute_path_text(value: str) -> bool:
+    return (
+        os.path.isabs(value)
+        or PurePath(value).is_absolute()
+        or PureWindowsPath(value).is_absolute()
+    )
+
+
+def _normalize_absolute_path_text(value: str, *, code: str, field: str) -> str:
+    if _has_traversal_or_tilde(value):
+        raise MCPPolicyError(code, f"{field} must not contain traversal or ~")
+    if not _is_absolute_path_text(value):
+        raise MCPPolicyError(code, f"{field} must be an absolute path")
+    return os.path.normpath(value)
+
+
 def _is_relative_to(path: Path, root: Path) -> bool:
     try:
         path.relative_to(root)
@@ -191,32 +201,16 @@ def validate_stdio_definition(
     command_value = raw_definition.get("command")
     if not isinstance(command_value, str) or not command_value.strip():
         raise MCPPolicyError("MCP_EXECUTABLE_REQUIRED", "An executable is required")
-    command = Path(command_value).expanduser()
-    windows_command = PureWindowsPath(command_value)
-    windows_absolute = windows_command.is_absolute()
-    if not command.is_absolute() and not windows_absolute:
+    if _has_traversal_or_tilde(command_value):
+        raise MCPPolicyError(
+            "MCP_EXECUTABLE_DENIED",
+            "Executable path must not contain traversal or ~",
+        )
+    if not _is_absolute_path_text(command_value):
         raise MCPPolicyError(
             "MCP_EXECUTABLE_ABSOLUTE_REQUIRED", "Executable must be an absolute path"
         )
-    command_name = windows_command.name if windows_absolute else command.name
-    if command_name.lower() in _DENIED_EXECUTABLES:
-        raise MCPPolicyError(
-            "MCP_EXECUTABLE_DENIED", "Shells and package runners are not allowed"
-        )
-    if windows_absolute and os.name != "nt":
-        raise MCPPolicyError("MCP_EXECUTABLE_NOT_FOUND", "Executable does not exist")
-    try:
-        command = command.resolve(strict=True)
-    except OSError as exc:
-        raise MCPPolicyError(
-            "MCP_EXECUTABLE_NOT_FOUND", "Executable does not exist"
-        ) from exc
-    if not command.is_file():
-        raise MCPPolicyError("MCP_EXECUTABLE_NOT_FILE", "Executable must be a file")
-    if command.name.lower() in _DENIED_EXECUTABLES:
-        raise MCPPolicyError(
-            "MCP_EXECUTABLE_DENIED", "Shells and package runners are not allowed"
-        )
+    norm_command = os.path.normpath(command_value)
 
     args = _string_list(raw_definition.get("args"), field="arguments", max_items=64)
     if any(_SHELL_ARGUMENT_PATTERN.search(argument) for argument in args):
@@ -246,6 +240,41 @@ def validate_stdio_definition(
             "MCP_CWD_OUTSIDE_FILE_ROOT", "cwd must be inside an approved file root"
         )
 
+    allowed_executables_raw = _string_list(
+        raw_definition.get("allowed_executables"),
+        field="allowed_executables",
+        max_items=16,
+    )
+    allowed_executables = (
+        [
+            Path(
+                _normalize_absolute_path_text(
+                    item,
+                    code="MCP_EXECUTABLE_DENIED",
+                    field="Allowlisted executable",
+                )
+            )
+            for item in allowed_executables_raw
+        ]
+        if allowed_executables_raw
+        else None
+    )
+    try:
+        command = validate_connector_executable(
+            norm_command,
+            file_roots=file_roots,
+            allowed_executables=allowed_executables,
+            require_in_roots=True,
+            allow_system_executables=False,
+        )
+    except ConnectorIsolationError as exc:
+        message = str(exc)
+        if "does not exist" in message:
+            raise MCPPolicyError("MCP_EXECUTABLE_NOT_FOUND", message) from exc
+        if "must be a file" in message:
+            raise MCPPolicyError("MCP_EXECUTABLE_NOT_FILE", message) from exc
+        raise MCPPolicyError("MCP_EXECUTABLE_DENIED", message) from exc
+
     env_raw = raw_definition.get("env") or {}
     if not isinstance(env_raw, Mapping) or len(env_raw) > 64:
         raise MCPPolicyError("MCP_ENV_INVALID", "env must be a bounded object")
@@ -261,6 +290,11 @@ def validate_stdio_definition(
                 "MCP_SECRET_ENV_REQUIRES_CREDENTIAL_REF",
                 "Secret environment values require a DPAPI credential reference",
             )
+        if key.upper() in BLOCKED_ENV_OVERRIDE_NAMES:
+            raise MCPPolicyError(
+                "MCP_ENV_OVERRIDE_REJECTED",
+                f"Environment variable override is not allowed: {key}",
+            )
         if not isinstance(raw_value, (str, int, float, bool)):
             raise MCPPolicyError(
                 "MCP_ENV_VALUE_INVALID", "Environment variable value is invalid"
@@ -271,6 +305,10 @@ def validate_stdio_definition(
                 "MCP_ENV_VALUE_INVALID", "Environment variable value is invalid"
             )
         env[key] = value
+    try:
+        env = validate_stdio_env(env, allow_host_system_dirs=False)
+    except ConnectorIsolationError as exc:
+        raise MCPPolicyError("MCP_ENV_OVERRIDE_REJECTED", str(exc)) from exc
 
     credential_env_raw = raw_definition.get("credential_env") or {}
     if not isinstance(credential_env_raw, Mapping) or len(credential_env_raw) > 32:
@@ -286,6 +324,11 @@ def validate_stdio_definition(
         ):
             raise MCPPolicyError(
                 "MCP_CREDENTIAL_REFS_INVALID", "Credential reference is invalid"
+            )
+        if key.upper() in BLOCKED_ENV_OVERRIDE_NAMES:
+            raise MCPPolicyError(
+                "MCP_ENV_OVERRIDE_REJECTED",
+                f"Environment variable override is not allowed: {key}",
             )
         credential_env[key] = ref
 
@@ -392,15 +435,24 @@ def govern_connector_result(result: Any, *, max_bytes: int = 65_536) -> dict[str
     patterns = [
         pattern.pattern for pattern in _INJECTION_PATTERNS if pattern.search(text)
     ]
-    preview = redact_sensitive_text(text[:2_000])
+    redacted_text = redact_sensitive_text(text)
+    prompt_injection_risk = bool(patterns)
+    if prompt_injection_risk:
+        quarantined_text = "[QUARANTINED: untrusted connector output withheld due to prompt injection risk]"
+        preview = quarantined_text
+        content = quarantined_text
+    else:
+        preview = redacted_text[:2_000]
+        content = redacted_text
     return {
         "schema_version": "mcp-result.v1",
         "trust": "untrusted_connector_output",
         "requires_governance": True,
-        "prompt_injection_risk": bool(patterns),
+        "prompt_injection_risk": prompt_injection_risk,
+        "quarantined": prompt_injection_risk,
         "detected_patterns": patterns,
         "sha256": hashlib.sha256(payload).hexdigest(),
         "size_bytes": len(payload),
         "preview": preview,
-        "content": text,
+        "content": content,
     }

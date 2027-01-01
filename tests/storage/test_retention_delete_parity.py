@@ -229,3 +229,166 @@ def test_failed_external_store_preserves_authority_for_a_successful_retry(app):
         assert _coordinator(db.session, adapters).run(subject).status == "completed"
         assert db.session.get(User, owner) is None
         assert KnowledgeGraphNode.query.filter_by(uid="retry-owned").count() == 0
+
+
+def _seed_memory_graph(path):
+    from backend.memory.unified_memory_service import UnifiedMemoryService
+    from core.persona.quad.mathematical_framework import MemoryEdge
+
+    service = UnifiedMemoryService(storage_path=path, auto_load=False, strict=True)
+    v1 = service.record_release_commit(
+        content="user one private memory",
+        simulation_id="sim-u1",
+        metadata={"owner_user_id": "user-1", "tenant_id": "tenant-a"},
+    )
+    v2 = service.record_release_commit(
+        content="user two retained memory",
+        simulation_id="sim-u2",
+        metadata={"owner_user_id": "user-2", "tenant_id": "tenant-b"},
+    )
+    service.graph.add_edge(MemoryEdge(v1.vertex_id, v2.vertex_id, "related"))
+    service.save()
+    # Second save guarantees .bak exists with pre-deletion state including user-1.
+    service.save()
+    return v1.vertex_id, v2.vertex_id
+
+
+def test_local_json_delete_recomputes_hash_and_prevents_backup_resurrection(tmp_path):
+    from backend.memory.unified_memory_service import UnifiedMemoryService
+    from backend.storage.user_deletion import LocalJsonUserDeletionAdapter
+
+    path = tmp_path / "memory_graph.json"
+    backup = path.with_suffix(path.suffix + ".bak")
+    v1_id, v2_id = _seed_memory_graph(path)
+
+    # Confirm stale backup initially holds user-1.
+    assert any(
+        v["vertex_id"] == v1_id
+        for v in json.loads(backup.read_text(encoding="utf-8"))["vertices"]
+    )
+
+    subject = DeletionSubject("user", "user-1")
+    adapter = LocalJsonUserDeletionAdapter(path)
+    result = adapter.delete(subject)
+    assert result.deleted_count == 2  # 1 vertex + 1 incident edge
+    assert adapter.remnant_count(subject) == 0
+
+    for copy_path in (path, backup):
+        payload = json.loads(copy_path.read_text(encoding="utf-8"))
+        assert payload["integrity_sha256"] == UnifiedMemoryService._payload_sha256(
+            payload
+        )
+        assert [v["vertex_id"] for v in payload["vertices"]] == [v2_id]
+        assert payload["edges"] == []
+
+    # Re-instantiate service normally -> 0 resurrected vertices.
+    reloaded = UnifiedMemoryService(storage_path=path, auto_load=True, strict=True)
+    assert v1_id not in reloaded.graph.vertices
+    assert list(reloaded.graph.vertices.keys()) == [v2_id]
+
+    # Corrupt primary to force .bak recovery -> still 0 resurrected vertices.
+    path.write_text("{corrupt", encoding="utf-8")
+    recovered = UnifiedMemoryService(storage_path=path, auto_load=True, strict=True)
+    assert v1_id not in recovered.graph.vertices
+    assert list(recovered.graph.vertices.keys()) == [v2_id]
+    primary_after = json.loads(path.read_text(encoding="utf-8"))
+    assert primary_after["integrity_sha256"] == UnifiedMemoryService._payload_sha256(
+        primary_after
+    )
+
+
+def test_local_json_delete_fails_closed_on_hash_mismatch_without_backup_fallback(
+    tmp_path,
+):
+    from backend.storage.user_deletion import LocalJsonUserDeletionAdapter
+
+    path = tmp_path / "memory_graph.json"
+    _seed_memory_graph(path)
+
+    tampered = json.loads(path.read_text(encoding="utf-8"))
+    tampered["integrity_sha256"] = "0" * 64
+    path.write_text(json.dumps(tampered, sort_keys=True, indent=2), encoding="utf-8")
+
+    subject = DeletionSubject("user", "user-1")
+    adapter = LocalJsonUserDeletionAdapter(path)
+    with pytest.raises(RetentionDeleteError, match="memory_deletion_integrity_invalid"):
+        adapter.delete(subject)
+    with pytest.raises(RetentionDeleteError, match="memory_deletion_integrity_invalid"):
+        adapter.remnant_count(subject)
+
+    # Tampered primary must not be silently replaced from stale .bak.
+    assert json.loads(path.read_text(encoding="utf-8"))["integrity_sha256"] == "0" * 64
+
+
+def test_local_json_delete_fails_closed_on_backup_write_failure(tmp_path, monkeypatch):
+    import os
+    from pathlib import Path
+
+    from backend.memory.unified_memory_service import UnifiedMemoryService
+    from backend.storage.user_deletion import LocalJsonUserDeletionAdapter
+
+    path = tmp_path / "memory_graph.json"
+    backup = path.with_suffix(path.suffix + ".bak")
+    v1_id, v2_id = _seed_memory_graph(path)
+
+    real_replace = os.replace
+
+    def fail_backup_replace(src, dst):
+        if Path(dst) == backup:
+            raise OSError("backup write failed")
+        return real_replace(src, dst)
+
+    subject = DeletionSubject("user", "user-1")
+    adapter = LocalJsonUserDeletionAdapter(path)
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "replace", fail_backup_replace)
+        with pytest.raises(RetentionDeleteError, match="memory_deletion_write_failed"):
+            adapter.delete(subject)
+
+    # Reload after outage completes durable post-deletion intent with 0 resurrections.
+    reloaded = UnifiedMemoryService(storage_path=path, auto_load=True, strict=True)
+    assert v1_id not in reloaded.graph.vertices
+    assert list(reloaded.graph.vertices.keys()) == [v2_id]
+    assert adapter.remnant_count(subject) == 0
+
+
+def test_local_json_delete_cleans_stale_backup_when_primary_already_clean(tmp_path):
+    from backend.memory.unified_memory_service import UnifiedMemoryService
+    from backend.storage.user_deletion import LocalJsonUserDeletionAdapter
+
+    path = tmp_path / "memory_graph.json"
+    backup = path.with_suffix(path.suffix + ".bak")
+    v1_id, v2_id = _seed_memory_graph(path)
+    stale_backup = backup.read_text(encoding="utf-8")
+
+    # Delete user-1 from primary via regular service, then restore stale .bak.
+    service = UnifiedMemoryService(storage_path=path, auto_load=True, strict=True)
+    assert service.delete(v1_id) is True
+    backup.write_text(stale_backup, encoding="utf-8")
+
+    subject = DeletionSubject("user", "user-1")
+    adapter = LocalJsonUserDeletionAdapter(path)
+    assert adapter.remnant_count(subject) == 1
+    assert adapter.delete(subject).deleted_count == 0
+    assert adapter.remnant_count(subject) == 0
+
+    backup_payload = json.loads(backup.read_text(encoding="utf-8"))
+    assert backup_payload["integrity_sha256"] == UnifiedMemoryService._payload_sha256(
+        backup_payload
+    )
+    assert [v["vertex_id"] for v in backup_payload["vertices"]] == [v2_id]
+
+
+def test_local_json_delete_fails_closed_when_primary_missing_with_backup(tmp_path):
+    from backend.storage.user_deletion import LocalJsonUserDeletionAdapter
+
+    path = tmp_path / "memory_graph.json"
+    _seed_memory_graph(path)
+    path.unlink()
+
+    subject = DeletionSubject("user", "user-1")
+    adapter = LocalJsonUserDeletionAdapter(path)
+    with pytest.raises(RetentionDeleteError, match="memory_deletion_primary_missing"):
+        adapter.delete(subject)
+    with pytest.raises(RetentionDeleteError, match="memory_deletion_primary_missing"):
+        adapter.remnant_count(subject)

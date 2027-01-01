@@ -121,3 +121,27 @@ def test_mcp_rpc_uses_server_owned_context(app, authenticated_client, monkeypatc
     assert captured["context"]["tenant_id"] is None
     assert captured["context"]["roles"] == ["owner"]
     assert "context" not in captured["message"].get("params", {})
+
+
+def test_external_api_key_cannot_escalate_to_admin_or_wildcard(app):
+    from flask import g
+    from backend.routes import mcp_routes
+
+    with app.test_request_context("/api/v1/mcp/rpc", method="POST"):
+        g.auth_user = SimpleNamespace(id=77, tenant_id="tenant-77")
+        g.external_api_key = SimpleNamespace(
+            permissions={
+                "admin": True,
+                "mcp_execute": True,
+                "connector_scopes": ["*", "all", "connector:github:read"],
+            }
+        )
+
+        context = mcp_routes._build_tool_execution_context()
+
+    assert context["is_admin"] is False
+    assert context["roles"] == ["external-client"]
+    assert "*" not in context["scopes"]
+    assert "all" not in context["scopes"]
+    assert "mcp:execute" in context["scopes"]
+    assert "connector:github:read" in context["scopes"]

@@ -6,17 +6,36 @@
 |---|---|
 | Document ID | DLE-00-005 |
 | Title | Documentation collection changelog |
-| Document version | v1.0.39 |
+| Document version | v1.0.40 |
 | Last updated | 2026-12-31 |
 | Status | Reference |
 | Owner | Platform Engineering |
 | Audience | Readers, maintainers and reviewers |
 | Product version | 4.6.0 |
-| Collection release | 2026.12.31.7 |
+| Collection release | 2026.12.31.8 |
 
 Generated from the [document register](document-register.json).
 
 See the [application changelog](../CHANGELOG.md) for product changes.
+
+## 2026.12.31.8 · Application 4.6.0
+
+Phase 1 P0 closures: update SECURITY_ARCHITECTURE.md with Tesseract 5.5.6 network-DLL audit & WinRT OCR boundary, refresh file inventory
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.40 | Document register |
+| DLE-00-004 | 1.0.40 | Master documentation index |
+| DLE-00-005 | 1.0.40 | Documentation collection changelog |
+| DLE-00-006 | 1.0.40 | Documentation portal |
+| DLE-00-007 | 2.20.41 | Collection version |
+| DLE-00-008 | 1.0.40 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.39 | Governed trace explorer |
+| DLE-90-002 | 1.0.40 | Documentation bill of materials |
+| DLE-90-003 | 1.0.40 | Documentation disposition crosswalk |
+| DLE-90-004 | 1.5.0 | File inventory |
+| DLE-90-005 | 1.5.0 | Repository structure |
+| DLE-ENG-004 | 1.6.5 | Security architecture and threat model |
 
 ## 2026.12.31.7 · Application 4.6.0
 

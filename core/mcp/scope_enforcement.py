@@ -78,9 +78,7 @@ def parse_execution_context(raw_context: Optional[Dict[str, Any]]) -> ExecutionC
     raw_context = raw_context or {}
     scopes = normalize_scopes(raw_context.get("scopes"))
     roles = normalize_scopes(raw_context.get("roles"))
-    is_admin = bool(
-        raw_context.get("is_admin") or ("admin" in roles) or ("*" in scopes)
-    )
+    is_admin = bool(raw_context.get("is_admin") or ("admin" in roles))
     user_id = raw_context.get("user_id")
     tenant_id = raw_context.get("tenant_id")
     return ExecutionContext(
@@ -93,7 +91,7 @@ def parse_execution_context(raw_context: Optional[Dict[str, Any]]) -> ExecutionC
 
 
 def _scope_matches(granted_scope: str, required_scope: str) -> bool:
-    if granted_scope in {"*", "all"}:
+    if granted_scope == "*":
         return True
     if granted_scope == required_scope:
         return True
@@ -113,7 +111,7 @@ def has_required_scope(granted_scopes: Iterable[str], required_scope: str) -> bo
 
 
 def _strict_enforcement_enabled() -> bool:
-    return os.getenv(STRICT_ENFORCEMENT_ENV, "false").strip().lower() in {
+    return os.getenv(STRICT_ENFORCEMENT_ENV, "true").strip().lower() in {
         "1",
         "true",
         "yes",

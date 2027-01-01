@@ -92,12 +92,10 @@ class ToolRegistry:
         execution_context: ExecutionContext,
     ) -> Dict[str, Any]:
         payload = dict(arguments or {})
+        payload.pop("_execution_context", None)
         try:
             signature = inspect.signature(tool_func)
-            if (
-                "_execution_context" in signature.parameters
-                and "_execution_context" not in payload
-            ):
+            if "_execution_context" in signature.parameters:
                 payload["_execution_context"] = execution_context.to_dict()
         except (ValueError, TypeError):
             # Some callables do not expose signatures.

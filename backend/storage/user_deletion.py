@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from contextlib import nullcontext
 from graphlib import CycleError, TopologicalSorter
-import json
 import os
 from pathlib import Path
 import re
@@ -497,13 +496,12 @@ class LocalJsonUserDeletionAdapter:
     def __init__(self, path: Path):
         self.path = path
 
-    def _load(self):
-        if not self.path.is_file():
-            return None
-        payload = json.loads(self.path.read_text(encoding="utf-8"))
-        if not isinstance(payload, dict):
-            raise RetentionDeleteError("memory_deletion_document_invalid")
-        return payload
+    def _service(self):
+        from backend.memory.unified_memory_service import UnifiedMemoryService
+
+        return UnifiedMemoryService(
+            storage_path=self.path, auto_load=False, strict=True
+        )
 
     @staticmethod
     def _matches(vertex, subject):
@@ -511,46 +509,39 @@ class LocalJsonUserDeletionAdapter:
         metadata = metadata if isinstance(metadata, dict) else {}
         return ownership_matches(metadata, subject)
 
+    @staticmethod
+    def _map_memory_error(exc: Exception) -> RetentionDeleteError:
+        if isinstance(exc, TimeoutError):
+            return RetentionDeleteError("memory_deletion_lock_unavailable")
+        if isinstance(exc, OSError):
+            return RetentionDeleteError("memory_deletion_write_failed")
+        message = str(exc)
+        if message == "unified_memory_primary_missing":
+            return RetentionDeleteError("memory_deletion_primary_missing")
+        if message == "unified_memory_integrity_invalid":
+            return RetentionDeleteError("memory_deletion_integrity_invalid")
+        return RetentionDeleteError("memory_deletion_document_invalid")
+
     def delete(self, subject):
-        payload = self._load()
-        if payload is None:
-            return DeleteResult(0)
-        removed_ids = {
-            str(vertex.get("vertex_id"))
-            for vertex in payload.get("vertices", [])
-            if self._matches(vertex, subject)
-        }
-        payload["vertices"] = [
-            vertex
-            for vertex in payload.get("vertices", [])
-            if str(vertex.get("vertex_id")) not in removed_ids
-        ]
-        before_edges = len(payload.get("edges", []))
-        payload["edges"] = [
-            edge
-            for edge in payload.get("edges", [])
-            if str(edge.get("source_id")) not in removed_ids
-            and str(edge.get("target_id")) not in removed_ids
-        ]
-        if removed_ids:
-            temporary = self.path.with_suffix(self.path.suffix + ".tmp")
-            try:
-                with temporary.open("w", encoding="utf-8", newline="\n") as handle:
-                    handle.write(json.dumps(payload, sort_keys=True, indent=2) + "\n")
-                    handle.flush()
-                    os.fsync(handle.fileno())
-                os.replace(temporary, self.path)
-            finally:
-                temporary.unlink(missing_ok=True)
-        return DeleteResult(len(removed_ids) + before_edges - len(payload["edges"]))
+        service = self._service()
+        try:
+            removed = service.delete_matching(
+                lambda vertex: self._matches(vertex, subject)
+            )
+        except RetentionDeleteError:
+            raise
+        except (ValueError, TypeError, OSError, TimeoutError) as exc:
+            raise self._map_memory_error(exc) from exc
+        return DeleteResult(removed)
 
     def remnant_count(self, subject):
-        payload = self._load() or {}
-        return sum(
-            1
-            for vertex in payload.get("vertices", [])
-            if self._matches(vertex, subject)
-        )
+        service = self._service()
+        try:
+            return service.count_matching(lambda vertex: self._matches(vertex, subject))
+        except RetentionDeleteError:
+            raise
+        except (ValueError, TypeError, OSError, TimeoutError) as exc:
+            raise self._map_memory_error(exc) from exc
 
 
 class LogUserDeletionAdapter:

@@ -18,6 +18,8 @@ from .process_containment import (
     ConnectorPathGrant,
     _appcontainer_folder,
     attach_process_tree_guard,
+    validate_connector_executable,
+    validate_stdio_env,
 )
 
 
@@ -207,11 +209,12 @@ class _NativeProcess:
                 for key, value in env.items()
             ):
                 raise ConnectorIsolationError("Invalid connector environment")
+            validated_env = validate_stdio_env(env, allow_host_system_dirs=True)
             environment = ctypes.create_unicode_buffer(
                 "\x00".join(
                     f"{key}={value}"
                     for key, value in sorted(
-                        env.items(), key=lambda pair: pair[0].upper()
+                        validated_env.items(), key=lambda pair: pair[0].upper()
                     )
                 )
                 + "\x00\x00"
@@ -426,9 +429,11 @@ def connector_grants(
     """Map the approved connector executable and scopes to explicit path rights."""
     if not command or not Path(command[0]).is_absolute():
         raise ConnectorIsolationError("An absolute connector executable is required")
-    executable = Path(command[0]).resolve(strict=True)
-    if not executable.is_file():
-        raise ConnectorIsolationError("Connector executable is unavailable")
+    executable = validate_connector_executable(
+        command[0],
+        require_in_roots=False,
+        allow_system_executables=True,
+    )
     roots = [Path(item).resolve(strict=True) for item in file_roots]
     if not roots or any(not root.is_dir() for root in roots):
         raise ConnectorIsolationError("Approved connector file roots are required")
@@ -520,11 +525,12 @@ async def launch_isolated_connector(
     """Launch a connector suspended, isolate it, attach its job, then resume it."""
     if os.name != "nt":
         raise ConnectorIsolationError("Windows connector isolation is required")
+    validated_env = validate_stdio_env(env, allow_host_system_dirs=True)
     lease = ConnectorAccessLease.create(journal_dir, grants)
     try:
         profile_folder = str(_appcontainer_folder(lease.lease["sid"]))
         isolated_env = {
-            **env,
+            **validated_env,
             "TEMP": profile_folder,
             "TMP": profile_folder,
             "APPDATA": profile_folder,

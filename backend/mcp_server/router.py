@@ -9,7 +9,10 @@ from typing import Dict, Any
 from backend.mcp_server.registry import registry
 from backend.mcp_server.sampling import MCPSamplingService
 from backend.mcp_server.subscriptions import MCPSubscriptionManager
-from backend.mcp_server.policy import SUPPORTED_MCP_PROTOCOL_VERSION
+from backend.mcp_server.policy import (
+    SUPPORTED_MCP_PROTOCOL_VERSION,
+    govern_connector_result,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -105,8 +108,20 @@ class MCPRouter:
                     args,
                     context=execution_context or {},
                 )
+                governed = govern_connector_result(result)
                 return self._response(
-                    request_id, {"content": [{"type": "text", "text": str(result)}]}
+                    request_id,
+                    {
+                        "content": [{"type": "text", "text": governed["content"]}],
+                        "trust": governed["trust"],
+                        "requires_governance": governed["requires_governance"],
+                        "prompt_injection_risk": governed["prompt_injection_risk"],
+                        "quarantined": governed["quarantined"],
+                        "detected_patterns": governed["detected_patterns"],
+                        "sha256": governed["sha256"],
+                        "size_bytes": governed["size_bytes"],
+                        "preview": governed["preview"],
+                    },
                 )
             except Exception as e:
                 logger.exception("MCP tools/call failed for tool=%s", name)

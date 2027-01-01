@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import re
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -78,3 +79,49 @@ def test_retired_imaging_packages_stay_out_of_runtime_lock():
     }
     assert {"pillow", "pytesseract", "reportlab"}.isdisjoint(names)
     assert {"opencv-python-headless", "pypdf"} <= names
+
+
+NETWORK_CAPABLE_OCR_DLLS = (
+    "libcurl-4.dll",
+    "libssh2-1.dll",
+    "libidn2-0.dll",
+    "libpsl-5.dll",
+    "libintl-8.dll",
+    "libunistring-5.dll",
+    "libiconv-2.dll",
+)
+
+
+def test_network_capable_ocr_dlls_are_inventoried_and_noticed():
+    lock = json.loads(stage.LOCK.read_text(encoding="utf-8"))
+    files = lock["files"]
+    notices = (stage.ROOT / "deploy/ocr/THIRD-PARTY-NOTICES.txt").read_text(
+        encoding="utf-8"
+    )
+    security_doc = (stage.ROOT / "docs/SECURITY_ARCHITECTURE.md").read_text(
+        encoding="utf-8"
+    )
+
+    for dll_name in NETWORK_CAPABLE_OCR_DLLS:
+        assert dll_name in files, f"{dll_name} missing from config/windows-ocr.json"
+        digest = files[dll_name]
+        assert re.fullmatch(r"[0-9a-f]{64}", digest), (
+            f"{dll_name} has invalid SHA-256 digest: {digest!r}"
+        )
+        assert dll_name in notices, (
+            f"{dll_name} missing from deploy/ocr/THIRD-PARTY-NOTICES.txt"
+        )
+        assert digest in notices, (
+            f"SHA-256 for {dll_name} missing from deploy/ocr/THIRD-PARTY-NOTICES.txt"
+        )
+        assert dll_name in security_doc, (
+            f"{dll_name} missing from docs/SECURITY_ARCHITECTURE.md"
+        )
+        assert digest in security_doc, (
+            f"SHA-256 for {dll_name} missing from docs/SECURITY_ARCHITECTURE.md"
+        )
+
+    for document in (notices, security_doc):
+        assert "NotSigned" in document
+        assert "OG-05" in document
+        assert "Windows.Media.Ocr" in document

@@ -13,6 +13,31 @@ The list of included files identifies the components used from each package.
 This software is based in part on the work of the Independent JPEG Group.
 
 ==========================================================================
+NETWORK-CAPABLE DLL AUDIT AND OG-05 MIGRATION NOTICE (NN-R2-02)
+==========================================================================
+
+Upstream Tesseract 5.5.6 Windows x64 (MSYS2 clang64 packaging) bundles seven
+transitive network-capable or URL/domain-support DLLs. All 31 staged PE
+binaries (tesseract.exe and 30 DLLs, including the seven listed below) are
+unsigned (Authenticode status: NotSigned, checked 2026-12-31).
+
+- libcurl-4.dll       SHA-256 8775d156f76e95d854949cd607bdf1930088b10c21aea87a76318295d845d4f6  (curl-winssl 8.24.0-1, NotSigned)
+- libssh2-1.dll       SHA-256 6d93582afac88cab94e395ea9628b05bbbd28da3a6bad61bbf36f0be81ca1653  (libssh2-wincng 1.11.1-4, NotSigned)
+- libidn2-0.dll       SHA-256 8e92dfa1a0cc08cc509f5c2136c9d379da5d29207827233ab3e28d5d1bdbab74  (libidn2 2.3.8-5, NotSigned)
+- libpsl-5.dll        SHA-256 ba71af8275bb177f14d7a35700a9462ca2e625a3d6e6aefc73ff41a8797dd986  (libpsl 0.23.3-1, NotSigned)
+- libintl-8.dll       SHA-256 b648dfd190711371bedd58f36cf7bf80cc60be0ff78e574e57f3bd81135eeff5  (gettext-runtime 1.0-1, NotSigned)
+- libunistring-5.dll  SHA-256 2b6310e0635b3b8b6f00994420d609bf7bea08ad31caf15741e2ba8d0cdf6a93  (libunistring 1.5-1, NotSigned)
+- libiconv-2.dll      SHA-256 de91a00fc21d31a7a672ab04f44cd86db05d8711e07c873a8d5c57cd4a093d7a  (libiconv 1.19.1-1, NotSigned)
+
+Containment posture: DataLogicEngine invokes tesseract.exe locally via
+stdin/stdout with --tessdata-dir pointing to the bundled tessdata directory,
+shell=False, bounded timeout, no URLs or user file paths, no PATH fallback in
+frozen builds, and SHA-256-verified staging via scripts/stage_windows_ocr.py.
+
+Migration target (OG-05, owner-locked 2026-12-31): Replace bundled Tesseract
+5.5.6 with native Windows WinRT OCR (Windows.Media.Ocr) in Phase 5/7.
+
+==========================================================================
 brotli 1.2.1-2
 ==========================================================================
 

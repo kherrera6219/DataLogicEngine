@@ -247,11 +247,47 @@ class MCPServer(MCPRequestHandler):
 
         return {"tools": tools}
 
-    async def _handle_tools_call(self, params: Dict[str, Any]) -> Dict[str, Any]:
+    async def handle_request(
+        self,
+        message: MCPMessage,
+        *,
+        execution_context: Optional[Dict[str, Any]] = None,
+    ) -> MCPMessage:
+        """Handle an incoming MCP request with server-owned execution context."""
+        if (
+            message.method == MCPMethod.TOOLS_CALL.value
+            and self.handlers.get(message.method) == self._handle_tools_call
+        ):
+            try:
+                result = await self._handle_tools_call(
+                    message.params or {},
+                    execution_context=execution_context,
+                )
+                return MCPMessage(id=message.id, result=result)
+            except MCPError as e:
+                return MCPMessage(id=message.id, error=e.to_dict())
+            except Exception:
+                error = MCPError(MCPErrorCode.INTERNAL_ERROR, "Internal MCP error")
+                return MCPMessage(id=message.id, error=error.to_dict())
+        return await super().handle_request(message)
+
+    async def _handle_tools_call(
+        self,
+        params: Dict[str, Any],
+        *,
+        execution_context: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
         """Handle tool call request"""
+        if not isinstance(params, dict):
+            raise MCPError(MCPErrorCode.INVALID_PARAMS, "Invalid tool call parameters")
+        if "context" in params:
+            raise MCPError(
+                MCPErrorCode.INVALID_PARAMS,
+                "Caller-supplied identity context is not allowed",
+                data={"code": "MCP_CALLER_CONTEXT_REJECTED"},
+            )
         tool_name = params.get("name")
         arguments = params.get("arguments", {})
-        context_payload = params.get("context", {})
 
         if not tool_name:
             raise MCPError(MCPErrorCode.INVALID_PARAMS, "Missing 'name' parameter")
@@ -261,11 +297,11 @@ class MCPServer(MCPRequestHandler):
 
         tool_definition = self.tools[tool_name]
         required_scopes = tool_definition.metadata.get("required_scopes", [])
-        execution_context = parse_execution_context(context_payload)
+        parsed_context = parse_execution_context(execution_context)
         enforce_scopes(
             tool_name=tool_name,
             required_scopes=required_scopes,
-            context=execution_context,
+            context=parsed_context,
             permissive_on_missing_context=False,
         )
         try:
@@ -278,15 +314,7 @@ class MCPServer(MCPRequestHandler):
         try:
             handler = self.tool_handlers[tool_name]
             call_arguments = dict(arguments or {})
-            try:
-                signature = inspect.signature(handler)
-                if (
-                    "_execution_context" in signature.parameters
-                    and "_execution_context" not in call_arguments
-                ):
-                    call_arguments["_execution_context"] = execution_context.to_dict()
-            except (ValueError, TypeError):
-                pass
+            call_arguments["_execution_context"] = parsed_context.to_dict()
 
             handler_result = handler(call_arguments)
             if inspect.isawaitable(handler_result):
@@ -302,7 +330,7 @@ class MCPServer(MCPRequestHandler):
             success = True
 
             receipt = self._audit_tool_call(
-                tool_name, arguments, execution_context, status="success"
+                tool_name, arguments, parsed_context, status="success"
             )
             payload: dict[str, Any] = {
                 "content": [{"type": "text", "text": str(result)}]
@@ -317,7 +345,7 @@ class MCPServer(MCPRequestHandler):
             self._audit_tool_call(
                 tool_name,
                 arguments,
-                execution_context,
+                parsed_context,
                 status="failure",
                 error_code=type(e).__name__,
             )
