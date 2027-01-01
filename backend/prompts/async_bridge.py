@@ -12,6 +12,10 @@ T = TypeVar("T")
 _CLEANUP_GRACE_SECONDS = 5.0
 
 
+def _bridge_timeout(seconds: float) -> TimeoutError:
+    return TimeoutError(f"Coroutine exceeded timeout of {seconds:.3f}s")
+
+
 def _cancel_and_drain(loop: asyncio.AbstractEventLoop) -> None:
     """Cancel every pending task on ``loop`` and drain them before closing."""
     pending = [task for task in asyncio.all_tasks(loop) if not task.done()]
@@ -38,7 +42,16 @@ def _run_on_new_loop(
             state["task"] = task
             if state.get("cancel_requested"):
                 task.cancel()
-        return loop.run_until_complete(asyncio.wait_for(task, timeout=timeout_seconds))
+        try:
+            return loop.run_until_complete(
+                asyncio.wait_for(task, timeout=timeout_seconds)
+            )
+        except TimeoutError as exc:
+            # The loop deadline can win the race with the caller's thread
+            # deadline. Preserve a TimeoutError raised by the coroutine itself.
+            if not task.cancelled():
+                raise
+            raise _bridge_timeout(timeout_seconds) from exc
     except BaseException:
         if task is not None and not task.done():
             task.cancel()
@@ -115,9 +128,7 @@ def run_coro_sync_with_timeout(
             except RuntimeError:
                 pass
         thread.join(timeout=_CLEANUP_GRACE_SECONDS)
-        raise TimeoutError(
-            f"Coroutine exceeded timeout of {float(timeout_seconds):.3f}s"
-        )
+        raise _bridge_timeout(float(timeout_seconds))
 
     if "error" in result_box:
         raise result_box["error"]
