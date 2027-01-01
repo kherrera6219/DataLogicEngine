@@ -27,6 +27,7 @@ interface TraceRunRecord {
   run_id: string;
   status?: string;
   created_at?: string;
+  completed_at?: string;
   input_message?: string;
   scores?: {
     confidence?: number;
@@ -44,9 +45,14 @@ interface TraceStageRecord {
   stage_id: string;
   name: string;
   status?: string;
+  stage_type?: string;
   layer_index?: number | null;
   step_index?: number | null;
+  occurred_at?: string | null;
+  error_code?: string | null;
   timing?: {
+    start_time?: string | null;
+    end_time?: string | null;
     duration_ms?: number | null;
   };
   sequence?: number;
@@ -132,6 +138,15 @@ function formatExecutionDuration(value?: number | null): string {
   return ` (${Math.max(0, Math.round(value))}ms)`;
 }
 
+function formatElapsedTime(totalSeconds: number): string {
+  const safe = Math.max(0, Math.floor(totalSeconds));
+  const hours = Math.floor(safe / 3600);
+  const minutes = Math.floor((safe % 3600) / 60);
+  const seconds = safe % 60;
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return hours > 0 ? `${hours}:${pad(minutes)}:${pad(seconds)}` : `${pad(minutes)}:${pad(seconds)}`;
+}
+
 function kaFeedItemKey(item: KAExecutionFeedItem): string {
   return item.uid || `${item.id}-${item.ka_id || 'unknown'}-${item.started_at || 'unstarted'}`;
 }
@@ -142,9 +157,10 @@ interface LiveTracePanelProps {
   isRequestActive?: boolean;
   // null means the parent is loading the saved stages. Omission keeps standalone loading.
   savedStages?: TraceStageRecord[] | null;
+  onActiveStageChange?: (stageName: string | null) => void;
 }
 
-export function LiveTracePanel({ activeRunId = null, scopeToRun = false, isRequestActive = true, savedStages }: LiveTracePanelProps) {
+export function LiveTracePanel({ activeRunId = null, scopeToRun = false, isRequestActive = true, savedStages, onActiveStageChange }: LiveTracePanelProps) {
   const [runs, setRuns] = useState<TraceRunRecord[]>([]);
   const [stages, setStages] = useState<TraceStageRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -154,12 +170,14 @@ export function LiveTracePanel({ activeRunId = null, scopeToRun = false, isReque
   const [reasoningProgress, setReasoningProgress] = useState<ReasoningLayerProgress | null>(null);
   const [kaFeed, setKaFeed] = useState<KAExecutionFeed | null>(null);
   const [promptExpanded, setPromptExpanded] = useState(false);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [prevActiveRunId, setPrevActiveRunId] = useState(activeRunId);
   const traceStream = useTraceStream(isRequestActive ? activeRunId : null);
 
   if (prevActiveRunId !== activeRunId) {
     setPrevActiveRunId(activeRunId);
     setPromptExpanded(false);
+    setElapsedSeconds(0);
   }
 
   const loadTraceData = useCallback(async (refresh = false) => {
@@ -291,6 +309,29 @@ export function LiveTracePanel({ activeRunId = null, scopeToRun = false, isReque
     };
   }, [hasActiveRun, loadTraceData]);
 
+  useEffect(() => {
+    if (!hasActiveRun) {
+      return undefined;
+    }
+    const parsedStart = currentRun?.created_at ? Date.parse(currentRun.created_at) : Number.NaN;
+    const startMs = Number.isFinite(parsedStart) ? parsedStart : Date.now();
+    const timer = window.setInterval(() => {
+      setElapsedSeconds(Math.max(0, Math.floor((Date.now() - startMs) / 1000)));
+    }, 1000);
+
+    return () => {
+      window.clearInterval(timer);
+    };
+  }, [hasActiveRun, currentRun?.run_id, currentRun?.created_at]);
+
+  const completedDurationSeconds = (() => {
+    if (hasActiveRun || !currentRun?.created_at || !currentRun?.completed_at) return null;
+    const startMs = Date.parse(currentRun.created_at);
+    const endMs = Date.parse(currentRun.completed_at);
+    if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs < startMs) return null;
+    return Math.floor((endMs - startMs) / 1000);
+  })();
+
   const displayedStages = useMemo<TraceStageRecord[]>(
     () => isRequestActive && activeRunId && traceStream.layers.length ? traceStream.layers : stages,
     [activeRunId, isRequestActive, stages, traceStream.layers],
@@ -302,6 +343,15 @@ export function LiveTracePanel({ activeRunId = null, scopeToRun = false, isReque
     || displayedStages.find((stage) => stage.status === 'running')
     || displayedStages.find((stage) => stage.status !== 'pass' && stage.status !== 'completed')
     || displayedStages[displayedStages.length - 1];
+
+  useEffect(() => {
+    if (!onActiveStageChange) return;
+    if (isRequestActive && activeRunId && currentStage?.name) {
+      onActiveStageChange(currentStage.name);
+    } else {
+      onActiveStageChange(null);
+    }
+  }, [activeRunId, currentStage?.name, isRequestActive, onActiveStageChange]);
 
   const currentConfidenceDisplay = useMemo<ConfidenceDisplay | null>(() => {
     const recorded = currentRun?.data_snapshot?.confidence_display;
@@ -359,6 +409,27 @@ export function LiveTracePanel({ activeRunId = null, scopeToRun = false, isReque
             <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
           </Button>
         </div>
+      </div>
+
+      <div className="px-4 py-1.5 border-b border-slate-200/70 dark:border-white/10 flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-600 dark:text-slate-400">
+        <Badge
+          variant="outline"
+          data-testid="local-diagnostics-badge"
+          className="text-[10px] px-1.5 py-0 h-5 border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+        >
+          Local-only diagnostics · Zero telemetry
+        </Badge>
+        {(hasActiveRun || completedDurationSeconds !== null) && (
+          <span
+            className="inline-flex items-center gap-1 font-mono tabular-nums text-slate-700 dark:text-slate-300"
+            aria-label={hasActiveRun ? 'Elapsed run time' : 'Total run duration'}
+            aria-live="off"
+            data-testid="trace-elapsed-timer"
+          >
+            <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
+            {formatElapsedTime(hasActiveRun ? elapsedSeconds : completedDurationSeconds!)}
+          </span>
+        )}
       </div>
 
       <div className="flex-1 overflow-y-auto p-4 space-y-6">
@@ -589,6 +660,61 @@ export function LiveTracePanel({ activeRunId = null, scopeToRun = false, isReque
                       {!stage.narrative && (
                         <p className="mt-1 pl-5 text-[11px] text-slate-500 dark:text-gray-400">No public narrative was recorded for this stage.</p>
                       )}
+                      <div
+                        role="group"
+                        aria-label={`Local TraceSpan details for ${stage.name}`}
+                        data-testid="trace-span-inspector"
+                        className="mt-2 ml-5 rounded border border-slate-200/80 bg-white/70 p-2 text-[10px] text-slate-600 dark:border-white/10 dark:bg-black/30 dark:text-slate-300"
+                      >
+                        <div className="mb-1 font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                          Local TraceSpan
+                        </div>
+                        <dl className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 font-mono">
+                          <dt className="text-slate-500 dark:text-slate-400">stage_id</dt>
+                          <dd className="break-all">{stage.stage_id}</dd>
+                          {typeof stage.sequence === 'number' && (
+                            <>
+                              <dt className="text-slate-500 dark:text-slate-400">sequence</dt>
+                              <dd>{stage.sequence}</dd>
+                            </>
+                          )}
+                          {typeof stage.layer_index === 'number' && (
+                            <>
+                              <dt className="text-slate-500 dark:text-slate-400">layer</dt>
+                              <dd>{stage.layer_index}</dd>
+                            </>
+                          )}
+                          {typeof stage.step_index === 'number' && (
+                            <>
+                              <dt className="text-slate-500 dark:text-slate-400">step</dt>
+                              <dd>{stage.step_index}</dd>
+                            </>
+                          )}
+                          {stage.stage_type && (
+                            <>
+                              <dt className="text-slate-500 dark:text-slate-400">type</dt>
+                              <dd>{stage.stage_type}</dd>
+                            </>
+                          )}
+                          <dt className="text-slate-500 dark:text-slate-400">duration</dt>
+                          <dd>{typeof stage.timing?.duration_ms === 'number' ? `${stage.timing.duration_ms}ms` : 'Not measured'}</dd>
+                          {(stage.timing?.start_time || stage.occurred_at) && (
+                            <>
+                              <dt className="text-slate-500 dark:text-slate-400">recorded</dt>
+                              <dd className="break-all">{stage.timing?.start_time || stage.occurred_at}</dd>
+                            </>
+                          )}
+                          {stage.error_code && (
+                            <>
+                              <dt className="text-red-600 dark:text-red-400">error_code</dt>
+                              <dd className="break-all text-red-700 dark:text-red-300">{stage.error_code}</dd>
+                            </>
+                          )}
+                        </dl>
+                        <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400">
+                          Stored locally in TraceStore. Zero external telemetry exported.
+                        </p>
+                      </div>
                     </details>
                   ))}
                 </div>

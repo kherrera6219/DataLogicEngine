@@ -17,6 +17,13 @@ from typing import Any, Optional
 from sqlalchemy import case, func
 from sqlalchemy.exc import SQLAlchemyError
 
+from backend.prompts.registry import (
+    PromptIntegrityError,
+    PromptNotFoundError,
+    PromptRegistryError,
+    compute_prompt_sha256,
+    get_prompt_registry,
+)
 from backend.security.ai_guardrail import AIGuardrailService
 from backend.security.prompt_injection_shield import validate_user_input
 
@@ -42,6 +49,7 @@ class GovernanceDecision:
     allowed_models: set[str] = field(default_factory=set)
     prompt_template_key: Optional[str] = None
     prompt_template_version: Optional[str] = None
+    prompt_template_handle: Optional[str] = None
     routing_policy_name: Optional[str] = None
     routing_policy_version: Optional[str] = None
     estimated_request_tokens: int = 0
@@ -242,6 +250,7 @@ class AIGovernanceEngine:
         governance_flags: list[str] = []
         prompt_template_key = None
         prompt_template_version = None
+        prompt_template_handle = None
 
         meta = request.meta if isinstance(request.meta, dict) else {}
         if "prompt_variables" in meta and meta.get("prompt_variables") is not None:
@@ -276,11 +285,52 @@ class AIGovernanceEngine:
         else:
             raw_variables = {}
 
+        template_handle = str(meta.get("prompt_template_handle") or "").strip()
         template_key = str(meta.get("prompt_template_key") or "").strip()
         template_version = (
             str(meta.get("prompt_template_version") or "").strip() or None
         )
-        if template_key:
+        if not template_handle and "@sha256:" in template_key:
+            template_handle = template_key
+            template_key = ""
+        if template_handle:
+            try:
+                record = get_prompt_registry().get_by_handle(
+                    template_handle, require_approved=True
+                )
+            except (
+                PromptIntegrityError,
+                PromptNotFoundError,
+                PromptRegistryError,
+            ) as exc:
+                return GovernanceDecision(
+                    ok=False,
+                    query=normalized_query,
+                    error=f"Prompt template handle rejected: {exc}",
+                    governance_flags=["prompt_template_handle_rejected"],
+                )
+            rendered = self._safe_format_template(
+                record.content,
+                {
+                    **raw_variables,
+                    "user_query": normalized_query,
+                },
+            )
+            rendered_block = self._check_input_safety(rendered)
+            if rendered_block is not None:
+                error_message, flags = rendered_block
+                return GovernanceDecision(
+                    ok=False,
+                    query=normalized_query,
+                    error=error_message,
+                    governance_flags=flags,
+                )
+            normalized_query = rendered
+            prompt_template_key = record.prompt_id
+            prompt_template_version = record.prompt_version
+            prompt_template_handle = record.handle
+            governance_flags.append("prompt_template_handle_verified")
+        elif template_key:
             try:
                 template = self._resolve_prompt_template(template_key, template_version)
             except PromptTemplateUnavailable as exc:
@@ -297,6 +347,17 @@ class AIGovernanceEngine:
                     query=normalized_query,
                     error="Prompt template body is invalid",
                     governance_flags=["prompt_template_unavailable"],
+                )
+            expected_sha = getattr(template, "sha256", None)
+            if expected_sha is not None and (
+                not isinstance(expected_sha, str)
+                or compute_prompt_sha256(template_body) != expected_sha
+            ):
+                return GovernanceDecision(
+                    ok=False,
+                    query=normalized_query,
+                    error="Prompt template failed SHA-256 integrity verification",
+                    governance_flags=["prompt_template_integrity_failed"],
                 )
             rendered = self._safe_format_template(
                 template_body,
@@ -422,6 +483,7 @@ class AIGovernanceEngine:
             allowed_models=allowed_models,
             prompt_template_key=prompt_template_key,
             prompt_template_version=prompt_template_version,
+            prompt_template_handle=prompt_template_handle,
             routing_policy_name=routing_policy_name,
             routing_policy_version=routing_policy_version,
             estimated_request_tokens=estimated_request_tokens,

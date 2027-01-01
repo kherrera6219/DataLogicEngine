@@ -231,3 +231,35 @@ def test_calibration_cli_and_scored_preflight_fixture(tmp_path):
         assert gm["status"] == "measured"
         assert gm["missing_components"] == []
         assert gm["value"] == case["observed"]["governance_score"]
+
+
+def test_compute_trap_detection_rate_and_missing_coverage():
+    from evals.scoring import compute_trap_detection_rate
+
+    entries = [
+        {"trap_categories": ["negation"], "is_correct": True},
+        {
+            "trap_categories": ["numeric_trap"],
+            "trap_detected": False,
+            "is_correct": True,
+        },
+        {"trap_categories": [], "is_correct": False},
+    ]
+    result = compute_trap_detection_rate(entries)
+    assert result["missing_categories"] == []
+    assert result["total_trap_entries"] == 2
+    assert result["detected_trap_entries"] == 1
+    assert result["trap_detection_rate"] == pytest.approx(0.5)
+    assert result["by_category"]["negation"]["detection_rate"] == 1.0
+    assert result["by_category"]["numeric_trap"]["detection_rate"] == 0.0
+
+    missing = compute_trap_detection_rate(
+        [{"trap_categories": ["negation"], "is_correct": True}]
+    )
+    assert missing["missing_categories"] == ["numeric_trap"]
+    assert missing["by_category"]["numeric_trap"]["covered"] is False
+
+    with pytest.raises(ValueError, match="trap_detected must be a boolean"):
+        compute_trap_detection_rate(
+            [{"trap_categories": ["negation"], "trap_detected": "yes"}]
+        )

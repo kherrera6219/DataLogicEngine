@@ -1390,4 +1390,47 @@ describe('ChatInterface', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Standard mode' }));
     expect(screen.getByRole('button', { name: 'Enhanced mode' })).toHaveAttribute('aria-pressed', 'true');
   });
+
+  it('shows discoverable Ctrl+Enter hint, submits via Ctrl+Enter, and displays inline governed stage status', async () => {
+    let finish!: (value: unknown) => void;
+    vi.mocked(api.chat.sendMessage).mockImplementationOnce(() => new Promise(resolve => {
+      finish = () => resolve({ response: 'Keyboard response' });
+    }));
+    renderChatInterface();
+    const composer = await screen.findByRole('textbox', { name: /message composer/i });
+    expect(composer).toHaveAttribute('aria-keyshortcuts', 'Control+Enter Meta+Enter');
+    expect(composer).toHaveAttribute('aria-describedby', 'chat-composer-shortcuts');
+    expect(screen.getByText('Ctrl+Enter')).toBeInTheDocument();
+    expect(screen.queryByTestId('active-stage-indicator')).not.toBeInTheDocument();
+
+    fireEvent.change(composer, { target: { value: 'Shortcut question' } });
+    fireEvent.keyDown(composer, { key: 'Enter', ctrlKey: true });
+
+    await waitFor(() => expect(api.chat.sendMessage).toHaveBeenCalledTimes(1));
+    expect(screen.getByTestId('active-stage-indicator')).toHaveTextContent(/Running governed pipeline/i);
+
+    await act(async () => finish());
+    expect(await screen.findByText('Keyboard response')).toBeInTheDocument();
+    expect(screen.queryByTestId('active-stage-indicator')).not.toBeInTheDocument();
+  });
+
+  it('restores focus to the composer when cancelling a dispatched request', async () => {
+    let finish!: (value: unknown) => void;
+    vi.mocked(api.chat.sendMessage).mockImplementationOnce(() => new Promise(resolve => {
+      finish = () => resolve({ response: 'Completed after cancel request' });
+    }));
+    renderChatInterface();
+    await screen.findByText('Session 1');
+    const composer = screen.getByRole('textbox', { name: /message composer/i });
+    await sendTestQuestion('Long running turn');
+    await waitFor(() => expect(api.chat.sendMessage).toHaveBeenCalledTimes(1));
+
+    const cancelButton = screen.getByRole('button', { name: 'Cancel active request' });
+    cancelButton.focus();
+    fireEvent.click(cancelButton);
+    expect(composer).toHaveFocus();
+
+    await act(async () => finish());
+    expect(await screen.findByText('Completed after cancel request')).toBeInTheDocument();
+  });
 });

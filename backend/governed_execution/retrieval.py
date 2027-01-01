@@ -23,6 +23,7 @@ from backend.governed_execution.web_evidence import (
     web_cache_ttl_days,
 )
 from backend.security.ai_guardrail import contains_override_directive
+from backend.services.hybrid_bm25 import is_chunk_screened_safe
 
 
 def _call_with_optional_filters(
@@ -40,6 +41,32 @@ def _call_with_optional_filters(
     ):
         return fn(*args, filters=filters, **kwargs)
     return fn(*args, **kwargs)
+
+
+def _search_source(
+    request: GovernedRequest,
+    rag_service: Any,
+    method_name: str,
+    query: str,
+    *,
+    k: int,
+    filters: dict[str, Any] | None,
+    collection: str,
+) -> Any:
+    """Use ``hybrid_search`` when explicitly enabled and supported, else standard search."""
+    use_hybrid = request.constraints.get("use_hybrid_retrieval") is True or (
+        getattr(rag_service, "enable_hybrid", False) is True
+        and request.constraints.get("use_hybrid_retrieval") is not False
+    )
+    hybrid_fn = getattr(rag_service, "hybrid_search", None)
+    if use_hybrid and callable(hybrid_fn):
+        return hybrid_fn(query, k=k, filters=filters, collection=collection)
+    return _call_with_optional_filters(
+        getattr(rag_service, method_name),
+        query,
+        k=k,
+        filters=filters,
+    )
 
 
 def _principal_scope_filters(request: GovernedRequest) -> dict[str, Any]:
@@ -132,11 +159,14 @@ def retrieve_evidence(
     try:
         raw.extend(
             ("document", item)
-            for item in _call_with_optional_filters(
-                rag_service.search_documents,
+            for item in _search_source(
+                request,
+                rag_service,
+                "search_documents",
                 query,
                 k=per_source,
                 filters=scope_filters,
+                collection="documents",
             )
         )
     except Exception as exc:
@@ -145,22 +175,28 @@ def retrieve_evidence(
     try:
         raw.extend(
             ("knowledge", item)
-            for item in _call_with_optional_filters(
-                rag_service.search_knowledge,
+            for item in _search_source(
+                request,
+                rag_service,
+                "search_knowledge",
                 query,
                 k=per_source,
                 filters=scope_filters,
+                collection="knowledge_nodes",
             )
         )
     except Exception as exc:
         warnings.append(f"knowledge_retrieval_failed:{type(exc).__name__}")
 
     try:
-        for item in _call_with_optional_filters(
-            rag_service.search_web_sources,
+        for item in _search_source(
+            request,
+            rag_service,
+            "search_web_sources",
             query,
             k=per_source,
             filters=scope_filters,
+            collection="web_sources",
         ):
             if not isinstance(item, dict):
                 raw.append(("web_source", item))
@@ -294,6 +330,15 @@ def retrieve_evidence(
         if rejected:
             decisions.append(
                 {**decision, "disposition": "rejected", "reason": rejected}
+            )
+            continue
+        if not is_chunk_screened_safe(metadata):
+            decisions.append(
+                {
+                    **decision,
+                    "disposition": "rejected",
+                    "reason": "content_defense_not_safe",
+                }
             )
             continue
         if source_kind == "web_source" and is_web_source_expired(

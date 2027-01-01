@@ -220,3 +220,180 @@ def test_manifest_models_declare_lifecycle_and_sunset_at() -> None:
             assert "sunset_at" in model
             assert model["sunset_at"] is None
     assert total_models == 13
+
+
+def test_model_sunset_warnings_deterministic_window_and_expiry() -> None:
+    from datetime import UTC, datetime
+
+    from backend.llm_gateway.model_defaults import evaluate_model_sunset_warnings
+
+    now = datetime(2027, 1, 1, 0, 0, 0, tzinfo=UTC)
+    assert evaluate_model_sunset_warnings(now=now) == []
+
+    synthetic_manifest = {
+        "providers": [
+            {
+                "id": "openai",
+                "models": [
+                    {
+                        "id": "soon-model",
+                        "lifecycle": "deprecated",
+                        "sunset_at": "2027-02-15T00:00:00Z",
+                    },
+                    {
+                        "id": "boundary-60d",
+                        "lifecycle": "deprecated",
+                        "sunset_at": "2027-03-02T00:00:00Z",
+                    },
+                    {
+                        "id": "far-model",
+                        "lifecycle": "active",
+                        "sunset_at": "2027-04-01T00:00:00Z",
+                    },
+                    {
+                        "id": "expired-model",
+                        "lifecycle": "retired",
+                        "sunset_at": "2026-12-31T12:00:00Z",
+                    },
+                ],
+            }
+        ]
+    }
+    warnings = evaluate_model_sunset_warnings(synthetic_manifest, now=now)
+    by_id = {w.model_id: w for w in warnings}
+    assert set(by_id) == {"soon-model", "boundary-60d", "expired-model"}
+    assert by_id["soon-model"].severity == "warning"
+    assert by_id["soon-model"].days_remaining == 45
+    assert by_id["boundary-60d"].severity == "warning"
+    assert by_id["boundary-60d"].days_remaining == 60
+    assert by_id["expired-model"].severity == "expired"
+    assert by_id["expired-model"].days_remaining < 0
+
+    filtered = evaluate_model_sunset_warnings(
+        synthetic_manifest,
+        provider_id="openai",
+        model_id="soon-model",
+        now=now,
+    )
+    assert [w.model_id for w in filtered] == ["soon-model"]
+
+    with pytest.raises(ValueError, match="invalid ISO-8601"):
+        evaluate_model_sunset_warnings(
+            {
+                "providers": [
+                    {
+                        "id": "openai",
+                        "models": [{"id": "bad", "sunset_at": "not-a-date"}],
+                    }
+                ]
+            },
+            now=now,
+        )
+
+
+def test_pricing_updated_at_staleness_warning_g09() -> None:
+    from datetime import UTC, datetime
+
+    from backend.llm_gateway.provider_budget import evaluate_pricing_staleness
+
+    now = datetime(2027, 4, 1, 0, 0, 0, tzinfo=UTC)
+
+    missing = evaluate_pricing_staleness({}, now=now)
+    assert missing.stale is True
+    assert missing.code == "PRICING_UPDATED_AT_MISSING"
+    assert missing.policy_ref == "G09"
+
+    invalid = evaluate_pricing_staleness({"pricing_updated_at": "yesterday"}, now=now)
+    assert invalid.stale is True
+    assert invalid.code == "PRICING_UPDATED_AT_INVALID"
+
+    future = evaluate_pricing_staleness(
+        {"pricing_updated_at": "2027-04-02T00:00:00Z"}, now=now
+    )
+    assert future.stale is True
+    assert future.code == "PRICING_UPDATED_AT_FUTURE"
+
+    stale = evaluate_pricing_staleness(
+        {"pricing_updated_at": "2026-12-01T00:00:00Z"}, now=now, max_age_days=90
+    )
+    assert stale.stale is True
+    assert stale.code == "PRICING_STALE"
+    assert stale.age_days == 121
+    assert "G09" in stale.reason
+
+    current = evaluate_pricing_staleness(
+        {"pricing_updated_at": "2027-03-01T00:00:00Z"}, now=now, max_age_days=90
+    )
+    assert current.stale is False
+    assert current.code == "PRICING_CURRENT"
+    assert current.age_days == 31
+
+
+def test_pareto_tier_selection_ranks_only_supplied_eligible_candidates() -> None:
+    from backend.llm_gateway.model_defaults import (
+        ModelEvalCandidate,
+        select_pareto_tier_candidates,
+    )
+
+    candidates = [
+        ModelEvalCandidate(
+            provider_id="google",
+            model_id="fast-candidate",
+            quality_score=0.80,
+            cost_usd_per_1k_tokens=0.001,
+            latency_p95_ms=150.0,
+        ),
+        ModelEvalCandidate(
+            provider_id="openai",
+            model_id="balanced-candidate",
+            quality_score=0.92,
+            cost_usd_per_1k_tokens=0.005,
+            latency_p95_ms=400.0,
+        ),
+        ModelEvalCandidate(
+            provider_id="anthropic",
+            model_id="reasoning-candidate",
+            quality_score=0.98,
+            cost_usd_per_1k_tokens=0.020,
+            latency_p95_ms=1200.0,
+        ),
+        ModelEvalCandidate(
+            provider_id="openai",
+            model_id="dominated-candidate",
+            quality_score=0.85,
+            cost_usd_per_1k_tokens=0.010,
+            latency_p95_ms=600.0,
+        ),
+        ModelEvalCandidate(
+            provider_id="google",
+            model_id="expired-candidate",
+            quality_score=0.99,
+            cost_usd_per_1k_tokens=0.0001,
+            latency_p95_ms=10.0,
+            sunset_expired=True,
+        ),
+    ]
+
+    fast = select_pareto_tier_candidates("fast", candidates)
+    assert fast.selected is not None
+    assert fast.selected.model_id == "fast-candidate"
+    assert {c.model_id for c in fast.pareto_frontier} == {
+        "fast-candidate",
+        "balanced-candidate",
+        "reasoning-candidate",
+    }
+
+    reasoning = select_pareto_tier_candidates("reasoning", candidates)
+    assert reasoning.selected is not None
+    assert reasoning.selected.model_id == "reasoning-candidate"
+
+    standard = select_pareto_tier_candidates("standard", candidates)
+    assert standard.selected is not None
+    assert standard.selected.model_id == "balanced-candidate"
+
+    empty = select_pareto_tier_candidates("fast", [])
+    assert empty.selected is None
+    assert empty.pareto_frontier == ()
+
+    with pytest.raises(ValueError, match="Unsupported tier"):
+        select_pareto_tier_candidates("ultra", candidates)

@@ -220,6 +220,100 @@ def evaluate_pricing_metadata(
     )
 
 
+DEFAULT_PRICING_STALE_DAYS = 90
+
+
+@dataclass(frozen=True, slots=True)
+class PricingStalenessStatus:
+    """Staleness check result for ``pricing_updated_at`` metadata under G09."""
+
+    stale: bool
+    code: str
+    reason: str
+    pricing_updated_at: datetime | None = None
+    age_days: int | None = None
+    max_age_days: int = DEFAULT_PRICING_STALE_DAYS
+    policy_ref: str = "G09"
+
+
+def evaluate_pricing_staleness(
+    pricing: Mapping[str, Any] | None,
+    *,
+    now: datetime | None = None,
+    max_age_days: int = DEFAULT_PRICING_STALE_DAYS,
+) -> PricingStalenessStatus:
+    """Warn when ``pricing_updated_at`` is missing, malformed, future, or stale (G09)."""
+    if type(max_age_days) is not int or max_age_days < 0:
+        raise ValueError("max_age_days must be a non-negative integer")
+
+    if not isinstance(pricing, Mapping) or pricing.get("pricing_updated_at") is None:
+        return PricingStalenessStatus(
+            stale=True,
+            code="PRICING_UPDATED_AT_MISSING",
+            reason=(
+                "G09 pricing staleness warning: pricing_updated_at is missing; "
+                "install an owner-approved pricing record before enabling spend caps."
+            ),
+            max_age_days=max_age_days,
+        )
+
+    raw_updated = pricing.get("pricing_updated_at")
+    updated_at = _parse_iso_datetime_utc(raw_updated)
+    if updated_at is None:
+        return PricingStalenessStatus(
+            stale=True,
+            code="PRICING_UPDATED_AT_INVALID",
+            reason=(
+                "G09 pricing staleness warning: pricing_updated_at is invalid ISO-8601."
+            ),
+            max_age_days=max_age_days,
+        )
+
+    reference_now = (
+        now.astimezone(UTC)
+        if now and now.tzinfo
+        else (now.replace(tzinfo=UTC) if now else datetime.now(UTC))
+    )
+    age_seconds = (reference_now - updated_at).total_seconds()
+    if age_seconds < 0:
+        return PricingStalenessStatus(
+            stale=True,
+            code="PRICING_UPDATED_AT_FUTURE",
+            reason=(
+                "G09 pricing staleness warning: pricing_updated_at is in the future."
+            ),
+            pricing_updated_at=updated_at,
+            age_days=None,
+            max_age_days=max_age_days,
+        )
+
+    age_days = int(age_seconds // 86400)
+    if age_seconds > max_age_days * 86400:
+        return PricingStalenessStatus(
+            stale=True,
+            code="PRICING_STALE",
+            reason=(
+                f"G09 pricing staleness warning: pricing_updated_at is {age_days} "
+                f"day(s) old (max {max_age_days} day(s))."
+            ),
+            pricing_updated_at=updated_at,
+            age_days=age_days,
+            max_age_days=max_age_days,
+        )
+
+    return PricingStalenessStatus(
+        stale=False,
+        code="PRICING_CURRENT",
+        reason=(
+            f"G09 pricing metadata is current ({age_days} day(s) old; "
+            f"max {max_age_days} day(s))."
+        ),
+        pricing_updated_at=updated_at,
+        age_days=age_days,
+        max_age_days=max_age_days,
+    )
+
+
 UNKNOWN_PRICING_GUIDANCE = (
     "A monthly spend cap requires known provider prices and usage (fail-closed per G09). "
     "To proceed: (1) configure owner-approved time-bounded pricing metadata "

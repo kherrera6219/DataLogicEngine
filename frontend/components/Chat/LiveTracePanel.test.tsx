@@ -386,4 +386,60 @@ describe('LiveTracePanel', () => {
     fireEvent.click(expandButton);
     expect(screen.getByRole('button', { name: 'Show less' })).toHaveAttribute('aria-expanded', 'true');
   });
+
+  it('displays local-only zero-telemetry badge, elapsed timer, and reports active stage name', async () => {
+    vi.useFakeTimers();
+    try {
+      const onActiveStageChange = vi.fn();
+      const createdAt = new Date(Date.now() - 5000).toISOString();
+      listMock.mockResolvedValue([
+        { run_id: 'live-timer-run', status: 'running', created_at: createdAt, input_message: 'Running now' },
+      ]);
+      getStagesMock.mockResolvedValue({
+        stages: [
+          {
+            stage_id: 's-timer',
+            name: 'Evidence Validation',
+            status: 'running',
+            stage_type: 'validation',
+            sequence: 4,
+            layer_index: 2,
+            step_index: 1,
+            error_code: 'NONE',
+            timing: { start_time: createdAt, duration_ms: 210 },
+          },
+        ],
+      });
+
+      await act(async () => {
+        render(
+          <LiveTracePanel
+            activeRunId="live-timer-run"
+            isRequestActive
+            onActiveStageChange={onActiveStageChange}
+          />,
+        );
+      });
+
+      expect(screen.getByTestId('local-diagnostics-badge')).toHaveTextContent(
+        'Local-only diagnostics · Zero telemetry',
+      );
+      expect(onActiveStageChange).toHaveBeenCalledWith('Evidence Validation');
+
+      const timer = screen.getByTestId('trace-elapsed-timer');
+      expect(timer).toHaveAttribute('aria-live', 'off');
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2000);
+      });
+      expect(timer.textContent).toMatch(/00:0[678]/);
+
+      const inspector = screen.getByRole('group', { name: 'Local TraceSpan details for Evidence Validation' });
+      expect(inspector).toHaveTextContent('s-timer');
+      expect(inspector).toHaveTextContent('validation');
+      expect(inspector).toHaveTextContent('210ms');
+      expect(inspector).toHaveTextContent('Zero external telemetry exported.');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

@@ -17,6 +17,7 @@ from backend.governed_execution.contracts import (
     GovernedContext,
     GovernedMode,
     GovernedPolicyDecision,
+    ReplayManifest,
 )
 from backend.governed_execution.l8_security_controls import (
     evaluate_model_screening,
@@ -238,9 +239,8 @@ class GovernedTenLayerStages:
         )
 
     def l3(self, context: GovernedContext) -> LayerExecution:
-        retrieval_decisions = list(
-            context.request.metadata.get("_retrieval_decisions") or []
-        )
+        envelope = context.request.metadata_envelope()
+        retrieval_decisions = list(envelope.retrieval_decisions)
         evidence_disclosures = [
             {
                 "evidence_id": item.evidence_id,
@@ -1677,11 +1677,10 @@ class GovernedTenLayerStages:
             decision.rationale = cls.redact_sensitive_value(decision.rationale)
             decision.flags = cls.redact_sensitive_value(decision.flags)
             decision.ka_results = cls.redact_sensitive_value(decision.ka_results)
-        if "_knowledge_lifecycle" in context.request.metadata:
+        envelope = context.request.metadata_envelope()
+        if envelope.knowledge_lifecycle:
             context.request.metadata["_knowledge_lifecycle"] = (
-                cls.redact_sensitive_value(
-                    context.request.metadata["_knowledge_lifecycle"]
-                )
+                cls.redact_sensitive_value(dict(envelope.knowledge_lifecycle))
             )
         if context.memory_proposal is not None:
             context.memory_proposal.content = cls.redact_sensitive_value(
@@ -2130,7 +2129,7 @@ class GovernedTenLayerStages:
                         "source": "L3:evidence",
                     }
                 )
-        for decision in context.request.metadata.get("_retrieval_decisions") or []:
+        for decision in context.request.metadata_envelope().retrieval_decisions:
             if not isinstance(decision, dict):
                 continue
             if decision.get("conflict") is True or decision.get("status") == "conflict":
@@ -2232,6 +2231,20 @@ class GovernedTenLayerStages:
         if isinstance(is_biased, bool):
             return is_biased, "measured_via_ka010"
         return None, "not_measured"
+
+    @staticmethod
+    def build_replay_manifest(
+        context: GovernedContext,
+        *,
+        policy_version: str = "dle.policy.v1",
+        policy_payload: Any = None,
+    ) -> ReplayManifest:
+        """Build a deterministic SHA-256 ReplayManifest for a governed context."""
+        return ReplayManifest.from_context(
+            context,
+            policy_version=policy_version,
+            policy_payload=policy_payload,
+        )
 
     @staticmethod
     def _collect_l8_risk_factors(

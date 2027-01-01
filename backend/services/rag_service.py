@@ -14,10 +14,18 @@ import os
 import json
 import time
 import uuid
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING, List, Dict, Any, Optional
 from dataclasses import dataclass
 from backend.security.ai_guardrail import contains_override_directive
 from backend.security.content_defense import evaluate_untrusted_content
+from backend.services.hybrid_bm25 import (
+    BM25Index,
+    OfflineCrossEncoderReranker,
+    is_chunk_fresh,
+    is_chunk_screened_safe,
+    rrf_fuse,
+)
 from backend.services.text_chunking import CHUNKING_REVISION, split_text
 from backend.storage.chroma_security import (
     COSINE_COLLECTION_SUFFIX,
@@ -25,7 +33,11 @@ from backend.storage.chroma_security import (
     is_cosine_collection_name,
     versioned_cosine_collection_name,
 )
-from backend.storage.vector_store import PrincipalScopeError, merge_chroma_where
+from backend.storage.vector_store import (
+    PrincipalScopeError,
+    build_principal_where_filter,
+    merge_chroma_where,
+)
 from core.security.egress_guard import loopback_service_url
 
 if TYPE_CHECKING:
@@ -111,6 +123,10 @@ class RAGService:
         embedding_revision: str | None = None,
         embedding_dimensions: int = 384,
         use_semantic_collections: bool | None = None,
+        bm25_index: BM25Index | None = None,
+        reranker: OfflineCrossEncoderReranker | None = None,
+        enable_hybrid: bool = False,
+        rrf_k: int = 60,
     ):
         """
         Initialize RAG service.
@@ -165,6 +181,10 @@ class RAGService:
             else (local_model is not None or env_semantic)
         )
         self.embedding_dimensions = max(1, int(embedding_dimensions))
+        self._bm25_index = bm25_index
+        self._reranker = reranker
+        self.enable_hybrid = bool(enable_hybrid)
+        self._rrf_k = max(1, int(rrf_k))
         self._initialized = False
 
     def resolve_collection_name(self, collection: str) -> str:
@@ -369,6 +389,9 @@ class RAGService:
         )
         if stored != ids:
             raise RetrievalError("vector_item_write_unacknowledged")
+        if self._bm25_index is not None:
+            self._bm25_index.remove_parent(parent_id, collection=collection)
+            self._bm25_index.add_documents(ids, chunks, metas, collection=collection)
         return len(chunks)
 
     def chunk_text(
@@ -557,6 +580,10 @@ class RAGService:
                 or set(stored_ids) != set(ids)
             ):
                 raise RetrievalError("document_index_write_incomplete")
+            if self._bm25_index is not None:
+                self._bm25_index.add_documents(
+                    ids, texts, chunk_metadata, collection=target_collection
+                )
             logger.info("Document ingestion acknowledged %s chunks", len(chunks))
             return len(chunks)
         except (RetrievalError, ChromaCollectionSecurityError, PrincipalScopeError):
@@ -621,6 +648,134 @@ class RAGService:
             logger.error("Vector retrieval failed")
             raise RetrievalError("vector_search_unavailable") from e
 
+    def hybrid_search(
+        self,
+        query: str,
+        k: int = 5,
+        filters: Optional[Dict[str, Any]] = None,
+        collection: Optional[str] = None,
+        *,
+        principal_scope: Optional[Dict[str, Any]] = None,
+        require_principal_scope: bool = False,
+        candidate_k: Optional[int] = None,
+        exclude_unscreened: bool = True,
+        require_explicit_screening: bool = False,
+        enforce_freshness: bool = True,
+        now: Optional[datetime] = None,
+        rrf_weights: Optional[tuple[float, float]] = None,
+    ) -> List[Dict[str, Any]]:
+        """Run hybrid dense + pure-Python BM25 retrieval fused with RRF.
+
+        Enforces principal scope, metadata ``where`` filters, freshness, and
+        poison-screening flags BEFORE BM25 scoring and RRF fusion. When an
+        enabled ``OfflineCrossEncoderReranker`` is configured, verifies its
+        local SHA-256 digest and reranks the top candidates, failing closed on
+        any verification or load error.
+        """
+        effective_filters = build_principal_where_filter(
+            principal_scope,
+            required=require_principal_scope,
+            existing_filters=filters,
+        )
+        if k <= 0:
+            return []
+        target_collection = self.resolve_collection_name(
+            collection or self.COLLECTION_DOCUMENTS
+        )
+        fetch_k = max(k, candidate_k if candidate_k is not None else max(k * 4, 20))
+        dense_raw = self.search_documents(
+            query,
+            k=fetch_k,
+            filters=effective_filters,
+            collection=target_collection,
+        )
+        reference_now = now or datetime.now(UTC)
+        if reference_now.tzinfo is None:
+            reference_now = reference_now.replace(tzinfo=UTC)
+        dense_ranked = [
+            item
+            for item in dense_raw
+            if (
+                not exclude_unscreened
+                or is_chunk_screened_safe(
+                    item.get("metadata"),
+                    require_explicit_screening=require_explicit_screening,
+                )
+            )
+            and (
+                not enforce_freshness
+                or is_chunk_fresh(item.get("metadata"), now=reference_now)
+            )
+        ]
+        dense_scores = {
+            str(item["id"]): float(item.get("score", 0.0)) for item in dense_ranked
+        }
+
+        bm25_ranked: List[Dict[str, Any]] = []
+        bm25_scores: Dict[str, float] = {}
+        bm25_raw_scores: Dict[str, float] = {}
+        if self._bm25_index is not None:
+            bm25_hits = self._bm25_index.search(
+                query,
+                k=fetch_k,
+                filters=effective_filters,
+                collection=target_collection,
+                exclude_unscreened=exclude_unscreened,
+                require_explicit_screening=require_explicit_screening,
+                enforce_freshness=enforce_freshness,
+                now=reference_now,
+            )
+            for hit in bm25_hits:
+                bm25_scores[hit.id] = hit.score
+                bm25_raw_scores[hit.id] = hit.raw_score
+                bm25_ranked.append(
+                    {
+                        "id": hit.id,
+                        "text": hit.text,
+                        "score": hit.score,
+                        "metadata": hit.metadata,
+                        "citation": self._citation_from_result(hit.id, hit.metadata),
+                    }
+                )
+
+        if self._bm25_index is not None:
+            weights = list(rrf_weights) if rrf_weights is not None else [1.0, 1.0]
+            fused = rrf_fuse(
+                [dense_ranked, bm25_ranked],
+                k_rrf=self._rrf_k,
+                weights=weights,
+                top_k=fetch_k,
+                normalize_score=True,
+            )
+        else:
+            fused = rrf_fuse(
+                [dense_ranked],
+                k_rrf=self._rrf_k,
+                weights=[1.0],
+                top_k=fetch_k,
+                normalize_score=True,
+            )
+
+        for item in fused:
+            doc_id = str(item.get("id") or "")
+            if doc_id in dense_scores:
+                item["dense_score"] = dense_scores[doc_id]
+            if doc_id in bm25_scores:
+                item["bm25_score"] = bm25_scores[doc_id]
+                item["bm25_raw_score"] = bm25_raw_scores[doc_id]
+            item["retrieval_mode"] = (
+                "hybrid" if self._bm25_index is not None else "dense_rrf"
+            )
+            if not item.get("citation"):
+                item["citation"] = self._citation_from_result(
+                    doc_id, item.get("metadata")
+                )
+
+        if self._reranker is not None and self._reranker.enabled:
+            fused = self._reranker.rerank(query, fused, top_k=k)
+            return fused
+        return fused[:k]
+
     def get_context_for_query(
         self,
         query: str,
@@ -657,10 +812,7 @@ class RAGService:
             lowered = text.lower()
             if score < min_score:
                 continue
-            if (
-                metadata.get("quarantined")
-                or metadata.get("content_defense_safe") is False
-            ):
+            if not is_chunk_screened_safe(metadata):
                 logger.warning(
                     "Skipping quarantined retrieval chunk id=%s",
                     r.get("id", "unknown"),
@@ -899,6 +1051,13 @@ class RAGService:
             if stored_ids != [node_id]:
                 logger.error("Knowledge node index write was not acknowledged")
                 return False
+            if self._bm25_index is not None:
+                self._bm25_index.add_document(
+                    node_id,
+                    content,
+                    {**self._metadata_for_chroma(metadata), "node_type": node_type},
+                    collection=target_collection,
+                )
             return True
         except Exception:
             logger.error("Failed to ingest knowledge node")
@@ -913,8 +1072,17 @@ class RAGService:
         try:
             if self._uses_local_model():
                 store.delete_parent_embeddings(target_collection, str(node_id))
+                if self._bm25_index is not None:
+                    self._bm25_index.remove_parent(
+                        str(node_id), collection=target_collection
+                    )
                 return True
-            return bool(store.delete(target_collection, [str(node_id)]))
+            deleted = bool(store.delete(target_collection, [str(node_id)]))
+            if deleted and self._bm25_index is not None:
+                self._bm25_index.remove_parent(
+                    str(node_id), collection=target_collection
+                )
+            return deleted
         except Exception:
             logger.error("Failed to delete knowledge node")
             return False
@@ -962,7 +1130,15 @@ class RAGService:
                 embeddings=[self._embedding_provider(text)],
                 metadata=[self._metadata_for_chroma(metadata)],
             )
-            return stored_ids == [item_id]
+            ok = stored_ids == [item_id]
+            if ok and self._bm25_index is not None:
+                self._bm25_index.add_document(
+                    item_id,
+                    text,
+                    self._metadata_for_chroma(metadata),
+                    collection=target_collection,
+                )
+            return ok
         except Exception:
             logger.error("Failed to ingest text item")
             return False

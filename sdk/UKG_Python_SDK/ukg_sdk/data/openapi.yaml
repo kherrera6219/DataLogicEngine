@@ -2856,6 +2856,28 @@ paths:
           description: JSON trace export document.
         "400":
           description: Export options are invalid or encryption key is missing.
+
+  /trace/runs/{run_id}/export/otlp-json:
+    post:
+      summary: Export an owner-initiated offline OTLP/JSON trace document (zero outbound egress)
+      tags:
+        - Tracing
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - name: run_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Offline OTLP/JSON download with X-DLE-Egress set to none.
+        "403":
+          description: Caller lacks TRACE_EXPORT_BUNDLE permission or does not own the run.
+        "404":
+          description: Trace run not found.
   /health:
     get:
       summary: Health probe

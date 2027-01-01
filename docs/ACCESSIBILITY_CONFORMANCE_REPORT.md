@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ASR-006 |
 | Title | Accessibility conformance report |
-| Document version | v1.2.5 |
+| Document version | v1.2.6 |
 | Last updated | 2026-12-31 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -127,6 +127,35 @@ Sign-off record (to complete at release gate):
 - NVDA version: `pending_manual_review`
 - Installer SHA-256: `pending_manual_review`
 - Final disposition: `not_evaluated` / `pending_manual_review`
+
+## Streaming UX and local diagnostics controls (UP-7.16)
+
+Source-level updates in `ChatInterface.tsx` and `LiveTracePanel.tsx` add the
+following keyboard, focus, timing, and disclosure controls (verified by Vitest
+unit tests only; manual `OG-13` NVDA, high-DPI, and forced-colors acceptance
+remains `pending_manual_review`):
+
+- **Discoverable composer shortcut hint:** visible `<kbd>Ctrl+Enter</kbd> to send`
+  hint linked to the message composer via `aria-describedby="chat-composer-shortcuts"`
+  alongside `aria-keyshortcuts="Control+Enter Meta+Enter"`.
+- **Inline active governed stage indicator:** `role="status"` / `aria-live="polite"`
+  pill in the composer row displaying `"Preparing governed request…"`, the active
+  stage name reported by `LiveTracePanel`, or `"Running governed pipeline…"` when
+  the trace drawer is collapsed.
+- **Cancel/Abort focus restoration:** activating `Cancel` restores keyboard focus
+  directly to the message composer for both pre-dispatch and dispatched gateway
+  requests.
+- **Live Trace elapsed timer:** `tabular-nums` elapsed clock (`MM:SS` / `H:MM:SS`)
+  shown during active runs (and static total duration when both `created_at` and
+  `completed_at` are recorded), marked `aria-live="off"` to prevent per-second
+  screen-reader announcements.
+- **Expandable local `TraceSpan` inspector:** each Trace Log stage disclosure
+  (`<details>` / `<summary>` with `focus-visible:ring-2`) exposes a labeled
+  `role="group"` metadata panel (`stage_id`, `sequence`, `layer`, `step`,
+  `type`, `duration`, `recorded`, and `error_code`) stored locally in TraceStore.
+- **Honest local-diagnostics labeling:** `LiveTracePanel` displays
+  `Local-only diagnostics · Zero telemetry` to clarify that trace inspection is
+  strictly local with zero outbound telemetry export.
 
 ## Current design/control observations
 

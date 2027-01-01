@@ -200,6 +200,7 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
   const [inputValue, setInputValue] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [activeRequestId, setActiveRequestId] = useState<string | null>(null);
+  const [activeStageName, setActiveStageName] = useState<string | null>(null);
   const [providerBudget, setProviderBudget] = useState<ProviderBudgetSnapshot | null>(null);
   const [mode, setMode] = useState<'chat' | 'quad'>('chat');
   const [currentSessionId, setCurrentSessionId] = useState<string | null>(null);
@@ -711,6 +712,7 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
       return;
     }
     if (!activeRequestId) return;
+    composerRef.current?.focus();
     await request(`/gateway/requests/${activeRequestId}/cancel`, { method: 'POST' })
       .then(() => toast('Cancellation requested.', 'info', 2500))
       .catch(() => toast('The request already finished or could not be cancelled.', 'warning', 3000));
@@ -731,6 +733,7 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
     setMessages([]);
     setIsLoading(false);
     setActiveRequestId(null);
+    setActiveStageName(null);
   };
 
   const selectSession = (id: string) => {
@@ -749,6 +752,7 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
     setMessages([]);
     setIsLoading(false);
     setActiveRequestId(null);
+    setActiveStageName(null);
     setCurrentSessionId(id);
   };
 
@@ -1205,6 +1209,7 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
                   placeholder="Ask a compliance question..."
                   aria-label="Message composer"
                   aria-keyshortcuts="Control+Enter Meta+Enter"
+                  aria-describedby="chat-composer-shortcuts"
                   value={inputValue}
                   onChange={(e) => {
                     const nextValue = strictInputSanitization
@@ -1255,8 +1260,35 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
                   >
                     <Zap className="h-4 w-4" /> {mode === 'quad' ? 'Enhanced' : 'Standard'}
                   </Button>
+                  {isLoading && (
+                    <span
+                      role="status"
+                      aria-live="polite"
+                      data-testid="active-stage-indicator"
+                      className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-md border border-blue-500/20 bg-blue-500/10 px-2 py-0.5 text-[11px] font-medium text-blue-700 dark:text-blue-300"
+                    >
+                      <span
+                        className="h-1.5 w-1.5 shrink-0 rounded-full bg-blue-500 motion-safe:animate-pulse"
+                        aria-hidden="true"
+                      />
+                      <span className="truncate">
+                        {!activeRequestId
+                          ? 'Preparing governed request…'
+                          : activeStageName
+                            ? `Stage: ${activeStageName}`
+                            : 'Running governed pipeline…'}
+                      </span>
+                    </span>
+                  )}
+                  <span
+                    id="chat-composer-shortcuts"
+                    className="ml-auto hidden items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400 sm:inline-flex"
+                  >
+                    <kbd className="rounded border border-slate-300 bg-slate-100 px-1 py-0.5 font-mono text-[10px] text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300">Ctrl+Enter</kbd>
+                    <span>to send</span>
+                  </span>
                   <Button
-                    className="ml-auto h-9 gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700"
+                    className="ml-auto h-9 gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700 sm:ml-1"
                     disabled={uploading || !!confirmation}
                     onClick={() => void (isLoading ? handleCancel() : handleSend())}
                     aria-label={isLoading ? 'Cancel active request' : 'Send message'}
@@ -1314,8 +1346,14 @@ export function ChatInterface({ autoOpenUpload = false, embedded = false }: Chat
             <TraceVisualizer trace={recordedTrace?.runId === selectedTraceId && !activeRequestId ? recordedTrace.trace : null} hasExecutedQuery={hasExecutedQuery} loadState={activeRequestId ? 'loading' : selectedTraceId ? recordedTrace?.runId !== selectedTraceId ? 'loading' : recordedTrace.unavailable ? 'unavailable' : undefined : undefined} />
           </div>
           <div className="min-h-[32rem] flex-1">
-            <LiveTracePanel key={`${selectedTraceId || 'empty'}-${activeRequestId ? 'live' : 'saved'}`} activeRunId={selectedTraceId} scopeToRun isRequestActive={!!activeRequestId}
-              savedStages={activeRequestId ? undefined : recordedTrace?.runId === selectedTraceId ? recordedTrace.stages : null} />
+            <LiveTracePanel
+              key={`${selectedTraceId || 'empty'}-${activeRequestId ? 'live' : 'saved'}`}
+              activeRunId={selectedTraceId}
+              scopeToRun
+              isRequestActive={!!activeRequestId}
+              savedStages={activeRequestId ? undefined : recordedTrace?.runId === selectedTraceId ? recordedTrace.stages : null}
+              onActiveStageChange={setActiveStageName}
+            />
           </div>
         </aside>
       )}

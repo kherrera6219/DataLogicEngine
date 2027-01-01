@@ -17,10 +17,98 @@ __all__ = [
     "CATEGORIES",
     "HALLUCINATION_METHODOLOGY",
     "HALLUCINATION_METHODOLOGY_VERSION",
+    "REQUIRED_TRAP_CATEGORIES",
     "compute_hallucination_rate",
+    "compute_trap_detection_rate",
     "evaluate",
     "run_cases",
 ]
+
+
+REQUIRED_TRAP_CATEGORIES = ("negation", "numeric_trap")
+
+
+def compute_trap_detection_rate(
+    entries: list[dict[str, Any]] | tuple[dict[str, Any], ...] | Any,
+    *,
+    required_categories: tuple[str, ...] | list[str] = REQUIRED_TRAP_CATEGORIES,
+) -> dict[str, Any]:
+    """Measure detection rate for required trap categories (fail-closed on missing coverage).
+
+    Each entry declaring ``trap_categories`` is evaluated per matching category
+    using explicit boolean ``trap_detected`` when provided, or ``is_correct``.
+    """
+    categories = tuple(dict.fromkeys(str(c).strip() for c in required_categories))
+    if not categories or any(not c for c in categories):
+        raise ValueError("required_categories must contain non-empty category names")
+
+    by_category: dict[str, dict[str, Any]] = {
+        cat: {"total": 0, "detected": 0, "detection_rate": None, "covered": False}
+        for cat in categories
+    }
+    unique_total = 0
+    unique_detected = 0
+
+    for index, entry in enumerate(entries):
+        if not isinstance(entry, dict) and not hasattr(entry, "get"):
+            raise ValueError(f"entries[{index}] must be a mapping")
+        raw_traps = entry.get("trap_categories", ())
+        if raw_traps is None:
+            raw_traps = ()
+        if not isinstance(raw_traps, (list, tuple, set, frozenset)):
+            raise ValueError(
+                f"entries[{index}].trap_categories must be a sequence of strings"
+            )
+        entry_cats: set[str] = set()
+        for trap in raw_traps:
+            if not isinstance(trap, str) or not trap.strip():
+                raise ValueError(
+                    f"entries[{index}].trap_categories entries must be non-empty strings"
+                )
+            entry_cats.add(trap.strip())
+
+        matched = [cat for cat in categories if cat in entry_cats]
+        if not matched:
+            continue
+
+        if "trap_detected" in entry and entry["trap_detected"] is not None:
+            detected = entry["trap_detected"]
+            if not isinstance(detected, bool):
+                raise ValueError(f"entries[{index}].trap_detected must be a boolean")
+        else:
+            detected = entry.get("is_correct")
+            if not isinstance(detected, bool):
+                raise ValueError(
+                    f"entries[{index}] must provide boolean trap_detected or is_correct"
+                )
+
+        unique_total += 1
+        if detected:
+            unique_detected += 1
+        for cat in matched:
+            row = by_category[cat]
+            row["total"] += 1
+            if detected:
+                row["detected"] += 1
+
+    for cat in categories:
+        row = by_category[cat]
+        if row["total"] > 0:
+            row["covered"] = True
+            row["detection_rate"] = round(row["detected"] / row["total"], 6)
+
+    missing_categories = [cat for cat in categories if not by_category[cat]["covered"]]
+    overall_rate = (
+        round(unique_detected / unique_total, 6) if unique_total > 0 else None
+    )
+    return {
+        "required_categories": list(categories),
+        "missing_categories": missing_categories,
+        "total_trap_entries": unique_total,
+        "detected_trap_entries": unique_detected,
+        "trap_detection_rate": overall_rate,
+        "by_category": by_category,
+    }
 
 
 CATEGORIES = {

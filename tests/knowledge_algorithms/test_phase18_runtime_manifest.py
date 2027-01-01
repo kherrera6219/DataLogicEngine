@@ -4,7 +4,10 @@ import json
 
 from datetime import UTC, datetime, timedelta
 
+from pathlib import Path
+
 import pytest
+import yaml
 
 from backend.knowledge_algorithms.contracts import (
     KAExecutionMode,
@@ -270,3 +273,86 @@ def test_cr_d5_no_execution_credit_from_selection_or_admission():
     result = next(row for row in rows if row["canonical_id"] == "KA-032")
     assert result["usage"] == "selector-reachable"
     assert result["selector_reachable"] is True
+
+
+def test_up718_ka_registry_spec_export_matches_manifest_and_reports_parity_kas():
+    repo_root = Path(__file__).resolve().parents[2]
+    spec_path = repo_root / "docs" / "spec-exports" / "ka_registry_213.yaml"
+    spec = yaml.safe_load(spec_path.read_text(encoding="utf-8"))
+    manifest = load_manifest()
+
+    assert isinstance(spec, dict)
+    assert spec["capability_count"] == 213
+    assert spec["production_enabled_count"] == 211
+    assert spec["manifest_version"] == manifest.manifest_version
+
+    algorithms = spec["algorithms"]
+    assert isinstance(algorithms, list)
+    assert len(algorithms) == 213
+    spec_ids = [row["id"] for row in algorithms]
+    assert len(spec_ids) == len(set(spec_ids))
+    assert set(spec_ids) == set(manifest.entries)
+
+    for row in algorithms:
+        canonical_id = row["id"]
+        assert (
+            bool(row["production_enabled"])
+            is manifest.entries[canonical_id].admission.production_enabled
+        ), canonical_id
+
+    # Honestly track the 6 KAs currently tagged cp19_b_contract_parity; do NOT
+    # silently promote them without an owner ADR.
+    parity_ids = {
+        row["id"]
+        for row in algorithms
+        if (row.get("contract") or {}).get("status") == "cp19_b_contract_parity"
+    }
+    assert parity_ids == {
+        "KA-001",
+        "KA-004",
+        "KA-009",
+        "KA-033",
+        "KA-061",
+        "KA-Master",
+    }
+    disabled_ids = {row["id"] for row in algorithms if not row["production_enabled"]}
+    assert disabled_ids == {"KA-033", "KA-Master"}
+
+
+def test_up718_remediation_tasks_and_system_card_alignment():
+    repo_root = Path(__file__).resolve().parents[2]
+    tasks_path = repo_root / "docs" / "compliance" / "remediation_tasks.json"
+    tasks_doc = json.loads(tasks_path.read_text(encoding="utf-8"))
+    assert isinstance(tasks_doc, dict)
+    tasks = tasks_doc["tasks"]
+    assert isinstance(tasks, list) and tasks
+    task_ids = [task["id"] for task in tasks]
+    assert len(task_ids) == len(set(task_ids))
+    for task in tasks:
+        for required_key in (
+            "id",
+            "phase",
+            "title",
+            "depends_on",
+            "exit_gate",
+            "human_gate",
+            "sessions",
+        ):
+            assert required_key in task, f"missing {required_key} in {task.get('id')}"
+
+    card_path = repo_root / "docs" / "evaluation" / "AI_SYSTEM_CARD.md"
+    card_text = card_path.read_text(encoding="utf-8")
+    required_cp16f_headings = (
+        "## Intended purpose and operating boundary",
+        "## Training-data posture",
+        "## Risk management and human oversight",
+        "## Known limitations and failure modes",
+        "## Material update notices",
+    )
+    for heading in required_cp16f_headings:
+        assert heading in card_text, f"Missing AI_SYSTEM_CARD heading: {heading}"
+    assert "## Record retention (3-year policy)" in card_text
+    assert "213" in card_text
+    assert "211" in card_text
+    assert "KA-033" in card_text
+    assert "KA-Master" in card_text

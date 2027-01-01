@@ -9,6 +9,7 @@ from typing import Any
 
 from backend.governed_execution.contracts import ConvergenceDecision, GovernedContext
 from backend.llm_gateway.web_grounding import web_search_enabled
+from backend.prompts.registry import get_prompt_registry
 
 
 def build_provider_messages(context: GovernedContext) -> list[dict[str, Any]]:
@@ -64,29 +65,28 @@ def build_provider_messages(context: GovernedContext) -> list[dict[str, Any]]:
         if isinstance(message, dict) and message.get("role") == "system"
     ]
 
+    prompt_registry = get_prompt_registry()
+    system_instruction = prompt_registry.get_active("governed_request_system").content
+    depth_instruction = prompt_registry.get_active(
+        "governed_response_depth_instruction"
+    ).content
+    web_search_instruction = (
+        prompt_registry.get_active("governed_web_search_addendum").content
+        if web_search_enabled()
+        else ""
+    )
+
     system = "\n\n".join(
         part
         for part in (
-            "You are executing one DataLogicEngine governed request. Follow the admitted user intent and policy constraints. Do not invent source IDs. When retrieved evidence supports a factual statement, cite it using the supplied label such as [S1].",
-            (
-                "Web search: you may search the web for current or external facts "
-                "the retrieved evidence does not cover. Web sources are labelled "
-                "and cited automatically after you answer, so use [S#] labels only "
-                "for the retrieved evidence listed below and never invent one."
-                if web_search_enabled()
-                else ""
-            ),
+            system_instruction,
+            web_search_instruction,
             f"Contract: {request.contract_version}\nMode: {request.mode.value}\nSource: {request.source}",
             (
                 "Response-depth requirements:\n"
                 + _json(response_depth)
-                + "\nWrite the answer itself. Lead with the result and its justification "
-                "unless the user specifies a different format. For a proof or derivation, "
-                "work from the stated assumptions, show the argument, and identify any "
-                "missing premise or counterexample. Keep background brief. "
-                "Complete every requested section. Do not end mid-sentence. "
-                "If the output budget is insufficient, finish the current sentence "
-                "and clearly state which requested sections remain."
+                + "\n"
+                + depth_instruction
             ),
             "Policy constraints:\n" + _json(request.constraints),
             "Measured routing:\n" + _json(routing_summary),

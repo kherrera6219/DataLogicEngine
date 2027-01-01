@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
+import yaml
 
 from scripts import verify_config_yaml_consumers as verifier
 
@@ -97,3 +99,38 @@ def test_malformed_yaml_fails_closed(
         verifier.find_orphan_active_configs(tmp_path)
     assert verifier.main(["--root", str(tmp_path)]) == 1
     assert "broken.yaml" in capsys.readouterr().err
+
+
+def test_up718_provider_manifest_has_three_providers_and_lifecycle_fields():
+    manifest_path = REPO_ROOT / "config" / "provider_manifest.v1.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    assert manifest["schema_version"] == "provider-manifest.v1"
+    providers = manifest["providers"]
+    assert len(providers) == 3
+    assert {provider["id"] for provider in providers} == {
+        "openai",
+        "google",
+        "anthropic",
+    }
+    valid_lifecycles = {"active", "deprecated", "sunset"}
+    for provider in providers:
+        models = provider["models"]
+        assert isinstance(models, list) and models
+        model_ids = {model["id"] for model in models}
+        assert provider["default_model"] in model_ids
+        for model in models:
+            assert "lifecycle" in model, f"{provider['id']}/{model['id']}"
+            assert model["lifecycle"] in valid_lifecycles
+            assert "sunset_at" in model, f"{provider['id']}/{model['id']}"
+            assert model["sunset_at"] is None or (
+                isinstance(model["sunset_at"], str) and bool(model["sunset_at"].strip())
+            )
+
+
+def test_up718_all_config_yamls_parse_cleanly():
+    config_dir = REPO_ROOT / "config"
+    yaml_files = sorted(config_dir.glob("*.yaml"))
+    assert yaml_files
+    for path in yaml_files:
+        parsed = yaml.safe_load(path.read_text(encoding="utf-8"))
+        assert isinstance(parsed, dict), f"{path.name} root must be a YAML mapping"
