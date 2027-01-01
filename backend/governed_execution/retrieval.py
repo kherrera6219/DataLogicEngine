@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 import json
 import math
 import os
@@ -15,7 +16,72 @@ from backend.governed_execution.contracts import (
     GovernedRequest,
     SourceRecord,
 )
+from backend.governed_execution.web_evidence import (
+    is_web_source_expired,
+    parse_utc_timestamp,
+    source_age_days,
+    web_cache_ttl_days,
+)
 from backend.security.ai_guardrail import contains_override_directive
+from backend.services.hybrid_bm25 import is_chunk_screened_safe
+
+
+def _call_with_optional_filters(
+    fn: Any, *args: Any, filters: dict[str, Any] | None = None, **kwargs: Any
+) -> Any:
+    """Pass pre-top-k ``filters`` when present and accepted by the retrieval callable."""
+    if not filters:
+        return fn(*args, **kwargs)
+    try:
+        params = inspect.signature(fn).parameters
+    except (TypeError, ValueError):
+        return fn(*args, **kwargs)
+    if "filters" in params or any(
+        param.kind is inspect.Parameter.VAR_KEYWORD for param in params.values()
+    ):
+        return fn(*args, filters=filters, **kwargs)
+    return fn(*args, **kwargs)
+
+
+def _search_source(
+    request: GovernedRequest,
+    rag_service: Any,
+    method_name: str,
+    query: str,
+    *,
+    k: int,
+    filters: dict[str, Any] | None,
+    collection: str,
+) -> Any:
+    """Use ``hybrid_search`` when explicitly enabled and supported, else standard search."""
+    use_hybrid = request.constraints.get("use_hybrid_retrieval") is True or (
+        getattr(rag_service, "enable_hybrid", False) is True
+        and request.constraints.get("use_hybrid_retrieval") is not False
+    )
+    hybrid_fn = getattr(rag_service, "hybrid_search", None)
+    if use_hybrid and callable(hybrid_fn):
+        return hybrid_fn(query, k=k, filters=filters, collection=collection)
+    return _call_with_optional_filters(
+        getattr(rag_service, method_name),
+        query,
+        k=k,
+        filters=filters,
+    )
+
+
+def _principal_scope_filters(request: GovernedRequest) -> dict[str, Any]:
+    """Build principal metadata filters pushed into Chroma ``where`` pre-top-k."""
+    filters: dict[str, Any] = {}
+    if request.user_id is not None:
+        filters["user_id"] = str(request.user_id)
+    tenant_id = request.metadata.get("tenant_id")
+    if isinstance(tenant_id, str) and tenant_id.strip():
+        filters["tenant_id"] = tenant_id.strip()
+    elif tenant_id is not None and not isinstance(tenant_id, bool):
+        cleaned = str(tenant_id).strip()
+        if cleaned:
+            filters["tenant_id"] = cleaned
+    return filters
 
 
 def retrieve_evidence(
@@ -24,6 +90,7 @@ def retrieve_evidence(
     *,
     rag_service: Any | None = None,
     memory_service: Any | None = None,
+    now: datetime | None = None,
 ) -> tuple[list[EvidenceRecord], list[str]]:
     """Retrieve bounded document, knowledge, and prior-chat evidence.
 
@@ -64,6 +131,19 @@ def retrieve_evidence(
                 request.metadata["_graph_context_status"] = "retrieval_unavailable"
             return [], [f"retrieval_unavailable:{type(exc).__name__}"]
 
+    principal_scoped = (
+        request.constraints.get("require_principal_scope") is True
+        or request.metadata.get("principal_scoped") is True
+    )
+    scope_filters = _principal_scope_filters(request)
+    has_principal_id = isinstance(request.principal_id, str) and bool(
+        request.principal_id.strip()
+    )
+    if principal_scoped and not scope_filters and not has_principal_id:
+        if graph_requested:
+            request.metadata["_graph_context_status"] = "retrieval_unavailable"
+        return [], ["principal_scope_required"]
+
     max_items = _bounded_int(request.constraints.get("max_evidence_items"), 8, 1, 20)
     max_evidence_chars = _bounded_int(
         request.constraints.get("max_evidence_chars"), 12_000, 1_000, 40_000
@@ -80,7 +160,15 @@ def retrieve_evidence(
     try:
         raw.extend(
             ("document", item)
-            for item in rag_service.search_documents(query, k=per_source)
+            for item in _search_source(
+                request,
+                rag_service,
+                "search_documents",
+                query,
+                k=per_source,
+                filters=scope_filters,
+                collection="documents",
+            )
         )
     except Exception as exc:
         warnings.append(f"document_retrieval_failed:{type(exc).__name__}")
@@ -88,13 +176,29 @@ def retrieve_evidence(
     try:
         raw.extend(
             ("knowledge", item)
-            for item in rag_service.search_knowledge(query, k=per_source)
+            for item in _search_source(
+                request,
+                rag_service,
+                "search_knowledge",
+                query,
+                k=per_source,
+                filters=scope_filters,
+                collection="knowledge_nodes",
+            )
         )
     except Exception as exc:
         warnings.append(f"knowledge_retrieval_failed:{type(exc).__name__}")
 
     try:
-        for item in rag_service.search_web_sources(query, k=per_source):
+        for item in _search_source(
+            request,
+            rag_service,
+            "search_web_sources",
+            query,
+            k=per_source,
+            filters=scope_filters,
+            collection="web_sources",
+        ):
             if not isinstance(item, dict):
                 raw.append(("web_source", item))
                 continue
@@ -188,6 +292,7 @@ def retrieve_evidence(
     selected_characters = 0
     graph_attempts = 0
     graph_failures = 0
+    retrieval_now = now or datetime.now(UTC)
     for score, source_kind, item in _ranked_results(raw, decisions):
         text = (item.get("text") or "").strip()
         raw_metadata = item.get("metadata")
@@ -226,6 +331,26 @@ def retrieve_evidence(
         if rejected:
             decisions.append(
                 {**decision, "disposition": "rejected", "reason": rejected}
+            )
+            continue
+        if not is_chunk_screened_safe(metadata):
+            decisions.append(
+                {
+                    **decision,
+                    "disposition": "rejected",
+                    "reason": "content_defense_not_safe",
+                }
+            )
+            continue
+        if source_kind == "web_source" and is_web_source_expired(
+            metadata, now=retrieval_now
+        ):
+            decisions.append(
+                {
+                    **decision,
+                    "disposition": "rejected",
+                    "reason": "web_cache_expired",
+                }
             )
             continue
         if not text:
@@ -345,6 +470,34 @@ def retrieve_evidence(
         raw_locator = citation.get("locator")
         locator: dict[str, Any] = raw_locator if isinstance(raw_locator, dict) else {}
         window = _score(metadata.get("freshness_max_age_days"), maximum=math.inf)
+        effective_window = window if window and window > 0 else None
+        age_days = source_age_days(metadata, now=retrieval_now)
+        raw_observed = (
+            metadata.get("effective_at")
+            or metadata.get("published_at")
+            or metadata.get("captured_at")
+            or metadata.get("ingested_at")
+        )
+        parsed_observed = parse_utc_timestamp(raw_observed)
+        if parsed_observed is None:
+            freshness_status = "undated"
+        elif age_days is None:
+            freshness_status = "future_dated"
+        elif effective_window is None:
+            freshness_status = "unmeasured"
+        elif age_days >= effective_window:
+            freshness_status = "stale"
+        else:
+            freshness_status = "fresh"
+        web_cache_meta: dict[str, Any] = {}
+        if source_kind == "web_source":
+            web_cache_meta = {
+                "provider_reported": True,
+                "independently_verified": False,
+                "authority": "low",
+                "from_local_web_index": True,
+                "cache_ttl_days": web_cache_ttl_days(),
+            }
         evidence.append(
             EvidenceRecord(
                 source_id=source_id,
@@ -362,7 +515,9 @@ def retrieve_evidence(
                     "source_quality_score": _score(
                         metadata.get("source_quality_score")
                     ),
-                    "freshness_max_age_days": window if window and window > 0 else None,
+                    "freshness_max_age_days": effective_window,
+                    "age_days": age_days,
+                    "freshness_status": freshness_status,
                     "claim_relationship": metadata.get("claim_relationship"),
                     "source_revision": metadata.get("source_revision"),
                     "document_uid": metadata.get("document_uid"),
@@ -374,16 +529,7 @@ def retrieve_evidence(
                         else {}
                     ),
                     "graph_context": metadata.get("graph_context"),
-                    **(
-                        {
-                            "provider_reported": True,
-                            "independently_verified": False,
-                            "authority": "low",
-                            "from_local_web_index": True,
-                        }
-                        if source_kind == "web_source"
-                        else {}
-                    ),
+                    **web_cache_meta,
                 },
                 source=SourceRecord(
                     source_id=source_id,

@@ -102,7 +102,7 @@ describe('DiagnosticsPage', () => {
     expect(screen.getByRole('heading', { name: 'System Diagnostics' })).toBeInTheDocument();
     expect(screen.getByText('corr-diagnostics-1')).toBeInTheDocument();
     expect(screen.getByText('postgresql')).toBeInTheDocument();
-    expect(screen.getByText('External telemetry')).toBeInTheDocument();
+    expect(screen.getByText('External reporting')).toBeInTheDocument();
     expect(screen.getAllByText('Excluded')).toHaveLength(2);
   });
 

@@ -52,7 +52,7 @@ export function McpHub() {
             <div>
               <h1 className="text-2xl font-bold text-white flex items-center gap-3 justify-center md:justify-start">
                 <Zap className="h-6 w-6 text-yellow-400" />
-                UKG Model Context Protocol (MCP) Hub
+                DataLogicEngine Model Context Protocol (MCP) Hub
               </h1>
               <p className="text-muted-foreground mt-1">
                 Live connectivity inventory for MCP servers and tools.
@@ -130,7 +130,7 @@ export function McpHub() {
               </div>
               <div>
                 <h3 className="text-lg font-bold text-white">Analyze MCP Traffic</h3>
-                <p className="text-sm text-slate-600 dark:text-gray-400 mt-2">Review runtime trends, top tools, and server health telemetry.</p>
+                <p className="text-sm text-slate-600 dark:text-gray-400 mt-2">Review runtime trends, top tools, and local server health diagnostics.</p>
               </div>
               <Button variant="outline" className="w-full border-white/10 hover:bg-white/10" onClick={(e) => { e.stopPropagation(); router.push('/mcp?tab=analytics'); }}>
                 Open Analytics <ExternalLink className="ml-2 h-4 w-4" />

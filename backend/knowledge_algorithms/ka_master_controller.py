@@ -14,6 +14,7 @@ from typing import Any
 
 from celery import Celery
 from pydantic import BaseModel
+from sqlalchemy.exc import SQLAlchemyError
 
 from backend.knowledge_algorithms.contracts import (
     KAExecutionContext,
@@ -66,8 +67,15 @@ class KAMasterController(KnowledgeAlgorithm):
                 }
                 for definition in self._canonical_controller.list_definitions()
             }
-        except Exception as e:  # noqa: BLE001 - configuration boundary
-            raise KAConfigError(f"Failed to load KA manifest: {e!s}")
+        except (
+            OSError,
+            ValueError,
+            TypeError,
+            KeyError,
+            AttributeError,
+            RuntimeError,
+        ) as e:
+            raise KAConfigError(f"Failed to load KA manifest: {e!s}") from e
 
     @staticmethod
     def _compatibility_metadata(definition: KADefinition) -> dict[str, Any]:
@@ -334,10 +342,17 @@ class KAMasterController(KnowledgeAlgorithm):
             )
             session.add(execution)
             session.commit()
-        except Exception as exc:  # noqa: BLE001 - optional persistence boundary
+        except (
+            ImportError,
+            SQLAlchemyError,
+            OSError,
+            RuntimeError,
+            ValueError,
+            TypeError,
+        ) as exc:
             try:
                 session.rollback()
-            except Exception as rollback_exc:  # noqa: BLE001
+            except (SQLAlchemyError, OSError, RuntimeError) as rollback_exc:
                 logger.debug(
                     "KAExecution rollback skipped for %s: %s",
                     ka_id,
@@ -347,10 +362,16 @@ class KAMasterController(KnowledgeAlgorithm):
 
     def _ensure_ka_catalog_entry(self, session, ka_id: str) -> None:
         """Ensure KAExecution foreign keys can resolve in local-first databases."""
+        query_fn = getattr(session, "query", None)
+        if not callable(query_fn):
+            logger.debug(
+                "KA catalog entry skipped for %s: session lacks query()", ka_id
+            )
+            return
         try:
             from models import KnowledgeAlgorithm
 
-            exists = session.query(KnowledgeAlgorithm).filter_by(ka_id=ka_id).first()
+            exists = query_fn(KnowledgeAlgorithm).filter_by(ka_id=ka_id).first()
             if exists:
                 return
             session.add(
@@ -361,7 +382,15 @@ class KAMasterController(KnowledgeAlgorithm):
                     description="Auto-registered by KA execution telemetry.",
                 )
             )
-        except Exception:  # noqa: BLE001 - optional catalog persistence
+        except (
+            ImportError,
+            SQLAlchemyError,
+            OSError,
+            RuntimeError,
+            ValueError,
+            TypeError,
+        ) as exc:
+            logger.debug("KA catalog entry skipped for %s: %s", ka_id, exc)
             return
 
     @staticmethod
@@ -385,7 +414,8 @@ class KAMasterController(KnowledgeAlgorithm):
             from extensions import db
 
             return db.session
-        except Exception:  # noqa: BLE001 - optional Flask database binding
+        except (ImportError, RuntimeError, AttributeError) as exc:
+            logger.debug("KA database session unavailable: %s", exc)
             return None
 
     def _run_logic(self, input_data: BaseModel) -> dict[str, Any]:
@@ -407,7 +437,14 @@ class KAMasterController(KnowledgeAlgorithm):
                         ),
                     }
                 )
-            except Exception as exc:  # noqa: BLE001 - per-step failure isolation
+            except (
+                KAError,
+                ValueError,
+                TypeError,
+                KeyError,
+                RuntimeError,
+                OSError,
+            ) as exc:
                 step_results.append(
                     {
                         "ka_id": ka_id,

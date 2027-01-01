@@ -103,7 +103,7 @@ def test_desktop_ipc_credential_connect_and_replay_rejected(app, monkeypatch):
     desktop_user = SimpleNamespace(id=7, active=True, is_active=True)
 
     timestamp = str(int(time.time()))
-    nonce = "n" * 24
+    nonce = f"n-{uuid.uuid4().hex}"
     full_path = "/socket.io/?EIO=4&transport=websocket"
     signature = build_desktop_ipc_signature(
         method="GET",
@@ -140,7 +140,7 @@ def test_desktop_ipc_credential_connect_and_replay_rejected(app, monkeypatch):
             assert "sid-ipc-replay" not in ws._SOCKET_PRINCIPALS
 
             # Non-loopback remote address must be rejected even with valid signature.
-            fresh_nonce = "m" * 24
+            fresh_nonce = f"m-{uuid.uuid4().hex}"
             fresh_sig = build_desktop_ipc_signature(
                 method="GET",
                 full_path=full_path,

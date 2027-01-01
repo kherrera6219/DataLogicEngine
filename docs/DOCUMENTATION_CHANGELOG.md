@@ -6,17 +6,313 @@
 |---|---|
 | Document ID | DLE-00-005 |
 | Title | Documentation collection changelog |
-| Document version | v1.0.40 |
+| Document version | v1.0.54 |
 | Last updated | 2026-12-31 |
 | Status | Reference |
 | Owner | Platform Engineering |
 | Audience | Readers, maintainers and reviewers |
 | Product version | 4.6.0 |
-| Collection release | 2026.12.31.8 |
+| Collection release | 2026.12.31.22 |
 
 Generated from the [document register](document-register.json).
 
 See the [application changelog](../CHANGELOG.md) for product changes.
+
+## 2026.12.31.22 · Application 4.6.0
+
+OG-05: Cut over Windows OCR from bundled Tesseract 5.5.6 to native Windows.Media.Ocr (zero bundled OCR binaries/DLLs)
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.54 | Document register |
+| DLE-00-004 | 1.0.54 | Master documentation index |
+| DLE-00-005 | 1.0.54 | Documentation collection changelog |
+| DLE-00-006 | 1.0.54 | Documentation portal |
+| DLE-00-007 | 2.20.55 | Collection version |
+| DLE-00-008 | 1.0.54 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.53 | Governed trace explorer |
+| DLE-06-015 | 1.0.1 | Third-party licenses, notices, and migration roadmap |
+| DLE-90-002 | 1.0.54 | Documentation bill of materials |
+| DLE-90-003 | 1.0.54 | Documentation disposition crosswalk |
+| DLE-90-004 | 1.8.8 | File inventory |
+| DLE-ENG-004 | 1.6.7 | Security architecture and threat model |
+
+## 2026.12.31.21 · Application 4.6.0
+
+Security fix: strip explicit broad-access NTFS ACEs (/remove:g) + post-apply verify in windows_acl.py (backend/core) and electron/main.ts; split fake sk-proj test strings
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.53 | Document register |
+| DLE-00-004 | 1.0.53 | Master documentation index |
+| DLE-00-005 | 1.0.53 | Documentation collection changelog |
+| DLE-00-006 | 1.0.53 | Documentation portal |
+| DLE-00-007 | 2.20.54 | Collection version |
+| DLE-00-008 | 1.0.53 | Documentation authority compatibility view |
+| DLE-02-002 | 1.0.2 | Cryptography and key protection |
+| DLE-04-002 | 1.0.52 | Governed trace explorer |
+| DLE-90-002 | 1.0.53 | Documentation bill of materials |
+| DLE-90-003 | 1.0.53 | Documentation disposition crosswalk |
+| DLE-90-004 | 1.8.7 | File inventory |
+
+## 2026.12.31.20 · Application 4.6.0
+
+Phase 7 Wave 7C: UP-7.17 zero core->backend inversions, UP-7.13 safe modularization, UP-7.14/7.15 strict mypy/ruff/CI gates, CR-D5 refresh
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.52 | Document register |
+| DLE-00-004 | 1.0.52 | Master documentation index |
+| DLE-00-005 | 1.0.52 | Documentation collection changelog |
+| DLE-00-006 | 1.0.52 | Documentation portal |
+| DLE-00-007 | 2.20.53 | Collection version |
+| DLE-00-008 | 1.0.52 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.51 | Governed trace explorer |
+| DLE-07-013 | 1.0.3 | CI QUALITY POLICY |
+| DLE-90-002 | 1.0.52 | Documentation bill of materials |
+| DLE-90-003 | 1.0.52 | Documentation disposition crosswalk |
+| DLE-90-004 | 1.8.6 | File inventory |
+| DLE-ASR-003 | 1.5.10 | AI system card and evaluation report |
+| DLE-ENG-001 | 5.4.7 | System architecture description |
+
+## 2026.12.31.19 · Application 4.6.0
+
+Phase 7 Wave 7B: UP-7.12/7.16/7.18..7.25, OpenAPI OTLP-JSON parity, ACR v1.2.6, AI_SYSTEM_CARD v1.5.9, CR-D5 refresh
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.51 | Document register |
+| DLE-00-004 | 1.0.51 | Master documentation index |
+| DLE-00-005 | 1.0.51 | Documentation collection changelog |
+| DLE-00-006 | 1.0.51 | Documentation portal |
+| DLE-00-007 | 2.20.52 | Collection version |
+| DLE-00-008 | 1.0.51 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.50 | Governed trace explorer |
+| DLE-05-001 | 1.5.1 | OpenAPI contract |
+| DLE-90-002 | 1.0.51 | Documentation bill of materials |
+| DLE-90-003 | 1.0.51 | Documentation disposition crosswalk |
+| DLE-90-004 | 1.8.5 | File inventory |
+| DLE-ASR-003 | 1.5.9 | AI system card and evaluation report |
+| DLE-ASR-006 | 1.2.6 | Accessibility conformance report |
+
+## 2026.12.31.18 · Application 4.6.0
+
+Phase 7 Wave 7A: refresh AI_SYSTEM_CARD after CR-D5 capture
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.50 | Document register |
+| DLE-00-004 | 1.0.50 | Master documentation index |
+| DLE-00-005 | 1.0.50 | Documentation collection changelog |
+| DLE-00-006 | 1.0.50 | Documentation portal |
+| DLE-00-007 | 2.20.51 | Collection version |
+| DLE-00-008 | 1.0.50 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.49 | Governed trace explorer |
+| DLE-90-002 | 1.0.50 | Documentation bill of materials |
+| DLE-90-003 | 1.0.50 | Documentation disposition crosswalk |
+| DLE-ASR-003 | 1.5.8 | AI system card and evaluation report |
+
+## 2026.12.31.17 · Application 4.6.0
+
+Phase 7 Wave 7A: egress CI, strict CSP, FIPS/DEK, schema parity, DR chaos, O(n) audit, W3C traces, soak, 500-pt fuzz
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.49 | Document register |
+| DLE-00-004 | 1.0.49 | Master documentation index |
+| DLE-00-005 | 1.0.49 | Documentation collection changelog |
+| DLE-00-006 | 1.0.49 | Documentation portal |
+| DLE-00-007 | 2.20.50 | Collection version |
+| DLE-00-008 | 1.0.49 | Documentation authority compatibility view |
+| DLE-02-002 | 1.0.1 | Cryptography and key protection |
+| DLE-04-002 | 1.0.48 | Governed trace explorer |
+| DLE-06-012 | 1.2.1 | DEPLOYMENT HARDENING |
+| DLE-06-013 | 1.0.1 | DESKTOP CSP |
+| DLE-09-029 | 1.1.0 | Release signing, SBOM, deterministic builds, and acceptance checklist |
+| DLE-90-002 | 1.0.49 | Documentation bill of materials |
+| DLE-90-003 | 1.0.49 | Documentation disposition crosswalk |
+| DLE-90-004 | 1.8.4 | File inventory |
+| DLE-ENG-004 | 1.6.6 | Security architecture and threat model |
+| DLE-ENG-007 | 1.5.1 | Maintenance and disaster-recovery plan |
+
+## 2026.12.31.16 · Application 4.6.0
+
+Phase 6: Waitress eval, RPO/RTO + 6-component restore test, release signing, resilience/data/AI P3 polish
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.48 | Document register |
+| DLE-00-004 | 1.0.48 | Master documentation index |
+| DLE-00-005 | 1.0.48 | Documentation collection changelog |
+| DLE-00-006 | 1.0.48 | Documentation portal |
+| DLE-00-007 | 2.20.49 | Collection version |
+| DLE-00-008 | 1.0.48 | Documentation authority compatibility view |
+| DLE-03-011 | 1.1.0 | Deployment disaster-recovery pointer |
+| DLE-04-002 | 1.0.47 | Governed trace explorer |
+| DLE-06-012 | 1.2.0 | DEPLOYMENT HARDENING |
+| DLE-09-025 | 1.0.6 | REMEDIATION PLAN |
+| DLE-09-029 | 1.0.0 | Release signing, SBOM, deterministic builds, and acceptance checklist |
+| DLE-90-002 | 1.0.48 | Documentation bill of materials |
+| DLE-90-003 | 1.0.48 | Documentation disposition crosswalk |
+| DLE-90-004 | 1.8.3 | File inventory |
+| DLE-ENG-001 | 5.4.6 | System architecture description |
+| DLE-ENG-007 | 1.5.0 | Maintenance and disaster-recovery plan |
+| DLE-ROOT-005 | 1.39.22 | Open production work and release blockers |
+
+## 2026.12.31.15 · Application 4.6.0
+
+Phase 5: preserve CP16-C/F markers in AI_SYSTEM_CARD and ACR
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.47 | Document register |
+| DLE-00-004 | 1.0.47 | Master documentation index |
+| DLE-00-005 | 1.0.47 | Documentation collection changelog |
+| DLE-00-006 | 1.0.47 | Documentation portal |
+| DLE-00-007 | 2.20.48 | Collection version |
+| DLE-00-008 | 1.0.47 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.46 | Governed trace explorer |
+| DLE-90-002 | 1.0.47 | Documentation bill of materials |
+| DLE-90-003 | 1.0.47 | Documentation disposition crosswalk |
+| DLE-ASR-003 | 1.5.7 | AI system card and evaluation report |
+| DLE-ASR-006 | 1.2.5 | Accessibility conformance report |
+
+## 2026.12.31.14 · Application 4.6.0
+
+Phase 5: eval/calibration/system card, OCR notices & licenses, US security package, a11y hard gate, CU-4 copy
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.46 | Document register |
+| DLE-00-004 | 1.0.46 | Master documentation index |
+| DLE-00-005 | 1.0.46 | Documentation collection changelog |
+| DLE-00-006 | 1.0.46 | Documentation portal |
+| DLE-00-007 | 2.20.47 | Collection version |
+| DLE-00-008 | 1.0.46 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.45 | Governed trace explorer |
+| DLE-04-011 | 1.0.3 | DMRF TRUTH BOUNDARY |
+| DLE-06-011 | 1.0.2 | AUTH SURFACE MATRIX |
+| DLE-06-012 | 1.1.2 | DEPLOYMENT HARDENING |
+| DLE-06-015 | 1.0.0 | Third-party licenses, notices, and migration roadmap |
+| DLE-07-013 | 1.0.2 | CI QUALITY POLICY |
+| DLE-09-025 | 1.0.5 | REMEDIATION PLAN |
+| DLE-09-027 | 1.0.2 | remediation tasks |
+| DLE-09-028 | 1.0.0 | US-only product security package |
+| DLE-90-002 | 1.0.46 | Documentation bill of materials |
+| DLE-90-003 | 1.0.46 | Documentation disposition crosswalk |
+| DLE-90-004 | 1.8.2 | File inventory |
+| DLE-ASR-003 | 1.5.6 | AI system card and evaluation report |
+| DLE-ASR-006 | 1.2.4 | Accessibility conformance report |
+| DLE-USER-001 | 4.6.9 | User guide |
+
+## 2026.12.31.13 · Application 4.6.0
+
+Phase 4 Wave 4B: architecture cycles, RAG/L8 honesty, QA/CI/UX, mypy/Ruff expansion, CP16-F path alignment
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.45 | Document register |
+| DLE-00-004 | 1.0.45 | Master documentation index |
+| DLE-00-005 | 1.0.45 | Documentation collection changelog |
+| DLE-00-006 | 1.0.45 | Documentation portal |
+| DLE-00-007 | 2.20.46 | Collection version |
+| DLE-00-008 | 1.0.45 | Documentation authority compatibility view |
+| DLE-03-013 | 1.0.1 | Gateway compatibility and deprecation policy |
+| DLE-04-002 | 1.0.44 | Governed trace explorer |
+| DLE-04-011 | 1.0.2 | DMRF TRUTH BOUNDARY |
+| DLE-06-014 | 1.0.3 | Vulnerability management |
+| DLE-07-013 | 1.0.1 | CI QUALITY POLICY |
+| DLE-07-017 | 1.0.1 | Test suite agent instructions |
+| DLE-90-002 | 1.0.45 | Documentation bill of materials |
+| DLE-90-003 | 1.0.45 | Documentation disposition crosswalk |
+| DLE-90-004 | 1.8.1 | File inventory |
+
+## 2026.12.31.12 · Application 4.6.0
+
+Phase 4 Wave 4A: register DLE-03-013 gateway compatibility policy and sync API/security/ops docs
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.44 | Document register |
+| DLE-00-004 | 1.0.44 | Master documentation index |
+| DLE-00-005 | 1.0.44 | Documentation collection changelog |
+| DLE-00-006 | 1.0.44 | Documentation portal |
+| DLE-00-007 | 2.20.45 | Collection version |
+| DLE-00-008 | 1.0.44 | Documentation authority compatibility view |
+| DLE-03-013 | 1.0.0 | Gateway compatibility and deprecation policy |
+| DLE-04-002 | 1.0.43 | Governed trace explorer |
+| DLE-05-001 | 1.5.0 | OpenAPI contract |
+| DLE-05-002 | 1.3.0 | Gateway compatibility contract |
+| DLE-06-012 | 1.1.1 | DEPLOYMENT HARDENING |
+| DLE-06-014 | 1.0.2 | Vulnerability management |
+| DLE-09-011 | 1.0.1 | PRODUCTION COMPLETION PLAN 2026 |
+| DLE-90-002 | 1.0.44 | Documentation bill of materials |
+| DLE-90-003 | 1.0.44 | Documentation disposition crosswalk |
+| DLE-ENG-003 | 1.11.5 | Interface and client-integration specification |
+
+## 2026.12.31.11 · Application 4.6.0
+
+Phase 3 AI Core & RAG: align Axis 14-17 specs, STANDARDS_BLUEPRINT errata, REMEDIATION_PLAN, and Anthropic OpenAPI v1 parity
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.43 | Document register |
+| DLE-00-004 | 1.0.43 | Master documentation index |
+| DLE-00-005 | 1.0.43 | Documentation collection changelog |
+| DLE-00-006 | 1.0.43 | Documentation portal |
+| DLE-00-007 | 2.20.44 | Collection version |
+| DLE-00-008 | 1.0.43 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.42 | Governed trace explorer |
+| DLE-05-001 | 1.4.0 | OpenAPI contract |
+| DLE-05-002 | 1.2.0 | Gateway compatibility contract |
+| DLE-09-025 | 1.0.4 | REMEDIATION PLAN |
+| DLE-09-026 | 1.0.2 | STANDARDS BLUEPRINT |
+| DLE-90-002 | 1.0.43 | Documentation bill of materials |
+| DLE-90-003 | 1.0.43 | Documentation disposition crosswalk |
+| DLE-90-004 | 1.8.0 | File inventory |
+| DLE-90-005 | 1.8.0 | Repository structure |
+| DLE-ASR-001 | 1.4.7 | Requirements traceability matrix |
+| DLE-ENG-001 | 5.4.5 | System architecture description |
+
+## 2026.12.31.10 · Application 4.6.0
+
+Phase 2 Wave 2B: prune 7 dead lockfile packages, record swagger/jwt dispositions in REMEDIATION_PLAN.md v1.0.3
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.42 | Document register |
+| DLE-00-004 | 1.0.42 | Master documentation index |
+| DLE-00-005 | 1.0.42 | Documentation collection changelog |
+| DLE-00-006 | 1.0.42 | Documentation portal |
+| DLE-00-007 | 2.20.43 | Collection version |
+| DLE-00-008 | 1.0.42 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.41 | Governed trace explorer |
+| DLE-09-025 | 1.0.3 | REMEDIATION PLAN |
+| DLE-90-002 | 1.0.42 | Documentation bill of materials |
+| DLE-90-003 | 1.0.42 | Documentation disposition crosswalk |
+| DLE-90-004 | 1.7.0 | File inventory |
+| DLE-90-005 | 1.7.0 | Repository structure |
+
+## 2026.12.31.9 · Application 4.6.0
+
+Phase 2 Wave 2A: register docs/CRYPTOGRAPHY.md (DLE-02-002), update ARCHITECTURE.md (v5.4.4) and STANDARDS_BLUEPRINT.md (v1.0.1)
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.41 | Document register |
+| DLE-00-004 | 1.0.41 | Master documentation index |
+| DLE-00-005 | 1.0.41 | Documentation collection changelog |
+| DLE-00-006 | 1.0.41 | Documentation portal |
+| DLE-00-007 | 2.20.42 | Collection version |
+| DLE-00-008 | 1.0.41 | Documentation authority compatibility view |
+| DLE-02-002 | 1.0.0 | Cryptography and key protection |
+| DLE-04-002 | 1.0.40 | Governed trace explorer |
+| DLE-09-026 | 1.0.1 | STANDARDS BLUEPRINT |
+| DLE-90-002 | 1.0.41 | Documentation bill of materials |
+| DLE-90-003 | 1.0.41 | Documentation disposition crosswalk |
+| DLE-90-004 | 1.6.0 | File inventory |
+| DLE-90-005 | 1.6.0 | Repository structure |
+| DLE-ENG-001 | 5.4.4 | System architecture description |
 
 ## 2026.12.31.8 · Application 4.6.0
 

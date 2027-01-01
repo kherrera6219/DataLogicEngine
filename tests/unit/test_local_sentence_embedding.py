@@ -107,3 +107,55 @@ def test_actual_model_capacity_is_used_and_long_input_is_never_silently_truncate
     with pytest.raises(LocalEmbeddingError, match="input_exceeds_model_limit"):
         embedding(" ".join(["token"] * 255))
     assert len(encoded) == 1
+
+
+def test_load_local_embedding_from_env_and_partial_config_fails_closed(
+    tmp_path, monkeypatch
+):
+    from backend.services.local_sentence_embedding import load_local_embedding_from_env
+
+    for var in (
+        "DLE_LOCAL_EMBEDDING_MODEL_PATH",
+        "DLE_LOCAL_EMBEDDING_WEIGHTS_SHA256",
+        "DLE_LOCAL_EMBEDDING_MANIFEST_SHA256",
+        "DLE_LOCAL_EMBEDDING_DIMENSIONS",
+    ):
+        monkeypatch.delenv(var, raising=False)
+    assert load_local_embedding_from_env() is None
+
+    monkeypatch.setenv("DLE_LOCAL_EMBEDDING_MODEL_PATH", str(tmp_path))
+    with pytest.raises(LocalEmbeddingError, match="configuration_incomplete"):
+        load_local_embedding_from_env()
+
+    monkeypatch.setenv("DLE_LOCAL_EMBEDDING_WEIGHTS_SHA256", "a" * 64)
+    monkeypatch.setenv("DLE_LOCAL_EMBEDDING_MANIFEST_SHA256", "b" * 64)
+    monkeypatch.setenv("DLE_LOCAL_EMBEDDING_DIMENSIONS", "384")
+    loaded = load_local_embedding_from_env()
+    assert isinstance(loaded, LocalSentenceEmbedding)
+    assert loaded.expected_weights_sha256 == "a" * 64
+    assert loaded.expected_manifest_sha256 == "b" * 64
+    assert loaded.dimensions == 384
+
+    monkeypatch.setenv("DLE_LOCAL_EMBEDDING_WEIGHTS_SHA256", "not-a-sha256")
+    with pytest.raises(LocalEmbeddingError, match="fingerprint_invalid"):
+        load_local_embedding_from_env()
+
+
+def test_historical_embeddings_cosine_collection_and_no_silent_fallback(monkeypatch):
+    from backend.truth_engine.truth_core import historical_embeddings as module
+
+    assert module.COLLECTION_NAME.endswith("_v2_minilm_cosine")
+    assert module.COLLECTION_CONFIGURATION == {"hnsw": {"space": "cosine"}}
+    monkeypatch.delenv("DLE_LOCAL_EMBEDDING_MODEL_PATH", raising=False)
+    monkeypatch.delenv("DLE_LOCAL_EMBEDDING_WEIGHTS_SHA256", raising=False)
+    monkeypatch.delenv("DLE_LOCAL_EMBEDDING_MANIFEST_SHA256", raising=False)
+    with pytest.raises(LocalEmbeddingError, match="not_configured"):
+        module.embed_text_semantic("truth session text")
+
+    vector, metadata = module.embed_text_semantic(
+        "truth session text",
+        embedding_provider=lambda _text: [3.0, 4.0],
+    )
+    assert vector == pytest.approx([0.6, 0.8])
+    assert metadata["distance_metric"] == "cosine"
+    assert metadata["collection_name"] == module.COLLECTION_NAME

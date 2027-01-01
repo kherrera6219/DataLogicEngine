@@ -8,8 +8,10 @@ large ``max_tokens`` to stay clear of HTTP timeouts.
 
 from __future__ import annotations
 
+import asyncio
 import os
 from typing import Any, AsyncIterator
+import weakref
 
 from backend.llm_gateway.completion import (
     CompletionDisposition,
@@ -17,7 +19,7 @@ from backend.llm_gateway.completion import (
     native_reason,
 )
 from backend.llm_gateway.provider_manifest import provider_model_definition
-from backend.llm_gateway.usage_counts import provider_usage
+from backend.llm_gateway.usage_counts import measured_tokens, provider_usage
 from backend.llm_gateway.providers.base import LLMProvider, LLMResponse
 from backend.llm_gateway.web_grounding import (
     ANTHROPIC_WEB_SEARCH_TOOL,
@@ -27,11 +29,60 @@ from backend.llm_gateway.web_grounding import (
 from backend.security.egress_audit_context import resolve_model_egress_audit
 from core.security.egress_guard import (
     EgressDenied,
+    EgressPolicy,
     model_async_httpx2_client,
     model_endpoint_policy,
 )
 
 DEFAULT_ANTHROPIC_ENDPOINT = "https://api.anthropic.com"
+
+# Event-loop-scoped pool keyed only by (origins, timeout_seconds); API keys are
+# sent per request by the SDK and are never stored on the shared HTTP client.
+_HTTPX2_CLIENT_POOLS: weakref.WeakKeyDictionary[
+    asyncio.AbstractEventLoop, dict[tuple[tuple[str, ...], float], Any]
+] = weakref.WeakKeyDictionary()
+
+
+def _acquire_pooled_httpx2_client(
+    policy: EgressPolicy, timeout_seconds: float
+) -> tuple[Any, bool]:
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        return (
+            model_async_httpx2_client(
+                policy,
+                timeout=timeout_seconds,
+                audit_resolver=resolve_model_egress_audit,
+            ),
+            False,
+        )
+    pool = _HTTPX2_CLIENT_POOLS.setdefault(loop, {})
+    key = (policy.origins(), float(timeout_seconds))
+    client = pool.get(key)
+    if client is None or client.is_closed:
+        client = model_async_httpx2_client(
+            policy,
+            timeout=timeout_seconds,
+            audit_resolver=resolve_model_egress_audit,
+        )
+        pool[key] = client
+    return client, True
+
+
+class ProviderRequestError(ValueError):
+    """Raised when a provider request violates role or payload contracts."""
+
+
+class AnthropicMissingOutputError(ValueError):
+    """Keep measured usage when Anthropic returns no written answer."""
+
+    def __init__(self, usage: dict[str, int]) -> None:
+        super().__init__("Malformed provider response: missing output text")
+        self.usage = usage
+        tokens_in, tokens_out = measured_tokens(usage)
+        self.tokens_in = tokens_in
+        self.tokens_out = tokens_out
 
 
 class AnthropicProvider(LLMProvider):
@@ -59,14 +110,13 @@ class AnthropicProvider(LLMProvider):
         )
         # An explicit api_key stops the SDK from reading credential profiles
         # or federation settings from disk or the environment.
+        http_client, self._pooled_http_client = _acquire_pooled_httpx2_client(
+            self.egress_policy, timeout_seconds
+        )
         self.client = AsyncAnthropic(
             api_key=resolved_key,
             base_url=endpoint,
-            http_client=model_async_httpx2_client(
-                self.egress_policy,
-                timeout=timeout_seconds,
-                audit_resolver=resolve_model_egress_audit,
-            ),
+            http_client=http_client,
             timeout=timeout_seconds,
             max_retries=0,
         )
@@ -88,14 +138,18 @@ class AnthropicProvider(LLMProvider):
         system_parts: list[str] = []
         conversation: list[dict[str, str]] = []
         for message in messages:
-            role = str(message.get("role") or "user")
+            role = str(message.get("role") or "").strip().lower()
             content = str(message.get("content") or "")
             if role == "system":
                 system_parts.append(content)
             elif role == "assistant":
                 conversation.append({"role": "assistant", "content": content})
-            else:
+            elif role == "user":
                 conversation.append({"role": "user", "content": content})
+            else:
+                raise ProviderRequestError(
+                    f"Unsupported Anthropic message role: {role!r}"
+                )
         if not conversation or conversation[0]["role"] != "user":
             raise ValueError("Claude requests must start with a user message")
         request: dict[str, Any] = {
@@ -149,13 +203,13 @@ class AnthropicProvider(LLMProvider):
         text, grounding = anthropic_answer_and_grounding(
             list(getattr(message, "content", None) or [])
         )
+        usage_object = getattr(message, "usage", None)
+        usage = provider_usage(usage_object, "input_tokens", "output_tokens")
         if not text and completion.disposition not in {
             CompletionDisposition.SAFETY_BLOCKED,
             CompletionDisposition.FAILED,
         }:
-            raise ValueError("Malformed provider response: missing output text")
-        usage_object = getattr(message, "usage", None)
-        usage = provider_usage(usage_object, "input_tokens", "output_tokens")
+            raise AnthropicMissingOutputError(usage)
         raw: dict[str, Any] = {"response_id": completion.response_id}
         if web_search:
             raw["web_grounding"] = grounding
@@ -205,4 +259,5 @@ class AnthropicProvider(LLMProvider):
             raise
 
     async def close(self) -> None:
-        await self.client.close()
+        if not self._pooled_http_client:
+            await self.client.close()

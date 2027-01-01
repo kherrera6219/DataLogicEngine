@@ -8,16 +8,28 @@
 | Plan date | 2026-07-12 |
 | Status | Active production completion program |
 | Product target | Local-first Windows 11 x64 governed LLM middleware with a desktop control, administration, audit, and validation application |
-| Product version | 4.4.6 |
+| Product version | 4.6.0 |
 | Runtime model | Electron control/validation shell plus a Flask backend that is loopback-only by default and may expose an explicitly enabled private gateway mode |
 | Data model | App-owned internal PostgreSQL, Redis, Neo4j, ChromaDB, and S3-compatible object-store services |
-| External runtime dependency | Optional OpenAI (`gpt-6.3-astra`) or Google (`gemini-4-carbon`, the default) model access and explicitly enabled MCP connectors only |
+| External runtime dependency | Optional Cloud-BYOK model access — OpenAI, Google Gemini (default), or Anthropic Claude — plus provider-hosted web search and explicitly enabled MCP connectors only (`ADR-0012` / `G-GEN=B0`, no local generative runtimes) |
 | Current evidence baseline | `docs/audits/DataLogicEngine_Design_vs_Implementation_Audit_2026-07-12.md` |
 | Execution ledger | Root `TODO.md` |
 | Session continuity | Root `HANDOFF.md` |
 | Release authority | `docs/RELEASE_READINESS_RECORD.md` and `docs/VERIFICATION_VALIDATION_REPORT.md` |
 
 ### Current execution checkpoint
+
+December 31: product version is **4.6.0** under an active **release hold
+(NO-GO)**. The December 26 unsigned 4.6.0 installation (`74ff3e10`, SHA-256
+`39bdd5a8b4157b4077d548d14cf4b3ea7e84494eca5cd395077e5a538ed67127`) matched the
+expected file inventory, remains historical, and predates subsequent source
+repairs. Per `ADR-0012` (`G-GEN=B0`), the supported generative boundary is
+**Cloud-BYOK-only** (OpenAI, Google Gemini, and Anthropic Claude plus
+provider-hosted web search); local generative runtimes (Ollama, vLLM, LM Studio)
+are deferred out of scope. Production/public release remains held pending
+signed installer qualification, retained-data checks, installed acceptance,
+live-provider qualification, independent review, and CP19-M closure. See
+`docs/RELEASE_READINESS_RECORD.md` and `HANDOFF.md`.
 
 December 19: main is at `ed2efa7` with PRs #131 through #141 merged, and CI/CD,
 Security Scan and Deploy pass. Version 4.5.0 adds the OpenAI, Gemini and
@@ -859,9 +871,12 @@ architecture.
 
 ### 2.4 Supported external providers
 
-The production user-facing provider scope is Google Gemini and OpenAI. Model
-providers are optional network integrations, not application hosting
-dependencies. Production rules are:
+Per [ADR-0012](docs/adr/ADR-0012-cloud-byok-only-generative-boundary.md)
+(`G-GEN=B0`), the production generative boundary is **Cloud-BYOK-only**. The
+supported user-facing provider scope is **Google Gemini**, **OpenAI**, and
+**Anthropic Claude** (plus provider-hosted web search executed by the
+configured provider). Model providers are optional network integrations, not
+application hosting dependencies. Production rules are:
 
 1. No provider key is committed, embedded in the installer, or supplied as a
    shared default.
@@ -870,9 +885,9 @@ dependencies. Production rules are:
 3. Provider/model availability is discovered and cached with an expiration.
 4. Every outbound disclosure is governed by the active privacy policy and
    recorded in local trace metadata.
-5. Unsupported Azure, Anthropic, Ollama, Replit, or stale model branches are
-   removed from the production path unless separately restored through an ADR,
-   implementation, tests, UI support, and documentation.
+5. Unsupported Azure, Ollama, vLLM, LM Studio, Replit, or stale model branches
+   are excluded from the production path unless separately restored through an
+   ADR, implementation, tests, UI support, and documentation.
 6. The application remains useful for local data review when providers are not
    configured, but it must not fabricate a model answer.
 
@@ -6655,18 +6670,22 @@ exit gate.
 
 ## 34. Immediate next action
 
-The current overriding action is to continue the retained CP19-M and compliance
-gates using the unsigned 4.4.6 engineering build as a candidate for scoped
-evaluation, without treating its source checks as signed-release acceptance.
-The historical NLTK dependency path was removed; replacement scans and source
-tests pass. Record portable and installed behavior for the exact candidate hash.
-Prove Google
-`gemini-3.8-flash` and OpenAI `gpt-6-sol` High chat each invoke the configured
-provider once, release through Layer 10, and expose persisted validation
-telemetry without exposing stored keys. The unsigned 4.4.6 installer is bound
-to `0f0d51d1...` / `303148bf...4f9b763e`; it has not passed installed/provider
-acceptance. Older 4.4.5/4.4.3/4.4.2 artifacts remain historical engineering
-evidence, not current installed acceptance or signed release evidence.
+The current overriding action is to hold production/public release (**NO-GO**)
+for **4.6.0** while closing the retained CP19-M and compliance gates. The
+December 26 unsigned 4.6.0 installation matched its static file inventory but
+predates subsequent source fixes and awaits supervised first launch,
+retained-data checks, and installed acceptance. Per
+[ADR-0012](docs/adr/ADR-0012-cloud-byok-only-generative-boundary.md)
+(`G-GEN=B0`), live-provider qualification covers **Cloud-BYOK-only** providers
+(OpenAI, Google Gemini, and Anthropic Claude plus provider-hosted web search)
+with no local generative model runtime claim. Historical 4.4.6/4.4.5/4.4.3/4.4.2
+artifacts remain historical engineering evidence, not current installed
+acceptance or signed release evidence.
+
+At the earlier 4.4.6 checkpoint, the historical NLTK dependency path was removed;
+replacement scans and source tests passed, and the unsigned 4.4.6 installer was
+bound to `0f0d51d1...` / `303148bf...4f9b763e` without installed/provider
+acceptance.
 
 CP19-A through CP19-J passed by 2026-08-01. CP19-K batches 01-43 now truthfully
 qualify all 213 rows, including the causal simulation core, MCP admission/result

@@ -49,6 +49,21 @@ _REQUIRED_FIELD: dict[str, str] = {
     "related_jobs": "overlapping_roles",
 }
 
+_ALLOWED_FIELDS: dict[str, frozenset[str]] = {
+    "job_role": frozenset({"title", "level", "focus_area"}),
+    "education": frozenset({"degree", "focus"}),
+    "certifications": frozenset({"list", "required_for"}),
+    "skills": frozenset({"items", "domain_focus"}),
+    "training": frozenset({"modules", "risk_domain"}),
+    "career_path": frozenset({"stages", "years_in_field"}),
+    "related_jobs": frozenset({"overlapping_roles", "blind_spot_coverage"}),
+}
+
+
+class DSQPGenerationError(RuntimeError):
+    """Typed error raised when LLM-assisted DSQP generation fails unexpectedly."""
+
+
 _LIST_FIELDS = {
     "list",
     "items",
@@ -115,10 +130,12 @@ class DSQPAnswerGenerator:
         }
 
     def _complete(self, prompt: str) -> str | None:
-        """Return the model's raw JSON text, or ``None``.
+        """Return the model's raw JSON text, or ``None`` if unavailable.
 
         Uses an injected client when one is provided (tests / custom backends);
-        otherwise calls the user's selected cloud model. Never raises.
+        otherwise calls the user's selected cloud model. Propagates
+        :class:`EgressDenied` directly and wraps unexpected provider failures
+        in :class:`DSQPGenerationError`.
         """
         if self._client is not None:
             try:
@@ -130,26 +147,28 @@ class DSQPAnswerGenerator:
                     timeout_seconds=_GENERATION_TIMEOUT_SECONDS,
                     options={"temperature": 0.2},
                 )
-                if not result.get("ok"):
-                    logger.debug("DSQP generation unavailable: %s", result.get("error"))
-                    return None
-                return result.get("response", "")
-            except EgressDenied:
+            except (EgressDenied, DSQPGenerationError):
                 raise
-            except Exception as exc:  # noqa: BLE001
-                logger.debug("DSQP injected client failed open: %s", exc)
+            except Exception as exc:
+                raise DSQPGenerationError(
+                    f"DSQP injected client failed: {type(exc).__name__}"
+                ) from exc
+            if not result.get("ok"):
+                logger.debug("DSQP generation unavailable: %s", result.get("error"))
                 return None
+            return result.get("response", "")
         try:
             from backend.llm_gateway.active_model import generate_with_active_model
 
             return generate_with_active_model(
                 prompt, system=_SYSTEM_PROMPT, temperature=0.2, max_tokens=900
             )
-        except EgressDenied:
+        except (EgressDenied, DSQPGenerationError):
             raise
-        except Exception as exc:  # noqa: BLE001
-            logger.debug("DSQP answer generation failed open: %s", exc)
-            return None
+        except Exception as exc:
+            raise DSQPGenerationError(
+                f"DSQP answer generation failed: {type(exc).__name__}"
+            ) from exc
 
     def generate(
         self,
@@ -163,7 +182,8 @@ class DSQPAnswerGenerator:
     ) -> dict[str, dict[str, Any]]:
         """Return ``{component_key: answer}`` for components the model produced
         and validated. Missing/invalid components are simply absent — the caller
-        fills them deterministically. Never raises.
+        fills them deterministically. Raises :class:`EgressDenied` or
+        :class:`DSQPGenerationError` on transport or provider failures.
         """
         if not self.enabled(context):
             return {}
@@ -209,9 +229,12 @@ class DSQPAnswerGenerator:
 
     @staticmethod
     def _coerce(component: str, value: dict[str, Any]) -> dict[str, Any]:
-        """Normalize list/scalar field types so the output matches the schema."""
+        """Allowlist declared keys and normalize field types to match the schema."""
+        allowed = _ALLOWED_FIELDS.get(component, frozenset())
         cleaned: dict[str, Any] = {}
         for key, item in value.items():
+            if key not in allowed:
+                continue
             if key in _LIST_FIELDS:
                 if isinstance(item, list):
                     cleaned[key] = [str(v).strip() for v in item if str(v).strip()]
@@ -240,5 +263,5 @@ class DSQPAnswerGenerator:
             text = match.group(0)
         try:
             return json.loads(text)
-        except Exception:
+        except json.JSONDecodeError:
             return None

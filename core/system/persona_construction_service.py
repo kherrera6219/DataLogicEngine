@@ -13,6 +13,7 @@ import hashlib
 import os
 from typing import Dict, Any, Optional
 from core.persona.quad.models import PersonaProfile
+from core.ports import resolve_port
 
 
 class PersonaConstructionService:
@@ -151,9 +152,7 @@ class PersonaConstructionService:
             if self._rag_service_getter is not None:
                 get_rag_service = self._rag_service_getter
             else:
-                from backend.services.rag_service import (
-                    get_rag_service,
-                )  # inversion:ok (see tests/unit/test_cr_d4_optional_imports.py::test_persona_cache_round_trip_and_unavailable_cache) CR-D4 — injected or lazy optional RAG cache
+                get_rag_service = resolve_port("persona_cache_and_dsqp").get_rag_service
 
             results = get_rag_service().search_collection(
                 self._COLLECTION_PERSONA_PROFILES,
@@ -180,9 +179,7 @@ class PersonaConstructionService:
             if self._rag_service_getter is not None:
                 get_rag_service = self._rag_service_getter
             else:
-                from backend.services.rag_service import (
-                    get_rag_service,
-                )  # inversion:ok (see tests/unit/test_cr_d4_optional_imports.py::test_persona_cache_round_trip_and_unavailable_cache) CR-D4 — injected or lazy optional RAG cache
+                get_rag_service = resolve_port("persona_cache_and_dsqp").get_rag_service
 
             get_rag_service().ingest_text(
                 self._COLLECTION_PERSONA_PROFILES,
@@ -219,10 +216,7 @@ class PersonaConstructionService:
             return False
 
         try:
-            from backend.dsqp import (
-                DSQPChain,
-                DSQPValidator,
-            )  # inversion:ok (see tests/unit/test_cr_d4_optional_imports.py::test_persona_seed_rejects_invalid_or_missing_dsqp) CR-D4 — lazy optional DSQP chain
+            persona_port = resolve_port("persona_cache_and_dsqp")
 
             query = str(
                 request_context.get("query")
@@ -241,14 +235,14 @@ class PersonaConstructionService:
                 "coordinate_path": coordinate_path,
                 "source_context": source_context,
             }
-            expanded = DSQPChain().construct(
+            expanded = persona_port.create_dsqp_chain().construct(
                 query,
                 axis_vector,
                 axis_number=axis,
                 coordinate_path=coordinate_path,
                 context=dsqp_context,
             )
-            validation = DSQPValidator().validate(expanded)
+            validation = persona_port.create_dsqp_validator().validate(expanded)
             if not validation["valid"]:
                 profile.metadata["dsqp_validation"] = validation
                 return False

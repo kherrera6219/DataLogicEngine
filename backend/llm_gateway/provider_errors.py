@@ -205,7 +205,13 @@ def classify_provider_failure(error: Any) -> ClassifiedProviderFailure:
         return result(ProviderFailureClass.INVALID_MODEL)
     if any(
         marker in combined
-        for marker in ("policy block", "blocked by security policy", "content filter")
+        for marker in (
+            "policy block",
+            "blocked by security policy",
+            "content filter",
+            "egressdenied",
+            "egress denied",
+        )
     ):
         return result(ProviderFailureClass.POLICY_BLOCK)
     if any(

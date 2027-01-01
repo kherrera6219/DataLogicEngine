@@ -10,18 +10,20 @@ from __future__ import annotations
 
 import collections as collections_module
 from collections import abc as collections_abc
+from typing import Any, cast
 
 
 def apply_runtime_compatibility_patches() -> None:
     """Apply process-wide compatibility patches required by legacy packages."""
-    # setattr: these attributes are added to third-party modules on purpose,
-    # so they are not part of the modules' declared types.
+    # cast(Any, ...): these attributes are added to third-party modules on
+    # purpose, so they are not part of the modules' declared types.
     if not hasattr(collections_module, "MutableMapping"):
-        setattr(collections_module, "MutableMapping", collections_abc.MutableMapping)
-        setattr(collections_module, "Mapping", collections_abc.Mapping)
-        setattr(collections_module, "Sequence", collections_abc.Sequence)
-        setattr(collections_module, "Iterable", collections_abc.Iterable)
-        setattr(collections_module, "Callable", collections_abc.Callable)
+        collections_any = cast(Any, collections_module)
+        collections_any.MutableMapping = collections_abc.MutableMapping
+        collections_any.Mapping = collections_abc.Mapping
+        collections_any.Sequence = collections_abc.Sequence
+        collections_any.Iterable = collections_abc.Iterable
+        collections_any.Callable = collections_abc.Callable
 
     try:
         import graphql
@@ -34,7 +36,7 @@ def apply_runtime_compatibility_patches() -> None:
         def get_default_backend():
             return None
 
-        setattr(graphql, "get_default_backend", get_default_backend)
+        cast(Any, graphql).get_default_backend = get_default_backend
 
     if not hasattr(graphql.error, "format_error"):
-        setattr(graphql.error, "format_error", lambda e: str(e))
+        cast(Any, graphql.error).format_error = lambda e: str(e)

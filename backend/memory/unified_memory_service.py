@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import atexit
+import base64
+import binascii
 from contextlib import contextmanager
 import copy
 from dataclasses import asdict
@@ -17,10 +19,21 @@ import shutil
 import sys
 import threading
 import time
-from typing import Any, Callable, Concatenate, Iterable, Iterator, ParamSpec, TypeVar
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    Callable,
+    Concatenate,
+    Iterable,
+    Iterator,
+    ParamSpec,
+    TypeVar,
+)
 
+from cryptography.exceptions import InvalidTag
 import numpy as np
 
+from backend.dataset_exporter.privacy_redactor import PrivacyRedactor
 from backend.truth_engine.truth_core.historical_embeddings import text_to_embedding
 from core.persona.quad.mathematical_framework import (
     MemoryEdge,
@@ -28,7 +41,22 @@ from core.persona.quad.mathematical_framework import (
     StructuredMemoryGraph,
 )
 
+if TYPE_CHECKING:
+    from backend.security.encryption_manager import CryptoProvider
+
 logger = logging.getLogger(__name__)
+
+
+_MEMORY_ENVELOPE_MARKER = "dle-memory-aead-v1"
+_MEMORY_ENVELOPE_ALG = "AES-256-GCM"
+_MEMORY_ENVELOPE_NONCE_BYTES = 12
+_MEMORY_ENVELOPE_TAG_BYTES = 16
+_MEMORY_ENVELOPE_KEY_BYTES = 32
+_DEFAULT_ENVELOPE_SCOPE = "installation"
+
+
+class _MemoryEnvelopeError(ValueError):
+    """Non-recoverable envelope encryption or AAD verification failure."""
 
 
 _P = ParamSpec("_P")
@@ -53,6 +81,33 @@ class UnifiedMemoryService:
 
     DEFAULT_PATH = Path("databases/memory/memory_graph.json")
     SCHEMA_VERSION = 2
+    _SCOPE_FIELDS = ("owner_user_id", "principal_id", "tenant_id", "principal_scope")
+    _STRUCTURAL_METADATA_KEYS = frozenset(
+        {
+            "owner_user_id",
+            "principal_id",
+            "principal_scope",
+            "tenant_id",
+            "session_id",
+            "source_run_id",
+            "simulation_id",
+            "source_ids",
+            "evidence_source_ids",
+            "document_uid",
+            "ingestion_id",
+            "layer",
+            "persona",
+            "source",
+            "policy_result",
+            "validation_state",
+            "retention_class",
+            "lifecycle_state",
+            "quarantined",
+            "expires_at",
+            "tier",
+            "confidence",
+        }
+    )
 
     def __init__(
         self,
@@ -60,7 +115,11 @@ class UnifiedMemoryService:
         graph: StructuredMemoryGraph | None = None,
         storage_path: str | Path | None = None,
         auto_load: bool = True,
-        strict: bool = False,
+        strict: bool = True,
+        encryption_key: bytes | str | None = None,
+        crypto_provider: CryptoProvider | None = None,
+        principal_scope: str | dict[str, Any] | None = None,
+        restrict_acl: bool = False,
     ):
         self.graph = graph or StructuredMemoryGraph()
         self.storage_path = Path(
@@ -72,16 +131,284 @@ class UnifiedMemoryService:
         self._locked = False
         self._revision: str | None = None
         self.strict = bool(strict)
+        raw_key: bytes | str | None = (
+            encryption_key
+            if encryption_key is not None
+            else (os.environ.get("DLE_MEMORY_ENCRYPTION_KEY") or None)
+        )
+        self._encryption_key: bytes | None = (
+            self._parse_encryption_key(raw_key) if raw_key is not None else None
+        )
+        self._crypto_provider: CryptoProvider | None = None
+        if self._encryption_key is not None or crypto_provider is not None:
+            if crypto_provider is not None:
+                self._crypto_provider = crypto_provider
+            else:
+                from backend.security.encryption_manager import (
+                    CryptographyAESGCMProvider,
+                )
+
+                self._crypto_provider = CryptographyAESGCMProvider()
+        raw_scope: str | dict[str, Any] | None = (
+            principal_scope
+            if principal_scope is not None
+            else (os.environ.get("DLE_MEMORY_PRINCIPAL_SCOPE") or None)
+        )
+        self._envelope_principal_scope: str | None = (
+            self._canonicalize_envelope_scope(raw_scope)
+            if raw_scope is not None
+            else None
+        )
+        self._restrict_acl = bool(restrict_acl)
+        self._acl_parents: set[Path] = set()
         if auto_load:
             self.load()
+
+    @staticmethod
+    def _parse_encryption_key(raw_key: bytes | str) -> bytes:
+        if isinstance(raw_key, (bytes, bytearray)):
+            decoded = bytes(raw_key)
+            if len(decoded) != _MEMORY_ENVELOPE_KEY_BYTES:
+                raise ValueError("unified_memory_encryption_key_invalid")
+            return decoded
+        if isinstance(raw_key, str):
+            stripped = raw_key.strip()
+            if not stripped:
+                raise ValueError("unified_memory_encryption_key_invalid")
+            try:
+                candidate = (
+                    base64.urlsafe_b64decode(stripped)
+                    if ("-" in stripped or "_" in stripped)
+                    else base64.b64decode(stripped, validate=True)
+                )
+                if len(candidate) == _MEMORY_ENVELOPE_KEY_BYTES:
+                    return candidate
+            except (binascii.Error, ValueError):
+                pass
+            try:
+                candidate = bytes.fromhex(stripped)
+                if len(candidate) == _MEMORY_ENVELOPE_KEY_BYTES:
+                    return candidate
+            except ValueError:
+                pass
+        raise ValueError("unified_memory_encryption_key_invalid")
+
+    @classmethod
+    def _canonicalize_envelope_scope(cls, principal_scope: str | dict[str, Any]) -> str:
+        normalized = cls._normalize_principal_scope(principal_scope)
+        assert normalized is not None
+        return json.dumps(normalized, sort_keys=True, separators=(",", ":"))
+
+    @staticmethod
+    def _build_envelope_aad(
+        file_path: Path,
+        principal_scope: str | None,
+        schema_version: int,
+    ) -> bytes:
+        canonical_path = os.path.normcase(str(file_path.resolve()))
+        payload = {
+            "file_path": canonical_path,
+            "principal_scope": (
+                principal_scope
+                if principal_scope is not None
+                else _DEFAULT_ENVELOPE_SCOPE
+            ),
+            "schema_version": int(schema_version),
+        }
+        return json.dumps(payload, sort_keys=True, separators=(",", ":")).encode(
+            "utf-8"
+        )
+
+    def _envelope_aad(self) -> bytes:
+        return self._build_envelope_aad(
+            self.storage_path,
+            self._envelope_principal_scope,
+            self.SCHEMA_VERSION,
+        )
+
+    @staticmethod
+    def _is_envelope(raw: Any) -> bool:
+        return isinstance(raw, dict) and raw.get("envelope") == _MEMORY_ENVELOPE_MARKER
+
+    @staticmethod
+    def _apply_acl(path: Path) -> None:
+        from backend.security.windows_acl import ensure_restricted_user_acl
+
+        required = os.name == "nt"
+        applied = ensure_restricted_user_acl(path, required=required)
+        if required and not applied:
+            raise RuntimeError(
+                f"Unable to enforce required NTFS DACL on memory file: {path.name}"
+            )
+
+    def _encrypt_payload(self, payload: dict[str, Any]) -> dict[str, Any]:
+        if self._encryption_key is None or self._crypto_provider is None:
+            raise _MemoryEnvelopeError("unified_memory_encryption_key_required")
+        aad = self._envelope_aad()
+        plaintext = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode(
+            "utf-8"
+        )
+        nonce = os.urandom(_MEMORY_ENVELOPE_NONCE_BYTES)
+        ciphertext = self._crypto_provider.encrypt_aead(
+            self._encryption_key, nonce, plaintext, aad
+        )
+        return {
+            "envelope": _MEMORY_ENVELOPE_MARKER,
+            "alg": _MEMORY_ENVELOPE_ALG,
+            "provider": self._crypto_provider.name,
+            "schema_version": self.SCHEMA_VERSION,
+            "nonce": base64.b64encode(nonce).decode("ascii"),
+            "ciphertext": base64.b64encode(ciphertext).decode("ascii"),
+            "aad_sha256": hashlib.sha256(aad).hexdigest(),
+        }
+
+    def _decrypt_envelope(self, envelope: dict[str, Any]) -> dict[str, Any]:
+        if self._encryption_key is None or self._crypto_provider is None:
+            raise _MemoryEnvelopeError("unified_memory_encryption_key_required")
+        if envelope.get("alg") != _MEMORY_ENVELOPE_ALG:
+            raise _MemoryEnvelopeError("unified_memory_encryption_alg_invalid")
+        if envelope.get("schema_version") != self.SCHEMA_VERSION:
+            raise _MemoryEnvelopeError("unified_memory_schema_version_incompatible")
+        aad = self._envelope_aad()
+        expected_aad_hash = hashlib.sha256(aad).hexdigest()
+        recorded_aad_hash = envelope.get("aad_sha256")
+        if (
+            not isinstance(recorded_aad_hash, str)
+            or recorded_aad_hash != expected_aad_hash
+        ):
+            raise _MemoryEnvelopeError("unified_memory_encryption_aad_mismatch")
+        nonce_b64 = envelope.get("nonce")
+        ciphertext_b64 = envelope.get("ciphertext")
+        if not isinstance(nonce_b64, str) or not isinstance(ciphertext_b64, str):
+            raise _MemoryEnvelopeError("unified_memory_encryption_auth_failed")
+        try:
+            nonce = base64.b64decode(nonce_b64, validate=True)
+            ciphertext = base64.b64decode(ciphertext_b64, validate=True)
+        except (binascii.Error, ValueError) as exc:
+            raise _MemoryEnvelopeError("unified_memory_encryption_auth_failed") from exc
+        if (
+            len(nonce) != _MEMORY_ENVELOPE_NONCE_BYTES
+            or len(ciphertext) < _MEMORY_ENVELOPE_TAG_BYTES
+        ):
+            raise _MemoryEnvelopeError("unified_memory_encryption_auth_failed")
+        try:
+            plaintext = self._crypto_provider.decrypt_aead(
+                self._encryption_key, nonce, ciphertext, aad
+            )
+            decoded = json.loads(plaintext.decode("utf-8"))
+        except (InvalidTag, UnicodeDecodeError, ValueError, TypeError) as exc:
+            raise _MemoryEnvelopeError("unified_memory_encryption_auth_failed") from exc
+        if not isinstance(decoded, dict):
+            raise _MemoryEnvelopeError("unified_memory_encryption_auth_failed")
+        return decoded
+
+    def _read_graph_file(self, path: Path) -> Any:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        if self._is_envelope(raw):
+            return self._decrypt_envelope(raw)
+        if self._encryption_key is not None:
+            raise _MemoryEnvelopeError("unified_memory_encryption_required")
+        return raw
+
+    def _write_graph_file(self, destination: Path, payload: dict[str, Any]) -> None:
+        apply_acl = self._encryption_key is not None or self._restrict_acl
+        on_disk = (
+            self._encrypt_payload(payload)
+            if self._encryption_key is not None
+            else payload
+        )
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        if apply_acl:
+            resolved_parent = destination.parent.resolve()
+            if resolved_parent not in self._acl_parents:
+                self._apply_acl(resolved_parent)
+                self._acl_parents.add(resolved_parent)
+        self._replace_graph_file(destination, on_disk, apply_acl=apply_acl)
 
     @staticmethod
     def _embedding(text: str) -> np.ndarray:
         return np.array(text_to_embedding(text or ""), dtype=float)
 
-    @staticmethod
-    def _vertex_to_dict(vertex: MemoryVertex) -> dict[str, Any]:
+    @classmethod
+    def _normalize_principal_scope(
+        cls,
+        principal_scope: str | dict[str, Any] | None,
+    ) -> dict[str, str] | None:
+        if principal_scope is None:
+            return None
+        if isinstance(principal_scope, str):
+            stripped = principal_scope.strip()
+            if not stripped:
+                raise ValueError("unified_memory_principal_scope_invalid")
+            return {"principal_scope": stripped}
+        if isinstance(principal_scope, dict):
+            normalized: dict[str, str] = {}
+            for field in cls._SCOPE_FIELDS:
+                if field not in principal_scope or principal_scope[field] is None:
+                    continue
+                value = str(principal_scope[field]).strip()
+                if not value:
+                    raise ValueError("unified_memory_principal_scope_invalid")
+                normalized[field] = value
+            if not normalized:
+                raise ValueError("unified_memory_principal_scope_invalid")
+            return normalized
+        raise ValueError("unified_memory_principal_scope_invalid")
+
+    @classmethod
+    def _merge_and_check_scope(
+        cls,
+        principal_scope: str | dict[str, Any] | None,
+        mapping: dict[str, Any] | None,
+    ) -> dict[str, Any]:
+        merged = dict(mapping or {})
+        explicit = cls._normalize_principal_scope(principal_scope)
+        if explicit is None:
+            return merged
+        for field, expected in explicit.items():
+            existing = merged.get(field)
+            if existing is not None and str(existing).strip() != expected:
+                raise ValueError("unified_memory_scope_mismatch")
+            merged[field] = expected
+        return merged
+
+    @classmethod
+    def _scope_matches(
+        cls,
+        metadata: dict[str, Any],
+        caller_scope: dict[str, Any],
+    ) -> bool:
+        for field in cls._SCOPE_FIELDS:
+            mem_val = metadata.get(field)
+            call_val = caller_scope.get(field)
+            if mem_val is None and call_val is None:
+                continue
+            if mem_val is None or call_val is None:
+                return False
+            if str(mem_val) != str(call_val):
+                return False
+        return True
+
+    @classmethod
+    def _redact_metadata(cls, metadata: dict[str, Any]) -> dict[str, Any]:
+        redacted: dict[str, Any] = {}
+        for key, value in metadata.items():
+            key_str = str(key)
+            if key_str in cls._STRUCTURAL_METADATA_KEYS:
+                redacted[key_str] = value
+            else:
+                redacted[key_str] = PrivacyRedactor.redact_data(value)
+        return redacted
+
+    @classmethod
+    def _vertex_to_dict(
+        cls, vertex: MemoryVertex, *, redact: bool = False
+    ) -> dict[str, Any]:
         payload = asdict(vertex)
+        if redact:
+            payload["content"] = PrivacyRedactor.redact_text(str(payload["content"]))
+            if isinstance(payload.get("metadata"), dict):
+                payload["metadata"] = cls._redact_metadata(payload["metadata"])
         payload["embedding"] = (
             vertex.embedding.tolist() if vertex.embedding is not None else None
         )
@@ -89,9 +416,12 @@ class UnifiedMemoryService:
         payload["last_accessed"] = vertex.last_accessed.isoformat()
         return payload
 
-    @staticmethod
-    def _edge_to_dict(edge: MemoryEdge) -> dict[str, Any]:
-        return asdict(edge)
+    @classmethod
+    def _edge_to_dict(cls, edge: MemoryEdge, *, redact: bool = False) -> dict[str, Any]:
+        payload = asdict(edge)
+        if redact and isinstance(payload.get("metadata"), dict):
+            payload["metadata"] = cls._redact_metadata(payload["metadata"])
+        return payload
 
     @staticmethod
     def _parse_datetime(value: Any) -> datetime:
@@ -163,20 +493,44 @@ class UnifiedMemoryService:
         )
 
     @_serialized
-    def export_graph(self) -> dict[str, Any]:
+    def export_graph(
+        self, *, principal_scope: str | dict[str, Any] | None = None
+    ) -> dict[str, Any]:
         """Export owner-visible memories and only links between visible records."""
-        return self._snapshot(visible_only=True)
+        scope = self._normalize_principal_scope(principal_scope)
+        return self._snapshot(visible_only=True, scope_filter=scope)
 
-    def _snapshot(self, *, visible_only: bool = False) -> dict[str, Any]:
+    def _snapshot(
+        self,
+        *,
+        visible_only: bool = False,
+        scope_filter: dict[str, str] | None = None,
+    ) -> dict[str, Any]:
         # Persistence, checkpoint and rollback need the complete graph, including
         # records awaiting trace confirmation, even while owner reads hide them.
         vertices, edges = self._graph_view(visible_only=visible_only)
+        if scope_filter is not None:
+            scoped_vertices = {
+                key: vertex
+                for key, vertex in vertices.items()
+                if self._scope_matches(vertex.metadata or {}, scope_filter)
+            }
+            edges = (
+                edge
+                for edge in edges
+                if edge.source_id in scoped_vertices
+                and edge.target_id in scoped_vertices
+            )
+            vertices = scoped_vertices
         payload = {
             "version": self.SCHEMA_VERSION,
             "saved_at": datetime.now(UTC).isoformat(),
             "last_recall_timestamp": self.last_recall_timestamp,
-            "vertices": [self._vertex_to_dict(vertex) for vertex in vertices.values()],
-            "edges": [self._edge_to_dict(edge) for edge in edges],
+            "vertices": [
+                self._vertex_to_dict(vertex, redact=True)
+                for vertex in vertices.values()
+            ],
+            "edges": [self._edge_to_dict(edge, redact=True) for edge in edges],
         }
         payload["integrity_sha256"] = self._payload_sha256(payload)
         return payload
@@ -258,7 +612,7 @@ class UnifiedMemoryService:
                 raise ValueError("unified_memory_primary_missing")
             return
         try:
-            payload = json.loads(self.storage_path.read_text(encoding="utf-8"))
+            payload = self._read_graph_file(self.storage_path)
             if (
                 not force
                 and self._revision is not None
@@ -269,12 +623,16 @@ class UnifiedMemoryService:
                 return
             self.load_graph(payload)
             self._revision = payload["integrity_sha256"]
+        except _MemoryEnvelopeError:
+            raise
         except (ValueError, TypeError, OSError) as exc:
             backup = self.storage_path.with_suffix(self.storage_path.suffix + ".bak")
             if not backup.exists():
                 raise
             try:
-                self.load_graph(json.loads(backup.read_text(encoding="utf-8")))
+                self.load_graph(self._read_graph_file(backup))
+            except _MemoryEnvelopeError as recovery_error:
+                raise recovery_error from exc
             except (ValueError, TypeError, OSError) as recovery_error:
                 raise exc from recovery_error
             self._atomic_write(self._snapshot(), preserve_backup=True)
@@ -286,6 +644,8 @@ class UnifiedMemoryService:
         try:
             with self._transaction(refresh=False):
                 self._refresh(force=True)
+        except _MemoryEnvelopeError:
+            raise
         except (ValueError, TypeError, OSError) as exc:
             if self.strict:
                 raise
@@ -300,6 +660,8 @@ class UnifiedMemoryService:
                     # state into backup or overwrite it with the old graph.
                     if revision == self._revision:
                         self._atomic_write(self._snapshot(), preserve_backup=False)
+        except _MemoryEnvelopeError:
+            raise
         except (ValueError, TypeError, OSError) as exc:
             if self.strict:
                 raise
@@ -310,26 +672,38 @@ class UnifiedMemoryService:
         self.storage_path.parent.mkdir(parents=True, exist_ok=True)
         if self.storage_path.is_file() and not preserve_backup:
             try:
-                current = json.loads(self.storage_path.read_text(encoding="utf-8"))
+                current = self._read_graph_file(self.storage_path)
                 if (
                     isinstance(current, dict)
                     and current.get("version") == self.SCHEMA_VERSION
                     and current.get("integrity_sha256") == self._payload_sha256(current)
                 ):
                     shutil.copy2(self.storage_path, backup)
+                    if self._encryption_key is not None or self._restrict_acl:
+                        self._apply_acl(backup)
+            except _MemoryEnvelopeError:
+                raise
             except (OSError, ValueError):
                 pass
-        self._replace_graph_file(self.storage_path, payload)
+        self._write_graph_file(self.storage_path, payload)
         self._revision = payload["integrity_sha256"]
 
-    @staticmethod
-    def _replace_graph_file(destination: Path, payload: dict[str, Any]) -> None:
+    @classmethod
+    def _replace_graph_file(
+        cls,
+        destination: Path,
+        payload: dict[str, Any],
+        *,
+        apply_acl: bool = False,
+    ) -> None:
         temporary = destination.with_suffix(destination.suffix + ".tmp")
         try:
             with temporary.open("w", encoding="utf-8", newline="\n") as handle:
                 handle.write(json.dumps(payload, sort_keys=True, indent=2) + "\n")
                 handle.flush()
                 os.fsync(handle.fileno())
+            if apply_acl:
+                cls._apply_acl(temporary)
             os.replace(temporary, destination)
         finally:
             temporary.unlink(missing_ok=True)
@@ -352,11 +726,12 @@ class UnifiedMemoryService:
         layer: str | None = None,
         persona: str | None = None,
         context: dict[str, Any] | None = None,
+        principal_scope: str | dict[str, Any] | None = None,
         limit: int = 5,
     ) -> list[MemoryVertex]:
         """Return ranked memories for the query, optionally scoped by layer/persona."""
         query_vec = self._embedding(query)
-        context = context or {}
+        context = self._merge_and_check_scope(principal_scope, context)
         ranked: list[tuple[float, MemoryVertex]] = []
         now = datetime.now(UTC)
         for vertex in self.graph.vertices.values():
@@ -379,17 +754,7 @@ class UnifiedMemoryService:
                         continue
                 except (TypeError, ValueError):
                     continue
-            authorization_fields = (
-                ("owner_user_id", "owner_user_id"),
-                ("principal_id", "principal_id"),
-                ("tenant_id", "tenant_id"),
-            )
-            if any(
-                metadata.get(memory_field) is not None
-                and str(metadata.get(memory_field))
-                != str(context.get(context_field) or "")
-                for memory_field, context_field in authorization_fields
-            ):
+            if not self._scope_matches(metadata, context):
                 continue
             if layer and metadata.get("layer") not in {layer, "global", None}:
                 continue
@@ -421,6 +786,7 @@ class UnifiedMemoryService:
         layer: str = "global",
         persona: str = "global",
         metadata: dict[str, Any] | None = None,
+        principal_scope: str | dict[str, Any] | None = None,
         importance: float = 1.0,
         trusted: bool = False,
         source_run_id: str | None = None,
@@ -431,11 +797,14 @@ class UnifiedMemoryService:
         """Persist or strengthen a memory vertex through StructuredMemoryGraph MC(M,I,t)."""
         if trusted and (not source_run_id or policy_result != "release_authorized"):
             raise ValueError("trusted_memory_requires_release_authority")
+        scoped_metadata = self._merge_and_check_scope(principal_scope, metadata)
+        redacted_content = PrivacyRedactor.redact_text(str(content))
+        redacted_metadata = self._redact_metadata(scoped_metadata)
         metadata = {
-            **(metadata or {}),
+            **redacted_metadata,
             "layer": layer,
             "persona": persona,
-            "source": (metadata or {}).get("source", "unified_memory_service"),
+            "source": redacted_metadata.get("source", "unified_memory_service"),
             "source_run_id": source_run_id,
             "policy_result": policy_result or "working_only",
             "validation_state": "validated" if trusted else "working",
@@ -443,7 +812,7 @@ class UnifiedMemoryService:
             or ("validated_reasoning_memory" if trusted else "session_working_memory"),
         }
         existing = self._find_existing(
-            content,
+            redacted_content,
             layer=layer,
             persona=persona,
             validation_state=metadata["validation_state"],
@@ -463,7 +832,9 @@ class UnifiedMemoryService:
             return existing
         if trusted and _undo is not None:
             _undo["previous"] = (
-                copy.deepcopy(self._vertex_to_dict(existing)) if existing else None
+                copy.deepcopy(self._vertex_to_dict(existing, redact=True))
+                if existing
+                else None
             )
         # Trusted writes must be durable even when ordinary working memory is
         # configured for best-effort saves. Consolidation can mutate an existing
@@ -472,8 +843,8 @@ class UnifiedMemoryService:
         try:
             vertex = self.graph.memory_consolidation(
                 {
-                    "content": content,
-                    "embedding": self._embedding(content),
+                    "content": redacted_content,
+                    "embedding": self._embedding(redacted_content),
                     "importance": importance,
                     "metadata": metadata,
                 },
@@ -508,6 +879,7 @@ class UnifiedMemoryService:
         step: str,
         result: dict[str, Any],
         context: dict[str, Any] | None = None,
+        principal_scope: str | dict[str, Any] | None = None,
     ) -> MemoryVertex:
         output = result.get("output")
         content = (
@@ -526,7 +898,13 @@ class UnifiedMemoryService:
                 "step": step,
                 "session_id": (context or {}).get("session_id"),
                 "confidence": result.get("confidence"),
+                **{
+                    field: (context or {}).get(field)
+                    for field in self._SCOPE_FIELDS
+                    if (context or {}).get(field) is not None
+                },
             },
+            principal_scope=principal_scope,
             trusted=False,
             source_run_id=str((context or {}).get("run_id") or "") or None,
             policy_result="working_only",
@@ -539,6 +917,7 @@ class UnifiedMemoryService:
         content: str,
         simulation_id: str,
         metadata: dict[str, Any] | None = None,
+        principal_scope: str | dict[str, Any] | None = None,
     ) -> MemoryVertex:
         return self.consolidate(
             content,
@@ -549,6 +928,7 @@ class UnifiedMemoryService:
                 "simulation_id": simulation_id,
                 "source": "l10_lane_b",
             },
+            principal_scope=principal_scope,
             importance=1.2,
             trusted=True,
             source_run_id=simulation_id,
@@ -563,17 +943,17 @@ class UnifiedMemoryService:
 
     def _finish_restore(self) -> None:
         """Finish a verified rollback after interruption between replacements."""
-        payload = json.loads(self._pending.read_text(encoding="utf-8"))
+        payload = self._read_graph_file(self._pending)
         self.load_graph(payload)
         backup = self.storage_path.with_suffix(self.storage_path.suffix + ".bak")
-        self._replace_graph_file(backup, payload)
+        self._write_graph_file(backup, payload)
         os.replace(self._pending, self.storage_path)
         self._revision = payload["integrity_sha256"]
 
     def _restore_copies(self, payload: dict[str, Any]) -> None:
         # The durable intent is consumed by the primary replacement. On a
         # crash the next transaction must finish it before using either copy.
-        self._replace_graph_file(self._pending, payload)
+        self._write_graph_file(self._pending, payload)
         self._finish_restore()
 
     def restore(self, checkpoint_id: str) -> bool:
@@ -618,7 +998,7 @@ class UnifiedMemoryService:
                 and current.metadata.get("source_run_id") != undo["source_run_id"]
             ):
                 # Do not undo a newer promotion of the same record.
-                if prior is None or self._vertex_to_dict(current) != prior:
+                if prior is None or self._vertex_to_dict(current, redact=True) != prior:
                     raise ValueError("unified_memory_rollback_conflict")
             snapshot = self._snapshot()
             try:
@@ -645,8 +1025,14 @@ class UnifiedMemoryService:
         }
 
     @_serialized
-    def review(self, *, include_working: bool = False) -> list[dict[str, Any]]:
+    def review(
+        self,
+        *,
+        include_working: bool = False,
+        principal_scope: str | dict[str, Any] | None = None,
+    ) -> list[dict[str, Any]]:
         """Return bounded memory records for owner review without embeddings."""
+        scope = self._normalize_principal_scope(principal_scope)
         records: list[dict[str, Any]] = []
         for vertex in sorted(
             self.graph.vertices.values(), key=lambda item: item.timestamp, reverse=True
@@ -655,6 +1041,10 @@ class UnifiedMemoryService:
             if self._quarantined(vertex):
                 continue
             if state != "validated" and not include_working:
+                continue
+            if scope is not None and not self._scope_matches(
+                vertex.metadata or {}, scope
+            ):
                 continue
             records.append(
                 {
@@ -672,8 +1062,20 @@ class UnifiedMemoryService:
         return records
 
     @_serialized
-    def delete(self, vertex_id: str) -> bool:
+    def delete(
+        self,
+        vertex_id: str,
+        *,
+        principal_scope: str | dict[str, Any] | None = None,
+    ) -> bool:
         """Delete one reviewed memory vertex and every connected edge."""
+        scope = self._normalize_principal_scope(principal_scope)
+        if scope is not None:
+            vertex = self.graph.vertices.get(str(vertex_id or "").strip())
+            if vertex is None:
+                return False
+            if not self._scope_matches(vertex.metadata or {}, scope):
+                raise ValueError("unified_memory_scope_mismatch")
         if not self._delete_without_save(vertex_id):
             return False
         self.save()
@@ -718,6 +1120,8 @@ class UnifiedMemoryService:
     def delete_matching(
         self,
         predicate: Callable[[dict[str, Any]], bool],
+        *,
+        principal_scope: str | dict[str, Any] | None = None,
     ) -> int:
         """Delete matching vertices and atomically replace primary and backup.
 
@@ -725,6 +1129,17 @@ class UnifiedMemoryService:
         recomputes ``integrity_sha256``, and replaces both the primary JSON and
         its ``.bak`` mirror via the crash-safe two-file restore path.
         """
+        scope = self._normalize_principal_scope(principal_scope)
+
+        def _matches(vertex: dict[str, Any]) -> bool:
+            if scope is not None:
+                metadata = vertex.get("metadata")
+                if not isinstance(metadata, dict) or not self._scope_matches(
+                    metadata, scope
+                ):
+                    return False
+            return bool(predicate(vertex))
+
         backup = self.storage_path.with_suffix(self.storage_path.suffix + ".bak")
         if (
             not self.storage_path.is_file()
@@ -739,7 +1154,7 @@ class UnifiedMemoryService:
                     raise ValueError("unified_memory_primary_missing")
                 return 0
 
-            payload = json.loads(self.storage_path.read_text(encoding="utf-8"))
+            payload = self._read_graph_file(self.storage_path)
             if not isinstance(payload, dict):
                 raise ValueError("unified_memory_document_invalid")
             self.load_graph(payload)
@@ -748,7 +1163,7 @@ class UnifiedMemoryService:
             removed_ids = {
                 str(vertex.get("vertex_id"))
                 for vertex in raw_vertices
-                if isinstance(vertex, dict) and predicate(vertex)
+                if isinstance(vertex, dict) and _matches(vertex)
             }
             before_edges = len(self.graph.edges)
             for vertex_id in removed_ids:
@@ -757,7 +1172,7 @@ class UnifiedMemoryService:
 
             sync_backup = bool(removed_ids)
             if not sync_backup and backup.is_file():
-                backup_payload = json.loads(backup.read_text(encoding="utf-8"))
+                backup_payload = self._read_graph_file(backup)
                 if (
                     not isinstance(backup_payload, dict)
                     or backup_payload.get("version") != self.SCHEMA_VERSION
@@ -769,7 +1184,7 @@ class UnifiedMemoryService:
                 ):
                     raise ValueError("unified_memory_integrity_invalid")
                 sync_backup = any(
-                    isinstance(vertex, dict) and predicate(vertex)
+                    isinstance(vertex, dict) and _matches(vertex)
                     for vertex in backup_payload.get("vertices", [])
                 )
 
@@ -783,8 +1198,21 @@ class UnifiedMemoryService:
     def count_matching(
         self,
         predicate: Callable[[dict[str, Any]], bool],
+        *,
+        principal_scope: str | dict[str, Any] | None = None,
     ) -> int:
         """Count unique matching vertices across primary and backup without fallback."""
+        scope = self._normalize_principal_scope(principal_scope)
+
+        def _matches(vertex: dict[str, Any]) -> bool:
+            if scope is not None:
+                metadata = vertex.get("metadata")
+                if not isinstance(metadata, dict) or not self._scope_matches(
+                    metadata, scope
+                ):
+                    return False
+            return bool(predicate(vertex))
+
         backup = self.storage_path.with_suffix(self.storage_path.suffix + ".bak")
         if (
             not self.storage_path.is_file()
@@ -803,7 +1231,7 @@ class UnifiedMemoryService:
             for candidate in (self.storage_path, backup):
                 if not candidate.is_file():
                     continue
-                payload = json.loads(candidate.read_text(encoding="utf-8"))
+                payload = self._read_graph_file(candidate)
                 if (
                     not isinstance(payload, dict)
                     or payload.get("version") != self.SCHEMA_VERSION
@@ -813,7 +1241,7 @@ class UnifiedMemoryService:
                 if not expected_hash or expected_hash != self._payload_sha256(payload):
                     raise ValueError("unified_memory_integrity_invalid")
                 for vertex in payload.get("vertices", []):
-                    if isinstance(vertex, dict) and predicate(vertex):
+                    if isinstance(vertex, dict) and _matches(vertex):
                         matched_ids.add(str(vertex.get("vertex_id")))
             return len(matched_ids)
 
@@ -866,7 +1294,7 @@ class UnifiedMemoryService:
         """Restore only from a schema-compatible, integrity-verified backup."""
         with self._transaction(refresh=False):
             backup = self.storage_path.with_suffix(self.storage_path.suffix + ".bak")
-            payload = json.loads(backup.read_text(encoding="utf-8"))
+            payload = self._read_graph_file(backup)
             self.load_graph(payload)
             self._atomic_write(self._snapshot(), preserve_backup=True)
             return self.stats()
@@ -887,11 +1315,11 @@ class UnifiedMemoryService:
                 and vertex.metadata.get("persona") == persona
                 and vertex.metadata.get("validation_state") == validation_state
             ):
-                # Consolidation updates metadata in place. Only strengthen a
-                # validated record within its original authorization scope.
-                if validation_state == "validated" and any(
+                # Consolidation updates metadata in place. Only strengthen any
+                # record within its original authorization scope.
+                if any(
                     vertex.metadata.get(key) != scope.get(key)
-                    for key in ("owner_user_id", "principal_id", "tenant_id")
+                    for key in self._SCOPE_FIELDS
                 ):
                     continue
                 return vertex

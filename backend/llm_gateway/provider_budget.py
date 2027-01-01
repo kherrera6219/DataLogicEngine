@@ -3,16 +3,51 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+import json
 import logging
 import math
 import os
+from collections.abc import Iterable, Mapping
 from uuid import UUID, uuid4
 from typing import Any
 
-from sqlalchemy import case, func, insert, select, update
+from sqlalchemy import case, func, insert, select, text, update
 
 logger = logging.getLogger(__name__)
+
+MESSAGE_FRAMING_TOKENS = 4
+REQUEST_FRAMING_TOKENS = 3
+
+
+def estimate_text_tokens(value: Any) -> int:
+    """Calibrated offline token estimate: ceil(chars / 3.5) with zero downloads."""
+    content = str(value or "")
+    if not content:
+        return 0
+    return max(1, math.ceil(len(content) / 3.5))
+
+
+def estimate_message_tokens(message: Any) -> int:
+    """Estimate tokens for one chat message including framing overhead."""
+    if isinstance(message, Mapping):
+        role_tokens = estimate_text_tokens(message.get("role", ""))
+        content = message.get("content", "")
+        content_text = (
+            content
+            if isinstance(content, str)
+            else json.dumps(content, ensure_ascii=False, default=str)
+        )
+        return MESSAGE_FRAMING_TOKENS + role_tokens + estimate_text_tokens(content_text)
+    return MESSAGE_FRAMING_TOKENS + estimate_text_tokens(message)
+
+
+def estimate_messages_tokens(messages: Iterable[Any] | None) -> int:
+    """Estimate total input tokens for a message list including framing overhead."""
+    items = list(messages or ())
+    if not items:
+        return 0
+    return REQUEST_FRAMING_TOKENS + sum(estimate_message_tokens(msg) for msg in items)
 
 
 def _uuid(value: Any) -> UUID | None:
@@ -22,6 +57,271 @@ def _uuid(value: Any) -> UUID | None:
         return UUID(str(value))
     except ValueError:
         return None
+
+
+@dataclass(frozen=True, slots=True)
+class PricingMetadataStatus:
+    """Validation result for optional time-bounded provider pricing metadata."""
+
+    usable: bool
+    status: str
+    reason: str
+    effective_from: datetime | None = None
+    effective_until: datetime | None = None
+    web_search_cost_usd: float | None = None
+
+
+def _parse_iso_datetime_utc(value: Any) -> datetime | None:
+    if value is None:
+        return None
+    if isinstance(value, datetime):
+        parsed = value
+    elif isinstance(value, str) and value.strip():
+        raw = value.strip()
+        normalized = f"{raw[:-1]}+00:00" if raw.endswith("Z") else raw
+        try:
+            parsed = datetime.fromisoformat(normalized)
+        except ValueError:
+            return None
+    else:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=UTC)
+    return parsed.astimezone(UTC)
+
+
+def evaluate_pricing_metadata(
+    pricing: Mapping[str, Any] | None,
+    *,
+    now: datetime | None = None,
+    web_search: bool = False,
+) -> PricingMetadataStatus:
+    """Validate optional time-bounded pricing metadata fields fail-closed.
+
+    Missing, malformed, not-yet-effective, expired, or unpriced web-search
+    metadata always reports ``usable=False`` and ``status="unknown"``.
+    """
+    if not isinstance(pricing, Mapping):
+        return PricingMetadataStatus(
+            usable=False,
+            status="unknown",
+            reason="No pricing metadata record provided.",
+        )
+    status = str(pricing.get("status") or "unknown").strip().lower()
+    if status != "available":
+        return PricingMetadataStatus(
+            usable=False,
+            status="unknown",
+            reason=str(
+                pricing.get("reason")
+                or "No owner-approved, time-bounded pricing record is installed."
+            ),
+        )
+
+    raw_from = pricing.get("effective_from")
+    raw_until = pricing.get("effective_until")
+    effective_from = _parse_iso_datetime_utc(raw_from)
+    effective_until = _parse_iso_datetime_utc(raw_until)
+    if raw_from is not None and effective_from is None:
+        return PricingMetadataStatus(
+            usable=False,
+            status="unknown",
+            reason="Pricing metadata effective_from is invalid ISO-8601.",
+        )
+    if raw_until is not None and effective_until is None:
+        return PricingMetadataStatus(
+            usable=False,
+            status="unknown",
+            reason="Pricing metadata effective_until is invalid ISO-8601.",
+        )
+    if (
+        effective_from is not None
+        and effective_until is not None
+        and effective_until < effective_from
+    ):
+        return PricingMetadataStatus(
+            usable=False,
+            status="unknown",
+            reason="Pricing metadata effective_until precedes effective_from.",
+        )
+
+    reference_now = (
+        now.astimezone(UTC)
+        if now and now.tzinfo
+        else (now.replace(tzinfo=UTC) if now else datetime.now(UTC))
+    )
+    if effective_from is not None and reference_now < effective_from:
+        return PricingMetadataStatus(
+            usable=False,
+            status="unknown",
+            reason="Pricing metadata is not yet effective.",
+            effective_from=effective_from,
+            effective_until=effective_until,
+        )
+    if effective_until is not None and reference_now > effective_until:
+        return PricingMetadataStatus(
+            usable=False,
+            status="unknown",
+            reason="Pricing metadata has expired.",
+            effective_from=effective_from,
+            effective_until=effective_until,
+        )
+
+    raw_search_cost = pricing.get("web_search_cost_usd")
+    web_search_cost_usd: float | None = None
+    if raw_search_cost is not None:
+        if isinstance(raw_search_cost, bool):
+            return PricingMetadataStatus(
+                usable=False,
+                status="unknown",
+                reason="Pricing metadata web_search_cost_usd must be numeric.",
+                effective_from=effective_from,
+                effective_until=effective_until,
+            )
+        try:
+            parsed_cost = float(raw_search_cost)
+        except (TypeError, ValueError, OverflowError):
+            return PricingMetadataStatus(
+                usable=False,
+                status="unknown",
+                reason="Pricing metadata web_search_cost_usd must be numeric.",
+                effective_from=effective_from,
+                effective_until=effective_until,
+            )
+        if not math.isfinite(parsed_cost) or parsed_cost < 0:
+            return PricingMetadataStatus(
+                usable=False,
+                status="unknown",
+                reason="Pricing metadata web_search_cost_usd must be finite and >= 0.",
+                effective_from=effective_from,
+                effective_until=effective_until,
+            )
+        web_search_cost_usd = parsed_cost
+
+    if web_search and web_search_cost_usd is None:
+        return PricingMetadataStatus(
+            usable=False,
+            status="unknown",
+            reason=(
+                "Web search cost is not configured (set pricing.web_search_cost_usd "
+                "or disable web search)."
+            ),
+            effective_from=effective_from,
+            effective_until=effective_until,
+        )
+
+    return PricingMetadataStatus(
+        usable=True,
+        status="available",
+        reason="Owner-approved pricing record is active.",
+        effective_from=effective_from,
+        effective_until=effective_until,
+        web_search_cost_usd=web_search_cost_usd,
+    )
+
+
+DEFAULT_PRICING_STALE_DAYS = 90
+
+
+@dataclass(frozen=True, slots=True)
+class PricingStalenessStatus:
+    """Staleness check result for ``pricing_updated_at`` metadata under G09."""
+
+    stale: bool
+    code: str
+    reason: str
+    pricing_updated_at: datetime | None = None
+    age_days: int | None = None
+    max_age_days: int = DEFAULT_PRICING_STALE_DAYS
+    policy_ref: str = "G09"
+
+
+def evaluate_pricing_staleness(
+    pricing: Mapping[str, Any] | None,
+    *,
+    now: datetime | None = None,
+    max_age_days: int = DEFAULT_PRICING_STALE_DAYS,
+) -> PricingStalenessStatus:
+    """Warn when ``pricing_updated_at`` is missing, malformed, future, or stale (G09)."""
+    if type(max_age_days) is not int or max_age_days < 0:
+        raise ValueError("max_age_days must be a non-negative integer")
+
+    if not isinstance(pricing, Mapping) or pricing.get("pricing_updated_at") is None:
+        return PricingStalenessStatus(
+            stale=True,
+            code="PRICING_UPDATED_AT_MISSING",
+            reason=(
+                "G09 pricing staleness warning: pricing_updated_at is missing; "
+                "install an owner-approved pricing record before enabling spend caps."
+            ),
+            max_age_days=max_age_days,
+        )
+
+    raw_updated = pricing.get("pricing_updated_at")
+    updated_at = _parse_iso_datetime_utc(raw_updated)
+    if updated_at is None:
+        return PricingStalenessStatus(
+            stale=True,
+            code="PRICING_UPDATED_AT_INVALID",
+            reason=(
+                "G09 pricing staleness warning: pricing_updated_at is invalid ISO-8601."
+            ),
+            max_age_days=max_age_days,
+        )
+
+    reference_now = (
+        now.astimezone(UTC)
+        if now and now.tzinfo
+        else (now.replace(tzinfo=UTC) if now else datetime.now(UTC))
+    )
+    age_seconds = (reference_now - updated_at).total_seconds()
+    if age_seconds < 0:
+        return PricingStalenessStatus(
+            stale=True,
+            code="PRICING_UPDATED_AT_FUTURE",
+            reason=(
+                "G09 pricing staleness warning: pricing_updated_at is in the future."
+            ),
+            pricing_updated_at=updated_at,
+            age_days=None,
+            max_age_days=max_age_days,
+        )
+
+    age_days = int(age_seconds // 86400)
+    if age_seconds > max_age_days * 86400:
+        return PricingStalenessStatus(
+            stale=True,
+            code="PRICING_STALE",
+            reason=(
+                f"G09 pricing staleness warning: pricing_updated_at is {age_days} "
+                f"day(s) old (max {max_age_days} day(s))."
+            ),
+            pricing_updated_at=updated_at,
+            age_days=age_days,
+            max_age_days=max_age_days,
+        )
+
+    return PricingStalenessStatus(
+        stale=False,
+        code="PRICING_CURRENT",
+        reason=(
+            f"G09 pricing metadata is current ({age_days} day(s) old; "
+            f"max {max_age_days} day(s))."
+        ),
+        pricing_updated_at=updated_at,
+        age_days=age_days,
+        max_age_days=max_age_days,
+    )
+
+
+UNKNOWN_PRICING_GUIDANCE = (
+    "A monthly spend cap requires known provider prices and usage (fail-closed per G09). "
+    "To proceed: (1) configure owner-approved time-bounded pricing metadata "
+    "(AI_MODEL_PRICING_USD_PER_1K and optional manifest pricing fields effective_from, "
+    "effective_until, web_search_cost_usd), (2) disable web search if its per-call "
+    "cost is unpriced, or (3) unset AI_PROVIDER_SPEND_USD_PER_MONTH to enforce "
+    "call/token limits only."
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -120,10 +420,24 @@ class ProviderBudgetPolicy:
             with self.db.get_bind().begin() as conn:
                 if conn.dialect.name == "sqlite":
                     conn.exec_driver_sql("BEGIN IMMEDIATE")
+                elif conn.dialect.name == "postgresql":
+                    # Scope the transaction-level advisory lock to the billing
+                    # principal so unrelated users do not serialize globally.
+                    scope_key = (
+                        f"llm_provider_usage:"
+                        f"{request.user_id if request.user_id is not None else 'global'}"
+                    )
+                    conn.execute(
+                        text(
+                            "SELECT pg_advisory_xact_lock("
+                            "hashtextextended(:scope_key, 0))"
+                        ),
+                        {"scope_key": scope_key},
+                    )
                 else:
-                    # PostgreSQL. An unsupported backend must reject admission.
-                    conn.exec_driver_sql(
-                        "LOCK TABLE llm_provider_usage IN SHARE ROW EXCLUSIVE MODE"
+                    raise RuntimeError(
+                        "Unsupported database dialect for provider budget "
+                        f"reservation: {conn.dialect.name}"
                     )
                 decision = check(conn)
                 if not decision.allowed:
@@ -190,6 +504,35 @@ class ProviderBudgetPolicy:
                     request.mode, request.constraints, desktop_fallback=desktop_fallback
                 ),
             ), []
+
+    def reconcile_stale_holds(
+        self,
+        *,
+        max_age_seconds: int = 900,
+        now: datetime | None = None,
+    ) -> int:
+        """Transition abandoned 'reserved' holds older than max_age_seconds to 'stale'."""
+        if self.db is None:
+            return 0
+        from models import LLMProviderUsage
+
+        reference_now = now or datetime.now(UTC)
+        cutoff = reference_now - timedelta(seconds=max(1, int(max_age_seconds)))
+        with self.db.get_bind().begin() as conn:
+            result = conn.execute(
+                update(LLMProviderUsage)
+                .where(
+                    LLMProviderUsage.status == "reserved",
+                    LLMProviderUsage.started_at < cutoff,
+                )
+                .values(
+                    status="stale",
+                    success=False,
+                    ended_at=reference_now,
+                    error_code="STALE_RESERVATION_RECONCILED",
+                )
+            )
+            return int(result.rowcount or 0)
 
     def cancel(self, reservation_id: UUID | None) -> None:
         """Cancellation cannot prove lack of spend. Retain the original hold."""
@@ -394,7 +737,7 @@ class ProviderBudgetPolicy:
             return BudgetDecision(
                 False,
                 "MONTHLY_SPEND_USD_PRICE_UNKNOWN",
-                "A monthly spend cap requires known provider prices and usage",
+                UNKNOWN_PRICING_GUIDANCE,
                 usage,
                 limits,
             )

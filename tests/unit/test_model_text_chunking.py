@@ -108,7 +108,7 @@ def test_configured_local_model_ingests_every_document_span_without_truncation(
         return kwargs["ids"]
 
     def replace(collection, parent_id, **kwargs):
-        assert collection == "documents"
+        assert collection == "documents_v2_minilm_cosine"
         assert parent_id == "synthetic-doc"
         return store(collection=collection, **kwargs)
 
@@ -124,3 +124,19 @@ def test_configured_local_model_ingests_every_document_span_without_truncation(
     assert all(value in text for value in encoded)
     assert all(any(token in part for part in encoded) for token in text.split())
     assert all(meta["user_id"] == "owner" for meta in written[0]["metadata"])
+
+
+def test_chunk_overlap_defaults_distinguish_tokens_from_characters():
+    import inspect
+
+    from backend.services.model_text_chunking import model_text_spans
+    from backend.services.text_chunking import split_text
+
+    # Model-aware chunking overlaps in tokens; legacy character chunking overlaps in chars.
+    assert (
+        inspect.signature(model_text_chunks).parameters["overlap_tokens"].default == 32
+    )
+    assert (
+        inspect.signature(model_text_spans).parameters["overlap_tokens"].default == 32
+    )
+    assert inspect.signature(split_text).parameters["overlap"].default == 50

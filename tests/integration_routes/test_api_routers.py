@@ -9,6 +9,7 @@ import sys
 @pytest.fixture
 def router_app_client():
     import backend.llm_gateway as gateway_package
+    import backend.llm_gateway.jobs as gateway_jobs
 
     mock_db = MagicMock()
     mock_cache = MagicMock()
@@ -40,10 +41,13 @@ def router_app_client():
     mock_fje = MagicMock()
     mock_fje.JWTManager = MagicMock()
 
-    # Importing the child also assigns gateway_package.api. Restore that
-    # binding after the module cache, even if fixture setup or the test fails.
+    # Importing the child also assigns gateway_package.api and registers the
+    # default durable job executor. Restore both bindings after teardown.
     with (
         patch.object(gateway_package, "api", create=True),
+        patch.object(
+            gateway_jobs, "_default_job_executor", gateway_jobs._default_job_executor
+        ),
         patch.dict(
             sys.modules,
             {

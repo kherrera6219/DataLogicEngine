@@ -49,7 +49,7 @@ function metricLabel(metric: ValidationMetric): string {
 }
 
 function personaAriaLabel(persona: PersonaOutput): string {
-  return `${persona.name}, ${persona.role}, confidence ${toPercent(persona.confidence).toFixed(1)} percent`;
+  return `${persona.name}, ${persona.role}, governance score ${toPercent(persona.confidence).toFixed(1)} percent`;
 }
 
 export function DetailedResponseView({ message }: DetailedResponseViewProps) {
@@ -164,14 +164,14 @@ export function DetailedResponseView({ message }: DetailedResponseViewProps) {
                     <div
                       className="text-xs font-bold text-green-400"
                       role="meter"
-                      aria-label={`${persona.name} confidence`}
+                      aria-label={`${persona.name} governance score`}
                       aria-valuemin={0}
                       aria-valuemax={100}
                       aria-valuenow={Math.round(toPercent(persona.confidence))}
                     >
                       {toPercent(persona.confidence).toFixed(1)}%
                     </div>
-                    <div className="text-[9px] text-slate-500 dark:text-gray-400 uppercase">Confidence</div>
+                    <div className="text-[9px] text-slate-500 dark:text-gray-400 uppercase">Governance score</div>
                   </div>
                 </div>
                 <p className="text-xs text-slate-600 dark:text-gray-400 pl-9 border-l-2 border-slate-300 dark:border-white/10 ml-2">

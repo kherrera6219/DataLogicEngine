@@ -28,8 +28,8 @@ class MemoryEntry:
         content: str,
         memory_type: str,
         source: str,
-        metadata: Dict[str, Any] = None,
-        timestamp: datetime = None,
+        metadata: Optional[Dict[str, Any]] = None,
+        timestamp: Optional[datetime] = None,
     ):
         """
         Initialize a memory entry.
@@ -108,7 +108,7 @@ class MemoryStream:
         stream_id: str,
         name: str,
         stream_type: str,
-        metadata: Dict[str, Any] = None,
+        metadata: Optional[Dict[str, Any]] = None,
     ):
         """
         Initialize a memory stream.
@@ -231,16 +231,16 @@ class WorkingMemory:
 
     def __init__(self, capacity: int = 20):
         """Initialize working memory with a specified capacity."""
-        self.items = deque(maxlen=capacity)
+        self.items: deque[Dict[str, Any]] = deque(maxlen=capacity)
         self.capacity = capacity
-        self.metadata = {}
+        self.metadata: Dict[str, Any] = {}
 
     def add(self, item: Any) -> bool:
         """Add an item to working memory."""
         self.items.append({"content": item, "timestamp": datetime.now(UTC).isoformat()})
         return True
 
-    def get_recent(self, limit: int = None) -> List[Dict[str, Any]]:
+    def get_recent(self, limit: Optional[int] = None) -> List[Dict[str, Any]]:
         """Get the most recent items from working memory."""
         items = list(self.items)
         return items[-limit:] if limit is not None else items
@@ -256,7 +256,7 @@ class MemoryManager:
     Manages memory for the UKG system, including both long-term and working memory.
     """
 
-    def __init__(self, storage_path: str = None):
+    def __init__(self, storage_path: Optional[str] = None):
         """
         Initialize the memory manager.
 
@@ -342,8 +342,8 @@ class MemoryManager:
         self,
         name: str,
         stream_type: str,
-        stream_id: str = None,
-        metadata: Dict[str, Any] = None,
+        stream_id: Optional[str] = None,
+        metadata: Optional[Dict[str, Any]] = None,
     ) -> str:
         """
         Create a new memory stream.
@@ -383,7 +383,7 @@ class MemoryManager:
         memory_type: str,
         source: str,
         stream_id: str = "general",
-        metadata: Dict[str, Any] = None,
+        metadata: Optional[Dict[str, Any]] = None,
     ) -> Optional[str]:
         """
         Add a memory to a specific stream.
@@ -424,7 +424,7 @@ class MemoryManager:
         return None
 
     def find_memories(
-        self, query: str, stream_ids: List[str] = None, limit: int = 5
+        self, query: str, stream_ids: Optional[List[str]] = None, limit: int = 5
     ) -> Dict[str, List[MemoryEntry]]:
         """
         Find relevant memories across specified streams.
@@ -520,7 +520,7 @@ class MemoryManager:
         return created_entries
 
     def create_conversation_memory(
-        self, conversation_id: str, metadata: Dict[str, Any] = None
+        self, conversation_id: str, metadata: Optional[Dict[str, Any]] = None
     ) -> bool:
         """
         Create a memory stream for a conversation.
@@ -548,7 +548,7 @@ class MemoryManager:
         conversation_id: str,
         role: str,
         content: str,
-        metadata: Dict[str, Any] = None,
+        metadata: Optional[Dict[str, Any]] = None,
     ) -> Optional[str]:
         """
         Add a memory to a conversation stream.
@@ -574,7 +574,7 @@ class MemoryManager:
         entry_id = self.add_memory(content, memory_type, source, stream_id, metadata)
         return entry_id
 
-    def get_working_memory(self, limit: int = None) -> List[Dict[str, Any]]:
+    def get_working_memory(self, limit: Optional[int] = None) -> List[Dict[str, Any]]:
         """Get items from working memory."""
         return self.working_memory.get_recent(limit)
 
@@ -583,7 +583,7 @@ class MemoryManager:
         return self.working_memory.clear()
 
     def generate_memory_context(
-        self, query: str, conversation_id: str = None
+        self, query: str, conversation_id: Optional[str] = None
     ) -> Dict[str, Any]:
         """
         Generate a context object with relevant memories for a query.
@@ -595,7 +595,7 @@ class MemoryManager:
         Returns:
             A context dictionary with relevant memories
         """
-        context = {
+        context: Dict[str, Any] = {
             "memories": {},
             "working_memory": self.get_working_memory(5),  # Last 5 items
             "timestamp": datetime.now(UTC).isoformat(),

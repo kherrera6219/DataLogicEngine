@@ -2,7 +2,7 @@
 name = "datalogicengine"
 version = "4.6.0"
 description = "DataLogicEngine backend and repository tooling workspace"
-requires-python = ">=3.11.5"
+requires-python = ">=3.11.5,<3.14"
 # Runtime dependency authority is requirements.txt plus its generated,
 # hash-locked requirements.lock. This root project metadata deliberately carries
 # no second dependency declaration. Editable installs must install the lock first.
@@ -11,7 +11,7 @@ dependencies = []
 [tool.ruff.lint]
 # Pin the rule set explicitly so the full `ruff check .` gate does not change
 # with the installed Ruff version (Ruff 0.16 widened its default selection).
-select = ["E4", "E7", "E9", "F"]
+select = ["E4", "E7", "E9", "F", "B", "T10", "W605", "PLE"]
 
 [tool.mypy]
 # The type-check gate (scripts/dev/check_mypy_baseline.py) runs mypy over
@@ -21,7 +21,7 @@ python_version = "3.11"
 # Windows is the shipping platform, so platform-specific code is checked
 # against the Windows standard library even when CI runs on Linux.
 platform = "win32"
-files = ["backend", "sdk"]
+files = ["backend", "core", "app.py", "sdk"]
 
 # Third-party packages that ship neither inline types nor a stub package, or
 # that are optional imports not installed by requirements.lock. mypy treats
@@ -38,13 +38,45 @@ module = [
     "flask_wtf.*",
     "geopy.*",
     "graphene.*",
+    "jsonschema.*",
     "pandas.*",
     "pyarrow.*",
     "PyPDF2.*",
+    "referencing.*",
     "asyncpg.*",
     "replit_auth.*",
 ]
 ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = [
+    "backend.storage.managed_backup",
+    "backend.storage.user_deletion",
+    "backend.retention_service",
+    "backend.llm_gateway.gateway",
+    "backend.security.*",
+    "backend.governed_execution.*",
+    "backend.truth_engine.truth_memory.*",
+    "backend.mcp_server.*",
+    "backend.config.*",
+]
+check_untyped_defs = true
+
+[[tool.mypy.overrides]]
+module = [
+    "core.ports",
+    "core.security.*",
+    "core.observability.*",
+    "backend.config.*",
+    "backend.prompts.registry",
+    "backend.services.hybrid_bm25",
+    "backend.governed_execution.layer_contracts",
+]
+disallow_untyped_defs = true
+no_implicit_optional = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+check_untyped_defs = true
 
 [tool.pytest.ini_options]
 asyncio_default_fixture_loop_scope = "function"

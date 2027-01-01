@@ -15,7 +15,7 @@ import os
 from pathlib import Path
 from typing import Dict, List, Optional, Any, Callable, cast
 
-from backend.mcp_server.policy import (
+from .policy_primitives import (
     SUPPORTED_MCP_PROTOCOL_VERSION,
     redact_sensitive_text,
 )
@@ -40,6 +40,8 @@ from .mcp_protocol import (
     MCPRequestHandler,
 )
 
+
+from core.ports import resolve_port
 
 logger = logging.getLogger(__name__)
 
@@ -764,7 +766,7 @@ class MCPClient(MCPRequestHandler):
         self.connected = False
         try:
             loop = asyncio.get_running_loop()
-        except RuntimeError:
+        except RuntimeError as exc:
             if self.process is None:
                 self.server_info = None
                 self.server_capabilities = None
@@ -772,7 +774,7 @@ class MCPClient(MCPRequestHandler):
                 return
             raise RuntimeError(
                 "MCP process disconnect requires its owning runtime loop"
-            )
+            ) from exc
         if self._disconnect_task is None:
             self._disconnect_task = loop.create_task(self._disconnect_impl())
 
@@ -799,9 +801,7 @@ class MCPClient(MCPRequestHandler):
     ) -> Dict[str, Any]:
         """Handle sampling createMessage request from server"""
         try:
-            from backend.mcp_server.sampling import (
-                sampling_service,
-            )  # inversion:ok (see tests/unit/test_cr_d4_optional_imports.py::test_mcp_sampling_missing_backend_is_a_typed_error) CR-D4 — lazy optional sampling backend
+            sampling_service = resolve_port("mcp_sampling")()
 
             return await sampling_service.create_message(params)
         except MCPError:

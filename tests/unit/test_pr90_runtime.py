@@ -301,18 +301,21 @@ def test_diagnostics_match_written_log_and_service_recovery(
     runtime = _runtime(tmp_path / "services")
     monkeypatch.setitem(app.extensions, "dle_runtime", runtime)
     supervisor = runtime.supervisor
-    healthy = True
-    supervisor.register("redis", required=True, probe=lambda: (healthy, "fixture"))
+    probe_state = {"healthy": True}
+    supervisor.register(
+        "redis", required=True, probe=lambda: (probe_state["healthy"], "fixture")
+    )
     supervisor.probe("redis")
     runtime.start()
     supervisor.enable_freshness(60)
     try:
-        for healthy, expected in [
+        for is_healthy, expected in [
             (True, True),
             (False, False),
             (True, False),
             (True, True),
         ]:
+            probe_state["healthy"] = is_healthy
             supervisor.probe("redis")
             with authenticated_client.get("/ready") as reply:
                 assert reply.status_code == (200 if expected else 503)

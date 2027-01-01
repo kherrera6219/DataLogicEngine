@@ -120,7 +120,7 @@ class KA066CausalInferenceEngine(KnowledgeAlgorithm):
             events, key=lambda item: item.get("timestamp", item.get("time", 0))
         )
         claims = []
-        for left, right in zip(ordered, ordered[1:]):
+        for left, right in zip(ordered, ordered[1:], strict=False):
             source = str(left.get("id", left.get("name", "")))
             target = str(right.get("id", right.get("name", "")))
             if not source or not target:

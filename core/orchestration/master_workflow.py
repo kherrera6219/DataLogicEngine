@@ -20,6 +20,9 @@ from enum import Enum
 if TYPE_CHECKING:
     from core.coordinate_system import CoordinateParser
     from core.knowledge_algorithm.ka_loader import KALoader
+    from core.orchestration.layer1_entry import Layer1EntryEngine
+    from core.orchestration.layer2_knowledge import Layer2KnowledgeEngine
+    from core.orchestration.layer3_expert import Layer3ExpertEngine
     from core.orchestration.refinement_orchestrator import (
         SimulationRefinementOrchestrator,
     )
@@ -200,7 +203,7 @@ class TriggerSystem:
             return False
 
         confidences = []
-        for persona_type, output in persona_outputs.items():
+        for _persona_type, output in persona_outputs.items():
             if output.get("status") == "success":
                 confidences.append(output.get("confidence", 0.5))
 
@@ -304,6 +307,19 @@ class MasterWorkflowOrchestrator:
         self.trigger_system = TriggerSystem(
             self.shared_state, config=self.config.get("triggers", {})
         )
+        configured_max_iterations = self.config.get(
+            "max_iterations", self.trigger_system.max_refinement_iterations + 2
+        )
+        if (
+            isinstance(configured_max_iterations, bool)
+            or not isinstance(configured_max_iterations, int)
+            or configured_max_iterations < 1
+        ):
+            raise ValueError(
+                "max_iterations must be a positive integer, "
+                f"got {configured_max_iterations!r}"
+            )
+        self.max_iterations = configured_max_iterations
 
         self.subsystems = {
             "axis_schema_config": None,
@@ -318,6 +334,9 @@ class MasterWorkflowOrchestrator:
         self.refinement_orchestrator: Optional[SimulationRefinementOrchestrator] = None
         self.quad_persona_engine = None
         self.ka_loader: Optional[KALoader] = None
+        self.layer1_engine: Optional[Layer1EntryEngine] = None
+        self.layer2_engine: Optional[Layer2KnowledgeEngine] = None
+        self.layer3_engine: Optional[Layer3ExpertEngine] = None
 
         self.execution_log: List[Dict[str, Any]] = []
 
@@ -332,13 +351,10 @@ class MasterWorkflowOrchestrator:
         """
         logger.info("Initializing all subsystems...")
 
-        try:
-            from core.coordinate_system import CoordinateParser
+        from core.coordinate_system import CoordinateParser
 
-            self.coordinate_parser = CoordinateParser()
-            logger.info("CoordinateParser initialized")
-        except ImportError as e:
-            logger.warning(f"Could not import CoordinateParser: {e}")
+        self.coordinate_parser = CoordinateParser()
+        logger.info("CoordinateParser initialized")
 
         # Phase 10 removed this duplicate simulation entry point. The durable
         # backend simulation job contract is the sole production authority.
@@ -352,26 +368,17 @@ class MasterWorkflowOrchestrator:
         # the canonical system if this workflow is ever revived.
         self.quad_persona_engine = None
 
-        try:
-            from core.knowledge_algorithm.ka_loader import KALoader
+        from core.knowledge_algorithm.ka_loader import KALoader
 
-            self.ka_loader = KALoader()
-            logger.info("KALoader initialized")
-        except ImportError as e:
-            logger.warning(f"Could not import KALoader: {e}")
+        self.ka_loader = KALoader()
+        logger.info("KALoader initialized")
 
-        graph_manager = None
+        from core.graph.graph_manager import GraphManager
+
+        graph_manager = GraphManager(config=self.config.get("graph", {}))
+        logger.info("GraphManager initialized for RO")
+
         memory_manager = None
-        united_system_manager = None
-
-        try:
-            from core.graph.graph_manager import GraphManager
-
-            graph_manager = GraphManager(config=self.config.get("graph", {}))
-            logger.info("GraphManager initialized for RO")
-        except (ImportError, Exception) as e:
-            logger.warning(f"Could not initialize GraphManager: {e}")
-
         # CR-D3. Neither memory implementation has the legacy add_memory_entry
         # and update_memory_entry protocol. Preserve the existing unavailable
         # state. Substituting store_memory would incorrectly enable this path.
@@ -380,64 +387,41 @@ class MasterWorkflowOrchestrator:
             "No compatible entry writer is installed."
         )
 
-        try:
-            from core.system.united_system_manager import UnitedSystemManager
+        from core.system.united_system_manager import UnitedSystemManager
 
-            united_system_manager = UnitedSystemManager(config=self.config)
-            logger.info("UnitedSystemManager initialized for RO")
-        except (ImportError, Exception) as e:
-            logger.warning(f"Could not initialize UnitedSystemManager: {e}")
+        united_system_manager = UnitedSystemManager(config=self.config)
+        logger.info("UnitedSystemManager initialized for RO")
 
-        try:
-            from core.orchestration.refinement_orchestrator import (
-                SimulationRefinementOrchestrator,
-            )
+        from core.orchestration.refinement_orchestrator import (
+            SimulationRefinementOrchestrator,
+        )
 
-            self.refinement_orchestrator = SimulationRefinementOrchestrator(
-                config=self.config,
-                graph_manager=graph_manager,
-                memory_manager=memory_manager,
-                united_system_manager=united_system_manager,
-                ka_loader=self.ka_loader,
-            )
-            logger.info("SimulationRefinementOrchestrator initialized")
-        except (ImportError, Exception) as e:
-            logger.warning(f"Could not import SimulationRefinementOrchestrator: {e}")
-            self.refinement_orchestrator = None
+        self.refinement_orchestrator = SimulationRefinementOrchestrator(
+            config=self.config,
+            graph_manager=graph_manager,
+            memory_manager=memory_manager,
+            united_system_manager=united_system_manager,
+            ka_loader=self.ka_loader,
+        )
+        logger.info("SimulationRefinementOrchestrator initialized")
 
-        try:
-            from core.orchestration.layer1_entry import Layer1EntryEngine
+        from core.orchestration.layer1_entry import Layer1EntryEngine
 
-            self.layer1_engine: Optional[Layer1EntryEngine] = Layer1EntryEngine(
-                config=self.config.get("layer1", {})
-            )
-            logger.info("Layer1EntryEngine initialized")
-        except ImportError as e:
-            logger.warning(f"Could not import Layer1EntryEngine: {e}")
-            self.layer1_engine = None
+        self.layer1_engine = Layer1EntryEngine(config=self.config.get("layer1", {}))
+        logger.info("Layer1EntryEngine initialized")
 
-        try:
-            from core.orchestration.layer2_knowledge import Layer2KnowledgeEngine
+        from core.orchestration.layer2_knowledge import Layer2KnowledgeEngine
 
-            self.layer2_engine: Optional[Layer2KnowledgeEngine] = Layer2KnowledgeEngine(
-                config=self.config.get("layer2", {})
-            )
-            logger.info("Layer2KnowledgeEngine initialized")
-        except ImportError as e:
-            logger.warning(f"Could not import Layer2KnowledgeEngine: {e}")
-            self.layer2_engine = None
+        self.layer2_engine = Layer2KnowledgeEngine(config=self.config.get("layer2", {}))
+        logger.info("Layer2KnowledgeEngine initialized")
 
-        try:
-            from core.orchestration.layer3_expert import Layer3ExpertEngine
+        from core.orchestration.layer3_expert import Layer3ExpertEngine
 
-            self.layer3_engine: Optional[Layer3ExpertEngine] = Layer3ExpertEngine(
-                config=self.config.get("layer3", {}),
-                persona_engine=self.quad_persona_engine,
-            )
-            logger.info("Layer3ExpertEngine initialized")
-        except ImportError as e:
-            logger.warning(f"Could not import Layer3ExpertEngine: {e}")
-            self.layer3_engine = None
+        self.layer3_engine = Layer3ExpertEngine(
+            config=self.config.get("layer3", {}),
+            persona_engine=self.quad_persona_engine,
+        )
+        logger.info("Layer3ExpertEngine initialized")
 
         logger.info("All subsystems initialization complete")
         return True
@@ -488,7 +472,31 @@ class MasterWorkflowOrchestrator:
             result["steps"]["step_4_refinement_engine"] = step4_result
 
             processing_complete = False
+            iterations = 0
             while not processing_complete:
+                if iterations >= self.max_iterations:
+                    logger.warning(
+                        "Master workflow reached max_iterations=%d without completing; "
+                        "flagging for manual review",
+                        self.max_iterations,
+                    )
+                    self.shared_state.log_trigger(
+                        TriggerCondition.THRESHOLD_NOT_MET_AFTER_MAX,
+                        TriggerAction.MANUAL_REVIEW_ALERT,
+                        f"Stopped after reaching max_iterations={self.max_iterations}",
+                    )
+                    result["triggers_fired"].append(
+                        {
+                            "condition": TriggerCondition.THRESHOLD_NOT_MET_AFTER_MAX.value,
+                            "action": TriggerAction.MANUAL_REVIEW_ALERT.value,
+                        }
+                    )
+                    result["requires_review"] = True
+                    result["review_reason"] = (
+                        f"Maximum workflow iterations ({self.max_iterations}) exceeded"
+                    )
+                    break
+                iterations += 1
                 current_context = {
                     "query": query,
                     "coordinate": step1_result,
@@ -1027,7 +1035,7 @@ class MasterWorkflowOrchestrator:
         except Exception as e:
             result["status"] = "error"
             result["error"] = str(e)
-            result["final_confidence"] = 0.5
+            result["final_confidence"] = 0.0
             logger.error(f"Step 4 error: {str(e)}")
 
         return result

@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Preview or generate a redacted local diagnostics support bundle."""
+"""Preview or generate a redacted local diagnostics support bundle.
+
+Content is scrubbed by default via ``backend.observability.redaction``,
+``backend.dataset_exporter.privacy_redactor.PrivacyRedactor``, and
+``backend.security.pii_redaction.PIIRedactor`` (no Presidio dependency).
+"""
 
 from __future__ import annotations
 
@@ -14,6 +19,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from backend.observability.support_bundle import (  # noqa: E402
+    REDACTION_ENGINES,
     SupportBundleBuilder,
     SupportBundleOptions,
 )
@@ -23,7 +29,10 @@ DEFAULT_OUTPUT_DIR = ROOT / "reports" / "support_bundles"
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Generate a support diagnostics bundle."
+        description=(
+            "Generate a support diagnostics bundle scrubbed with "
+            f"{', '.join(REDACTION_ENGINES)}."
+        )
     )
     parser.add_argument(
         "--output-dir",

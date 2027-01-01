@@ -34,8 +34,11 @@ def build():
 
     # PyInstaller replaces only its own collection. Other dist subdirectories
     # may contain verified installers and rollback records.
-    if sys.platform == "win32" and not os.path.isfile(".build-tools/ocr/tesseract.exe"):
-        sys.exit("Stage the pinned runtime with scripts/windows/prepare_ocr.ps1 first.")
+    if sys.platform == "win32":
+        subprocess.run(
+            [sys.executable, "scripts/stage_windows_ocr.py", "--verify-native"],
+            check=True,
+        )
 
     version_info = subprocess.run(
         [sys.executable, "scripts/generate_windows_version_info.py"],

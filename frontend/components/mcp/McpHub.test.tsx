@@ -24,7 +24,7 @@ describe('McpHub', () => {
   it('should render correctly', async () => {
     (useRouter as any).mockReturnValue({ push: vi.fn() });
     render(<McpHub />);
-    expect(screen.getByText('UKG Model Context Protocol (MCP) Hub')).toBeInTheDocument();
+    expect(screen.getByText('DataLogicEngine Model Context Protocol (MCP) Hub')).toBeInTheDocument();
     expect(screen.getByText('Active Servers')).toBeInTheDocument();
     await waitFor(() => expect(screen.getByText('2')).toBeInTheDocument());
   });

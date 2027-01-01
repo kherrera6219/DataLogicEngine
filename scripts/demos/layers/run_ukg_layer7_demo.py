@@ -288,7 +288,7 @@ def print_rich_results(processed_context, verbose=False):
         # Show goals
         print("\n  Goals:")
         goals = processed_context.get("goals", [])
-        for i, goal in enumerate(goals[:5]):  # Show top 5 goals
+        for _i, goal in enumerate(goals[:5]):  # Show top 5 goals
             print(
                 f"    - [{goal.get('id', 'g?')}] {goal.get('content', 'Unknown')} "
                 f"(prob: {goal.get('probability', 0.0):.2f}, depth: {goal.get('depth', 0)})"
@@ -298,7 +298,7 @@ def print_rich_results(processed_context, verbose=False):
         conflicts = processed_context.get("conflicts", [])
         if conflicts:
             print("\n  Conflicts:")
-            for i, conflict in enumerate(conflicts[:3]):  # Show top 3 conflicts
+            for _i, conflict in enumerate(conflicts[:3]):  # Show top 3 conflicts
                 status = (
                     "✅ Resolved"
                     if conflict.get("resolved", False)

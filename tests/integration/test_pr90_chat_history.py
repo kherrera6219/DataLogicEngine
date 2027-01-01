@@ -26,8 +26,9 @@ def test_slow_cleanup_yields_to_another_owner_between_sessions(app, monkeypatch)
     first, second, live = uuid4(), uuid4(), uuid4()
     now = datetime.now(UTC)
     for sid, user, days in [(first, owner, 100), (second, owner, 99), (live, other, 1)]:
+        stale_at = now - timedelta(days=days)
         db.session.add(
-            ChatSession(id=sid, user_id=user, created_at=now - timedelta(days=days))
+            ChatSession(id=sid, user_id=user, created_at=stale_at, updated_at=stale_at)
         )
     db.session.commit()
     service = DataRetentionService()
@@ -169,7 +170,8 @@ def test_history_batches_trace_queries_and_orders_ties(app, client, pairs):
         [prompt], session_id=str(sid), user_id=owner
     )
     assert continuation == [
-        {"role": message["role"], "content": message["content"]} for message in messages
+        {"role": message["role"], "content": message["content"]}
+        for message in messages[-40:]
     ] + [prompt]
     assert _desktop_session_messages([prompt], session_id=str(sid), user_id=other) == [
         prompt

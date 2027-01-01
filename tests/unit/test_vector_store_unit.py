@@ -7,7 +7,11 @@ from backend.storage.vector_store import (
     ChromaDBBackend,
     PineconeBackend,
     SearchResult,
+    VectorDeleteError,
+    VectorSearchError,
+    VectorStatsError,
     VectorStore,
+    VectorWriteError,
     get_vector_store,
 )
 
@@ -108,13 +112,14 @@ def test_chromadb_backend_error_paths(tmp_path):
         raise RuntimeError("boom")
 
     backend._get_collection = _raise
-    assert backend.add_embeddings("docs", ["id1"], ["t"], [[0.1]]) == []
-    with pytest.raises(RuntimeError, match="vector_search_unavailable"):
+    with pytest.raises(VectorWriteError, match="vector_add_unavailable"):
+        backend.add_embeddings("docs", ["id1"], ["t"], [[0.1]])
+    with pytest.raises(VectorSearchError, match="vector_search_unavailable"):
         backend.search("docs", [0.1])
-    assert backend.delete("docs", ["id1"]) is False
-    stats = backend.get_collection_stats("docs")
-    assert stats["count"] == 0
-    assert "error" in stats
+    with pytest.raises(VectorDeleteError, match="vector_delete_unavailable"):
+        backend.delete("docs", ["id1"])
+    with pytest.raises(VectorStatsError, match="vector_store_unavailable"):
+        backend.get_collection_stats("docs")
 
     class ErrorClient:
         def get_or_create_collection(self, *_args, **_kwargs):
@@ -124,8 +129,25 @@ def test_chromadb_backend_error_paths(tmp_path):
             raise RuntimeError("boom")
 
     backend._client = ErrorClient()
-    assert backend.create_collection("docs") is False
-    assert backend.delete_collection("docs") is False
+    with pytest.raises(VectorWriteError, match="vector_collection_create_unavailable"):
+        backend.create_collection("docs")
+    with pytest.raises(VectorDeleteError, match="vector_collection_delete_unavailable"):
+        backend.delete_collection("docs")
+
+
+def test_chromadb_backend_valid_empty_query_returns_empty_list(tmp_path):
+    class EmptyCollection:
+        def query(self, **_kwargs):
+            return {
+                "ids": [[]],
+                "distances": [[]],
+                "documents": [[]],
+                "metadatas": [[]],
+            }
+
+    backend = ChromaDBBackend(persist_directory=str(tmp_path / "chroma"))
+    backend._client = FakeChromaClient(EmptyCollection())
+    assert backend.search("docs", [0.1, 0.2], k=5) == []
 
 
 def test_chat_session_index_deletion_verifies_no_remainder(monkeypatch, tmp_path):
@@ -211,12 +233,16 @@ def test_pinecone_backend_error_paths():
 
     backend._index = ErrorIndex()
 
-    assert backend.add_embeddings("docs", ["id1"], ["t"], [[0.1]]) == []
-    assert backend.search("docs", [0.1]) == []
-    assert backend.delete("docs", ["id1"]) is False
-    stats = backend.get_collection_stats("docs")
-    assert stats["count"] == 0
-    assert backend.delete_collection("docs") is False
+    with pytest.raises(VectorWriteError, match="vector_add_unavailable"):
+        backend.add_embeddings("docs", ["id1"], ["t"], [[0.1]])
+    with pytest.raises(VectorSearchError, match="vector_search_unavailable"):
+        backend.search("docs", [0.1])
+    with pytest.raises(VectorDeleteError, match="vector_delete_unavailable"):
+        backend.delete("docs", ["id1"])
+    with pytest.raises(VectorStatsError, match="vector_store_unavailable"):
+        backend.get_collection_stats("docs")
+    with pytest.raises(VectorDeleteError, match="vector_collection_delete_unavailable"):
+        backend.delete_collection("docs")
 
 
 def test_vector_store_backend_selection(monkeypatch):

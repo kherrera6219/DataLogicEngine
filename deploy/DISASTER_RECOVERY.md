@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-03-011 |
 | Title | Deployment disaster-recovery pointer |
-| Document version | v1.0.0 |
+| Document version | v1.1.0 |
 | Last updated | 2026-12-31 |
 | Product version | 4.6.0 |
 | Status | Reference |
@@ -34,6 +34,12 @@ recovery remains **NO-GO**. Per the canonical plan (`DLE-ENG-007`) and the
 - Signed clean-machine restore, retained-data upgrade, supported-Windows
   protection/ACL checks, object-store final selection, and independent recovery
   review remain open.
+
+## Approved recovery objectives (UP-6.2)
+
+- **RPO:** **24 hours** (daily encrypted 6-component `.dlebackup`); **`0` committed transactions** lost on a graceful quiesced coordinated backup.
+- **RTO:** **30 minutes** (clean-root restore-to-ready target via `scripts/restore_managed_backup.py` on supported Windows 11 hardware).
+- **Hold status:** Automated fixture tests (`tests/storage/test_restore_managed_backup.py`) pass against isolated `tmp_path` roots only; the **December 26 hold** remains open pending a physical clean-VM Windows 11 drill against a verified backup receipt.
 
 ## Planned recovery boundary
 

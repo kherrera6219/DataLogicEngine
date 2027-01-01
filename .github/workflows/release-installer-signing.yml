@@ -29,6 +29,11 @@ jobs:
   build-installer:
     name: Build Windows Installer
     runs-on: windows-latest
+    env:
+      PYTHONHASHSEED: '0'
+      PYTHONUTF8: '1'
+      TZ: 'UTC'
+      NEXT_TELEMETRY_DISABLED: '1'
     outputs:
       release_mode: ${{ steps.release-mode.outputs.value }}
 
@@ -116,10 +121,18 @@ jobs:
       run: |
         python -m pip install --require-hashes -r requirements.lock
 
+    - name: Export deterministic build timestamp (SOURCE_DATE_EPOCH)
+      run: |
+        $gitEpoch = (git log -1 --format=%ct).Trim()
+        if ($gitEpoch -notmatch '^\d+$') {
+          throw "Unable to derive numeric SOURCE_DATE_EPOCH from git commit timestamp."
+        }
+        "SOURCE_DATE_EPOCH=$gitEpoch" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
     - name: Build unsigned installer
       run: |
         ./scripts/windows/prepare_ocr.ps1 -Fetch
-        npm --prefix frontend run electron:dist
+        npm --prefix frontend run electron:dist -- --config.compression=normal --publish never
 
     - name: Verify versioned installer integrity
       run: |
@@ -178,6 +191,11 @@ jobs:
     needs: build-installer
     if: needs.build-installer.outputs.release_mode == 'production'
     runs-on: windows-latest
+    env:
+      PYTHONHASHSEED: '0'
+      PYTHONUTF8: '1'
+      TZ: 'UTC'
+      NEXT_TELEMETRY_DISABLED: '1'
 
     steps:
     - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
@@ -272,6 +290,8 @@ jobs:
         $installer = Get-ChildItem -File -Filter "DataLogicEngine Setup *.exe" | Select-Object -First 1
         if (-not $installer) { throw "Signed installer is missing." }
         gh attestation verify $installer.FullName --repo $env:GITHUB_REPOSITORY
+        # Target SLSA L3 external check (see docs/RELEASE_SIGNING.md):
+        # cosign verify-attestation --type slsaprovenance $installer.FullName
 
     - name: Upload signed installer artifacts
       uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5

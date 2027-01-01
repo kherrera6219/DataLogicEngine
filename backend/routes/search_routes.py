@@ -6,6 +6,7 @@ Provides search endpoints for knowledge graph and algorithms.
 
 import logging
 from flask import Blueprint, request, jsonify
+from sqlalchemy.exc import SQLAlchemyError
 
 from backend.auth.api_decorators import api_session_login_required
 from backend.search_service import (
@@ -31,13 +32,19 @@ def _bounded_int_arg(name, default, *, minimum, maximum):
     return max(minimum, min(value, maximum))
 
 
-def _search_unavailable(message="Search is unavailable"):
-    return jsonify(
-        {
-            "success": False,
-            "error": message,
-        }
-    ), 500
+def _search_unavailable(
+    message="Search is unavailable",
+    *,
+    status=500,
+    error_type=None,
+):
+    payload = {
+        "success": False,
+        "error": message,
+    }
+    if error_type is not None:
+        payload["error_type"] = error_type
+    return jsonify(payload), status
 
 
 @search_api.route("/nodes", methods=["GET"])
@@ -80,7 +87,14 @@ def search_nodes():
             axis_number=axis_number,
         )
 
-        return jsonify(results)
+        return jsonify(results), (200 if results.get("success") else 503)
+    except SQLAlchemyError:
+        logger.exception("Search nodes database failure")
+        return _search_unavailable(
+            "Search database is unavailable",
+            status=503,
+            error_type="database_unavailable",
+        )
     except Exception:
         logger.exception("Search nodes failed")
         return _search_unavailable()
@@ -107,7 +121,14 @@ def search_ukg():
         offset = _bounded_int_arg("offset", 0, minimum=0, maximum=100000)
 
         results = search_ukg_nodes(query=query, limit=limit, offset=offset)
-        return jsonify(results)
+        return jsonify(results), (200 if results.get("success") else 503)
+    except SQLAlchemyError:
+        logger.exception("UKG search database failure")
+        return _search_unavailable(
+            "Search database is unavailable",
+            status=503,
+            error_type="database_unavailable",
+        )
     except Exception:
         logger.exception("UKG search failed")
         return _search_unavailable()
@@ -132,7 +153,14 @@ def search_ka():
         limit = _bounded_int_arg("limit", 20, minimum=1, maximum=50)
 
         results = search_algorithms(query=query, limit=limit)
-        return jsonify(results)
+        return jsonify(results), (200 if results.get("success") else 503)
+    except SQLAlchemyError:
+        logger.exception("Algorithm search database failure")
+        return _search_unavailable(
+            "Search database is unavailable",
+            status=503,
+            error_type="database_unavailable",
+        )
     except Exception:
         logger.exception("Algorithm search failed")
         return _search_unavailable()
@@ -157,7 +185,14 @@ def search_global():
         limit = _bounded_int_arg("limit", 10, minimum=1, maximum=20)
 
         results = global_search(query=query, limit=limit)
-        return jsonify(results)
+        return jsonify(results), (200 if results.get("success") else 503)
+    except SQLAlchemyError:
+        logger.exception("Global search database failure")
+        return _search_unavailable(
+            "Search database is unavailable",
+            status=503,
+            error_type="database_unavailable",
+        )
     except Exception:
         logger.exception("Global search failed")
         return _search_unavailable()
@@ -183,6 +218,15 @@ def search_suggest():
         limit = _bounded_int_arg("limit", 5, minimum=1, maximum=10)
 
         results = search_knowledge_nodes(query=query, limit=limit)
+        if not results.get("success"):
+            return jsonify(
+                {
+                    "suggestions": [],
+                    "success": False,
+                    "error": results.get("error", "Search suggestions are unavailable"),
+                    "error_type": results.get("error_type", "database_unavailable"),
+                }
+            ), 503
 
         suggestions = [
             {"label": r["label"], "type": r["node_type"]}
@@ -190,6 +234,16 @@ def search_suggest():
         ]
 
         return jsonify({"suggestions": suggestions})
+    except SQLAlchemyError:
+        logger.exception("Search suggestions database failure")
+        return jsonify(
+            {
+                "suggestions": [],
+                "success": False,
+                "error": "Search suggestions are unavailable",
+                "error_type": "database_unavailable",
+            }
+        ), 503
     except Exception:
         logger.exception("Search suggestions failed")
         return jsonify(

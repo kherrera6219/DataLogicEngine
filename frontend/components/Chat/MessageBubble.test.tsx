@@ -53,7 +53,7 @@ describe('MessageBubble', () => {
     };
     render(<MessageBubble message={message as ChatMessage} />);
     expect(screen.getByText('Hello Human')).toBeInTheDocument();
-    expect(screen.getByRole('article', { name: new RegExp(`UKG Assistant message at ${message.timestamp}`) })).toBeInTheDocument();
+    expect(screen.getByRole('article', { name: new RegExp(`DataLogicEngine Assistant message at ${message.timestamp}`) })).toBeInTheDocument();
   });
 
   it('should show thinking state', () => {

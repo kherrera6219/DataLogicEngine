@@ -49,8 +49,8 @@ def main():
         negative = embed("The violin has four strings tuned in fifths.")
     if attempts:
         raise RuntimeError("offline_probe_network_attempted")
-    positive_score = sum(a * b for a, b in zip(query, positive))
-    negative_score = sum(a * b for a, b in zip(query, negative))
+    positive_score = sum(a * b for a, b in zip(query, positive, strict=True))
+    negative_score = sum(a * b for a, b in zip(query, negative, strict=True))
     if len(query) != 384 or positive_score <= negative_score:
         raise RuntimeError("offline_probe_ranking_failed")
     print(

@@ -1,6 +1,6 @@
 import asyncio
 import uuid
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, PropertyMock, patch
 
 import pytest
 
@@ -16,7 +16,12 @@ def mock_db():
 def gateway(mock_db):
     LLMGateway._circuit_breakers.clear()
     instance = LLMGateway(db_session=mock_db)
-    yield instance
+    # These unit-level mock_db tests do not provide a live SQLAlchemy Engine/dialect;
+    # opt into ProviderBudgetManager's stateless evaluation path explicitly.
+    with patch.object(
+        LLMGateway, "usage_ledger", new_callable=PropertyMock, return_value=None
+    ):
+        yield instance
     LLMGateway._circuit_breakers.clear()
 
 

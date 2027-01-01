@@ -38,7 +38,7 @@ class PersonaBuilder:
         profile = registry.get(subsystem_id)
 
         if not profile:
-            for key, prof in registry.items():
+            for _key, prof in registry.items():
                 if prof.subsystem_id == subsystem_id:
                     profile = prof
                     break

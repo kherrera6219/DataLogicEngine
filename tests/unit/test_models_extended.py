@@ -109,7 +109,7 @@ def test_external_api_key_verify_rejects_expired_key(app):
     )
     query = MagicMock()
     query.filter_by.return_value.first.return_value = expired
-    setattr(ExternalAPIKey, "query", query)
+    ExternalAPIKey.query = query
     try:
         assert ExternalAPIKey.verify_key(full_key) is None
     finally:

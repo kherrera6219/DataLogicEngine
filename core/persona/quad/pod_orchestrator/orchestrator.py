@@ -125,7 +125,7 @@ class PodOrchestrator:
             pod = PodState(pod_type=pod_type)
             subsystems = expansion_plan.subsystems_to_spawn.get(pod_type.value, [])
 
-            for i, subsystem_id in enumerate(subsystems[:spawn_count]):
+            for _i, subsystem_id in enumerate(subsystems[:spawn_count]):
                 persona = PersonaBuilder.build_persona(pod_type, subsystem_id, context)
                 if persona:
                     pod.add_persona(persona)

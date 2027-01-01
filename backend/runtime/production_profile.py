@@ -13,6 +13,7 @@ from collections.abc import Mapping
 from typing import Any
 from urllib.parse import urlsplit
 
+from backend.config.settings import parse_bool_flag
 from backend.llm_gateway.external_contract import (
     GatewayProfile,
     resolve_gateway_profile,
@@ -52,6 +53,81 @@ def _loopback(host: str) -> bool:
         return False
 
 
+def build_egress_config_digest(
+    environ: Mapping[str, str], config: Mapping[str, Any] | None = None
+) -> dict[str, Any]:
+    """Return a secret-free CR-B6 effective egress configuration digest.
+
+    Never echoes secret values, endpoint URLs, DSNs, or remote hostnames; only
+    boolean presence flags, policy modes, and a deterministic SHA-256 digest.
+    """
+    settings = config or {}
+
+    def _safe_flag(key: str, default: bool = False) -> bool:
+        raw = settings.get(key, environ.get(key))
+        if raw is None or (isinstance(raw, str) and not raw.strip()):
+            return default
+        try:
+            return parse_bool_flag(raw, default=default)
+        except ValueError:
+            return False
+
+    try:
+        profile_name = resolve_gateway_profile(
+            environ.get("DLE_GATEWAY_PROFILE") or "desktop_loopback"
+        ).value
+    except RuntimeError:
+        profile_name = "denied"
+
+    plane = (
+        str(
+            settings.get(
+                "DLE_DATA_PLANE_PROFILE",
+                environ.get("DLE_DATA_PLANE_PROFILE", "production"),
+            )
+        )
+        .strip()
+        .lower()
+    )
+    if plane not in {"production", "qualification"}:
+        plane = "denied"
+
+    provider_keys = (
+        "OPENAI_API_KEY",
+        "GOOGLE_API_KEY",
+        "GEMINI_API_KEY",
+        "ANTHROPIC_API_KEY",
+        "OPENAI_BASE_URL",
+        "GOOGLE_GEMINI_BASE_URL",
+        "ANTHROPIC_BASE_URL",
+    )
+    providers_configured = {
+        key.lower(): bool(str(environ.get(key, "")).strip()) for key in provider_keys
+    }
+
+    payload: dict[str, Any] = {
+        "schema_version": "dle.cr-b6-egress-digest.v1",
+        "profile": profile_name,
+        "data_plane": plane,
+        "air_gap_requested": _safe_flag("DLE_EXPERIMENTAL_AIR_GAP"),
+        "egress_audit_requested": _safe_flag("DLE_EXPERIMENTAL_EGRESS_AUDIT"),
+        "external_telemetry_requested": _safe_flag("DLE_EXTERNAL_TELEMETRY_ENABLED"),
+        "external_telemetry_effective": False,
+        "sentry_dsn_present": bool(str(environ.get("SENTRY_DSN", "")).strip()),
+        "log_aggregation_host_present": bool(
+            str(environ.get("LOG_AGGREGATION_HOST", "")).strip()
+        ),
+        "oidc_client_id_present": bool(str(environ.get("OIDC_CLIENT_ID", "")).strip()),
+        "provider_web_search_enabled": _safe_flag("PROVIDER_WEB_SEARCH_ENABLED", True),
+        "providers_configured": providers_configured,
+        "release_authorized": False,
+    }
+    digest = hashlib.sha256(
+        json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+    return {**payload, "egress_config_sha256": digest}
+
+
 def assess_production_profile(
     environ: Mapping[str, str], config: Mapping[str, Any] | None = None
 ) -> dict[str, Any]:
@@ -60,12 +136,20 @@ def assess_production_profile(
     issues: list[str] = []
 
     def flag(key: str, default: bool = False, *, effective_key: str = "") -> bool:
-        raw = environ.get(key, str(default)).strip().lower()
-        if raw not in {"true", "1", "yes", "on", "false", "0", "no", "off"}:
-            issues.append(f"invalid_boolean:{key}")
-        effective = settings.get(
-            effective_key or key, raw in {"true", "1", "yes", "on"}
-        )
+        if key not in environ:
+            parsed = default
+        else:
+            raw = environ[key]
+            if isinstance(raw, str) and not raw.strip():
+                issues.append(f"invalid_boolean:{key}")
+                parsed = False
+            else:
+                try:
+                    parsed = parse_bool_flag(raw, default=default)
+                except ValueError:
+                    issues.append(f"invalid_boolean:{key}")
+                    parsed = False
+        effective = settings.get(effective_key or key, parsed)
         if not isinstance(effective, bool):
             issues.append(f"invalid_boolean:{key}")
         return effective is True
@@ -243,4 +327,9 @@ def assess_production_profile(
     fingerprint = hashlib.sha256(
         json.dumps(report, sort_keys=True).encode()
     ).hexdigest()
-    return {**report, "configuration_sha256": fingerprint}
+    egress_digest = build_egress_config_digest(environ, config)
+    return {
+        **report,
+        "configuration_sha256": fingerprint,
+        "egress_config_sha256": egress_digest["egress_config_sha256"],
+    }

@@ -1,0 +1,10 @@
+# RFC 9116 security.txt for DataLogicEngine (United States market only)
+# Installed local-first software: no telemetry, update check, or phone-home endpoint.
+# Report vulnerabilities privately — do not open public issues or pull requests.
+
+Contact: https://github.com/kherrera6219/DataLogicEngine/security/advisories/new
+Contact: mailto:security@datalogicengine.com
+Expires: 2027-12-31T23:59:59.000Z
+Preferred-Languages: en
+Canonical: https://github.com/kherrera6219/DataLogicEngine/blob/main/.well-known/security.txt
+Policy: https://github.com/kherrera6219/DataLogicEngine/blob/main/docs/VULNERABILITY_MANAGEMENT.md

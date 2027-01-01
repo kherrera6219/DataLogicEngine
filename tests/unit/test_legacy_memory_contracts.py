@@ -4,6 +4,7 @@ import json
 from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
 
+from core.memory.structured_memory_manager import StructuredMemoryManager
 from core.orchestration.memory_manager import (
     MemoryEntry,
     MemoryManager,
@@ -235,3 +236,157 @@ def test_memory_simulation_validation_and_empty_branches():
 
     engine.start_simulation({"seed_activations": {"P": -1}})
     assert engine.run_simulation_step()["results"]["pillar_activations"]["P"] >= 0
+
+
+def test_structured_memory_manager_uses_utc_aware_timestamps():
+    manager = StructuredMemoryManager()
+    future_naive = (datetime.now(UTC) + timedelta(hours=1)).replace(tzinfo=None)
+    future_aware = datetime.now(UTC) + timedelta(hours=2)
+
+    entry_naive = manager.store_memory(
+        "context", {"note": "naive"}, key="k-naive", expiration=future_naive
+    )
+    entry_aware = manager.store_memory(
+        "context", {"note": "aware"}, key="k-aware", expiration=future_aware
+    )
+
+    assert entry_naive is not None and entry_aware is not None
+    ts_naive = datetime.fromisoformat(entry_naive["timestamp"])
+    exp_naive = datetime.fromisoformat(entry_naive["expiration"])
+    ts_aware = datetime.fromisoformat(entry_aware["timestamp"])
+    exp_aware = datetime.fromisoformat(entry_aware["expiration"])
+    assert ts_naive.utcoffset() == timedelta(0)
+    assert exp_naive.utcoffset() == timedelta(0)
+    assert ts_aware.utcoffset() == timedelta(0)
+    assert exp_aware.utcoffset() == timedelta(0)
+
+    assert manager.get_memory(entry_naive["uid"]) is not None
+    assert manager.get_memory_by_key("k-aware") is not None
+
+
+def test_structured_memory_manager_fail_closed_on_malformed_expiration():
+    manager = StructuredMemoryManager()
+    bad_values = [
+        ("bad-iso", "not-a-timestamp"),
+        ("empty-str", ""),
+        ("wrong-type", 12345),
+        ("bool-val", False),
+    ]
+    uids = {}
+    for label, bad_exp in bad_values:
+        uid = f"MEM_BAD_{label}"
+        uids[label] = uid
+        manager.memory_cache[uid] = {
+            "uid": uid,
+            "memory_type": "context",
+            "key": f"key-{label}",
+            "content": {"label": label},
+            "expiration": bad_exp,
+        }
+
+    # Malformed expires_at alias must also fail closed.
+    alias_uid = "MEM_BAD_expires_at"
+    manager.memory_cache[alias_uid] = {
+        "uid": alias_uid,
+        "memory_type": "context",
+        "key": "key-expires-at",
+        "content": {"label": "expires-at"},
+        "expires_at": "invalid-date",
+    }
+
+    assert manager.get_memory(uids["bad-iso"]) is None
+    assert uids["bad-iso"] not in manager.memory_cache
+    assert manager.get_memory_by_key("key-empty-str") is None
+    assert uids["empty-str"] not in manager.memory_cache
+    assert manager.find_memories({"memory_type": "context"}) == []
+    assert alias_uid not in manager.memory_cache
+    assert manager.memory_cache == {}
+
+
+def test_structured_memory_manager_handles_naive_and_aware_expiry_comparisons():
+    manager = StructuredMemoryManager()
+    past_utc = datetime.now(UTC) - timedelta(minutes=5)
+    future_utc = datetime.now(UTC) + timedelta(minutes=5)
+
+    manager.memory_cache["past-naive"] = {
+        "uid": "past-naive",
+        "memory_type": "context",
+        "content": {"k": "v"},
+        "expiration": past_utc.replace(tzinfo=None).isoformat(),
+    }
+    manager.memory_cache["past-z"] = {
+        "uid": "past-z",
+        "memory_type": "context",
+        "content": {"k": "v"},
+        "expiration": past_utc.isoformat().replace("+00:00", "Z"),
+    }
+    manager.memory_cache["future-naive"] = {
+        "uid": "future-naive",
+        "memory_type": "context",
+        "content": {"k": "v"},
+        "expiration": future_utc.replace(tzinfo=None).isoformat(),
+    }
+    manager.memory_cache["future-dt-naive"] = {
+        "uid": "future-dt-naive",
+        "memory_type": "context",
+        "content": {"k": "v"},
+        "expiration": future_utc.replace(tzinfo=None),
+    }
+    manager.memory_cache["bad-clear"] = {
+        "uid": "bad-clear",
+        "memory_type": "context",
+        "content": {"k": "v"},
+        "expires_at": "corrupt",
+    }
+
+    cleared = manager.clear_expired_memories()
+    assert cleared == 3
+    assert set(manager.memory_cache) == {"future-naive", "future-dt-naive"}
+    assert len(manager.find_by_content({"k": "v"})) == 2
+
+
+def test_structured_memory_manager_db_path_fail_closed_and_utc_clear():
+    recorded = {}
+
+    class FakeDB:
+        def get_memory_entry_by_uid(self, uid):
+            return {
+                "uid": uid,
+                "memory_type": "context",
+                "content": {"ok": False},
+                "expiration": "not-a-date",
+            }
+
+        def find_memory_entries(self, filters, limit=100, offset=0):
+            return [
+                {
+                    "uid": "db-bad",
+                    "memory_type": "context",
+                    "key": "k-bad",
+                    "content": {"ok": False},
+                    "expiration": "still-bad",
+                },
+                {
+                    "uid": "db-ok",
+                    "memory_type": "context",
+                    "key": "k-ok",
+                    "content": {"ok": True},
+                    "expiration": (
+                        datetime.now(UTC) + timedelta(minutes=10)
+                    ).isoformat(),
+                },
+            ]
+
+        def clear_expired_memories(self, now):
+            recorded["now"] = now
+            return 1
+
+    manager = StructuredMemoryManager()
+    manager.set_db_manager(FakeDB())
+
+    assert manager.get_memory("db-bad") is None
+    assert manager.get_memory_by_key("k-bad") is None
+    found = manager.find_memories({"memory_type": "context"})
+    assert [m["uid"] for m in found] == ["db-ok"]
+    assert manager.clear_expired_memories() == 1
+    assert recorded["now"].utcoffset() == timedelta(0)

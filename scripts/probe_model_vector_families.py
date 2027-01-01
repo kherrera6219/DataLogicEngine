@@ -116,7 +116,9 @@ def main():
             query_embeddings=[query], n_results=1, include=["embeddings", "distances"]
         )
         distance = rows["distances"][0][0]
-        expected = 1.0 - sum(a * b for a, b in zip(query, rows["embeddings"][0][0]))
+        expected = 1.0 - sum(
+            a * b for a, b in zip(query, rows["embeddings"][0][0], strict=True)
+        )
         assert abs(distance - expected) < 0.0001
     print(
         json.dumps(

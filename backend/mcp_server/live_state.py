@@ -6,6 +6,12 @@ import json
 import time
 from typing import Any
 
+from backend.observability.context import (
+    current_parent_span_id,
+    current_span_id,
+    current_trace_id,
+)
+
 
 class MCPLiveStateUnavailable(RuntimeError):
     """Raised when required Redis MCP live state cannot be reached."""
@@ -42,7 +48,36 @@ class RedisMCPLiveState:
     def events_key(self) -> str:
         return f"{self.prefix}:events"
 
-    def record_lifecycle(self, server_id: str, event_type: str, status: str) -> None:
+    @staticmethod
+    def _attach_local_trace(
+        event: dict[str, str],
+        *,
+        trace_id: str | None = None,
+        span_id: str | None = None,
+        parent_span_id: str | None = None,
+    ) -> None:
+        active_trace = trace_id if trace_id is not None else current_trace_id()
+        active_span = span_id if span_id is not None else current_span_id()
+        active_parent = (
+            parent_span_id if parent_span_id is not None else current_parent_span_id()
+        )
+        if active_trace is not None:
+            event["trace_id"] = str(active_trace)
+        if active_span is not None:
+            event["span_id"] = str(active_span)
+        if active_parent is not None:
+            event["parent_span_id"] = str(active_parent)
+
+    def record_lifecycle(
+        self,
+        server_id: str,
+        event_type: str,
+        status: str,
+        *,
+        trace_id: str | None = None,
+        span_id: str | None = None,
+        parent_span_id: str | None = None,
+    ) -> None:
         event = {
             "kind": "lifecycle",
             "server_id": str(server_id),
@@ -50,9 +85,24 @@ class RedisMCPLiveState:
             "status": str(status),
             "updated_at_epoch": str(int(time.time())),
         }
+        self._attach_local_trace(
+            event,
+            trace_id=trace_id,
+            span_id=span_id,
+            parent_span_id=parent_span_id,
+        )
         self._record(f"{self.prefix}:server:{server_id}:state", event)
 
-    def record_execution(self, server_id: str, execution_id: str, status: str) -> None:
+    def record_execution(
+        self,
+        server_id: str,
+        execution_id: str,
+        status: str,
+        *,
+        trace_id: str | None = None,
+        span_id: str | None = None,
+        parent_span_id: str | None = None,
+    ) -> None:
         event = {
             "kind": "execution",
             "server_id": str(server_id),
@@ -60,6 +110,12 @@ class RedisMCPLiveState:
             "status": str(status),
             "updated_at_epoch": str(int(time.time())),
         }
+        self._attach_local_trace(
+            event,
+            trace_id=trace_id,
+            span_id=span_id,
+            parent_span_id=parent_span_id,
+        )
         self._record(f"{self.prefix}:execution:{execution_id}:state", event)
 
     def _record(self, state_key: str, event: dict[str, str]) -> None:

@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-005 |
 | Title | Open production work and release blockers |
-| Document version | v1.39.21 |
+| Document version | v1.39.22 |
 | Last updated | 2026-12-31 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -136,6 +136,19 @@ the original open status.
 
 - [ ] **CHAT-QC-06** Complete the [installed checks](#testing-the-prepared-build)
       for the verified candidate. Keep installed and live-provider results separate.
+- [x] **UP-6.1 / UP-6.2 / UP-6.3 documentation & tooling pass (2026-12-31):**
+      documented Werkzeug `make_server` vs Waitress + `ADR-0010` 5-service
+      trade-offs + UP-6.5 DB pool formula & persona cache note
+      (`docs/ARCHITECTURE.md`, `docs/DEPLOYMENT_HARDENING.md`); published
+      approved numeric RPO (`24h` daily / `0` graceful) & RTO (`30m`) with
+      isolated 6-component `.dlebackup` CLI tests
+      (`tests/storage/test_restore_managed_backup.py`; December 26 hold stays
+      open pending physical clean-VM Windows 11 drill); created
+      `docs/RELEASE_SIGNING.md` (`DLE-09-029`, pending register sync) and
+      hardened deterministic build flags (`frontend/electron-builder.yml`,
+      `frontend/build_installer.ps1`,
+      `.github/workflows/release-installer-signing.yml`). `production_authorized`
+      remains `false`, `CP19-M` and `CHAT-QC-06` remain open.
 - [x] Record the [failed npm audit and approved correction](docs/VERIFICATION_VALIDATION_REPORT.md#frontend-dependency-audit).
       Check both runtime and development dependencies without exclusions.
 - [x] Confirm the corrected hosted audit, Windows packaging and both

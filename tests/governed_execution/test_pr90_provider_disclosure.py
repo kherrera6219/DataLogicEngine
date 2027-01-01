@@ -20,6 +20,7 @@ from backend.governed_execution.web_evidence import (
     apply_web_grounding,
     index_cited_web_sources,
 )
+from backend.observability.context import bound_observation_context
 from backend.llm_gateway.gateway import LLMGateway
 from backend.llm_gateway.providers.anthropic import AnthropicProvider
 from backend.llm_gateway.providers.google import GoogleProvider
@@ -202,9 +203,12 @@ def _check_request(request, body, provider, model, system, search):
     elif provider == "google":
         path = f"/v1beta/models/{model}:generateContent"
         auth = "x-goog-api-key"
-        prompt = "User: history-marker\nAssistant: earlier-answer-marker\nUser: question-marker"
         expected = {
-            "contents": [{"parts": [{"text": prompt}], "role": "user"}],
+            "contents": [
+                {"parts": [{"text": "history-marker"}], "role": "user"},
+                {"parts": [{"text": "earlier-answer-marker"}], "role": "model"},
+                {"parts": [{"text": "question-marker"}], "role": "user"},
+            ],
             "systemInstruction": {"parts": [{"text": system}], "role": "user"},
             "generationConfig": {"temperature": 0.4, "maxOutputTokens": 1024},
         }
@@ -356,9 +360,10 @@ async def test_governed_provider_disclosure(
         gateway.db = db.session
         context = _context()
         system = context.provider_messages[0]["content"]
-        result = await _orchestrator(gateway)._execute_provider(
-            context, save_user_message=False
-        )
+        with bound_observation_context(context.request.request_id):
+            result = await _orchestrator(gateway)._execute_provider(
+                context, save_user_message=False
+            )
         assert result["ok"], result
         assert result["answer"] == _ANSWER
         assert len(captured) == 1

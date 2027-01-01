@@ -229,7 +229,7 @@ export default function DatasetExporterSettings() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="min-confidence-select">Minimum Confidence Threshold</Label>
+                  <Label htmlFor="min-confidence-select">Minimum Governance Score Threshold</Label>
                   <Select
                     id="min-confidence-select"
                     value={minConfidence}

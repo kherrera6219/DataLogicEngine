@@ -8,8 +8,13 @@ not replacements for canonical L6 or L9.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Any, Final
 
+from backend.governed_execution.contracts import (
+    LayerMetadataEnvelope,
+    ReplayManifest,
+)
 from backend.governed_execution.ten_layers import LAYER_NAMES
 
 _LAYER_DETAILS: Final[dict[str, dict[str, Any]]] = {
@@ -78,11 +83,54 @@ LAYER_CONTRACTS: Final[dict[int, dict[str, Any]]] = {
 }
 
 
+@dataclass(frozen=True, slots=True)
+class LayerContractSpec:
+    """Immutable typed specification for one governed reasoning layer."""
+
+    layer_id: str
+    layer_number: int
+    name: str
+    reads: tuple[str, ...]
+    writes: tuple[str, ...]
+    side_effects: tuple[str, ...]
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "name": self.name,
+            "reads": list(self.reads),
+            "writes": list(self.writes),
+            "side_effects": list(self.side_effects),
+        }
+
+
 def layer_contract(layer: int) -> dict[str, Any]:
     if layer not in LAYER_CONTRACTS:
         raise KeyError(f"unknown_layer:{layer}")
     return dict(LAYER_CONTRACTS[layer])
 
 
+def typed_layer_contract(layer: int) -> LayerContractSpec:
+    raw = layer_contract(layer)
+    return LayerContractSpec(
+        layer_id=f"L{layer}",
+        layer_number=layer,
+        name=str(raw["name"]),
+        reads=tuple(raw["reads"]),
+        writes=tuple(raw["writes"]),
+        side_effects=tuple(raw["side_effects"]),
+    )
+
+
 def all_layer_ids() -> list[int]:
     return sorted(LAYER_CONTRACTS)
+
+
+__all__ = [
+    "LAYER_CONTRACTS",
+    "LayerContractSpec",
+    "LayerMetadataEnvelope",
+    "ReplayManifest",
+    "all_layer_ids",
+    "layer_contract",
+    "typed_layer_contract",
+]

@@ -1,8 +1,15 @@
 #!/usr/bin/env python3
 """
-Universal Knowledge Graph (UKG) SOC 2 Compliance Report Generator
+INTERNAL / UNQUALIFIED DIAGNOSTIC HELPER — NOT A SOC 2 REPORT.
 
-This script generates a comprehensive SOC 2 Type 2 compliance report for the UKG system.
+DataLogicEngine is installed software, not a hosted service organization;
+SOC 2 Type I / II attestations do not apply (see
+``docs/compliance/STANDARDS_BLUEPRINT.md``).
+
+This legacy helper wraps local ``SOC2ComplianceManager`` self-assessment
+events into a diagnostic JSON file. It does NOT produce an audit, attestation,
+management assertion, or compliance percentage (no simulated ``90%`` or
+``66.67%`` effectiveness scores).
 """
 
 import os
@@ -10,8 +17,7 @@ import sys
 import json
 import logging
 import argparse
-from datetime import datetime, timedelta
-import uuid
+from datetime import UTC, datetime, timedelta
 
 # Configure logging
 logging.basicConfig(
@@ -71,14 +77,17 @@ def generate_report(
     Returns:
         Path to the generated report
     """
-    logger.info("Generating SOC 2 compliance report")
+    logger.warning(
+        "Running internal unqualified diagnostic helper (NOT a SOC 2 audit, "
+        "attestation, or compliance percentage)."
+    )
 
     # Set default dates if not provided
     if end_date is None:
-        end_date = datetime.now()
+        end_date = datetime.now(UTC)
 
     if start_date is None:
-        # Default to 6 months for a Type 2 report
+        # Default to 6 months for diagnostic window
         start_date = end_date - timedelta(days=180)
 
     # Get the compliance manager
@@ -89,22 +98,32 @@ def generate_report(
         start_date=start_date, end_date=end_date
     )
 
-    # Add additional report sections
+    # Explicitly mark output as an internal unqualified diagnostic artifact
+    report["report_classification"] = "internal_unqualified_diagnostic_stub"
+    report["is_soc2_report"] = False
+    report["certification_claim"] = False
+    report["independent_assessment"] = False
+    report["notice"] = (
+        "Internal unqualified diagnostic helper only. Contains no simulated "
+        "compliance percentage, audit opinion, or management assertion."
+    )
     report["report_type"] = report_type
-    report["organization"] = "Universal Knowledge Graph (UKG)"
+    report["organization"] = "DataLogicEngine (installed software)"
     report["scope"] = {
-        "services_included": "UKG Enterprise System, including API services and data processing components",
-        "locations": "Primary cloud-based deployment",
+        "services_included": (
+            "Local self-assessment diagnostic events only; NOT a hosted SOC 2 service scope"
+        ),
+        "locations": "Customer-controlled workstation, server, or VM",
         "system_components": [
-            "UKG API Gateway",
-            "Authentication Services",
-            "Data Processing Engine",
-            "Knowledge Graph Database",
-            "User Interface Components",
+            "Local API listener (loopback default)",
+            "Desktop authentication services",
+            "Data processing engine",
+            "Local app-owned data stores",
+            "User interface components",
         ],
     }
 
-    # Add control assessment summary
+    # Control assessment summary (no fabricated effectiveness percentages)
     report["control_assessment"] = {
         "security": assess_controls("security"),
         "availability": assess_controls("availability"),
@@ -113,19 +132,13 @@ def generate_report(
         "privacy": assess_controls("privacy"),
     }
 
-    # Add security incident summary
+    # No fabricated security incidents or system change approvals
     report["security_incidents"] = get_security_incidents(start_date, end_date)
-
-    # Add system changes
     report["system_changes"] = get_system_changes(start_date, end_date)
 
-    # Add management assertion
-    report["management_assertion"] = {
-        "statement": "Management confirms that the controls specified in the Universal Knowledge Graph SOC 2 Type 2 report were suitably designed and operated effectively throughout the reporting period.",
-        "signed_by": "UKG System Administrator",
-        "position": "Chief Technology Officer",
-        "date": datetime.now().isoformat(),
-    }
+    # No management assertion emitted by an automated diagnostic script
+    report["management_assertion"] = None
+    report["management_assertion_status"] = "not_applicable_unqualified_helper"
 
     # Generate report file
     report_id = report["report_id"]
@@ -157,17 +170,12 @@ def generate_report(
 
 def assess_controls(category):
     """
-    Assess controls for a specific category.
+    Return an honest unmeasured placeholder for a control category.
 
-    Args:
-        category: The control category to assess
-
-    Returns:
-        Assessment results for the controls in that category
+    Simulated effectiveness percentages (e.g. ``90%`` / ``66.67%``) are
+    intentionally disabled: this script is an internal unqualified diagnostic
+    helper, not a SOC 2 assessment.
     """
-    # In a real implementation, this would perform actual control assessments
-    # For now, we'll return simulated data
-
     control_counts = {
         "security": 15,
         "availability": 12,
@@ -175,128 +183,51 @@ def assess_controls(category):
         "confidentiality": 8,
         "privacy": 7,
     }
-
-    total_controls = control_counts.get(category, 10)
-
-    # Simulate a high compliance rate with a few controls needing attention
-    effective_controls = int(total_controls * 0.9)
-    ineffective_controls = total_controls - effective_controls
-
+    total_controls = control_counts.get(category, 0)
     return {
+        "status": "not_measured",
         "total_controls": total_controls,
-        "effective": effective_controls,
-        "ineffective": ineffective_controls,
-        "not_tested": 0,
-        "effectiveness_percentage": round(
-            (effective_controls / total_controls) * 100, 1
+        "effective": None,
+        "ineffective": None,
+        "not_tested": total_controls,
+        "effectiveness_percentage": None,
+        "notable_findings": [],
+        "note": (
+            "Internal unqualified diagnostic helper only; simulated compliance "
+            "percentages have been removed."
         ),
-        "notable_findings": [
-            {
-                "control_id": f"{category.upper()[:3]}-{ineffective_controls}",
-                "description": f"Improvement needed in {category} documentation and testing",
-                "remediation": "Implement additional documentation and testing procedures",
-                "status": "in_progress",
-            }
-        ]
-        if ineffective_controls > 0
-        else [],
     }
 
 
 def get_security_incidents(start_date, end_date):
-    """
-    Get security incidents during the reporting period.
-
-    Args:
-        start_date: Start date of the reporting period
-        end_date: End date of the reporting period
-
-    Returns:
-        List of security incidents
-    """
-    # In a real implementation, this would retrieve actual security incidents
-    # For now, we'll return simulated data
-
-    # Most SOC 2 reports aim to show minimal or well-handled incidents
-    # We'll simulate 1-2 minor incidents that were properly addressed
-
-    # Generate a random date in the reporting period
-    incident_date = start_date + timedelta(days=(end_date - start_date).days // 2)
-
-    return [
-        {
-            "incident_id": str(uuid.uuid4()),
-            "date": incident_date.isoformat(),
-            "type": "attempted_unauthorized_access",
-            "description": "Detected unusual login attempts from unrecognized IP addresses",
-            "impact": "None - No unauthorized access was achieved",
-            "response": "Account lockouts were triggered, security notifications were sent, and IP addresses were blocked",
-            "resolution_date": (incident_date + timedelta(hours=2)).isoformat(),
-            "root_cause": "Credential stuffing attempt using publicly available username/password combinations",
-            "preventive_measures": "Enhanced rate limiting and implemented additional CAPTCHA challenges for login attempts",
-        }
-    ]
+    """Return an empty list; fabricated incident records are prohibited."""
+    return []
 
 
 def get_system_changes(start_date, end_date):
-    """
-    Get system changes during the reporting period.
-
-    Args:
-        start_date: Start date of the reporting period
-        end_date: End date of the reporting period
-
-    Returns:
-        List of system changes
-    """
-    # In a real implementation, this would retrieve actual system changes
-    # For now, we'll return simulated data
-
-    return [
-        {
-            "change_id": str(uuid.uuid4()),
-            "date": (start_date + timedelta(days=30)).isoformat(),
-            "type": "system_upgrade",
-            "description": "Upgraded security monitoring system to latest version",
-            "risk_assessment": "Low risk - Planned maintenance with minimal impact",
-            "testing": "Completed regression testing in development environment",
-            "approval": "Approved by Change Advisory Board",
-        },
-        {
-            "change_id": str(uuid.uuid4()),
-            "date": (start_date + timedelta(days=90)).isoformat(),
-            "type": "policy_update",
-            "description": "Updated data retention policies to comply with latest regulations",
-            "risk_assessment": "Low risk - Policy change with no system impact",
-            "testing": "N/A - Policy change only",
-            "approval": "Approved by Compliance Committee",
-        },
-        {
-            "change_id": str(uuid.uuid4()),
-            "date": (start_date + timedelta(days=150)).isoformat(),
-            "type": "security_enhancement",
-            "description": "Implemented additional encryption for data at rest",
-            "risk_assessment": "Medium risk - Changes to core data storage systems",
-            "testing": "Completed comprehensive testing in staging environment",
-            "approval": "Approved by Security Committee and CTO",
-        },
-    ]
+    """Return an empty list; fabricated change-approval records are prohibited."""
+    return []
 
 
 def parse_args():
     """Parse command line arguments."""
-    parser = argparse.ArgumentParser(description="Generate a SOC 2 compliance report")
+    parser = argparse.ArgumentParser(
+        description=(
+            "Internal unqualified diagnostic helper for local control-map events "
+            "(NOT a SOC 2 audit or certification report)."
+        )
+    )
 
     parser.add_argument(
         "--start-date",
         help="Start date for the report period (YYYY-MM-DD)",
-        type=lambda d: datetime.strptime(d, "%Y-%m-%d"),
+        type=lambda d: datetime.strptime(d, "%Y-%m-%d").replace(tzinfo=UTC),
     )
 
     parser.add_argument(
         "--end-date",
         help="End date for the report period (YYYY-MM-DD)",
-        type=lambda d: datetime.strptime(d, "%Y-%m-%d"),
+        type=lambda d: datetime.strptime(d, "%Y-%m-%d").replace(tzinfo=UTC),
     )
 
     parser.add_argument(

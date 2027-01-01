@@ -107,8 +107,8 @@ def test_support_copy_and_public_trace_exclude_both_records(
 ):
     monkeypatch.setattr(app.extensions["dle_runtime"], "runtime_root", tmp_path)
     monkeypatch.setattr(support_bundle, "run_command", lambda *a, **kw: "unavailable")
-    monkeypatch.setattr(support_bundle, "resource_snapshot", lambda root: {})
-    monkeypatch.setattr(support_bundle, "system_snapshot", lambda: {})
+    monkeypatch.setattr(support_bundle, "resource_snapshot", lambda root, **_kw: {})
+    monkeypatch.setattr(support_bundle, "system_snapshot", lambda **_kw: {})
     monkeypatch.setattr(support_bundle, "safe_environment", lambda: {})
     monkeypatch.setattr(support_bundle.socket, "gethostname", lambda: "fixture")
     logs = tmp_path / "logs"

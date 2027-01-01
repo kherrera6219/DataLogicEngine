@@ -14,7 +14,9 @@ import hashlib
 import hmac
 import ipaddress
 import re
+import secrets
 from contextlib import contextmanager
+from dataclasses import dataclass
 from datetime import datetime, UTC, timedelta
 from pathlib import Path
 from typing import Dict, List, Any, Optional
@@ -134,6 +136,28 @@ def _is_within(path: str, root: str) -> bool:
         return False
 
 
+def _is_production_or_desktop_runtime() -> bool:
+    """Return True when running under the production or desktop runtime profile."""
+    flask_env = (os.environ.get("FLASK_ENV") or "").strip().lower()
+    desktop_raw = (os.environ.get("IS_DESKTOP_APP") or "").strip().lower()
+    return flask_env == "production" or desktop_raw in {"1", "true", "yes", "on"}
+
+
+_MAX_CACHED_TAIL_LINE_BYTES = 65_536
+
+
+@dataclass(frozen=True, slots=True)
+class _ReplicaTailCache:
+    """Cached verified replica tail state for O(1) steady-state appends."""
+
+    path: str
+    size: int
+    tail_hash: str
+    stat_key: tuple[int, int, int, int, int]
+    last_line_offset: int
+    last_line_bytes: bytes
+
+
 class AuditLogger:
     """
     Audit Logger for UKG Enterprise System
@@ -160,31 +184,44 @@ class AuditLogger:
         self.current_log_file = os.path.join(
             self.log_dir, f"audit_{self.current_date}.jsonl"
         )
-        self.immutable_replica_enabled = (
-            bool(self.config.get("immutable_replica_enabled"))
-            if "immutable_replica_enabled" in self.config
-            else str(os.environ.get("AUDIT_IMMUTABLE_REPLICA_ENABLED", "false"))
-            .strip()
-            .lower()
-            in {"1", "true", "yes", "on"}
-        )
+        is_prod_or_desktop = _is_production_or_desktop_runtime()
+        if "immutable_replica_enabled" in self.config:
+            self.immutable_replica_enabled = bool(
+                self.config.get("immutable_replica_enabled")
+            )
+        else:
+            default_replica = "true" if is_prod_or_desktop else "false"
+            self.immutable_replica_enabled = str(
+                os.environ.get("AUDIT_IMMUTABLE_REPLICA_ENABLED", default_replica)
+            ).strip().lower() in {"1", "true", "yes", "on"}
         self.immutable_replica_dir = self.config.get(
             "immutable_replica_dir",
             os.environ.get("AUDIT_IMMUTABLE_REPLICA_DIR", "logs/audit_immutable"),
         )
-        self.immutable_hmac_secret = str(
+        configured_secret = str(
             self.config.get("immutable_hmac_secret")
             or os.environ.get("AUDIT_IMMUTABLE_HMAC_SECRET")
-            or os.environ.get("SESSION_SECRET")
             or ""
         ).strip()
+        self._immutable_hmac_secret_configured = bool(configured_secret)
+        if self.immutable_replica_enabled and not configured_secret:
+            if is_prod_or_desktop:
+                raise AuditReplicaError(
+                    "AUDIT_IMMUTABLE_HMAC_SECRET is required when the immutable audit replica is enabled in production/desktop runtime"
+                )
+            configured_secret = secrets.token_hex(32)
+            logger.warning(
+                "Using ephemeral HMAC secret for immutable audit replica outside production/desktop runtime; set AUDIT_IMMUTABLE_HMAC_SECRET for cross-process verification."
+            )
+        self.immutable_hmac_secret = configured_secret
         self._immutable_last_hash = ""
+        self._replica_tail_cache: Optional[_ReplicaTailCache] = None
         if self.immutable_replica_enabled:
             os.makedirs(self.immutable_replica_dir, exist_ok=True)
 
         # Initialize log rotation thread
         self.log_rotation_active = False
-        self.log_rotation_thread = None
+        self.log_rotation_thread: Optional[threading.Thread] = None
         self._rotation_stop_event = threading.Event()
         self._write_lock = threading.Lock()
         self._managed_handlers: List[logging.Handler] = []
@@ -221,8 +258,11 @@ class AuditLogger:
         """Stop the log rotation thread"""
         self.log_rotation_active = False
         self._rotation_stop_event.set()
-        if self.log_rotation_thread:
-            self.log_rotation_thread.join(timeout=1)
+        thread = self.log_rotation_thread
+        if thread is not None:
+            thread.join(timeout=1)
+            if thread.is_alive():
+                logger.warning("Audit log rotation thread did not stop within timeout")
         for handler in list(self._managed_handlers):
             try:
                 logger.removeHandler(handler)
@@ -269,61 +309,168 @@ class AuditLogger:
         self, event_hash: str, previous_replica_hash: str, replica_timestamp: str
     ) -> str:
         seed = f"{event_hash}|{previous_replica_hash}|{replica_timestamp}"
-        if self.immutable_hmac_secret:
-            return hmac.new(
-                self.immutable_hmac_secret.encode("utf-8"),
-                seed.encode("utf-8"),
-                hashlib.sha256,
-            ).hexdigest()
-        return hashlib.sha256(seed.encode()).hexdigest()
+        if not self.immutable_hmac_secret:
+            raise AuditReplicaError("audit_replica_hmac_secret_missing")
+        return hmac.new(
+            self.immutable_hmac_secret.encode("utf-8"),
+            seed.encode("utf-8"),
+            hashlib.sha256,
+        ).hexdigest()
 
-    def _verified_replica_tail(self, path: Path) -> str:
-        """Verify the on-disk chain before continuing an externally changed file."""
+    def _replica_hash_matches(
+        self,
+        stored_hash: str,
+        event_hash: str,
+        previous_replica_hash: str,
+        replica_timestamp: str,
+    ) -> bool:
+        expected = self._compute_immutable_replica_hash(
+            event_hash, previous_replica_hash, replica_timestamp
+        )
+        if hmac.compare_digest(stored_hash, expected):
+            return True
+        if not self._immutable_hmac_secret_configured:
+            # Preserve read compatibility for historical unsalted SHA-256 entries
+            # only when no dedicated HMAC secret is configured.
+            seed = f"{event_hash}|{previous_replica_hash}|{replica_timestamp}"
+            legacy = hashlib.sha256(seed.encode("utf-8")).hexdigest()
+            return hmac.compare_digest(stored_hash, legacy)
+        return False
+
+    @staticmethod
+    def _stat_key(stat_result: os.stat_result) -> tuple[int, int, int, int, int]:
+        return (
+            stat_result.st_dev,
+            stat_result.st_ino,
+            stat_result.st_size,
+            stat_result.st_mtime_ns,
+            stat_result.st_ctime_ns,
+        )
+
+    def _verified_replica_tail(self, path: Path, *, force_verify: bool = False) -> str:
+        """Verify the on-disk chain before continuing an externally changed file.
+
+        Caches verified ``(size, tail_hash)`` under ``_replica_guard()`` and
+        re-verifies the full chain only on startup, rollover, stat mismatch,
+        tail-line mismatch, or ``force_verify=True``.
+        """
+        resolved = str(path.resolve())
         if not path.exists():
+            if self._replica_tail_cache is not None and (
+                self._replica_tail_cache.path == resolved
+            ):
+                self._replica_tail_cache = None
             return ""
-        previous = ""
         try:
-            with path.open("r", encoding="utf-8") as stream:
-                for line in stream:
-                    if not line.endswith("\n"):
+            current_stat = path.stat()
+        except OSError as exc:
+            self._replica_tail_cache = None
+            raise AuditReplicaError("audit_replica_read_failed") from exc
+
+        current_stat_key = self._stat_key(current_stat)
+        cache = self._replica_tail_cache
+        if (
+            not force_verify
+            and cache is not None
+            and cache.path == resolved
+            and cache.size == current_stat.st_size
+            and cache.stat_key == current_stat_key
+        ):
+            if current_stat.st_size == 0 and cache.tail_hash == "":
+                return ""
+            try:
+                with path.open("rb") as stream:
+                    stream.seek(cache.last_line_offset)
+                    tail_bytes = stream.read(len(cache.last_line_bytes) + 1)
+                if tail_bytes == cache.last_line_bytes:
+                    return cache.tail_hash
+            except OSError as exc:
+                self._replica_tail_cache = None
+                raise AuditReplicaError("audit_replica_read_failed") from exc
+
+        previous = ""
+        last_line_offset = 0
+        last_line_bytes = b""
+        try:
+            with path.open("rb") as stream:
+                while True:
+                    offset = stream.tell()
+                    raw_line = stream.readline()
+                    if not raw_line:
+                        break
+                    if not raw_line.endswith(b"\n"):
                         raise AuditReplicaError("audit_replica_incomplete_record")
+                    line = raw_line.decode("utf-8")
                     if not line.strip():
                         continue
                     entry = json.loads(line)
                     event = dict(entry["event"])
                     event.pop("hash", None)
                     event_hash = self._hash_json(event)
-                    if (
-                        entry["event_hash"] != event_hash
-                        or entry["previous_replica_hash"] != previous
+                    if not hmac.compare_digest(
+                        str(entry["event_hash"]), event_hash
+                    ) or not hmac.compare_digest(
+                        str(entry["previous_replica_hash"]), previous
                     ):
                         raise AuditReplicaError("audit_replica_integrity_failure")
-                    expected = self._compute_immutable_replica_hash(
-                        event_hash, previous, entry["replica_timestamp"]
-                    )
-                    if entry["replica_hash"] != expected:
+                    stored_replica_hash = str(entry["replica_hash"])
+                    if not self._replica_hash_matches(
+                        stored_replica_hash,
+                        event_hash,
+                        previous,
+                        str(entry["replica_timestamp"]),
+                    ):
                         raise AuditReplicaError("audit_replica_integrity_failure")
-                    previous = expected
+                    previous = stored_replica_hash
+                    last_line_offset = offset
+                    last_line_bytes = raw_line
+            verified_stat = path.stat()
+        except AuditReplicaError:
+            self._replica_tail_cache = None
+            raise
         except (ValueError, TypeError, KeyError, UnicodeError) as exc:
+            self._replica_tail_cache = None
             raise AuditReplicaError("audit_replica_integrity_failure") from exc
         except OSError as exc:
+            self._replica_tail_cache = None
             raise AuditReplicaError("audit_replica_read_failed") from exc
+
+        if not force_verify and len(last_line_bytes) <= _MAX_CACHED_TAIL_LINE_BYTES:
+            self._replica_tail_cache = _ReplicaTailCache(
+                path=resolved,
+                size=verified_stat.st_size,
+                tail_hash=previous,
+                stat_key=self._stat_key(verified_stat),
+                last_line_offset=last_line_offset,
+                last_line_bytes=last_line_bytes,
+            )
         return previous
 
-    def verify_replica_chain(
-        self, replica_file: Optional[str] = None
-    ) -> Dict[str, str]:
-        """Verify a daily replica's hash chain and raise at the first broken link.
+    def _daily_checkpoint_path(self, day: Optional[str] = None) -> str:
+        target_day = day or self.current_date
+        return os.path.join(
+            self.immutable_replica_dir, f"audit_checkpoint_{target_day}.json"
+        )
 
-        Returns a mapping of verified event hash to event id. Raises
-        ``AuditChainError`` naming the file, line, event and reason for an
-        altered entry (``event_hash_mismatch`` / ``replica_hash_mismatch``), a
-        removed or reordered entry (``previous_hash_mismatch``), a truncated
-        record (``incomplete_record``) or an unreadable record
-        (``invalid_record``).
-        """
+    def _compute_checkpoint_signature(self, payload: Dict[str, Any]) -> str:
+        if not self.immutable_hmac_secret:
+            raise AuditReplicaError("audit_replica_hmac_secret_missing")
+        canonical = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode(
+            "utf-8"
+        )
+        return hmac.new(
+            self.immutable_hmac_secret.encode("utf-8"),
+            canonical,
+            hashlib.sha256,
+        ).hexdigest()
+
+    def _verify_replica_chain_with_hashes(
+        self, replica_file: Optional[str] = None
+    ) -> tuple[Dict[str, str], List[str]]:
+        """Single O(n) pass verifying a daily replica chain and collecting replica hashes."""
         path = replica_file or self._immutable_log_file_path()
         verified: Dict[str, str] = {}
+        replica_hashes: List[str] = []
         previous = ""
         try:
             stream = open(path, "r", encoding="utf-8")
@@ -359,33 +506,195 @@ class AuditLogger:
                         event_id=event_id,
                         reason="invalid_record",
                     ) from exc
-                if self._hash_json(event) != stored_event_hash:
+                if not hmac.compare_digest(self._hash_json(event), stored_event_hash):
                     raise AuditChainError(
                         file=path,
                         line=number,
                         event_id=event_id,
                         reason="event_hash_mismatch",
                     )
-                if stored_previous != previous:
+                if not hmac.compare_digest(stored_previous, previous):
                     raise AuditChainError(
                         file=path,
                         line=number,
                         event_id=event_id,
                         reason="previous_hash_mismatch",
                     )
-                expected = self._compute_immutable_replica_hash(
-                    stored_event_hash, previous, replica_timestamp
-                )
-                if stored_replica_hash != expected:
+                if not self._replica_hash_matches(
+                    stored_replica_hash,
+                    stored_event_hash,
+                    previous,
+                    replica_timestamp,
+                ):
                     raise AuditChainError(
                         file=path,
                         line=number,
                         event_id=event_id,
                         reason="replica_hash_mismatch",
                     )
-                previous = expected
+                previous = stored_replica_hash
                 verified[stored_event_hash] = str(event_id or "")
+                replica_hashes.append(stored_replica_hash)
+        return verified, replica_hashes
+
+    def verify_replica_chain(
+        self, replica_file: Optional[str] = None
+    ) -> Dict[str, str]:
+        """Verify a daily replica's hash chain and raise at the first broken link.
+
+        Returns a mapping of verified event hash to event id. Raises
+        ``AuditChainError`` naming the file, line, event and reason for an
+        altered entry (``event_hash_mismatch`` / ``replica_hash_mismatch``), a
+        removed or reordered entry (``previous_hash_mismatch``), a truncated
+        record (``incomplete_record``) or an unreadable record
+        (``invalid_record``).
+        """
+        verified, _ = self._verify_replica_chain_with_hashes(replica_file)
         return verified
+
+    def write_daily_checkpoint(self, day: Optional[str] = None) -> Dict[str, Any]:
+        """Write an HMAC-signed daily checkpoint anchor for a verified replica chain."""
+        if not self.immutable_replica_enabled:
+            raise AuditReplicaError("audit_replica_disabled")
+        target_day = day or self.current_date
+        if not re.fullmatch(r"\d{8}", target_day):
+            raise ValueError("checkpoint_day_invalid")
+        replica_path = os.path.join(
+            self.immutable_replica_dir, f"audit_immutable_{target_day}.jsonl"
+        )
+        checkpoint_path = self._daily_checkpoint_path(target_day)
+        with _replica_guard(self.immutable_replica_dir):
+            _, replica_hashes = self._verify_replica_chain_with_hashes(replica_path)
+            payload: Dict[str, Any] = {
+                "schema": "dle.audit-checkpoint.v1",
+                "day": target_day,
+                "entry_count": len(replica_hashes),
+                "tail_hash": replica_hashes[-1] if replica_hashes else "",
+                "created_at": datetime.now(UTC).isoformat(),
+            }
+            signed = {
+                **payload,
+                "signature": self._compute_checkpoint_signature(payload),
+            }
+            tmp_path = f"{checkpoint_path}.{uuid.uuid4().hex}.tmp"
+            try:
+                with open(tmp_path, "x", encoding="utf-8") as stream:
+                    json.dump(signed, stream, sort_keys=True, indent=2)
+                    stream.write("\n")
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                os.replace(tmp_path, checkpoint_path)
+            finally:
+                if os.path.exists(tmp_path):
+                    os.unlink(tmp_path)
+        return signed
+
+    def _validate_checkpoint_against_hashes(
+        self,
+        *,
+        target_day: str,
+        checkpoint_path: str,
+        replica_hashes: List[str],
+        strict_exact_count: bool = False,
+    ) -> Dict[str, Any]:
+        try:
+            raw = Path(checkpoint_path).read_text(encoding="utf-8")
+        except OSError as exc:
+            raise AuditChainError(
+                file=checkpoint_path,
+                line=None,
+                event_id=None,
+                reason="checkpoint_unreadable",
+            ) from exc
+        try:
+            checkpoint = json.loads(raw)
+            if not isinstance(checkpoint, dict):
+                raise ValueError("checkpoint_not_object")
+            signature = checkpoint["signature"]
+            schema = checkpoint["schema"]
+            cp_day = checkpoint["day"]
+            entry_count = checkpoint["entry_count"]
+            tail_hash = checkpoint["tail_hash"]
+            created_at = checkpoint["created_at"]
+            if (
+                schema != "dle.audit-checkpoint.v1"
+                or cp_day != target_day
+                or type(entry_count) is not int
+                or entry_count < 0
+                or not isinstance(tail_hash, str)
+                or not isinstance(created_at, str)
+                or not isinstance(signature, str)
+            ):
+                raise ValueError("checkpoint_fields_invalid")
+        except (ValueError, TypeError, KeyError) as exc:
+            raise AuditChainError(
+                file=checkpoint_path,
+                line=None,
+                event_id=None,
+                reason="checkpoint_invalid",
+            ) from exc
+
+        unsigned = {
+            key: value for key, value in checkpoint.items() if key != "signature"
+        }
+        expected_sig = self._compute_checkpoint_signature(unsigned)
+        if not hmac.compare_digest(signature, expected_sig):
+            raise AuditChainError(
+                file=checkpoint_path,
+                line=None,
+                event_id=None,
+                reason="checkpoint_signature_invalid",
+            )
+        if len(replica_hashes) < entry_count or (
+            strict_exact_count and len(replica_hashes) != entry_count
+        ):
+            raise AuditChainError(
+                file=checkpoint_path,
+                line=entry_count,
+                event_id=None,
+                reason="checkpoint_count_mismatch",
+            )
+        actual_anchor = replica_hashes[entry_count - 1] if entry_count > 0 else ""
+        if not hmac.compare_digest(actual_anchor, tail_hash):
+            raise AuditChainError(
+                file=checkpoint_path,
+                line=entry_count,
+                event_id=None,
+                reason="checkpoint_tail_hash_mismatch",
+            )
+        return {
+            "verified": True,
+            "day": target_day,
+            "checkpoint_file": checkpoint_path,
+            "checkpoint_entry_count": entry_count,
+            "replica_entry_count": len(replica_hashes),
+            "tail_hash": tail_hash,
+        }
+
+    def verify_daily_checkpoint(
+        self,
+        day: Optional[str] = None,
+        checkpoint_file: Optional[str] = None,
+        *,
+        strict_exact_count: bool = False,
+    ) -> Dict[str, Any]:
+        """Verify a daily replica chain against its HMAC-signed checkpoint anchor."""
+        if not self.immutable_replica_enabled:
+            raise AuditReplicaError("audit_replica_disabled")
+        target_day = day or self.current_date
+        if not re.fullmatch(r"\d{8}", target_day):
+            raise ValueError("checkpoint_day_invalid")
+        replica_path = os.path.join(
+            self.immutable_replica_dir, f"audit_immutable_{target_day}.jsonl"
+        )
+        checkpoint_path = checkpoint_file or self._daily_checkpoint_path(target_day)
+        _, replica_hashes = self._verify_replica_chain_with_hashes(replica_path)
+        return self._validate_checkpoint_against_hashes(
+            target_day=target_day,
+            checkpoint_path=checkpoint_path,
+            replica_hashes=replica_hashes,
+            strict_exact_count=strict_exact_count,
+        )
 
     def _append_immutable_replica(
         self, audit_event: Dict[str, Any], *, required: bool = False
@@ -415,14 +724,33 @@ class AuditLogger:
                 "replica_hash": replica_hash,
                 "event": audit_event,
             }
+            line_text = json.dumps(replica_event) + "\n"
+            line_bytes = line_text.encode("utf-8")
             try:
-                with path.open("a", encoding="utf-8") as replica_file:
-                    replica_file.write(json.dumps(replica_event) + "\n")
+                offset = path.stat().st_size if path.exists() else 0
+                with path.open("a", encoding="utf-8", newline="\n") as replica_file:
+                    replica_file.write(line_text)
                     replica_file.flush()
                     os.fsync(replica_file.fileno())
+                after_stat = path.stat()
             except OSError as exc:
+                self._replica_tail_cache = None
                 raise AuditReplicaError("audit_replica_write_failed") from exc
             self._immutable_last_hash = replica_hash
+            if (
+                after_stat.st_size == offset + len(line_bytes)
+                and len(line_bytes) <= _MAX_CACHED_TAIL_LINE_BYTES
+            ):
+                self._replica_tail_cache = _ReplicaTailCache(
+                    path=str(path),
+                    size=after_stat.st_size,
+                    tail_hash=replica_hash,
+                    stat_key=self._stat_key(after_stat),
+                    last_line_offset=offset,
+                    last_line_bytes=line_bytes,
+                )
+            else:
+                self._replica_tail_cache = None
 
     def log_egress_start(self, *, destination_host: str, request_id: str) -> str:
         """Durably record an approved attempt before the transport can send."""
@@ -513,7 +841,7 @@ class AuditLogger:
                 for path in paths:
                     if path.is_symlink() or not path.is_file():
                         raise AuditReplicaError("egress_audit_invalid_replica_file")
-                    self._verified_replica_tail(path)
+                    self._verified_replica_tail(path, force_verify=True)
                 for path in paths:
                     with path.open("r", encoding="utf-8") as stream:
                         for line in stream:
@@ -670,8 +998,10 @@ class AuditLogger:
 
             # Write to the audit log file
             with self._write_lock:
-                with open(self.current_log_file, "a") as f:
+                with open(self.current_log_file, "a", encoding="utf-8") as f:
                     f.write(json.dumps(audit_event) + "\n")
+                    f.flush()
+                    os.fsync(f.fileno())
                 try:
                     self._append_immutable_replica(audit_event)
                 except Exception:
@@ -937,18 +1267,26 @@ class AuditLogger:
 
     def _verified_day_events(self, day: str) -> List[Dict[str, Any]]:
         """Read one day's ordinary records after verifying them (see get_audit_events)."""
-        log_file = os.path.join(self.log_dir, f"audit_{day}.jsonl")
-        if not os.path.exists(log_file):
+        if not isinstance(day, str) or not re.fullmatch(r"[0-9]{8}", day):
+            raise ValueError(f"Invalid audit partition date: {day!r}")
+        log_root = Path(self.log_dir).resolve()
+        log_file_path = (log_root / f"audit_{day}.jsonl").resolve()
+        if not log_file_path.is_relative_to(log_root):
+            raise ValueError("Resolved audit log path escapes log directory")
+        log_file = str(log_file_path)
+        if not log_file_path.exists():
             return []
         verified_hashes: Optional[Dict[str, str]] = None
         if self.immutable_replica_enabled:
-            replica_file = os.path.join(
-                self.immutable_replica_dir, f"audit_immutable_{day}.jsonl"
-            )
+            replica_root = Path(self.immutable_replica_dir).resolve()
+            replica_path = (replica_root / f"audit_immutable_{day}.jsonl").resolve()
+            if not replica_path.is_relative_to(replica_root):
+                raise ValueError(
+                    "Resolved immutable replica path escapes replica directory"
+                )
+            replica_file = str(replica_path)
             verified_hashes = (
-                self.verify_replica_chain(replica_file)
-                if os.path.exists(replica_file)
-                else {}
+                self.verify_replica_chain(replica_file) if replica_path.exists() else {}
             )
         events: List[Dict[str, Any]] = []
         with open(log_file, "r", encoding="utf-8") as stream:
@@ -1037,7 +1375,7 @@ class AuditLogger:
                 results["error"] = "Log file does not exist"
                 return results
 
-            with open(log_file, "r") as f:
+            with open(log_file, "r", encoding="utf-8") as f:
                 for line in f:
                     if line.strip():
                         results["total_entries"] += 1
@@ -1062,7 +1400,9 @@ class AuditLogger:
                             ).hexdigest()
 
                             # Verify the hash
-                            if calculated_hash == stored_hash:
+                            if hmac.compare_digest(
+                                str(calculated_hash), str(stored_hash)
+                            ):
                                 results["valid_entries"] += 1
                             else:
                                 results["invalid_entries"] += 1
@@ -1114,9 +1454,20 @@ class AuditLogger:
                     self.immutable_replica_dir, f"audit_immutable_{day}.jsonl"
                 )
                 if os.path.exists(replica_file):
-                    summary["replica_entries_verified"] += len(
-                        self.verify_replica_chain(replica_file)
+                    verified_map, replica_hashes = (
+                        self._verify_replica_chain_with_hashes(replica_file)
                     )
+                    summary["replica_entries_verified"] += len(verified_map)
+                    checkpoint_path = self._daily_checkpoint_path(day)
+                    if os.path.exists(checkpoint_path):
+                        self._validate_checkpoint_against_hashes(
+                            target_day=day,
+                            checkpoint_path=checkpoint_path,
+                            replica_hashes=replica_hashes,
+                        )
+                        summary["checkpoints_verified"] = (
+                            summary.get("checkpoints_verified", 0) + 1
+                        )
             summary["records_verified"] += len(self._verified_day_events(day))
             summary["days"].append(day)
         summary["verified"] = True
@@ -1147,7 +1498,7 @@ class AuditLogger:
                 return results
 
             previous_replica_hash = ""
-            with open(replica_file, "r") as file_obj:
+            with open(replica_file, "r", encoding="utf-8") as file_obj:
                 for line in file_obj:
                     if not line.strip():
                         continue
@@ -1160,27 +1511,27 @@ class AuditLogger:
                         event_for_hash = dict(event)
                         event_for_hash.pop("hash", None)
                         expected_event_hash = self._hash_json(event_for_hash)
-                        if stored_event_hash != expected_event_hash:
+                        if not hmac.compare_digest(
+                            stored_event_hash, expected_event_hash
+                        ):
                             raise ValueError("event_hash_mismatch")
 
-                        if (
-                            str(entry.get("previous_replica_hash") or "")
-                            != previous_replica_hash
+                        if not hmac.compare_digest(
+                            str(entry.get("previous_replica_hash") or ""),
+                            previous_replica_hash,
                         ):
                             raise ValueError("replica_chain_previous_hash_mismatch")
 
-                        expected_replica_hash = self._compute_immutable_replica_hash(
+                        stored_replica_hash = str(entry.get("replica_hash") or "")
+                        if not self._replica_hash_matches(
+                            stored_replica_hash,
                             event_hash=stored_event_hash,
                             previous_replica_hash=previous_replica_hash,
                             replica_timestamp=str(entry.get("replica_timestamp") or ""),
-                        )
-                        if (
-                            str(entry.get("replica_hash") or "")
-                            != expected_replica_hash
                         ):
                             raise ValueError("replica_hash_mismatch")
 
-                        previous_replica_hash = expected_replica_hash
+                        previous_replica_hash = stored_replica_hash
                         results["valid_entries"] += 1
                     except Exception:
                         results["invalid_entries"] += 1

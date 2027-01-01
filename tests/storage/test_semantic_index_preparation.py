@@ -39,7 +39,7 @@ class MemoryCollection:
 
     def upsert(self, *, ids, documents, metadatas, embeddings):
         for item_id, text, metadata, vector in zip(
-            ids, documents, metadatas, embeddings
+            ids, documents, metadatas, embeddings, strict=True
         ):
             assert vector == [0.6, 0.8]
             self.records[item_id] = {

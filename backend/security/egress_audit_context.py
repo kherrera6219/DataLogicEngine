@@ -2,26 +2,19 @@
 
 from __future__ import annotations
 
-import os
 from collections.abc import Callable
 
 from flask import current_app, has_app_context
 
 from backend.observability.context import current_correlation_id
-from core.security.egress_guard import EgressDenied
-
-
-class EgressAuditConfigurationError(EgressDenied):
-    """Experimental egress auditing cannot safely identify its owner or request."""
+from core.security.egress_guard import (
+    EgressAuditConfigurationError,
+    _egress_audit_enabled,
+)
 
 
 def experimental_egress_audit_enabled() -> bool:
-    setting = os.environ.get("DLE_EXPERIMENTAL_EGRESS_AUDIT", "false").strip().lower()
-    if setting in {"0", "false", "no", "off"}:
-        return False
-    if setting in {"1", "true", "yes", "on"}:
-        return True
-    raise EgressAuditConfigurationError("Invalid DLE_EXPERIMENTAL_EGRESS_AUDIT setting")
+    return _egress_audit_enabled()
 
 
 def resolve_model_egress_audit() -> (

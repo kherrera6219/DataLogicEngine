@@ -27,6 +27,27 @@ THRESHOLDS = {
     "trace_completeness": 1.0,
 }
 LOCAL_CONTROL = ("deterministic_local", "none", "governed-control-plane")
+_EVAL_VERSION_PATTERN = re.compile(
+    r"^(?:[1-9][0-9]*|(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-[0-9A-Za-z.-]+)?)$"
+)
+SUPPORTED_EVAL_VERSIONS: dict[str, frozenset[str]] = {
+    "prompt_version": frozenset({"1", "1.0.0"}),
+    "workflow_version": frozenset({"1", "1.0.0"}),
+    "evaluator_version": frozenset({"1", "1.0.0"}),
+}
+
+
+def validate_eval_version(
+    key: str,
+    value: Any,
+    *,
+    allowlist: Mapping[str, frozenset[str]] = SUPPORTED_EVAL_VERSIONS,
+) -> bool:
+    """Validate an evaluation version field against strict semver/integer syntax and allowlist."""
+    allowed = allowlist.get(key)
+    if allowed is None or not isinstance(value, str):
+        return False
+    return bool(_EVAL_VERSION_PATTERN.fullmatch(value)) and value in allowed
 
 
 def _unique(pairs):
@@ -122,7 +143,7 @@ def _review(report, case_ids):
         "installed evaluation required",
     )
     for key in ("prompt_version", "workflow_version", "evaluator_version"):
-        _require(report[key] == "1", f"unsupported {key}")
+        _require(validate_eval_version(key, report[key]), f"unsupported {key}")
     _metrics(report, case_ids)
 
 

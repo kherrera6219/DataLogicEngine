@@ -21,7 +21,7 @@ SESSION_MUTATION_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 
 def _is_loopback_request() -> bool:
     remote_addr = (request.remote_addr or "").strip().lower()
-    return remote_addr in {"127.0.0.1", "::1", "localhost", ""}
+    return remote_addr in {"127.0.0.1", "::1", "localhost"}
 
 
 def _is_desktop_mode() -> bool:
@@ -71,6 +71,22 @@ def _forbidden_session_mutation(message: str, code: str):
     ), 403
 
 
+def _api_csrf_required_for_request() -> bool:
+    """Default API CSRF ON for browser-reachable session mutations.
+
+    Explicit ``ENFORCE_API_CSRF_TOKENS`` always wins. Flask ``TESTING``
+    fixtures stay opt-in unless the env var is explicitly enabled.
+    """
+    if os.environ.get("ENFORCE_API_CSRF_TOKENS") is not None:
+        return is_api_csrf_enforced()
+    if (
+        current_app.config.get("TESTING")
+        or (os.environ.get("FLASK_ENV") or "").strip().lower() == "testing"
+    ):
+        return False
+    return True
+
+
 def _validate_session_mutation_request():
     if request.method not in SESSION_MUTATION_METHODS:
         return None
@@ -82,7 +98,7 @@ def _validate_session_mutation_request():
             "CSRF_ORIGIN_CHECK_FAILED",
         )
 
-    if is_api_csrf_enforced():
+    if _api_csrf_required_for_request():
         is_valid, error = validate_api_csrf_request()
         if not is_valid:
             return _forbidden_session_mutation(

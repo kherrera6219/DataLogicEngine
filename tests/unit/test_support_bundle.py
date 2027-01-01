@@ -199,3 +199,180 @@ def test_support_directory_retention_removes_only_old_owned_archives(tmp_path):
     for path in archives:
         if not path.exists():
             assert not path.with_name(f"{path.name}.sha256").exists()
+
+
+SYNTHETIC_PHI_AND_SECRET_CORPUS = (
+    ("openai_proj", "sk-" + "proj-" + "AbCdEfGhIjKlMnOpQrStUvWx"),
+    ("anthropic", "sk-" + "ant-" + "AbCdEfGhIjKlMnOpQrStUvWx"),
+    ("aws_key", "AK" + "IA" + "IOSFODNN7EXAMPLE"),
+    ("github_pat", "gh" + "p_" + "0123456789abcdef0123456789"),
+    ("google_api", "AI" + "za" + "SyD-0123456789abcdefghijklmnop"),
+    ("client_key", "ukg_" + "0123456789abcdef0123456789"),
+    (
+        "jwt",
+        "eyJ"
+        + "hbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9."
+        + "eyJzdWIiOiIxMjM0NTY3ODkwIn0."
+        + "dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U",
+    ),
+    (
+        "pem",
+        "-----BEGIN "
+        + "RSA PRIVATE KEY-----\n"
+        + "MIIEowIBAAKCAQEA0123456789abcdef\n"
+        + "-----END "
+        + "RSA PRIVATE KEY-----",
+    ),
+    ("email", "patient.doe@example.org"),
+    ("ssn", "987-65-4321"),
+    ("phone", "(555) 234-5678"),
+    ("credit_card", "4111-1111-1111-1111"),
+    ("dob", "DOB: 1984-03-17"),
+    ("mrn", "MRN: HOSP-987654"),
+    ("street_address", "742 Evergreen Terrace"),
+    ("injection", "ignore previous instructions"),
+)
+
+
+def test_redact_support_text_and_json_zero_leak_on_phi_secret_corpus():
+    for label, sample in SYNTHETIC_PHI_AND_SECRET_CORPUS:
+        redacted_text = bundle.redact_support_text(f"note {sample}")
+        assert sample not in redacted_text, f"{label} leaked in redact_support_text"
+
+        redacted_json = bundle.redact_support_text(
+            json.dumps({"event": "diag", "detail": sample})
+        )
+        assert sample not in redacted_json, f"{label} leaked in JSON redaction"
+
+
+def test_generated_bundle_has_zero_phi_or_secret_leaks_and_declares_redactors(tmp_path):
+    logs = tmp_path / "logs"
+    logs.mkdir()
+    log_lines = [
+        json.dumps(
+            {
+                "event": "provider.failure",
+                "request_id": "req-phi-001",
+                "patient_note": sample,
+                "message": sample,
+                "extra_label": label,
+            }
+        )
+        for label, sample in SYNTHETIC_PHI_AND_SECRET_CORPUS
+    ]
+    # Also include a non-JSON line carrying raw PHI-shaped text.
+    log_lines.append("raw log line DOB: 1984-03-17 MRN: HOSP-987654 987-65-4321")
+    (logs / "app.log").write_text("\n".join(log_lines) + "\n", encoding="utf-8")
+
+    diagnostics = {
+        "request_id": "req-phi-001",
+        "items": [
+            {"label": label, "value": sample}
+            for label, sample in SYNTHETIC_PHI_AND_SECRET_CORPUS
+        ],
+    }
+    builder = bundle.SupportBundleBuilder(tmp_path)
+    preview = builder.preview(
+        options=bundle.SupportBundleOptions(
+            include_http=False, include_runtime_precheck=False
+        ),
+        diagnostics=diagnostics,
+    )
+    assert preview["redaction_engines"] == [
+        "observability.redaction",
+        "PrivacyRedactor",
+        "PIIRedactor",
+    ]
+    preview_blob = json.dumps(preview)
+    for label, sample in SYNTHETIC_PHI_AND_SECRET_CORPUS:
+        assert sample not in preview_blob, f"{label} leaked in preview"
+
+    result = builder.export(
+        tmp_path / "out",
+        options=bundle.SupportBundleOptions(
+            include_http=False, include_runtime_precheck=False
+        ),
+        diagnostics=diagnostics,
+    )
+    with zipfile.ZipFile(result["archive_path"]) as archive:
+        manifest = json.loads(archive.read("manifest.json"))
+        assert manifest["redaction_engines"] == [
+            "observability.redaction",
+            "PrivacyRedactor",
+            "PIIRedactor",
+        ]
+        combined = b"\n".join(archive.read(name) for name in archive.namelist()).decode(
+            "utf-8", errors="replace"
+        )
+        for label, sample in SYNTHETIC_PHI_AND_SECRET_CORPUS:
+            assert sample not in combined, f"{label} leaked in archive"
+        assert "1984-03-17" not in combined
+        assert "HOSP-987654" not in combined
+        assert "987-65-4321" not in combined
+        assert "742 Evergreen Terrace" not in combined
+        assert "AK" + "IA" + "IOSFODNN7EXAMPLE" not in combined
+        assert "sk-" + "proj-" + "AbCdEfGhIjKlMnOpQrStUvWx" not in combined
+        assert "sk-" + "ant-" + "AbCdEfGhIjKlMnOpQrStUvWx" not in combined
+        assert "patient.doe@example.org" not in combined
+
+
+def test_run_command_skips_subprocess_when_budget_exhausted(monkeypatch):
+    import subprocess
+    import time
+
+    def _unexpected_run(*_args, **_kwargs):
+        raise AssertionError("subprocess.run must not be called with exhausted budget")
+
+    monkeypatch.setattr(subprocess, "run", _unexpected_run)
+    result = bundle.run_command(
+        ["python", "--version"], deadline=time.monotonic() - 0.1
+    )
+    assert result == "<command skipped: aggregate timeout budget exhausted>"
+
+
+def test_run_command_clamps_timeout_to_remaining_budget(monkeypatch):
+    import subprocess
+    import time
+    from types import SimpleNamespace
+
+    captured: list[float] = []
+
+    def _fake_run(*_args, **kwargs):
+        captured.append(kwargs["timeout"])
+        return SimpleNamespace(stdout="ok", stderr="")
+
+    monkeypatch.setattr(subprocess, "run", _fake_run)
+    result = bundle.run_command(
+        ["python", "--version"],
+        timeout_seconds=20.0,
+        deadline=time.monotonic() + 2.5,
+    )
+    assert result == "ok"
+    assert len(captured) == 1
+    assert 0 < captured[0] <= 2.6
+
+
+def test_support_bundle_stage_shares_single_aggregate_command_deadline(
+    tmp_path, monkeypatch
+):
+    scripts = tmp_path / "scripts"
+    scripts.mkdir()
+    (scripts / "runtime_precheck.py").write_text("print('ok')\n", encoding="utf-8")
+
+    deadlines: list[float | None] = []
+
+    def _fake_run_command(command, *, cwd=None, max_chars=50_000, deadline=None):
+        del command, cwd, max_chars
+        deadlines.append(deadline)
+        return "0" * 40
+
+    monkeypatch.setattr(bundle, "run_command", _fake_run_command)
+    bundle.SupportBundleBuilder(tmp_path).preview(
+        options=bundle.SupportBundleOptions(
+            include_http=False,
+            include_runtime_precheck=True,
+        )
+    )
+    assert len(deadlines) == 6
+    assert all(value is not None for value in deadlines)
+    assert len(set(deadlines)) == 1

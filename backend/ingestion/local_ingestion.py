@@ -21,6 +21,7 @@ from flask import current_app, has_app_context
 from backend.utils.flask_app import current_flask_app
 
 from backend.ingestion.acquisition import SecureAcquisitionSession
+import backend.ingestion.jobs as _ingestion_jobs
 from extensions import db
 from models import (
     IngestionAttempt,
@@ -1542,9 +1543,7 @@ class LocalKnowledgeIngestionService:
         app = flask_app or (current_flask_app() if has_app_context() else None)
         if app is None:
             raise RuntimeError("ingestion_application_context_required")
-        from backend.ingestion.jobs import get_ingestion_job_runner
-
-        runner = get_ingestion_job_runner(app)
+        runner = _ingestion_jobs.get_ingestion_job_runner(app)
         staging_root = self._acquisition_staging_root()
         pending_root = staging_root / "pending"
         processing_root = staging_root / "processing"
@@ -1639,3 +1638,9 @@ class LocalKnowledgeIngestionService:
         except Exception as exc:
             logger.warning("Post-ingestion Neo4j sync failed: %s", exc)
             return {"error": str(exc)}
+
+
+_ingestion_jobs.register_ingestion_service_types(
+    LocalKnowledgeIngestionService,
+    IngestionControlRequested,
+)

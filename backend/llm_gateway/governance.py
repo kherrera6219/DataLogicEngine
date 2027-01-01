@@ -8,6 +8,7 @@ import json
 import math
 import os
 import re
+import threading
 import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -16,6 +17,13 @@ from typing import Any, Optional
 from sqlalchemy import case, func
 from sqlalchemy.exc import SQLAlchemyError
 
+from backend.prompts.registry import (
+    PromptIntegrityError,
+    PromptNotFoundError,
+    PromptRegistryError,
+    compute_prompt_sha256,
+    get_prompt_registry,
+)
 from backend.security.ai_guardrail import AIGuardrailService
 from backend.security.prompt_injection_shield import validate_user_input
 
@@ -41,6 +49,7 @@ class GovernanceDecision:
     allowed_models: set[str] = field(default_factory=set)
     prompt_template_key: Optional[str] = None
     prompt_template_version: Optional[str] = None
+    prompt_template_handle: Optional[str] = None
     routing_policy_name: Optional[str] = None
     routing_policy_version: Optional[str] = None
     estimated_request_tokens: int = 0
@@ -241,6 +250,7 @@ class AIGovernanceEngine:
         governance_flags: list[str] = []
         prompt_template_key = None
         prompt_template_version = None
+        prompt_template_handle = None
 
         meta = request.meta if isinstance(request.meta, dict) else {}
         if "prompt_variables" in meta and meta.get("prompt_variables") is not None:
@@ -275,11 +285,52 @@ class AIGovernanceEngine:
         else:
             raw_variables = {}
 
+        template_handle = str(meta.get("prompt_template_handle") or "").strip()
         template_key = str(meta.get("prompt_template_key") or "").strip()
         template_version = (
             str(meta.get("prompt_template_version") or "").strip() or None
         )
-        if template_key:
+        if not template_handle and "@sha256:" in template_key:
+            template_handle = template_key
+            template_key = ""
+        if template_handle:
+            try:
+                record = get_prompt_registry().get_by_handle(
+                    template_handle, require_approved=True
+                )
+            except (
+                PromptIntegrityError,
+                PromptNotFoundError,
+                PromptRegistryError,
+            ) as exc:
+                return GovernanceDecision(
+                    ok=False,
+                    query=normalized_query,
+                    error=f"Prompt template handle rejected: {exc}",
+                    governance_flags=["prompt_template_handle_rejected"],
+                )
+            rendered = self._safe_format_template(
+                record.content,
+                {
+                    **raw_variables,
+                    "user_query": normalized_query,
+                },
+            )
+            rendered_block = self._check_input_safety(rendered)
+            if rendered_block is not None:
+                error_message, flags = rendered_block
+                return GovernanceDecision(
+                    ok=False,
+                    query=normalized_query,
+                    error=error_message,
+                    governance_flags=flags,
+                )
+            normalized_query = rendered
+            prompt_template_key = record.prompt_id
+            prompt_template_version = record.prompt_version
+            prompt_template_handle = record.handle
+            governance_flags.append("prompt_template_handle_verified")
+        elif template_key:
             try:
                 template = self._resolve_prompt_template(template_key, template_version)
             except PromptTemplateUnavailable as exc:
@@ -296,6 +347,17 @@ class AIGovernanceEngine:
                     query=normalized_query,
                     error="Prompt template body is invalid",
                     governance_flags=["prompt_template_unavailable"],
+                )
+            expected_sha = getattr(template, "sha256", None)
+            if expected_sha is not None and (
+                not isinstance(expected_sha, str)
+                or compute_prompt_sha256(template_body) != expected_sha
+            ):
+                return GovernanceDecision(
+                    ok=False,
+                    query=normalized_query,
+                    error="Prompt template failed SHA-256 integrity verification",
+                    governance_flags=["prompt_template_integrity_failed"],
                 )
             rendered = self._safe_format_template(
                 template_body,
@@ -421,6 +483,7 @@ class AIGovernanceEngine:
             allowed_models=allowed_models,
             prompt_template_key=prompt_template_key,
             prompt_template_version=prompt_template_version,
+            prompt_template_handle=prompt_template_handle,
             routing_policy_name=routing_policy_name,
             routing_policy_version=routing_policy_version,
             estimated_request_tokens=estimated_request_tokens,
@@ -513,14 +576,123 @@ class AIGovernanceEngine:
             round(in_cost + out_cost, 8) if math.isfinite(in_cost + out_cost) else None
         )
 
-    def record_audit_event(self, **payload: Any) -> None:
+    def record_audit_event(self, **payload: Any) -> "AuditWriteStatus":
+        import hashlib
+        import logging
+        from pathlib import Path
+
+        audit_logger = logging.getLogger("UKG-Audit-Governance")
+        event_id = str(uuid.uuid4())
+        digest_input = {
+            "event_id": event_id,
+            "run_id": str(payload.get("run_id")) if payload.get("run_id") else None,
+            "provider": payload.get("provider"),
+            "model": payload.get("model") or "unknown",
+            "success": bool(payload.get("success", True)),
+            "error_code": payload.get("error_code"),
+        }
+        event_hash = hashlib.sha256(
+            json.dumps(digest_input, sort_keys=True).encode("utf-8")
+        ).hexdigest()
+
+        def _increment_failure_count() -> int:
+            global _AUDIT_WRITE_FAILURES
+            with _AUDIT_WRITE_FAILURE_LOCK:
+                _AUDIT_WRITE_FAILURES += 1
+                total = _AUDIT_WRITE_FAILURES
+            self._audit_write_failures = getattr(self, "_audit_write_failures", 0) + 1
+            return total
+
+        def _resolve_receipt_dir() -> Path:
+            configured = (os.environ.get("AUDIT_LOG_DIR") or "").strip()
+            if configured:
+                return Path(configured)
+            try:
+                from flask import current_app, has_app_context
+
+                if has_app_context():
+                    app_audit = current_app.extensions.get("dle_audit_logger")
+                    log_dir = getattr(app_audit, "log_dir", None)
+                    if log_dir:
+                        return Path(str(log_dir))
+            except Exception as exc:
+                audit_logger.debug(
+                    "Unable to inspect app audit logger path: %s", type(exc).__name__
+                )
+            return Path("logs/audit")
+
+        def _write_reconciliation_receipt(reason: str) -> tuple[bool, Optional[str]]:
+            receipt_dir = _resolve_receipt_dir()
+            receipt_path = receipt_dir / "pending-reconciliation.jsonl"
+            record: dict[str, Any] = {
+                "event_id": event_id,
+                "failed_sinks": ["ai_audit_db"],
+                "time": datetime.now(UTC).isoformat(),
+                "event_hash": event_hash,
+                "reason": reason,
+            }
+            raw_run_id = payload.get("run_id")
+            if raw_run_id is not None:
+                try:
+                    record["run_id"] = str(uuid.UUID(str(raw_run_id)))
+                except (TypeError, ValueError, AttributeError):
+                    pass
+            try:
+                receipt_dir.mkdir(parents=True, exist_ok=True)
+                with receipt_path.open("a", encoding="utf-8") as out:
+                    out.write(json.dumps(record, sort_keys=True) + "\n")
+                    out.flush()
+                    os.fsync(out.fileno())
+                return True, str(receipt_path)
+            except OSError as exc:
+                audit_logger.error(
+                    "AI governance reconciliation receipt write failed event=%s error=%s",
+                    event_id,
+                    type(exc).__name__,
+                )
+                return False, str(receipt_path)
+
         if not self.db:
-            return
+            failure_count = _increment_failure_count()
+            receipt_written, receipt_path = _write_reconciliation_receipt(
+                "audit_db_session_missing"
+            )
+            audit_logger.error(
+                "AI governance audit write skipped event=%s reason=audit_db_session_missing receipt_written=%s",
+                event_id,
+                receipt_written,
+            )
+            return AuditWriteStatus(
+                persisted=False,
+                event_id=event_id,
+                reason="audit_db_session_missing",
+                receipt_written=receipt_written,
+                receipt_path=receipt_path,
+                failure_count=failure_count,
+            )
+
         try:
             from models import AIAuditEvent
             from extensions import db
-        except Exception:
-            return
+        except Exception as exc:
+            failure_count = _increment_failure_count()
+            receipt_written, receipt_path = _write_reconciliation_receipt(
+                "audit_models_unavailable"
+            )
+            audit_logger.error(
+                "AI governance audit models unavailable event=%s error=%s receipt_written=%s",
+                event_id,
+                type(exc).__name__,
+                receipt_written,
+            )
+            return AuditWriteStatus(
+                persisted=False,
+                event_id=event_id,
+                reason="audit_models_unavailable",
+                receipt_written=receipt_written,
+                receipt_path=receipt_path,
+                failure_count=failure_count,
+            )
 
         def parse_uuid(raw: Any) -> Optional[uuid.UUID]:
             if raw is None:
@@ -557,8 +729,50 @@ class AIGovernanceEngine:
             )
             db.session.add(event)
             db.session.commit()
-        except Exception:
+            return AuditWriteStatus(
+                persisted=True,
+                event_id=event_id,
+            )
+        except Exception as exc:
             try:
                 db.session.rollback()
-            except Exception:
-                pass
+            except Exception as rollback_exc:
+                audit_logger.error(
+                    "AI governance audit session rollback failed event=%s error=%s",
+                    event_id,
+                    type(rollback_exc).__name__,
+                )
+            failure_count = _increment_failure_count()
+            receipt_written, receipt_path = _write_reconciliation_receipt(
+                "audit_db_write_failed"
+            )
+            audit_logger.error(
+                "AI governance audit write failed event=%s error=%s receipt_written=%s",
+                event_id,
+                type(exc).__name__,
+                receipt_written,
+            )
+            return AuditWriteStatus(
+                persisted=False,
+                event_id=event_id,
+                reason="audit_db_write_failed",
+                receipt_written=receipt_written,
+                receipt_path=receipt_path,
+                failure_count=failure_count,
+            )
+
+
+_AUDIT_WRITE_FAILURE_LOCK = threading.Lock()
+_AUDIT_WRITE_FAILURES = 0
+
+
+@dataclass(frozen=True, slots=True)
+class AuditWriteStatus:
+    """Explicit outcome of persisting a governance AI audit event."""
+
+    persisted: bool
+    event_id: str
+    reason: Optional[str] = None
+    receipt_written: bool = False
+    receipt_path: Optional[str] = None
+    failure_count: int = 0

@@ -1442,7 +1442,7 @@ class ComplianceManager:
 
                         # Get small standards for each medium standard
                         for (
-                            medium_standard_id,
+                            _medium_standard_id,
                             medium_standard_data,
                         ) in medium_standards.items():
                             small_standards = self._get_child_standards(
@@ -1452,7 +1452,7 @@ class ComplianceManager:
 
                             # Get granular standards for each small standard
                             for (
-                                small_standard_id,
+                                _small_standard_id,
                                 small_standard_data,
                             ) in small_standards.items():
                                 granular_standards = self._get_child_standards(

@@ -178,3 +178,106 @@ def test_mcp_config_endpoint_reports_postgresql_authority(
     assert resp.json["success"] is True
     assert resp.json["authority"] == "postgresql"
     assert resp.json["repository_config_enabled"] is False
+
+
+@pytest.mark.asyncio
+async def test_mcp_server_initialize_enforces_exact_protocol_version():
+    from core.mcp.mcp_server import MCPServer
+
+    server = MCPServer(name="ProtoCheck")
+
+    with pytest.raises(MCPError) as missing_exc:
+        await server._handle_initialize({})
+    assert missing_exc.value.data["reason"] == "MCP_PROTOCOL_UNSUPPORTED"
+    assert server.initialized is False
+
+    with pytest.raises(MCPError) as mismatch_exc:
+        await server._handle_initialize({"protocolVersion": "2024-11-05"})
+    assert mismatch_exc.value.data["reason"] == "MCP_PROTOCOL_UNSUPPORTED"
+    assert server.initialized is False
+
+    result = await server._handle_initialize({"protocolVersion": "2025-11-25"})
+    assert result["protocolVersion"] == "2025-11-25"
+    assert server.initialized is True
+
+
+@pytest.mark.asyncio
+async def test_sampling_service_rejects_callable_provider_instead_of_dropping_params():
+    from backend.mcp_server.sampling import MCPSamplingService
+
+    callable_service = MCPSamplingService(provider=lambda prompt: prompt)
+    with pytest.raises(NotImplementedError, match="model"):
+        await callable_service.create_message(
+            {
+                "messages": [
+                    {"role": "user", "content": {"type": "text", "text": "hello"}}
+                ],
+                "model": "approved-local",
+            }
+        )
+
+    captured = {}
+
+    class GovernedProvider:
+        async def complete(self, *, prompt, model, **extra):
+            captured["prompt"] = prompt
+            captured["model"] = model
+            captured["extra"] = extra
+            return "ok"
+
+    governed_service = MCPSamplingService(provider=GovernedProvider())
+    response = await governed_service.create_message(
+        {
+            "messages": [
+                {"role": "user", "content": {"type": "text", "text": "hello"}}
+            ],
+            "model": "approved-local",
+            "maxTokens": 32,
+        }
+    )
+    assert response["content"]["text"] == "ok"
+    assert captured["prompt"] == "hello"
+    assert captured["model"] == "approved-local"
+    assert captured["extra"]["maxTokens"] == 32
+
+
+@pytest.mark.parametrize(
+    "external_ref",
+    [
+        "https://example.com/schema.json",
+        "http://127.0.0.1:9999/schema.json",
+        "file:///etc/hosts",
+        "relative-external.json",
+    ],
+)
+def test_contract_validation_disables_external_refs(external_ref):
+    from core.mcp.contract_validation import (
+        ContractValidationError,
+        validate_tool_arguments,
+    )
+
+    with pytest.raises(ContractValidationError, match="external schema \\$ref"):
+        validate_tool_arguments("remote_tool", {"$ref": external_ref}, {})
+
+
+def test_contract_validation_supports_draft_2020_12_local_keywords():
+    from core.mcp.contract_validation import (
+        ContractValidationError,
+        validate_tool_arguments,
+    )
+
+    schema = {
+        "type": "object",
+        "$defs": {"code": {"type": "string", "pattern": "^[A-Z]{3}$"}},
+        "required": ["code", "version"],
+        "properties": {
+            "code": {"$ref": "#/$defs/code"},
+            "version": {"const": "v1"},
+        },
+        "additionalProperties": False,
+    }
+    validate_tool_arguments("typed_tool", schema, {"code": "ABC", "version": "v1"})
+    with pytest.raises(ContractValidationError, match="arguments\\.code"):
+        validate_tool_arguments("typed_tool", schema, {"code": "abc", "version": "v1"})
+    with pytest.raises(ContractValidationError, match="arguments\\.version"):
+        validate_tool_arguments("typed_tool", schema, {"code": "ABC", "version": "v2"})

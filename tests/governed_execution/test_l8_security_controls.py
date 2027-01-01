@@ -276,3 +276,233 @@ def test_l8_derives_human_review_from_server_axes_and_ignores_caller_metadata():
         )
         is True
     )
+
+
+def test_up34_l8_uses_live_signals_or_not_measured_without_mock_literals():
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    from backend.governed_execution.contracts import GovernedMode
+    from backend.governed_execution.ten_layers import GovernedTenLayerStages
+
+    # Empty candidate is explicitly not_measured (never fabricated False).
+    assert GovernedTenLayerStages._measure_linguistic_bias("") == (None, "not_measured")
+    is_biased, status = GovernedTenLayerStages._measure_linguistic_bias(
+        "The chairman approved the policy."
+    )
+    assert is_biased is True
+    assert status == "measured_via_ka010"
+    neutral_biased, neutral_status = GovernedTenLayerStages._measure_linguistic_bias(
+        "The committee approved the policy."
+    )
+    assert neutral_biased is False
+    assert neutral_status == "measured_via_ka010"
+
+    # Unverified candidate fails closed instead of fabricating "public".
+    def _ctx(
+        *,
+        constraints: dict | None = None,
+        metadata: dict | None = None,
+        evidence: list | None = None,
+        layers: list | None = None,
+        dsqp: dict | None = None,
+    ):
+        return SimpleNamespace(
+            trace_id="trace-up34",
+            request=SimpleNamespace(
+                constraints=constraints or {},
+                metadata=metadata or {},
+                mode=GovernedMode.STANDARD,
+            ),
+            reasoning=SimpleNamespace(
+                layers=layers or [],
+                evidence_ids=["ev-1"],
+            ),
+            evidence=evidence or [],
+            dsqp=dsqp or {},
+        )
+
+    assert GovernedTenLayerStages._classify_candidate_privacy(
+        _ctx(), "Routine update without label."
+    ) == ("sensitive", "not_measured", "redact")
+    assert GovernedTenLayerStages._classify_candidate_privacy(
+        _ctx(constraints={"data_classification": "public"}),
+        "Routine public update.",
+    ) == ("public", "declared:data_classification", "retain")
+    assert GovernedTenLayerStages._classify_candidate_privacy(
+        _ctx(constraints={"data_classification": "public"}),
+        "SSN 123-45-6789 must be masked.",
+    ) == ("sensitive", "pii_pattern_scan", "redact")
+
+    # Boundary steps come from committed layers + requested L8 IDs, never "l8-trust-gate".
+    stages = GovernedTenLayerStages.__new__(GovernedTenLayerStages)
+    stages.ka_controller = SimpleNamespace(manifest=SimpleNamespace(entries={}))
+    planned, allowed_caps, allowed_layers, allowed_classes = (
+        stages._build_l8_boundary_inputs(
+            _ctx(
+                layers=[SimpleNamespace(layer_id="L4", selected_ka_ids=["KA-012"])],
+            ),
+            ["KA-010", "KA-024", "KA-027", "KA-1074"],
+        )
+    )
+    step_ids = {step["step_id"] for step in planned}
+    assert "L4:KA-012" in step_ids
+    assert "L8:KA-024" in step_ids
+    assert "l8-trust-gate" not in step_ids
+    assert "KA-024" in allowed_caps
+    assert "L8" in allowed_layers
+    assert "standard" in allowed_classes
+
+    # L5 conflict/claim collectors carry real L3/L4 inputs without fabricating scores.
+    ev = SimpleNamespace(
+        source_id="src-disputed",
+        citation_label="S1",
+        metadata={"disputed": True},
+    )
+    conflicts = GovernedTenLayerStages._collect_l5_conflicts(
+        _ctx(
+            evidence=[ev],
+            metadata={
+                "_retrieval_decisions": [{"conflict": True, "reason": "mismatch"}]
+            },
+        ),
+        {
+            "objections": [
+                {"id": "obj-1", "persona": "regulatory", "text": "Needs review"}
+            ]
+        },
+    )
+    assert {item["source"] for item in conflicts} == {
+        "L4:KA-012",
+        "L3:evidence",
+        "L3:retrieval_decision",
+    }
+    claims = GovernedTenLayerStages._collect_l5_claims(
+        _ctx(),
+        {
+            "persona_findings": [
+                {
+                    "persona_type": "regulatory",
+                    "measurement_status": "not_measured",
+                    "constraints": [{"id": "c-1", "text": "Retain logs"}],
+                }
+            ]
+        },
+    )
+    assert len(claims) == 1
+    assert claims[0]["claim_id"] == "c-1"
+    assert claims[0]["support_score"] is None
+
+    # Static guard against legacy mock literals and PLACEHOLDER outputs in ten_layers.py.
+    source = (
+        Path(__file__).resolve().parents[2]
+        / "backend"
+        / "governed_execution"
+        / "ten_layers.py"
+    ).read_text(encoding="utf-8")
+    for banned in (
+        '"has_linguistic_bias": False',
+        '"classification": "public"',
+        "l8-trust-gate",
+        "PLACEHOLDER",
+    ):
+        assert banned not in source
+
+
+def test_up37_persona_runtime_metadata_and_no_placeholder_in_ten_layers():
+    from types import SimpleNamespace
+
+    from backend.governed_execution.ten_layers import GovernedTenLayerStages
+
+    dyn_ctx = SimpleNamespace(
+        dsqp={
+            "dynamic_generation": {
+                "mode": "dynamic_cloud",
+                "status": "generated",
+                "provider_subcall_budget": 4,
+                "subcall_multiplier": 4,
+            }
+        }
+    )
+    assert GovernedTenLayerStages._resolve_persona_runtime_metadata(
+        dyn_ctx,
+        {"8": {"metadata": {"construction_mode": "llm_assisted"}}},
+    ) == ("llm_assisted", "dynamic_cloud", 4, 4)
+
+    static_ctx = SimpleNamespace(
+        dsqp={
+            "dynamic_generation": {
+                "mode": "static_template",
+                "status": "not_run",
+                "provider_subcall_budget": 0,
+                "subcall_multiplier": 0,
+            }
+        }
+    )
+    assert GovernedTenLayerStages._resolve_persona_runtime_metadata(
+        static_ctx,
+        {"8": {"metadata": {"construction_mode": "deterministic_offline"}}},
+    ) == ("deterministic_offline", "static_template", 0, 0)
+
+    unknown_ctx = SimpleNamespace(dsqp={})
+    assert GovernedTenLayerStages._resolve_persona_runtime_metadata(
+        unknown_ctx, {}
+    ) == ("not_measured", "not_measured", None, None)
+
+
+def test_spec06_evaluate_opa_policy_preserves_original_risk_domain():
+    from types import SimpleNamespace
+
+    from backend.governed_execution.ten_layers import (
+        CALIBRATION_STATUS,
+        GovernedTenLayerStages,
+    )
+
+    captured = {}
+
+    def _fake_eval(self, payload):
+        captured.update(payload)
+        return {
+            "available": False,
+            "backend": "python",
+            "allow": True,
+            "violations": [],
+        }
+
+    with patch(
+        "backend.governed_execution.l8_security_controls.OPAPolicyEvaluator.evaluate",
+        new=_fake_eval,
+    ):
+        evaluate_opa_policy(
+            risk_domain="high_risk",
+            original_risk_domain="Healthcare",
+            overall_confidence=0.995,
+            minimum_confidence=0.995,
+        )
+
+    assert captured["risk_domain"] == "high_risk"
+    assert captured["original_risk_domain"] == "healthcare"
+
+    for domain in ("healthcare", "finance", "legal", "safety"):
+        ctx = SimpleNamespace(
+            reasoning=SimpleNamespace(
+                coordinate_17={"axes": {"15": {"value": domain}}},
+                tier="moderate",
+            )
+        )
+        assert GovernedTenLayerStages._risk_domain(ctx) == "high_risk"
+        assert GovernedTenLayerStages._original_risk_domain(ctx) == domain
+
+        # Python fallback enforces critical threshold even via original_risk_domain.
+        fallback = OPAPolicyEvaluator().evaluate(
+            {
+                "risk_domain": "standard",
+                "original_risk_domain": domain,
+                "overall_confidence": 0.994,
+                "minimum_confidence": 0.995,
+            }
+        )
+        assert fallback["allow"] is False
+        assert "critical_domain_confidence_below_0_995" in fallback["violations"]
+
+    assert CALIBRATION_STATUS == "uncalibrated_heuristic_pending_cr_f3"

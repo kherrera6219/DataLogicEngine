@@ -75,7 +75,8 @@ class KA046TrendAnalysis(KnowledgeAlgorithm):
         mean_y = statistics.mean(values)
         denominator = sum((x - mean_x) ** 2 for x in xs)
         slope = (
-            sum((x - mean_x) * (y - mean_y) for x, y in zip(xs, values)) / denominator
+            sum((x - mean_x) * (y - mean_y) for x, y in zip(xs, values, strict=True))
+            / denominator
             if denominator
             else 0.0
         )
