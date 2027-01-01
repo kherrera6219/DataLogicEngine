@@ -77,7 +77,8 @@
     "docs/spec-exports/ka_registry_213.yaml",
     "docs/spec-exports/17_axis_coordinate_schema_axes14-17.yaml",
     "docs/spec-exports/api_delta.md",
-    "docs/CRYPTOGRAPHY.md"
+    "docs/CRYPTOGRAPHY.md",
+    "docs/GATEWAY_COMPATIBILITY.md"
   ],
   "supporting_review_prefixes": [
     "docs/audits/",

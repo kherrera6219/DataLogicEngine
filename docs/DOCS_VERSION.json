@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.31.11",
+  "version": "2026.12.31.12",
   "updated_at": "2026-12-31",
-  "document_version": "v2.20.44",
+  "document_version": "v2.20.45",
   "owner": "Platform Engineering",
   "policy": "docs/DOCUMENTATION_STANDARDS.md",
   "coverage_matrix": "docs/REQUIREMENTS_TRACEABILITY.md",
