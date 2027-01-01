@@ -1,9 +1,9 @@
 {
   "schema_version": "dle.workflow-pins.v1",
-  "generated_at": "2026-08-09T05:28:25.472060+00:00",
+  "generated_at": "2027-01-01T02:12:22.941224+00:00",
   "status": "pass",
   "summary": {
-    "references": 71,
+    "references": 102,
     "errors": 0
   },
   "findings": [
@@ -34,7 +34,97 @@
     {
       "level": "OK",
       "workflow": ".github/workflows/ci.yml",
+      "reference": "actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5",
+      "detail": "External action is pinned to a 40-character commit SHA."
+    },
+    {
+      "level": "OK",
+      "workflow": ".github/workflows/ci.yml",
+      "reference": "actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065",
+      "detail": "External action is pinned to a 40-character commit SHA."
+    },
+    {
+      "level": "OK",
+      "workflow": ".github/workflows/ci.yml",
+      "reference": "actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5",
+      "detail": "External action is pinned to a 40-character commit SHA."
+    },
+    {
+      "level": "OK",
+      "workflow": ".github/workflows/ci.yml",
+      "reference": "actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065",
+      "detail": "External action is pinned to a 40-character commit SHA."
+    },
+    {
+      "level": "OK",
+      "workflow": ".github/workflows/ci.yml",
+      "reference": "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02",
+      "detail": "External action is pinned to a 40-character commit SHA."
+    },
+    {
+      "level": "OK",
+      "workflow": ".github/workflows/ci.yml",
+      "reference": "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02",
+      "detail": "External action is pinned to a 40-character commit SHA."
+    },
+    {
+      "level": "OK",
+      "workflow": ".github/workflows/ci.yml",
+      "reference": "actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5",
+      "detail": "External action is pinned to a 40-character commit SHA."
+    },
+    {
+      "level": "OK",
+      "workflow": ".github/workflows/ci.yml",
+      "reference": "actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065",
+      "detail": "External action is pinned to a 40-character commit SHA."
+    },
+    {
+      "level": "OK",
+      "workflow": ".github/workflows/ci.yml",
+      "reference": "actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5",
+      "detail": "External action is pinned to a 40-character commit SHA."
+    },
+    {
+      "level": "OK",
+      "workflow": ".github/workflows/ci.yml",
+      "reference": "actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065",
+      "detail": "External action is pinned to a 40-character commit SHA."
+    },
+    {
+      "level": "OK",
+      "workflow": ".github/workflows/ci.yml",
       "reference": "actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020",
+      "detail": "External action is pinned to a 40-character commit SHA."
+    },
+    {
+      "level": "OK",
+      "workflow": ".github/workflows/ci.yml",
+      "reference": "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02",
+      "detail": "External action is pinned to a 40-character commit SHA."
+    },
+    {
+      "level": "OK",
+      "workflow": ".github/workflows/ci.yml",
+      "reference": "actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5",
+      "detail": "External action is pinned to a 40-character commit SHA."
+    },
+    {
+      "level": "OK",
+      "workflow": ".github/workflows/ci.yml",
+      "reference": "actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065",
+      "detail": "External action is pinned to a 40-character commit SHA."
+    },
+    {
+      "level": "OK",
+      "workflow": ".github/workflows/ci.yml",
+      "reference": "actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093",
+      "detail": "External action is pinned to a 40-character commit SHA."
+    },
+    {
+      "level": "OK",
+      "workflow": ".github/workflows/ci.yml",
+      "reference": "actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093",
       "detail": "External action is pinned to a 40-character commit SHA."
     },
     {
@@ -47,6 +137,30 @@
       "level": "OK",
       "workflow": ".github/workflows/ci.yml",
       "reference": "actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020",
+      "detail": "External action is pinned to a 40-character commit SHA."
+    },
+    {
+      "level": "OK",
+      "workflow": ".github/workflows/ci.yml",
+      "reference": "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02",
+      "detail": "External action is pinned to a 40-character commit SHA."
+    },
+    {
+      "level": "OK",
+      "workflow": ".github/workflows/ci.yml",
+      "reference": "actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5",
+      "detail": "External action is pinned to a 40-character commit SHA."
+    },
+    {
+      "level": "OK",
+      "workflow": ".github/workflows/ci.yml",
+      "reference": "actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020",
+      "detail": "External action is pinned to a 40-character commit SHA."
+    },
+    {
+      "level": "OK",
+      "workflow": ".github/workflows/ci.yml",
+      "reference": "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02",
       "detail": "External action is pinned to a 40-character commit SHA."
     },
     {
@@ -101,6 +215,30 @@
       "level": "OK",
       "workflow": ".github/workflows/ci.yml",
       "reference": "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02",
+      "detail": "External action is pinned to a 40-character commit SHA."
+    },
+    {
+      "level": "OK",
+      "workflow": ".github/workflows/ci.yml",
+      "reference": "actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5",
+      "detail": "External action is pinned to a 40-character commit SHA."
+    },
+    {
+      "level": "OK",
+      "workflow": ".github/workflows/ci.yml",
+      "reference": "actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065",
+      "detail": "External action is pinned to a 40-character commit SHA."
+    },
+    {
+      "level": "OK",
+      "workflow": ".github/workflows/ci.yml",
+      "reference": "actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5",
+      "detail": "External action is pinned to a 40-character commit SHA."
+    },
+    {
+      "level": "OK",
+      "workflow": ".github/workflows/ci.yml",
+      "reference": "actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065",
       "detail": "External action is pinned to a 40-character commit SHA."
     },
     {
@@ -191,6 +329,42 @@
       "level": "OK",
       "workflow": ".github/workflows/deploy.yml",
       "reference": "actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5",
+      "detail": "External action is pinned to a 40-character commit SHA."
+    },
+    {
+      "level": "OK",
+      "workflow": ".github/workflows/phase-b-network-observer-probe.yml",
+      "reference": "actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5",
+      "detail": "External action is pinned to a 40-character commit SHA."
+    },
+    {
+      "level": "OK",
+      "workflow": ".github/workflows/phase-b-network-observer-probe.yml",
+      "reference": "actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065",
+      "detail": "External action is pinned to a 40-character commit SHA."
+    },
+    {
+      "level": "OK",
+      "workflow": ".github/workflows/phase-b-network-observer-probe.yml",
+      "reference": "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02",
+      "detail": "External action is pinned to a 40-character commit SHA."
+    },
+    {
+      "level": "OK",
+      "workflow": ".github/workflows/release-checklist.yml",
+      "reference": "actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10",
+      "detail": "External action is pinned to a 40-character commit SHA."
+    },
+    {
+      "level": "OK",
+      "workflow": ".github/workflows/release-checklist.yml",
+      "reference": "actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38",
+      "detail": "External action is pinned to a 40-character commit SHA."
+    },
+    {
+      "level": "OK",
+      "workflow": ".github/workflows/release-checklist.yml",
+      "reference": "actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4",
       "detail": "External action is pinned to a 40-character commit SHA."
     },
     {
@@ -423,14 +597,26 @@
     },
     {
       "level": "OK",
-      "workflow": ".github/workflows/security.yml",
+      "workflow": ".github/workflows/supply-chain.yml",
       "reference": "actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5",
       "detail": "External action is pinned to a 40-character commit SHA."
     },
     {
       "level": "OK",
-      "workflow": ".github/workflows/security.yml",
+      "workflow": ".github/workflows/supply-chain.yml",
+      "reference": "actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5",
+      "detail": "External action is pinned to a 40-character commit SHA."
+    },
+    {
+      "level": "OK",
+      "workflow": ".github/workflows/supply-chain.yml",
       "reference": "actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065",
+      "detail": "External action is pinned to a 40-character commit SHA."
+    },
+    {
+      "level": "OK",
+      "workflow": ".github/workflows/supply-chain.yml",
+      "reference": "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02",
       "detail": "External action is pinned to a 40-character commit SHA."
     }
   ]

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Last reviewed | 2026-10-26 |
+| Last reviewed | 2026-12-31 |
 | Applies to | `.github/workflows/ci.yml` |
 
 ## Coverage
@@ -88,8 +88,33 @@ not an approved release claim and must be dispositioned before such a claim.
 |---|---|
 | Orphan `.pyc` | `python scripts/scan_orphan_pyc.py --fail-on-orphan` |
 | Route uniqueness | `python scripts/verify_route_uniqueness.py` |
+| OpenAPI parity | `python -m pytest -q --no-cov tests/unit/test_openapi_parity.py -rE` |
+| Import boundary (`core -> backend`) | `python -m pytest -q --no-cov tests/unit/test_import_boundaries.py -rE` |
 | Single governed path | `tests/governed_execution/test_single_path.py` (suite) |
 | Security wiring | `tests/security/test_security_module_wiring.py` (suite) |
+| PostgreSQL User concurrency (16 cases, zero skips) | `tests/unit/test_user_model_concurrency.py` in `postgres-metering` |
+
+Optional CI hooks (excluded from `docker-build.needs` so default runs without optional services/packages stay green):
+
+| Job | Activation | Purpose |
+|---|---|---|
+| `contract-fuzz-schemathesis` | `vars.ENABLE_SCHEMATHESIS == 'true'` | Runs `tests/contract/test_api_contract.py -k test_api_contract_property_fuzz` with `RUN_SCHEMATHESIS=1` and asserts zero skips (requires `schemathesis` without modifying production locks) |
+| `neo4j-memory-integration` | `vars.ENABLE_NEO4J_CI == 'true'` | Runs `tests/memory/test_unified_memory_service.py -k test_truthcore_reads_and_writes_memory_each_layer` against digest-pinned `neo4j:5.26.28` and asserts zero skips |
+
+## Wave 4B audit & QA checkpoint (2026-12-31 — UP-4.15 / UP-4.16)
+
+- **Frontend `npm audit` (§3.8 premise check):** `npm --prefix frontend audit --audit-level=moderate` verified **0 vulnerabilities across all severities** (`info: 0, low: 0, moderate: 0, high: 0, critical: 0, total: 0`).
+- **Production Python lock (`requirements.lock`):** `.\.venv\Scripts\pip-audit.exe -r requirements.lock --desc` reported **No known vulnerabilities found**.
+- **Test-only Chroma lock (`requirements-test-chroma.lock`):** `.\.venv\Scripts\pip-audit.exe -r requirements-test-chroma.lock --desc` reported **13 vulnerability entries (8 distinct PYSEC advisories) across 2 packages**, none with a published fix version in the PyPI advisory database as of 2026-12-31:
+  - `chromadb==1.5.9`: `PYSEC-2026-311` (2 entries), `PYSEC-2026-3813`, `PYSEC-2026-3814`, `PYSEC-2026-3815`.
+  - `orjson==3.13.0`: `PYSEC-2026-4403` (2 entries), `PYSEC-2026-4404` (2 entries), `PYSEC-2026-4405` (2 entries), `PYSEC-2026-4406` (2 entries).
+  - Scope note: `requirements-test-chroma.lock` is approved for synthetic tests only and is excluded from `requirements.lock` and packaged desktop artifacts. Hash-lock parity is preserved unchanged.
+- **KA contract test hardening (`tests/knowledge_algorithms/test_ka_bulk.py`):** removed `MagicMock` return acceptance, removed no-op `ERROR_STUB` `pass` swallowing, converted all 3 `pytest.skip` calls to `pytest.fail`, and enforced non-empty `dict` results with boolean `success` (plus non-empty `status` or `error` on `success=False`). Verified `398 passed` with zero skips and zero errors.
+- **Static analysis expansion (`UP-4.10`):** `mypy 2.4.1` expanded to `backend`, `core`, `app.py`, and `sdk` plus `check_untyped_defs = true` on 9 critical production packages at strict baseline `0` (`config/mypy-baseline.json`); Ruff `select` expanded to `["E4", "E7", "E9", "F", "B"]` with `0` warnings and `1514` files formatted (`BLE`/`UP` staged for Phase 7).
+- **Pending external/runtime receipts:**
+  - Live paid Anthropic acceptance receipt remains pending an external paid API key run per `OG-04`/`OG-07`.
+  - Live PostgreSQL 18.4 execution of `G09.postgresql` (`sql_sent_to_server > 0`) and `tests/unit/test_user_model_concurrency.py` remains pending a PG 18.4 host or GitHub `postgres-metering` CI run (the local Windows workstation has no PG 18.4 installed; port 5432 is bound by another project's `devonz-db` `pgvector/pgvector:pg15` container).
+  - Committed production effects for the 57 effect-oriented KAs remain `unverified` pending installed/production receipt evidence; see `reports/remediation/UP-4.15_UP-4.16_QA_STATUS.md`.
 
 ## Packaging smoke
 

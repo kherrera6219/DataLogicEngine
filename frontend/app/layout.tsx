@@ -4,7 +4,7 @@ import { NavBar } from "@/components/NavBar";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { FeatureFlagProvider } from "@/contexts/FeatureFlagContext";
-import { SWRConfig } from 'swr';
+import { SWRProvider } from "@/components/SWRProvider";
 
 export const metadata: Metadata = {
   title: "DataLogicEngine UKG",
@@ -51,13 +51,7 @@ export default function RootLayout({
         <FeatureFlagProvider>
           <ClientErrorBootstrap />
           <ThemeProvider>
-            <SWRConfig value={{
-              revalidateOnFocus: false,
-              revalidateOnReconnect: true,
-              dedupingInterval: 3000,
-              errorRetryCount: 3,
-              shouldRetryOnError: true
-            }}>
+            <SWRProvider>
               <AuthProvider>
                 <AppInitializer>
                   <ToastProvider>
@@ -72,7 +66,7 @@ export default function RootLayout({
                           </FeatureFlagGate>
                           <NavBar />
                           <main id="main-content" className="flex-1 overflow-y-auto scroll-smooth outline-none" tabIndex={-1}>
-                            <h1 className="sr-only">DataLogicEngine Workspace</h1>
+                            <span className="sr-only">DataLogicEngine Workspace</span>
                             {children}
                           </main>
                           <footer className="shrink-0 border-t border-white/5 px-4 py-2 flex items-center justify-center gap-4 text-[11px] text-muted-foreground bg-background/60 backdrop-blur-xl">
@@ -89,7 +83,7 @@ export default function RootLayout({
                   </ToastProvider>
                 </AppInitializer>
               </AuthProvider>
-            </SWRConfig>
+            </SWRProvider>
           </ThemeProvider>
         </FeatureFlagProvider>
       </body>

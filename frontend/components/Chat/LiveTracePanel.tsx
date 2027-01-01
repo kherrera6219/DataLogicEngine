@@ -96,6 +96,25 @@ function statusClass(status?: string): string {
   return 'text-slate-500 dark:text-gray-400';
 }
 
+function statusBadgeClass(status?: string): string {
+  const normalized = (status || '').toLowerCase();
+  if (normalized === 'pass' || normalized === 'completed') {
+    return 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300';
+  }
+  if (normalized === 'running') {
+    return 'border-blue-500/40 bg-blue-500/10 text-blue-700 dark:text-blue-300';
+  }
+  if (normalized === 'warn' || normalized === 'blocked' || normalized === 'cancelled' || normalized === 'unavailable') {
+    return 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300';
+  }
+  if (stopped(normalized)) {
+    return 'border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300';
+  }
+  return 'border-slate-300 bg-slate-200/60 text-slate-600 dark:border-slate-600 dark:bg-slate-800/60 dark:text-slate-300';
+}
+
+const INPUT_PREVIEW_THRESHOLD = 100;
+
 function scoreToPercent(value?: number): string {
   if (typeof value !== 'number' || Number.isNaN(value)) return '--';
   const normalized = value <= 1 ? value * 100 : value;
@@ -131,12 +150,21 @@ export function LiveTracePanel({ activeRunId = null, scopeToRun = false, isReque
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [telemetryErrors, setTelemetryErrors] = useState<string[]>([]);
   const [reasoningProgress, setReasoningProgress] = useState<ReasoningLayerProgress | null>(null);
   const [kaFeed, setKaFeed] = useState<KAExecutionFeed | null>(null);
+  const [promptExpanded, setPromptExpanded] = useState(false);
+  const [prevActiveRunId, setPrevActiveRunId] = useState(activeRunId);
   const traceStream = useTraceStream(isRequestActive ? activeRunId : null);
+
+  if (prevActiveRunId !== activeRunId) {
+    setPrevActiveRunId(activeRunId);
+    setPromptExpanded(false);
+  }
 
   const loadTraceData = useCallback(async (refresh = false) => {
     setError(null);
+    setTelemetryErrors([]);
     try {
       if (scopeToRun) {
         if (!activeRunId) {
@@ -162,15 +190,22 @@ export function LiveTracePanel({ activeRunId = null, scopeToRun = false, isReque
       const runsPromise = api.trace.list(12) as Promise<TraceRunRecord[]>;
 
       // IPC calls use invokeWithTimeout which throws on a 5-second timeout.
-      // Catch those individually so a slow backend start doesn't abort the
-      // whole loadTraceData and blank the panel.
+      // Capture those individually so a slow auxiliary feed doesn't blank the
+      // whole panel, while still surfacing the failure visibly.
+      const auxiliaryErrors: string[] = [];
+      const captureAuxiliaryError = (label: string) => (err: unknown) => {
+        const message = err instanceof Error ? err.message : String(err);
+        auxiliaryErrors.push(`${label}: ${message}`);
+        return null;
+      };
+
       const progressPromise = window.electronAPI?.getReasoningLayerProgress
-        ? window.electronAPI.getReasoningLayerProgress().catch(() => null)
-        : request<ReasoningLayerProgress>('/trace/live-progress').catch(() => null);
+        ? window.electronAPI.getReasoningLayerProgress().catch(captureAuxiliaryError('Reasoning progress unavailable'))
+        : request<ReasoningLayerProgress>('/trace/live-progress').catch(captureAuxiliaryError('Reasoning progress unavailable'));
 
       const feedPromise = window.electronAPI?.getKAExecutionFeed
-        ? window.electronAPI.getKAExecutionFeed().catch(() => null)
-        : request<KAExecutionFeed>('/trace/ka-execution-feed?limit=20').catch(() => null);
+        ? window.electronAPI.getKAExecutionFeed().catch(captureAuxiliaryError('KA execution feed unavailable'))
+        : request<KAExecutionFeed>('/trace/ka-execution-feed?limit=20').catch(captureAuxiliaryError('KA execution feed unavailable'));
 
       const [recentRuns, progressPayload, feedPayload] = await Promise.all([
         runsPromise,
@@ -191,8 +226,10 @@ export function LiveTracePanel({ activeRunId = null, scopeToRun = false, isReque
       setStages(stagePayload.stages || []);
       setReasoningProgress(progressPayload);
       setKaFeed(feedPayload);
+      setTelemetryErrors(auxiliaryErrors);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load trace telemetry');
+      setTelemetryErrors([]);
       setRuns([]);
       setStages([]);
       setReasoningProgress(null);
@@ -211,15 +248,10 @@ export function LiveTracePanel({ activeRunId = null, scopeToRun = false, isReque
     }
     void init();
 
-    const interval = scopeToRun && !isRequestActive ? undefined : window.setInterval(() => {
-      void loadTraceData();
-    }, 15000);
-
     return () => {
       cancelled = true;
-      window.clearInterval(interval);
     };
-  }, [loadTraceData, scopeToRun, isRequestActive]);
+  }, [loadTraceData]);
 
   const currentRun = useMemo(() => {
     if (activeRunId) {
@@ -232,6 +264,32 @@ export function LiveTracePanel({ activeRunId = null, scopeToRun = false, isReque
     }
     return scopeToRun ? undefined : runs.find((run) => run.status === 'running') || runs[0];
   }, [activeRunId, isRequestActive, runs, scopeToRun]);
+
+  const hasActiveRun = useMemo(() => {
+    if (!isRequestActive) return false;
+    if (scopeToRun) {
+      if (!activeRunId) return false;
+      const loadedRun = runs.find((run) => run.run_id === activeRunId);
+      return !loadedRun || loadedRun.status?.toLowerCase() === 'running';
+    }
+    return (
+      currentRun?.status?.toLowerCase() === 'running'
+      || reasoningProgress?.status?.toLowerCase() === 'running'
+    );
+  }, [activeRunId, currentRun, isRequestActive, reasoningProgress, runs, scopeToRun]);
+
+  useEffect(() => {
+    if (!hasActiveRun) {
+      return undefined;
+    }
+    const interval = window.setInterval(() => {
+      void loadTraceData();
+    }, 15000);
+
+    return () => {
+      window.clearInterval(interval);
+    };
+  }, [hasActiveRun, loadTraceData]);
 
   const displayedStages = useMemo<TraceStageRecord[]>(
     () => isRequestActive && activeRunId && traceStream.layers.length ? traceStream.layers : stages,
@@ -289,11 +347,11 @@ export function LiveTracePanel({ activeRunId = null, scopeToRun = false, isReque
         </h2>
         <div className="flex items-center gap-2">
           {currentRun ? (
-            <Badge variant="outline" className={`text-[10px] px-1.5 py-0 h-5 ${statusClass(currentRun.status)}`}>
+            <Badge variant="outline" className={`text-[10px] px-1.5 py-0 h-5 ${statusBadgeClass(currentRun.status)}`}>
               {formatStatus(currentRun.status).toUpperCase()}
             </Badge>
           ) : (
-            <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-5">
+            <Badge variant="outline" className={`text-[10px] px-1.5 py-0 h-5 ${statusBadgeClass()}`}>
               IDLE
             </Badge>
           )}
@@ -306,8 +364,20 @@ export function LiveTracePanel({ activeRunId = null, scopeToRun = false, isReque
       <div className="flex-1 overflow-y-auto p-4 space-y-6">
         {loading && <div className="text-xs text-slate-500 dark:text-gray-400">Loading trace telemetry...</div>}
         {!loading && error && (
-          <div className="text-xs text-red-600 dark:text-red-400 border border-red-500/20 rounded-md p-2">
+          <div role="alert" className="text-xs text-red-600 dark:text-red-400 border border-red-500/20 rounded-md p-2">
             {typeof error === 'string' ? error : 'Failed to load trace telemetry'}
+          </div>
+        )}
+        {!loading && !error && traceStream.error && (
+          <div role="alert" className="text-xs text-amber-700 dark:text-amber-300 border border-amber-500/30 bg-amber-500/10 rounded-md p-2">
+            {traceStream.error}
+          </div>
+        )}
+        {!loading && !error && telemetryErrors.length > 0 && (
+          <div role="alert" className="text-xs text-amber-700 dark:text-amber-300 border border-amber-500/30 bg-amber-500/10 rounded-md p-2 space-y-1">
+            {telemetryErrors.map((message) => (
+              <div key={message}>{message}</div>
+            ))}
           </div>
         )}
         {!loading && !error && !currentRun && (
@@ -322,15 +392,31 @@ export function LiveTracePanel({ activeRunId = null, scopeToRun = false, isReque
               <div className="text-xs text-slate-500 dark:text-gray-400 font-mono uppercase tracking-wider">{currentRun.status === 'running' ? 'Active Run' : 'Recorded Run'}</div>
               <Card className="bg-white/70 dark:bg-black/40 border border-slate-200 dark:border-white/10">
                 <CardContent className="p-3 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-mono text-slate-700 dark:text-gray-300">{currentRun.run_id}</span>
-                    <span className={`text-[10px] uppercase font-semibold ${statusClass(currentRun.status)}`}>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-mono text-slate-700 dark:text-gray-300 truncate">{currentRun.run_id}</span>
+                    <Badge variant="outline" className={`text-[10px] px-1.5 py-0 h-5 uppercase font-semibold shrink-0 ${statusBadgeClass(currentRun.status)}`}>
                       {formatStatus(currentRun.status)}
-                    </span>
+                    </Badge>
                   </div>
-                  <p className="text-xs text-slate-600 dark:text-gray-400 line-clamp-3">
-                    {currentRun.input_message || 'No captured input text for this run.'}
-                  </p>
+                  <div className="space-y-1">
+                    <p
+                      className={`text-xs text-slate-600 dark:text-gray-400 whitespace-pre-wrap break-words ${
+                        promptExpanded ? '' : 'line-clamp-6'
+                      }`}
+                    >
+                      {currentRun.input_message || 'No captured input text for this run.'}
+                    </p>
+                    {currentRun.input_message && currentRun.input_message.length > INPUT_PREVIEW_THRESHOLD && (
+                      <button
+                        type="button"
+                        onClick={() => setPromptExpanded((prev) => !prev)}
+                        aria-expanded={promptExpanded}
+                        className="text-[11px] font-medium text-blue-600 hover:underline dark:text-blue-400"
+                      >
+                        {promptExpanded ? 'Show less' : 'Show full prompt'}
+                      </button>
+                    )}
+                  </div>
                   <div className="text-[10px] text-slate-500 dark:text-gray-400">
                     Created: {currentRun.created_at ? new Date(currentRun.created_at).toLocaleString() : 'Unknown'}
                   </div>
@@ -430,8 +516,21 @@ export function LiveTracePanel({ activeRunId = null, scopeToRun = false, isReque
                         {typeof currentStage.timing?.duration_ms === 'number' ? `${currentStage.timing.duration_ms}ms` : '--'}
                       </span>
                     </div>
-                    <div className={`text-[10px] uppercase font-semibold ${statusClass(currentStage.status)}`}>
-                      {formatStatus(currentStage.status)}
+                    <div className="flex items-center gap-2">
+                      {typeof currentStage.layer_index === 'number' && (
+                        <Badge
+                          variant="outline"
+                          className="text-[10px] font-mono px-1.5 py-0 h-5 border-indigo-500/40 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300"
+                        >
+                          Layer {currentStage.layer_index}
+                        </Badge>
+                      )}
+                      <Badge
+                        variant="outline"
+                        className={`text-[10px] px-1.5 py-0 h-5 uppercase font-semibold ${statusBadgeClass(currentStage.status)}`}
+                      >
+                        {formatStatus(currentStage.status)}
+                      </Badge>
                     </div>
                     {currentStage.narrative && (
                       <p className="mt-2 text-xs leading-relaxed text-slate-600 dark:text-gray-400">
@@ -449,20 +548,38 @@ export function LiveTracePanel({ activeRunId = null, scopeToRun = false, isReque
                 <div className="max-h-[28rem] space-y-1 overflow-y-auto overscroll-contain pr-1" role="region" aria-label="Complete trace stage log">
                   {displayedStages.map((stage) => (
                     <details key={stage.stage_id} className="rounded border border-transparent p-1.5 text-xs transition-colors open:border-slate-200 open:bg-slate-100 dark:open:border-white/10 dark:open:bg-white/5">
-                      <summary className="flex min-h-9 cursor-pointer list-none items-center justify-between focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
-                        <div className="flex items-center gap-2">
+                      <summary className="flex min-h-9 cursor-pointer list-none items-center justify-between gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+                        <div className="flex min-w-0 items-center gap-2">
                         {['pass', 'completed'].includes((stage.status || '').toLowerCase()) ? (
-                          <ShieldCheck className="h-3 w-3 text-green-500" />
-                        ) : ['fail', 'failed', 'warn', 'blocked', 'cancelled'].includes((stage.status || '').toLowerCase()) ? (
-                          <AlertCircle className="h-3 w-3 text-yellow-500" />
+                          <ShieldCheck className="h-3 w-3 shrink-0 text-green-500" />
+                        ) : stopped(stage.status) ? (
+                          <AlertCircle className="h-3 w-3 shrink-0 text-red-500" />
+                        ) : ['warn', 'blocked', 'cancelled', 'unavailable'].includes((stage.status || '').toLowerCase()) ? (
+                          <AlertCircle className="h-3 w-3 shrink-0 text-yellow-500" />
                         ) : (
-                          <Clock className="h-3 w-3 text-blue-400" />
+                          <Clock className="h-3 w-3 shrink-0 text-blue-400" />
                         )}
-                        <span className={statusClass(stage.status)}>{stage.name}</span>
+                        {typeof stage.layer_index === 'number' && (
+                          <Badge
+                            variant="outline"
+                            className="shrink-0 px-1 py-0 h-4 font-mono text-[10px] border-indigo-500/40 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300"
+                          >
+                            L{stage.layer_index}
+                          </Badge>
+                        )}
+                        <span className={`truncate ${statusClass(stage.status)}`}>{stage.name}</span>
                         </div>
-                        <span className="text-[10px] text-slate-500 dark:text-gray-400 font-mono">
-                          {typeof stage.timing?.duration_ms === 'number' ? `${stage.timing.duration_ms}ms` : '--'}
-                        </span>
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          <Badge
+                            variant="outline"
+                            className={`px-1.5 py-0 h-4 text-[9px] uppercase ${statusBadgeClass(stage.status)}`}
+                          >
+                            {formatStatus(stage.status)}
+                          </Badge>
+                          <span className="text-[10px] text-slate-500 dark:text-gray-400 font-mono">
+                            {typeof stage.timing?.duration_ms === 'number' ? `${stage.timing.duration_ms}ms` : '--'}
+                          </span>
+                        </div>
                       </summary>
                       {stage.narrative && (
                         <p className="mt-1 pl-5 text-[11px] leading-relaxed text-slate-500 dark:text-gray-400">

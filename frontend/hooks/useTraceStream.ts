@@ -7,7 +7,14 @@ export function useTraceStream(runId: string | null) {
   const [layers, setLayers] = useState<TraceStageUpdate[]>([]);
   const [connected, setConnected] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [prevRunId, setPrevRunId] = useState(runId);
   const seenEventIds = useRef(new Set<string>());
+
+  if (prevRunId !== runId) {
+    setPrevRunId(runId);
+    setLayers([]);
+    setError(null);
+  }
 
   useSocket({
     onConnected: () => {
@@ -19,6 +26,9 @@ export function useTraceStream(runId: string | null) {
     },
     onDisconnected: () => {
       setConnected(false);
+      if (runId) {
+        setError('Trace stream disconnected. Waiting to reconnect.');
+      }
     },
     onTraceStageUpdate: (data) => {
       if (!runId || data.run_id !== runId) return;
@@ -44,12 +54,21 @@ export function useTraceStream(runId: string | null) {
       return undefined;
     }
 
-    socketClient.joinRunRoom(runId);
+    try {
+      socketClient.joinRunRoom(runId);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Unable to subscribe to trace stream.';
+      queueMicrotask(() => setError(message));
+    }
 
     return () => {
       socketClient.leaveRunRoom(runId);
     };
   }, [runId]);
 
-  return { layers: runId ? layers.filter((layer) => layer.run_id === runId) : [], connected: connected || socketClient.isConnected, error };
+  return {
+    layers: runId ? layers.filter((layer) => layer.run_id === runId) : [],
+    connected: connected || socketClient.isConnected,
+    error,
+  };
 }
