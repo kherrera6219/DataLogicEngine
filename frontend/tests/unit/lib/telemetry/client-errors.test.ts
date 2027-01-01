@@ -8,20 +8,41 @@ describe('lib/telemetry/client-errors', () => {
     delete (window as Window & { Sentry?: unknown }).Sentry;
   });
 
-  it('captures Error instances with Sentry when available', async () => {
+  it('never sends errors to Sentry even when external telemetry env flag is set', async () => {
     vi.stubEnv('NEXT_PUBLIC_EXTERNAL_TELEMETRY_ENABLED', 'true');
     const sentryCapture = vi.fn();
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
     (window as Window & { Sentry?: { captureException: typeof sentryCapture } }).Sentry = {
       captureException: sentryCapture,
     };
 
     const { reportClientError } = await import('@/lib/telemetry/client-errors');
-    const error = new Error('Boom');
-    reportClientError(error, { module: 'chat', action: 'send' });
-
-    expect(sentryCapture).toHaveBeenCalledWith(error, {
-      extra: { module: 'chat', action: 'send' },
+    const error = new Error('Boom Bearer supersecret12345');
+    reportClientError(error, {
+      module: 'chat',
+      action: 'send',
+      metadata: {
+        token: 'raw-context-token',
+        note: 'contact alice@example.com',
+      },
     });
+
+    expect(sentryCapture).not.toHaveBeenCalled();
+    expect(consoleError).toHaveBeenCalledWith(
+      '[ClientError]',
+      expect.objectContaining({
+        name: 'Error',
+        message: expect.not.stringContaining('supersecret12345'),
+      }),
+      expect.objectContaining({
+        module: 'chat',
+        action: 'send',
+        metadata: {
+          token: '[REDACTED_SECRET]',
+          note: 'contact [REDACTED_EMAIL]',
+        },
+      }),
+    );
   });
 
   it('does not use Sentry without explicit external telemetry opt-in', async () => {

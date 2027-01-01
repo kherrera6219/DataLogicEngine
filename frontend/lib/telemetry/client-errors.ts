@@ -24,9 +24,7 @@ function redactClientText(value: string): string {
     .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, '[REDACTED_EMAIL]');
 }
 
-function externalTelemetryEnabled(): boolean {
-  return process.env.NEXT_PUBLIC_EXTERNAL_TELEMETRY_ENABLED === 'true';
-}
+// External telemetry is permanently disabled per AGENTS.md §1 zero-telemetry boundary.
 
 function redactClientValue(value: unknown, depth = 0): unknown {
   if (depth > 4) {
@@ -74,16 +72,8 @@ function normalizeError(error: unknown): NormalizedClientError {
 
 export function reportClientError(error: unknown, context: ClientErrorContext = {}) {
   const normalized = normalizeError(error);
-
-  if (typeof window !== 'undefined' && externalTelemetryEnabled()) {
-    const sentry = (window as Window & { Sentry?: { captureException?: (error: Error, context?: unknown) => void } }).Sentry;
-    if (sentry?.captureException && error instanceof Error) {
-      sentry.captureException(error, { extra: context });
-      return;
-    }
-  }
-
   const safeContext = redactClientValue(context) as ClientErrorContext;
+
   console.error('[ClientError]', normalized, safeContext);
 }
 
