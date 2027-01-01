@@ -116,3 +116,96 @@ def test_saved_remote_endpoint_is_refused_in_experimental_mode(
     provider = {"openai": OpenAIProvider, "google": GoogleProvider}[provider_type]
     with pytest.raises(EgressDenied, match="loopback IP"):
         provider(api_key="test-key", base_url="https://remote.example/v1")
+
+
+def test_google_provider_syncs_env_base_url_with_whitespace(monkeypatch):
+    from backend.llm_gateway.providers.google import GoogleProvider
+
+    monkeypatch.setenv("GOOGLE_GEMINI_BASE_URL", "  http://127.0.0.1:8765/v1  ")
+    provider = GoogleProvider(api_key="test-key")
+    try:
+        assert provider.base_url == "http://127.0.0.1:8765/v1"
+        assert provider.egress_policy.origins() == ("http://127.0.0.1:8765",)
+    finally:
+        provider.client.close()
+
+
+@pytest.mark.asyncio
+async def test_google_provider_unwraps_nested_egress_denied():
+    from backend.llm_gateway.providers.google import GoogleProvider
+
+    provider = GoogleProvider.__new__(GoogleProvider)
+    provider.types = SimpleNamespace(
+        Content=lambda **kw: kw,
+        Part=SimpleNamespace(from_text=lambda **kw: kw),
+        GenerateContentConfig=lambda **kw: kw,
+    )
+
+    def _raise_wrapped(**_kwargs):
+        try:
+            try:
+                raise EgressDenied("blocked origin")
+            except EgressDenied as inner:
+                raise ConnectionError("transport error") from inner
+        except ConnectionError as outer:
+            raise RuntimeError("sdk failure") from outer
+
+    async def _gen(**kwargs):
+        _raise_wrapped(**kwargs)
+
+    provider.client = SimpleNamespace(
+        aio=SimpleNamespace(
+            models=SimpleNamespace(
+                generate_content=_gen,
+                generate_content_stream=_gen,
+            )
+        )
+    )
+
+    with pytest.raises(EgressDenied, match="blocked origin"):
+        await provider.complete(
+            messages=[{"role": "user", "content": "hi"}],
+            model="gemini-4-carbon",
+        )
+
+    with pytest.raises(EgressDenied, match="blocked origin"):
+        async for _chunk in provider.stream(
+            messages=[{"role": "user", "content": "hi"}],
+            model="gemini-4-carbon",
+        ):
+            pass
+
+
+def test_google_provider_warns_when_temperature_dropped_for_reasoning_model(
+    monkeypatch, caplog
+):
+    import logging
+
+    from backend.llm_gateway.providers import google as google_module
+
+    provider = google_module.GoogleProvider.__new__(google_module.GoogleProvider)
+    provider.types = SimpleNamespace(
+        Content=lambda **kw: kw,
+        Part=SimpleNamespace(from_text=lambda **kw: kw),
+        GenerateContentConfig=lambda **kw: kw,
+    )
+    monkeypatch.setattr(
+        google_module,
+        "provider_model_definition",
+        lambda _provider, model: SimpleNamespace(id=model, reasoning_effort="high"),
+    )
+
+    with caplog.at_level(logging.WARNING, logger=google_module.logger.name):
+        request = provider._request(
+            [{"role": "user", "content": "reason"}],
+            model="gemini-4-carbon",
+            temperature=0.4,
+            max_tokens=128,
+        )
+
+    assert "temperature" not in request["config"]
+    assert any(
+        "Dropping temperature=0.4" in rec.message
+        and "reasoning_effort=high" in rec.message
+        for rec in caplog.records
+    )

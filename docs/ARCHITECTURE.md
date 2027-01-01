@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ENG-001 |
 | Title | System architecture description |
-| Document version | v5.4.4 |
+| Document version | v5.4.5 |
 | Last updated | 2026-12-31 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -565,8 +565,11 @@ Axis groups:
 1. Axes 1-7 — knowledge context: domain, sector, semantic bridges, branch, nodes, regulatory aggregation, compliance mesh.
 2. Axes 8-11 — expert personas: knowledge, sector, regulatory, compliance.
 3. Axes 12-13 — location/jurisdiction and time/version context.
-4. Axes 14-16 — lifecycle, risk/threat, ethics/trust/criticality.
-5. Axis 17 — FROST mode selector: tier to FROST depth and TruthCore mode.
+4. Axes 14-16 — live routing modules:
+   - **Axis 14 (`AcquisitionLifecycleAxis`)** — `core/axes/axis14_acquisition_lifecycle.py` detects `AL1`–`AL7` acquisition lifecycle stages (`market_research`, `solicitation`, `evaluation`, `award`, `performance`, `closeout`, `dispute_or_protest`) using word-boundary keyword matching and returns `ka_hooks` (`KA-024`, `KA-029`).
+   - **Axis 15 (`RiskThreatAxis`)** — `core/axes/axis15_risk_threat.py` scores six risk dimensions (`technical`, `security`, `compliance`, `financial`, `schedule`, `reputational`) and returns `composite_score` and `dominant_dimension`.
+   - **Axis 16 (`EthicsTrustAxis`)** — `core/axes/axis16_ethics_trust.py` assigns criticality tiers (`LOW`, `MEDIUM`, `HIGH`, `CRITICAL`), sets `requires_human_review` for `HIGH`/`CRITICAL`, and routes US-market ethics/compliance frameworks (`HIPAA`, `NIST_AI_RMF`, `SOC2`, `ISO_42001`, `GENERAL`; out-of-scope EU labels removed per HD-3).
+5. Axis 17 — FROST mode selector (`FrostModeAxis`, `core/axes/axis17_frost_mode.py`): maps reasoning tier to FROST depth and TruthCore mode. Unrecognized tiers fail closed to `high_stakes` with `unrecognized_tier: true`, `confidence: 0.0`, and `requires_human_review: true`.
 
 Axis 17 currently maps:
 
@@ -581,9 +584,10 @@ Axis 17 currently maps:
 Key files:
 
 - `core/axes/axis_system.py`
-- `core/axes/axis17_frost_mode.py`
+- `core/axes/axis14_acquisition_lifecycle.py`
 - `core/axes/axis15_risk_threat.py`
 - `core/axes/axis16_ethics_trust.py`
+- `core/axes/axis17_frost_mode.py`
 - `backend/dmrf/router.py`
 
 ## DSQP persona architecture
@@ -1034,6 +1038,17 @@ Then inspect these implementation files:
 11. `backend/storage/connection_manager.py`
 12. `frontend/components/Chat/LiveTracePanel.tsx`
 13. `.github/workflows/ci.yml`
+
+## Change notes for v5.4.5
+
+1. Aligned Axes 14–17 descriptions and key files with live
+   `core/axes/axis14_acquisition_lifecycle.py`, `core/axes/axis15_risk_threat.py`,
+   `core/axes/axis16_ethics_trust.py` (US-only framework routing per HD-3), and
+   `core/axes/axis17_frost_mode.py` (fail-closed unrecognized-tier handling).
+2. Reconfirmed Windows MCP stdio containment references match live
+   `core/mcp/isolated_process.py` (network-isolated AppContainer) and
+   `core/mcp/process_containment.py` (path-scoped ACL leases and Job Object)
+   (UP-3.6).
 
 ## Change notes for v5.4.4
 

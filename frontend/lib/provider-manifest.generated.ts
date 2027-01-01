@@ -57,7 +57,10 @@ export const PROVIDER_MANIFEST = {
       },
       "pricing": {
         "status": "unknown",
-        "reason": "No owner-approved, time-bounded pricing record is installed."
+        "reason": "No owner-approved, time-bounded pricing record is installed.",
+        "effective_from": null,
+        "effective_until": null,
+        "web_search_cost_usd": null
       }
     },
     {
@@ -118,7 +121,7 @@ export const PROVIDER_MANIFEST = {
         "GOOGLE_API_KEY",
         "GEMINI_API_KEY"
       ],
-      "base_url_environment": null,
+      "base_url_environment": "GOOGLE_GEMINI_BASE_URL",
       "request_api": "generate_content",
       "capabilities": {
         "native_streaming": true,
@@ -126,7 +129,10 @@ export const PROVIDER_MANIFEST = {
       },
       "pricing": {
         "status": "unknown",
-        "reason": "No owner-approved, time-bounded pricing record is installed."
+        "reason": "No owner-approved, time-bounded pricing record is installed.",
+        "effective_from": null,
+        "effective_until": null,
+        "web_search_cost_usd": null
       }
     },
     {
@@ -185,7 +191,10 @@ export const PROVIDER_MANIFEST = {
       },
       "pricing": {
         "status": "unknown",
-        "reason": "No owner-approved, time-bounded pricing record is installed."
+        "reason": "No owner-approved, time-bounded pricing record is installed.",
+        "effective_from": null,
+        "effective_until": null,
+        "web_search_cost_usd": null
       }
     }
   ]

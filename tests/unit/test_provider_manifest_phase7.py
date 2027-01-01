@@ -93,3 +93,118 @@ def test_claude_models_declare_effort_and_reject_undeclared_ids() -> None:
     }
     with pytest.raises(ValueError, match="Unsupported model"):
         validate_provider_model("anthropic", "claude-opus-5-5-20260401")
+
+
+def test_manifest_declares_google_base_url_env_and_optional_pricing_fields() -> None:
+    google = next(provider for provider in PROVIDERS if provider.id == "google")
+    assert google.base_url_environment == "GOOGLE_GEMINI_BASE_URL"
+    for provider in PROVIDERS:
+        assert provider.pricing_effective_from is None
+        assert provider.pricing_effective_until is None
+        assert provider.pricing_web_search_cost_usd is None
+
+
+def test_pricing_metadata_time_bounds_and_g09_guidance(monkeypatch) -> None:
+    from datetime import UTC, datetime
+    from types import SimpleNamespace
+
+    from backend.llm_gateway.provider_budget import (
+        ProviderBudgetPolicy,
+        evaluate_pricing_metadata,
+    )
+
+    now = datetime(2026, 12, 31, tzinfo=UTC)
+    assert (
+        evaluate_pricing_metadata(
+            {
+                "status": "available",
+                "effective_from": "2026-01-01T00:00:00Z",
+                "effective_until": "2027-01-01T00:00:00Z",
+                "web_search_cost_usd": 0.01,
+            },
+            now=now,
+            web_search=True,
+        ).usable
+        is True
+    )
+    assert (
+        evaluate_pricing_metadata(
+            {
+                "status": "available",
+                "effective_from": "2027-01-01T00:00:00Z",
+            },
+            now=now,
+        ).usable
+        is False
+    )
+    assert (
+        evaluate_pricing_metadata(
+            {
+                "status": "available",
+                "effective_until": "2026-01-01T00:00:00Z",
+            },
+            now=now,
+        ).usable
+        is False
+    )
+    assert (
+        evaluate_pricing_metadata(
+            {
+                "status": "available",
+                "effective_from": "2026-01-01T00:00:00Z",
+                "effective_until": "2027-01-01T00:00:00Z",
+                "web_search_cost_usd": None,
+            },
+            now=now,
+            web_search=True,
+        ).usable
+        is False
+    )
+    assert (
+        evaluate_pricing_metadata(
+            {"status": "available", "web_search_cost_usd": True},
+            now=now,
+            web_search=True,
+        ).usable
+        is False
+    )
+
+    monkeypatch.setenv("AI_PROVIDER_SPEND_USD_PER_MONTH", "10.0")
+    context = SimpleNamespace(
+        request=SimpleNamespace(
+            mode="standard",
+            constraints={},
+            metadata={},
+            user_id=None,
+            session_id=None,
+        ),
+        provider_call_count=0,
+    )
+    decision = ProviderBudgetPolicy(None).evaluate(
+        context=context,
+        projected_input_tokens=10,
+        projected_output_tokens=10,
+        projected_cost_usd=None,
+    )
+    assert decision.allowed is False
+    assert decision.code == "MONTHLY_SPEND_USD_PRICE_UNKNOWN"
+    assert "AI_MODEL_PRICING_USD_PER_1K" in decision.message
+    assert "effective_from" in decision.message
+    assert "effective_until" in decision.message
+    assert "web_search_cost_usd" in decision.message
+    assert "AI_PROVIDER_SPEND_USD_PER_MONTH" in decision.message
+
+
+def test_model_defaults_expose_tier_metadata_without_invented_models() -> None:
+    from backend.llm_gateway.model_defaults import (
+        GOOGLE_LATEST_MODEL,
+        MODEL_TIER_METADATA,
+        OPENAI_LATEST_MODEL,
+    )
+
+    assert set(MODEL_TIER_METADATA) == {"fast", "standard", "reasoning"}
+    for tier in ("fast", "standard", "reasoning"):
+        meta = MODEL_TIER_METADATA[tier]
+        assert meta.openai_alias == OPENAI_LATEST_MODEL
+        assert meta.google_alias == GOOGLE_LATEST_MODEL
+        assert meta.distinct_model_ids_configured is False

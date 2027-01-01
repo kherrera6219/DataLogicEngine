@@ -3,61 +3,56 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import os
 import threading
 from typing import Any, AsyncIterator
 import weakref
-
-import httpx
 
 from backend.llm_gateway.completion import (
     CompletionDisposition,
     ProviderCompletion,
     native_reason,
 )
-from backend.llm_gateway.provider_manifest import validate_provider_model
+from backend.llm_gateway.provider_manifest import provider_model_definition
 from backend.llm_gateway.usage_counts import measured_tokens, provider_usage
 from backend.llm_gateway.providers.base import LLMProvider, LLMResponse
 from backend.llm_gateway.web_grounding import google_grounding
 from backend.security.egress_audit_context import resolve_model_egress_audit
 from core.security.egress_guard import (
+    EgressDenied,
     EgressPolicy,
-    GuardedHTTPTransport,
     model_async_client,
     model_endpoint_policy,
+    model_sync_client,
 )
+
+logger = logging.getLogger(__name__)
 
 # Client pools keyed only by (origins, timeout_seconds); API keys are sent per
 # request by the SDK and are never stored on the shared HTTP clients.
 _SYNC_POOL_LOCK = threading.Lock()
-_SYNC_CLIENT_POOL: dict[tuple[tuple[str, ...], float], httpx.Client] = {}
+_SYNC_CLIENT_POOL: dict[tuple[tuple[str, ...], float], Any] = {}
 _ASYNC_CLIENT_POOLS: weakref.WeakKeyDictionary[
-    asyncio.AbstractEventLoop, dict[tuple[tuple[str, ...], float], httpx.AsyncClient]
+    asyncio.AbstractEventLoop, dict[tuple[tuple[str, ...], float], Any]
 ] = weakref.WeakKeyDictionary()
 
 
-def _acquire_pooled_sync_client(
-    policy: EgressPolicy, timeout_seconds: float
-) -> httpx.Client:
+def _acquire_pooled_sync_client(policy: EgressPolicy, timeout_seconds: float) -> Any:
     key = (policy.origins(), float(timeout_seconds))
     with _SYNC_POOL_LOCK:
         client = _SYNC_CLIENT_POOL.get(key)
         if client is None or client.is_closed:
-            client = httpx.Client(
-                transport=GuardedHTTPTransport(
-                    policy, audit_resolver=resolve_model_egress_audit
-                ),
-                trust_env=False,
-                follow_redirects=False,
+            client = model_sync_client(
+                policy,
                 timeout=timeout_seconds,
+                audit_resolver=resolve_model_egress_audit,
             )
             _SYNC_CLIENT_POOL[key] = client
         return client
 
 
-def _acquire_pooled_async_client(
-    policy: EgressPolicy, timeout_seconds: float
-) -> httpx.AsyncClient:
+def _acquire_pooled_async_client(policy: EgressPolicy, timeout_seconds: float) -> Any:
     try:
         loop = asyncio.get_running_loop()
     except RuntimeError:
@@ -110,11 +105,13 @@ class GoogleProvider(LLMProvider):
         from google import genai
         from google.genai import types
 
-        endpoint = (
+        raw_endpoint = (
             base_url
-            or os.environ.get("GOOGLE_GEMINI_BASE_URL")
-            or "https://generativelanguage.googleapis.com/"
+            if base_url is not None
+            else (os.environ.get("GOOGLE_GEMINI_BASE_URL") or "").strip()
         )
+        endpoint = raw_endpoint or "https://generativelanguage.googleapis.com/"
+        self.base_url = endpoint
         self.egress_policy = model_endpoint_policy(
             endpoint, audit_resolver=resolve_model_egress_audit
         )
@@ -133,6 +130,23 @@ class GoogleProvider(LLMProvider):
             ),
         )
         self.types = types
+
+    @staticmethod
+    def _reraise_egress_denial(exc: BaseException) -> None:
+        """Unwrap and propagate EgressDenied instead of burying it in SDK errors."""
+        if isinstance(exc, EgressDenied):
+            raise exc
+        seen: set[int] = {id(exc)}
+        pending: list[BaseException | None] = [exc.__cause__, exc.__context__]
+        while pending:
+            candidate = pending.pop(0)
+            if candidate is None or id(candidate) in seen:
+                continue
+            if isinstance(candidate, EgressDenied):
+                raise candidate from None
+            seen.add(id(candidate))
+            pending.append(candidate.__cause__)
+            pending.append(candidate.__context__)
 
     def _request(
         self,
@@ -167,19 +181,31 @@ class GoogleProvider(LLMProvider):
                 raise ValueError(f"Unsupported Google message role: {role!r}")
         if not contents:
             raise ValueError("Google requests must include at least one message")
-        return {
-            "model": validate_provider_model("google", model),
-            "contents": contents,
-            "config": self.types.GenerateContentConfig(
-                temperature=temperature,
-                max_output_tokens=max(1, int(max_tokens or 0)),
-                system_instruction="\n\n".join(system_parts) or None,
-                tools=(
-                    [self.types.Tool(google_search=self.types.GoogleSearch())]
-                    if web_search
-                    else None
-                ),
+        model_contract = provider_model_definition("google", model)
+        config_kwargs: dict[str, Any] = {
+            "max_output_tokens": max(1, int(max_tokens or 0)),
+            "system_instruction": "\n\n".join(system_parts) or None,
+            "tools": (
+                [self.types.Tool(google_search=self.types.GoogleSearch())]
+                if web_search
+                else None
             ),
+        }
+        if model_contract.reasoning_effort:
+            if temperature is not None:
+                logger.warning(
+                    "Dropping temperature=%r for Google reasoning model %s "
+                    "(reasoning_effort=%s)",
+                    temperature,
+                    model_contract.id,
+                    model_contract.reasoning_effort,
+                )
+        else:
+            config_kwargs["temperature"] = temperature
+        return {
+            "model": model_contract.id,
+            "contents": contents,
+            "config": self.types.GenerateContentConfig(**config_kwargs),
         }
 
     async def complete(
@@ -194,7 +220,11 @@ class GoogleProvider(LLMProvider):
         request = self._request(
             messages, model, temperature, max_tokens, web_search=web_search
         )
-        response = await self.client.aio.models.generate_content(**request)
+        try:
+            response = await self.client.aio.models.generate_content(**request)
+        except Exception as exc:
+            self._reraise_egress_denial(exc)
+            raise
         completion = self._completion_metadata(response)
         try:
             value = getattr(response, "text", None)
@@ -267,11 +297,15 @@ class GoogleProvider(LLMProvider):
         max_tokens: int = 1024,
     ) -> AsyncIterator[str]:
         request = self._request(messages, model, temperature, max_tokens)
-        stream = await self.client.aio.models.generate_content_stream(**request)
-        async for chunk in stream:
-            text = str(getattr(chunk, "text", "") or "")
-            if text:
-                yield text
+        try:
+            stream = await self.client.aio.models.generate_content_stream(**request)
+            async for chunk in stream:
+                text = str(getattr(chunk, "text", "") or "")
+                if text:
+                    yield text
+        except Exception as exc:
+            self._reraise_egress_denial(exc)
+            raise
 
     async def close(self) -> None:
         await self.client.aio.aclose()
