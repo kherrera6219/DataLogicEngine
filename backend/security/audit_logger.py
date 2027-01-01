@@ -258,8 +258,11 @@ class AuditLogger:
         """Stop the log rotation thread"""
         self.log_rotation_active = False
         self._rotation_stop_event.set()
-        if self.log_rotation_thread:
-            self.log_rotation_thread.join(timeout=1)
+        thread = self.log_rotation_thread
+        if thread is not None:
+            thread.join(timeout=1)
+            if thread.is_alive():
+                logger.warning("Audit log rotation thread did not stop within timeout")
         for handler in list(self._managed_handlers):
             try:
                 logger.removeHandler(handler)

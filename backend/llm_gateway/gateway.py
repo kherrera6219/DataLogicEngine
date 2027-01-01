@@ -602,22 +602,27 @@ class LLMGateway:
             + PROVIDER_SOCKET_TIMEOUT_HEADROOM_SECONDS
         )
 
+    @staticmethod
+    def _clamp_retry_budget(value: int, cap: int, *, label: str) -> int:
+        if value > cap:
+            logger.warning(
+                "LLM_PROVIDER_MAX_RETRIES=%d exceeds %s cap=%d; clamping",
+                value,
+                label,
+                cap,
+            )
+            return cap
+        return max(0, value)
+
     def _provider_max_retries(self, provider_record: Any) -> int:
-        env_default = self._positive_int(
-            os.environ.get("LLM_PROVIDER_MAX_RETRIES"), 2, minimum=1, maximum=10
-        )
+        raw_env = os.environ.get("LLM_PROVIDER_MAX_RETRIES")
         raw = getattr(provider_record, "max_retries", None)
-        if raw is None:
-            raw_env = os.environ.get("LLM_PROVIDER_MAX_RETRIES")
-            if raw_env is not None:
-                parsed_env = self._positive_int(raw_env, 2, minimum=1, maximum=100)
-                if parsed_env > MODE_RETRY_CAPS["enhanced"]:
-                    logger.warning(
-                        "LLM_PROVIDER_MAX_RETRIES=%d exceeds enhanced cap=%d; clamping",
-                        parsed_env,
-                        MODE_RETRY_CAPS["enhanced"],
-                    )
-                return min(parsed_env, MODE_RETRY_CAPS["enhanced"])
+        if raw is None and raw_env is not None:
+            parsed_env = self._positive_int(raw_env, 2, minimum=1, maximum=100)
+            return self._clamp_retry_budget(
+                parsed_env, MODE_RETRY_CAPS["enhanced"], label="enhanced"
+            )
+        env_default = self._positive_int(raw_env, 2, minimum=1, maximum=10)
         return self._positive_int(raw, env_default, minimum=1, maximum=10)
 
     def effective_retry_budget(
@@ -627,15 +632,7 @@ class LLMGateway:
         mode_value = str(getattr(mode, "value", mode) or "standard").strip().lower()
         cap = MODE_RETRY_CAPS.get(mode_value, MODE_RETRY_CAPS["standard"])
         configured = self._provider_max_retries(provider_record)
-        if configured > cap:
-            logger.warning(
-                "LLM_PROVIDER_MAX_RETRIES=%d exceeds mode=%s cap=%d; clamping",
-                configured,
-                mode_value,
-                cap,
-            )
-            return cap
-        return max(0, min(configured, cap))
+        return self._clamp_retry_budget(configured, cap, label=f"mode={mode_value}")
 
     @staticmethod
     def _is_rate_limit_error(error: Optional[str]) -> bool:
@@ -669,7 +666,7 @@ class LLMGateway:
         short backoff (the rate-limit window resets on the provider's side, not
         after a few milliseconds of sleep).
         """
-        if not error:
+        if not error or LLMGateway._is_rate_limit_error(error):
             return False
 
         lowered = str(error).lower()
@@ -683,13 +680,6 @@ class LLMGateway:
             "not allowed",
             "unsupported model",
             "invalid request",
-            # Rate limiting is handled separately — not retried, not a circuit failure.
-            "429",
-            "rate limit",
-            "rate_limit",
-            "quota exceeded",
-            "insufficient_quota",
-            "billing",
         )
         if any(marker in lowered for marker in non_retryable_markers):
             return False

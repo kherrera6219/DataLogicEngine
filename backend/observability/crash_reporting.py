@@ -5,6 +5,7 @@ Crash reporting initialization and fallback capture helpers.
 from __future__ import annotations
 
 import logging
+import threading
 import uuid
 from typing import Any, Dict, Optional
 
@@ -12,6 +13,7 @@ from core.security.egress_guard import EgressDenied
 
 logger = logging.getLogger(__name__)
 
+_STATE_LOCK = threading.Lock()
 _STATE: Dict[str, Any] = {
     "enabled": False,
     "provider": "none",
@@ -20,7 +22,6 @@ _STATE: Dict[str, Any] = {
     "captured_total": 0,
     "fallback_total": 0,
 }
-_SENTRY_SDK = None
 
 
 def initialize_crash_reporting(
@@ -37,26 +38,21 @@ def initialize_crash_reporting(
 
     Returns current crash reporting state.
     """
-    global _SENTRY_SDK
-    _STATE["initialized"] = True
-
-    if not enabled:
-        _SENTRY_SDK = None
+    with _STATE_LOCK:
+        _STATE["initialized"] = True
         _STATE["enabled"] = False
         _STATE["provider"] = "none"
-        _STATE["init_error"] = "external_telemetry_opt_in_required" if dsn else None
-        return crash_reporting_state()
 
-    if not dsn:
-        _STATE["enabled"] = False
-        _STATE["provider"] = "none"
-        _STATE["init_error"] = None
-        return crash_reporting_state()
+        if not enabled:
+            _STATE["init_error"] = "external_telemetry_opt_in_required" if dsn else None
+            return dict(_STATE)
 
-    _SENTRY_SDK = None
-    _STATE["enabled"] = False
-    _STATE["provider"] = "none"
-    _STATE["init_error"] = "external_crash_reporting_blocked"
+        if not dsn:
+            _STATE["init_error"] = None
+            return dict(_STATE)
+
+        _STATE["init_error"] = "external_crash_reporting_blocked"
+
     raise EgressDenied(
         "External crash reporting is unavailable under the installed-software "
         "egress policy. Disable DLE_EXTERNAL_TELEMETRY_ENABLED to start."
@@ -71,44 +67,21 @@ def capture_exception_with_fallback(
     """
     Capture an exception and always return a stable crash id.
 
-    If provider capture fails or provider is disabled, a deterministic fallback
-    UUID is returned and counted.
+    External crash reporting is disabled by egress policy, so a local fallback
+    UUID is always returned and counted.
     """
-    _STATE["captured_total"] += 1
+    del exc, context
     fallback_id = f"crash_{uuid.uuid4().hex}"
-    provider_event_id: Optional[str] = None
-
-    if _STATE.get("enabled") and _SENTRY_SDK is not None:
-        try:
-            with _SENTRY_SDK.push_scope() as scope:
-                for key, value in (context or {}).items():
-                    try:
-                        scope.set_tag(str(key), str(value))
-                    except (AttributeError, TypeError, ValueError, RuntimeError) as exc:
-                        logger.debug("Crash reporting tag %r skipped: %s", key, exc)
-                        continue
-                provider_event_id = _SENTRY_SDK.capture_exception(exc)
-        except (
-            AttributeError,
-            OSError,
-            RuntimeError,
-            TypeError,
-            ValueError,
-        ) as capture_exc:
-            logger.error(
-                "Crash reporting provider capture failed", exc_info=capture_exc
-            )
-
-    if provider_event_id:
-        return str(provider_event_id)
-
-    _STATE["fallback_total"] += 1
+    with _STATE_LOCK:
+        _STATE["captured_total"] += 1
+        _STATE["fallback_total"] += 1
     return fallback_id
 
 
 def crash_reporting_state() -> Dict[str, Any]:
     """Return a shallow copy of crash reporting status state."""
-    return dict(_STATE)
+    with _STATE_LOCK:
+        return dict(_STATE)
 
 
 def crash_reporting_prometheus_lines(prefix: str = "datalogicengine") -> list[str]:

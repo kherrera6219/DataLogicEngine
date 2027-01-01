@@ -311,3 +311,65 @@ def test_generated_bundle_has_zero_phi_or_secret_leaks_and_declares_redactors(tm
         assert "sk-proj-AbCdEfGhIjKlMnOpQrStUvWx" not in combined
         assert "sk-ant-AbCdEfGhIjKlMnOpQrStUvWx" not in combined
         assert "patient.doe@example.org" not in combined
+
+
+def test_run_command_skips_subprocess_when_budget_exhausted(monkeypatch):
+    import subprocess
+    import time
+
+    def _unexpected_run(*_args, **_kwargs):
+        raise AssertionError("subprocess.run must not be called with exhausted budget")
+
+    monkeypatch.setattr(subprocess, "run", _unexpected_run)
+    result = bundle.run_command(
+        ["python", "--version"], deadline=time.monotonic() - 0.1
+    )
+    assert result == "<command skipped: aggregate timeout budget exhausted>"
+
+
+def test_run_command_clamps_timeout_to_remaining_budget(monkeypatch):
+    import subprocess
+    import time
+    from types import SimpleNamespace
+
+    captured: list[float] = []
+
+    def _fake_run(*_args, **kwargs):
+        captured.append(kwargs["timeout"])
+        return SimpleNamespace(stdout="ok", stderr="")
+
+    monkeypatch.setattr(subprocess, "run", _fake_run)
+    result = bundle.run_command(
+        ["python", "--version"],
+        timeout_seconds=20.0,
+        deadline=time.monotonic() + 2.5,
+    )
+    assert result == "ok"
+    assert len(captured) == 1
+    assert 0 < captured[0] <= 2.6
+
+
+def test_support_bundle_stage_shares_single_aggregate_command_deadline(
+    tmp_path, monkeypatch
+):
+    scripts = tmp_path / "scripts"
+    scripts.mkdir()
+    (scripts / "runtime_precheck.py").write_text("print('ok')\n", encoding="utf-8")
+
+    deadlines: list[float | None] = []
+
+    def _fake_run_command(command, *, cwd=None, max_chars=50_000, deadline=None):
+        del command, cwd, max_chars
+        deadlines.append(deadline)
+        return "0" * 40
+
+    monkeypatch.setattr(bundle, "run_command", _fake_run_command)
+    bundle.SupportBundleBuilder(tmp_path).preview(
+        options=bundle.SupportBundleOptions(
+            include_http=False,
+            include_runtime_precheck=True,
+        )
+    )
+    assert len(deadlines) == 6
+    assert all(value is not None for value in deadlines)
+    assert len(set(deadlines)) == 1

@@ -422,6 +422,26 @@ class TestLogRotation:
 
         assert audit_logger.log_rotation_active is False
 
+    def test_stop_log_rotation_warns_when_thread_remains_alive(
+        self, audit_logger, caplog
+    ):
+        """A rotation thread still alive after join timeout must emit a warning."""
+        joined_timeouts: list[float | None] = []
+
+        class _StubbornThread:
+            def join(self, timeout=None):
+                joined_timeouts.append(timeout)
+
+            def is_alive(self) -> bool:
+                return True
+
+        audit_logger.log_rotation_thread = _StubbornThread()
+        with caplog.at_level("WARNING", logger="UKG-Audit"):
+            audit_logger.stop_log_rotation()
+
+        assert joined_timeouts == [1]
+        assert "Audit log rotation thread did not stop within timeout" in caplog.text
+
 
 class TestEventQuerying:
     """Test audit event querying and filtering"""

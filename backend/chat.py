@@ -67,7 +67,7 @@ def create_chat():
     return jsonify(new_chat.to_dict()), 201
 
 
-@chat_bp.route("/chats/<int:chat_id>", methods=["GET"])
+@chat_bp.route("/chats/<uuid:chat_id>", methods=["GET"])
 @jwt_required()
 def get_chat(chat_id):
     user_id = get_jwt_identity()
@@ -77,7 +77,7 @@ def get_chat(chat_id):
         return jsonify({"error": "Chat not found"}), 404
 
     messages = (
-        Message.query.filter_by(chat_id=chat_id).order_by(Message.created_at).all()
+        Message.query.filter_by(session_id=chat_id).order_by(Message.created_at).all()
     )
 
     return jsonify(
@@ -88,7 +88,7 @@ def get_chat(chat_id):
     ), 200
 
 
-@chat_bp.route("/chats/<int:chat_id>/messages", methods=["POST"])
+@chat_bp.route("/chats/<uuid:chat_id>/messages", methods=["POST"])
 @jwt_required()
 def add_message(chat_id):
     """Add a message to a chat and get AI response via LLM Gateway."""
@@ -105,7 +105,7 @@ def add_message(chat_id):
         return jsonify({"error": "Chat not found"}), 404
 
     # Add user message
-    user_message = Message(chat_id=chat_id, role="user", content=data["content"])
+    user_message = Message(session_id=chat_id, role="user", content=data["content"])
     db.session.add(user_message)
     db.session.flush()  # Get ID for RAG storage
 
@@ -130,7 +130,7 @@ def add_message(chat_id):
 
     # Get conversation history for context
     history_messages = (
-        Message.query.filter_by(chat_id=chat_id)
+        Message.query.filter_by(session_id=chat_id)
         .order_by(Message.created_at.desc())
         .limit(10)
         .all()
@@ -150,9 +150,10 @@ def add_message(chat_id):
 
     # Add assistant message
     assistant_message = Message(
-        chat_id=chat_id, role="assistant", content=assistant_response["content"]
+        session_id=chat_id, role="assistant", content=assistant_response["content"]
     )
     db.session.add(assistant_message)
+    db.session.flush()  # Get ID for RAG storage
 
     # Store assistant message embedding
     if rag is not None:
@@ -255,7 +256,7 @@ def _call_llm_gateway(
         }
 
 
-@chat_bp.route("/chats/<int:chat_id>/search", methods=["GET"])
+@chat_bp.route("/chats/<uuid:chat_id>/search", methods=["GET"])
 @jwt_required()
 def search_chat_history(chat_id):
     """Semantic search within chat history."""
