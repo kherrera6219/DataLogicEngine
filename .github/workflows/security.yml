@@ -330,18 +330,21 @@ jobs:
       run: |
         python -m pip install --require-hashes -r requirements.lock
 
-    - name: Run CR-B5 egress harness and config parity checks
+    - name: Run CR-B5 egress harness and config parity tests
       shell: pwsh
       env:
-        DLE_EGRESS_ATTESTATION_PATH: egress-attestation-windows.json
+        DLE_EGRESS_ATTESTATION_PATH: ${{ runner.temp }}/egress-attestation-windows.json
       run: |
         python -m pytest tests/security/test_egress_ci_harness.py tests/security/test_egress_guard.py tests/security/test_fuzzing.py tests/unit/test_config_schema_parity.py --no-cov -q --tb=short -rE
-        python scripts/verify_config_schema_parity.py --check
+
+    - name: Verify config schema parity
+      shell: pwsh
+      run: python scripts/verify_config_schema_parity.py --check
 
     - name: Upload CR-B5 egress attestation artifact
-      if: always()
+      if: success()
       uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
       with:
         name: cr-b5-egress-attestation-windows
-        path: egress-attestation-windows.json
+        path: ${{ runner.temp }}/egress-attestation-windows.json
         if-no-files-found: error
