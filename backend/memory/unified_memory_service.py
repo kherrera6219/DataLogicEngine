@@ -715,6 +715,108 @@ class UnifiedMemoryService:
             self.save()
         return len(matched)
 
+    def delete_matching(
+        self,
+        predicate: Callable[[dict[str, Any]], bool],
+    ) -> int:
+        """Delete matching vertices and atomically replace primary and backup.
+
+        Validates the primary graph strictly without falling back to ``.bak``,
+        recomputes ``integrity_sha256``, and replaces both the primary JSON and
+        its ``.bak`` mirror via the crash-safe two-file restore path.
+        """
+        backup = self.storage_path.with_suffix(self.storage_path.suffix + ".bak")
+        if (
+            not self.storage_path.is_file()
+            and not backup.is_file()
+            and not self._pending.is_file()
+        ):
+            return 0
+
+        with self._transaction(refresh=False):
+            if not self.storage_path.is_file():
+                if backup.is_file():
+                    raise ValueError("unified_memory_primary_missing")
+                return 0
+
+            payload = json.loads(self.storage_path.read_text(encoding="utf-8"))
+            if not isinstance(payload, dict):
+                raise ValueError("unified_memory_document_invalid")
+            self.load_graph(payload)
+
+            raw_vertices = payload.get("vertices", [])
+            removed_ids = {
+                str(vertex.get("vertex_id"))
+                for vertex in raw_vertices
+                if isinstance(vertex, dict) and predicate(vertex)
+            }
+            before_edges = len(self.graph.edges)
+            for vertex_id in removed_ids:
+                self._delete_without_save(vertex_id)
+            removed_edges = before_edges - len(self.graph.edges)
+
+            sync_backup = bool(removed_ids)
+            if not sync_backup and backup.is_file():
+                backup_payload = json.loads(backup.read_text(encoding="utf-8"))
+                if (
+                    not isinstance(backup_payload, dict)
+                    or backup_payload.get("version") != self.SCHEMA_VERSION
+                ):
+                    raise ValueError("unified_memory_schema_version_incompatible")
+                expected_hash = str(backup_payload.get("integrity_sha256") or "")
+                if not expected_hash or expected_hash != self._payload_sha256(
+                    backup_payload
+                ):
+                    raise ValueError("unified_memory_integrity_invalid")
+                sync_backup = any(
+                    isinstance(vertex, dict) and predicate(vertex)
+                    for vertex in backup_payload.get("vertices", [])
+                )
+
+            if sync_backup:
+                self._restore_copies(self._snapshot())
+            else:
+                self._revision = payload["integrity_sha256"]
+
+            return len(removed_ids) + removed_edges
+
+    def count_matching(
+        self,
+        predicate: Callable[[dict[str, Any]], bool],
+    ) -> int:
+        """Count unique matching vertices across primary and backup without fallback."""
+        backup = self.storage_path.with_suffix(self.storage_path.suffix + ".bak")
+        if (
+            not self.storage_path.is_file()
+            and not backup.is_file()
+            and not self._pending.is_file()
+        ):
+            return 0
+
+        with self._transaction(refresh=False):
+            if not self.storage_path.is_file():
+                if backup.is_file():
+                    raise ValueError("unified_memory_primary_missing")
+                return 0
+
+            matched_ids: set[str] = set()
+            for candidate in (self.storage_path, backup):
+                if not candidate.is_file():
+                    continue
+                payload = json.loads(candidate.read_text(encoding="utf-8"))
+                if (
+                    not isinstance(payload, dict)
+                    or payload.get("version") != self.SCHEMA_VERSION
+                ):
+                    raise ValueError("unified_memory_schema_version_incompatible")
+                expected_hash = str(payload.get("integrity_sha256") or "")
+                if not expected_hash or expected_hash != self._payload_sha256(payload):
+                    raise ValueError("unified_memory_integrity_invalid")
+                for vertex in payload.get("vertices", []):
+                    if isinstance(vertex, dict) and predicate(vertex):
+                        matched_ids.add(str(vertex.get("vertex_id")))
+            return len(matched_ids)
+
     def _delete_without_save(self, vertex_id: str) -> bool:
         normalized = str(vertex_id or "").strip()
         if normalized not in self.graph.vertices:
