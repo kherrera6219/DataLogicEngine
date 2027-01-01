@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-006 |
 | Title | Current checkpoint and next action |
-| Document version | v1.42.0 |
+| Document version | v1.43.0 |
 | Last updated | 2027-01-01 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -34,14 +34,15 @@
 integrated the work from PRs #162 through #168 at `707359fb`.
 The [post-merge pipeline](https://github.com/kherrera6219/DataLogicEngine/actions/runs/53135078735)
 passed with 6,185 Windows tests and 6,174 Linux tests. These results
-predate the local Chat history work at `507ab89d`. Kevin remains the sole
+predate the local Chat, retrieval and Diagnostics commits. Kevin remains the sole
 maintainer, human reviewer and release approver. Version **4.6.0** is
 for engineering evaluation. Production and public release remain **NO-GO**.
 
-Start with the [coding checklist](TODO.md#coding-backlog). Continue the
-local search and operator warning work with disposable fixtures. History
-paging and CR-F2 labels need owner decisions. Source verification can run without
-opening the installed app.
+Start with the [coding checklist](TODO.md#coding-backlog). The next search
+work needs disposable stores and fresh held-out cases. History paging and
+CR-F2 labels need owner decisions. Keep backup and audit replica status
+unknown in Diagnostics per Kevin's January 1 decision. The installed app
+can stay closed during source verification.
 
 [Which build to test](#which-build-to-test) · [Chat checks](#installed-chat-checks) · [Long conversations](#long-conversations) · [Search](#local-document-search) · [Diagnostics](#local-operator-warnings) · [Evaluation](#answer-quality) · [Production](#production-and-optional-work)
 
@@ -153,9 +154,16 @@ projection by default. Earlier work checked SQL source identity and
 [Migration staging](backend/storage/semantic_sql_migration.py) deliberately
 refuses to run. Preserve that refusal until the protections are in place.
 
-Compare the local MiniLM candidate with the baseline on approved held-out
-queries. Measure ranking, recall, latency and resource use. Keep revisions
-and vector dimensions separate. With disposable stores, prove authorized
+The [January 1 screen](docs/VERIFICATION_VALIDATION_REPORT.md#local-search-screen)
+found the right source among MiniLM's first four results for 32 of 32
+held-out queries. The default projection found it for 10 of 32.
+`2f01e514` gives the profiled store responsibility for physical collection
+names and rejects mismatched models. `b037c252` checks that the inventory
+accounts for every row and the count stays stable during verification.
+Neither check establishes full SQL-to-index parity.
+
+Use fresh held-out cases for further evaluation. Keep revisions and
+vector dimensions separate. With disposable stores, prove authorized
 SQL ownership, exact spans, managed destinations, complete family counts,
 safe deletion in inactive collections, bounded locking, restart, concurrent
 writes and rollback. Extend the [migration tests](tests/storage/test_semantic_sql_migration.py).
@@ -164,17 +172,24 @@ activating a different index or touching retained records.
 
 ### Local operator warnings
 
-[OBS-06](reports/production-readiness/2026/pr90/README.md#obs-06) calls for
-a local warning and recovery workflow. Review the
-[Diagnostics page](frontend/app/admin/diagnostics/page.tsx) and
-[operator recovery fixtures](tests/integration/test_pr90_operator_recovery.py).
-The existing checks cover a lagging replica and a draining queue. Compare
-last verified backup time, oldest pending job and replica progress with
-agreed thresholds. Missing measurements must stay unknown. Use synthetic
-clock advances, missing receipts, a stalled worker and a delayed replica.
-Verify acknowledgement, persistence through refresh and recovery only
-after a healthy reading. Record detection and recovery times without
-sending diagnostics off the host.
+[OBS-06](reports/production-readiness/2026/pr90/README.md#obs-06) is partly
+implemented at `d97e4e49`. [Diagnostics](frontend/app/admin/diagnostics/OperatorWarnings.tsx)
+checks the signed-in owner's queued jobs on open and manual refresh.
+Expired deadlines open a warning. Only a complete empty reading closes
+it. [Local checks](docs/VERIFICATION_VALIDATION_REPORT.md#local-queue-warnings)
+cover acknowledgement, recovery, incomplete reads and account changes.
+Pending work alone cannot establish a stalled worker. This page does
+not monitor other owners or run a background poll.
+
+Kevin chose **Unknown** with local instructions for protected backups and
+audit replicas on January 1. No status API change is approved. A service
+health check cannot prove a verified protected copy. The
+[recovery owner](docs/MAINTENANCE_DISASTER_RECOVERY.md) checks the receipt.
+For the [audit copy](docs/ADMINISTRATOR_OPERATIONS_GUIDE.md#verifying-the-audit-log),
+verify the chain and ordinary record membership with replication enabled.
+Replica-only events can make raw counts differ. The
+[operator recovery fixtures](tests/integration/test_pr90_operator_recovery.py)
+cover a lagging copy and recovery independently of the page.
 
 ### Answer quality
 

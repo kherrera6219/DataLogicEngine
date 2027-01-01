@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-USER-001 |
 | Title | User guide |
-| Document version | v4.7.0 |
+| Document version | v4.8.0 |
 | Last updated | 2027-01-01 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -563,6 +563,30 @@ streaming and v1 does not resume a disconnected stream.
 5. Treat the resulting archive and hash sidecar as sensitive operational data.
    Store or share them only through an approved support channel. Use the CLI
    encryption option when an encrypted handoff is required.
+
+#### Check queued jobs and recovery evidence
+
+**Local operator checks** reads your queued jobs when you open the page or
+select **Refresh diagnostics**. The oldest wait is measured at check time.
+A job still queued at its execution deadline opens a warning. Check the
+local worker and the original job before retrying to avoid duplicate work.
+**Acknowledge warning** records that you saw it. Refresh after the queue
+drains to record recovery. A partial check or a queue with pending jobs
+keeps an existing warning open.
+
+The browser remembers the last complete check and the latest warning's
+timestamps separately for each account. Clearing local storage removes
+that history. **Unknown** means the check could not establish the current
+state. A queue check stops after five seconds or five pages of 200 jobs.
+
+- **Protected backup** stays **Unknown** here. Ask the recovery owner to
+  check the [protected backup receipt](MAINTENANCE_DISASTER_RECOVERY.md)
+  against the installation, six verified encrypted components and separate
+  protected storage. The scheduled backup target is 24 hours.
+- **Audit replica** stays **Unknown** here. An authorized operator can
+  [verify the audit log locally](ADMINISTRATOR_OPERATIONS_GUIDE.md#verifying-the-audit-log).
+  Confirm replica verification was enabled. Preserve the logs and escalate
+  any integrity failure.
 
 External crash reporting and outbound diagnostics are not approved product behavior and
 must remain disabled. A DSN or other setting does not authorize egress. Local

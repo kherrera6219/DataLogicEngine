@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-005 |
 | Title | Open production work and release blockers |
-| Document version | v1.40.0 |
+| Document version | v1.41.0 |
 | Last updated | 2027-01-01 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -49,22 +49,28 @@ do not authorize a contract change, data migration, live request or release.
       approve the [optional paging contract](HANDOFF.md#long-conversations)
       before any API change. Preserve the current response for existing
       callers, account isolation, ordering and the context of follow-up requests.
-- [ ] **R-3 · Improve local document search safely.** Compare retrieval
-      quality and latency against the current projection using approved
-      paraphrases, exact matches and unrelated documents. Complete resumable
+- [x] **R-3 · Compare search methods and check the candidate store.**
+      [Synthetic results](docs/VERIFICATION_VALIDATION_REPORT.md#local-search-screen)
+      cover paraphrases, exact copies and unrelated queries. Profiled
+      stores now resolve their own collection names. Family checks reject
+      incomplete inventories and changes in row count.
+- [ ] **R-3 · Qualify migration.** Use fresh held-out cases including
+      long documents, competing revisions and multiple owners. Complete resumable
       indexing, destination verification, deletion and retention across
       inactive indexes, bounded lock duration and orphan reconciliation.
       Demonstrate safe cutover and rollback under concurrent writes, restart
       and cancellation. Keep staging disabled and existing data untouched
       until the [migration prerequisites](HANDOFF.md#local-document-search)
       and owner decisions are satisfied.
-- [ ] **OBS-06 · Make local problems actionable.** Show an overdue or
-      unverified backup, stalled work and a lagging audit copy. Include
-      the last successful check, how long the problem has lasted, the next
-      safe action, acknowledgement and recovery. Verify unknown, degraded
-      and recovered states with synthetic faults. An acknowledgement alone
-      must never clear an active fault. Keep alerts local.
-      [Existing diagnostics](HANDOFF.md#local-operator-warnings)
+- [x] **OBS-06 · Warn about overdue queued jobs.** Diagnostics at
+      `d97e4e49` shows the signed-in owner's queue, the last complete check,
+      warning duration, acknowledgement and recovery. A complete empty
+      reading closes an incident. [Checks](docs/VERIFICATION_VALIDATION_REPORT.md#local-queue-warnings)
+- [ ] **OBS-06 · Qualify remaining signals.** Kevin chose to keep backup
+      and audit replica status unknown with local verification instructions.
+      Automated readings require approved evidence sources. Agree on
+      thresholds for pre-deadline stalls and audit delay before reporting
+      either. [Operator workflow](HANDOFF.md#local-operator-warnings)
 - [ ] **CR-F2 to CR-F5 · Measure answer quality.** Kevin supplies or approves
       source rights, human labels, rubric and held-out split first. Then
       measure score availability, calibration and unsupported claims,

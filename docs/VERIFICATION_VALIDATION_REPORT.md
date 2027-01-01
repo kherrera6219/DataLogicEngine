@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ASR-002 |
 | Title | Verification and validation plan and report |
-| Document version | v1.10.0 |
+| Document version | v1.11.0 |
 | Last updated | 2027-01-01 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -63,6 +63,92 @@ row retained focus and moved less than one pixel. Reopening displayed
 also cover retries, switching sessions, sources and saved explanations.
 Server paging requires a separate contract decision. Installed acceptance
 and live-provider qualification remain open.
+
+## Local search screen
+
+**January 1, 2027 · R-3.** The [offline screen](../scripts/evaluate_retrieval_qualification.py)
+at `507ab89d` used the existing [16 synthetic documents](evaluation/retrieval_qualification_v1.json)
+and locally cached all-MiniLM-L6-v2 weights. The full model manifest
+matched `8c4ccf957588dbe5df32048c58a29a8e81fd46e3fa8d940e8d7777b348b0c979`
+before and after the run. The harness blocked a local IPv6 capability
+probe. It recorded no outbound connection attempts.
+
+| Method | Held-out target first | Held-out target in first four | Exact copy first | Warm p95 with sort |
+|---|---:|---:|---:|---:|
+| Current hash projection | 2/32 | 10/32 | 16/16 | 1.27 ms |
+| Lexical overlap | 16/32 | 21/32 | 16/16 | 0.46 ms |
+| Local MiniLM | 29/32 | 32/32 | 16/16 | 16.11 ms |
+
+At the previously selected cosine threshold of 0.25, MiniLM retained
+16/16 calibration and 32/32 held-out targets in the first four and
+matched 0/12 unrelated queries. The script measured 14.06 ms warm p95
+through encoding and cosine scoring, before sorting. Loading the model
+and encoding 16 documents took 6.60 s. The Windows process peaked at
+601.4 MiB of resident memory. These results meet the three
+[screening criteria](evaluation/RETRIEVAL_QUALIFICATION_CANDIDATE_2026-10-28.md).
+
+The table's timing column comes from a separate CPU comparison using
+Python 3.11.14. After one warm-up per method, five passes rotated method
+order across the 60 original queries. Each timing included query processing,
+16 similarity scores and the complete sort. Precomputed document vectors
+were reused. The 95th percentile uses 300 samples per method and Python's
+exclusive quantiles. Exact copies were separate controls. The measurements
+exclude database and UI work. This repeated small corpus cannot establish
+quality on new documents or installed latency.
+
+Two defects were reproduced with disposable stores.
+
+- Retrieval added the legacy cosine suffix before a profiled store could
+  resolve its own name. Ten cases failed before `2f01e514`. The
+  [profile regressions](../tests/storage/test_semantic_index_profile.py)
+  at `d5458421` cover direct and wrapped stores, mismatched providers,
+  writes, search and deletion.
+- A short final inventory page could hide an extra chunk. Five invalid
+  inventories passed verification before `b037c252`. The verifier now
+  requires unique IDs covering the reported count and a stable final
+  count. [Regression cases](../tests/storage/test_semantic_family_verification.py)
+  at `3709cc9d` and the [disposable Chroma test](../tests/storage/test_semantic_family_real_chroma.py)
+  passed together on Windows with Python 3.13.15 (22 tests, zero errors).
+  The Python 3.11 environment lacked Chroma. No packages were installed.
+
+The caller still needs a mutation lock because a replacement can preserve
+the row count. SQL parity, inactive-index retention, safe cutover and
+rollback remain open. Staging remains disabled. No model or index was
+activated and no retained records were used.
+
+## Local queue warnings
+
+**January 1, 2027 · OBS-06.** [Diagnostics](../frontend/app/admin/diagnostics/OperatorWarnings.tsx)
+at `d97e4e49` samples the existing signed-in owner's queued jobs on open
+and manual refresh. The [reader](../frontend/app/admin/diagnostics/queueReading.ts)
+uses a five-second budget and up to five 200-row pages. A queued job at
+or past its own expiry opens an incident. Invalid timestamps, inconsistent
+pagination, timeouts and partial reads yield unknown. Acknowledgement and
+pending jobs leave the incident open. A later complete empty reading
+records recovery. No wait-time threshold was introduced.
+
+The [warning scenarios](../frontend/app/admin/diagnostics/OperatorWarnings.test.tsx)
+advanced a synthetic clock from detection through acknowledgement at one
+minute, a failed read at two minutes, pending work at five minutes and
+recovery at ten minutes. A new fault reopened without acknowledgement.
+Other cases checked reload, a different owner, interrupted requests,
+backward clock changes and unavailable or malformed local history. The
+account-specific history stores only four timestamps. A
+[client check](../frontend/tests/unit/lib/api/client.test.ts) verified
+that a failed request's cursor stays out of its local error report.
+
+On Windows, 70 focused frontend tests passed across Diagnostics, API
+client and local error handling. The Python 3.11 run passed 94 tests
+across search, [gateway paging](../tests/integration/test_pr90_gateway.py)
+and [operator recovery](../tests/integration/test_pr90_operator_recovery.py)
+with zero collection or setup errors. These counts overlap the separate
+Chroma run. The frontend cases use simulated requests. Installed operation
+and fresh evidence of pre-deadline stalls remain unverified.
+
+Kevin chose to keep protected backup and audit replica status unknown
+with [local verification instructions](USER_GUIDE.md#check-queued-jobs-and-recovery-evidence).
+The fixture for a delayed replica checks offline verification independently.
+The page has no source for a verified protected receipt or replica progress.
 
 ## Phase F offline evaluation
 

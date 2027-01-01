@@ -665,7 +665,7 @@ backend\services\hybrid_bm25.py,27436,.py,2027-01-01 02:52:50 UTC
 backend\services\image_ocr.py,12277,.py,2027-01-01 09:24:04 UTC
 backend\services\local_sentence_embedding.py,9363,.py,2027-01-01 01:40:12 UTC
 backend\services\model_text_chunking.py,3440,.py,2026-12-16 22:41:59 UTC
-backend\services\rag_service.py,44694,.py,2027-01-01 02:52:47 UTC
+backend\services\rag_service.py,45680,.py,2027-01-01 23:13:40 UTC
 backend\services\text_chunking.py,1549,.py,2026-10-27 01:37:56 UTC
 backend\services\video_service.py,7832,.py,2026-12-31 05:34:52 UTC
 backend\simulation\__init__.py,33,.py,2026-01-28 18:51:04 UTC
@@ -707,7 +707,7 @@ backend\storage\retention.py,11395,.py,2026-12-31 05:34:52 UTC
 backend\storage\runtime_endpoints.py,1165,.py,2026-08-09 05:13:54 UTC
 backend\storage\runtime_migrations.py,11698,.py,2026-12-18 07:07:36 UTC
 backend\storage\runtime_settings.py,12017,.py,2026-12-16 22:41:59 UTC
-backend\storage\semantic_family_verification.py,6555,.py,2027-01-01 02:06:36 UTC
+backend\storage\semantic_family_verification.py,7465,.py,2027-01-01 23:17:22 UTC
 backend\storage\semantic_index_preparation.py,6921,.py,2027-01-01 02:06:36 UTC
 backend\storage\semantic_index_profile.py,9358,.py,2026-12-18 07:07:36 UTC
 backend\storage\semantic_sql_migration.py,10883,.py,2026-10-29 20:15:02 UTC
@@ -783,7 +783,7 @@ backend\utils\safe_path.py,603,.py,2026-12-24 08:49:24 UTC
 backend\utils\validation.py,10499,.py,2026-12-16 22:41:59 UTC
 backend\websocket.py,21824,.py,2027-01-01 00:40:07 UTC
 backend\worker_registry.py,2368,.py,2026-12-31 05:34:52 UTC
-CHANGELOG.md,165202,.md,2026-12-31 05:34:52 UTC
+CHANGELOG.md,163942,.md,2027-01-01 23:21:37 UTC
 CODE_OF_CONDUCT.md,9089,.md,2026-03-11 01:16:01 UTC
 COMMERCIAL_LICENSE.md,1725,.md,2026-10-30 17:08:35 UTC
 config.py,4838,.py,2027-01-01 01:40:14 UTC
@@ -1236,8 +1236,8 @@ docs\THIRD_PARTY_LICENSES.md,10266,.md,2027-01-01 09:22:44 UTC
 docs\THIRD_PARTY_SOFTWARE_INDEX.md,12988,.md,2026-12-31 05:34:52 UTC
 docs\TROUBLESHOOTING_SUPPORT_GUIDE.md,13023,.md,2026-12-31 05:34:52 UTC
 docs\user\README.md,1322,.md,2026-12-26 08:39:00 UTC
-docs\USER_GUIDE.md,40500,.md,2027-01-01 02:22:37 UTC
-docs\VERIFICATION_VALIDATION_REPORT.md,130867,.md,2026-12-31 06:54:35 UTC
+docs\USER_GUIDE.md,41543,.md,2027-01-01 23:21:37 UTC
+docs\VERIFICATION_VALIDATION_REPORT.md,136737,.md,2027-01-01 23:21:37 UTC
 docs\VULNERABILITY_MANAGEMENT.md,8811,.md,2027-01-01 02:10:41 UTC
 evals\__init__.py,85,.py,2026-12-26 06:43:53 UTC
 evals\__main__.py,5140,.py,2026-12-31 06:54:35 UTC
@@ -1283,8 +1283,13 @@ frontend\app\about\cloud-services\page.tsx,6084,.tsx,2026-07-14 06:31:05 UTC
 frontend\app\about\page.tsx,6548,.tsx,2027-01-01 02:18:28 UTC
 frontend\app\admin\compliance\page.test.tsx,6366,.tsx,2026-12-31 05:34:52 UTC
 frontend\app\admin\compliance\page.tsx,7638,.tsx,2026-12-31 05:34:52 UTC
-frontend\app\admin\diagnostics\page.test.tsx,4345,.tsx,2027-01-01 02:18:28 UTC
-frontend\app\admin\diagnostics\page.tsx,9786,.tsx,2027-01-01 02:18:28 UTC
+frontend\app\admin\diagnostics\OperatorWarnings.test.tsx,6865,.tsx,2027-01-01 23:19:04 UTC
+frontend\app\admin\diagnostics\OperatorWarnings.tsx,5977,.tsx,2027-01-01 23:17:13 UTC
+frontend\app\admin\diagnostics\page.test.tsx,5760,.tsx,2027-01-01 23:17:13 UTC
+frontend\app\admin\diagnostics\page.tsx,10237,.tsx,2027-01-01 23:16:55 UTC
+frontend\app\admin\diagnostics\queueHistory.ts,2706,.ts,2027-01-01 23:16:28 UTC
+frontend\app\admin\diagnostics\queueReading.test.ts,6484,.ts,2027-01-01 23:12:26 UTC
+frontend\app\admin\diagnostics\queueReading.ts,4389,.ts,2027-01-01 23:17:13 UTC
 frontend\app\admin\error.tsx,297,.tsx,2026-02-16 09:54:52 UTC
 frontend\app\admin\mcp\page.tsx,9801,.tsx,2026-07-14 20:16:23 UTC
 frontend\app\admin\mcp\servers\page.test.tsx,2482,.tsx,2026-07-14 19:56:19 UTC
@@ -1347,10 +1352,10 @@ frontend\components\Chat\AnswerContent.test.tsx,1055,.tsx,2026-11-07 20:32:18 UT
 frontend\components\Chat\AnswerContent.tsx,3273,.tsx,2026-11-07 20:32:18 UTC
 frontend\components\Chat\AnswerSources.test.tsx,8040,.tsx,2026-12-25 08:07:15 UTC
 frontend\components\Chat\AnswerSources.tsx,3415,.tsx,2026-12-25 09:39:38 UTC
-frontend\components\Chat\ChatInterface.test.tsx,74320,.tsx,2027-01-01 02:51:40 UTC
-frontend\components\Chat\ChatInterface.tsx,72565,.tsx,2027-01-01 02:53:26 UTC
-frontend\components\Chat\chatOperations.test.ts,3779,.ts,2026-12-31 05:34:52 UTC
-frontend\components\Chat\chatOperations.ts,4079,.ts,2026-12-31 05:34:52 UTC
+frontend\components\Chat\ChatInterface.test.tsx,79512,.tsx,2027-01-01 22:58:16 UTC
+frontend\components\Chat\ChatInterface.tsx,75437,.tsx,2027-01-01 22:58:16 UTC
+frontend\components\Chat\chatOperations.test.ts,5374,.ts,2027-01-01 22:56:04 UTC
+frontend\components\Chat\chatOperations.ts,4921,.ts,2027-01-01 22:54:12 UTC
 frontend\components\Chat\ChatTracePanel.test.tsx,16584,.tsx,2026-12-26 09:24:25 UTC
 frontend\components\Chat\ChatTracePanel.tsx,11089,.tsx,2026-12-26 09:24:25 UTC
 frontend\components\Chat\ConfidenceDisplayCard.tsx,2142,.tsx,2026-12-16 22:41:59 UTC
@@ -1366,8 +1371,8 @@ frontend\components\Chat\RefinementDispositionCard.tsx,2923,.tsx,2026-09-28 04:3
 frontend\components\Chat\TraceVisualizer.test.tsx,3023,.tsx,2026-09-28 04:39:43 UTC
 frontend\components\Chat\TraceVisualizer.tsx,6919,.tsx,2026-12-16 22:41:59 UTC
 frontend\components\Chat\types.ts,1907,.ts,2026-12-31 08:43:33 UTC
-frontend\components\Chat\useMessageViewport.test.tsx,6527,.tsx,2026-12-31 08:43:33 UTC
-frontend\components\Chat\useMessageViewport.ts,3440,.ts,2026-12-31 08:43:33 UTC
+frontend\components\Chat\useMessageViewport.test.tsx,7972,.tsx,2027-01-01 22:56:04 UTC
+frontend\components\Chat\useMessageViewport.ts,4811,.ts,2027-01-01 22:54:27 UTC
 frontend\components\ClientErrorBootstrap.test.tsx,2249,.tsx,2026-06-19 06:33:28 UTC
 frontend\components\ClientErrorBootstrap.tsx,277,.tsx,2026-02-16 09:52:33 UTC
 frontend\components\CloudDisclosureBanner.test.tsx,1625,.tsx,2026-12-21 09:44:11 UTC
@@ -1515,7 +1520,7 @@ frontend\lib\api\algorithms.test.ts,2508,.ts,2026-07-26 10:12:02 UTC
 frontend\lib\api\algorithms.ts,2178,.ts,2026-07-26 10:01:41 UTC
 frontend\lib\api\auth.ts,930,.ts,2026-06-21 18:20:15 UTC
 frontend\lib\api\chat.ts,2208,.ts,2026-12-31 05:34:52 UTC
-frontend\lib\api\client.ts,18876,.ts,2026-12-31 05:34:52 UTC
+frontend\lib\api\client.ts,19189,.ts,2027-01-01 23:19:53 UTC
 frontend\lib\api\compliance.ts,2514,.ts,2026-12-16 22:41:59 UTC
 frontend\lib\api\diagnostics.ts,1953,.ts,2026-07-15 00:22:57 UTC
 frontend\lib\api\gateway.ts,3798,.ts,2026-08-12 07:55:34 UTC
@@ -1651,7 +1656,7 @@ frontend\tests\export\theme-contrast.spec.ts,4361,.ts,2026-12-19 01:44:40 UTC
 frontend\tests\unit\lib\api\api_modules.test.ts,1857,.ts,2026-07-15 00:24:18 UTC
 frontend\tests\unit\lib\api\auth.test.ts,2700,.ts,2026-06-21 18:20:59 UTC
 frontend\tests\unit\lib\api\chat.test.ts,1868,.ts,2026-05-22 21:08:58 UTC
-frontend\tests\unit\lib\api\client.test.ts,24611,.ts,2026-12-31 05:34:52 UTC
+frontend\tests\unit\lib\api\client.test.ts,25543,.ts,2027-01-01 23:19:53 UTC
 frontend\tests\unit\lib\api\compliance.test.ts,2675,.ts,2026-12-16 22:41:59 UTC
 frontend\tests\unit\lib\api\index.test.ts,4007,.ts,2026-10-27 01:37:56 UTC
 frontend\tests\unit\lib\api\ingestion.test.ts,2688,.ts,2026-09-28 04:39:43 UTC
@@ -1674,7 +1679,7 @@ frontend\types\electron.d.ts,4818,.ts,2026-07-14 09:25:11 UTC
 frontend\vitest.config.ts,953,.ts,2026-10-27 01:37:56 UTC
 frontend\vitest.setup.ts,1087,.ts,2026-05-22 06:33:58 UTC
 frontend\vitest.shims.d.ts,52,.ts,2026-01-28 18:00:50 UTC
-HANDOFF.md,81665,.md,2026-12-31 21:09:50 UTC
+HANDOFF.md,81545,.md,2027-01-01 23:21:37 UTC
 LICENSE,1103,,2026-10-30 17:08:35 UTC
 main.py,2187,.py,2026-12-28 04:24:30 UTC
 migrations\alembic.ini,857,.ini,2026-01-06 20:11:25 UTC
@@ -3074,9 +3079,9 @@ tests\storage\test_prepare_semantic_index_cli.py,2195,.py,2026-10-27 20:08:30 UT
 tests\storage\test_restore_managed_backup.py,12668,.py,2027-01-01 02:39:29 UTC
 tests\storage\test_retention_delete_parity.py,24489,.py,2027-01-01 02:41:00 UTC
 tests\storage\test_semantic_family_real_chroma.py,4015,.py,2026-10-29 20:15:02 UTC
-tests\storage\test_semantic_family_verification.py,4625,.py,2026-10-29 20:15:02 UTC
+tests\storage\test_semantic_family_verification.py,6835,.py,2027-01-01 23:16:57 UTC
 tests\storage\test_semantic_index_preparation.py,6804,.py,2027-01-01 02:06:42 UTC
-tests\storage\test_semantic_index_profile.py,4205,.py,2026-12-18 07:07:36 UTC
+tests\storage\test_semantic_index_profile.py,10419,.py,2027-01-01 23:14:03 UTC
 tests\storage\test_semantic_sql_migration.py,5597,.py,2026-10-29 20:15:02 UTC
 tests\storage\test_semantic_sql_sources.py,5025,.py,2026-10-29 20:15:02 UTC
 tests\test_app_security.py,751,.py,2026-12-16 22:42:00 UTC
@@ -3314,5 +3319,5 @@ tests\windows\test_ocr_fetch.ps1,2009,.ps1,2027-01-01 10:22:17 UTC
 tests\windows\test_windows_platform.py,2039,.py,2026-12-16 22:42:00 UTC
 tests\windows\verify_registry.ps1,799,.ps1,2026-01-30 05:59:22 UTC
 THIRD-PARTY-NOTICES.txt,4620,.txt,2027-01-01 09:22:44 UTC
-TODO.md,147203,.md,2027-01-01 02:32:23 UTC
+TODO.md,145478,.md,2027-01-01 23:21:37 UTC
 wsgi.py,767,.py,2027-01-01 02:07:19 UTC

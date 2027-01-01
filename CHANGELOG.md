@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-002 |
 | Title | Product change log |
-| Document version | v1.17.10 |
+| Document version | v1.17.11 |
 | Last updated | 2027-01-01 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -21,6 +21,18 @@
 | Requirements and evidence | Commit history and `reports/production-readiness/2026/` |
 
 ## 4.6.0 pre-production source
+
+January 1, 2027 · Local diagnostics and search checks
+
+- **Admin → Diagnostics** shows queued jobs past their deadline. Refresh
+  to check progress. Acknowledgement leaves the warning open until the
+  queue drains. Backup and audit replica status remain **Unknown** with
+  [local verification steps](docs/USER_GUIDE.md#14-review-diagnostics-and-export-a-support-bundle).
+- Fixed collection naming for explicitly configured search profiles and
+  rejected incomplete or changing inventories during family verification.
+  The [offline comparison](docs/VERIFICATION_VALIDATION_REPORT.md#local-search-screen)
+  used synthetic records. The default search method is unchanged and
+  migration staging remains disabled.
 
 January 1, 2027 · Chat history at `507ab89d`
 
