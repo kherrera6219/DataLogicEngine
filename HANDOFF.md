@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-006 |
 | Title | Current checkpoint and next action |
-| Document version | v1.43.0 |
+| Document version | v1.44.0 |
 | Last updated | 2027-01-01 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -38,9 +38,10 @@ predate the local Chat, retrieval and Diagnostics commits. Kevin remains the sol
 maintainer, human reviewer and release approver. Version **4.6.0** is
 for engineering evaluation. Production and public release remain **NO-GO**.
 
-Start with the [coding checklist](TODO.md#coding-backlog). The next search
-work needs disposable stores and fresh held-out cases. History paging and
-CR-F2 labels need owner decisions. Keep backup and audit replica status
+Start with the [coding checklist](TODO.md#coding-backlog). Optional Chat
+paging is approved and implemented in source. Continue migration checks
+with disposable stores. CR-F2 needs human-reviewed cases in the private
+workspace. Keep backup and audit replica status
 unknown in Diagnostics per Kevin's January 1 decision. The installed app
 can stay closed during source verification.
 
@@ -129,21 +130,20 @@ browser checks leave installed behavior and live provider quality open.
 
 ### Long conversations
 
-At `507ab89d`, [Chat](frontend/components/Chat/ChatInterface.tsx) keeps
-the full history for follow-up requests but initially renders the newest
-50 messages and, when needed, one preceding question. Earlier turns and
-missing trace details appear on demand. The [synthetic comparison](docs/VERIFICATION_VALIDATION_REPORT.md#opening-long-conversations)
-measured 150 ms median first display at 5,000 pairs, down from 3,330 ms.
-The [session endpoint](backend/llm_gateway/api.py) still returns all
-messages and reads trace metadata in batches of 400 IDs.
+Kevin approved optional history paging on January 1. At `365d157d`,
+[Chat](frontend/components/Chat/ChatInterface.tsx) opens with `?limit=50`.
+If a page starts with an answer it can read another page to display the
+preceding question. The [session endpoint](backend/llm_gateway/api.py)
+accepts `limit` from 1 to 200 and an exclusive `before` message ID.
+Only paged requests return `next_cursor`. The [OpenAPI contract](docs/openapi.yaml)
+and SDK copy retain the original messages-only response for unpaged reads.
 
-**Pending owner decision.** Preserve the default GET response
-`{"messages": [...]}`. The proposal would let Chat request `?limit=50`
-and use `before=<message ID>` for earlier pages. Only opted-in requests
-would receive `next_cursor`. Keep the [history checks](tests/integration/test_pr90_chat_history.py)
-for session ownership and chronological ordering by `created_at` and
-message ID. Verify partial reads, tied timestamps, retries and replies
-arriving between pages before using paged history for continuation.
+Incomplete history triggers a complete read before sending a follow-up.
+Private sessions and offline replay can depend on the submitted messages.
+If the read fails, Chat keeps the draft and sends nothing. The
+[source checks](docs/VERIFICATION_VALIDATION_REPORT.md#paged-chat-history)
+cover session isolation, tied timestamps, concurrent appends, retry,
+keyboard navigation and reopening. Installed acceptance remains open.
 
 ### Local document search
 
@@ -162,11 +162,18 @@ names and rejects mismatched models. `b037c252` checks that the inventory
 accounts for every row and the count stays stable during verification.
 Neither check establishes full SQL-to-index parity.
 
-Use fresh held-out cases for further evaluation. Keep revisions and
-vector dimensions separate. With disposable stores, prove authorized
-SQL ownership, exact spans, managed destinations, complete family counts,
-safe deletion in inactive collections, bounded locking, restart, concurrent
-writes and rollback. Extend the [migration tests](tests/storage/test_semantic_sql_migration.py).
+The [additional search screen](docs/VERIFICATION_VALIDATION_REPORT.md#search-revisions-and-migration-checks)
+found the answer among four results for all 24 owner-scoped queries after
+eligibility checks. Raw similarity favored an ineligible revision in all 24.
+Preserve source authorization and freshness checks.
+
+At `3d886d65` a batch pins its installation, profile, revision and managed
+Chroma destination. The [migration tests](tests/storage/test_semantic_sql_migration.py)
+at `46177132` exercise cancellation, retry and changes between families.
+The lock now covers one family at a time. Its duration still depends on
+the model and store. Use disposable stores to qualify durable checkpoints,
+full SQL parity, inactive-index deletion, restart, concurrent writes and
+rollback before considering cutover.
 Keep the old index available for recovery. Obtain separate approval before
 activating a different index or touching retained records.
 
@@ -197,10 +204,12 @@ cover a lagging copy and recovery independently of the page.
 passed 111 tests. The ten mock outcomes and 54 synthetic controls matched.
 All ten scores were missing, so calibration remains unknown.
 
-1. **CR-F2.** The [private dataset loader](evals/datasets/README.md)
-   exists. Kevin must approve usage rights, questions, human labels,
-   review rubric and split. Keep source families apart across development
-   and held-out cases. Validate the private snapshot locally.
+1. **CR-F2.** The [private review workspace](evals/datasets/README.md#prepare-a-held-out-directory)
+   was created outside Git on January 1 with a blank question template,
+   an empty case file and a draft manifest. The validator at `7950c363`
+   rejected the draft. Human-reviewed questions, source rights, labels,
+   review rubric and split still need approval. Keep source families apart
+   across development and held-out cases. Validate the private snapshot locally.
 2. **CR-F3 and CR-F4.** Report measured and missing counts before computing
    expected calibration error, Brier score and a reliability diagram on
    eligible examples. Define the denominator for unsupported claims and

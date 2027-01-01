@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-002 |
 | Title | Product change log |
-| Document version | v1.17.11 |
+| Document version | v1.17.12 |
 | Last updated | 2027-01-01 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -21,6 +21,18 @@
 | Requirements and evidence | Commit history and `reports/production-readiness/2026/` |
 
 ## 4.6.0 pre-production source
+
+January 1, 2027 · Conversation paging and evaluation safeguards
+
+- Chat now loads saved conversations in pages. Earlier turns keep their
+  position, and a failed context read preserves the draft. Existing
+  clients can still request the complete transcript. See the
+  [response sizes and timing](docs/VERIFICATION_VALIDATION_REPORT.md#paged-chat-history).
+- The disabled search migration prototype checks the managed destination,
+  supports cancellation between families and detects unexpected records
+  during a complete inventory check. No index was switched.
+- Private dataset validation now checks the same bytes it hashed. Only
+  held-out cases count toward required evaluation coverage.
 
 January 1, 2027 · Local diagnostics and search checks
 
@@ -41,7 +53,7 @@ January 1, 2027 · Chat history at `507ab89d`
   **Load earlier messages** to read back without losing your place.
 - Chat requests missing model details for the displayed messages first.
   The [source measurements](docs/VERIFICATION_VALIDATION_REPORT.md#opening-long-conversations)
-  cover synthetic conversations. The gateway still sends the complete transcript.
+  cover synthetic conversations. At that revision the gateway sent the complete transcript.
 
 December 30, 2026. [Verified on the source branch](docs/VERIFICATION_VALIDATION_REPORT.md#december-30-source-checks).
 

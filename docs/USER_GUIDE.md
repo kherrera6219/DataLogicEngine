@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-USER-001 |
 | Title | User guide |
-| Document version | v4.8.0 |
+| Document version | v4.9.0 |
 | Last updated | 2027-01-01 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -303,13 +303,18 @@ data classes and spending limit before sending any content.
    hosted web search. Web pages are marked provider-reported, open in your
    default browser, and cannot raise the governance score.
 
-**Read an earlier turn.** In the [January 1 source build](VERIFICATION_VALIDATION_REPORT.md#opening-long-conversations),
+**Read an earlier turn.** In the [January 1 source build](VERIFICATION_VALIDATION_REPORT.md#paged-chat-history),
 Chat opens the most recent 50 messages and includes the preceding question
 if the first message is an answer. At the top of the conversation, select
-**Load earlier messages**. The count shows how many messages remain.
+**Load earlier messages**. A count appears once Chat knows how many remain.
 Your reading position stays on the same message. Scroll up or press
 **Page Up** to read the messages added above it. Select **Jump to latest**
 to return to the end. Reopening the conversation starts at the newest turns.
+
+If an earlier page fails to load, select **Load earlier messages** again.
+Before sending a follow-up, Chat retrieves any missing conversation context.
+If it cannot load the complete conversation, it keeps your draft and
+stops before sending. Check your connection to the local service and try again.
 
 **Answer withheld** means the app could not verify the proposed answer.
 Select **Review this trace** to see the reason and the original notice.

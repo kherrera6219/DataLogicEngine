@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ASR-002 |
 | Title | Verification and validation plan and report |
-| Document version | v1.11.0 |
+| Document version | v1.12.0 |
 | Last updated | 2027-01-01 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -61,8 +61,50 @@ metadata. After earlier messages appeared, the previous first visible
 row retained focus and moved less than one pixel. Reopening displayed
 50 rows. The [component tests](../frontend/components/Chat/ChatInterface.test.tsx)
 also cover retries, switching sessions, sources and saved explanations.
-Server paging requires a separate contract decision. Installed acceptance
-and live-provider qualification remain open.
+The paging decision was pending at that revision. The approved change
+and its measurements follow.
+
+## Paged Chat history
+
+**January 1, 2027 · PER-02 and CON-06.** Kevin approved optional paging.
+At `365d157d`, [Chat](../frontend/components/Chat/sessionHistory.ts)
+requests 50 messages and uses the oldest returned ID to obtain earlier
+messages. An initial answer can require another page to include its
+question. [Unpaged requests](openapi.yaml) retain the original response.
+
+The Windows [Flask fixture](../tests/integration/test_pr90_chat_history.py)
+used disposable SQLite sessions with tied timestamps and saved trace
+metadata. Each mode had one warm-up and five timed reads in alternating
+order with separate authenticated clients and SQL sessions. The intervals
+cover the GET through body generation and exclude login, transport, JSON
+parsing and rendering. Each page matched the last 50 unpaged messages.
+
+| Question and answer pairs | Full bytes | First page bytes | Full median | First page median | Trace queries, full / page |
+|---:|---:|---:|---:|---:|---:|
+| 50 | 32,783 | 16,493 | 16.2 ms | 15.3 ms | 1 / 1 |
+| 500 | 330,133 | 16,593 | 37.2 ms | 11.9 ms | 2 / 1 |
+| 5,000 | 3,321,633 | 16,693 | 388.1 ms | 24.6 ms | 13 / 1 |
+
+Chrome 159 at 1920 × 1080 used a separate synthetic API with a 75 ms
+delay for earlier pages. Six cases covered the same three conversation
+sizes with and without saved model metadata. Each opened with one paged
+history request. All 12 keyboard and pointer checks preserved focus and
+moved the first visible question by 0.125 pixels. Page Up, Jump to latest
+and reopening worked. These browser runs did not submit prompts.
+
+Seven backend history cases and 46 contract, citation and replay cases
+passed. The focused frontend run passed 189 cases across Chat, Diagnostics
+and the request client. The checks included owner and session separation,
+deleted cursors, new replies between reads, retries, repeated follow-ups,
+cancellation and switching conversations. OpenAPI compatibility and SDK
+copy parity passed. The test browser emulator emitted its navigation
+warning during the frontend run.
+
+**Scope.** These savings apply to opening history. A follow-up can
+still trigger a complete read when earlier messages are missing. This
+preserves submitted context for private sessions and offline replay.
+An incomplete context read stops dispatch and preserves the draft.
+Installed acceptance and live-provider qualification remain open.
 
 ## Local search screen
 
@@ -115,6 +157,69 @@ The caller still needs a mutation lock because a replacement can preserve
 the row count. SQL parity, inactive-index retention, safe cutover and
 rollback remain open. Staging remains disabled. No model or index was
 activated and no retained records were used.
+
+## Search revisions and migration checks
+
+**January 1, 2027 · R-3.** A separate synthetic fixture at `83747996`
+paired 24 long current documents with 24 competing revisions. Twelve
+paraphrases were repeated for two owners in one tenant. The frozen input
+digest was `acb6b936e5632c2f13f79fd4771a87627191ce0bb337f9e55211f26808997ab5`.
+The run used the same pinned local model as the earlier screen, Python
+3.13.15, sentence-transformers 5.5.1, torch 2.13.0 and disposable embedded
+Chroma 1.5.9. The SDK's default embedding configuration failed the guard.
+Provisioning the vector-only cosine configuration through the embedded
+Rust interface passed the existing checks. Network access was blocked.
+
+The documents had 471 to 619 tokens, with answers beginning at token
+positions 454 to 601. The 90 chunks spanned 48 families whose source
+spans and vectors were reverified. Raw similarity favored an ineligible
+revision in 24/24 queries. With explicit principal, eligibility and
+freshness checks at cosine 0.25, the correct document ranked first for
+22/24 queries and the answer-bearing chunk ranked first for 20/24. The
+answer appeared among the first four in all 24. A heading outranked the
+answer for two ferry queries. A cello policy outranked a guitar policy
+for two queries. No returned item crossed owners. Wrong-tenant and
+absent-owner lookups returned no results and missing scope was rejected.
+Twelve unrelated queries returned no hits.
+
+After the raw lookup, the screened search had a 20.03 ms median and
+24.50 ms p95 across 24 calls. This screen exercised local retrieval
+without SQL authority checks, a managed HTTP service or an installation.
+It cannot establish production accuracy or latency.
+
+The [disabled migration prototype](../backend/storage/semantic_sql_migration.py)
+at `3d886d65` checks the managed Chroma origin, namespace and ledger.
+A changed installation, store, profile, model revision or destination
+prevents the batch from returning a progress cursor. Cancellation yields
+between families. A completed write still goes through verification.
+The [inventory check](../backend/storage/semantic_family_verification.py)
+compares the complete ID set to independently supplied parent and chunk
+counts. It detects an unrelated orphan even when one family verifies.
+
+At `46177132`, 79 focused Windows checks passed on Python 3.11, including
+destination drift, cancellation, replay and deletion between families.
+Thirty checks passed separately on Python 3.13 with disposable Chroma.
+The two runs share the inventory tests. Injected coordinator fixtures
+exercise the dormant logic. The normal entry point still refuses staging
+before reading the runtime. No retained data, live destination, installed
+service or index cutover was used. One family per lock does not bound
+elapsed time. Durable checkpoint recovery, inactive-index deletion, full
+SQL parity, concurrent cutover and rollback remain open.
+
+## Private evaluation intake
+
+**January 1, 2027 · CR-F2.** A synthetic file with 200 held-out records
+and two development records previously passed when only the development
+records carried the required tags. A second fixture changed the file after
+the digest check and the validator parsed different bytes. At `7950c363`,
+the [validator](../evals/datasets/heldout.py) counts only held-out tags
+and categories and parses the bytes matched to the manifest. Mixed
+files remain supported. All 78 dataset checks passed on Windows.
+
+The [private workspace](../evals/datasets/README.md#prepare-a-held-out-directory)
+was initialized outside the checkout with zero records, a blank template
+and a draft manifest. The validator rejected the draft. No human baseline,
+calibration result or unsupported-claim rate can be reported from it.
 
 ## Local queue warnings
 

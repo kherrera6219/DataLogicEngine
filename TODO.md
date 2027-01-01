@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-005 |
 | Title | Open production work and release blockers |
-| Document version | v1.41.0 |
+| Document version | v1.42.0 |
 | Last updated | 2027-01-01 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -45,19 +45,24 @@ do not authorize a contract change, data migration, live request or release.
       `507ab89d`, Chat shows recent turns first and preserves the reading
       position when loading earlier messages. [Measurements and checks](docs/VERIFICATION_VALIDATION_REPORT.md#opening-long-conversations)
       cover 50, 500 and 5,000 synthetic pairs.
-- [ ] **PER-02 and CON-06 · Reduce history transfer size.** Kevin must
-      approve the [optional paging contract](HANDOFF.md#long-conversations)
-      before any API change. Preserve the current response for existing
-      callers, account isolation, ordering and the context of follow-up requests.
+- [x] **PER-02 and CON-06 · Reduce history transfer size.** Kevin approved
+      [optional paging](HANDOFF.md#long-conversations) on January 1.
+      `365d157d` requests recent messages first and preserves complete
+      follow-up context. At 5,000 synthetic pairs the [first response](docs/VERIFICATION_VALIDATION_REPORT.md#paged-chat-history)
+      fell from 3,321,633 to 16,693 bytes. Unpaged requests are unchanged.
 - [x] **R-3 · Compare search methods and check the candidate store.**
       [Synthetic results](docs/VERIFICATION_VALIDATION_REPORT.md#local-search-screen)
       cover paraphrases, exact copies and unrelated queries. Profiled
       stores now resolve their own collection names. Family checks reject
       incomplete inventories and changes in row count.
-- [ ] **R-3 · Qualify migration.** Use fresh held-out cases including
-      long documents, competing revisions and multiple owners. Complete resumable
-      indexing, destination verification, deletion and retention across
-      inactive indexes, bounded lock duration and orphan reconciliation.
+- [x] **R-3 · Check competing revisions and interrupted batches.** The
+      [new synthetic cases](docs/VERIFICATION_VALIDATION_REPORT.md#search-revisions-and-migration-checks)
+      cover long documents and two owners. The disabled prototype checks
+      destination changes, cancellation and retries. A separate inventory
+      check detects unexpected parent IDs, including equal-count substitutions.
+- [ ] **R-3 · Qualify migration.** Complete durable resume, managed-service
+      verification, deletion and retention across inactive indexes, bounded
+      lock duration and SQL-to-index reconciliation.
       Demonstrate safe cutover and rollback under concurrent writes, restart
       and cancellation. Keep staging disabled and existing data untouched
       until the [migration prerequisites](HANDOFF.md#local-document-search)
@@ -71,6 +76,9 @@ do not authorize a contract change, data migration, live request or release.
       Automated readings require approved evidence sources. Agree on
       thresholds for pre-deadline stalls and audit delay before reporting
       either. [Operator workflow](HANDOFF.md#local-operator-warnings)
+- [x] **CR-F2 · Prepare private review.** The [loader](evals/datasets/README.md)
+      checks the bytes bound to the manifest and counts coverage on held-out
+      examples only. The private workspace starts with zero reviewed cases.
 - [ ] **CR-F2 to CR-F5 · Measure answer quality.** Kevin supplies or approves
       source rights, human labels, rubric and held-out split first. Then
       measure score availability, calibration and unsupported claims,

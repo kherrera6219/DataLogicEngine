@@ -6,8 +6,8 @@
 |---|---|
 | Document ID | DLE-08-017 |
 | Title | Private evaluation dataset guide |
-| Document version | v1.0.0 |
-| Last updated | 2026-12-31 |
+| Document version | v1.1.0 |
+| Last updated | 2027-01-01 |
 | Product version | 4.6.0 |
 | Status | Reference |
 | Owner | Platform Engineering |
@@ -43,6 +43,30 @@ See the [record schema](record.schema.json) for exact types and allowed values. 
 All revisions from a source family stay on one side of the split. The loader checks for repeated text across splits after Unicode, case and whitespace normalization, even if a question is reused as a passage. Giving the same passage a second ID cannot turn a duplicate example into a new case. It rejects conflicting text under the same family, revision and passage identifier. These checks cannot detect every paraphrase or a mislabeled family.
 
 The snapshot binds record order and all fields, including the labels, reviewer metadata and rights references. JSON object key order and formatting do not affect its digest. It contains only schema identifiers, digests, totals and counts by category and split. Store the snapshot separately with the controlled copy of the input. A matching digest establishes consistency with the snapshot. It does not authenticate a human review or confirm permission to use the data.
+
+## Prepare a held-out directory
+
+The private location specified by HD-6 is
+`%USERPROFILE%\.datalogicengine-evals\heldout_v1`. Collect drafts separately
+from `cases.jsonl`. A blank template, an empty file and an unapproved
+manifest cannot establish a human baseline.
+
+1. Record the exact questions, permitted sources, expected decisions and
+   human review using the [case schema](record.schema.json). Save the usage
+   permissions, versioned rubric, reviewer register and approval record
+   privately alongside the reviewed material.
+2. Fix the source-family split before tuning. For mixed files,
+   `total_cases` includes both splits. The held-out count, category counts
+   and required `negation` and `numeric_trap` counts use only `held_out`.
+   Development tags still require valid case IDs and unique tag names.
+3. Bind the reviewed version of `cases.jsonl` to `manifest.json` with
+   `cases_sha256` over the exact file bytes. The manifest records the
+   curator, creation time, source register, permission basis, totals and
+   trap categories. Use the human-labelled flags only after actual review.
+4. Run [validate_heldout_directory](heldout.py) locally against that
+   directory. It parses the bytes it hashed. The `ga` tier requires at
+   least 200 held-out records and the `sota` tier requires 500. A separate
+   approval decision is necessary before using either set for scoring.
 
 ## Acceptance boundary
 
