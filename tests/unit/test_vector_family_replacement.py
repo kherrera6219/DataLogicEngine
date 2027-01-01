@@ -23,7 +23,7 @@ class Collection:
 
     def upsert(self, *, ids, documents, embeddings, metadatas):
         if not self.drop_write:
-            self.rows.update(zip(ids, metadatas))
+            self.rows.update(zip(ids, metadatas, strict=True))
 
     def get(self, *, ids=None, where=None, limit=None, include):
         if ids is not None:

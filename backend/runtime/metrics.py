@@ -5,6 +5,17 @@ from __future__ import annotations
 import math
 import time
 from threading import Condition, Lock
+from typing import TypedDict
+
+
+class _GatewayMetricsSnapshot(TypedDict):
+    tokens_in: dict[str, int]
+    tokens_out: dict[str, int]
+    estimated_cost_usd: dict[str, float]
+    retries_total: dict[str, int]
+    governance_score_buckets: dict[str, int]
+    circuit_breaker_state: dict[str, int]
+
 
 _KNOWN_PROVIDERS = frozenset(
     {"openai", "google", "anthropic", "unknown", "none", "other"}
@@ -124,7 +135,7 @@ class GatewayPrometheusMetrics:
             }
             self._circuit_breaker_state.clear()
 
-    def snapshot(self) -> dict[str, object]:
+    def snapshot(self) -> _GatewayMetricsSnapshot:
         with self._lock:
             return {
                 "tokens_in": dict(self._tokens_in),
@@ -155,9 +166,9 @@ class GatewayPrometheusMetrics:
             lines.append(f'{prefix}_tokens_in_total{{provider="{provider}"}} {val}')
         for provider, val in sorted(snap["tokens_out"].items()):
             lines.append(f'{prefix}_tokens_out_total{{provider="{provider}"}} {val}')
-        for provider, val in sorted(snap["estimated_cost_usd"].items()):
+        for provider, cost in sorted(snap["estimated_cost_usd"].items()):
             lines.append(
-                f'{prefix}_estimated_cost_usd_total{{provider="{provider}"}} {val:.6f}'
+                f'{prefix}_estimated_cost_usd_total{{provider="{provider}"}} {cost:.6f}'
             )
         for provider, val in sorted(snap["retries_total"].items()):
             lines.append(f'{prefix}_retries_total{{provider="{provider}"}} {val}')

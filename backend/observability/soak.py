@@ -11,7 +11,7 @@ import time
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 
 SOAK_REPORT_SCHEMA = "dle.soak-report.v1"
@@ -516,7 +516,7 @@ def _proc_process_measurements(proc_root: Path) -> dict[str, int | None]:
     process_id = os.getpid()
     statm = (proc_root / "self" / "statm").read_text(encoding="ascii").split()
     # os.sysconf is POSIX-only; typeshed omits it when checking as Windows.
-    page_size = getattr(os, "sysconf")("SC_PAGE_SIZE")
+    page_size = cast(Any, os).sysconf("SC_PAGE_SIZE")
     rss_bytes = int(statm[1]) * int(page_size)
     status_lines = (
         (proc_root / "self" / "status").read_text(encoding="ascii").splitlines()

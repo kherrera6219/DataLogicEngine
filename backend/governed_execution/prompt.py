@@ -416,12 +416,12 @@ def _truncate_json_value(value: Any, max_chars: int) -> Any:
             budget = max_chars - len(_serialize_json(marker_probe)) - len(skey) - 8
             if budget >= 24:
                 shrunk_val = _truncate_json_value(val, budget)
-                candidate = {**result, skey: shrunk_val}
+                candidate_dict = {**result, skey: shrunk_val}
                 if remaining_keys > 0:
-                    candidate["_truncated"] = True
-                    candidate["_omitted_keys"] = remaining_keys
-                if len(_serialize_json(candidate)) <= max_chars:
-                    result = candidate
+                    candidate_dict["_truncated"] = True
+                    candidate_dict["_omitted_keys"] = remaining_keys
+                if len(_serialize_json(candidate_dict)) <= max_chars:
+                    result = candidate_dict
                     continue
             if len(_serialize_json(marker_probe)) <= max_chars:
                 return marker_probe

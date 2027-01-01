@@ -78,7 +78,7 @@
     "docs/spec-exports/17_axis_coordinate_schema_axes14-17.yaml",
     "docs/spec-exports/api_delta.md",
     "docs/CRYPTOGRAPHY.md",
-    "docs/GATEWAY_COMPATIBILITY.md"
+    "docs/GATEWAY_COMPATIBILITY_POLICY.md"
   ],
   "supporting_review_prefixes": [
     "docs/audits/",

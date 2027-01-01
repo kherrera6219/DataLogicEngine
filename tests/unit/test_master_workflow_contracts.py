@@ -234,3 +234,67 @@ def test_master_workflow_arbitration_rollback_and_manual_finalize_edges():
         "query", {"final_confidence": 0.75}
     )
     assert "75.0% confidence" in fallback["final_answer"]
+
+
+def test_master_workflow_init_rejects_invalid_max_iterations():
+    import pytest
+
+    for bad_value in (0, -1, True, "3"):
+        with pytest.raises(ValueError, match="max_iterations"):
+            MasterWorkflowOrchestrator({"max_iterations": bad_value})
+
+
+def test_master_workflow_initialize_subsystems_fails_loudly_on_import_error(
+    monkeypatch,
+):
+    import builtins
+    import pytest
+
+    real_import = builtins.__import__
+
+    def fail_coordinate_parser(name, *args, **kwargs):
+        if name == "core.coordinate_system":
+            raise ImportError("simulated missing coordinate_system")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", fail_coordinate_parser)
+    orchestrator = MasterWorkflowOrchestrator()
+    with pytest.raises(ImportError, match="simulated missing coordinate_system"):
+        orchestrator.initialize_subsystems()
+
+
+def test_master_workflow_loop_enforces_max_iterations_bound(monkeypatch):
+    orchestrator = MasterWorkflowOrchestrator(
+        {
+            "max_iterations": 2,
+            "triggers": {"confidence_threshold": 0.99, "max_refinement_iterations": 10},
+        }
+    )
+    monkeypatch.setattr(orchestrator, "initialize_subsystems", lambda: True)
+    monkeypatch.setattr(
+        orchestrator.trigger_system, "evaluate_conditions", lambda _context: []
+    )
+
+    result = orchestrator.execute("never completes")
+    assert result["status"] == "completed"
+    assert result["requires_review"] is True
+    assert "Maximum workflow iterations (2) exceeded" in result["review_reason"]
+    assert result["triggers_fired"] == [
+        {
+            "condition": "threshold_not_met_after_max",
+            "action": "manual_review_alert",
+        }
+    ]
+
+
+def test_master_workflow_step4_error_reports_zero_confidence(monkeypatch):
+    orchestrator = MasterWorkflowOrchestrator()
+    monkeypatch.setattr(
+        orchestrator.shared_state,
+        "update_preliminary_confidence",
+        lambda _value: (_ for _ in ()).throw(RuntimeError("state write failed")),
+    )
+    step4 = orchestrator._step4_run_refinement_engine("query", {})
+    assert step4["status"] == "error"
+    assert step4["final_confidence"] == 0.0
+    assert "state write failed" in step4["error"]

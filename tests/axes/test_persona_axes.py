@@ -510,9 +510,7 @@ class TestPersonaEnhancerErrorPropagation:
         assert exc_info.value.stage == "quad_persona_engine"
         assert isinstance(exc_info.value.cause, RuntimeError)
 
-    def test_ka012_failures_propagate_typed_error_instead_of_default(
-        self, monkeypatch
-    ):
+    def test_ka012_failures_propagate_typed_error_instead_of_default(self, monkeypatch):
         from types import SimpleNamespace
         import backend.truth_engine.truth_core.personas as module
 

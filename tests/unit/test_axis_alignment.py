@@ -236,7 +236,9 @@ def test_axis_16_removes_eu_ai_act_and_uses_word_boundaries():
     assert eu_query["ethics_framework"] == "GENERAL"
     assert eu_query["ethics_framework"] != "EU_AI_ACT"
 
-    benign = axis.resolve_context("noncritical unregulated paramedical impatient review")
+    benign = axis.resolve_context(
+        "noncritical unregulated paramedical impatient review"
+    )
     assert benign["criticality"] == "LOW"
     assert benign["ethics_framework"] == "GENERAL"
     assert benign["requires_human_review"] is False

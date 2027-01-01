@@ -15,6 +15,8 @@ from __future__ import annotations
 import os
 from typing import Any
 
+from sqlalchemy.exc import SQLAlchemyError
+
 from backend.dsqp.dsqp_orchestrator import DSQPOrchestrator
 from backend.knowledge_algorithms.contracts import (
     KABudget,
@@ -25,6 +27,7 @@ from backend.knowledge_algorithms.selection import (
     KAPlanExecutionStatus,
     KASelectionRequest,
 )
+from backend.truth_engine.truth_memory.audit import TruthAuditPersistenceError
 
 from .desktop_config import DMRFDesktopConfig
 from .frost_bridge import FROSTBridge
@@ -147,7 +150,14 @@ class DMRFOrchestrator:
         if self.db_session is not None:
             try:
                 self.memory.persist(result, session_id=context.get("truth_session_id"))
-            except Exception as exc:  # noqa: BLE001 - optional persistence boundary
+            except (
+                TruthAuditPersistenceError,
+                SQLAlchemyError,
+                OSError,
+                RuntimeError,
+                ValueError,
+                TypeError,
+            ) as exc:
                 result.warnings.append(
                     f"dmrf_memory_persist_failed:{type(exc).__name__}"
                 )

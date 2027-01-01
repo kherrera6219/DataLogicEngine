@@ -180,14 +180,16 @@ def finish_trace_cleanup(db, *, memory_path: Path | None = None) -> bool:
             from backend.memory.unified_memory_service import UnifiedMemoryService
 
             key_set = set(keys)
+
+            def _matches_run(vertex, _key_set=key_set):
+                return (
+                    str((vertex.get("metadata") or {}).get("source_run_id") or "")
+                    in _key_set
+                )
+
             memory_deleted = UnifiedMemoryService(
                 storage_path=memory_path, auto_load=False, strict=True
-            ).delete_matching(
-                lambda vertex: (
-                    str((vertex.get("metadata") or {}).get("source_run_id") or "")
-                    in key_set
-                )
-            )
+            ).delete_matching(_matches_run)
         item.status = "completed"
         item.store_status = (
             {"purged": len(ids), "memory_deleted": memory_deleted}
@@ -247,14 +249,16 @@ def finish_session_cleanup(db, *, memory_path: Path | None = None) -> bool:
             from backend.memory.unified_memory_service import UnifiedMemoryService
 
             key_set = set(keys)
+
+            def _matches_session(vertex, _key_set=key_set):
+                return (
+                    str((vertex.get("metadata") or {}).get("session_id") or "")
+                    in _key_set
+                )
+
             memory_deleted = UnifiedMemoryService(
                 storage_path=memory_path, auto_load=False, strict=True
-            ).delete_matching(
-                lambda vertex: (
-                    str((vertex.get("metadata") or {}).get("session_id") or "")
-                    in key_set
-                )
-            )
+            ).delete_matching(_matches_session)
         item.status = "completed"
         item.store_status = {"purged": len(ids), "memory_deleted": memory_deleted}
         item.completed_at = datetime.now(UTC)

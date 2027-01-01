@@ -990,7 +990,9 @@ def test_desktop_session_messages_bounds_count_and_token_budget():
         id=MagicMock(),
     )
     with (
-        patch.object(gateway_api, "ChatSession", SimpleNamespace(query=_query_for(rows))),
+        patch.object(
+            gateway_api, "ChatSession", SimpleNamespace(query=_query_for(rows))
+        ),
         patch.object(gateway_api, "UserAIPreferences", SimpleNamespace(query=prefs_q)),
         patch.object(gateway_api, "ChatMessage", fake_msg_model),
     ):

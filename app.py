@@ -1874,8 +1874,8 @@ def _configure_application(
         )
     if trust_proxy_headers:
         # Flask's documented middleware pattern. wsgi_app is declared as a
-        # method, so it is replaced through setattr to keep it type-checked.
-        setattr(app, "wsgi_app", ProxyFix(app.wsgi_app, x_proto=1, x_host=1))
+        # method, so cast(Any, app) keeps the assignment type-checked.
+        cast(Any, app).wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
 
 
 _DEV_CSP_POLICY = "; ".join(

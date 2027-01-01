@@ -147,19 +147,19 @@ class SubsystemDetector:
             "compliance": [],
         }
 
-        for key, profile in DEFENSE_SUBSYSTEM_PROFILES.items():
+        for _key, profile in DEFENSE_SUBSYSTEM_PROFILES.items():
             if any(kw in query_lower for kw in profile.keywords):
                 detected["knowledge"].append(profile)
 
-        for key, profile in SECTOR_SUBSYSTEM_PROFILES.items():
+        for _key, profile in SECTOR_SUBSYSTEM_PROFILES.items():
             if any(kw in query_lower for kw in profile.keywords):
                 detected["sector"].append(profile)
 
-        for key, profile in REGULATORY_PROFILES.items():
+        for _key, profile in REGULATORY_PROFILES.items():
             if any(kw in query_lower for kw in profile.keywords):
                 detected["regulatory"].append(profile)
 
-        for key, profile in COMPLIANCE_PROFILES.items():
+        for _key, profile in COMPLIANCE_PROFILES.items():
             if any(kw in query_lower for kw in profile.keywords):
                 detected["compliance"].append(profile)
 
@@ -382,7 +382,7 @@ class PersonaSufficiencyTool:
 
         coverages = []
 
-        for persona_type, result in persona_results.items():
+        for _persona_type, result in persona_results.items():
             confidence = result.get("confidence", 0.5)
 
             if result.get("has_gaps"):

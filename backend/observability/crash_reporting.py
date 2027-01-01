@@ -84,10 +84,17 @@ def capture_exception_with_fallback(
                 for key, value in (context or {}).items():
                     try:
                         scope.set_tag(str(key), str(value))
-                    except Exception:  # noqa: BLE001
+                    except (AttributeError, TypeError, ValueError, RuntimeError) as exc:
+                        logger.debug("Crash reporting tag %r skipped: %s", key, exc)
                         continue
                 provider_event_id = _SENTRY_SDK.capture_exception(exc)
-        except Exception as capture_exc:  # noqa: BLE001
+        except (
+            AttributeError,
+            OSError,
+            RuntimeError,
+            TypeError,
+            ValueError,
+        ) as capture_exc:
             logger.error(
                 "Crash reporting provider capture failed", exc_info=capture_exc
             )

@@ -207,7 +207,7 @@ def seed(wipe: bool = False) -> None:
         ]
         uid_by_code = uid_map
         child_pairs = []
-        for pid, name, desc, parent_pid in STARTER_PILLARS:
+        for pid, _name, _desc, parent_pid in STARTER_PILLARS:
             if parent_pid and parent_pid in uid_map:
                 child_pairs.append((uid_map[parent_pid], uid_map[pid]))
 

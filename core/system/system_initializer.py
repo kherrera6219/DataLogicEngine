@@ -70,13 +70,13 @@ class SystemInitializer:
         self.config = self._load_config(config_path)
 
         # Initialize components
-        self.usm = None
-        self.gm = None
-        self.smm = None
-        self.ka_engine = None
-        self.simulation_engine = None
-        self.location_context_engine = None
-        self.sekre_engine = None
+        self.usm: Optional[UnitedSystemManager] = None
+        self.gm: Optional[GraphManager] = None
+        self.smm: Optional[StructuredMemoryManager] = None
+        self.ka_engine: Optional[KAEngine] = None
+        self.simulation_engine: Optional[Any] = None
+        self.location_context_engine: Optional[LocationContextEngine] = None
+        self.sekre_engine: Optional[SekreEngine] = None
 
         # Initialize the system
         self._initialize_system()

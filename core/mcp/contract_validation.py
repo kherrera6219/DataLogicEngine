@@ -9,7 +9,7 @@ disabled (zero outbound network egress).
 from __future__ import annotations
 
 import re
-from typing import Any, Mapping, Sequence
+from typing import Any, Callable, Mapping, Protocol, Sequence, cast
 
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError, ValidationError
@@ -28,7 +28,15 @@ def _deny_external_ref(uri: str) -> Any:
     )
 
 
-_NO_REMOTE_REGISTRY: Registry[Any] = Registry(retrieve=_deny_external_ref)
+class _RegistryFactory(Protocol):
+    """Runtime signature of ``referencing.Registry`` (uses attrs ``alias='retrieve'``)."""
+
+    def __call__(self, *, retrieve: Callable[[str], Any]) -> Registry[Any]: ...
+
+
+_NO_REMOTE_REGISTRY: Registry[Any] = cast(_RegistryFactory, Registry)(
+    retrieve=_deny_external_ref
+)
 
 _MISSING_PROPERTY_RE = re.compile(r"'([^']+)' is a required property")
 _ADDITIONAL_PROPERTY_RE = re.compile(r"'([^']+)' was unexpected")

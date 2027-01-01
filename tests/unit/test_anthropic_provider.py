@@ -179,7 +179,9 @@ async def test_empty_completed_response_is_malformed(monkeypatch):
     )
     provider, _ = _provider(monkeypatch, message)
     try:
-        with pytest.raises(AnthropicMissingOutputError, match="missing output text") as exc_info:
+        with pytest.raises(
+            AnthropicMissingOutputError, match="missing output text"
+        ) as exc_info:
             await provider.complete(
                 messages=[{"role": "user", "content": "Hi"}], model="claude-opus-5-5"
             )
@@ -196,7 +198,9 @@ async def test_empty_completed_response_is_malformed(monkeypatch):
 
 @pytest.mark.parametrize("bad_role", ["tool", "developer", "function", ""])
 def test_unrecognized_role_raises_provider_request_error(bad_role):
-    with pytest.raises(ProviderRequestError, match="Unsupported Anthropic message role"):
+    with pytest.raises(
+        ProviderRequestError, match="Unsupported Anthropic message role"
+    ):
         AnthropicProvider._request(
             [{"role": bad_role, "content": "Spoofed"}], "claude-opus-5-5", 64
         )

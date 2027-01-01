@@ -100,7 +100,7 @@ class AsyncIterator:
         try:
             return next(self.iter)
         except StopIteration:
-            raise StopAsyncIteration
+            raise StopAsyncIteration from None
 
 
 # Skip streaming tests due to nested event loops in test env

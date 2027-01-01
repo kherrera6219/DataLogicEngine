@@ -164,8 +164,8 @@ class AIGuardrailService:
             return False, "[BLOCKED: Potential System Output Leakage]"
 
         # 3. Check for PII Leakage — SSN, credit card, phone, and email patterns.
-        for pattern in self._PII_PATTERNS:
-            if re.search(pattern, screened_output):
+        for pii_pattern in self._PII_PATTERNS:
+            if re.search(pii_pattern, screened_output):
                 return False, "[BLOCKED: PII Detected in Output]"
 
         return True, None

@@ -10,7 +10,7 @@ import os
 from pathlib import Path
 import subprocess
 import time
-from typing import Any
+from typing import Any, cast
 
 from .process_containment import (
     ConnectorAccessLease,
@@ -452,11 +452,11 @@ class _NativeProcess:
             handles.remove(stderr_read)
             self.pid = int(info.pid)
             # subprocess.Handle exists only on Windows and typeshed omits it.
-            self._handle = getattr(subprocess, "Handle")(info.process)
+            self._handle = cast(Any, subprocess).Handle(info.process)
             self._thread = int(info.thread)
             self.returncode: int | None = None
             process_info = None
-        except BaseException:
+        except BaseException as exc:
             for pipe in owned_pipes:
                 pipe.close()
             if process_info is not None:
@@ -464,7 +464,7 @@ class _NativeProcess:
                 if _winapi.WaitForSingleObject(process_info.process, 5000) != 0:
                     raise ConnectorIsolationError(
                         "Cannot stop failed isolated connector"
-                    )
+                    ) from exc
                 _winapi.CloseHandle(process_info.thread)
                 _winapi.CloseHandle(process_info.process)
             lease.cleanup_safe = True

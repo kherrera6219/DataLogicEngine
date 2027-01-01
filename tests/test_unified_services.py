@@ -5,6 +5,7 @@ Hardening verification for Truth Engine v7.4.
 """
 
 import pytest
+from pydantic import ValidationError
 from core.system.unified_identity_service import UnifiedIdentityService
 from core.system.unified_numbering_service import UnifiedNumberingService
 from core.system.frost_service import FROSTService
@@ -86,6 +87,6 @@ def test_trace_registration(trace):
 
 # --- Schema Enforcement ---
 def test_uae_schema():
-    with pytest.raises(Exception):
+    with pytest.raises(ValidationError):
         # Missing required artifact_id
         UnifiedArtifactEnvelope(payload_type="test", payload={})

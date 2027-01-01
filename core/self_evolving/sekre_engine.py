@@ -8,6 +8,7 @@ for the UKG system.
 import logging
 import uuid
 from datetime import datetime
+from typing import Any
 
 
 class SekreEngine:
@@ -78,7 +79,7 @@ class SekreEngine:
         Returns:
             dict: Analysis results with improvement suggestions
         """
-        analysis = {
+        analysis: dict[str, Any] = {
             "analysis_id": f"ANALYSIS_{str(uuid.uuid4())[:8]}_{int(datetime.now().timestamp())}",
             "simulation_id": simulation_results.get("simulation_id"),
             "timestamp": datetime.now().isoformat(),
@@ -186,7 +187,7 @@ class SekreEngine:
         Returns:
             dict: Results of applying improvements
         """
-        results = {
+        results: dict[str, Any] = {
             "improvement_id": f"IMPROVE_{str(uuid.uuid4())[:8]}_{int(datetime.now().timestamp())}",
             "timestamp": datetime.now().isoformat(),
             "suggestions_applied": 0,
@@ -200,7 +201,7 @@ class SekreEngine:
 
                 if suggestion_type == "knowledge_enhancement":
                     # Parse persona and component from target
-                    if "." in target:
+                    if isinstance(target, str) and "." in target:
                         persona_id, component_id = target.split(".")
 
                         # Apply knowledge enhancement
@@ -242,7 +243,11 @@ class SekreEngine:
         return results
 
     def _enhance_knowledge(
-        self, persona_id: str, component_id: str, query_pattern: str, confidence: float
+        self,
+        persona_id: str,
+        component_id: str,
+        query_pattern: str | None,
+        confidence: float,
     ) -> dict:
         """
         Enhance knowledge for a specific persona component.
@@ -256,7 +261,7 @@ class SekreEngine:
         Returns:
             dict: Enhancement results
         """
-        result = {
+        result: dict[str, Any] = {
             "persona_id": persona_id,
             "component_id": component_id,
             "query_pattern": query_pattern,
@@ -342,7 +347,9 @@ class SekreEngine:
 
         return result
 
-    def _enhance_general_knowledge(self, query_pattern: str, confidence: float) -> dict:
+    def _enhance_general_knowledge(
+        self, query_pattern: str | None, confidence: float
+    ) -> dict:
         """
         Enhance general knowledge across the system.
 
@@ -353,7 +360,11 @@ class SekreEngine:
         Returns:
             dict: Enhancement results
         """
-        result = {"query_pattern": query_pattern, "success": False, "actions_taken": []}
+        result: dict[str, Any] = {
+            "query_pattern": query_pattern,
+            "success": False,
+            "actions_taken": [],
+        }
 
         try:
             # Check if KA engine is available
@@ -411,7 +422,7 @@ class SekreEngine:
         return result
 
     def _apply_basic_enhancement(
-        self, persona_id: str, component_id: str, query_pattern: str
+        self, persona_id: str, component_id: str, query_pattern: str | None
     ) -> bool:
         """
         Apply basic knowledge enhancement when KAs are not available.
@@ -450,7 +461,7 @@ class SekreEngine:
             logging.error(f"[{datetime.now()}] Error in basic enhancement: {e!s}")
             return False
 
-    def _apply_basic_general_enhancement(self, query_pattern: str) -> bool:
+    def _apply_basic_general_enhancement(self, query_pattern: str | None) -> bool:
         """
         Apply basic general knowledge enhancement when KAs are not available.
 
@@ -583,7 +594,7 @@ class SekreEngine:
         Returns:
             list: List of identified knowledge conflicts
         """
-        conflicts = []
+        conflicts: list[dict[str, Any]] = []
 
         try:
             # Basic implementation - could be enhanced with more sophisticated conflict detection

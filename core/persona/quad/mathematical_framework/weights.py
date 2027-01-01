@@ -183,7 +183,7 @@ class KnowledgeSpaceMapper:
         best_score = -float("inf")
 
         pillar_groups: dict[Any, Any] = {}
-        for point, metadata in self.knowledge_points:
+        for point, _metadata in self.knowledge_points:
             pillar_id = int(point.pillar)
             if pillar_id not in pillar_groups:
                 pillar_groups[pillar_id] = []
@@ -193,8 +193,8 @@ class KnowledgeSpaceMapper:
             total_score = 0.0
             for point in points:
                 point_vec = point.to_vector()
-                for i, (w, q, p) in enumerate(
-                    zip(dimension_weights, query_vec, point_vec)
+                for _i, (w, q, p) in enumerate(
+                    zip(dimension_weights, query_vec, point_vec, strict=True)
                 ):
                     total_score += w * (1 - abs(q - p))
 
@@ -219,7 +219,7 @@ class KnowledgeSpaceMapper:
         v2 = p2.to_vector()
 
         weighted_sim = 0.0
-        for i, (w, a, b) in enumerate(zip(omega_weights, v1, v2)):
+        for _i, (w, a, b) in enumerate(zip(omega_weights, v1, v2, strict=True)):
             dim_sim = 1 - abs(a - b) / (max(abs(a), abs(b), 1))
             weighted_sim += w * dim_sim
 

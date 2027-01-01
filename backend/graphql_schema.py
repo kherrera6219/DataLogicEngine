@@ -93,7 +93,7 @@ def _node_to_graphql(node) -> "KnowledgeNodeType":
         node_type=getattr(node, "node_type", None),
         pillar_id=str(pillar_level_id) if pillar_level_id is not None else None,
         created_at=created_at.isoformat()
-        if hasattr(created_at, "isoformat")
+        if created_at is not None and hasattr(created_at, "isoformat")
         else (str(created_at) if created_at is not None else None),
         metadata=_serialize_json_field(getattr(node, "node_metadata", None)),
         axis_1=_axis_coordinate(node, "axis_1"),
@@ -121,7 +121,7 @@ def _simulation_to_graphql(sim) -> "SimulationType":
         status=sim.status,
         current_step=getattr(sim, "current_step", None),
         created_at=created_at.isoformat()
-        if hasattr(created_at, "isoformat")
+        if created_at is not None and hasattr(created_at, "isoformat")
         else (str(created_at) if created_at is not None else None),
         user_id=str(user_id) if user_id is not None else None,
     )
@@ -135,10 +135,10 @@ def _trace_to_graphql(trace) -> "TraceRunType":
         run_id=str(trace.run_id),
         status=trace.status,
         created_at=created_at.isoformat()
-        if hasattr(created_at, "isoformat")
+        if created_at is not None and hasattr(created_at, "isoformat")
         else (str(created_at) if created_at is not None else None),
         completed_at=completed_at.isoformat()
-        if hasattr(completed_at, "isoformat")
+        if completed_at is not None and hasattr(completed_at, "isoformat")
         else (str(completed_at) if completed_at is not None else None),
         input_message=getattr(trace, "input_message", None),
         governance_score=score,

@@ -74,7 +74,7 @@ def search_knowledge_nodes(
             WHERE to_tsvector('english', COALESCE(label, '') || ' ' || COALESCE(description, ''))
                 @@ plainto_tsquery('english', :query)
         """
-        count_params = {"query": query}
+        count_params: Dict[str, Any] = {"query": query}
         if node_type:
             count_query = count_query.replace(
                 "WHERE", "WHERE node_type = :node_type AND"

@@ -6,17 +6,39 @@
 |---|---|
 | Document ID | DLE-00-005 |
 | Title | Documentation collection changelog |
-| Document version | v1.0.44 |
+| Document version | v1.0.45 |
 | Last updated | 2026-12-31 |
 | Status | Reference |
 | Owner | Platform Engineering |
 | Audience | Readers, maintainers and reviewers |
 | Product version | 4.6.0 |
-| Collection release | 2026.12.31.12 |
+| Collection release | 2026.12.31.13 |
 
 Generated from the [document register](document-register.json).
 
 See the [application changelog](../CHANGELOG.md) for product changes.
+
+## 2026.12.31.13 · Application 4.6.0
+
+Phase 4 Wave 4B: architecture cycles, RAG/L8 honesty, QA/CI/UX, mypy/Ruff expansion, CP16-F path alignment
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.45 | Document register |
+| DLE-00-004 | 1.0.45 | Master documentation index |
+| DLE-00-005 | 1.0.45 | Documentation collection changelog |
+| DLE-00-006 | 1.0.45 | Documentation portal |
+| DLE-00-007 | 2.20.46 | Collection version |
+| DLE-00-008 | 1.0.45 | Documentation authority compatibility view |
+| DLE-03-013 | 1.0.1 | Gateway compatibility and deprecation policy |
+| DLE-04-002 | 1.0.44 | Governed trace explorer |
+| DLE-04-011 | 1.0.2 | DMRF TRUTH BOUNDARY |
+| DLE-06-014 | 1.0.3 | Vulnerability management |
+| DLE-07-013 | 1.0.1 | CI QUALITY POLICY |
+| DLE-07-017 | 1.0.1 | Test suite agent instructions |
+| DLE-90-002 | 1.0.45 | Documentation bill of materials |
+| DLE-90-003 | 1.0.45 | Documentation disposition crosswalk |
+| DLE-90-004 | 1.8.1 | File inventory |
 
 ## 2026.12.31.12 · Application 4.6.0
 

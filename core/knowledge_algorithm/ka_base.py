@@ -133,23 +133,23 @@ class KnowledgeAlgorithm(ABC, Generic[InputT]):
             )
             if validated_input:
                 result_output = self._fallback_logic(validated_input, e)
-        finally:
-            execution_time = (time.perf_counter() - start_time) * 1000
 
-            # 3. Telemetry & Result Construction
-            final_result = KAResult(
-                ka_id=self.ka_id,
-                success=success,
-                output=result_output.get("output", result_output)
-                if isinstance(result_output, dict)
-                else {},
-                confidence=confidence,
-                execution_time_ms=execution_time,
-                errors=error_list,
-            )
+        execution_time = (time.perf_counter() - start_time) * 1000
 
-            self._record_telemetry(final_result)
-            return final_result.model_dump()
+        # 3. Telemetry & Result Construction
+        final_result = KAResult(
+            ka_id=self.ka_id,
+            success=success,
+            output=result_output.get("output", result_output)
+            if isinstance(result_output, dict)
+            else {},
+            confidence=confidence,
+            execution_time_ms=execution_time,
+            errors=error_list,
+        )
+
+        self._record_telemetry(final_result)
+        return final_result.model_dump()
 
     def _validate_input(self, input_data: Union[Dict[str, Any], BaseModel]) -> InputT:
         """Enforces the input_schema validation."""

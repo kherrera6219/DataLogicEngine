@@ -48,7 +48,7 @@ def _snapshot(
             raise SemanticIndexPreparationError("semantic_source_page_invalid")
         if len(ids) != len(texts) or len(ids) != len(metadata):
             raise SemanticIndexPreparationError("semantic_source_columns_mismatch")
-        for item_id, text, meta in zip(ids, texts, metadata):
+        for item_id, text, meta in zip(ids, texts, metadata, strict=True):
             if (
                 not isinstance(item_id, str)
                 or not item_id
@@ -106,7 +106,7 @@ def prepare_semantic_index(
     for offset in range(0, len(before), batch_size):
         batch = before[offset : offset + batch_size]
         vectors = [embed(record["text"]) for record in batch]
-        for record, vector in zip(batch, vectors):
+        for record, vector in zip(batch, vectors, strict=True):
             if not vector or not all(
                 isinstance(value, (int, float)) and math.isfinite(value)
                 for value in vector
@@ -139,7 +139,7 @@ def prepare_semantic_index(
             or set(ids) != set(batch_ids)
         ):
             raise SemanticIndexPreparationError("semantic_target_vectors_invalid")
-        for item_id, vector in zip(ids, vectors):
+        for item_id, vector in zip(ids, vectors, strict=True):
             expected = expected_vectors[item_id]
             if (
                 not isinstance(vector, list)
@@ -148,7 +148,7 @@ def prepare_semantic_index(
                     not isinstance(value, (int, float))
                     or not math.isfinite(value)
                     or abs(value - wanted) > 1e-5
-                    for value, wanted in zip(vector, expected)
+                    for value, wanted in zip(vector, expected, strict=True)
                 )
             ):
                 raise SemanticIndexPreparationError("semantic_target_vector_mismatch")

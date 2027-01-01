@@ -583,7 +583,7 @@ def _sync_discovery(server: MCPServerModel, discovery: dict) -> None:
         if not isinstance(raw, dict) or not raw.get("name"):
             continue
         name = str(raw["name"])[:128]
-        tool_metadata = {
+        tool_metadata: dict[str, Any] = {
             "required_scopes": _required_scope_for_operation(server, name),
             "source": "live_discovery",
         }

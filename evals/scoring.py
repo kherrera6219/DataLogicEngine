@@ -140,7 +140,7 @@ def _executed(observed, required):
         return False
     executed = iter(
         name
-        for name, status in zip(names, statuses)
+        for name, status in zip(names, statuses, strict=True)
         if status == "completed"
         or (name == observed["failure_stage"] and status in {"blocked", "failed"})
     )

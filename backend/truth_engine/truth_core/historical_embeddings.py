@@ -108,7 +108,7 @@ def cosine_similarity(left: Iterable[float], right: Iterable[float]) -> float:
     right_values = list(right)
     if not left_values or not right_values or len(left_values) != len(right_values):
         return 0.0
-    numerator = sum(a * b for a, b in zip(left_values, right_values))
+    numerator = sum(a * b for a, b in zip(left_values, right_values, strict=True))
     left_norm = math.sqrt(sum(a * a for a in left_values))
     right_norm = math.sqrt(sum(b * b for b in right_values))
     if left_norm == 0 or right_norm == 0:

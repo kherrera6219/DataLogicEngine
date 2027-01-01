@@ -53,7 +53,7 @@ class MetricsTracker:
         """Initialize metrics tracker."""
         self.db_session = db_session
         self.in_memory_metrics = defaultdict(list)
-        self.aggregates = defaultdict(
+        self.aggregates: Dict[str, Dict[str, Any]] = defaultdict(
             lambda: {"sum": 0, "count": 0, "min": float("inf"), "max": float("-inf")}
         )
         logger.info("MetricsTracker initialized")

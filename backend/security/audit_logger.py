@@ -221,7 +221,7 @@ class AuditLogger:
 
         # Initialize log rotation thread
         self.log_rotation_active = False
-        self.log_rotation_thread = None
+        self.log_rotation_thread: Optional[threading.Thread] = None
         self._rotation_stop_event = threading.Event()
         self._write_lock = threading.Lock()
         self._managed_handlers: List[logging.Handler] = []

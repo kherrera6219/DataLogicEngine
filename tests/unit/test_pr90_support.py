@@ -251,8 +251,8 @@ def test_oversized_and_malformed_probe_payloads_are_not_copied(monkeypatch):
         monkeypatch.setattr(
             bundle,
             "local_http_get",
-            lambda *a, **kw: SimpleNamespace(
-                content=content, status_code=200, headers={}
+            lambda *a, _content=content, **kw: SimpleNamespace(
+                content=_content, status_code=200, headers={}
             ),
         )
         result = bundle.probe_http_endpoint("http://127.0.0.1:5000/health")

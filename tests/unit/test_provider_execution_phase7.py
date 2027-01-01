@@ -327,7 +327,9 @@ async def test_openai_empty_output_preserves_measured_tokens(monkeypatch):
     )
     monkeypatch.setattr("openai.AsyncOpenAI", MagicMock(return_value=client))
     provider = OpenAIProvider(api_key="test-key", timeout_seconds=7)
-    with pytest.raises(OpenAIMissingOutputError, match="missing output text") as exc_info:
+    with pytest.raises(
+        OpenAIMissingOutputError, match="missing output text"
+    ) as exc_info:
         await provider.complete(
             messages=[{"role": "user", "content": "ping"}],
             model="gpt-6.3-astra",
@@ -361,7 +363,9 @@ async def test_google_empty_output_preserves_measured_tokens(monkeypatch):
         "google.genai.Client", MagicMock(return_value=SimpleNamespace(aio=aio))
     )
     provider = GoogleProvider(api_key="test-key", timeout_seconds=7)
-    with pytest.raises(GoogleMissingOutputError, match="missing output text") as exc_info:
+    with pytest.raises(
+        GoogleMissingOutputError, match="missing output text"
+    ) as exc_info:
         await provider.complete(
             messages=[{"role": "user", "content": "ping"}],
             model="gemini-4-carbon",
@@ -415,7 +419,9 @@ async def test_openai_and_google_pool_guarded_http_clients():
 def test_google_request_uses_structured_contents_and_rejects_unknown_roles(monkeypatch):
     monkeypatch.setattr(
         "google.genai.Client",
-        MagicMock(return_value=SimpleNamespace(aio=SimpleNamespace(aclose=AsyncMock()))),
+        MagicMock(
+            return_value=SimpleNamespace(aio=SimpleNamespace(aclose=AsyncMock()))
+        ),
     )
     provider = GoogleProvider(api_key="test-key", timeout_seconds=7)
     req = provider._request(

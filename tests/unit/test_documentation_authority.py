@@ -300,3 +300,66 @@ with patch.dict(os.environ, {
         check=False,
     )
     assert result.returncode == 0, result.stderr
+
+
+def test_freshness_guard_catches_unregistered_subpackage_doc_inventory_drift_and_artifact(
+    tmp_path,
+):
+    from scripts.document_control import FILE_INVENTORY_PATH, _validate_freshness
+
+    inv_path = tmp_path / FILE_INVENTORY_PATH
+    inv_path.parent.mkdir(parents=True)
+    inv_path.write_text(
+        "Path,Size_Bytes,Extension,Last_Modified\n"
+        "backend\\mod.py,10,.py,2026-12-31 00:00:00 UTC\n"
+        "backend\\deleted.py,5,.py,2026-12-31 00:00:00 UTC\n",
+        encoding="utf-8",
+    )
+    stray = tmp_path / "reports/ingestion/restart.txt"
+    stray.parent.mkdir(parents=True)
+    stray.write_text("leftover", encoding="utf-8")
+
+    tracked = [
+        "backend/mod.py",
+        "backend/added.py",
+        "backend/README.md",
+        "frontend/README.md",
+    ]
+    errors = _validate_freshness(
+        {"frontend/README.md"},
+        root=tmp_path,
+        tracked=tracked,
+    )
+    assert "Unexpected test artifact reports/ingestion/restart.txt" in errors
+    assert "Unregistered subpackage doc backend/README.md" in errors
+    assert "Unregistered subpackage doc frontend/README.md" not in errors
+    assert any(
+        err.startswith(f"{FILE_INVENTORY_PATH} missing 3 tracked file(s):")
+        for err in errors
+    )
+    assert any(
+        err.startswith(
+            f"{FILE_INVENTORY_PATH} lists 1 stale file(s): backend/deleted.py"
+        )
+        for err in errors
+    )
+
+
+def test_freshness_guard_passes_when_clean(tmp_path):
+    from scripts.document_control import FILE_INVENTORY_PATH, _validate_freshness
+
+    inv_path = tmp_path / FILE_INVENTORY_PATH
+    inv_path.parent.mkdir(parents=True)
+    inv_path.write_text(
+        "Path,Size_Bytes,Extension,Last_Modified\n"
+        "backend\\README.md,10,.md,2026-12-31 00:00:00 UTC\n",
+        encoding="utf-8",
+    )
+    assert (
+        _validate_freshness(
+            {"backend/README.md"},
+            root=tmp_path,
+            tracked=["backend/README.md"],
+        )
+        == []
+    )

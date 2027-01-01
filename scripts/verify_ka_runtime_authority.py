@@ -105,13 +105,35 @@ def _verify_entrypoints(
 def _verify_runtime_boundaries() -> list[str]:
     errors: list[str] = []
     canonical_module = "from backend.knowledge_algorithms.controller import"
+    adapter_module = ROOT / "core" / "knowledge_algorithm" / "ka_adapter.py"
+    adapter_text = adapter_module.read_text(encoding="utf-8")
+    if canonical_module not in adapter_text or (
+        "CanonicalKAController" not in adapter_text
+        and "get_ka_controller" not in adapter_text
+    ):
+        errors.append(
+            "core/knowledge_algorithm/ka_adapter.py: "
+            "does not delegate to CanonicalKAController"
+        )
+    for forbidden in ("importlib.import_module", "yaml.safe_load", ".rglob("):
+        if forbidden in adapter_text:
+            errors.append(
+                f"core/knowledge_algorithm/ka_adapter.py: "
+                f"private runtime marker remains: {forbidden}"
+            )
+
     adapters = (
         ROOT / "core" / "engine" / "ka_engine.py",
         ROOT / "core" / "knowledge_algorithm" / "ka_loader.py",
     )
     for path in adapters:
         text = path.read_text(encoding="utf-8")
-        if canonical_module not in text or "CanonicalKAController" not in text:
+        delegates_direct = canonical_module in text and "CanonicalKAController" in text
+        delegates_via_adapter = (
+            "from core.knowledge_algorithm.ka_adapter import" in text
+            and "load_default_ka_runtime" in text
+        )
+        if not (delegates_direct or delegates_via_adapter):
             errors.append(
                 f"{path.relative_to(ROOT).as_posix()}: "
                 "does not delegate to CanonicalKAController"

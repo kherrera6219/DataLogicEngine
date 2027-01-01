@@ -6,13 +6,13 @@
 |---|---|
 | Document ID | DLE-00-004 |
 | Title | Master documentation index |
-| Document version | v1.0.44 |
+| Document version | v1.0.45 |
 | Last updated | 2026-12-31 |
 | Status | Reference |
 | Owner | Platform Engineering |
 | Audience | Readers, maintainers and reviewers |
 | Product version | 4.6.0 |
-| Collection release | 2026.12.31.12 |
+| Collection release | 2026.12.31.13 |
 
 Generated from the [document register](document-register.json).
 
@@ -59,12 +59,12 @@ Governance and navigation
 |---|---|---|---|---|---|---|
 | DLE-00-001 | [Documentation standards](DOCUMENTATION_STANDARDS.md) | 1.1.3 | In Review | Platform Engineering | draft | policy |
 | DLE-00-002 | [Engineering handbook](HANDBOOK.md) | 1.1.5 | Reference | Product Engineering | qualification_only | how-to |
-| DLE-00-003 | [Document register](document-register.json) | 1.0.44 | Reference | Platform Engineering | — | reference |
-| DLE-00-004 | [Master documentation index](MASTER_INDEX.md) | 1.0.44 | Reference | Platform Engineering | — | reference |
-| DLE-00-005 | [Documentation collection changelog](DOCUMENTATION_CHANGELOG.md) | 1.0.44 | Reference | Platform Engineering | — | reference |
-| DLE-00-006 | [Documentation portal](README.md) | 1.0.44 | Reference | Platform Engineering | — | reference |
-| DLE-00-007 | [Collection version](DOCS_VERSION.json) | 2.20.45 | Reference | Platform Engineering | — | reference |
-| DLE-00-008 | [Documentation authority compatibility view](../config/documentation-authority.json) | 1.0.44 | Reference | Platform Engineering | — | reference |
+| DLE-00-003 | [Document register](document-register.json) | 1.0.45 | Reference | Platform Engineering | — | reference |
+| DLE-00-004 | [Master documentation index](MASTER_INDEX.md) | 1.0.45 | Reference | Platform Engineering | — | reference |
+| DLE-00-005 | [Documentation collection changelog](DOCUMENTATION_CHANGELOG.md) | 1.0.45 | Reference | Platform Engineering | — | reference |
+| DLE-00-006 | [Documentation portal](README.md) | 1.0.45 | Reference | Platform Engineering | — | reference |
+| DLE-00-007 | [Collection version](DOCS_VERSION.json) | 2.20.46 | Reference | Platform Engineering | — | reference |
+| DLE-00-008 | [Documentation authority compatibility view](../config/documentation-authority.json) | 1.0.45 | Reference | Platform Engineering | — | reference |
 | DLE-00-009 | [DataLogicEngine agent instructions](../AGENTS.md) | 1.0.1 | Reference | Production Program Owner | — | policy |
 
 ## Section 01
@@ -95,7 +95,7 @@ User, operator and support tasks
 | DLE-03-001 | [User workflows](user/README.md) | 1.1.0 | Reference | Product Engineering | — | reference |
 | DLE-03-011 | [Deployment disaster-recovery pointer](../deploy/DISASTER_RECOVERY.md) | 1.0.0 | Reference | Platform Operations | — | how-to |
 | DLE-03-012 | [Local loopback uptime monitoring](../deploy/UPTIME_MONITORING.md) | 1.0.0 | Reference | Platform Operations | — | how-to |
-| DLE-03-013 | [Gateway compatibility and deprecation policy](GATEWAY_COMPATIBILITY.md) | 1.0.0 | Reference | Platform Engineering | — | reference |
+| DLE-03-013 | [Gateway compatibility and deprecation policy](GATEWAY_COMPATIBILITY_POLICY.md) | 1.0.1 | Reference | Platform Engineering | — | reference |
 | DLE-ENG-007 | [Maintenance and disaster-recovery plan](MAINTENANCE_DISASTER_RECOVERY.md) | 1.4.1 | In Review | Platform Operations | qualification_only | how-to |
 | DLE-USER-001 | [User guide](USER_GUIDE.md) | 4.6.8 | In Review | Product Engineering | release_blocked | how-to |
 | DLE-USER-003 | [Administrator and operations guide](ADMINISTRATOR_OPERATIONS_GUIDE.md) | 1.5.1 | In Review | Platform Operations | qualification_only | how-to |
@@ -108,8 +108,8 @@ Architecture and data
 | ID | Title | Revision | Review | Owner | Assurance | Kind |
 |---|---|---|---|---|---|---|
 | DLE-04-001 | [Architecture atlas](atlas/README.md) | 1.0.1 | Reference | Architecture | qualification_only | explanation |
-| DLE-04-002 | [Governed trace explorer](atlas/index.html) | 1.0.43 | Reference | Architecture | qualification_only | reference |
-| DLE-04-011 | [DMRF TRUTH BOUNDARY](DMRF_TRUTH_BOUNDARY.md) | 1.0.1 | Reference | Platform Engineering | — | reference |
+| DLE-04-002 | [Governed trace explorer](atlas/index.html) | 1.0.44 | Reference | Architecture | qualification_only | reference |
+| DLE-04-011 | [DMRF TRUTH BOUNDARY](DMRF_TRUTH_BOUNDARY.md) | 1.0.2 | Reference | Platform Engineering | — | reference |
 | DLE-04-012 | [MEMORY AUTHORITY](MEMORY_AUTHORITY.md) | 1.0.0 | Reference | Platform Engineering | — | reference |
 | DLE-ENG-001 | [System architecture description](ARCHITECTURE.md) | 5.4.5 | In Review | Architecture | active | explanation |
 | DLE-ENG-002 | [Data architecture and schema specification](DATA_ARCHITECTURE.md) | 1.2.6 | In Review | Data Engineering | active | reference |
@@ -146,7 +146,7 @@ Security, privacy and accessibility
 | DLE-06-011 | [AUTH SURFACE MATRIX](AUTH_SURFACE_MATRIX.md) | 1.0.1 | Reference | Security Engineering | — | reference |
 | DLE-06-012 | [DEPLOYMENT HARDENING](DEPLOYMENT_HARDENING.md) | 1.1.1 | Reference | Security Engineering | — | reference |
 | DLE-06-013 | [DESKTOP CSP](DESKTOP_CSP.md) | 1.0.0 | Reference | Security Engineering | — | reference |
-| DLE-06-014 | [Vulnerability management](VULNERABILITY_MANAGEMENT.md) | 1.0.2 | In Review | Security Engineering | — | policy |
+| DLE-06-014 | [Vulnerability management](VULNERABILITY_MANAGEMENT.md) | 1.0.3 | In Review | Security Engineering | — | policy |
 | DLE-ASR-005 | [Privacy impact assessment and data inventory](PRIVACY_IMPACT_ASSESSMENT.md) | 1.3.3 | In Review | Privacy Engineering | not_evaluated | record |
 | DLE-ASR-006 | [Accessibility conformance report](ACCESSIBILITY_CONFORMANCE_REPORT.md) | 1.2.3 | In Review | Accessibility Review | not_evaluated | record |
 | DLE-ASR-007 | [SBOM, licensing, redistribution, and notices index](THIRD_PARTY_SOFTWARE_INDEX.md) | 1.2.6 | In Review | Release Engineering | release_blocked | reference |
@@ -161,11 +161,11 @@ Engineering and lifecycle
 |---|---|---|---|---|---|---|
 | DLE-07-011 | [CODE OF CONDUCT](../CODE_OF_CONDUCT.md) | 1.0.0 | Reference | Platform Engineering | — | reference |
 | DLE-07-012 | [COMMERCIAL LICENSE](../COMMERCIAL_LICENSE.md) | 1.0.0 | Reference | Platform Engineering | — | reference |
-| DLE-07-013 | [CI QUALITY POLICY](CI_QUALITY_POLICY.md) | 1.0.0 | Reference | Platform Engineering | — | reference |
+| DLE-07-013 | [CI QUALITY POLICY](CI_QUALITY_POLICY.md) | 1.0.1 | Reference | Platform Engineering | — | reference |
 | DLE-07-014 | [DATASET EXPORT HANDOFF](DATASET_EXPORT_HANDOFF.md) | 1.0.0 | Reference | Platform Engineering | — | reference |
 | DLE-07-015 | [Frontend engineering guide](../frontend/README.md) | 1.0.0 | Reference | Product Engineering | — | how-to |
 | DLE-07-016 | [Demonstration scripts guide](../scripts/demos/README.md) | 1.0.0 | Reference | Platform Engineering | — | how-to |
-| DLE-07-017 | [Test suite agent instructions](../tests/AGENTS.override.md) | 1.0.0 | Reference | Platform Engineering | — | policy |
+| DLE-07-017 | [Test suite agent instructions](../tests/AGENTS.override.md) | 1.0.1 | Reference | Platform Engineering | — | policy |
 | DLE-07-018 | [Git hooks setup reference](../.githooks/README.md) | 1.0.0 | Reference | Platform Engineering | — | how-to |
 | DLE-ENG-005 | [Software lifecycle and configuration-management plan](SOFTWARE_LIFECYCLE_PLAN.md) | 1.5.2 | In Review | Release Engineering | active | policy |
 | DLE-ENG-006 | [Developer build, test, packaging, and reproducibility guide](DEVELOPER_GUIDE.md) | 3.10.4 | In Review | Platform Engineering | active | how-to |
@@ -245,9 +245,9 @@ Generated inventories and evidence
 | ID | Title | Revision | Review | Owner | Assurance | Kind |
 |---|---|---|---|---|---|---|
 | DLE-90-001 | [Evidence index](evidence/README.md) | 1.1.1 | Reference | Quality Engineering | — | reference |
-| DLE-90-002 | [Documentation bill of materials](DOCUMENTATION_BOM.md) | 1.0.44 | Reference | Platform Engineering | — | reference |
-| DLE-90-003 | [Documentation disposition crosswalk](DOCUMENTATION_CROSSWALK.md) | 1.0.44 | Reference | Platform Engineering | — | reference |
-| DLE-90-004 | [File inventory](FILE_INVENTORY.csv) | 1.8.0 | Reference | Platform Engineering | — | reference |
+| DLE-90-002 | [Documentation bill of materials](DOCUMENTATION_BOM.md) | 1.0.45 | Reference | Platform Engineering | — | reference |
+| DLE-90-003 | [Documentation disposition crosswalk](DOCUMENTATION_CROSSWALK.md) | 1.0.45 | Reference | Platform Engineering | — | reference |
+| DLE-90-004 | [File inventory](FILE_INVENTORY.csv) | 1.8.1 | Reference | Platform Engineering | — | reference |
 | DLE-90-005 | [Repository structure](GENERATED_STRUCTURE.md) | 1.8.0 | Reference | Platform Engineering | — | reference |
 | DLE-90-006 | [Production contract index](generated/PRODUCTION_CONTRACT_INDEX.md) | 1.1.3 | Reference | Platform Engineering | — | reference |
 

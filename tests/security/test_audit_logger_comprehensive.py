@@ -658,7 +658,7 @@ class TestConcurrency:
         import threading
 
         def log_events():
-            for i in range(10):
+            for _i in range(10):
                 audit_logger.log_audit_event(
                     event_type="concurrent_test",
                     user_id=f"user_{threading.current_thread().name}",

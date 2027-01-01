@@ -337,14 +337,14 @@ Provide a synthesized conclusion that:
                 )
                 return output
 
-        except asyncio.TimeoutError:
+        except asyncio.TimeoutError as exc:
             logger.error(f"Quad analysis timed out after {self.query_timeout}s")
             raise asyncio.TimeoutError(
                 f"Analysis exceeded timeout of {self.query_timeout} seconds"
-            )
+            ) from exc
         except Exception as e:
             logger.error(f"Quad analysis failed: {e}", exc_info=True)
-            raise RuntimeError(f"Quad analysis failed: {e}")
+            raise RuntimeError(f"Quad analysis failed: {e}") from e
         finally:
             self.active_queries -= 1
 

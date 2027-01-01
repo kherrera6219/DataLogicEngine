@@ -54,7 +54,11 @@ HELD_OUT_QUERIES = [
 
 def cosine(left: list[float], right: list[float]) -> float:
     denominator = sqrt(sum(x * x for x in left) * sum(x * x for x in right))
-    return sum(x * y for x, y in zip(left, right)) / denominator if denominator else 0.0
+    return (
+        sum(x * y for x, y in zip(left, right, strict=True)) / denominator
+        if denominator
+        else 0.0
+    )
 
 
 def lexical_similarity(left: str, right: str) -> float:
@@ -72,8 +76,14 @@ def metrics(
     rankings: list[list[int]], queries: list[tuple[str, int]]
 ) -> tuple[int, int]:
     return (
-        sum(ranking[0] == target for ranking, (_, target) in zip(rankings, queries)),
-        sum(target in ranking[:4] for ranking, (_, target) in zip(rankings, queries)),
+        sum(
+            ranking[0] == target
+            for ranking, (_, target) in zip(rankings, queries, strict=True)
+        ),
+        sum(
+            target in ranking[:4]
+            for ranking, (_, target) in zip(rankings, queries, strict=True)
+        ),
     )
 
 
@@ -129,7 +139,10 @@ def main() -> None:
         ):
             scores_l2 = [
                 1.0
-                - sum((left - right) ** 2 for left, right in zip(query_embedding, doc))
+                - sum(
+                    (left - right) ** 2
+                    for left, right in zip(query_embedding, doc, strict=True)
+                )
                 for doc in document_embeddings
             ]
             ordered = sorted(

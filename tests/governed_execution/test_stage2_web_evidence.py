@@ -183,7 +183,9 @@ def test_apply_web_grounding_quarantines_and_sanitizes_untrusted_sources():
     state = index_cited_web_sources(
         [kept],
         labelled,
-        rag_service=SimpleNamespace(store_web_source=lambda uid, t, m: stored.setdefault(uid, t)),
+        rag_service=SimpleNamespace(
+            store_web_source=lambda uid, t, m: stored.setdefault(uid, t)
+        ),
     )
     assert state["attempted"] == 0
     assert stored == {}

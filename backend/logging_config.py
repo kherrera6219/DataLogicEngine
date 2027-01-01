@@ -13,6 +13,7 @@ import logging
 import socket
 import json
 from datetime import datetime, UTC
+from typing import Any, cast
 from flask import Flask
 
 
@@ -227,7 +228,7 @@ def _configure_root_handlers(
     formatter = _build_formatter(log_format)
 
     console_handler = logging.StreamHandler(sys.stdout)
-    setattr(console_handler, "_dle_managed_handler", True)
+    cast(Any, console_handler)._dle_managed_handler = True
     console_handler.setLevel(log_level)
     console_handler.setFormatter(formatter)
     root_logger.addHandler(console_handler)
@@ -238,7 +239,7 @@ def _configure_root_handlers(
             maxBytes=10 * 1024 * 1024,
             backupCount=5,
         )
-        setattr(file_handler, "_dle_managed_handler", True)
+        cast(Any, file_handler)._dle_managed_handler = True
         file_handler.setLevel(log_level)
         file_handler.setFormatter(formatter)
         root_logger.addHandler(file_handler)
@@ -258,7 +259,7 @@ def _configure_root_handlers(
             address=(log_aggregation_host, log_aggregation_port),
             socktype=sock_type,
         )
-        setattr(syslog_handler, "_dle_managed_handler", True)
+        cast(Any, syslog_handler)._dle_managed_handler = True
         syslog_handler.setLevel(log_level)
         syslog_handler.setFormatter(formatter)
         root_logger.addHandler(syslog_handler)
@@ -299,7 +300,7 @@ def configure_structured_logging(
     security_handler = logging.handlers.RotatingFileHandler(
         security_log_file, maxBytes=10 * 1024 * 1024, backupCount=10
     )
-    setattr(security_handler, "_dle_managed_handler", True)
+    cast(Any, security_handler)._dle_managed_handler = True
     security_handler.setFormatter(formatter)
     security_logger.addHandler(security_handler)
 
@@ -314,7 +315,7 @@ def configure_structured_logging(
         maxBytes=10 * 1024 * 1024,
         backupCount=30,  # Keep more audit logs
     )
-    setattr(audit_handler, "_dle_managed_handler", True)
+    cast(Any, audit_handler)._dle_managed_handler = True
     audit_handler.setFormatter(formatter)
     audit_logger.addHandler(audit_handler)
 

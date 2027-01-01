@@ -944,13 +944,15 @@ class ProviderModelLifecycleService:
                 stream.flush()
                 os.fsync(stream.fileno())
             return payload
-        except FileExistsError:
+        except FileExistsError as exc:
             existing = self._read_existing(
                 target,
                 request_sha256=str(payload["request_sha256"]),
             )
             if existing is None:
-                raise ProviderModelLifecycleError("Training admission write conflicted")
+                raise ProviderModelLifecycleError(
+                    "Training admission write conflicted"
+                ) from exc
             return existing
 
     def _write_release_once(
@@ -966,7 +968,7 @@ class ProviderModelLifecycleService:
                 stream.flush()
                 os.fsync(stream.fileno())
             return payload
-        except FileExistsError:
+        except FileExistsError as exc:
             existing = self._read_existing_release(
                 target,
                 request_sha256=str(payload["request_sha256"]),
@@ -974,7 +976,7 @@ class ProviderModelLifecycleService:
             if existing is None:
                 raise ProviderModelLifecycleError(
                     "Model release preparation write conflicted"
-                )
+                ) from exc
             return existing
 
     @staticmethod

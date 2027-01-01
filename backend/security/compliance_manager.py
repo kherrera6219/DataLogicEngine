@@ -93,7 +93,7 @@ class SOC2ComplianceManager:
                 of compliance violations per hour that triggers non-compliant.
         """
         self.config = config or {}
-        self.compliance_state = {
+        self.compliance_state: Dict[str, Dict[str, Any]] = {
             "security": {
                 "status": "monitored",
                 "last_check": datetime.now().isoformat(),
@@ -542,7 +542,7 @@ class SOC2ComplianceManager:
         """
         category_checks = {}
         for category, state in self.compliance_state.items():
-            internal_state = state.get("status")
+            internal_state = str(state.get("status") or "")
             result = {
                 "compliant": "passed",
                 "non_compliant": "failed",

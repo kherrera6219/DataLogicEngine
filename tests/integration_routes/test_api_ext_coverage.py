@@ -55,9 +55,9 @@ def app():
     else:
         sys.modules.pop("backend.tracing.api", None)
     if backend_package is not None and original_ukg_package_attr is not None:
-        setattr(backend_package, "ukg_api", original_ukg_package_attr)
+        backend_package.ukg_api = original_ukg_package_attr
     if tracing_package is not None and original_trace_package_attr is not None:
-        setattr(tracing_package, "api", original_trace_package_attr)
+        tracing_package.api = original_trace_package_attr
 
 
 @pytest.fixture

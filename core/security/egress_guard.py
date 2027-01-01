@@ -232,24 +232,24 @@ def model_endpoint_policy(
     """Record a model-origin policy refusal before constructing its SDK client."""
     try:
         return EgressPolicy.for_endpoint(endpoint)
-    except EgressDenied:
+    except EgressDenied as exc:
         binding = audit_resolver()
         if binding is None:
             if _egress_audit_enabled():
                 raise EgressAuditConfigurationError(
                     "Egress audit binding is required for governed outbound calls"
-                )
+                ) from exc
             raise
         try:
             host = httpx.URL(endpoint).raw_host.decode("ascii")
-        except (httpx.InvalidURL, UnicodeError) as exc:
+        except (httpx.InvalidURL, UnicodeError) as host_exc:
             raise EgressAuditEndpointError(
                 "Cannot audit a rejected model endpoint without a valid host"
-            ) from exc
+            ) from host_exc
         if not host:
             raise EgressAuditEndpointError(
                 "Cannot audit a rejected model endpoint without a valid host"
-            )
+            ) from exc
         sink, request_id = binding[:2]
         sink(
             destination_host=host,

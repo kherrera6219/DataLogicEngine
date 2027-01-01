@@ -202,7 +202,7 @@ The 72-route controlled archive is authorized only by the passing CP16-F closure
 | `docs/evaluation/R3_SOURCE_AUTHORITY_QUALIFICATION_2026-10-28.md` | `supporting_review` | supporting review input | `PRODUCTION_COMPLETION_PLAN_2026.md` | current findings or work queue; does not supersede canonical phase authority |
 | `docs/evaluation/RETRIEVAL_QUALIFICATION_CANDIDATE_2026-10-28.md` | `supporting_review` | supporting review input | `PRODUCTION_COMPLETION_PLAN_2026.md` | current findings or work queue; does not supersede canonical phase authority |
 | `docs/evidence/README.md` | `engineering_maintenance` | authoritative input | `docs/evidence/README.md` | navigation and reference companion outside the canonical cap |
-| `docs/GATEWAY_COMPATIBILITY.md` | `supporting_review` | supporting review input | `PRODUCTION_COMPLETION_PLAN_2026.md` | current findings or work queue; does not supersede canonical phase authority |
+| `docs/GATEWAY_COMPATIBILITY_POLICY.md` | `supporting_review` | supporting review input | `PRODUCTION_COMPLETION_PLAN_2026.md` | current findings or work queue; does not supersede canonical phase authority |
 | `docs/generated/PRODUCTION_CONTRACT_INDEX.md` | `engineering_maintenance` | generated replacement | `docs/generated/PRODUCTION_CONTRACT_INDEX.md` | generated companion artifact |
 | `docs/GENERATED_STRUCTURE.md` | `engineering_maintenance` | generated replacement | `docs/GENERATED_STRUCTURE.md` | generated companion artifact |
 | `docs/HANDBOOK.md` | `engineering_maintenance` | authoritative input | `docs/HANDBOOK.md` | selected canonical document |

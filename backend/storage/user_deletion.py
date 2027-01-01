@@ -149,7 +149,7 @@ class PostgreSQLUserDeletionAdapter:
     def _deletion_order(selected):
         # A child may already be in the initial user_id selection. Determine
         # dependency order from the non-null FKs, not from discovery order.
-        order = TopologicalSorter()
+        order: TopologicalSorter[Any] = TopologicalSorter()
         for child in selected:
             order.add(child)
             for fk in child.foreign_keys:
@@ -369,7 +369,7 @@ class ChromaUserDeletionAdapter:
                             or len(page_ids) != len(metas)
                         ):
                             raise RetentionDeleteError("chroma_deletion_lookup_invalid")
-                        for item_id, meta in zip(page_ids, metas):
+                        for item_id, meta in zip(page_ids, metas, strict=True):
                             if (
                                 not isinstance(item_id, str)
                                 or item_id in seen_ids
@@ -465,7 +465,7 @@ class MinIOUserDeletionAdapter:
             raise RetentionDeleteError("gateway_result_verification_failed") from exc
 
     def _objects(self, subject):
-        found = []
+        found: list[tuple[str, str]] = []
         for bucket in self.buckets:
             if bucket == RESULT_BUCKET and subject.subject_type == "user":
                 found.extend((bucket, key) for key in self.gateway_objects(subject))
