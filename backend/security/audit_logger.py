@@ -1267,18 +1267,26 @@ class AuditLogger:
 
     def _verified_day_events(self, day: str) -> List[Dict[str, Any]]:
         """Read one day's ordinary records after verifying them (see get_audit_events)."""
-        log_file = os.path.join(self.log_dir, f"audit_{day}.jsonl")
-        if not os.path.exists(log_file):
+        if not isinstance(day, str) or not re.fullmatch(r"[0-9]{8}", day):
+            raise ValueError(f"Invalid audit partition date: {day!r}")
+        log_root = Path(self.log_dir).resolve()
+        log_file_path = (log_root / f"audit_{day}.jsonl").resolve()
+        if not log_file_path.is_relative_to(log_root):
+            raise ValueError("Resolved audit log path escapes log directory")
+        log_file = str(log_file_path)
+        if not log_file_path.exists():
             return []
         verified_hashes: Optional[Dict[str, str]] = None
         if self.immutable_replica_enabled:
-            replica_file = os.path.join(
-                self.immutable_replica_dir, f"audit_immutable_{day}.jsonl"
-            )
+            replica_root = Path(self.immutable_replica_dir).resolve()
+            replica_path = (replica_root / f"audit_immutable_{day}.jsonl").resolve()
+            if not replica_path.is_relative_to(replica_root):
+                raise ValueError(
+                    "Resolved immutable replica path escapes replica directory"
+                )
+            replica_file = str(replica_path)
             verified_hashes = (
-                self.verify_replica_chain(replica_file)
-                if os.path.exists(replica_file)
-                else {}
+                self.verify_replica_chain(replica_file) if replica_path.exists() else {}
             )
         events: List[Dict[str, Any]] = []
         with open(log_file, "r", encoding="utf-8") as stream:

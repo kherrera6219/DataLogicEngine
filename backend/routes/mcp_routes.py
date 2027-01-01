@@ -1291,10 +1291,15 @@ def call_tool(server_id, tool_id):
         try:
             validate_tool_arguments(tool.name, tool.input_schema, arguments)
         except ContractValidationError as exc:
+            logger.warning(
+                "MCP tool argument validation failed for %s: %s",
+                tool.name,
+                exc,
+            )
             return jsonify(
                 {
                     "success": False,
-                    "error": str(exc),
+                    "error": "MCP tool input contract validation failed",
                     "code": "MCP_ARGUMENTS_INVALID",
                 }
             ), 400
@@ -1363,8 +1368,14 @@ def call_tool(server_id, tool_id):
                 try:
                     validate_tool_result(tool.name, output_schema, result)
                 except ContractValidationError as exc:
+                    logger.warning(
+                        "MCP tool output validation failed for %s: %s",
+                        tool.name,
+                        exc,
+                    )
                     raise MCPPolicyError(
-                        "MCP_OUTPUT_CONTRACT_INVALID", str(exc)
+                        "MCP_OUTPUT_CONTRACT_INVALID",
+                        "MCP tool output contract validation failed",
                     ) from exc
             else:
                 raise MCPPolicyError("MCP_SERVER_NOT_RUNNING", "Server is not running")

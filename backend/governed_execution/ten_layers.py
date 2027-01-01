@@ -2129,7 +2129,20 @@ class GovernedTenLayerStages:
                         "source": "L3:evidence",
                     }
                 )
-        for decision in context.request.metadata_envelope().retrieval_decisions:
+        envelope_fn = getattr(context.request, "metadata_envelope", None)
+        if callable(envelope_fn):
+            retrieval_decisions = envelope_fn().retrieval_decisions
+        else:
+            raw_meta = getattr(context.request, "metadata", None)
+            raw_decisions = (
+                raw_meta.get("_retrieval_decisions")
+                if isinstance(raw_meta, dict)
+                else None
+            )
+            retrieval_decisions = (
+                raw_decisions if isinstance(raw_decisions, list) else []
+            )
+        for decision in retrieval_decisions:
             if not isinstance(decision, dict):
                 continue
             if decision.get("conflict") is True or decision.get("status") == "conflict":
@@ -2395,7 +2408,7 @@ class GovernedTenLayerStages:
         if isinstance(explicit_layers, list) and explicit_layers:
             allowed_layers = [str(item) for item in explicit_layers if item]
         else:
-            allowed_layers = [f"L{num}" for num in range(1, 9)]
+            allowed_layers = [f"L{num}" for num in range(1, 10)]
 
         explicit_classes = context.request.constraints.get("allowed_query_classes")
         if isinstance(explicit_classes, list) and explicit_classes:

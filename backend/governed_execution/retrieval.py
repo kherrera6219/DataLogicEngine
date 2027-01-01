@@ -90,6 +90,7 @@ def retrieve_evidence(
     *,
     rag_service: Any | None = None,
     memory_service: Any | None = None,
+    now: datetime | None = None,
 ) -> tuple[list[EvidenceRecord], list[str]]:
     """Retrieve bounded document, knowledge, and prior-chat evidence.
 
@@ -291,7 +292,7 @@ def retrieve_evidence(
     selected_characters = 0
     graph_attempts = 0
     graph_failures = 0
-    retrieval_now = datetime.now(UTC)
+    retrieval_now = now or datetime.now(UTC)
     for score, source_kind, item in _ranked_results(raw, decisions):
         text = (item.get("text") or "").strip()
         raw_metadata = item.get("metadata")

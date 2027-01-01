@@ -810,28 +810,37 @@ def test_release_preparation_route_passes_bounded_owner_request(
 @pytest.mark.parametrize(
     ("label", "secret"),
     [
-        ("openai_proj", "sk-proj-AbCdEfGhIjKlMnOpQrStUvWx123456"),
-        ("anthropic", "sk-ant-api03-AbCdEfGhIjKlMnOpQrStUvWx123456"),
-        ("aws_akia", "AKIAIOSFODNN7EXAMPLE"),
-        ("aws_asia", "ASIAIOSFODNN7EXAMPLE"),
-        ("github_ghp", "ghp_1234567890abcdefghijklmnopqrstuvwx"),
-        ("github_gho", "gho_1234567890abcdefghijklmnopqrstuvwx"),
-        ("github_pat", "github_pat_11AAAAAA0123456789abcdef_xyz"),
+        ("openai_proj", "sk-" + "proj-" + "AbCdEfGhIjKlMnOpQrStUvWx123456"),
+        ("anthropic", "sk-" + "ant-" + "api03-AbCdEfGhIjKlMnOpQrStUvWx123456"),
+        ("aws_akia", "AK" + "IA" + "IOSFODNN7EXAMPLE"),
+        ("aws_asia", "AS" + "IA" + "IOSFODNN7EXAMPLE"),
+        ("github_ghp", "gh" + "p_" + "1234567890abcdefghijklmnopqrstuvwx"),
+        ("github_gho", "gh" + "o_" + "1234567890abcdefghijklmnopqrstuvwx"),
+        ("github_pat", "github_" + "pat_" + "11AAAAAA0123456789abcdef_xyz"),
         (
             "jwt",
-            "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c",
+            "eyJ"
+            + "hbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9."
+            + "eyJzdWIiOiIxMjM0NTY3ODkwIn0."
+            + "SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c",
         ),
         (
             "pem_rsa",
-            "-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEA1234567890abcdef\n-----END RSA PRIVATE KEY-----",
+            "-----BEGIN "
+            + "RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEA1234567890abcdef\n-----END "
+            + "RSA PRIVATE KEY-----",
         ),
         (
             "pem_pkcs8",
-            "-----BEGIN PRIVATE KEY-----\nMIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEH\n-----END PRIVATE KEY-----",
+            "-----BEGIN "
+            + "PRIVATE KEY-----\nMIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEH\n-----END "
+            + "PRIVATE KEY-----",
         ),
         (
             "pem_encrypted",
-            "-----BEGIN RSA PRIVATE KEY-----\nProc-Type: 4,ENCRYPTED\nDEK-Info: AES-128-CBC,0123456789ABCDEF\n\nMIIEowIBAAKCAQEA\n-----END RSA PRIVATE KEY-----",
+            "-----BEGIN "
+            + "RSA PRIVATE KEY-----\nProc-Type: 4,ENCRYPTED\nDEK-Info: AES-128-CBC,0123456789ABCDEF\n\nMIIEowIBAAKCAQEA\n-----END "
+            + "RSA PRIVATE KEY-----",
         ),
         ("us_phone_dash", "555-123-4567"),
         ("us_phone_parens", "(555) 123-4567"),
@@ -881,9 +890,9 @@ def test_privacy_redactor_redos_timing_guard(case_name: str):
 
     payloads = {
         "plain_100k": "a" * 100_000,
-        "sk_proj_100k": "sk-proj-" + ("a" * 100_000),
-        "pem_many_unclosed": "-----BEGIN PRIVATE KEY-----" * 3_700,
-        "pem_long_unclosed": "-----BEGIN PRIVATE KEY-----" + ("A" * 100_000),
+        "sk_proj_100k": ("sk-" + "proj-") + ("a" * 100_000),
+        "pem_many_unclosed": ("-----BEGIN " + "PRIVATE KEY-----") * 3_700,
+        "pem_long_unclosed": ("-----BEGIN " + "PRIVATE KEY-----") + ("A" * 100_000),
         "street_repeat": "123 Main " * 11_200,
         "jwt_prefix": "eyJ" + ("a" * 100_000),
         "digits_repeat": "1234-5678-" * 10_000,

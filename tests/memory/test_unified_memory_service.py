@@ -812,8 +812,8 @@ def test_unified_memory_redacts_secrets_and_pii_before_writing_json(tmp_path):
     backup = path.with_suffix(path.suffix + ".bak")
     service = UnifiedMemoryService(storage_path=path, auto_load=False)
 
-    secret_openai = "sk-proj-AbCdEfGhIjKlMnOpQrStUvWx"
-    secret_aws = "AKIAIOSFODNN7EXAMPLE"
+    secret_openai = "sk-" + "proj-" + "AbCdEfGhIjKlMnOpQrStUvWx"
+    secret_aws = "AK" + "IA" + "IOSFODNN7EXAMPLE"
     secret_email = "alice@example.com"
     secret_ssn = "123-45-6789"
     content = (

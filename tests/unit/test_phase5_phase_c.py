@@ -89,27 +89,15 @@ def test_gateway_has_no_duplicate_quad_or_overlay_pipeline():
     assert not hasattr(LLMGateway, "_run_ukg_overlay")
 
 
-@pytest.mark.asyncio
-async def test_quad_engine_returns_gateway_contract_without_live_provider():
-    from backend.quad_persona.quad_engine import create_quad_persona_engine
+def test_quad_engine_returns_gateway_contract_without_live_provider():
+    """Retired legacy backend.quad_persona.quad_engine must stay absent (HD-8)."""
+    import importlib.util
 
-    analysis = await create_quad_persona_engine().run_quad_analysis(
-        "Assess compliance risk",
-        {"tags": ["legal"], "risk_domain": "compliance"},
-    )
-
-    assert set(analysis["perspectives"]) == {
-        "knowledge",
-        "sector",
-        "regulatory",
-        "compliance",
-    }
-    assert isinstance(analysis["synthesis"], str)
-    assert analysis["metadata"]["successful_personas"] == 4
-    assert analysis["metadata"]["confidence"] > 0
-    for persona_result in analysis["perspectives"].values():
-        assert persona_result["status"] == "success"
-        assert "ImportError" not in persona_result["response"]
+    with pytest.raises(ModuleNotFoundError):
+        importlib.util.find_spec("backend.quad_persona.quad_engine")
+    assert importlib.util.find_spec("backend.quad_persona") is None
+    assert not hasattr(LLMGateway, "_run_quad_analysis")
+    assert not hasattr(LLMGateway, "_run_ukg_overlay")
 
 
 @pytest.mark.asyncio

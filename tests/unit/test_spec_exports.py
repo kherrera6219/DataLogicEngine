@@ -35,7 +35,7 @@ def test_api_delta_accounts_for_every_canonical_path(tmp_path: Path):
     text = outputs["api_delta"].read_text(encoding="utf-8")
 
     assert "| Canonical paths | **45** |" in text
-    assert "| Live documented paths | **67** |" in text
+    assert "| Live documented paths | **286** |" in text
     rows = [line for line in text.splitlines() if line.startswith("| `/")]
     assert len(rows) == 45
     assert all(

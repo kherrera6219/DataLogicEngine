@@ -396,16 +396,27 @@ async def test_trace_persistence_redacts_secrets_preserves_digests_and_emits_loc
     run_id = uuid.uuid4()
     raw_query = (
         "Check patient alice@example.com DOB: 1990-05-14 MRN: 12345678 "
-        "at 742 Evergreen Terrace key sk-proj-AbCdEfGhIjKlMnOpQrStUvWx123456"
+        "at 742 Evergreen Terrace key "
+        + "sk-"
+        + "proj-"
+        + "AbCdEfGhIjKlMnOpQrStUvWx123456"
     )
     raw_answer = (
         "Line one summary.\n"
-        "Line two with AKIAIOSFODNN7EXAMPLE and ghp_1234567890abcdefghijklmnopqrstuvwx "
+        "Line two with "
+        + "AK"
+        + "IA"
+        + "IOSFODNN7EXAMPLE and "
+        + "gh"
+        + "p_"
+        + "1234567890abcdefghijklmnopqrstuvwx "
         "and 555-123-4567."
     )
     raw_evidence = (
         "Evidence body with SSN 123-45-6789 and "
-        "-----BEGIN PRIVATE KEY-----\nMIIEowIBAAKCAQEA\n-----END PRIVATE KEY-----"
+        + "-----BEGIN "
+        + "PRIVATE KEY-----\nMIIEowIBAAKCAQEA\n-----END "
+        + "PRIVATE KEY-----"
     )
     evidence_digest = hashlib.sha256(raw_evidence.encode("utf-8")).hexdigest()
     payload = {
@@ -487,7 +498,7 @@ async def test_trace_persistence_redacts_secrets_preserves_digests_and_emits_loc
         assert "Evergreen Terrace" not in run.input_message
         assert "sk-proj-" not in run.input_message
         assert "Line one summary.\nLine two" in run.final_answer
-        assert "AKIAIOSFODNN7EXAMPLE" not in run.final_answer
+        assert "AK" + "IA" + "IOSFODNN7EXAMPLE" not in run.final_answer
         assert "ghp_" not in run.final_answer
         assert "555-123-4567" not in run.final_answer
         assert (

@@ -177,7 +177,8 @@ class KnowledgeSpaceMapper:
     ) -> Tuple[Optional[int], float]:
         """Pillar Selection Function PS(q, c)."""
         if dimension_weights is None:
-            dimension_weights = np.ones(13) / 13
+            dim = len(query_vec)
+            dimension_weights = np.ones(dim) / dim if dim else np.array([], dtype=float)
 
         best_pillar = None
         best_score = -float("inf")
@@ -212,11 +213,10 @@ class KnowledgeSpaceMapper:
         omega_weights: Optional[np.ndarray] = None,
     ) -> float:
         """Cross-dimensional mapping CDM(p1, p2)."""
-        if omega_weights is None:
-            omega_weights = np.ones(13)
-
         v1 = p1.to_vector()
         v2 = p2.to_vector()
+        if omega_weights is None:
+            omega_weights = np.ones(len(v1), dtype=float)
 
         weighted_sim = 0.0
         for _i, (w, a, b) in enumerate(zip(omega_weights, v1, v2, strict=True)):

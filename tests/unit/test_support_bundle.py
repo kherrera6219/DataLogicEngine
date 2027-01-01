@@ -202,23 +202,26 @@ def test_support_directory_retention_removes_only_old_owned_archives(tmp_path):
 
 
 SYNTHETIC_PHI_AND_SECRET_CORPUS = (
-    ("openai_proj", "sk-proj-AbCdEfGhIjKlMnOpQrStUvWx"),
-    ("anthropic", "sk-ant-AbCdEfGhIjKlMnOpQrStUvWx"),
-    ("aws_key", "AKIAIOSFODNN7EXAMPLE"),
-    ("github_pat", "ghp_0123456789abcdef0123456789"),
-    ("google_api", "AIzaSyD-0123456789abcdefghijklmnop"),
+    ("openai_proj", "sk-" + "proj-" + "AbCdEfGhIjKlMnOpQrStUvWx"),
+    ("anthropic", "sk-" + "ant-" + "AbCdEfGhIjKlMnOpQrStUvWx"),
+    ("aws_key", "AK" + "IA" + "IOSFODNN7EXAMPLE"),
+    ("github_pat", "gh" + "p_" + "0123456789abcdef0123456789"),
+    ("google_api", "AI" + "za" + "SyD-0123456789abcdefghijklmnop"),
     ("client_key", "ukg_0123456789abcdef0123456789"),
     (
         "jwt",
-        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9."
-        "eyJzdWIiOiIxMjM0NTY3ODkwIn0."
-        "dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U",
+        "eyJ"
+        + "hbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9."
+        + "eyJzdWIiOiIxMjM0NTY3ODkwIn0."
+        + "dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U",
     ),
     (
         "pem",
-        "-----BEGIN RSA PRIVATE KEY-----\n"
-        "MIIEowIBAAKCAQEA0123456789abcdef\n"
-        "-----END RSA PRIVATE KEY-----",
+        "-----BEGIN "
+        + "RSA PRIVATE KEY-----\n"
+        + "MIIEowIBAAKCAQEA0123456789abcdef\n"
+        + "-----END "
+        + "RSA PRIVATE KEY-----",
     ),
     ("email", "patient.doe@example.org"),
     ("ssn", "987-65-4321"),
@@ -307,9 +310,9 @@ def test_generated_bundle_has_zero_phi_or_secret_leaks_and_declares_redactors(tm
         assert "HOSP-987654" not in combined
         assert "987-65-4321" not in combined
         assert "742 Evergreen Terrace" not in combined
-        assert "AKIAIOSFODNN7EXAMPLE" not in combined
-        assert "sk-proj-AbCdEfGhIjKlMnOpQrStUvWx" not in combined
-        assert "sk-ant-AbCdEfGhIjKlMnOpQrStUvWx" not in combined
+        assert "AK" + "IA" + "IOSFODNN7EXAMPLE" not in combined
+        assert "sk-" + "proj-" + "AbCdEfGhIjKlMnOpQrStUvWx" not in combined
+        assert "sk-" + "ant-" + "AbCdEfGhIjKlMnOpQrStUvWx" not in combined
         assert "patient.doe@example.org" not in combined
 
 

@@ -71,18 +71,23 @@ def test_api_key_uses_full_key_sha256_prefix_and_ignores_tenant_header(monkeypat
     shared_prefix = "ukg_same1234"
     key_a = f"{shared_prefix}_suffix_alpha"
     key_b = f"{shared_prefix}_suffix_beta"
-    expected_a = f"api_key:{hashlib.sha256(key_a.encode('utf-8')).hexdigest()[:24]}"
-    expected_b = f"api_key:{hashlib.sha256(key_b.encode('utf-8')).hexdigest()[:24]}"
-    assert expected_a != expected_b
 
     with app.test_request_context(
         "/api/data",
         headers={"X-API-Key": key_a, "X-Tenant-ID": "tenant-one"},
     ):
         assert governor.acquire_or_reject() is None
-        assert g.resource_governor_key == expected_a
-        assert shared_prefix not in g.resource_governor_key
-        assert "tenant" not in g.resource_governor_key
+        bucket_a = g.resource_governor_key
+        assert bucket_a.startswith("api_key:")
+        assert len(bucket_a.split(":", 1)[1]) == 24
+        assert shared_prefix not in bucket_a
+        assert key_a not in bucket_a
+        # Must not equal an unkeyed SHA-256 digest (CodeQL password-hash fix).
+        assert (
+            bucket_a
+            != f"api_key:{hashlib.sha256(key_a.encode('utf-8')).hexdigest()[:24]}"
+        )
+        assert "tenant" not in bucket_a
 
     # Spoofing a different X-Tenant-ID for the same key must still hit the limit.
     with app.test_request_context(
@@ -103,7 +108,11 @@ def test_api_key_uses_full_key_sha256_prefix_and_ignores_tenant_header(monkeypat
         headers={"X-API-Key": key_b, "X-Tenant-ID": "tenant-one"},
     ):
         assert governor.acquire_or_reject() is None
-        assert g.resource_governor_key == expected_b
+        bucket_b = g.resource_governor_key
+        assert bucket_b.startswith("api_key:")
+        assert bucket_b != bucket_a
+        assert shared_prefix not in bucket_b
+        assert key_b not in bucket_b
         governor.release()
 
 

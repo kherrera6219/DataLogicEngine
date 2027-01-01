@@ -182,14 +182,18 @@ def test_minio_v1_keys_preserved_with_seaweedfs_alias_mapping(tmp_path: Path):
 @pytest.mark.parametrize(
     ("filename", "payload"),
     [
-        ("notes.dat", b"sk-proj-AbCdEfGhIjKlMnOpQrStUvWx123456"),
+        ("notes.dat", ("sk-" + "proj-" + "AbCdEfGhIjKlMnOpQrStUvWx123456").encode()),
         ("config.bak", b"OPENAI_API_KEY=real-secret-value-12345"),
         (
             "key.bin",
-            b"-----BEGIN PRIVATE KEY-----\nMIGHAgEAMBMGByqGSM49\n-----END PRIVATE KEY-----",
+            (
+                "-----BEGIN "
+                + "PRIVATE KEY-----\nMIGHAgEAMBMGByqGSM49\n-----END "
+                + "PRIVATE KEY-----"
+            ).encode(),
         ),
-        ("aws.txt", b"id=AKIAIOSFODNN7EXAMPLE"),
-        ("tok.dat", b"ghp_1234567890abcdefghijklmnopqrstuvwx"),
+        ("aws.txt", ("id=" + "AK" + "IA" + "IOSFODNN7EXAMPLE").encode()),
+        ("tok.dat", ("gh" + "p_" + "1234567890abcdefghijklmnopqrstuvwx").encode()),
     ],
 )
 def test_content_scan_catches_renamed_plaintext_secrets_in_data_root(

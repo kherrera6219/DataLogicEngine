@@ -92,6 +92,11 @@ _CONFUSABLE_MAP = str.maketrans(
 
 _URL_ENCODED_RE = re.compile(r"%[0-9a-fA-F]{2}")
 _BASE64_CANDIDATE_RE = re.compile(r"(?<![A-Za-z0-9+/=_-])[A-Za-z0-9+/_-]{16,}={0,2}")
+_BASE64_OBFUSCATION_RE = re.compile(
+    r"(?<![A-Za-z0-9+/=_-])[A-Za-z0-9+/]{24,}={0,2}(?![A-Za-z0-9+/=_-])"
+)
+_HEX_ONLY_RE = re.compile(r"^[0-9a-fA-F]+$")
+_ALPHA_IDENTIFIER_RE = re.compile(r"^(?:[A-Z]?[a-z]{2,})+$")
 _HEX_ESCAPE_RUN_RE = re.compile(r"(?:\\x[0-9a-fA-F]{2}){4,}")
 _HEX_TOKEN_RE = re.compile(r"\b(?:0x)?([0-9a-fA-F]{24,})\b")
 _REMOTE_URI_PREFIX_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*://")
@@ -357,6 +362,20 @@ def extract_decoded_payloads(text: str) -> List[str]:
     return payloads
 
 
+def _contains_base64_obfuscation(text: str) -> bool:
+    for match in _BASE64_OBFUSCATION_RE.finditer(text):
+        token = match.group(0)
+        if _HEX_ONLY_RE.fullmatch(token) or _ALPHA_IDENTIFIER_RE.fullmatch(token):
+            continue
+        padded = token + ("=" * ((4 - len(token) % 4) % 4))
+        try:
+            base64.b64decode(padded.encode("ascii"), validate=True)
+            return True
+        except (binascii.Error, ValueError, UnicodeEncodeError):
+            continue
+    return False
+
+
 class PromptInjectionShield:
     """
     Detects malicious prompt injection attempts using normalization, regex rules,
@@ -469,6 +488,9 @@ class PromptInjectionShield:
         for pattern in self.obfuscation_patterns:
             if re.search(pattern, normalized_prompt):
                 detected_patterns.append(f"obfuscation:{pattern}")
+
+        if _contains_base64_obfuscation(normalized_prompt):
+            detected_patterns.append("obfuscation:base64_payload")
 
         for decoded_payload in extract_decoded_payloads(normalized_prompt):
             for pattern in self._match_injection_patterns(decoded_payload):

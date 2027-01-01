@@ -46,10 +46,14 @@ def test_public_truthcore_process_uses_canonical_gateway_not_private_workflow():
     process_body = source.split("    async def process(", 1)[1].split(
         "    def _refresh_graph_context", 1
     )[0]
+    gateway_source = (ROOT / "backend/llm_gateway/gateway.py").read_text(
+        encoding="utf-8"
+    )
 
-    assert "LLMGateway" in process_body
+    assert "gateway_factory" in process_body
     assert "GovernedRequest" in process_body
     assert "self._execute_workflow(" not in process_body
+    assert "register_gateway_factory(LLMGateway)" in gateway_source
 
 
 def test_governed_truthcore_adapter_uses_selector_not_legacy_preflight():

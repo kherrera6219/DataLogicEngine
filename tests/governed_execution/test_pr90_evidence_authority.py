@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from backend.governed_execution.knowledge_lifecycle import KnowledgeLifecycleCoordinator
 from backend.governed_execution.quality import measure_evidence
+from backend.governed_execution.retrieval import retrieve_evidence
 from backend.llm_gateway.gateway import LLMGateway
 from backend.memory.unified_memory_service import UnifiedMemoryService
 from extensions import db
@@ -123,6 +124,10 @@ async def test_frozen_policy_citations_and_memory(
     monkeypatch.setattr(
         "backend.governed_execution.orchestrator.measure_evidence",
         partial(measure_evidence, now=_AS_OF),
+    )
+    monkeypatch.setattr(
+        "backend.governed_execution.orchestrator.retrieve_evidence",
+        partial(retrieve_evidence, now=_AS_OF),
     )
     monkeypatch.setattr("backend.websocket.emit_trace_stage_update", Mock())
     monkeypatch.setattr(

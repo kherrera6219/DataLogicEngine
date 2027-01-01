@@ -36,11 +36,16 @@ def app_client():
     mock_fje = MagicMock()
     mock_fje.JWTManager = MagicMock()
 
-    # Restoring sys.modules alone leaves the mock-bound child on its package.
+    # Restoring sys.modules alone leaves the mock-bound child on its package
+    # and the default durable job executor bound to the mock gateway.
     import backend.llm_gateway as gateway_package
+    import backend.llm_gateway.jobs as gateway_jobs
 
     with (
         patch.object(gateway_package, "api", create=True),
+        patch.object(
+            gateway_jobs, "_default_job_executor", gateway_jobs._default_job_executor
+        ),
         patch.dict(
             sys.modules,
             {

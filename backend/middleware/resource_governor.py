@@ -5,6 +5,7 @@ In-process resource governor for API request concurrency caps.
 from __future__ import annotations
 
 import hashlib
+import hmac
 import os
 import threading
 from collections import defaultdict
@@ -35,11 +36,16 @@ class ResourceGovernor:
         self.admin_limit = max(1, int(admin_limit))
         self._lock = threading.Lock()
         self._inflight: defaultdict[str, int] = defaultdict(int)
+        self._bucket_hmac_key = os.urandom(32)
 
     def _request_key(self) -> str:
-        api_key = (request.headers.get("X-API-Key") or "").strip()
-        if api_key:
-            key_digest = hashlib.sha256(api_key.encode("utf-8")).hexdigest()[:24]
+        header_token = (request.headers.get("X-API-Key") or "").strip()
+        if header_token:
+            key_digest = hmac.new(
+                self._bucket_hmac_key,
+                header_token.encode("utf-8"),
+                hashlib.sha256,
+            ).hexdigest()[:24]
             return f"api_key:{key_digest}"
 
         if getattr(current_user, "is_authenticated", False):
