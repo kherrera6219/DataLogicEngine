@@ -276,3 +276,20 @@ def test_app_rate_limit_key_hashes_api_key_and_session():
         environ_base={"REMOTE_ADDR": "10.0.0.9"},
     ):
         assert _rate_limit_key() == "anon|10.0.0.9"
+
+
+def test_rate_limit_buckets_are_shared_across_workers_and_scoped_to_the_app():
+    from app import _rate_limit_key
+
+    def bucket(key: str | bytes, header: str) -> str:
+        worker = Flask(__name__)
+        worker.secret_key = key
+        value = "session=fixture" if header == "Cookie" else "fixture"
+        with worker.test_request_context("/api/test", headers={header: value}):
+            return _rate_limit_key().split(":", 1)[1].split("|", 1)[0]
+
+    api_bucket = bucket("worker-fixture", "X-API-Key")
+    assert len(api_bucket) == 16
+    assert api_bucket == bucket(b"worker-fixture", "X-API-Key")
+    assert api_bucket != bucket("other-app", "X-API-Key")
+    assert api_bucket != bucket("worker-fixture", "Cookie")

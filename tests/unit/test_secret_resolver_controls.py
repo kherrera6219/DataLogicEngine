@@ -171,3 +171,35 @@ def test_keyring_failures_and_production_policy_exemptions(monkeypatch):
     monkeypatch.setenv("PRODUCTION_VAULT_SECRETS_REQUIRED", "true")
     monkeypatch.setenv("ALLOW_PLAINTEXT_PROD_SECRETS", "false")
     enforce_production_secret_source("SECRET", "json_store")
+
+
+def test_resolution_errors_keep_source_details_out_of_logs(
+    tmp_path, monkeypatch, caplog
+):
+    name = "PRIVATE_TEST_ALIAS"
+    location = tmp_path / "private-file-marker"
+    monkeypatch.setenv("DLE_SECRET_STORE_JSON", str(location))
+    with pytest.raises(
+        SecretResolutionError, match="JSON secret store load failed"
+    ) as store:
+        resolve_secret_with_source(name)
+    assert str(location) not in str(store.value)
+
+    monkeypatch.delenv("DLE_SECRET_STORE_JSON")
+    monkeypatch.setenv("SECRET_KEYRING_ENABLED", "true")
+
+    def unavailable(*args):
+        raise RuntimeError("private-keyring-marker")
+
+    monkeypatch.setitem(
+        sys.modules, "keyring", SimpleNamespace(get_password=unavailable)
+    )
+    with pytest.raises(
+        SecretResolutionError, match="OS keyring lookup failed"
+    ) as keyring:
+        resolve_secret_with_source(name)
+    assert name not in str(keyring.value)
+    assert "JSON secret store load failed" in caplog.text
+    assert "OS keyring lookup failed" in caplog.text
+    for marker in (name, "private-file-marker", "private-keyring-marker"):
+        assert marker not in caplog.text

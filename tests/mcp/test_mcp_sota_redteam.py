@@ -7,6 +7,7 @@ import asyncio
 from pathlib import Path
 import socket
 import urllib.request
+from uuid import uuid4
 
 import pytest
 
@@ -369,18 +370,18 @@ def test_redteam_output_flood_cap_enforced():
 
 
 def test_redteam_secret_redaction_beyond_2k_preview():
-    deep_secret = "tok-" + "9z8y7x6w5v4u3t2s1r0q"
-    deep_password = "pw-" + "ultra-secret-value-42"
-    deep_bearer = "eyJ" + "abc123.def456.ghi789"
-    payload = (
-        "x" * 2_400
-    ) + f" API_KEY={deep_secret} password={deep_password} Bearer {deep_bearer}"
+    # Unique synthetic markers exercise all three formats without credentials.
+    api_marker = f"tok-{uuid4().hex}"
+    assignment_marker = f"pw-{uuid4().hex}"
+    bearer_marker = f"eyJ{uuid4().hex}.def456.ghi789"
+    payload = "x" * 2_400 + (
+        f" API_KEY={api_marker} password={assignment_marker} Bearer {bearer_marker}"
+    )
 
     governed = govern_connector_result(payload, max_bytes=8_192)
-    assert deep_secret not in governed["content"]
-    assert deep_password not in governed["content"]
-    assert deep_bearer not in governed["content"]
-    assert deep_secret not in governed["preview"]
+    for marker in (api_marker, assignment_marker, bearer_marker):
+        assert marker not in governed["content"]
+        assert marker not in governed["preview"]
     assert governed["content"].count("[REDACTED]") >= 3
 
 

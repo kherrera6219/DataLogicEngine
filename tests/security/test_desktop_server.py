@@ -138,7 +138,10 @@ def test_electron_backend_env_allowlist_and_os_key_parity():
     assert "Phase 6 runtime hardening" in main_ts
 
     # Verify Electron helper-environment.ts OS keys match backend/child_environment.py.
-    match = re.search(r"\(\s*((?:'[^']+'\s*\+?\s*)+)\)\.split\(' '\)", helper_ts)
-    assert match is not None
-    ts_keys = set(" ".join(re.findall(r"'([^']+)'", match.group(1))).split())
+    _, start, tail = helper_ts.partition("const osKeys = new Set((")
+    literals, end, _ = tail.partition(").split(' ')")
+    assert start and end
+    parts = [part.strip() for part in literals.split("+")]
+    assert all(re.fullmatch(r"'[^']+'", part) for part in parts)
+    ts_keys = set("".join(part[1:-1] for part in parts).split())
     assert ts_keys == child_environment._OS_KEYS

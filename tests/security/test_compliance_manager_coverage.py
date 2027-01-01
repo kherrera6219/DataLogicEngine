@@ -542,6 +542,20 @@ def test_log_compliance_state_and_status(manager):
     assert status["category_checks"]["privacy"]["result"] == "failed"
 
 
+def test_compliance_event_does_not_persist_free_form_details(manager, caplog):
+    marker = "private synthetic diagnostic text"
+    event_id = manager.log_compliance_event("security", "violation", marker)
+    assert event_id is not None
+    events = manager.get_compliance_events(category="security")
+    recorded = next(item for item in events if item["id"] == event_id)
+    assert recorded["type"] == "violation"
+    assert marker not in recorded["details"]
+    assert marker not in Path("logs/compliance/events.jsonl").read_text(
+        encoding="utf-8"
+    )
+    assert marker not in caplog.text
+
+
 def test_log_event_and_filtered_event_retrieval(manager):
     security_id = manager.log_compliance_event(
         "security", "check", "security check complete"
