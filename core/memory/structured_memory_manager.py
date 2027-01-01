@@ -7,8 +7,42 @@ It manages persistent memory storage, retrieval, and organization.
 
 import logging
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Dict, List, Optional
+
+
+logger = logging.getLogger(__name__)
+
+
+def _to_utc_datetime(value: datetime) -> datetime:
+    """Normalize a datetime to UTC-aware (naive inputs are assumed UTC)."""
+    if not isinstance(value, datetime):
+        raise TypeError(f"Expected datetime for expiration, got {type(value).__name__}")
+    if value.tzinfo is None:
+        return value.replace(tzinfo=UTC)
+    return value.astimezone(UTC)
+
+
+def _parse_utc_timestamp(value: object) -> datetime:
+    """Parse a datetime or ISO-8601 timestamp string into a UTC-aware datetime."""
+    if isinstance(value, datetime):
+        return _to_utc_datetime(value)
+    if isinstance(value, str):
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("Empty expiration timestamp string")
+        parsed = datetime.fromisoformat(stripped)
+        return _to_utc_datetime(parsed)
+    raise TypeError(f"Unsupported expiration timestamp type: {type(value).__name__}")
+
+
+def _extract_raw_expiration(memory: Dict) -> tuple[bool, object]:
+    """Return (has_expiration, raw_value) checking expiration and expires_at."""
+    if "expiration" in memory and memory["expiration"] is not None:
+        return True, memory["expiration"]
+    if "expires_at" in memory and memory["expires_at"] is not None:
+        return True, memory["expires_at"]
+    return False, None
 
 
 class StructuredMemoryManager:
@@ -27,7 +61,7 @@ class StructuredMemoryManager:
         Args:
             config (dict, optional): Configuration dictionary
         """
-        logging.info(f"[{datetime.now()}] Initializing StructuredMemoryManager...")
+        logging.info(f"[{datetime.now(UTC)}] Initializing StructuredMemoryManager...")
         self.config = config or {}
 
         # Configure memory manager settings
@@ -47,7 +81,29 @@ class StructuredMemoryManager:
             "entries_deleted": 0,
         }
 
-        logging.info(f"[{datetime.now()}] StructuredMemoryManager initialized")
+        logging.info(f"[{datetime.now(UTC)}] StructuredMemoryManager initialized")
+
+    @staticmethod
+    def _is_expired(memory: Dict, now: Optional[datetime] = None) -> bool:
+        """Return True if the memory entry is expired or has an invalid expiration.
+
+        Malformed/unparseable expiration values fail closed (treated as expired)
+        so corrupted timestamps never make an entry immortal (UP-4.13).
+        """
+        has_expiration, raw_expiration = _extract_raw_expiration(memory)
+        if not has_expiration:
+            return False
+        current = _to_utc_datetime(now) if now is not None else datetime.now(UTC)
+        try:
+            expiration_utc = _parse_utc_timestamp(raw_expiration)
+        except (ValueError, TypeError) as exc:
+            logger.warning(
+                "SMM fail-closed: invalid expiration timestamp for memory uid=%s (%s); treating as expired",
+                memory.get("uid"),
+                type(exc).__name__,
+            )
+            return True
+        return expiration_utc <= current
 
     def set_db_manager(self, db_manager):
         """
@@ -57,7 +113,7 @@ class StructuredMemoryManager:
             db_manager: Database manager instance
         """
         self.db_manager = db_manager
-        logging.info(f"[{datetime.now()}] SMM: Database manager set")
+        logging.info(f"[{datetime.now(UTC)}] SMM: Database manager set")
 
     def store_memory(
         self,
@@ -78,14 +134,21 @@ class StructuredMemoryManager:
             session_id: Optional session ID
             key: Optional key for direct lookup
             confidence: Optional confidence score
-            expiration: Optional expiration time
+            expiration: Optional expiration time (normalized to UTC)
             meta_data: Optional metadata
 
         Returns:
             dict: Stored memory entry or None if storage failed
         """
+        now = datetime.now(UTC)
+        expiration_iso = (
+            _to_utc_datetime(expiration).isoformat() if expiration is not None else None
+        )
+
         # Generate UID
-        uid = f"MEM_{memory_type.upper()}_{str(uuid.uuid4())[:8]}_{int(datetime.now().timestamp())}"
+        uid = (
+            f"MEM_{memory_type.upper()}_{str(uuid.uuid4())[:8]}_{int(now.timestamp())}"
+        )
 
         # Create memory entry
         memory_entry = {
@@ -95,8 +158,8 @@ class StructuredMemoryManager:
             "session_id": session_id,
             "key": key,
             "confidence": confidence,
-            "timestamp": datetime.now().isoformat(),
-            "expiration": expiration.isoformat() if expiration else None,
+            "timestamp": now.isoformat(),
+            "expiration": expiration_iso,
             "meta_data": meta_data or {},
         }
 
@@ -130,20 +193,16 @@ class StructuredMemoryManager:
         Returns:
             dict: Memory entry or None if not found
         """
+        now = datetime.now(UTC)
+
         # Check cache first
         if uid in self.memory_cache:
             memory = self.memory_cache[uid]
 
-            # Check if expired
-            if memory.get("expiration"):
-                try:
-                    expiration = datetime.fromisoformat(memory["expiration"])
-                    if expiration < datetime.now():
-                        # Memory has expired, remove from cache
-                        del self.memory_cache[uid]
-                        return None
-                except (ValueError, TypeError):
-                    pass  # Invalid date format, assume not expired
+            # Check if expired (or malformed expiration -> fail closed)
+            if self._is_expired(memory, now):
+                del self.memory_cache[uid]
+                return None
 
             self.stats["entries_retrieved"] += 1
             return memory
@@ -153,14 +212,9 @@ class StructuredMemoryManager:
             memory = self.db_manager.get_memory_entry_by_uid(uid)
 
             if memory:
-                # Check if expired
-                if memory.get("expiration"):
-                    try:
-                        expiration = datetime.fromisoformat(memory["expiration"])
-                        if expiration < datetime.now():
-                            return None
-                    except (ValueError, TypeError):
-                        pass  # Invalid date format, assume not expired
+                # Check if expired (or malformed expiration -> fail closed)
+                if self._is_expired(memory, now):
+                    return None
 
                 # Add to cache
                 self.memory_cache[uid] = memory
@@ -182,6 +236,8 @@ class StructuredMemoryManager:
         Returns:
             dict: Memory entry or None if not found
         """
+        now = datetime.now(UTC)
+
         # Query database
         if self.db_manager:
             filters = {"key": key}
@@ -193,14 +249,9 @@ class StructuredMemoryManager:
             if entries:
                 memory = entries[0]
 
-                # Check if expired
-                if memory.get("expiration"):
-                    try:
-                        expiration = datetime.fromisoformat(memory["expiration"])
-                        if expiration < datetime.now():
-                            return None
-                    except (ValueError, TypeError):
-                        pass  # Invalid date format, assume not expired
+                # Check if expired (or malformed expiration -> fail closed)
+                if self._is_expired(memory, now):
+                    return None
 
                 # Add to cache
                 uid = memory.get("uid")
@@ -212,23 +263,25 @@ class StructuredMemoryManager:
 
         # For testing/development without database
         # Search through cache
+        expired_uids: List[str] = []
+        found: Optional[Dict] = None
         for uid, memory in self.memory_cache.items():
             if memory.get("key") == key and (
                 not memory_type or memory.get("memory_type") == memory_type
             ):
-                # Check if expired
-                if memory.get("expiration"):
-                    try:
-                        expiration = datetime.fromisoformat(memory["expiration"])
-                        if expiration < datetime.now():
-                            continue
-                    except (ValueError, TypeError):
-                        pass  # Invalid date format, assume not expired
+                # Check if expired (or malformed expiration -> fail closed)
+                if self._is_expired(memory, now):
+                    expired_uids.append(uid)
+                    continue
 
                 self.stats["entries_retrieved"] += 1
-                return memory
+                found = memory
+                break
 
-        return None
+        for uid in expired_uids:
+            del self.memory_cache[uid]
+
+        return found
 
     def update_memory(self, uid: str, updates: Dict) -> Optional[Dict]:
         """
@@ -314,20 +367,17 @@ class StructuredMemoryManager:
         Returns:
             list: List of matching memory entries
         """
+        now = datetime.now(UTC)
+
         # Query database
         if self.db_manager:
             memories = self.db_manager.find_memory_entries(filters, limit, offset)
 
-            # Filter out expired memories
+            # Filter out expired memories (and malformed expirations -> fail closed)
             valid_memories = []
             for memory in memories:
-                if memory.get("expiration"):
-                    try:
-                        expiration = datetime.fromisoformat(memory["expiration"])
-                        if expiration < datetime.now():
-                            continue
-                    except (ValueError, TypeError):
-                        pass  # Invalid date format, assume not expired
+                if self._is_expired(memory, now):
+                    continue
 
                 # Add to cache
                 uid = memory.get("uid")
@@ -342,6 +392,7 @@ class StructuredMemoryManager:
         # For testing/development without database
         # Filter memories in cache
         result = []
+        expired_uids: List[str] = []
         for uid, memory in self.memory_cache.items():
             # Check filters
             matches = True
@@ -351,16 +402,15 @@ class StructuredMemoryManager:
                     break
 
             if matches:
-                # Check if expired
-                if memory.get("expiration"):
-                    try:
-                        expiration = datetime.fromisoformat(memory["expiration"])
-                        if expiration < datetime.now():
-                            continue
-                    except (ValueError, TypeError):
-                        pass  # Invalid date format, assume not expired
+                # Check if expired (or malformed expiration -> fail closed)
+                if self._is_expired(memory, now):
+                    expired_uids.append(uid)
+                    continue
 
                 result.append(memory)
+
+        for uid in expired_uids:
+            del self.memory_cache[uid]
 
         # Apply pagination
         paginated = result[offset : offset + limit]
@@ -386,6 +436,8 @@ class StructuredMemoryManager:
         Returns:
             list: List of matching memory entries
         """
+        now = datetime.now(UTC)
+
         # Build filters
         filters = {}
         if memory_type:
@@ -410,14 +462,9 @@ class StructuredMemoryManager:
                         break
 
                 if matches:
-                    # Check if expired
-                    if memory.get("expiration"):
-                        try:
-                            expiration = datetime.fromisoformat(memory["expiration"])
-                            if expiration < datetime.now():
-                                continue
-                        except (ValueError, TypeError):
-                            pass  # Invalid date format, assume not expired
+                    # Check if expired (or malformed expiration -> fail closed)
+                    if self._is_expired(memory, now):
+                        continue
 
                     # Add to cache
                     uid = memory.get("uid")
@@ -434,6 +481,7 @@ class StructuredMemoryManager:
 
         # For testing/development without database
         matching_memories = []
+        expired_uids: List[str] = []
         for uid, memory in self.memory_cache.items():
             # Check filters
             if memory_type and memory.get("memory_type") != memory_type:
@@ -450,19 +498,18 @@ class StructuredMemoryManager:
                     break
 
             if matches:
-                # Check if expired
-                if memory.get("expiration"):
-                    try:
-                        expiration = datetime.fromisoformat(memory["expiration"])
-                        if expiration < datetime.now():
-                            continue
-                    except (ValueError, TypeError):
-                        pass  # Invalid date format, assume not expired
+                # Check if expired (or malformed expiration -> fail closed)
+                if self._is_expired(memory, now):
+                    expired_uids.append(uid)
+                    continue
 
                 matching_memories.append(memory)
 
                 if len(matching_memories) >= limit:
                     break
+
+        for uid in expired_uids:
+            del self.memory_cache[uid]
 
         self.stats["entries_retrieved"] += len(matching_memories)
         return matching_memories
@@ -495,29 +542,25 @@ class StructuredMemoryManager:
 
     def clear_expired_memories(self) -> int:
         """
-        Clear all expired memory entries.
+        Clear all expired memory entries (including malformed expiration values).
 
         Returns:
             int: Number of entries cleared
         """
-        # Get current time
-        now = datetime.now()
+        # Get current UTC time
+        now = datetime.now(UTC)
         cleared_count = 0
 
         # Clear from database
         if self.db_manager:
             cleared_count = self.db_manager.clear_expired_memories(now)
 
-        # Clear from cache
-        expired_uids = []
-        for uid, memory in self.memory_cache.items():
-            if memory.get("expiration"):
-                try:
-                    expiration = datetime.fromisoformat(memory["expiration"])
-                    if expiration < now:
-                        expired_uids.append(uid)
-                except (ValueError, TypeError):
-                    pass  # Invalid date format, assume not expired
+        # Clear from cache (malformed expiration values fail closed as expired)
+        expired_uids = [
+            uid
+            for uid, memory in self.memory_cache.items()
+            if self._is_expired(memory, now)
+        ]
 
         # Remove expired entries from cache
         for uid in expired_uids:

@@ -22,5 +22,22 @@
     1.0,
     1.0,
     1.0
-  ]
+  ],
+  "layer_scope": "L4 (DSQP persona construction)",
+  "latency_ms": {
+    "n": 18,
+    "min": 23.554,
+    "p50": 26.394,
+    "p95": 37.692,
+    "p99": 39.34,
+    "max": 39.751,
+    "mean": 28.168
+  },
+  "rss_bytes": {
+    "before": 338198528,
+    "after": 338198528,
+    "delta": 0,
+    "peak": 368824320
+  },
+  "sql_query_count": 0
 }

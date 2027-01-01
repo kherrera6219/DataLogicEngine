@@ -1,14 +1,24 @@
 """PER-06. Exercise bounded in-process saturation and recovery."""
 
 import asyncio
-from collections import Counter
+from collections import Counter, defaultdict
+import ctypes
 from functools import partial
 import json
 from statistics import quantiles
-from threading import Event
+import sys
+from threading import Event, Lock
 from time import perf_counter
 from unittest.mock import Mock
 
+from flask import Flask
+from sqlalchemy import event
+
+from backend.celery_app import (
+    CELERY_CONFIG_ALLOWLIST,
+    extract_celery_config,
+    make_celery,
+)
 from backend.governed_execution import orchestrator
 from backend.governed_execution.contracts import EvidenceRecord
 from backend.llm_gateway import api, payload_cipher
@@ -16,7 +26,7 @@ from backend.llm_gateway.gateway import LLMGateway
 from backend.llm_gateway.jobs import GatewayJobRunner
 from backend.observability.context import current_correlation_id
 from extensions import db
-from models import GatewayAsyncRun, LLMProviderUsage, TraceRun
+from models import GatewayAsyncRun, LLMProviderUsage, TraceRun, TraceStage
 from tests.conftest import seed_login_session
 from tests.governed_execution.test_orchestrator import (
     _DMRF,
@@ -38,11 +48,62 @@ _WORKERS, _CAPACITY, _WAVES = 2, 4, 3
 
 
 def _summarize_ms(seconds):
+    if not seconds:
+        return {"n": 0, "p50": 0.0, "p95": 0.0, "p99": 0.0}
+    if len(seconds) == 1:
+        val = round(seconds[0] * 1000, 2)
+        return {"n": 1, "p50": val, "p95": val, "p99": val}
     points = quantiles(seconds, n=100, method="inclusive")
     return {
         "n": len(seconds),
         **{f"p{p}": round(points[p - 1] * 1000, 2) for p in (50, 95, 99)},
     }
+
+
+def _rss_bytes():
+    """Return current and peak RSS in bytes without external dependencies."""
+    if sys.platform == "win32":
+        import ctypes.wintypes as wintypes
+
+        class _ProcessMemoryCounters(ctypes.Structure):
+            _fields_ = [
+                ("cb", wintypes.DWORD),
+                ("PageFaultCount", wintypes.DWORD),
+                ("PeakWorkingSetSize", ctypes.c_size_t),
+                ("WorkingSetSize", ctypes.c_size_t),
+                ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
+                ("QuotaPagedPoolUsage", ctypes.c_size_t),
+                ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+                ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+                ("PagefileUsage", ctypes.c_size_t),
+                ("PeakPagefileUsage", ctypes.c_size_t),
+            ]
+
+        counters = _ProcessMemoryCounters()
+        counters.cb = ctypes.sizeof(_ProcessMemoryCounters)
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+        kernel32.K32GetProcessMemoryInfo.argtypes = [
+            wintypes.HANDLE,
+            ctypes.POINTER(_ProcessMemoryCounters),
+            wintypes.DWORD,
+        ]
+        kernel32.K32GetProcessMemoryInfo.restype = wintypes.BOOL
+        if not kernel32.K32GetProcessMemoryInfo(
+            kernel32.GetCurrentProcess(), ctypes.byref(counters), counters.cb
+        ):
+            raise OSError(ctypes.get_last_error(), "K32GetProcessMemoryInfo failed")
+        return {
+            "current": int(counters.WorkingSetSize),
+            "peak": int(counters.PeakWorkingSetSize),
+        }
+
+    import resource
+
+    max_rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    scale = 1 if sys.platform == "darwin" else 1024
+    value = int(max_rss * scale)
+    return {"current": value, "peak": value}
 
 
 def _install_provider(monkeypatch, tmp_path, arrived, release, calls):
@@ -191,7 +252,17 @@ def test_governed_queue_recovers_with_one_trace_and_receipt_per_answer(
         checkouts.append(perf_counter() - before)
         return connection
 
+    sql_lock = Lock()
+    sql_query_count = 0
+
+    def count_sql(*_args, **_kwargs):
+        nonlocal sql_query_count
+        with sql_lock:
+            sql_query_count += 1
+
     monkeypatch.setattr(pool, "connect", checkout)
+    event.listen(db.engine, "before_cursor_execute", count_sql)
+    rss_before = _rss_bytes()
     start = perf_counter()
     try:
         for wave in range(_WAVES):
@@ -237,8 +308,12 @@ def test_governed_queue_recovers_with_one_trace_and_receipt_per_answer(
                 recovered.append(finish(key))
                 durations.append(recovered[-1])
         elapsed = perf_counter() - start
+        rss_after = _rss_bytes()
         measured_checkouts = checkouts.copy()
+        with sql_lock:
+            measured_sql_queries = sql_query_count
     finally:
+        event.remove(db.engine, "before_cursor_execute", count_sql)
         for gate in release.values():
             gate.set()
         db.session.remove()
@@ -263,6 +338,20 @@ def test_governed_queue_recovers_with_one_trace_and_receipt_per_answer(
         str(r.run_id) for r in receipts if r.success and r.status == "completed"
     } == runs
 
+    layer_seconds = defaultdict(list)
+    trace_ids = [t.run_id for t in traces]
+    for stage in TraceStage.query.filter(TraceStage.run_id.in_(trace_ids)).all():
+        if stage.layer_index in range(1, 11) and stage.duration_ms is not None:
+            layer_seconds[f"L{stage.layer_index}"].append(stage.duration_ms / 1000.0)
+    layer_latency_ms = {
+        f"L{idx}": _summarize_ms(layer_seconds[f"L{idx}"])
+        for idx in range(1, 11)
+        if layer_seconds[f"L{idx}"]
+    }
+    assert measured_sql_queries > 0
+    assert rss_before["current"] > 0
+    assert rss_after["current"] > 0
+
     record_testsuite_property(
         "pr90_per06_governed_fixture",
         json.dumps(
@@ -277,8 +366,87 @@ def test_governed_queue_recovers_with_one_trace_and_receipt_per_answer(
                 "post_to_readback_after_drain_ms": _summarize_ms(recovered),
                 "executor_wait_ms": _summarize_ms(list(waits.values())),
                 "sql_checkout_ms": _summarize_ms(measured_checkouts),
+                "sql_query_count": measured_sql_queries,
+                "sql_queries_per_answer": round(measured_sql_queries / count, 2),
+                "rss_bytes": {
+                    "before": rss_before["current"],
+                    "after": rss_after["current"],
+                    "delta": rss_after["current"] - rss_before["current"],
+                    "peak": max(rss_before["peak"], rss_after["peak"]),
+                },
+                "layer_latency_ms": layer_latency_ms,
+                "layers_observed": list(layer_latency_ms.keys()),
                 "refusal_ms": _summarize_ms(refused),
             },
             sort_keys=True,
         ),
     )
+
+
+def test_celery_config_excludes_flask_secrets(app, monkeypatch):
+    """UP-4.12: Flask secrets must never be copied into celery.conf."""
+    # Clear process env override so Celery's broker_url property reflects conf.
+    monkeypatch.delenv("CELERY_BROKER_URL", raising=False)
+    monkeypatch.delenv("CELERY_RESULT_BACKEND", raising=False)
+    secret_values = {
+        "SECRET_KEY": "super-secret-flask-key-up412",
+        "SQLALCHEMY_DATABASE_URI": "postgresql://user:db-pass-up412@localhost/dle",
+        "ENCRYPTION_KEK_SECRET": "kek-secret-up412",
+        "OPENAI_API_KEY": "sk-test-secret-up412",
+        "DLE_NEO4J_PASSWORD": "neo4j-secret-up412",
+    }
+
+    isolated_app = Flask(__name__)
+    isolated_app.config.update(secret_values)
+    isolated_app.config.update(
+        CELERY_BROKER_URL="memory://",
+        CELERY_RESULT_BACKEND="cache+memory://",
+        CELERY_TASK_ALWAYS_EAGER=True,
+        CELERY_TASK_SERIALIZER="json",
+        CELERY_RESULT_SERIALIZER="json",
+        CELERY_ACCEPT_CONTENT=["json"],
+        CELERY_TIMEZONE="UTC",
+        CELERY_ENABLE_UTC=True,
+        CELERY_TASK_TRACK_STARTED=True,
+        # Explicit lowercase Celery 5 key overrides legacy uppercase key.
+        task_track_started=False,
+    )
+
+    filtered = extract_celery_config(isolated_app.config)
+    assert set(filtered).issubset(CELERY_CONFIG_ALLOWLIST)
+    assert all(not key.startswith("CELERY_") for key in filtered)
+
+    celery_instance = make_celery(isolated_app)
+    changes = dict(celery_instance.conf.changes)
+
+    for key, value in secret_values.items():
+        assert key not in changes
+        assert key not in celery_instance.conf
+        assert value not in changes.values()
+
+    assert all(not key.startswith("CELERY_") for key in changes)
+    assert changes.get("deprecated_settings") in (None, set())
+    assert celery_instance.conf.broker_url == "memory://"
+    assert celery_instance.conf.result_backend == "cache+memory://"
+    assert celery_instance.conf.task_always_eager is True
+    assert celery_instance.conf.task_serializer == "json"
+    assert celery_instance.conf.result_serializer == "json"
+    assert celery_instance.conf.accept_content == ["json"]
+    assert celery_instance.conf.timezone == "UTC"
+    assert celery_instance.conf.enable_utc is True
+    assert celery_instance.conf.task_track_started is False
+
+    app_celery = app.extensions["dle_celery"]
+    app_changes = dict(app_celery.conf.changes)
+    app_filtered = extract_celery_config(app.config)
+    assert set(app_filtered).issubset(CELERY_CONFIG_ALLOWLIST)
+    for forbidden_key in (
+        "SECRET_KEY",
+        "SQLALCHEMY_DATABASE_URI",
+        "ENCRYPTION_KEK_SECRET",
+        "DLE_NEO4J_PASSWORD",
+    ):
+        assert forbidden_key not in app_changes
+        assert forbidden_key not in app_celery.conf
+    assert all(not key.startswith("CELERY_") for key in app_changes)
+    assert app_changes.get("deprecated_settings") in (None, set())
