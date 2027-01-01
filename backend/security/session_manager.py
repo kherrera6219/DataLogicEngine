@@ -21,6 +21,20 @@ from core.security.egress_guard import loopback_service_url
 logger = logging.getLogger(__name__)
 
 
+class SessionStoreError(RuntimeError):
+    """Raised when Redis-backed session metadata operations fail."""
+
+
+def _decode_redis_str(value: str | bytes) -> str:
+    if isinstance(value, bytes):
+        return value.decode("utf-8")
+    return str(value)
+
+
+def _decode_redis_hash(raw: dict) -> Dict[str, str]:
+    return {_decode_redis_str(key): _decode_redis_str(val) for key, val in raw.items()}
+
+
 class SessionManager:
     """Enhanced session management with Redis backend"""
 
@@ -127,10 +141,10 @@ class SessionManager:
         try:
             key = f"user_sessions:{user_id}"
             sessions = self.redis_client.smembers(key)
-            return list(sessions) if sessions else []
-        except Exception as e:
+            return [_decode_redis_str(sid) for sid in sessions] if sessions else []
+        except redis.RedisError as e:
             logger.error(f"Error getting user sessions: {str(e)}")
-            return []
+            raise SessionStoreError("Failed to read user sessions from Redis") from e
 
     def add_user_session(self, user_id: int, session_id: str):
         """
@@ -142,6 +156,7 @@ class SessionManager:
         """
         try:
             key = f"user_sessions:{user_id}"
+            now_iso = datetime.now(UTC).isoformat()
 
             # Add session to user's session set
             self.redis_client.sadd(key, session_id)
@@ -151,12 +166,12 @@ class SessionManager:
 
             # Store session metadata
             meta_key = f"session_meta:{session_id}"
-            self.redis_client.hmset(
+            self.redis_client.hset(
                 meta_key,
-                {
-                    "user_id": user_id,
-                    "created_at": datetime.now(UTC).isoformat(),
-                    "last_activity": datetime.now(UTC).isoformat(),
+                mapping={
+                    "user_id": str(user_id),
+                    "created_at": now_iso,
+                    "last_activity": now_iso,
                 },
             )
             self.redis_client.expire(meta_key, 86400)
@@ -164,8 +179,9 @@ class SessionManager:
             # Enforce concurrent session limit
             self.enforce_session_limit(user_id)
 
-        except Exception as e:
+        except redis.RedisError as e:
             logger.error(f"Error adding user session: {str(e)}")
+            raise SessionStoreError("Failed to add user session in Redis") from e
 
     def remove_user_session(self, user_id: int, session_id: str):
         """
@@ -183,8 +199,9 @@ class SessionManager:
             meta_key = f"session_meta:{session_id}"
             self.redis_client.delete(meta_key)
 
-        except Exception as e:
+        except redis.RedisError as e:
             logger.error(f"Error removing user session: {str(e)}")
+            raise SessionStoreError("Failed to remove user session from Redis") from e
 
     def enforce_session_limit(self, user_id: int):
         """
@@ -201,11 +218,15 @@ class SessionManager:
                 session_ages = []
                 for sid in sessions:
                     meta_key = f"session_meta:{sid}"
-                    meta = self.redis_client.hgetall(meta_key)
-                    if meta:
-                        created_at = datetime.fromisoformat(
-                            meta.get("created_at", datetime.now(UTC).isoformat())
-                        )
+                    raw_meta = self.redis_client.hgetall(meta_key)
+                    if raw_meta:
+                        meta = _decode_redis_hash(raw_meta)
+                        raw_created_at = meta.get("created_at")
+                        if not raw_created_at:
+                            raise SessionStoreError(
+                                f"Session metadata missing created_at for {sid}"
+                            )
+                        created_at = datetime.fromisoformat(raw_created_at)
                         session_ages.append((sid, created_at))
 
                 # Sort by age (oldest first)
@@ -213,15 +234,16 @@ class SessionManager:
 
                 # Remove oldest sessions
                 sessions_to_remove = len(sessions) - self.MAX_CONCURRENT_SESSIONS
-                for i in range(sessions_to_remove):
+                for i in range(min(sessions_to_remove, len(session_ages))):
                     old_session_id = session_ages[i][0]
                     self.invalidate_session(old_session_id)
                     logger.info(
                         f"Removed old session for user {user_id} (limit enforcement)"
                     )
 
-        except Exception as e:
+        except redis.RedisError as e:
             logger.error(f"Error enforcing session limit: {str(e)}")
+            raise SessionStoreError("Failed to enforce session limit in Redis") from e
 
     def invalidate_session(self, session_id: str):
         """
@@ -233,9 +255,10 @@ class SessionManager:
         try:
             # Get user ID from session metadata
             meta_key = f"session_meta:{session_id}"
-            meta = self.redis_client.hgetall(meta_key)
+            raw_meta = self.redis_client.hgetall(meta_key)
 
-            if meta:
+            if raw_meta:
+                meta = _decode_redis_hash(raw_meta)
                 user_id = meta.get("user_id")
                 if user_id:
                     self.remove_user_session(int(user_id), session_id)
@@ -246,8 +269,9 @@ class SessionManager:
 
             logger.info(f"Session invalidated: {session_id}")
 
-        except Exception as e:
+        except redis.RedisError as e:
             logger.error(f"Error invalidating session: {str(e)}")
+            raise SessionStoreError("Failed to invalidate session in Redis") from e
 
     def invalidate_all_user_sessions(self, user_id: int, except_current: bool = False):
         """
@@ -267,10 +291,13 @@ class SessionManager:
 
             logger.info(f"Invalidated all sessions for user {user_id}")
 
-        except Exception as e:
+        except redis.RedisError as e:
             logger.error(f"Error invalidating user sessions: {str(e)}")
+            raise SessionStoreError(
+                "Failed to invalidate user sessions in Redis"
+            ) from e
 
-    def get_session_info(self, session_id: str) -> Optional[Dict]:
+    def get_session_info(self, session_id: str) -> Optional[Dict[str, str]]:
         """
         Get session metadata.
 
@@ -283,11 +310,11 @@ class SessionManager:
         try:
             meta_key = f"session_meta:{session_id}"
             meta = self.redis_client.hgetall(meta_key)
-            return dict(meta) if meta else None
+            return _decode_redis_hash(meta) if meta else None
 
-        except Exception as e:
+        except redis.RedisError as e:
             logger.error(f"Error getting session info: {str(e)}")
-            return None
+            raise SessionStoreError("Failed to read session info from Redis") from e
 
     def update_session_activity(self, session_id: str):
         """
@@ -302,8 +329,9 @@ class SessionManager:
                 meta_key, "last_activity", datetime.now(UTC).isoformat()
             )
 
-        except Exception as e:
+        except redis.RedisError as e:
             logger.error(f"Error updating session activity: {str(e)}")
+            raise SessionStoreError("Failed to update session activity in Redis") from e
 
     @staticmethod
     def on_password_change(user_id: int):

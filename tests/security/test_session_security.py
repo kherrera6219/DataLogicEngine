@@ -129,3 +129,80 @@ def test_signed_desktop_mutation_prefers_desktop_auth_over_stale_session(
     payload = response.get_json()
     assert payload["success"] is True
     assert payload["settings"]["ai_processing_enabled"] is False
+
+
+def test_api_session_mutation_enforces_csrf_by_default_when_not_testing(
+    app, client, monkeypatch
+):
+    seed_login_session(client, app, username="csrf_default_on_user")
+    monkeypatch.setitem(app.config, "TESTING", False)
+    monkeypatch.delenv("ENFORCE_API_CSRF_TOKENS", raising=False)
+    monkeypatch.setenv("FLASK_ENV", "development")
+
+    response = client.post(
+        "/api/v1/settings/ai",
+        headers={"Origin": "app://-"},
+        json={"ai_processing_enabled": False},
+    )
+
+    assert response.status_code == 403
+    payload = response.get_json()
+    assert payload["code"] == "CSRF_TOKEN_CHECK_FAILED"
+
+
+def test_empty_remote_addr_is_rejected_by_desktop_loopback_guards(app, monkeypatch):
+    from backend.auth.api_decorators import _is_loopback_request
+    from backend.security.desktop_ipc import require_desktop_ipc_capability
+
+    monkeypatch.setenv("IS_DESKTOP_APP", "true")
+    with app.test_request_context(
+        "/api/v1/desktop/file", environ_base={"REMOTE_ADDR": ""}
+    ):
+        assert _is_loopback_request() is False
+        result = require_desktop_ipc_capability("file:read")
+        assert result is not None
+        response, status_code = result
+        assert status_code == 403
+        assert response.get_json()["code"] == "DESKTOP_IPC_CAPABILITY_REQUIRED"
+
+
+def test_desktop_ipc_nonce_replay_is_blocked_with_shared_helper(monkeypatch):
+    import time
+
+    from backend.security import desktop_local_auth
+
+    monkeypatch.delenv("REDIS_URL", raising=False)
+    desktop_local_auth._CONSUMED_REQUEST_NONCES.clear()
+    timestamp = str(int(time.time()))
+    nonce = "ipc-replay-nonce-0001"
+    secret = "ipc-signing-secret"
+    signature = desktop_local_auth.build_desktop_ipc_signature(
+        "POST",
+        "/api/v1/desktop/open",
+        timestamp,
+        "file:open",
+        secret,
+        nonce,
+    )
+
+    first = desktop_local_auth.verify_desktop_ipc_signature(
+        method="POST",
+        full_path="/api/v1/desktop/open",
+        timestamp=timestamp,
+        capability="file:open",
+        signature=signature,
+        install_secret=secret,
+        request_nonce=nonce,
+    )
+    second = desktop_local_auth.verify_desktop_ipc_signature(
+        method="POST",
+        full_path="/api/v1/desktop/open",
+        timestamp=timestamp,
+        capability="file:open",
+        signature=signature,
+        install_secret=secret,
+        request_nonce=nonce,
+    )
+
+    assert first == (True, "")
+    assert second == (False, "Desktop IPC replay detected")
