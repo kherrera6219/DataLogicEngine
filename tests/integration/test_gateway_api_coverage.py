@@ -955,3 +955,64 @@ def test_phase8_production_concurrency_limit_denies_before_work(app_client):
     assert response.headers["Retry-After"] == "17"
     assert response.json["code"] == "CLIENT_RATE_LIMITED"
     mocks["Gateway"].return_value.process.assert_not_called()
+
+
+def test_desktop_session_messages_bounds_count_and_token_budget():
+    import uuid
+
+    from backend.llm_gateway import api as gateway_api
+
+    session_id = uuid.uuid4()
+    fake_session = SimpleNamespace(id=session_id)
+    # Newest-first as returned by ORDER BY created_at DESC, id DESC.
+    rows = [
+        SimpleNamespace(role="assistant", content=f"reply-{i} " + ("x" * 200))
+        if i % 2
+        else SimpleNamespace(role="user", content=f"msg-{i} " + ("y" * 200))
+        for i in range(9, -1, -1)
+    ]
+
+    def _query_for(items):
+        q = MagicMock()
+        q.filter_by.return_value = q
+        q.filter.return_value = q
+        q.order_by.return_value = q
+        q.limit.side_effect = lambda n: SimpleNamespace(all=lambda: items[:n])
+        q.first.return_value = fake_session
+        return q
+
+    prefs_q = MagicMock()
+    prefs_q.filter_by.return_value.first.return_value = None
+    fake_msg_model = SimpleNamespace(
+        query=_query_for(rows),
+        role=MagicMock(),
+        created_at=MagicMock(),
+        id=MagicMock(),
+    )
+    with (
+        patch.object(gateway_api, "ChatSession", SimpleNamespace(query=_query_for(rows))),
+        patch.object(gateway_api, "UserAIPreferences", SimpleNamespace(query=prefs_q)),
+        patch.object(gateway_api, "ChatMessage", fake_msg_model),
+    ):
+        prompt = {"role": "user", "content": "current"}
+        bounded_count = gateway_api._desktop_session_messages(
+            [prompt],
+            session_id=str(session_id),
+            user_id=1,
+            max_messages=3,
+            max_tokens=16_000,
+        )
+        assert len(bounded_count) == 4
+        assert bounded_count[-1] == prompt
+        assert bounded_count[0]["content"].startswith("reply-7 ")
+        assert bounded_count[2]["content"].startswith("reply-9 ")
+
+        bounded_tokens = gateway_api._desktop_session_messages(
+            [prompt],
+            session_id=str(session_id),
+            user_id=1,
+            max_messages=10,
+            max_tokens=256,
+        )
+        assert bounded_tokens[-1] == prompt
+        assert 1 <= len(bounded_tokens) < 6

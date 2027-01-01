@@ -2,8 +2,13 @@
 
 from __future__ import annotations
 
+import asyncio
 import os
+import threading
 from typing import Any, AsyncIterator
+import weakref
+
+import httpx
 
 from backend.llm_gateway.completion import (
     CompletionDisposition,
@@ -11,15 +16,67 @@ from backend.llm_gateway.completion import (
     native_reason,
 )
 from backend.llm_gateway.provider_manifest import validate_provider_model
-from backend.llm_gateway.usage_counts import provider_usage
+from backend.llm_gateway.usage_counts import measured_tokens, provider_usage
 from backend.llm_gateway.providers.base import LLMProvider, LLMResponse
 from backend.llm_gateway.web_grounding import google_grounding
 from backend.security.egress_audit_context import resolve_model_egress_audit
 from core.security.egress_guard import (
-    model_endpoint_policy,
-    GuardedAsyncHTTPTransport,
+    EgressPolicy,
     GuardedHTTPTransport,
+    model_async_client,
+    model_endpoint_policy,
 )
+
+# Client pools keyed only by (origins, timeout_seconds); API keys are sent per
+# request by the SDK and are never stored on the shared HTTP clients.
+_SYNC_POOL_LOCK = threading.Lock()
+_SYNC_CLIENT_POOL: dict[tuple[tuple[str, ...], float], httpx.Client] = {}
+_ASYNC_CLIENT_POOLS: weakref.WeakKeyDictionary[
+    asyncio.AbstractEventLoop, dict[tuple[tuple[str, ...], float], httpx.AsyncClient]
+] = weakref.WeakKeyDictionary()
+
+
+def _acquire_pooled_sync_client(
+    policy: EgressPolicy, timeout_seconds: float
+) -> httpx.Client:
+    key = (policy.origins(), float(timeout_seconds))
+    with _SYNC_POOL_LOCK:
+        client = _SYNC_CLIENT_POOL.get(key)
+        if client is None or client.is_closed:
+            client = httpx.Client(
+                transport=GuardedHTTPTransport(
+                    policy, audit_resolver=resolve_model_egress_audit
+                ),
+                trust_env=False,
+                follow_redirects=False,
+                timeout=timeout_seconds,
+            )
+            _SYNC_CLIENT_POOL[key] = client
+        return client
+
+
+def _acquire_pooled_async_client(
+    policy: EgressPolicy, timeout_seconds: float
+) -> httpx.AsyncClient:
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        return model_async_client(
+            policy,
+            timeout=timeout_seconds,
+            audit_resolver=resolve_model_egress_audit,
+        )
+    pool = _ASYNC_CLIENT_POOLS.setdefault(loop, {})
+    key = (policy.origins(), float(timeout_seconds))
+    client = pool.get(key)
+    if client is None or client.is_closed:
+        client = model_async_client(
+            policy,
+            timeout=timeout_seconds,
+            audit_resolver=resolve_model_egress_audit,
+        )
+        pool[key] = client
+    return client
 
 
 class GoogleMissingOutputError(ValueError):
@@ -28,6 +85,9 @@ class GoogleMissingOutputError(ValueError):
     def __init__(self, usage: dict[str, int]) -> None:
         super().__init__("Malformed provider response: missing output text")
         self.usage = usage
+        tokens_in, tokens_out = measured_tokens(usage)
+        self.tokens_in = tokens_in
+        self.tokens_out = tokens_out
 
 
 class GoogleProvider(LLMProvider):
@@ -64,20 +124,12 @@ class GoogleProvider(LLMProvider):
             http_options=types.HttpOptions(
                 base_url=endpoint,
                 timeout=int(timeout_seconds * 1000),
-                client_args={
-                    "transport": GuardedHTTPTransport(
-                        self.egress_policy, audit_resolver=resolve_model_egress_audit
-                    ),
-                    "trust_env": False,
-                    "follow_redirects": False,
-                },
-                async_client_args={
-                    "transport": GuardedAsyncHTTPTransport(
-                        self.egress_policy, audit_resolver=resolve_model_egress_audit
-                    ),
-                    "trust_env": False,
-                    "follow_redirects": False,
-                },
+                httpx_client=_acquire_pooled_sync_client(
+                    self.egress_policy, timeout_seconds
+                ),
+                httpx_async_client=_acquire_pooled_async_client(
+                    self.egress_policy, timeout_seconds
+                ),
             ),
         )
         self.types = types
@@ -91,17 +143,33 @@ class GoogleProvider(LLMProvider):
         web_search: bool = False,
     ) -> dict[str, Any]:
         system_parts: list[str] = []
-        prompt_parts: list[str] = []
+        contents: list[Any] = []
         for message in messages:
-            role = str(message.get("role") or "user")
+            role = str(message.get("role") or "").strip().lower()
             content = str(message.get("content") or "")
             if role == "system":
                 system_parts.append(content)
+            elif role == "user":
+                contents.append(
+                    self.types.Content(
+                        role="user",
+                        parts=[self.types.Part.from_text(text=content)],
+                    )
+                )
+            elif role in {"assistant", "model"}:
+                contents.append(
+                    self.types.Content(
+                        role="model",
+                        parts=[self.types.Part.from_text(text=content)],
+                    )
+                )
             else:
-                prompt_parts.append(f"{role.title()}: {content}")
+                raise ValueError(f"Unsupported Google message role: {role!r}")
+        if not contents:
+            raise ValueError("Google requests must include at least one message")
         return {
             "model": validate_provider_model("google", model),
-            "contents": "\n".join(prompt_parts),
+            "contents": contents,
             "config": self.types.GenerateContentConfig(
                 temperature=temperature,
                 max_output_tokens=max(1, int(max_tokens or 0)),

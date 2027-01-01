@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
 import os
 from typing import Any, AsyncIterator
+import weakref
+
+import httpx
 
 from backend.llm_gateway.completion import (
     CompletionDisposition,
@@ -11,15 +15,60 @@ from backend.llm_gateway.completion import (
     native_reason,
 )
 from backend.llm_gateway.provider_manifest import provider_model_definition
-from backend.llm_gateway.usage_counts import provider_usage
+from backend.llm_gateway.usage_counts import measured_tokens, provider_usage
 from backend.llm_gateway.providers.base import LLMProvider, LLMResponse
 from backend.llm_gateway.web_grounding import openai_grounding
 from backend.security.egress_audit_context import resolve_model_egress_audit
 from core.security.egress_guard import (
     EgressDenied,
+    EgressPolicy,
     model_async_client,
     model_endpoint_policy,
 )
+
+# Event-loop-scoped pool keyed only by (origins, timeout_seconds); API keys are
+# sent per request by the SDK and are never stored on the shared HTTP client.
+_HTTP_CLIENT_POOLS: weakref.WeakKeyDictionary[
+    asyncio.AbstractEventLoop, dict[tuple[tuple[str, ...], float], httpx.AsyncClient]
+] = weakref.WeakKeyDictionary()
+
+
+def _acquire_pooled_http_client(
+    policy: EgressPolicy, timeout_seconds: float
+) -> tuple[httpx.AsyncClient, bool]:
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        return (
+            model_async_client(
+                policy,
+                timeout=timeout_seconds,
+                audit_resolver=resolve_model_egress_audit,
+            ),
+            False,
+        )
+    pool = _HTTP_CLIENT_POOLS.setdefault(loop, {})
+    key = (policy.origins(), float(timeout_seconds))
+    client = pool.get(key)
+    if client is None or client.is_closed:
+        client = model_async_client(
+            policy,
+            timeout=timeout_seconds,
+            audit_resolver=resolve_model_egress_audit,
+        )
+        pool[key] = client
+    return client, True
+
+
+class OpenAIMissingOutputError(ValueError):
+    """Keep measured usage when OpenAI returns no written answer."""
+
+    def __init__(self, usage: dict[str, int]) -> None:
+        super().__init__("Malformed provider response: missing output text")
+        self.usage = usage
+        tokens_in, tokens_out = measured_tokens(usage)
+        self.tokens_in = tokens_in
+        self.tokens_out = tokens_out
 
 
 class OpenAIProvider(LLMProvider):
@@ -43,14 +92,13 @@ class OpenAIProvider(LLMProvider):
         self.egress_policy = model_endpoint_policy(
             endpoint, audit_resolver=resolve_model_egress_audit
         )
+        http_client, self._pooled_http_client = _acquire_pooled_http_client(
+            self.egress_policy, timeout_seconds
+        )
         self.client = AsyncOpenAI(
             api_key=resolved_key,
             base_url=endpoint,
-            http_client=model_async_client(
-                self.egress_policy,
-                timeout=timeout_seconds,
-                audit_resolver=resolve_model_egress_audit,
-            ),
+            http_client=http_client,
             timeout=timeout_seconds,
             max_retries=0,
         )
@@ -104,13 +152,13 @@ class OpenAIProvider(LLMProvider):
         response = await self._create_response(**request)
         completion = self._completion_metadata(response)
         text = str(getattr(response, "output_text", "") or "")
+        usage_object = getattr(response, "usage", None)
+        usage = provider_usage(usage_object, "input_tokens", "output_tokens")
         if not text and completion.disposition not in {
             CompletionDisposition.SAFETY_BLOCKED,
             CompletionDisposition.FAILED,
         }:
-            raise ValueError("Malformed provider response: missing output text")
-        usage_object = getattr(response, "usage", None)
-        usage = provider_usage(usage_object, "input_tokens", "output_tokens")
+            raise OpenAIMissingOutputError(usage)
         raw: dict[str, Any] = {"response_id": completion.response_id}
         if web_search:
             raw["web_grounding"] = openai_grounding(response)
@@ -173,4 +221,5 @@ class OpenAIProvider(LLMProvider):
                     yield delta
 
     async def close(self) -> None:
-        await self.client.close()
+        if not self._pooled_http_client:
+            await self.client.close()

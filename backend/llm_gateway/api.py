@@ -24,6 +24,7 @@ from backend.utils.flask_app import current_flask_app
 from flask_login import current_user
 import hashlib
 import json
+import math
 from http import HTTPStatus
 from werkzeug.exceptions import BadRequest, UnsupportedMediaType
 import logging
@@ -188,10 +189,52 @@ def _positive_int(value):
     return parsed if parsed > 0 else None
 
 
+DEFAULT_MAX_HISTORY_MESSAGES = 40
+DEFAULT_MAX_HISTORY_TOKENS = 16_000
+
+
+def _estimate_message_tokens(role: str, content: str) -> int:
+    """Calibrated local token estimate without downloading a tokenizer."""
+    chars = len(role or "") + len(content or "")
+    return math.ceil(chars / 3.5) + 4
+
+
+def _history_window_limits(
+    max_messages: int | None = None,
+    max_tokens: int | None = None,
+) -> tuple[int, int]:
+    if max_messages is None:
+        raw_messages = os.environ.get(
+            "DLE_MAX_HISTORY_MESSAGES", str(DEFAULT_MAX_HISTORY_MESSAGES)
+        )
+        try:
+            resolved_messages = int(raw_messages)
+        except (TypeError, ValueError):
+            resolved_messages = DEFAULT_MAX_HISTORY_MESSAGES
+    else:
+        resolved_messages = int(max_messages)
+    if max_tokens is None:
+        raw_tokens = os.environ.get(
+            "DLE_MAX_HISTORY_TOKENS", str(DEFAULT_MAX_HISTORY_TOKENS)
+        )
+        try:
+            resolved_tokens = int(raw_tokens)
+        except (TypeError, ValueError):
+            resolved_tokens = DEFAULT_MAX_HISTORY_TOKENS
+    else:
+        resolved_tokens = int(max_tokens)
+    return max(1, min(200, resolved_messages)), max(256, min(128_000, resolved_tokens))
+
+
 def _desktop_session_messages(
-    messages: list[dict], *, session_id: str | None, user_id: int
+    messages: list[dict],
+    *,
+    session_id: str | None,
+    user_id: int,
+    max_messages: int | None = None,
+    max_tokens: int | None = None,
 ) -> list[dict]:
-    """Use the authenticated session transcript as chat continuation authority."""
+    """Use a bounded authenticated session transcript as continuation authority."""
     if not session_id or not messages or messages[-1].get("role") != "user":
         return messages
     try:
@@ -204,16 +247,33 @@ def _desktop_session_messages(
     preferences = UserAIPreferences.query.filter_by(user_id=user_id).first()
     if preferences is not None and not preferences.store_chat_history:
         return messages
+    message_limit, token_limit = _history_window_limits(max_messages, max_tokens)
     transcript = (
         ChatMessage.query.filter_by(session_id=session.id)
-        .order_by(ChatMessage.created_at.asc(), ChatMessage.id.asc())
+        .filter(ChatMessage.role.in_(("user", "assistant")))
+        .order_by(ChatMessage.created_at.desc(), ChatMessage.id.desc())
+        .limit(message_limit)
         .all()
     )
-    return [
-        {"role": row.role, "content": row.content}
-        for row in transcript
-        if row.role in {"user", "assistant"} and row.content.strip()
-    ] + [messages[-1]]
+    current_message = messages[-1]
+    used_tokens = _estimate_message_tokens(
+        str(current_message.get("role") or "user"),
+        str(current_message.get("content") or ""),
+    )
+    selected: list[dict] = []
+    for row in transcript:
+        content = row.content or ""
+        if not content.strip():
+            continue
+        message_tokens = _estimate_message_tokens(row.role, content)
+        if used_tokens + message_tokens > token_limit:
+            break
+        selected.append({"role": row.role, "content": content})
+        used_tokens += message_tokens
+        if len(selected) >= message_limit:
+            break
+    selected.reverse()
+    return selected + [current_message]
 
 
 async def _chat_output_tokens(
