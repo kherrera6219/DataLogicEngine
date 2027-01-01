@@ -158,6 +158,47 @@ def python_pins(text: str) -> list[str]:
     return pins
 
 
+def ocr_notices_inventory(text: str) -> dict[str, Any]:
+    """Validate explicit package license declarations in deploy/ocr/THIRD-PARTY-NOTICES.txt."""
+    lines = text.splitlines()
+    packages: dict[str, dict[str, str]] = {}
+    for index, line in enumerate(lines):
+        if not line.startswith("Package license  "):
+            continue
+        if (
+            index < 4
+            or not lines[index - 1].startswith("Included files   ")
+            or not lines[index - 2].strip() == ""
+            or not lines[index - 3].startswith("====")
+        ):
+            raise ValueError(f"OCR notices line {index + 1}: malformed package header")
+        package_name = lines[index - 4].strip()
+        if not package_name:
+            raise ValueError(f"OCR notices line {index + 1}: missing package name")
+        if package_name in packages:
+            raise ValueError(f"OCR notices: duplicate package {package_name}")
+        included_files = lines[index - 1][len("Included files   ") :].strip()
+        declared = line[len("Package license  ") :].strip()
+        entry: dict[str, str] = {
+            "included_files": field(
+                {"included_files": included_files}, "included_files", package_name
+            ),
+            "license": field({"license": declared}, "license", package_name),
+        }
+        for cursor in range(index + 1, min(index + 5, len(lines))):
+            candidate = lines[cursor]
+            if candidate.startswith("Upstream SPDX    "):
+                entry["upstream_spdx"] = candidate[len("Upstream SPDX    ") :].strip()
+            elif candidate.startswith("Package URL      "):
+                entry["package_url"] = candidate[len("Package URL      ") :].strip()
+            elif candidate.startswith("--- ") or not candidate.strip():
+                break
+        packages[package_name] = entry
+    if not packages:
+        raise ValueError("OCR notices: no package license entries found")
+    return {"package_count": len(packages), "packages": packages}
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--json-report", type=Path, required=True)
@@ -169,6 +210,9 @@ def main(argv: list[str] | None = None) -> int:
         )
         frontend = frontend_inventory(read_lock(ROOT / "frontend/package-lock.json"))
         pins = python_pins((ROOT / "requirements.lock").read_text("utf-8"))
+        ocr_notices = ocr_notices_inventory(
+            (ROOT / "deploy/ocr/THIRD-PARTY-NOTICES.txt").read_text("utf-8")
+        )
     except (OSError, ValueError) as exc:
         report = {"status": "failed", "error": str(exc)}
         print("License inventory failed:", json.dumps(str(exc)))
@@ -179,11 +223,13 @@ def main(argv: list[str] | None = None) -> int:
             "services": assets,
             "frontend": frontend,
             "frontend_missing_license_field": gaps,
+            "ocr_notices": ocr_notices,
             "python": {"license_metadata": "unavailable_in_lock", "pins": pins},
             "redistribution": "requires_separate_review",
         }
         print(
-            f"License inventory: {len(assets)} service assets, {len(frontend)} npm entries."
+            f"License inventory: {len(assets)} service assets, {len(frontend)} npm entries, "
+            f"{ocr_notices['package_count']} OCR notice packages."
         )
         print(
             f"Missing npm license fields covered by recorded file evidence: {json.dumps(gaps)}"

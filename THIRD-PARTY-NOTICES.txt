@@ -1,0 +1,160 @@
+Third-Party Notices — DataLogicEngine 4.6.0 (Interim Engineering Bundle)
+
+Status: INTERIM / release_blocked (NO-GO for production or public distribution)
+Updated: 2026-12-31
+License index and counsel dispositions: docs/THIRD_PARTY_LICENSES.md (DLE-06-015)
+OCR package license texts: deploy/ocr/THIRD-PARTY-NOTICES.txt
+
+This file is an interim engineering notice bundle pending final clean-artifact
+SBOM reconciliation, publisher signing, and counsel sign-off. It does not
+constitute legal advice or grant redistribution rights.
+
+DataLogicEngine is licensed under the terms in LICENSE (with commercial terms
+referenced in COMMERCIAL_LICENSE.md). Third-party components retain their own
+copyrights, licenses, and notices.
+
+==========================================================================
+1. WRITTEN SOURCE OFFER — RETAINED COPYLEFT OCR DLLS (PENDING OG-05)
+==========================================================================
+
+Pending the Phase 7 migration from bundled Tesseract OCR 5.5.6 (MSYS2 clang64
+Windows x64) to native Windows WinRT OCR (Windows.Media.Ocr, owner-locked target
+OG-05), the staged OCR runtime includes unmodified dynamic-link libraries from
+packages that contain copyleft or dual-licensed components (GPL / LGPL).
+
+Written Offer (Valid for at Least Three Years):
+DataLogicEngine offers to provide to any recipient of a distribution containing
+the binaries listed below, for a period of at least three (3) years from the
+date of distribution, a complete machine-readable copy of the corresponding
+source code for those libraries as distributed, including any build/packaging
+scripts supplied by the upstream MSYS2 package recipes, for a charge no more
+than the reasonable cost of physically performing source distribution.
+
+To request the corresponding source code under this offer, contact:
+  DataLogicEngine Maintainer / Legal & Release Engineering
+  Email: security@datalogicengine.com
+  Repository: https://github.com/kherrera6219/DataLogicEngine
+  (Exact legal entity name and postal address: pending_counsel_signoff prior to
+   any public or commercial distribution.)
+
+Note on dynamic linking and library replacement:
+All staged OCR libraries are distributed as separate DLL files alongside
+tesseract.exe. DataLogicEngine invokes tesseract.exe locally via stdin/stdout
+without linking these DLLs into the DataLogicEngine Python/Electron binaries.
+Recipients are permitted to replace interface-compatible LGPL DLLs for their
+own use and reverse engineer solely for debugging such modifications where
+applicable under LGPL-2.1 Section 6 / LGPL-3.0 Section 4.
+
+Retained copyleft and dual-licensed DLLs in the interim OCR subset:
+
+1. libintl-8.dll (gettext-runtime 1.0-1)
+   License: GPL-3.0-or-later AND LGPL-2.1-or-later
+   Scope: libintl library is under LGPL-2.1-or-later (COPYING.LIB); gettext
+          programs and docs are under GPL-3.0-or-later (COPYING).
+   SHA-256: b648dfd190711371bedd58f36cf7bf80cc60be0ff78e574e57f3bd81135eeff5
+   Upstream package: https://mirror.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-gettext-runtime-1.0-1-any.pkg.tar.zst
+
+2. libiconv-2.dll (libiconv 1.19.1-1)
+   License: GPL-3.0-or-later AND LGPL-2.1-or-later
+   Upstream SPDX: NOASSERTION (resolved from embedded README, COPYING.LIB, COPYING)
+   Scope: libiconv-2.dll library is under LGPL-2.1-or-later (COPYING.LIB);
+          iconv program and documentation are under GPL-3.0-or-later (COPYING,
+          GPLv3 full text retained in deploy/ocr/THIRD-PARTY-NOTICES.txt).
+   SHA-256: de91a00fc21d31a7a672ab04f44cd86db05d8711e07c873a8d5c57cd4a093d7a
+   Upstream package: https://mirror.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-libiconv-1.19.1-1-any.pkg.tar.zst
+
+3. libidn2-0.dll (libidn2 2.3.8-5)
+   License: (GPL-2.0-or-later) AND (LGPL-3.0-or-later)
+   SHA-256: 8e92dfa1a0cc08cc509f5c2136c9d379da5d29207827233ab3e28d5d1bdbab74
+   Upstream package: https://mirror.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-libidn2-2.3.8-5-any.pkg.tar.zst
+   Source archive: https://repo.msys2.org/mingw/sources/mingw-w64-libidn2-2.3.8-5.src.tar.zst
+
+4. libunistring-5.dll (libunistring 1.5-1)
+   License: LGPL-3.0-or-later OR GPL-3.0-or-later
+   SHA-256: 2b6310e0635b3b8b6f00994420d609bf7bea08ad31caf15741e2ba8d0cdf6a93
+   Upstream package: https://mirror.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-libunistring-1.5-1-any.pkg.tar.zst
+
+5. liblz4.dll (lz4 1.11.1-3)
+   License: BSD-2-Clause AND GPL-2.0-or-later
+   Scope: lib/ library files are under BSD-2-Clause; CLI/other files are GPL-2.0-or-later.
+   SHA-256: 496f7c6aec7b70791318d415cf9782cc61a5cbdf05895ae3188330714c548ac6
+   Upstream package: https://mirror.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-lz4-1.11.1-3-any.pkg.tar.zst
+   Source archive: https://repo.msys2.org/mingw/sources/mingw-w64-lz4-1.11.1-3.src.tar.zst
+
+6. liblzma-5.dll (xz 5.8.5-1)
+   License: 0BSD AND LGPL-2.1-or-later AND GPL-2.0-or-later
+   Scope: liblzma library is under 0BSD; getopt_long fallback LGPL-2.1-or-later;
+          shell scripts GPL-2.0-or-later.
+   SHA-256: 36e22b60759fd5e4882b97ce7af2786a1708a9ddb308d31500720b00c9852600
+   Upstream package: https://mirror.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-xz-5.8.5-1-any.pkg.tar.zst
+
+7. libzstd.dll (zstd 1.6.0-1)
+   License: BSD-3-Clause OR GPL-2.0-or-later (elected under BSD-3-Clause where applicable)
+   SHA-256: 5270c7497d3f91b4508bd66e4a30b983252dc7f78b9d6e22261782050b0bab66
+   Upstream package: https://mirror.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-zstd-1.6.0-1-any.pkg.tar.zst
+
+Full upstream license texts, including GPLv3 COPYING, LGPLv2.1 COPYING.LIB,
+LGPLv3 COPYING.LESSERv3, and GPLv2 texts for all 26 OCR packages (31 PE
+binaries, all Authenticode NotSigned as of 2026-12-31), are contained in:
+  deploy/ocr/THIRD-PARTY-NOTICES.txt
+
+==========================================================================
+2. OTHER MATERIAL THIRD-PARTY NOTICES (INTERIM)
+==========================================================================
+
+Tesseract OCR 5.5.6 and English Language Model (Apache-2.0)
+  Engine: https://github.com/tesseract-ocr/tesseract/releases/tag/5.5.6
+  Model:  https://github.com/tesseract-ocr/tessdata_fast/tree/87416418657359cb625c412a48b6e1d6d41c29bd
+  This software is based in part on the work of the Independent JPEG Group.
+
+Internal Data Plane Candidate Services (deploy/internal-data-plane.candidate-lock.json)
+  All services remain production_approved: false pending legal/release gates.
+
+- Podman 6.0.1 (Apache-2.0)
+  https://github.com/containers/podman/releases/tag/v6.0.1
+  Redistribution review: pending_counsel_signoff.
+
+- PostgreSQL 18.4 (PostgreSQL License)
+  docker.io/library/postgres@sha256:774521500f4c22761b25a6bdb772a0a3c2e8dd32468210bdad9231c5752ea398
+
+- Redis 8.8.0 (AGPL-3.0-selected-from-tri-license)
+  docker.io/library/redis@sha256:2838d5524559494f6f1cd66e97e76b200d64a633a8614200620755ed395daf32
+  Redistribution review: pending_counsel_signoff.
+  Planned migration (OG-05): replace with Valkey 8.x (BSD-3-Clause).
+
+- Neo4j Community 5.26.28 (GPL-3.0)
+  docker.io/library/neo4j@sha256:4bae36aff76271e27fd6a6ed0835413f86a284cd179cfb1cb7d188f5f7533aca
+  Redistribution review: pending_counsel_signoff.
+
+- ChromaDB 1.5.9 (Apache-2.0)
+  docker.io/chromadb/chroma@sha256:1e0b73a187a28757c572acba508c46f48c9e8b0acaf5c20e6d95cdedce1acdf6
+  Rust single-node server binary; Python SDK removed.
+
+- SeaweedFS 4.40-dle.1 (Apache-2.0, MODIFIED BUILD)
+  Upstream project: https://github.com/seaweedfs/seaweedfs/releases/tag/4.40
+  Upstream revision: 875cd1f67ea25e8965a4f5ba1e6aaf501ba6b6fa
+  Build recipe: deploy/seaweedfs/Dockerfile
+  Modification notice: DataLogicEngine rebuilds SeaweedFS 4.40 with
+    google.golang.org/grpc updated from v1.81.1 to v1.82.1 to remediate
+    GHSA-hrxh-6v49-42gf. The SeaweedFS name and marks are not an endorsement.
+  Known unscored maintenance notice: GO-2026-5932 (unmaintained openpgp
+    package) retained without suppression; pending_counsel_signoff.
+
+Frontend npm Lock File-Evidence Exceptions (frontend/package-lock.json)
+  Recorded in .github/workflows/license_inventory.py:
+- browser-assert 1.2.1 — MIT (package/LICENSE heading)
+- xmlhttprequest-ssl 2.1.2 — MIT (package/package.json licenses[0].type)
+
+Python Lock (requirements.lock)
+  Exact hashed pins lack embedded license fields. See docs/THIRD_PARTY_LICENSES.md
+  and docs/VULNERABILITY_MANAGEMENT.md for packages missing RECORD-verified
+  license files (status: pending_counsel_signoff).
+
+==========================================================================
+3. NO WARRANTY / NON-ENDORSEMENT
+==========================================================================
+
+Third-party components are provided "AS IS" under their respective licenses,
+without warranty of any kind except as stated in those licenses. Names and
+trademarks of third-party projects remain the property of their respective
+owners and do not imply endorsement of DataLogicEngine.

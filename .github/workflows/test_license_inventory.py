@@ -48,6 +48,18 @@ def npm_lock(path="node_modules/example", **fields):
     }
 
 
+def ocr_notice_block(name="example 1.0-1", files="example.dll", lic="MIT"):
+    return (
+        "==========================================================================\n"
+        f"{name}\n"
+        "==========================================================================\n"
+        "\n"
+        f"Included files   {files}\n"
+        f"Package license  {lic}\n"
+        "Package URL      https://example.invalid/example.pkg.tar.zst\n"
+    )
+
+
 class LicenseInventoryTests(unittest.TestCase):
     def test_all_services_including_additional_roles_are_checked(self):
         lock = service_lock()
@@ -155,6 +167,8 @@ class LicenseInventoryTests(unittest.TestCase):
             (root / "deploy/internal-data-plane.candidate-lock.json").write_text(
                 json.dumps(service_lock())
             )
+            (root / "deploy/ocr").mkdir()
+            (root / "deploy/ocr/THIRD-PARTY-NOTICES.txt").write_text(ocr_notice_block())
             (root / "requirements.lock").write_text(f"example==1 --hash=sha256:{HASH}")
             (root / "frontend").mkdir()
             lock = root / "frontend/package-lock.json"
@@ -172,6 +186,45 @@ class LicenseInventoryTests(unittest.TestCase):
             self.assertIn("Duplicate key", json.loads(output.read_text())["error"])
             lock.unlink()
             self.assertEqual(inventory.main(args), 1)
+
+    def test_ocr_notices_inventory_rejects_noassertion_and_invalid_entries(self):
+        parsed = inventory.ocr_notices_inventory(ocr_notice_block())
+        self.assertEqual(parsed["package_count"], 1)
+        self.assertEqual(parsed["packages"]["example 1.0-1"]["license"], "MIT")
+        for invalid_lic in ("NOASSERTION", "UNKNOWN", "NONE", "N/A", "UNLICENSED", " "):
+            with (
+                self.subTest(license=invalid_lic),
+                self.assertRaisesRegex(ValueError, "license"),
+            ):
+                inventory.ocr_notices_inventory(ocr_notice_block(lic=invalid_lic))
+        with self.assertRaisesRegex(ValueError, "duplicate"):
+            inventory.ocr_notices_inventory(
+                ocr_notice_block() + "\n" + ocr_notice_block()
+            )
+        with self.assertRaisesRegex(ValueError, "no package license"):
+            inventory.ocr_notices_inventory("empty notices")
+        with self.assertRaisesRegex(ValueError, "malformed"):
+            inventory.ocr_notices_inventory("Package license  MIT\n")
+
+    def test_repo_ocr_notices_have_no_unresolved_noassertion(self):
+        notices_path = inventory.ROOT / "deploy/ocr/THIRD-PARTY-NOTICES.txt"
+        result = inventory.ocr_notices_inventory(notices_path.read_text("utf-8"))
+        self.assertEqual(result["package_count"], 26)
+        expected = {
+            "bzip2 1.0.8-4": "bzip2-1.0.6",
+            "libb2 0.98.1-3": "CC0-1.0",
+            "libiconv 1.19.1-1": "GPL-3.0-or-later AND LGPL-2.1-or-later",
+            "libjpeg-turbo 3.2.2-1": "IJG AND BSD-3-Clause AND Zlib",
+            "libpng 1.6.59-2": "libpng-2.0",
+        }
+        for pkg, expected_license in expected.items():
+            with self.subTest(package=pkg):
+                self.assertEqual(result["packages"][pkg]["license"], expected_license)
+                self.assertIn("NOASSERTION", result["packages"][pkg]["upstream_spdx"])
+        root_notices = (inventory.ROOT / "THIRD-PARTY-NOTICES.txt").read_text("utf-8")
+        self.assertIn("OG-05", root_notices)
+        self.assertIn("libiconv-2.dll", root_notices)
+        self.assertIn("three (3) years", root_notices)
 
 
 if __name__ == "__main__":
