@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Document version | v1.0.1 |
+| Document version | v1.0.3 |
 | Last reviewed | 2026-12-31 |
 | Applies to | `.github/workflows/ci.yml` |
 

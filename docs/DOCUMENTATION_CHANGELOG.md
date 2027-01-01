@@ -6,17 +6,37 @@
 |---|---|
 | Document ID | DLE-00-005 |
 | Title | Documentation collection changelog |
-| Document version | v1.0.51 |
+| Document version | v1.0.52 |
 | Last updated | 2026-12-31 |
 | Status | Reference |
 | Owner | Platform Engineering |
 | Audience | Readers, maintainers and reviewers |
 | Product version | 4.6.0 |
-| Collection release | 2026.12.31.19 |
+| Collection release | 2026.12.31.20 |
 
 Generated from the [document register](document-register.json).
 
 See the [application changelog](../CHANGELOG.md) for product changes.
+
+## 2026.12.31.20 · Application 4.6.0
+
+Phase 7 Wave 7C: UP-7.17 zero core->backend inversions, UP-7.13 safe modularization, UP-7.14/7.15 strict mypy/ruff/CI gates, CR-D5 refresh
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.52 | Document register |
+| DLE-00-004 | 1.0.52 | Master documentation index |
+| DLE-00-005 | 1.0.52 | Documentation collection changelog |
+| DLE-00-006 | 1.0.52 | Documentation portal |
+| DLE-00-007 | 2.20.53 | Collection version |
+| DLE-00-008 | 1.0.52 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.51 | Governed trace explorer |
+| DLE-07-013 | 1.0.3 | CI QUALITY POLICY |
+| DLE-90-002 | 1.0.52 | Documentation bill of materials |
+| DLE-90-003 | 1.0.52 | Documentation disposition crosswalk |
+| DLE-90-004 | 1.8.6 | File inventory |
+| DLE-ASR-003 | 1.5.10 | AI system card and evaluation report |
+| DLE-ENG-001 | 5.4.7 | System architecture description |
 
 ## 2026.12.31.19 · Application 4.6.0
 
