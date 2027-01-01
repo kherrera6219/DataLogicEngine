@@ -204,7 +204,18 @@ def persist_governed_trace(
             logger.warning("Cannot persist non-UUID governed trace ID: %s", run_id)
             return False
 
-        from backend.observability.context import current_correlation_id
+        from backend.observability.context import (
+            current_correlation_id,
+            current_parent_span_id,
+            current_span_id,
+            current_trace_flags,
+            current_trace_id,
+            format_traceparent,
+            is_valid_span_id,
+            is_valid_trace_id,
+            span_id_from_seed,
+            trace_id_from_run_id,
+        )
 
         observed_correlation_id = current_correlation_id()
         correlation_id = (
@@ -212,6 +223,24 @@ def persist_governed_trace(
             if observed_correlation_id not in {"", "startup", "unknown"}
             else None
         )
+        observed_trace_id = current_trace_id()
+        w3c_trace_id = (
+            observed_trace_id
+            if is_valid_trace_id(observed_trace_id)
+            else trace_id_from_run_id(str(trace_run_id))
+        )
+        observed_span_id = current_span_id()
+        observed_parent_span_id = current_parent_span_id()
+        incoming_parent_span_id = (
+            observed_span_id
+            if is_valid_span_id(observed_span_id)
+            else (
+                observed_parent_span_id
+                if is_valid_span_id(observed_parent_span_id)
+                else None
+            )
+        )
+        w3c_trace_flags = current_trace_flags()
 
         metadata = _mapping(sdk_result.get("metadata"))
         dmrf = _mapping(metadata.get("dmrf"))
@@ -317,6 +346,15 @@ def persist_governed_trace(
                     "query_digest": dmrf.get("query_digest"),
                     "tier": dmrf.get("tier"),
                 },
+                "w3c_trace_id": w3c_trace_id,
+                "w3c_parent_span_id": incoming_parent_span_id,
+                "traceparent": (
+                    format_traceparent(
+                        w3c_trace_id, incoming_parent_span_id, w3c_trace_flags
+                    )
+                    if incoming_parent_span_id is not None
+                    else None
+                ),
             }
         )
         run.data_snapshot = snapshot
@@ -343,6 +381,7 @@ def persist_governed_trace(
         stage_by_name: dict[str, uuid.UUID] = {}
         previous_layer_span_id: uuid.UUID | None = None
         previous_layer_index: int | None = None
+        previous_w3c_span_id: str | None = incoming_parent_span_id
         for index, item in enumerate(trace):
             name = str(item.get("stage_name") or item.get("ka_id") or f"stage_{index}")
             stage_id = gateway._parse_uuid_or_none(item.get("stage_id")) or _stable(
@@ -401,6 +440,7 @@ def persist_governed_trace(
                     started or run.completed_at or datetime.now(UTC)
                 )
                 span_record.end_time = completed
+                w3c_span_id = span_id_from_seed(f"{w3c_trace_id}:{span_id}")
                 span_record.tags = {
                     "layer": f"L{layer_index}",
                     "layer_index": layer_index,
@@ -414,11 +454,18 @@ def persist_governed_trace(
                         if previous_layer_index is not None
                         else None
                     ),
+                    "trace_id": w3c_trace_id,
+                    "w3c_span_id": w3c_span_id,
+                    "parent_span_id": previous_w3c_span_id,
+                    "traceparent": format_traceparent(
+                        w3c_trace_id, w3c_span_id, w3c_trace_flags
+                    ),
                     "span_kind": "local_trace_span",
                     "otlp_exported": False,
                 }
                 previous_layer_span_id = span_id
                 previous_layer_index = layer_index
+                previous_w3c_span_id = w3c_span_id
 
         retrieval_stage = stage_by_name.get(
             "layer_2_retrieve_context",

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import deque
 import math
 import time
 from threading import Condition, Lock
@@ -76,6 +77,7 @@ class GatewayPrometheusMetrics:
             bucket: 0 for bucket in _GOVERNANCE_SCORE_BUCKETS
         }
         self._circuit_breaker_state: dict[str, int] = {}
+        self._outcome_events: deque[tuple[float, str, bool]] = deque(maxlen=100_000)
 
     def record_usage(
         self,
@@ -124,6 +126,49 @@ class GatewayPrometheusMetrics:
         with self._lock:
             self._circuit_breaker_state[label] = value
 
+    def record_outcome(
+        self,
+        provider: str | None,
+        *,
+        is_error: bool,
+        now: float | None = None,
+    ) -> None:
+        """Record one timestamped request outcome for local burn-rate SLO evaluation."""
+        label = _provider_label(provider)
+        ts = time.time() if now is None else float(now)
+        with self._lock:
+            self._outcome_events.append((ts, label, bool(is_error)))
+
+    def window_error_rate(
+        self,
+        window_seconds: float,
+        *,
+        provider: str | None = None,
+        now: float | None = None,
+    ) -> dict[str, float | int | None]:
+        """Compute total requests, errors, and error rate over a trailing window."""
+        window = max(1.0, float(window_seconds))
+        ts = time.time() if now is None else float(now)
+        cutoff = ts - window
+        target_label = _provider_label(provider) if provider is not None else None
+        total = 0
+        errors = 0
+        with self._lock:
+            for event_ts, label, is_error in self._outcome_events:
+                if event_ts < cutoff or event_ts > ts:
+                    continue
+                if target_label is not None and label != target_label:
+                    continue
+                total += 1
+                if is_error:
+                    errors += 1
+        return {
+            "window_seconds": window,
+            "total": total,
+            "errors": errors,
+            "error_rate": (errors / total) if total > 0 else None,
+        }
+
     def reset(self) -> None:
         with self._lock:
             self._tokens_in.clear()
@@ -134,6 +179,7 @@ class GatewayPrometheusMetrics:
                 bucket: 0 for bucket in _GOVERNANCE_SCORE_BUCKETS
             }
             self._circuit_breaker_state.clear()
+            self._outcome_events.clear()
 
     def snapshot(self) -> _GatewayMetricsSnapshot:
         with self._lock:

@@ -88,6 +88,14 @@ from backend.llm_gateway.provider_errors import (
     ProviderFailureClass,
     classify_provider_failure,
 )
+from backend.observability.context import (
+    bound_trace_span,
+    current_parent_span_id,
+    current_span_id,
+    current_trace_id,
+    is_valid_trace_id,
+    trace_id_from_run_id,
+)
 from backend.runtime.metrics import GATEWAY_PROMETHEUS_METRICS
 
 logger = logging.getLogger(__name__)
@@ -175,6 +183,12 @@ class GovernedExecutionOrchestrator:
         context = GovernedContext(request=request)
         request.metadata["_trace_id"] = context.trace_id
         token = _ACTIVE_TRACE.set(context.trace_id)
+        active_w3c_trace_id = (
+            current_trace_id()
+            if is_valid_trace_id(current_trace_id())
+            else trace_id_from_run_id(context.trace_id)
+        )
+        parent_w3c_span_id = current_span_id() or current_parent_span_id()
         server_deadline = self._bounded_int(
             os.environ.get("GOVERNED_REQUEST_DEADLINE_SECONDS"), 240, 5, 300
         )
@@ -192,32 +206,36 @@ class GovernedExecutionOrchestrator:
         execution_task: asyncio.Task[GovernedResult] | None = None
         cancellation_task: asyncio.Task[bool] | None = None
         try:
-            execution_task = asyncio.create_task(self._execute(context))
-            cancellation_task = asyncio.create_task(
-                context.cancellation_entry.event.wait()
-            )
-            async with asyncio.timeout(requested_deadline):
-                done, _ = await asyncio.wait(
-                    {execution_task, cancellation_task},
-                    return_when=asyncio.FIRST_COMPLETED,
+            with bound_trace_span(
+                trace_id=active_w3c_trace_id,
+                parent_span_id=parent_w3c_span_id,
+            ):
+                execution_task = asyncio.create_task(self._execute(context))
+                cancellation_task = asyncio.create_task(
+                    context.cancellation_entry.event.wait()
                 )
-                if cancellation_task in done:
-                    execution_task.cancel()
-                    with suppress(asyncio.CancelledError):
-                        await execution_task
-                    return await self._failure(
-                        context,
-                        kind=GovernedFailureKind.CANCELLED,
-                        code="REQUEST_CANCELLED",
-                        message="Request cancelled",
-                        stage=context.stages[-1].name
-                        if context.stages
-                        else "admission",
+                async with asyncio.timeout(requested_deadline):
+                    done, _ = await asyncio.wait(
+                        {execution_task, cancellation_task},
+                        return_when=asyncio.FIRST_COMPLETED,
                     )
-                cancellation_task.cancel()
-                with suppress(asyncio.CancelledError):
-                    await cancellation_task
-                return await execution_task
+                    if cancellation_task in done:
+                        execution_task.cancel()
+                        with suppress(asyncio.CancelledError):
+                            await execution_task
+                        return await self._failure(
+                            context,
+                            kind=GovernedFailureKind.CANCELLED,
+                            code="REQUEST_CANCELLED",
+                            message="Request cancelled",
+                            stage=context.stages[-1].name
+                            if context.stages
+                            else "admission",
+                        )
+                    cancellation_task.cancel()
+                    with suppress(asyncio.CancelledError):
+                        await cancellation_task
+                    return await execution_task
         except _PreferencesUnavailable:
             logger.warning(
                 "Account AI preferences unavailable for trace %s", context.trace_id

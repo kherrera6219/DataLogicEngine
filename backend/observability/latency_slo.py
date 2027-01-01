@@ -9,6 +9,7 @@ from typing import Any, Dict
 
 from backend.llm_gateway.latency_metrics import ai_latency_metrics_snapshot
 from backend.mcp_server.connector_metrics import connector_metrics_snapshot
+from backend.runtime.metrics import GATEWAY_PROMETHEUS_METRICS, GatewayPrometheusMetrics
 
 
 def _float_env(name: str, default: float) -> float:
@@ -215,4 +216,152 @@ def latency_slo_prometheus_lines(prefix: str = "datalogicengine") -> list[str]:
             f"{prefix}_connector_latency_slo_violation{labels} {int(data['p99_violation']) if data['active'] else 'NaN'}"
         )
 
+    lines.extend(burn_rate_prometheus_lines(prefix=prefix))
+    return lines
+
+
+def _error_budget_rate() -> float:
+    target = _float_env("ERROR_BUDGET_SLO_TARGET", 0.999)
+    bounded = max(0.0, min(0.999999, target))
+    return max(1e-6, 1.0 - bounded)
+
+
+def evaluate_burn_rate_alerts(
+    *,
+    error_budget_rate: float | None = None,
+    now: float | None = None,
+    metrics: GatewayPrometheusMetrics | None = None,
+    min_samples: int | None = None,
+    provider: str | None = None,
+) -> Dict[str, Any]:
+    """Evaluate Google SRE multi-window burn-rate alerts from local outcome counters.
+
+    Tiers require BOTH short and long windows to exceed the burn-rate threshold
+    and contain at least ``min_samples`` observations before firing.
+    """
+    budget = (
+        max(1e-6, min(1.0, float(error_budget_rate)))
+        if error_budget_rate is not None
+        else _error_budget_rate()
+    )
+    required_samples = (
+        max(1, int(min_samples))
+        if min_samples is not None
+        else max(
+            1,
+            _int_env("BURN_RATE_MIN_SAMPLES", _int_env("LATENCY_SLO_MIN_SAMPLES", 20)),
+        )
+    )
+    collector = metrics if metrics is not None else GATEWAY_PROMETHEUS_METRICS
+    tier_specs: tuple[tuple[str, str, float, float, float], ...] = (
+        (
+            "fast_burn",
+            "page",
+            _float_env("SLO_FAST_BURN_SHORT_SECONDS", 300.0),
+            _float_env("SLO_FAST_BURN_LONG_SECONDS", 3600.0),
+            _float_env("SLO_FAST_BURN_THRESHOLD", 14.4),
+        ),
+        (
+            "slow_burn",
+            "ticket",
+            _float_env("SLO_SLOW_BURN_SHORT_SECONDS", 1800.0),
+            _float_env("SLO_SLOW_BURN_LONG_SECONDS", 21600.0),
+            _float_env("SLO_SLOW_BURN_THRESHOLD", 6.0),
+        ),
+    )
+
+    tiers: Dict[str, Dict[str, Any]] = {}
+    any_firing = False
+    for tier_name, severity, short_seconds, long_seconds, threshold in tier_specs:
+        short_stats = collector.window_error_rate(
+            short_seconds, provider=provider, now=now
+        )
+        long_stats = collector.window_error_rate(
+            long_seconds, provider=provider, now=now
+        )
+        short_total = int(short_stats["total"] or 0)
+        long_total = int(long_stats["total"] or 0)
+        short_rate = short_stats["error_rate"]
+        long_rate = long_stats["error_rate"]
+        short_burn = (
+            float(short_rate) / budget if isinstance(short_rate, (int, float)) else None
+        )
+        long_burn = (
+            float(long_rate) / budget if isinstance(long_rate, (int, float)) else None
+        )
+        active = short_total >= required_samples and long_total >= required_samples
+        firing = bool(
+            active
+            and short_burn is not None
+            and long_burn is not None
+            and short_burn >= threshold
+            and long_burn >= threshold
+        )
+        any_firing = any_firing or firing
+        tiers[tier_name] = {
+            "severity": severity,
+            "threshold": threshold,
+            "active": active,
+            "firing": firing,
+            "status": (
+                "insufficient_samples" if not active else ("firing" if firing else "ok")
+            ),
+            "short_window": {
+                **short_stats,
+                "burn_rate": round(short_burn, 4) if short_burn is not None else None,
+            },
+            "long_window": {
+                **long_stats,
+                "burn_rate": round(long_burn, 4) if long_burn is not None else None,
+            },
+        }
+
+    return {
+        "slo_target": round(1.0 - budget, 6),
+        "error_budget_rate": budget,
+        "min_samples": required_samples,
+        "provider": provider or "all",
+        "any_firing": any_firing,
+        "tiers": tiers,
+    }
+
+
+def burn_rate_prometheus_lines(
+    prefix: str = "datalogicengine",
+    *,
+    error_budget_rate: float | None = None,
+    now: float | None = None,
+    metrics: GatewayPrometheusMetrics | None = None,
+    min_samples: int | None = None,
+    provider: str | None = None,
+) -> list[str]:
+    """Render local Prometheus gauges for multi-window SLO burn-rate alerts."""
+    evaluation = evaluate_burn_rate_alerts(
+        error_budget_rate=error_budget_rate,
+        now=now,
+        metrics=metrics,
+        min_samples=min_samples,
+        provider=provider,
+    )
+    lines = [
+        f"# HELP {prefix}_slo_error_budget_rate Configured error budget rate (1 - SLO target).",
+        f"# TYPE {prefix}_slo_error_budget_rate gauge",
+        f"{prefix}_slo_error_budget_rate {evaluation['error_budget_rate']:.6f}",
+        f"# HELP {prefix}_slo_burn_rate Observed error-budget burn rate per tier and window.",
+        f"# TYPE {prefix}_slo_burn_rate gauge",
+        f"# HELP {prefix}_slo_burn_rate_alert Multi-window SLO burn-rate alert state (1=firing, 0=ok, NaN=insufficient samples).",
+        f"# TYPE {prefix}_slo_burn_rate_alert gauge",
+    ]
+    for tier_name, data in sorted(evaluation["tiers"].items()):
+        for window_name in ("short", "long"):
+            window_data = data[f"{window_name}_window"]
+            burn_rate = window_data["burn_rate"]
+            rendered_rate = f"{burn_rate:.4f}" if burn_rate is not None else "NaN"
+            lines.append(
+                f'{prefix}_slo_burn_rate{{tier="{tier_name}",window="{window_name}"}} {rendered_rate}'
+            )
+        rendered_alert = str(int(data["firing"])) if data["active"] else "NaN"
+        lines.append(
+            f'{prefix}_slo_burn_rate_alert{{tier="{tier_name}",severity="{data["severity"]}"}} {rendered_alert}'
+        )
     return lines

@@ -20,7 +20,13 @@ from flask import Flask
 from backend.observability.context import (
     current_correlation_id,
     current_job_id,
+    current_parent_span_id,
     current_run_id,
+    current_span_id,
+    current_trace_id,
+    is_valid_span_id,
+    is_valid_trace_id,
+    parse_traceparent,
 )
 from backend.observability.redaction import (
     REDACTED_CONTENT,
@@ -125,6 +131,15 @@ class CustomJsonFormatter(logging.Formatter):
         ctx_run_id = current_run_id()
         if ctx_run_id is not None:
             log_record.setdefault("run_id", ctx_run_id)
+        ctx_trace_id = current_trace_id()
+        if ctx_trace_id is not None:
+            log_record.setdefault("trace_id", ctx_trace_id)
+        ctx_span_id = current_span_id()
+        if ctx_span_id is not None:
+            log_record.setdefault("span_id", ctx_span_id)
+        ctx_parent_span_id = current_parent_span_id()
+        if ctx_parent_span_id is not None:
+            log_record.setdefault("parent_span_id", ctx_parent_span_id)
 
         # Add request context if available (ultra-defensive)
         try:
@@ -137,6 +152,15 @@ class CustomJsonFormatter(logging.Formatter):
                 if "correlation_id" not in log_record:
                     log_record["correlation_id"] = g_correlation_id
                 log_record.setdefault("request_id", log_record["correlation_id"])
+                if "trace_id" not in log_record:
+                    parsed_tp = parse_traceparent(request.headers.get("traceparent"))
+                    if parsed_tp is not None:
+                        log_record["trace_id"] = parsed_tp[0]
+                        log_record.setdefault("parent_span_id", parsed_tp[1])
+                    else:
+                        g_trace_id = getattr(g, "trace_id", None)
+                        if g_trace_id:
+                            log_record["trace_id"] = g_trace_id
                 log_record["path"] = REDACTED_CONTENT
                 log_record["method"] = getattr(request, "method", "")
                 log_record["user_agent"] = REDACTED_CONTENT
@@ -158,7 +182,19 @@ class CustomJsonFormatter(logging.Formatter):
             "pii",
         }:
             log_record["message"] = REDACTED_CONTENT
-        return _redact_value_for_logging(log_record)
+        validated_trace = {
+            key: log_record[key]
+            for key in ("trace_id", "span_id", "parent_span_id")
+            if key in log_record
+            and isinstance(log_record[key], str)
+            and (
+                (key == "trace_id" and is_valid_trace_id(log_record[key]))
+                or (key != "trace_id" and is_valid_span_id(log_record[key]))
+            )
+        }
+        redacted = _redact_value_for_logging(log_record)
+        redacted.update(validated_trace)
+        return redacted
 
     def add_fields(self, log_record, record, message_dict):
         built_record = self._build_log_record(

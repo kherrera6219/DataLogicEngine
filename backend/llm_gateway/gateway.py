@@ -200,11 +200,89 @@ class _CircuitAttempt:
         self.breaker._finish(self, None)
 
 
+_CB_ADMIT_LUA = """
+local key = KEYS[1]
+local now = tonumber(ARGV[1])
+local recovery = tonumber(ARGV[2])
+local state = redis.call('HGET', key, 'state') or 'CLOSED'
+local gen = tonumber(redis.call('HGET', key, 'generation') or '0')
+local opened_at = tonumber(redis.call('HGET', key, 'opened_at') or '0')
+if state == 'CLOSED' then
+  return {1, 'CLOSED', gen, 0}
+end
+if state == 'OPEN' and (now - opened_at) > recovery then
+  redis.call('HSET', key, 'state', 'HALF_OPEN')
+  redis.call('EXPIRE', key, math.max(recovery * 2, 10))
+  return {1, 'HALF_OPEN', gen, 1}
+end
+return {0, state, gen, 0}
+"""
+
+_CB_FINISH_LUA = """
+local key = KEYS[1]
+local now = tonumber(ARGV[1])
+local recovery = tonumber(ARGV[2])
+local threshold = tonumber(ARGV[3])
+local outcome = ARGV[4]
+local attempt_gen = tonumber(ARGV[5])
+local has_attempt = tonumber(ARGV[6])
+local probing = tonumber(ARGV[7])
+local state = redis.call('HGET', key, 'state') or 'CLOSED'
+local gen = tonumber(redis.call('HGET', key, 'generation') or '0')
+local failures = tonumber(redis.call('HGET', key, 'failures') or '0')
+local ttl = math.max(recovery * 2, 10)
+if has_attempt == 0 then
+  if state ~= 'CLOSED' then
+    return {state, failures, gen}
+  end
+else
+  if attempt_gen ~= gen then
+    return {state, failures, gen}
+  end
+  if outcome == 'abandon' and probing == 0 then
+    return {state, failures, gen}
+  end
+end
+if outcome == 'success' then
+  if state == 'HALF_OPEN' then
+    gen = gen + 1
+  end
+  redis.call('HSET', key, 'state', 'CLOSED', 'failures', 0, 'generation', gen, 'opened_at', 0)
+  redis.call('EXPIRE', key, ttl)
+  return {'CLOSED', 0, gen}
+end
+if outcome == 'failure' then
+  failures = failures + 1
+end
+redis.call('HSET', key, 'failures', failures, 'opened_at', now)
+if state == 'HALF_OPEN' or failures >= threshold then
+  gen = gen + 1
+  state = 'OPEN'
+  redis.call('HSET', key, 'state', 'OPEN', 'generation', gen)
+end
+redis.call('EXPIRE', key, ttl)
+return {state, failures, gen}
+"""
+
+_CB_REDIS_FALLBACK_ERRORS = (OSError, RuntimeError, ValueError, TypeError)
+
+
 class CircuitBreaker:
-    """Reject late outcomes from before an outage or an earlier recovery probe."""
+    """Reject late outcomes from before an outage or an earlier recovery probe.
+
+    Optionally backs state with atomic Redis TTL Lua scripts when a Redis client
+    is provided, falling back cleanly to local thread-safe state if Redis is
+    unconfigured or unreachable.
+    """
 
     def __init__(
-        self, name: str, failure_threshold: int = 5, recovery_timeout: int = 60
+        self,
+        name: str,
+        failure_threshold: int = 5,
+        recovery_timeout: int = 60,
+        *,
+        redis_client: Any = None,
+        key_prefix: str = "dle:cb",
     ):
         self.name = name
         self.failure_threshold = failure_threshold
@@ -214,10 +292,107 @@ class CircuitBreaker:
         self.last_failure_time: Optional[datetime] = None
         self._lock = Lock()
         self._generation = 0
+        self._redis = redis_client
+        self._redis_key = f"{str(key_prefix).strip() or 'dle:cb'}:{name}"
+        self._last_redis_error: Optional[str] = None
         self._legacy_attempt: ContextVar[_CircuitAttempt | None] = ContextVar(
             "legacy_circuit_attempt", default=None
         )
         self._legacy_probe: _CircuitAttempt | None = None
+
+    @property
+    def backend_mode(self) -> str:
+        """Report whether the breaker is local-only, Redis-backed, or in fallback."""
+        if self._redis is None:
+            return "local"
+        if self._last_redis_error is not None:
+            return "local_fallback"
+        return "redis"
+
+    @property
+    def last_redis_error(self) -> Optional[str]:
+        return self._last_redis_error
+
+    def _redis_admit(self) -> tuple[bool, _CircuitAttempt | None]:
+        if self._redis is None:
+            return False, None
+        now_ts = datetime.now(UTC).timestamp()
+        try:
+            allowed_raw, state_raw, gen_raw, probing_raw = self._redis.eval(
+                _CB_ADMIT_LUA,
+                1,
+                self._redis_key,
+                now_ts,
+                self.recovery_timeout,
+            )
+            state_str = (
+                state_raw.decode("utf-8")
+                if isinstance(state_raw, bytes)
+                else str(state_raw)
+            )
+            self.state = state_str
+            self._generation = int(gen_raw)
+            self._last_redis_error = None
+            if not int(allowed_raw):
+                return True, None
+            return True, _CircuitAttempt(self, self._generation, bool(int(probing_raw)))
+        except _CB_REDIS_FALLBACK_ERRORS as exc:
+            self._last_redis_error = type(exc).__name__
+            logger.warning(
+                "CircuitBreaker Redis admit failed for %s (%s); using local state",
+                self.name,
+                self._last_redis_error,
+            )
+            return False, None
+
+    def _redis_finish(
+        self, attempt: _CircuitAttempt | None, success: bool | None
+    ) -> bool:
+        if self._redis is None:
+            return False
+        outcome = (
+            "success" if success else ("failure" if success is False else "abandon")
+        )
+        now_ts = datetime.now(UTC).timestamp()
+        try:
+            state_raw, failures_raw, gen_raw = self._redis.eval(
+                _CB_FINISH_LUA,
+                1,
+                self._redis_key,
+                now_ts,
+                self.recovery_timeout,
+                self.failure_threshold,
+                outcome,
+                attempt.generation if attempt is not None else 0,
+                1 if attempt is not None else 0,
+                1 if (attempt is not None and attempt.probing) else 0,
+            )
+            state_str = (
+                state_raw.decode("utf-8")
+                if isinstance(state_raw, bytes)
+                else str(state_raw)
+            )
+            prev_state = self.state
+            self.state = state_str
+            self.failures = int(failures_raw)
+            self._generation = int(gen_raw)
+            if outcome == "failure":
+                self.last_failure_time = datetime.now(UTC)
+            elif outcome == "success":
+                self.last_failure_time = None
+            self._last_redis_error = None
+            if self.state == "OPEN" and prev_state != "OPEN":
+                logger.error("Provider circuit opened")
+            GATEWAY_PROMETHEUS_METRICS.set_circuit_breaker_state(self.name, self.state)
+            return True
+        except _CB_REDIS_FALLBACK_ERRORS as exc:
+            self._last_redis_error = type(exc).__name__
+            logger.warning(
+                "CircuitBreaker Redis finish failed for %s (%s); using local state",
+                self.name,
+                self._last_redis_error,
+            )
+            return False
 
     def acquire_attempt(self, stack: ExitStack) -> _CircuitAttempt | None:
         """Admit one call and attach cleanup to that exact attempt."""
@@ -228,6 +403,9 @@ class CircuitBreaker:
             return attempt
 
     def _admit(self) -> _CircuitAttempt | None:
+        handled, redis_attempt = self._redis_admit()
+        if handled:
+            return redis_attempt
         if self.state == "CLOSED":
             return _CircuitAttempt(self, self._generation, False)
         if (
@@ -242,17 +420,24 @@ class CircuitBreaker:
 
     def _finish(self, attempt: _CircuitAttempt | None, success: bool | None) -> None:
         with self._lock:
+            if attempt is not None:
+                if attempt.settled:
+                    return
+                attempt.settled = True
+                if attempt is self._legacy_probe:
+                    self._legacy_probe = None
+                if success is None and not attempt.probing:
+                    return
+            if self._redis_finish(attempt, success):
+                return
             if attempt is None:
                 # Legacy callers can report a failure without a prior admission.
                 # They cannot resolve an outage or take over a leased probe.
                 if self.state != "CLOSED":
                     return
             else:
-                if attempt.settled or attempt.generation != self._generation:
+                if attempt.generation != self._generation:
                     return
-                attempt.settled = True
-                if attempt is self._legacy_probe:
-                    self._legacy_probe = None
                 if success is None and not attempt.probing:
                     return
             if success:
@@ -426,7 +611,20 @@ class LLMGateway:
     def _get_circuit_breaker(self, provider_id: str) -> CircuitBreaker:
         with self._breaker_registry_lock:
             if provider_id not in self._circuit_breakers:
-                self._circuit_breakers[provider_id] = CircuitBreaker(provider_id)
+                redis_client = getattr(self, "_redis_client", None)
+                if redis_client is None:
+                    try:
+                        from flask import current_app, has_app_context
+
+                        if has_app_context():
+                            redis_client = current_app.extensions.get(
+                                "dle_redis_client"
+                            )
+                    except (ImportError, RuntimeError):
+                        redis_client = None
+                self._circuit_breakers[provider_id] = CircuitBreaker(
+                    provider_id, redis_client=redis_client
+                )
             return self._circuit_breakers[provider_id]
 
     @classmethod

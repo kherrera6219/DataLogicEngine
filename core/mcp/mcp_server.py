@@ -13,6 +13,13 @@ import time
 from typing import Dict, List, Optional, Any, Callable
 import logging
 
+from backend.observability.context import (
+    bound_trace_span,
+    current_parent_span_id,
+    current_span_id,
+    current_trace_id,
+    parse_traceparent,
+)
 from core.mcp.connector_metrics import infer_connector_id, record_connector_execution
 from core.mcp.contract_validation import (
     ContractValidationError,
@@ -325,59 +332,79 @@ class MCPServer(MCPRequestHandler):
 
         started = time.perf_counter()
         success = False
-        try:
-            handler = self.tool_handlers[tool_name]
-            call_arguments = dict(arguments or {})
-            call_arguments["_execution_context"] = parsed_context.to_dict()
-
-            handler_result = handler(call_arguments)
-            if inspect.isawaitable(handler_result):
-                result = await handler_result
-            else:
-                result = handler_result
+        incoming_trace_id = current_trace_id()
+        incoming_parent_span_id = current_span_id() or current_parent_span_id()
+        if isinstance(execution_context, dict):
+            parsed_tp = parse_traceparent(execution_context.get("traceparent"))
+            if parsed_tp is not None:
+                incoming_trace_id = incoming_trace_id or parsed_tp[0]
+                incoming_parent_span_id = incoming_parent_span_id or parsed_tp[1]
+            elif execution_context.get("trace_id") and incoming_trace_id is None:
+                incoming_trace_id = str(execution_context["trace_id"])
+            if (
+                execution_context.get("parent_span_id")
+                and incoming_parent_span_id is None
+            ):
+                incoming_parent_span_id = str(execution_context["parent_span_id"])
+        with bound_trace_span(
+            trace_id=incoming_trace_id,
+            parent_span_id=incoming_parent_span_id,
+        ):
             try:
-                validate_tool_result(
-                    tool_name, tool_definition.metadata.get("output_schema"), result
+                handler = self.tool_handlers[tool_name]
+                call_arguments = dict(arguments or {})
+                call_arguments["_execution_context"] = parsed_context.to_dict()
+
+                handler_result = handler(call_arguments)
+                if inspect.isawaitable(handler_result):
+                    result = await handler_result
+                else:
+                    result = handler_result
+                try:
+                    validate_tool_result(
+                        tool_name, tool_definition.metadata.get("output_schema"), result
+                    )
+                except ContractValidationError as exc:
+                    raise MCPError(MCPErrorCode.TOOL_EXECUTION_ERROR, str(exc)) from exc
+                success = True
+
+                receipt = self._audit_tool_call(
+                    tool_name, arguments, parsed_context, status="success"
                 )
-            except ContractValidationError as exc:
-                raise MCPError(MCPErrorCode.TOOL_EXECUTION_ERROR, str(exc)) from exc
-            success = True
-
-            receipt = self._audit_tool_call(
-                tool_name, arguments, parsed_context, status="success"
-            )
-            payload: dict[str, Any] = {
-                "content": [{"type": "text", "text": str(result)}]
-            }
-            if receipt:
-                payload["_meta"] = {
-                    "audit_status": "degraded",
-                    "audit_reference": receipt,
+                payload: dict[str, Any] = {
+                    "content": [{"type": "text", "text": str(result)}]
                 }
-            return payload
-        except Exception as e:
-            self._audit_tool_call(
-                tool_name,
-                arguments,
-                parsed_context,
-                status="failure",
-                error_code=type(e).__name__,
-            )
-
-            logger.error("Tool execution error (%s): %s", tool_name, type(e).__name__)
-            raise MCPError(
-                MCPErrorCode.TOOL_EXECUTION_ERROR, "Tool execution failed"
-            ) from e
-        finally:
-            record_connector_execution(
-                tool_name=tool_name,
-                connector_id=infer_connector_id(
+                if receipt:
+                    payload["_meta"] = {
+                        "audit_status": "degraded",
+                        "audit_reference": receipt,
+                    }
+                return payload
+            except Exception as e:
+                self._audit_tool_call(
                     tool_name,
-                    declared_connector=tool_definition.metadata.get("connector"),
-                ),
-                duration_ms=(time.perf_counter() - started) * 1000.0,
-                success=success,
-            )
+                    arguments,
+                    parsed_context,
+                    status="failure",
+                    error_code=type(e).__name__,
+                )
+
+                logger.error(
+                    "Tool execution error (%s): %s", tool_name, type(e).__name__
+                )
+                raise MCPError(
+                    MCPErrorCode.TOOL_EXECUTION_ERROR, "Tool execution failed"
+                ) from e
+            finally:
+                record_connector_execution(
+                    tool_name=tool_name,
+                    connector_id=infer_connector_id(
+                        tool_name,
+                        declared_connector=tool_definition.metadata.get("connector"),
+                    ),
+                    duration_ms=(time.perf_counter() - started) * 1000.0,
+                    success=success,
+                )
 
     async def _handle_prompts_list(self, params: Dict[str, Any]) -> Dict[str, Any]:
         """Handle prompts list request"""
@@ -462,6 +489,15 @@ class MCPServer(MCPRequestHandler):
             }
             if error_code is not None:
                 details["error_code"] = error_code
+            trace_id = current_trace_id()
+            span_id = current_span_id()
+            parent_span_id = current_parent_span_id()
+            if trace_id is not None:
+                details["trace_id"] = trace_id
+            if span_id is not None:
+                details["span_id"] = span_id
+            if parent_span_id is not None:
+                details["parent_span_id"] = parent_span_id
             user_id = getattr(execution_context, "user_id", None)
             from extensions import audit_logger
 
