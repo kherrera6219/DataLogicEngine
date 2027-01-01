@@ -18,8 +18,10 @@ from core.mcp.mcp_client import MCPClient
 from core.mcp.mcp_manager import MCPManager
 from core.mcp.mcp_protocol import MCPError
 from core.mcp.process_containment import (
+    ConnectorIsolationError,
     _delete_appcontainer_profile,
     _descendant_process_ids,
+    validate_stdio_env,
 )
 from tests.fixtures.connector_acl import prepare_compatible_acl
 
@@ -342,3 +344,19 @@ def test_manager_cancels_named_in_flight_operation(stdio_runtime, tmp_path):
         assert outcome
     finally:
         manager.shutdown()
+
+
+@pytest.mark.parametrize(
+    ("env_key", "env_value"),
+    [
+        ("PYTHONPATH", "C:\\evil"),
+        ("pythonstartup", "C:\\evil\\init.py"),
+        ("NODE_OPTIONS", "--require C:\\evil.js"),
+        ("PATH", "C:\\evil\\bin"),
+        ("LD_PRELOAD", "/tmp/evil.so"),
+        ("SystemRoot", "C:\\evil-windows"),
+    ],
+)
+def test_stdio_env_blocks_loader_and_system_root_overrides(env_key, env_value):
+    with pytest.raises(ConnectorIsolationError, match="Blocked environment variable"):
+        validate_stdio_env({env_key: env_value}, allow_host_system_dirs=True)

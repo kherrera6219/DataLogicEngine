@@ -8,11 +8,37 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any
 import uuid
+
+
+BLOCKED_ENV_OVERRIDE_NAMES = frozenset(
+    {
+        "PYTHONPATH",
+        "PYTHONSTARTUP",
+        "PYTHONHOME",
+        "PYTHONUSERBASE",
+        "NODE_OPTIONS",
+        "NODE_PATH",
+        "PATH",
+        "PATHEXT",
+        "COMSPEC",
+        "LD_PRELOAD",
+        "LD_LIBRARY_PATH",
+        "DYLD_INSERT_LIBRARIES",
+        "DYLD_LIBRARY_PATH",
+        "SYSTEMROOT",
+        "WINDIR",
+    }
+)
+_HOST_MATCH_ENV_NAMES = frozenset({"SYSTEMROOT", "WINDIR"})
+_ALLOWED_WINDOWS_EXECUTABLE_SUFFIXES = frozenset({".exe"})
+_DISALLOWED_WINDOWS_SYSTEM_DIRS = frozenset(
+    {"system32", "syswow64", "windowspowershell", "powershell"}
+)
 
 
 JOB_OBJECT_LIMIT_PROCESS_MEMORY = 0x00000100
@@ -58,6 +84,129 @@ class ConnectorIsolationError(RuntimeError):
 
 class ConnectorPermissionsIncompatible(ConnectorIsolationError):
     """Windows would rewrite unrelated access rules on an approved path."""
+
+
+def validate_stdio_env(
+    env: Mapping[str, Any],
+    *,
+    allow_host_system_dirs: bool = False,
+) -> dict[str, str]:
+    """Reject loader/interpreter and system-root environment overrides."""
+    validated: dict[str, str] = {}
+    for raw_key, raw_value in env.items():
+        key = str(raw_key)
+        value = str(raw_value)
+        upper_key = key.upper()
+        if upper_key in BLOCKED_ENV_OVERRIDE_NAMES:
+            if allow_host_system_dirs and upper_key in _HOST_MATCH_ENV_NAMES:
+                host_value = os.environ.get(key) or os.environ.get(upper_key) or ""
+                if not host_value:
+                    for env_name, env_val in os.environ.items():
+                        if env_name.upper() == upper_key:
+                            host_value = env_val
+                            break
+                if value.rstrip("\\/").lower() == host_value.rstrip("\\/").lower():
+                    validated[key] = value
+                    continue
+            raise ConnectorIsolationError(
+                f"Blocked environment variable override: {key}"
+            )
+        validated[key] = value
+    return validated
+
+
+def _is_windows_system_dir_path(path_text: str) -> bool:
+    parts = {part.lower() for part in PureWindowsPath(path_text).parts}
+    return bool(parts & _DISALLOWED_WINDOWS_SYSTEM_DIRS)
+
+
+def _is_reparse_or_symlink(path: Path) -> bool:
+    try:
+        st = os.lstat(path)
+    except OSError:
+        return False
+    if path.is_symlink():
+        return True
+    file_attrs = getattr(st, "st_file_attributes", 0)
+    return bool(file_attrs & _FILE_ATTRIBUTE_REPARSE_POINT)
+
+
+def validate_connector_executable(
+    command_value: str,
+    *,
+    file_roots: Sequence[Path] | None = None,
+    allowed_executables: Sequence[Path] | None = None,
+    require_in_roots: bool = True,
+    allow_system_executables: bool = False,
+) -> Path:
+    """Validate an executable via canonical path, extension, and allowlist checks."""
+    if not isinstance(command_value, str) or not command_value.strip():
+        raise ConnectorIsolationError("An executable is required")
+    raw_path = Path(command_value).expanduser()
+    windows_path = PureWindowsPath(command_value)
+    windows_absolute = windows_path.is_absolute()
+    if not raw_path.is_absolute() and not windows_absolute:
+        raise ConnectorIsolationError("Executable must be an absolute path")
+
+    if not allow_system_executables and (
+        _is_windows_system_dir_path(command_value)
+        or (
+            os.name == "nt"
+            and windows_path.suffix.lower() not in _ALLOWED_WINDOWS_EXECUTABLE_SUFFIXES
+        )
+        or (
+            windows_absolute
+            and windows_path.suffix.lower() not in _ALLOWED_WINDOWS_EXECUTABLE_SUFFIXES
+        )
+    ):
+        raise ConnectorIsolationError(
+            "Executable is outside the approved path or extension allowlist"
+        )
+
+    if windows_absolute and os.name != "nt":
+        raise ConnectorIsolationError("Executable does not exist")
+
+    if _is_reparse_or_symlink(raw_path):
+        raise ConnectorIsolationError("Executable cannot be a symlink or reparse point")
+
+    try:
+        canonical = raw_path.resolve(strict=True)
+    except OSError as exc:
+        raise ConnectorIsolationError("Executable does not exist") from exc
+
+    if not canonical.is_file():
+        raise ConnectorIsolationError("Executable must be a file")
+
+    if not allow_system_executables:
+        canonical_str = str(canonical)
+        if _is_windows_system_dir_path(canonical_str):
+            raise ConnectorIsolationError(
+                "System shells and unqualified system binaries are not allowed"
+            )
+        if (
+            os.name == "nt"
+            and canonical.suffix.lower() not in _ALLOWED_WINDOWS_EXECUTABLE_SUFFIXES
+        ):
+            raise ConnectorIsolationError(
+                "Executable extension is not in the allowlist"
+            )
+        if allowed_executables is not None:
+            allowed_canonical = {
+                Path(item).resolve(strict=False) for item in allowed_executables
+            }
+            if canonical not in allowed_canonical:
+                raise ConnectorIsolationError(
+                    "Executable is not in the approved allowlist"
+                )
+        elif require_in_roots:
+            roots = [Path(root).resolve(strict=False) for root in (file_roots or ())]
+            if not roots or not any(
+                canonical == root or canonical.is_relative_to(root) for root in roots
+            ):
+                raise ConnectorIsolationError(
+                    "Executable must reside inside an approved file root"
+                )
+    return canonical
 
 
 @dataclass(frozen=True)
