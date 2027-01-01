@@ -41,12 +41,37 @@ def latency_slo_thresholds() -> Dict[str, float]:
     }
 
 
+def latency_slo_profiles() -> Dict[str, Dict[str, float]]:
+    """Return distinct latency SLO targets for standard, enhanced, and reasoning modes."""
+    return {
+        "standard": {
+            "p95_ms": _float_env(
+                "AI_LATENCY_SLO_STANDARD_P95_MS",
+                _float_env("AI_LATENCY_SLO_P95_MS", 2000.0),
+            ),
+            "p99_ms": _float_env(
+                "AI_LATENCY_SLO_STANDARD_P99_MS",
+                _float_env("AI_LATENCY_SLO_P99_MS", 5000.0),
+            ),
+        },
+        "enhanced": {
+            "p95_ms": _float_env("AI_LATENCY_SLO_ENHANCED_P95_MS", 15000.0),
+            "p99_ms": _float_env("AI_LATENCY_SLO_ENHANCED_P99_MS", 30000.0),
+        },
+        "reasoning": {
+            "p95_ms": _float_env("AI_LATENCY_SLO_REASONING_P95_MS", 30000.0),
+            "p99_ms": _float_env("AI_LATENCY_SLO_REASONING_P99_MS", 90000.0),
+        },
+    }
+
+
 def evaluate_latency_slos(
     *,
     ai_snapshot: Dict[str, Any] | None = None,
     connector_snapshot: Dict[str, Any] | None = None,
 ) -> Dict[str, Any]:
     thresholds = latency_slo_thresholds()
+    profiles = latency_slo_profiles()
     min_samples = int(thresholds["min_samples"])
     ai = ai_snapshot if ai_snapshot is not None else ai_latency_metrics_snapshot()
     connectors = (
@@ -69,6 +94,23 @@ def evaluate_latency_slos(
             "active": active,
             "p95_violation": bool(active and p95 > thresholds["ai_p95_ms"]),
             "p99_violation": bool(active and p99 > thresholds["ai_p99_ms"]),
+        }
+
+    profile_results: Dict[str, Dict[str, Any]] = {}
+    ai_profiles = ai.get("profiles", {}) or {}
+    for profile_name, target in profiles.items():
+        metrics = ai_profiles.get(profile_name, {})
+        calls = int(metrics.get("calls", 0))
+        p95 = float(metrics.get("p95_latency_ms", 0.0))
+        p99 = float(metrics.get("p99_latency_ms", 0.0))
+        active = calls >= min_samples
+        profile_results[profile_name] = {
+            "calls": calls,
+            "active": active,
+            "p95_target_ms": target["p95_ms"],
+            "p99_target_ms": target["p99_ms"],
+            "p95_violation": bool(active and p95 > target["p95_ms"]),
+            "p99_violation": bool(active and p99 > target["p99_ms"]),
         }
 
     connector_results: Dict[str, Dict[str, Any]] = {}
@@ -105,6 +147,7 @@ def evaluate_latency_slos(
 
     return {
         "thresholds": thresholds,
+        "profiles": profile_results,
         "ai": ai_results,
         "connectors": connector_results,
     }
@@ -130,7 +173,27 @@ def latency_slo_prometheus_lines(prefix: str = "datalogicengine") -> list[str]:
         f"# TYPE {prefix}_ai_latency_slo_violation gauge",
         f"# HELP {prefix}_connector_latency_slo_violation Connector latency SLO violation flag (1=violation, 0=within target, NaN=insufficient samples).",
         f"# TYPE {prefix}_connector_latency_slo_violation gauge",
+        f"# HELP {prefix}_ai_profile_latency_slo_violation Profile-specific AI latency SLO violation flag.",
+        f"# TYPE {prefix}_ai_profile_latency_slo_violation gauge",
+        f"# HELP {prefix}_latency_slo_ai_profile_p95_ms_target Configured profile AI latency SLO p95 target in milliseconds.",
+        f"# TYPE {prefix}_latency_slo_ai_profile_p95_ms_target gauge",
+        f"# HELP {prefix}_latency_slo_ai_profile_p99_ms_target Configured profile AI latency SLO p99 target in milliseconds.",
+        f"# TYPE {prefix}_latency_slo_ai_profile_p99_ms_target gauge",
     ]
+
+    for profile_name, data in sorted(evaluation["profiles"].items()):
+        lines.append(
+            f'{prefix}_latency_slo_ai_profile_p95_ms_target{{profile="{profile_name}"}} {data["p95_target_ms"]:.3f}'
+        )
+        lines.append(
+            f'{prefix}_latency_slo_ai_profile_p99_ms_target{{profile="{profile_name}"}} {data["p99_target_ms"]:.3f}'
+        )
+        lines.append(
+            f'{prefix}_ai_profile_latency_slo_violation{{profile="{profile_name}",percentile="p95"}} {int(data["p95_violation"]) if data["active"] else "NaN"}'
+        )
+        lines.append(
+            f'{prefix}_ai_profile_latency_slo_violation{{profile="{profile_name}",percentile="p99"}} {int(data["p99_violation"]) if data["active"] else "NaN"}'
+        )
 
     for provider, data in sorted(evaluation["ai"].items()):
         labels = f'{{provider="{provider}",percentile="p95"}}'

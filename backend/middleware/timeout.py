@@ -5,19 +5,45 @@ Implements request timeout to prevent long-running requests from
 exhausting server resources and to protect against slowloris attacks.
 """
 
-import signal
-import os
+from contextvars import ContextVar, Token
 import logging
+import os
+import signal
+import time
 from functools import wraps
-from flask import request, jsonify
+from flask import g, has_request_context, jsonify, request
 
 logger = logging.getLogger(__name__)
+
+_REQUEST_DEADLINE: ContextVar[float | None] = ContextVar(
+    "dle_request_deadline_monotonic", default=None
+)
 
 
 class TimeoutError(Exception):
     """Custom exception for request timeouts."""
 
     pass
+
+
+def current_request_deadline() -> float | None:
+    """Return the active cooperative monotonic request deadline, if any."""
+    return _REQUEST_DEADLINE.get()
+
+
+def remaining_request_timeout() -> float | None:
+    """Return remaining seconds until the active request deadline, if any."""
+    deadline = _REQUEST_DEADLINE.get()
+    if deadline is None:
+        return None
+    return max(0.0, deadline - time.monotonic())
+
+
+def check_request_deadline(message: str = "Request timeout exceeded") -> None:
+    """Raise TimeoutError if the active cooperative monotonic deadline elapsed."""
+    deadline = _REQUEST_DEADLINE.get()
+    if deadline is not None and time.monotonic() > deadline:
+        raise TimeoutError(message)
 
 
 def timeout_handler(signum, frame):
@@ -56,25 +82,36 @@ class RequestTimeout:
         # Configure timeout for gunicorn
         app.config["REQUEST_TIMEOUT"] = self.timeout
 
-        # Note: Signal-based timeout only works on Unix-like systems
-        # For Windows or production with gunicorn, configure worker timeout instead
-        if hasattr(signal, "SIGALRM"):
-            app.before_request(self.start_timeout)
-            app.after_request(self.cancel_timeout)
-        else:
-            logger.warning(
-                "Signal-based timeout not available on this platform. "
-                "Configure gunicorn worker timeout instead: --timeout %d",
+        # Cooperative monotonic deadline works on every platform including
+        # Windows without signal-based interruption or ERROR log spam.
+        app.before_request(self.start_timeout)
+        app.after_request(self.cancel_timeout)
+        app.teardown_request(self._teardown_timeout)
+        if not hasattr(signal, "SIGALRM"):
+            logger.debug(
+                "SIGALRM unavailable on this platform; using cooperative "
+                "monotonic request deadline (%ds).",
                 self.timeout,
             )
 
     def start_timeout(self):
-        """Start the timeout timer before processing request."""
+        """Start the request deadline (and SIGALRM where supported)."""
         # Skip timeout for health check endpoints
         if request.endpoint and request.endpoint in ["health", "static"]:
             return
 
-        # Only set timeout on Unix-like systems
+        new_deadline = time.monotonic() + max(0.0, float(self.timeout))
+        existing_deadline = _REQUEST_DEADLINE.get()
+        effective_deadline = (
+            min(existing_deadline, new_deadline)
+            if existing_deadline is not None
+            else new_deadline
+        )
+        token: Token[float | None] = _REQUEST_DEADLINE.set(effective_deadline)
+        if has_request_context():
+            g._dle_timeout_token = token
+
+        # Only set signal alarm on Unix-like systems
         if hasattr(signal, "SIGALRM"):
             try:
                 signal.signal(signal.SIGALRM, timeout_handler)
@@ -82,8 +119,16 @@ class RequestTimeout:
             except Exception as e:
                 logger.error(f"Failed to set timeout: {e}")
 
+    def _reset_deadline(self) -> None:
+        if has_request_context():
+            token = getattr(g, "_dle_timeout_token", None)
+            if token is not None:
+                _REQUEST_DEADLINE.reset(token)
+                delattr(g, "_dle_timeout_token")
+
     def cancel_timeout(self, response):
-        """Cancel the timeout timer after processing request."""
+        """Cancel the timeout deadline/timer after processing request."""
+        self._reset_deadline()
         # Only cancel timeout on Unix-like systems
         if hasattr(signal, "SIGALRM"):
             try:
@@ -92,6 +137,15 @@ class RequestTimeout:
                 logger.error(f"Failed to cancel timeout: {e}")
 
         return response
+
+    def _teardown_timeout(self, _exc=None):
+        """Guarantee deadline ContextVar cleanup even on unhandled errors."""
+        self._reset_deadline()
+        if hasattr(signal, "SIGALRM"):
+            try:
+                signal.alarm(0)
+            except ValueError:
+                pass
 
 
 def with_timeout(timeout_seconds=30):
@@ -115,22 +169,17 @@ def with_timeout(timeout_seconds=30):
     def decorator(f):
         @wraps(f)
         def wrapper(*args, **kwargs):
-            # Only works on Unix-like systems
-            if not hasattr(signal, "SIGALRM"):
-                logger.warning("Timeout decorator not available on this platform")
-                return f(*args, **kwargs)
+            new_deadline = time.monotonic() + max(0.0, float(timeout_seconds))
+            existing_deadline = _REQUEST_DEADLINE.get()
+            effective_deadline = (
+                min(existing_deadline, new_deadline)
+                if existing_deadline is not None
+                else new_deadline
+            )
+            token = _REQUEST_DEADLINE.set(effective_deadline)
 
-            def timeout_handler(signum, frame):
-                raise TimeoutError(f"Request exceeded {timeout_seconds} second timeout")
-
-            # Set the signal handler and alarm
-            old_handler = signal.signal(signal.SIGALRM, timeout_handler)
-            signal.alarm(timeout_seconds)
-
-            try:
-                result = f(*args, **kwargs)
-            except TimeoutError as e:
-                logger.error(f"Timeout in {f.__name__}: {str(e)}")
+            def _timeout_response(exc: TimeoutError):
+                logger.error(f"Timeout in {f.__name__}: {str(exc)}")
                 return jsonify(
                     {
                         "success": False,
@@ -140,10 +189,34 @@ def with_timeout(timeout_seconds=30):
                         },
                     }
                 ), 504  # Gateway Timeout
+
+            if not hasattr(signal, "SIGALRM"):
+                try:
+                    result = f(*args, **kwargs)
+                    check_request_deadline(
+                        f"Request exceeded {timeout_seconds} second timeout"
+                    )
+                    return result
+                except TimeoutError as e:
+                    return _timeout_response(e)
+                finally:
+                    _REQUEST_DEADLINE.reset(token)
+
+            def _sigalrm_handler(signum, frame):
+                raise TimeoutError(f"Request exceeded {timeout_seconds} second timeout")
+
+            old_handler = signal.signal(signal.SIGALRM, _sigalrm_handler)
+            signal.alarm(timeout_seconds)
+
+            try:
+                result = f(*args, **kwargs)
+            except TimeoutError as e:
+                return _timeout_response(e)
             finally:
-                # Cancel the alarm and restore old handler
+                # Cancel the alarm, restore old handler, and reset deadline
                 signal.alarm(0)
                 signal.signal(signal.SIGALRM, old_handler)
+                _REQUEST_DEADLINE.reset(token)
 
             return result
 
@@ -183,4 +256,7 @@ __all__ = [
     "TimeoutError",
     "with_timeout",
     "configure_gunicorn_timeout",
+    "current_request_deadline",
+    "remaining_request_timeout",
+    "check_request_deadline",
 ]

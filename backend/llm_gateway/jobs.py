@@ -19,6 +19,7 @@ from backend.governed_execution.cancellation import CANCELLATION_REGISTRY
 from backend.llm_gateway.payload_cipher import decrypt_payload, encrypt_payload
 from backend.llm_gateway.job_coordination import (
     GatewayJobCoordinatorUnavailable,
+    LeaseRenewalHeartbeat,
     RedisGatewayJobCoordinator,
 )
 
@@ -208,10 +209,27 @@ class GatewayJobRunner(DurableWorkerRegistry):
                     # durable queued row once coordination becomes available.
                     logger.error("Gateway job lease unavailable for %s", job_id)
                     return
+            heartbeat: LeaseRenewalHeartbeat | None = None
+            lease_lost = Event()
+            if self._coordinator is not None:
+
+                def _abort_on_lease_loss() -> None:
+                    lease_lost.set()
+                    CANCELLATION_REGISTRY.cancel(job_id)
+
+                heartbeat = LeaseRenewalHeartbeat(
+                    self._coordinator,
+                    job_id=job_id,
+                    worker_id=worker_id,
+                    lease_seconds=self._coordination_lease_seconds,
+                    on_lease_lost=_abort_on_lease_loss,
+                ).start()
             try:
-                self._run_acquired(job_id)
+                self._run_acquired(job_id, lease_lost=lease_lost)
             finally:
-                if self._coordinator is not None:
+                if heartbeat is not None:
+                    heartbeat.stop()
+                if self._coordinator is not None and not lease_lost.is_set():
                     try:
                         self._coordinator.release(job_id, worker_id=worker_id)
                     except GatewayJobCoordinatorUnavailable:
@@ -237,7 +255,7 @@ class GatewayJobRunner(DurableWorkerRegistry):
         logger.error("Gateway job %s failed with %s", job_id, code)
         self._record_coordination_state(job_id, "failed")
 
-    def _run_acquired(self, job_id: str) -> None:
+    def _run_acquired(self, job_id: str, *, lease_lost: Event | None = None) -> None:
         from extensions import db
         from models import GatewayAsyncRun
 
@@ -253,9 +271,11 @@ class GatewayJobRunner(DurableWorkerRegistry):
             with bound_observation_context(
                 correlation or job_id, job_id=job_id, run_id=job.run_id
             ):
-                self._execute_claimed(job_id, job)
+                self._execute_claimed(job_id, job, lease_lost=lease_lost)
 
-    def _execute_claimed(self, job_id: str, job) -> None:
+    def _execute_claimed(
+        self, job_id: str, job, *, lease_lost: Event | None = None
+    ) -> None:
         from extensions import db
         from models import GatewayAsyncRun
 
@@ -362,6 +382,13 @@ class GatewayJobRunner(DurableWorkerRegistry):
                     with_for_update=True,
                 )
                 if job is None or job.status != "running":
+                    return
+                if lease_lost is not None and lease_lost.is_set():
+                    db.session.rollback()
+                    logger.error(
+                        "Gateway job %s aborted commit after losing Redis lease",
+                        job_id,
+                    )
                     return
                 encryption, ciphertext = encrypt_payload(result_payload)
                 encoded_result = ciphertext.encode("utf-8")

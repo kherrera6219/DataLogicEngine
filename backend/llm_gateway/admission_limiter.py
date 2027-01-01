@@ -3,8 +3,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import os
+import threading
 import time
 from typing import Any
+
+_POOL_LOCK = threading.Lock()
+_EXTENSION_KEY = "dle_gateway_atomic_limiter"
 
 
 _ADMIT_LUA = """
@@ -83,6 +88,27 @@ class AtomicGatewayLimiter:
                 "Redis admission client initialization failed"
             ) from exc
         return cls(client)
+
+    @classmethod
+    def for_app(cls, app: Any, redis_url: str | None = None) -> "AtomicGatewayLimiter":
+        """Return a single pooled limiter per Flask application instance."""
+        extensions = getattr(app, "extensions", None)
+        with _POOL_LOCK:
+            if isinstance(extensions, dict):
+                existing = extensions.get(_EXTENSION_KEY)
+                if isinstance(existing, cls):
+                    return existing
+            config = getattr(app, "config", None)
+            configured_url = config.get("DLE_REDIS_URL") if config is not None else None
+            resolved_url = (
+                redis_url
+                or configured_url
+                or os.environ.get("REDIS_URL", "redis://127.0.0.1:6379/0")
+            )
+            limiter = cls.from_url(str(resolved_url))
+            if isinstance(extensions, dict):
+                extensions[_EXTENSION_KEY] = limiter
+            return limiter
 
     def admit(
         self, bucket: str, *, limit: int, window_seconds: int

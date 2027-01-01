@@ -110,6 +110,7 @@ def test_saved_remote_endpoint_is_refused_in_experimental_mode(
     from backend.llm_gateway.providers.openai import OpenAIProvider
 
     monkeypatch.setenv("DLE_EXPERIMENTAL_AIR_GAP", "true")
+    monkeypatch.setenv("DLE_EXPERIMENTAL_EGRESS_AUDIT", "false")
     monkeypatch.setenv("OPENAI_BASE_URL", "http://127.0.0.1:8765/v1")
     monkeypatch.setenv("GOOGLE_GEMINI_BASE_URL", "http://127.0.0.1:8765/v1")
     provider = {"openai": OpenAIProvider, "google": GoogleProvider}[provider_type]

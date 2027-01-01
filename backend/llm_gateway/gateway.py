@@ -52,7 +52,10 @@ from backend.llm_gateway.providers import (
     GoogleProvider,
     OpenAIProvider,
 )
+from backend.llm_gateway.providers.anthropic import AnthropicMissingOutputError
 from backend.llm_gateway.providers.google import GoogleMissingOutputError
+from backend.llm_gateway.providers.openai import OpenAIMissingOutputError
+from backend.runtime.metrics import GATEWAY_PROMETHEUS_METRICS
 
 logger = logging.getLogger(__name__)
 
@@ -60,6 +63,14 @@ logger = logging.getLogger(__name__)
 # prompts. Gemini enforces this value server-side via X-Server-Timeout and
 # answers 504 when it expires, so it must cover a full reasoning turn.
 DEFAULT_PROVIDER_TIMEOUT_SECONDS = 120
+# Keep HTTP/socket timeouts strictly above the application provider timeout so
+# asyncio.wait_for owns timeout handling instead of premature socket resets.
+PROVIDER_SOCKET_TIMEOUT_HEADROOM_SECONDS = 15.0
+MODE_RETRY_CAPS: dict[str, int] = {
+    "standard": 1,
+    "enhanced": 2,
+    "local_review": 0,
+}
 
 
 def _missing_output_failure(usage: dict[str, Any]) -> dict[str, Any]:
@@ -249,6 +260,9 @@ class CircuitBreaker:
                     self._generation += 1
                 self.failures = 0
                 self.state = "CLOSED"
+                GATEWAY_PROMETHEUS_METRICS.set_circuit_breaker_state(
+                    self.name, self.state
+                )
                 return
             if success is False:
                 self.failures += 1
@@ -257,6 +271,7 @@ class CircuitBreaker:
                 self._generation += 1
                 self.state = "OPEN"
                 logger.error("Provider circuit opened")
+            GATEWAY_PROMETHEUS_METRICS.set_circuit_breaker_state(self.name, self.state)
 
     # Boolean admission is retained for existing synchronous callers. Governed
     # execution always holds an explicit attempt, including across awaits.
@@ -571,16 +586,47 @@ class LLMGateway:
             maximum=300,
         )
 
+    def _provider_client_timeout_seconds(self, provider_record: Any) -> float:
+        """Return HTTP/socket timeout strictly above the application timeout."""
+        return (
+            float(self._provider_timeout_seconds(provider_record))
+            + PROVIDER_SOCKET_TIMEOUT_HEADROOM_SECONDS
+        )
+
     def _provider_max_retries(self, provider_record: Any) -> int:
         env_default = self._positive_int(
-            os.environ.get("LLM_PROVIDER_MAX_RETRIES"), 3, minimum=1, maximum=10
+            os.environ.get("LLM_PROVIDER_MAX_RETRIES"), 2, minimum=1, maximum=10
         )
-        return self._positive_int(
-            getattr(provider_record, "max_retries", None),
-            env_default,
-            minimum=1,
-            maximum=10,
-        )
+        raw = getattr(provider_record, "max_retries", None)
+        if raw is None:
+            raw_env = os.environ.get("LLM_PROVIDER_MAX_RETRIES")
+            if raw_env is not None:
+                parsed_env = self._positive_int(raw_env, 2, minimum=1, maximum=100)
+                if parsed_env > MODE_RETRY_CAPS["enhanced"]:
+                    logger.warning(
+                        "LLM_PROVIDER_MAX_RETRIES=%d exceeds enhanced cap=%d; clamping",
+                        parsed_env,
+                        MODE_RETRY_CAPS["enhanced"],
+                    )
+                return min(parsed_env, MODE_RETRY_CAPS["enhanced"])
+        return self._positive_int(raw, env_default, minimum=1, maximum=10)
+
+    def effective_retry_budget(
+        self, provider_record: Any, mode: Any = "standard"
+    ) -> int:
+        """Return locked retry budget clamped to mode cap (standard=1, enhanced=2)."""
+        mode_value = str(getattr(mode, "value", mode) or "standard").strip().lower()
+        cap = MODE_RETRY_CAPS.get(mode_value, MODE_RETRY_CAPS["standard"])
+        configured = self._provider_max_retries(provider_record)
+        if configured > cap:
+            logger.warning(
+                "LLM_PROVIDER_MAX_RETRIES=%d exceeds mode=%s cap=%d; clamping",
+                configured,
+                mode_value,
+                cap,
+            )
+            return cap
+        return max(0, min(configured, cap))
 
     @staticmethod
     def _is_rate_limit_error(error: Optional[str]) -> bool:
@@ -969,24 +1015,24 @@ class LLMGateway:
         if not api_key:
             raise ValueError(f"No API key available for {provider_type}")
 
-        timeout_seconds = self._provider_timeout_seconds(provider_record)
+        client_timeout_seconds = self._provider_client_timeout_seconds(provider_record)
         if provider_type == "openai":
             return OpenAIProvider(
                 api_key=api_key,
                 base_url=getattr(provider_record, "endpoint", None),
-                timeout_seconds=timeout_seconds,
+                timeout_seconds=client_timeout_seconds,
             )
         if provider_type == "google":
             return GoogleProvider(
                 api_key=api_key,
                 base_url=getattr(provider_record, "endpoint", None),
-                timeout_seconds=timeout_seconds,
+                timeout_seconds=client_timeout_seconds,
             )
         if provider_type == "anthropic":
             return AnthropicProvider(
                 api_key=api_key,
                 base_url=getattr(provider_record, "endpoint", None),
-                timeout_seconds=timeout_seconds,
+                timeout_seconds=client_timeout_seconds,
             )
         raise ValueError(f"Unsupported provider: {provider_type}")
 
@@ -1310,7 +1356,11 @@ class LLMGateway:
                 "completion": completion.to_dict(),
                 "web_grounding": raw.get("web_grounding"),
             }
-        except GoogleMissingOutputError as exc:
+        except (
+            AnthropicMissingOutputError,
+            GoogleMissingOutputError,
+            OpenAIMissingOutputError,
+        ) as exc:
             return _missing_output_failure(exc.usage)
         except Exception as e:
             return {"ok": False, "error": str(e), "exception": e}

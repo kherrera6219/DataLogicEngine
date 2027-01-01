@@ -3,16 +3,51 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+import json
 import logging
 import math
 import os
+from collections.abc import Iterable, Mapping
 from uuid import UUID, uuid4
 from typing import Any
 
-from sqlalchemy import case, func, insert, select, update
+from sqlalchemy import case, func, insert, select, text, update
 
 logger = logging.getLogger(__name__)
+
+MESSAGE_FRAMING_TOKENS = 4
+REQUEST_FRAMING_TOKENS = 3
+
+
+def estimate_text_tokens(value: Any) -> int:
+    """Calibrated offline token estimate: ceil(chars / 3.5) with zero downloads."""
+    content = str(value or "")
+    if not content:
+        return 0
+    return max(1, math.ceil(len(content) / 3.5))
+
+
+def estimate_message_tokens(message: Any) -> int:
+    """Estimate tokens for one chat message including framing overhead."""
+    if isinstance(message, Mapping):
+        role_tokens = estimate_text_tokens(message.get("role", ""))
+        content = message.get("content", "")
+        content_text = (
+            content
+            if isinstance(content, str)
+            else json.dumps(content, ensure_ascii=False, default=str)
+        )
+        return MESSAGE_FRAMING_TOKENS + role_tokens + estimate_text_tokens(content_text)
+    return MESSAGE_FRAMING_TOKENS + estimate_text_tokens(message)
+
+
+def estimate_messages_tokens(messages: Iterable[Any] | None) -> int:
+    """Estimate total input tokens for a message list including framing overhead."""
+    items = list(messages or ())
+    if not items:
+        return 0
+    return REQUEST_FRAMING_TOKENS + sum(estimate_message_tokens(msg) for msg in items)
 
 
 def _uuid(value: Any) -> UUID | None:
@@ -120,10 +155,24 @@ class ProviderBudgetPolicy:
             with self.db.get_bind().begin() as conn:
                 if conn.dialect.name == "sqlite":
                     conn.exec_driver_sql("BEGIN IMMEDIATE")
+                elif conn.dialect.name == "postgresql":
+                    # Scope the transaction-level advisory lock to the billing
+                    # principal so unrelated users do not serialize globally.
+                    scope_key = (
+                        f"llm_provider_usage:"
+                        f"{request.user_id if request.user_id is not None else 'global'}"
+                    )
+                    conn.execute(
+                        text(
+                            "SELECT pg_advisory_xact_lock("
+                            "hashtextextended(:scope_key, 0))"
+                        ),
+                        {"scope_key": scope_key},
+                    )
                 else:
-                    # PostgreSQL. An unsupported backend must reject admission.
-                    conn.exec_driver_sql(
-                        "LOCK TABLE llm_provider_usage IN SHARE ROW EXCLUSIVE MODE"
+                    raise RuntimeError(
+                        "Unsupported database dialect for provider budget "
+                        f"reservation: {conn.dialect.name}"
                     )
                 decision = check(conn)
                 if not decision.allowed:
@@ -190,6 +239,35 @@ class ProviderBudgetPolicy:
                     request.mode, request.constraints, desktop_fallback=desktop_fallback
                 ),
             ), []
+
+    def reconcile_stale_holds(
+        self,
+        *,
+        max_age_seconds: int = 900,
+        now: datetime | None = None,
+    ) -> int:
+        """Transition abandoned 'reserved' holds older than max_age_seconds to 'stale'."""
+        if self.db is None:
+            return 0
+        from models import LLMProviderUsage
+
+        reference_now = now or datetime.now(UTC)
+        cutoff = reference_now - timedelta(seconds=max(1, int(max_age_seconds)))
+        with self.db.get_bind().begin() as conn:
+            result = conn.execute(
+                update(LLMProviderUsage)
+                .where(
+                    LLMProviderUsage.status == "reserved",
+                    LLMProviderUsage.started_at < cutoff,
+                )
+                .values(
+                    status="stale",
+                    success=False,
+                    ended_at=reference_now,
+                    error_code="STALE_RESERVATION_RECONCILED",
+                )
+            )
+            return int(result.rowcount or 0)
 
     def cancel(self, reservation_id: UUID | None) -> None:
         """Cancellation cannot prove lack of spend. Retain the original hold."""
