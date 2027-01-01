@@ -24,11 +24,19 @@ from urllib.parse import urlsplit, urlunsplit
 from backend.product_version import PRODUCT_VERSION
 from core.security.egress_guard import GuardedHTTPError, local_http_get
 
+from backend.dataset_exporter.privacy_redactor import PrivacyRedactor
 from backend.observability.redaction import (
     REDACTED_CONTENT,
     exception_type,
     redact_text,
     redact_value,
+)
+from backend.security.pii_redaction import pii_redactor
+
+REDACTION_ENGINES = (
+    "observability.redaction",
+    "PrivacyRedactor",
+    "PIIRedactor",
 )
 
 SUPPORT_BUNDLE_SCHEMA = "dle.support-bundle.v1"
@@ -127,6 +135,7 @@ class SupportBundleBuilder:
                 "mode": "preview",
                 "archive_created": False,
                 "content_policy": "redacted_diagnostics_only",
+                "redaction_engines": list(REDACTION_ENGINES),
                 "user_content_included": False,
                 "files": files,
             }
@@ -223,6 +232,7 @@ class SupportBundleBuilder:
             ).hexdigest()[:16],
             "product_version": PRODUCT_VERSION,
             "content_policy": "redacted_diagnostics_only",
+            "redaction_engines": list(REDACTION_ENGINES),
             "user_content_included": False,
             "external_telemetry_required": False,
         }
@@ -443,7 +453,8 @@ def _support_log_line(line: bytes) -> bytes:
         ):
             safe[field] = number
     return (
-        json.dumps(redact_value(safe), sort_keys=True, separators=(",", ":")) + "\n"
+        json.dumps(_redact_support_value(safe), sort_keys=True, separators=(",", ":"))
+        + "\n"
     ).encode("ascii")
 
 
@@ -492,6 +503,34 @@ def copy_recent_redacted_logs(
                     destination.write(safe)
 
 
+def _scrub_additional_layers(text: str) -> str:
+    """Apply PrivacyRedactor (secrets/PHI/injections) and PIIRedactor (fail-closed)."""
+    scrubbed = PrivacyRedactor.redact_text(text)
+    redacted, _ = pii_redactor.redact_text(scrubbed)
+    return redacted
+
+
+def _redact_support_value(value: Any, *, _depth: int = 0) -> Any:
+    """Run observability redaction, PrivacyRedactor, and PIIRedactor recursively."""
+    sanitized = redact_value(value) if _depth == 0 else value
+    if _depth > 24:
+        return REDACTED_CONTENT
+    if isinstance(sanitized, str):
+        return _scrub_additional_layers(sanitized)
+    if isinstance(sanitized, dict):
+        return {
+            _scrub_additional_layers(str(key)): _redact_support_value(
+                item, _depth=_depth + 1
+            )
+            for key, item in sanitized.items()
+        }
+    if isinstance(sanitized, list):
+        return [_redact_support_value(item, _depth=_depth + 1) for item in sanitized]
+    if isinstance(sanitized, tuple):
+        return [_redact_support_value(item, _depth=_depth + 1) for item in sanitized]
+    return sanitized
+
+
 def redact_support_text(value: str) -> str:
     text = str(value)
     if text.lstrip().startswith(("{", "[")):
@@ -499,8 +538,8 @@ def redact_support_text(value: str) -> str:
             payload = json.loads(text)
         except (ValueError, RecursionError):
             return REDACTED_CONTENT
-        return json.dumps(redact_value(payload), ensure_ascii=True)
-    return redact_text(text)
+        return json.dumps(_redact_support_value(payload), ensure_ascii=True)
+    return _scrub_additional_layers(redact_text(text))
 
 
 def safe_http_headers(headers: dict[str, str]) -> dict[str, str]:
@@ -623,6 +662,6 @@ def run_command(
 def write_json(path: Path, payload: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
-        json.dumps(redact_value(payload), indent=2, ensure_ascii=True),
+        json.dumps(_redact_support_value(payload), indent=2, ensure_ascii=True),
         encoding="utf-8",
     )

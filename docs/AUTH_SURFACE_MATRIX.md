@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-06-011 |
 | Title | AUTH SURFACE MATRIX |
-| Document version | v1.0.1 |
+| Document version | v1.0.2 |
 | Last updated | 2026-12-31 |
 | Product version | 4.6.0 |
 | Status | Reference |
@@ -40,3 +40,13 @@ Scope: single-owner Windows desktop (`4.6.0`, loopback-only default boundary).
 
 - Multi-user password login / MFA / SSO (retired)
 - Provider API keys never appear on client-key responses (`provider_credentials_exposed: false`)
+
+## Cryptographic signing algorithms
+
+- **Release/evaluation receipt verification:** **Ed25519** (`cryptography.hazmat.primitives.asymmetric.ed25519.Ed25519PublicKey` in `backend/evaluation/release.py`). **ECDSA P-256 is not used** by the product; historical references to ECDSA P-256 should not be treated as active signing surfaces.
+- **Desktop loopback request & challenge signing:** HMAC-SHA256 using the per-install secret.
+- **Security audit log integrity:** per-record **SHA-256** hash chain (with optional HMAC-SHA-256 replica chain when `DLE_EXPERIMENTAL_EGRESS_AUDIT` is enabled; no SHA-512).
+
+## Out-of-scope claims (`NN-R2-27`)
+
+- **Conformal-prediction coverage claims** and **Common Criteria `EAL 1-5` / generic `EAL` depth labels** are unapproved and out of scope unless separately contracted, implemented with validated evidence, and independently evaluated.

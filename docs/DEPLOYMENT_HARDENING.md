@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Document version | v1.1.1 |
+| Document version | v1.1.2 |
 | Product version | 4.6.0 |
 | Status | qualification_only |
 | Owner | Platform Operations |
@@ -81,6 +81,17 @@ outside testing also invoke `check_runtime_privilege` before starting the runtim
   strips `Strict-Transport-Security` on loopback/HTTP responses, tightens
   development `Content-Security-Policy` to remove wildcards and `'unsafe-eval'`,
   and keys Flask-Limiter on `(api_key_hash|session_id, remote_addr)`.
+- **PHI-safe support diagnostics (`CR-G9`).** `backend/observability/support_bundle.py`
+  and `scripts/generate_support_bundle.py` scrub diagnostics by default via
+  `backend/observability/redaction.py`, `PrivacyRedactor`
+  (`backend/dataset_exporter/privacy_redactor.py`), and `PIIRedactor`
+  (`backend/security/pii_redaction.py`). No Presidio dependency is installed or
+  used.
+- **Signing & scope clarity (`NN-R2-27`).** Release/evaluation receipt
+  verification uses **Ed25519** (`backend/evaluation/release.py`), not ECDSA
+  P-256. Conformal-prediction coverage claims and Common Criteria `EAL 1-5`
+  terminology are out of scope unless separately contracted and evaluated.
+  See `docs/compliance/US_PRODUCT_SECURITY_PACKAGE.md`.
 
 ## Operator checklist
 
