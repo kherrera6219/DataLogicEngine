@@ -6,17 +6,38 @@
 |---|---|
 | Document ID | DLE-00-005 |
 | Title | Documentation collection changelog |
-| Document version | v1.0.40 |
+| Document version | v1.0.41 |
 | Last updated | 2026-12-31 |
 | Status | Reference |
 | Owner | Platform Engineering |
 | Audience | Readers, maintainers and reviewers |
 | Product version | 4.6.0 |
-| Collection release | 2026.12.31.8 |
+| Collection release | 2026.12.31.9 |
 
 Generated from the [document register](document-register.json).
 
 See the [application changelog](../CHANGELOG.md) for product changes.
+
+## 2026.12.31.9 · Application 4.6.0
+
+Phase 2 Wave 2A: register docs/CRYPTOGRAPHY.md (DLE-02-002), update ARCHITECTURE.md (v5.4.4) and STANDARDS_BLUEPRINT.md (v1.0.1)
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.41 | Document register |
+| DLE-00-004 | 1.0.41 | Master documentation index |
+| DLE-00-005 | 1.0.41 | Documentation collection changelog |
+| DLE-00-006 | 1.0.41 | Documentation portal |
+| DLE-00-007 | 2.20.42 | Collection version |
+| DLE-00-008 | 1.0.41 | Documentation authority compatibility view |
+| DLE-02-002 | 1.0.0 | Cryptography and key protection |
+| DLE-04-002 | 1.0.40 | Governed trace explorer |
+| DLE-09-026 | 1.0.1 | STANDARDS BLUEPRINT |
+| DLE-90-002 | 1.0.41 | Documentation bill of materials |
+| DLE-90-003 | 1.0.41 | Documentation disposition crosswalk |
+| DLE-90-004 | 1.6.0 | File inventory |
+| DLE-90-005 | 1.6.0 | Repository structure |
+| DLE-ENG-001 | 5.4.4 | System architecture description |
 
 ## 2026.12.31.8 · Application 4.6.0
 

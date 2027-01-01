@@ -1,7 +1,7 @@
 {
   "schema_version": "dle.document-register.v1",
   "product_version": "4.6.0",
-  "collection_release": "2026.12.31.8",
+  "collection_release": "2026.12.31.9",
   "sections": {
     "24": "Architecture decisions",
     "25": "Application change history",
@@ -96,7 +96,8 @@
       "docs/audits/UKG_Spec_vs_App_Findings_2026-08-10.md",
       "docs/spec-exports/ka_registry_213.yaml",
       "docs/spec-exports/17_axis_coordinate_schema_axes14-17.yaml",
-      "docs/spec-exports/api_delta.md"
+      "docs/spec-exports/api_delta.md",
+      "docs/CRYPTOGRAPHY.md"
     ],
     "supporting_review_prefixes": [
       "docs/audits/",
@@ -649,7 +650,7 @@
       "id": "DLE-ENG-001",
       "path": "docs/ARCHITECTURE.md",
       "title": "System architecture description",
-      "revision": "5.4.3",
+      "revision": "5.4.4",
       "status": "In Review",
       "owner": "Architecture",
       "last_updated": "2026-12-31",
@@ -670,7 +671,7 @@
         "DLE-99-119",
         "DLE-99-122"
       ],
-      "sha256": "89d47a707b7a4670c29937ff9bd579ca9d62483aad644c596801c22f0c82061a"
+      "sha256": "6fac558389aa420527c271942689b4804814973cad48929dd8d6d277af963f63"
     },
     "DLE-ENG-002": {
       "id": "DLE-ENG-002",
@@ -1016,7 +1017,7 @@
       "id": "DLE-00-003",
       "path": "docs/document-register.json",
       "title": "Document register",
-      "revision": "1.0.40",
+      "revision": "1.0.41",
       "status": "Reference",
       "owner": "Platform Engineering",
       "last_updated": "2026-12-31",
@@ -1027,7 +1028,7 @@
       "id": "DLE-00-004",
       "path": "docs/MASTER_INDEX.md",
       "title": "Master documentation index",
-      "revision": "1.0.40",
+      "revision": "1.0.41",
       "status": "Reference",
       "owner": "Platform Engineering",
       "last_updated": "2026-12-31",
@@ -1038,7 +1039,7 @@
       "id": "DLE-00-005",
       "path": "docs/DOCUMENTATION_CHANGELOG.md",
       "title": "Documentation collection changelog",
-      "revision": "1.0.40",
+      "revision": "1.0.41",
       "status": "Reference",
       "owner": "Platform Engineering",
       "last_updated": "2026-12-31",
@@ -1049,7 +1050,7 @@
       "id": "DLE-00-006",
       "path": "docs/README.md",
       "title": "Documentation portal",
-      "revision": "1.0.40",
+      "revision": "1.0.41",
       "status": "Reference",
       "owner": "Platform Engineering",
       "last_updated": "2026-12-31",
@@ -1060,7 +1061,7 @@
       "id": "DLE-00-007",
       "path": "docs/DOCS_VERSION.json",
       "title": "Collection version",
-      "revision": "2.20.41",
+      "revision": "2.20.42",
       "status": "Reference",
       "owner": "Platform Engineering",
       "last_updated": "2026-12-31",
@@ -1155,7 +1156,7 @@
       "id": "DLE-00-008",
       "path": "config/documentation-authority.json",
       "title": "Documentation authority compatibility view",
-      "revision": "1.0.40",
+      "revision": "1.0.41",
       "status": "Reference",
       "owner": "Platform Engineering",
       "last_updated": "2026-12-31",
@@ -1178,7 +1179,7 @@
       "id": "DLE-90-002",
       "path": "docs/DOCUMENTATION_BOM.md",
       "title": "Documentation bill of materials",
-      "revision": "1.0.40",
+      "revision": "1.0.41",
       "status": "Reference",
       "owner": "Platform Engineering",
       "last_updated": "2026-12-31",
@@ -1189,7 +1190,7 @@
       "id": "DLE-90-003",
       "path": "docs/DOCUMENTATION_CROSSWALK.md",
       "title": "Documentation disposition crosswalk",
-      "revision": "1.0.40",
+      "revision": "1.0.41",
       "status": "Reference",
       "owner": "Platform Engineering",
       "last_updated": "2026-12-31",
@@ -1200,25 +1201,25 @@
       "id": "DLE-90-004",
       "path": "docs/FILE_INVENTORY.csv",
       "title": "File inventory",
-      "revision": "1.5.0",
+      "revision": "1.6.0",
       "status": "Reference",
       "owner": "Platform Engineering",
       "last_updated": "2026-12-31",
       "section": "90",
       "kind": "reference",
-      "sha256": "b0ae293fc0d3a4bc5cf8fe1114320c18fedfa98fd0dc4d39c28a81fe98a0909b"
+      "sha256": "1b49bff9c73b7a9b858d94c8f7c5cdc3ac25d84d263f228e31943a80b8e4109a"
     },
     "DLE-90-005": {
       "id": "DLE-90-005",
       "path": "docs/GENERATED_STRUCTURE.md",
       "title": "Repository structure",
-      "revision": "1.5.0",
+      "revision": "1.6.0",
       "status": "Reference",
       "owner": "Platform Engineering",
       "last_updated": "2026-12-31",
       "section": "90",
       "kind": "reference",
-      "sha256": "722d86af82c5f68b54906cc1b01201fb4c5c47415583e7377e46f24bd5e96ba6"
+      "sha256": "915e0260ad761416e5e314b160a64db3eef3a6f526abe36c48213be098db1ef8"
     },
     "DLE-90-006": {
       "id": "DLE-90-006",
@@ -1360,7 +1361,7 @@
       "id": "DLE-04-002",
       "path": "docs/atlas/index.html",
       "title": "Governed trace explorer",
-      "revision": "1.0.39",
+      "revision": "1.0.40",
       "status": "Reference",
       "assurance_status": "qualification_only",
       "owner": "Architecture",
@@ -4166,13 +4167,13 @@
       "id": "DLE-09-026",
       "path": "docs/compliance/STANDARDS_BLUEPRINT.md",
       "title": "STANDARDS BLUEPRINT",
-      "revision": "1.0.0",
+      "revision": "1.0.1",
       "status": "Reference",
       "owner": "Production Program Owner",
-      "last_updated": "2026-12-26",
+      "last_updated": "2026-12-31",
       "section": "09",
       "kind": "record",
-      "sha256": "9dc1fffcafcb0fbb781489d57eb5b0e863bf1f5b52e49a7b07eac27cbdfca736"
+      "sha256": "acac06a160e817edf33aefb5de162ee6db3ffe72cea1005dce2a8a3bd5b068c5"
     },
     "DLE-09-027": {
       "id": "DLE-09-027",
@@ -4522,6 +4523,18 @@
       "section": "24",
       "kind": "decision",
       "sha256": "909597349e0dd783c1870d5afcdc8c502dcfa3632dee1fcafadcb273cfb3951b"
+    },
+    "DLE-02-002": {
+      "id": "DLE-02-002",
+      "path": "docs/CRYPTOGRAPHY.md",
+      "title": "Cryptography and key protection",
+      "revision": "1.0.0",
+      "status": "Reference",
+      "owner": "Platform Security",
+      "last_updated": "2026-12-31",
+      "section": "02",
+      "kind": "reference",
+      "sha256": "04722f45dc858e73250a6f99299a92805942caf7f1a523e2763066a64b40354a"
     }
   },
   "history": [
@@ -10137,6 +10150,97 @@
           "title": "Governed trace explorer",
           "revision": "1.0.39",
           "fingerprint": "df77118ddaa55d73e2703890a36b6b6c46e288f722e54fd8f4775cedc99dcd8d"
+        }
+      }
+    },
+    {
+      "release": "2026.12.31.9",
+      "product_version": "4.6.0",
+      "note": "Phase 2 Wave 2A: register docs/CRYPTOGRAPHY.md (DLE-02-002), update ARCHITECTURE.md (v5.4.4) and STANDARDS_BLUEPRINT.md (v1.0.1)",
+      "changes": {
+        "DLE-ENG-001": {
+          "path": "docs/ARCHITECTURE.md",
+          "title": "System architecture description",
+          "revision": "5.4.4",
+          "fingerprint": "09025eec66f9cc5f6b27178f7f1e516e0c403364bec43cc9b4fcc7eaa590387f"
+        },
+        "DLE-00-003": {
+          "path": "docs/document-register.json",
+          "title": "Document register",
+          "revision": "1.0.41",
+          "fingerprint": "97052b3b769fc6232bf2b6bfa3fd793a13bca9f6c762dfd0c2394b2a8236be4e"
+        },
+        "DLE-00-004": {
+          "path": "docs/MASTER_INDEX.md",
+          "title": "Master documentation index",
+          "revision": "1.0.41",
+          "fingerprint": "ce740b4d0057bed724b9e805d0b50ea42721952310011e02ebb31c428b65e02d"
+        },
+        "DLE-00-005": {
+          "path": "docs/DOCUMENTATION_CHANGELOG.md",
+          "title": "Documentation collection changelog",
+          "revision": "1.0.41",
+          "fingerprint": "e35c52bfa80a293dbd5242286a494ecc48b5386b76653419770e18088930f5dc"
+        },
+        "DLE-00-006": {
+          "path": "docs/README.md",
+          "title": "Documentation portal",
+          "revision": "1.0.41",
+          "fingerprint": "bb11d9317aa3c612100536ae0c9b15cef87936fdd98210b48790ce1339fca161"
+        },
+        "DLE-00-007": {
+          "path": "docs/DOCS_VERSION.json",
+          "title": "Collection version",
+          "revision": "2.20.42",
+          "fingerprint": "cfd325fd592d438a8431090ba33c6be6282913c7812de8d74218b726a62326ab"
+        },
+        "DLE-00-008": {
+          "path": "config/documentation-authority.json",
+          "title": "Documentation authority compatibility view",
+          "revision": "1.0.41",
+          "fingerprint": "52334eb0a853a3372d8ebdc6a4aeec9a8f581d222180b660149692d0ab752ef2"
+        },
+        "DLE-90-002": {
+          "path": "docs/DOCUMENTATION_BOM.md",
+          "title": "Documentation bill of materials",
+          "revision": "1.0.41",
+          "fingerprint": "769417b83b25048dfd53905e6f22a7177030c2ecfbf61cc1355c08dbe75dc7f6"
+        },
+        "DLE-90-003": {
+          "path": "docs/DOCUMENTATION_CROSSWALK.md",
+          "title": "Documentation disposition crosswalk",
+          "revision": "1.0.41",
+          "fingerprint": "1c4630b167adb874740032ce1a91462686913311208ae1be283b665be2cdce0f"
+        },
+        "DLE-90-004": {
+          "path": "docs/FILE_INVENTORY.csv",
+          "title": "File inventory",
+          "revision": "1.6.0",
+          "fingerprint": "4c25e811c2b16b2de15f560e8de73e24fe75a9d9cdb614c3a5d0cda87a66ab57"
+        },
+        "DLE-90-005": {
+          "path": "docs/GENERATED_STRUCTURE.md",
+          "title": "Repository structure",
+          "revision": "1.6.0",
+          "fingerprint": "ec90e5abe34c1143f7794ec211edfac8cd00de09aa422cc81a02b302bb6415f2"
+        },
+        "DLE-04-002": {
+          "path": "docs/atlas/index.html",
+          "title": "Governed trace explorer",
+          "revision": "1.0.40",
+          "fingerprint": "fd5bfde065d0a8ba3b0ad42d01a23c952e76f3546ba5b1523a49e3f2fe7037be"
+        },
+        "DLE-09-026": {
+          "path": "docs/compliance/STANDARDS_BLUEPRINT.md",
+          "title": "STANDARDS BLUEPRINT",
+          "revision": "1.0.1",
+          "fingerprint": "50608e0e4e4d701221d620e0d18d29d39a64f1890ba6e1d9eee2d9dbd566c2d9"
+        },
+        "DLE-02-002": {
+          "path": "docs/CRYPTOGRAPHY.md",
+          "title": "Cryptography and key protection",
+          "revision": "1.0.0",
+          "fingerprint": "f05cc2a7f559449915e67ebbb5526551ec919664afe0cb6d56499c24af3a2fb8"
         }
       }
     }

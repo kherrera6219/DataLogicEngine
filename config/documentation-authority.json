@@ -76,7 +76,8 @@
     "docs/audits/UKG_Spec_vs_App_Findings_2026-08-10.md",
     "docs/spec-exports/ka_registry_213.yaml",
     "docs/spec-exports/17_axis_coordinate_schema_axes14-17.yaml",
-    "docs/spec-exports/api_delta.md"
+    "docs/spec-exports/api_delta.md",
+    "docs/CRYPTOGRAPHY.md"
   ],
   "supporting_review_prefixes": [
     "docs/audits/",
