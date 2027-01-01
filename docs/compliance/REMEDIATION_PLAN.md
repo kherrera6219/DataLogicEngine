@@ -1,6 +1,6 @@
 # DataLogicEngine — Compliance Remediation Plan (Agent-Executed)
 
-**Version:** 1.0.2 *(rev. — US-only market decision 2026-08-18; Phase 0 governance & ADR-0012 update, 2026-12-31)*
+**Version:** 1.0.3 *(rev. — US-only market decision 2026-08-18; Phase 0 governance & ADR-0012 update, 2026-12-31; UP-2.23 dead-dependency pruning & disposition, 2026-12-31)*
 **Date:** August 17, 2026
 **Original target:** `C:\software\DataLogicEngine` @ main, v4.4.4 (`release_blocked`)
 **Executor:** Codex (autonomous coding agent), reviewed by Kevin Herrera
@@ -1060,6 +1060,14 @@ test -f docs/VULNERABILITY_MANAGEMENT.md
 Pinned toolchain, committed lockfile, no network access during build, deterministic outputs where achievable. Document any non-determinism that cannot be removed.
 
 **Exit gate:** two consecutive clean builds produce byte-identical artifacts, or a documented explanation of each difference.
+
+**UP-2.23 (`NN-R2-14`) dependency pruning & disposition (2026-12-31):**
+- **Pruned from `requirements.txt` and `requirements.lock` (zero active Python runtime imports verified via `git grep`):** `Flask-Mail==0.10.0`, `flask-babel==4.0.0`, `flask-dance==7.1.0`, `pyotp==2.9.0`, `qrcode==8.2`, `gunicorn==24.1.1`, `sentry-sdk==2.51.0`.
+  - `sentry-sdk`: explicitly disabled by policy (`backend/observability/crash_reporting.py` keeps `_SENTRY_SDK = None` and raises `EgressDenied` when `enabled=True` with a DSN; `tests/security/test_crash_reporting_egress.py` mocks `sys.modules["sentry_sdk"]`). Note: `deploy/validate_production.py:132` still checks for `"sentry-sdk"` in `requirements.txt` and emits a warning — follow-up outside UP-2.23 scope.
+  - `pyotp` / `qrcode`: MFA module and `User` MFA columns were already removed (`migrations/versions/b4c5d6e7f8a9_drop_user_mfa_columns.py`).
+  - `gunicorn`: zero Python runtime imports; Windows is the shipping platform. Non-Python/container/helper script references remain in `Dockerfile.cloud:64`, `backend/Dockerfile:42`, `deploy/azure/startup.sh:17`, `scripts/custom_start.sh:15`, `scripts/run_ukg.py:105`, `scripts/start_ukg.sh:14`, `scripts/deploy.py:301`, `backend/middleware/timeout.py` (comments/log helper), and `wsgi.py` docstring — follow-up required if Linux container deployments remain supported.
+- **Kept — `flask-swagger-ui==5.32.6` (conditional import):** imported only inside `if swagger_url:` at `app.py:763`, which triggers only when `static/swagger.json` exists (`static/swagger.json` is currently absent; public contract is `docs/openapi.yaml`). Also listed in `pyproject.toml:37` mypy overrides. Retained pending explicit owner decision to either remove the conditional block or ship `static/swagger.json`.
+- **Kept — `Flask-JWT-Extended==4.7.4` (active runtime dependency):** imported in `backend/__init__.py:3` (`JWTManager(app)` at line 61) and `backend/chat.py:11` (`jwt_required` / `get_jwt_identity` on 5 routes at lines 34, 42, 56, 77, 229), with live unit test coverage in `tests/unit/test_jwt_claim_verification.py:6`.
 
 ---
 
