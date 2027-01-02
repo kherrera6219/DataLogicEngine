@@ -80,6 +80,17 @@ class DocumentChunk:
     embedding: Optional[List[float]] = None
 
 
+@dataclass(frozen=True)
+class _LocalFamily:
+    """One in-memory local-model write, generated from authoritative text."""
+
+    parent_id: str
+    ids: list[str]
+    chunks: list[str]
+    vectors: list[list[float]]
+    metas: list[dict]
+
+
 class RAGService:
     """
     Retrieval Augmented Generation service.
@@ -365,6 +376,19 @@ class RAGService:
         if local_model is None:
             raise RetrievalError("vector_local_model_unavailable")
         spans = local_model.chunk_spans(text, max_tokens=512)
+        family = self._prepare_local_family(local_model, item_id, text, metadata, spans)
+        written = self._write_local_family(store, collection, family)
+        if self._bm25_index is not None:
+            self._bm25_index.remove_parent(family.parent_id, collection=collection)
+            self._bm25_index.add_documents(
+                family.ids, family.chunks, family.metas, collection=collection
+            )
+        return written
+
+    def _prepare_local_family(
+        self, local_model, item_id, text, metadata, spans, *, check_progress=None
+    ) -> _LocalFamily:
+        """Prepare the payload without mutating either index."""
         chunks = [chunk for chunk, _, _ in spans]
         if not chunks:
             raise RetrievalError("vector_item_text_empty")
@@ -373,7 +397,13 @@ class RAGService:
             parent_id if i == 0 else f"{parent_id}:chunk:{i}"
             for i in range(len(chunks))
         ]
-        vectors = [local_model(chunk) for chunk in chunks]
+        vectors = []
+        for chunk in chunks:
+            if check_progress is not None:
+                check_progress()
+            vectors.append(local_model(chunk))
+        if check_progress is not None:
+            check_progress()
         from backend.services.model_text_chunking import CHUNKING_REVISION
 
         proof = {
@@ -384,9 +414,11 @@ class RAGService:
             "dle_chunking_revision": CHUNKING_REVISION,
         }
         metas = []
+        parent_hash = hashlib.sha256(text.encode("utf-8")).hexdigest()
+        normalized = self._metadata_for_chroma(metadata)
         for i, (chunk, start, end) in enumerate(spans):
             meta = {
-                **self._metadata_for_chroma(metadata),
+                **normalized,
                 **proof,
                 "vector_parent_id": parent_id,
                 "vector_chunk_index": i,
@@ -394,27 +426,26 @@ class RAGService:
                 "source_span_start": start,
                 "source_span_end": end,
                 "source_span_sha256": hashlib.sha256(chunk.encode("utf-8")).hexdigest(),
-                "source_parent_sha256": hashlib.sha256(
-                    text.encode("utf-8")
-                ).hexdigest(),
+                "source_parent_sha256": parent_hash,
             }
             if not parent_id.startswith("ki_"):
                 meta.update(chunk_index=i, chunk_count=len(chunks))
             metas.append(meta)
+        return _LocalFamily(parent_id, ids, chunks, vectors, metas)
+
+    @staticmethod
+    def _write_local_family(store, collection, family: _LocalFamily) -> int:
         stored = store.replace_embeddings(
             collection,
-            parent_id,
-            ids=ids,
-            texts=chunks,
-            embeddings=vectors,
-            metadata=metas,
+            family.parent_id,
+            ids=family.ids,
+            texts=family.chunks,
+            embeddings=family.vectors,
+            metadata=family.metas,
         )
-        if stored != ids:
+        if stored != family.ids:
             raise RetrievalError("vector_item_write_unacknowledged")
-        if self._bm25_index is not None:
-            self._bm25_index.remove_parent(parent_id, collection=collection)
-            self._bm25_index.add_documents(ids, chunks, metas, collection=collection)
-        return len(chunks)
+        return len(family.ids)
 
     def chunk_text(
         self, text: str, chunk_size: int = 512, overlap: int | None = None
