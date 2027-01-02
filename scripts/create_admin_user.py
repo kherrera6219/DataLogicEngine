@@ -27,6 +27,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from dotenv import load_dotenv
+from scripts.generate_secrets import display_credential, require_credential_terminal
 
 load_dotenv()
 
@@ -185,12 +186,13 @@ def create_admin_user():
         use_generated = input("Generate secure random password? (yes/no): ")
 
         if use_generated.lower() in ["yes", "y"]:
+            require_credential_terminal()
             password = generate_secure_password()
             print()
             print("=" * 70)
             print("⚠️  IMPORTANT: Save this password securely!")
             print("=" * 70)
-            print(f"Generated Password: {password}")
+            display_credential(f"Generated Password: {password}")
             print("=" * 70)
             print()
             input("Press Enter after you've saved the password...")
@@ -241,18 +243,17 @@ def create_admin_user():
             print()
             print("You can now log in with these credentials.")
 
-        except Exception as e:
+        except Exception:
             db.session.rollback()
-            print(f"❌ Error creating admin user: {str(e)}")
-            sys.exit(1)
+            raise SystemExit("Admin user creation failed.") from None
 
 
 if __name__ == "__main__":
+    require_credential_terminal()
     try:
         create_admin_user()
     except KeyboardInterrupt:
         print("\n\nAborted by user.")
         sys.exit(1)
-    except Exception as e:
-        print(f"\n❌ Unexpected error: {str(e)}")
-        sys.exit(1)
+    except Exception:
+        raise SystemExit("Admin setup failed. Check the local configuration.") from None

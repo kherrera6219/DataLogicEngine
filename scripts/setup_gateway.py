@@ -17,6 +17,7 @@ if PROJECT_ROOT not in sys.path:
 
 from app import app
 from extensions import db
+from scripts.generate_secrets import display_credential, require_credential_terminal
 from models import LLMProvider, ExternalAPIKey, User
 from backend.llm_gateway.model_defaults import (
     GOOGLE_PRIMARY_MODEL,
@@ -87,6 +88,7 @@ def setup_default_providers():
 def create_test_api_key():
     """Create a test API key for development."""
 
+    require_credential_terminal()
     with app.app_context():
         # Check for existing keys
         existing = ExternalAPIKey.query.filter_by(name="Development Key").first()
@@ -112,19 +114,21 @@ def create_test_api_key():
             permissions={"scopes": ["chat", "stream", "models:read", "run:cancel"]},
             rate_limit_rpm=1000,
         )
+        # Do not persist a key if the console disappeared during generation.
+        require_credential_terminal()
         db.session.add(api_key)
         db.session.commit()
 
         print("\n" + "=" * 60)
         print("DEVELOPMENT API KEY CREATED")
         print("=" * 60)
-        print(f"Key: {full_key}")
+        display_credential(f"Key: {full_key}")
         print("=" * 60)
         print("SAVE THIS KEY - IT WILL NOT BE SHOWN AGAIN")
         print("=" * 60 + "\n")
 
 
-if __name__ == "__main__":
+def main():
     import argparse
 
     parser = argparse.ArgumentParser(description="LLM Gateway Setup")
@@ -138,6 +142,10 @@ if __name__ == "__main__":
 
     args = parser.parse_args()
 
+    # Reject a redirected --all before committing provider configuration.
+    if args.all or args.api_key:
+        require_credential_terminal()
+
     if args.all or args.providers:
         setup_default_providers()
 
@@ -146,3 +154,7 @@ if __name__ == "__main__":
 
     if not any([args.all, args.providers, args.api_key]):
         parser.print_help()
+
+
+if __name__ == "__main__":
+    main()

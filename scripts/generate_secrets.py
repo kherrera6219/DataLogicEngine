@@ -7,10 +7,63 @@ Usage:
     python scripts/generate_secrets.py
 
 Output:
-    Prints secure secrets that should be added to your .env.production file
+    Displays credentials on an interactive terminal. Do not record the session.
 """
 
+from collections.abc import Iterator
+from contextlib import contextmanager
+from datetime import UTC, datetime
+import os
 import secrets
+import stat
+import sys
+
+
+@contextmanager
+def _credential_terminal() -> Iterator[int]:
+    """Reject redirection and use a separate handle for private display."""
+    stream = sys.stdout
+    message = (
+        "Credential display requires an interactive terminal. "
+        "Run without redirection, piping or session recording."
+    )
+    if stream is None or stream is not sys.__stdout__:
+        raise SystemExit(message)
+    try:
+        if stream.fileno() != 1 or not stream.isatty():
+            raise SystemExit(message)
+        # A Windows character device such as NUL can pass isatty().
+        os.get_terminal_size(1)
+        # Open an existing device only, without creating or truncating a file.
+        # Check the same descriptor used for the unbuffered display below.
+        device = "CONOUT$" if os.name == "nt" else "/dev/tty"
+        flags = os.O_WRONLY | getattr(os, "O_NOCTTY", 0) | getattr(os, "O_BINARY", 0)
+        fd = os.open(device, flags)
+        try:
+            if not stat.S_ISCHR(os.fstat(fd).st_mode) or not os.isatty(fd):
+                raise SystemExit(message)
+            yield fd
+        finally:
+            os.close(fd)
+    except (AttributeError, OSError, ValueError):
+        raise SystemExit(message) from None
+
+
+def require_credential_terminal() -> None:
+    """Verify console access before generating or saving new credentials."""
+    with _credential_terminal():
+        return
+
+
+def display_credential(line: str) -> None:
+    """Recheck the output destination at the point of disclosure."""
+    with _credential_terminal() as fd:
+        remaining = (line + os.linesep).encode("ascii")
+        while remaining:
+            written = os.write(fd, remaining)
+            if written <= 0:
+                raise SystemExit("Credential display failed on the terminal.")
+            remaining = remaining[written:]
 
 
 def generate_secret(length=32):
@@ -19,6 +72,7 @@ def generate_secret(length=32):
 
 
 def main():
+    require_credential_terminal()
     print("=" * 80)
     print("DataLogicEngine - Production Secrets Generator")
     print("=" * 80)
@@ -45,14 +99,14 @@ def main():
     )
     print(
         "# SECURITY SETTINGS - Generated on",
-        __import__("datetime").datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S UTC"),
+        datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S UTC"),
     )
     print(
         "# ============================================================================"
     )
-    print(f"SECRET_KEY={secret_key}")
-    print(f"JWT_SECRET_KEY={jwt_secret_key}")
-    print(f"SESSION_SECRET={session_secret}")
+    display_credential(f"SECRET_KEY={secret_key}")
+    display_credential(f"JWT_SECRET_KEY={jwt_secret_key}")
+    display_credential(f"SESSION_SECRET={session_secret}")
     print()
     print(
         "# ============================================================================"
@@ -64,8 +118,8 @@ def main():
     print("# Generate strong admin credentials:")
     admin_username = f"admin_{secrets.token_hex(4)}"
     admin_password = secrets.token_urlsafe(24)  # 24 characters, URL-safe
-    print(f"ADMIN_USERNAME={admin_username}")
-    print(f"ADMIN_PASSWORD={admin_password}")
+    display_credential(f"ADMIN_USERNAME={admin_username}")
+    display_credential(f"ADMIN_PASSWORD={admin_password}")
     print()
 
     # Additional security tokens
@@ -78,8 +132,8 @@ def main():
     )
     csrf_key = generate_secret(32)
     encryption_key = generate_secret(32)
-    print(f"WTF_CSRF_SECRET_KEY={csrf_key}")
-    print(f"ENCRYPTION_KEY={encryption_key}")
+    display_credential(f"WTF_CSRF_SECRET_KEY={csrf_key}")
+    display_credential(f"ENCRYPTION_KEY={encryption_key}")
     print()
 
     print("=" * 80)
@@ -96,7 +150,4 @@ def main():
 
 
 if __name__ == "__main__":
-    # Import datetime for timestamp
-    from datetime import UTC
-
     main()
