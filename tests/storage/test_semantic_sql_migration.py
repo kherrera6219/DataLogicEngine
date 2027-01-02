@@ -28,7 +28,10 @@ class FakeSession:
         return None
 
     def connection(self):
-        return SimpleNamespace(get_isolation_level=lambda: "READ COMMITTED")
+        return SimpleNamespace(
+            get_isolation_level=lambda: "READ COMMITTED",
+            scalar=lambda _sql, params: str(params["ms"]),
+        )
 
     def query(self, *_args):
         return self

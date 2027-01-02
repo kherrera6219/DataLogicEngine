@@ -359,6 +359,25 @@ def _exercise(engine, runtime, provider, port, monkeypatch):
         patch.setattr(migration, "_require_staging_prerequisites", lambda: None)
         original = provider.chunk_spans
 
+        # Prove the server cancels a blocked source read, and the transaction
+        # cannot leak a less restrictive timeout back into the connection pool.
+        with Session(engine) as session:
+            session.execute(text("SET LOCAL statement_timeout = '100ms'"))
+            migration._Budget(None).bound_sql(session)
+            assert session.scalar(text("SHOW statement_timeout")) == "100ms"
+        with engine.begin() as blocker, monkeypatch.context() as limits:
+            blocker.exec_driver_sql(
+                "SET LOCAL idle_in_transaction_session_timeout = '10s'"
+            )
+            blocker.exec_driver_sql(
+                "LOCK TABLE chat_messages IN ACCESS EXCLUSIVE MODE NOWAIT"
+            )
+            limits.setattr(migration, "_GUARD_SECONDS", 0.4)
+            with pytest.raises(OperationalError) as interrupted:
+                stage(rag)
+            assert interrupted.value.orig.pgcode == "57014"
+        assert checkpoint.read_bytes() == previous
+
         def change_during_planning(text, **kwargs):
             if text.startswith("Message 2"):
                 with ThreadPoolExecutor(max_workers=1) as worker:
