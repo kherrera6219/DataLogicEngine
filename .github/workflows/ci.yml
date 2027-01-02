@@ -78,6 +78,22 @@ jobs:
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         & $testPython -m pip check
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    - name: Check active Python pins and record Windows license evidence
+      shell: pwsh
+      run: |
+        $testPython = "$env:RUNNER_TEMP\dle-windows-tests\Scripts\python.exe"
+        & $testPython .github/workflows/test_python_license_inventory.py -v
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        & $testPython .github/workflows/python_license_inventory.py --json-report "$env:RUNNER_TEMP\python-licenses-windows.json"
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    - name: Retain Windows Python license evidence
+      if: always()
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      with:
+        name: python-licenses-windows
+        path: ${{ runner.temp }}/python-licenses-windows.json
+        if-no-files-found: error
+        retention-days: 14
     - name: Run complete Windows suite
       shell: pwsh
       env:
@@ -220,6 +236,19 @@ jobs:
     - name: Install dependencies
       run: |
         python -m pip install --require-hashes -r requirements.lock
+
+    - name: Check active Python pins and record Linux license evidence
+      run: |
+        python .github/workflows/test_python_license_inventory.py -v
+        python .github/workflows/python_license_inventory.py --json-report "$RUNNER_TEMP/python-licenses-linux.json"
+    - name: Retain Linux Python license evidence
+      if: always()
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      with:
+        name: python-licenses-linux
+        path: ${{ runner.temp }}/python-licenses-linux.json
+        if-no-files-found: error
+        retention-days: 14
 
     - name: Security Audit
       run: |
