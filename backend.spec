@@ -1,6 +1,10 @@
 # -*- mode: python ; coding: utf-8 -*-
 
+from base64 import urlsafe_b64encode
+from hashlib import sha256
+from importlib import metadata
 import os
+from pathlib import Path
 import sys
 
 from PyInstaller.utils.hooks import collect_data_files, collect_submodules
@@ -39,6 +43,51 @@ def runtime_data(entries):
         output.append(entry)
     return output
 
+
+def opencv_notices():
+    """Collect one verified copy of each notice from the pinned Windows wheel."""
+    if sys.platform != "win32":
+        return []
+
+    package = "opencv-python-headless"
+    wheels = list(metadata.distributions(name=package))
+    if len(wheels) != 1:
+        raise RuntimeError(f"Expected exactly one installed {package} distribution")
+    wheel = wheels[0]
+    lock = (Path(SPECPATH) / "requirements.lock").read_text(encoding="utf-8")
+    pins = [
+        line.split()[0] for line in lock.splitlines() if line.startswith(f"{package}==")
+    ]
+    if pins != [f"{package}=={wheel.version}"]:
+        raise RuntimeError(f"Installed {package} does not match requirements.lock")
+
+    # The cv2 directory can be shared by different OpenCV distributions.
+    # Only use this wheel's own dist-info files and their RECORD digests.
+    info = f"opencv_python_headless-{wheel.version}.dist-info"
+    files = wheel.files or []
+    notices = []
+    for name in ("LICENSE.txt", "LICENSE-3RD-PARTY.txt"):
+        entries = [f for f in files if f.as_posix() == f"{info}/{name}"]
+        if len(entries) != 1:
+            raise RuntimeError(f"Expected one {package} RECORD entry for {name}")
+        entry = entries[0]
+        source = Path(entry.locate())
+        if not source.is_file() or source.is_symlink():
+            raise RuntimeError(f"Missing or invalid {package} notice: {name}")
+        data = source.read_bytes()
+        digest = urlsafe_b64encode(sha256(data).digest()).rstrip(b"=").decode("ascii")
+        if (
+            not data
+            or entry.size != len(data)
+            or not entry.hash
+            or entry.hash.mode != "sha256"
+            or entry.hash.value != digest
+        ):
+            raise RuntimeError(f"Invalid {package} RECORD evidence for {name}")
+        notices.append((str(source), f"notices/{package}"))
+    return notices
+
+
 a = Analysis(
     ['main.py'],
     pathex=[_SDK_PATH],
@@ -56,6 +105,7 @@ a = Analysis(
         ('backend/knowledge_algorithms/ka_manifest.v1.generated.json', 'backend/knowledge_algorithms'),
         ('core/persona/quad/config', 'core/persona/quad/config'),
         ('docs/evaluation', 'docs/evaluation'),
+        *opencv_notices(),
     ] + collect_data_files('rfc3987_syntax') + collect_data_files('ukg_sdk'),
     hiddenimports=[
         # Alembic loads migrations/env.py dynamically after freeze analysis;
