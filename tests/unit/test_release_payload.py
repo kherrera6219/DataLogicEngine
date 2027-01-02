@@ -1,5 +1,14 @@
+from base64 import urlsafe_b64encode
+from hashlib import sha256
+from importlib import metadata
 import json
 from pathlib import Path
+import runpy
+import sys
+from types import SimpleNamespace
+from unittest.mock import Mock
+
+import pytest
 
 from scripts.verify_release_payload import REQUIRED_BACKEND_FILES, verify_payload
 
@@ -22,6 +31,109 @@ def test_runtime_only_payload_passes(tmp_path):
 
     assert result["status"] == "pass"
     assert result["summary"]["issue_count"] == 0
+
+
+def _windows_spec_data(root, monkeypatch):
+    """Run the spec against isolated metadata without invoking PyInstaller."""
+    distributions = metadata.distributions
+
+    def analysis(*args, datas, **kwargs):
+        # PyInstaller expands each file into a destination, source and type.
+        return Mock(
+            datas=[
+                (f"{destination}/{Path(source).name}", source, "DATA")
+                for source, destination in datas
+            ]
+        )
+
+    hooks = SimpleNamespace(
+        collect_data_files=lambda *_: [], collect_submodules=lambda *_, **__: []
+    )
+    with monkeypatch.context() as isolated:
+        isolated.setattr(sys, "path", sys.path.copy())
+        isolated.setattr(sys, "platform", "win32")
+        isolated.setitem(sys.modules, "PyInstaller.utils.hooks", hooks)
+        isolated.setattr(
+            metadata,
+            "distributions",
+            lambda *, name: distributions(name=name, path=[str(root)]),
+        )
+        spec = runpy.run_path(
+            str(Path(__file__).resolve().parents[2] / "backend.spec"),
+            init_globals={
+                "SPECPATH": str(root),
+                "Analysis": analysis,
+                "PYZ": Mock(),
+                "EXE": Mock(),
+                "COLLECT": Mock(),
+            },
+        )
+    return spec["a"].datas
+
+
+def _opencv_wheel(root, problem=None):
+    (root / "requirements.lock").write_text(
+        "opencv-python-headless==4.13.0.92\n", encoding="utf-8"
+    )
+    if problem == "absent":
+        return
+    version = "4.13.0.91" if problem == "wrong-version" else "4.13.0.92"
+    info = root / f"opencv_python_headless-{version}.dist-info"
+    info.mkdir()
+    (info / "METADATA").write_text(
+        f"Name: opencv-python-headless\nVersion: {version}\n", encoding="utf-8"
+    )
+    rows = []
+    for name in ("LICENSE-3RD-PARTY.txt", "LICENSE.txt"):
+        data = f"fixture {name}\r\n".encode()
+        if name == "LICENSE-3RD-PARTY.txt" and problem == "empty":
+            data = b""
+        (info / name).write_bytes(data)
+        if name == "LICENSE.txt" and problem == "unrecorded":
+            continue
+        digest = urlsafe_b64encode(sha256(data).digest()).rstrip(b"=").decode()
+        rows.append(f"{info.name}/{name},sha256={digest},{len(data)}\n")
+        if name == "LICENSE.txt" and problem == "changed":
+            (info / name).write_bytes(b"X" * len(data))
+    (info / "RECORD").write_text("".join(rows), encoding="utf-8")
+    if problem == "missing":
+        # An unrelated copy under the shared cv2 namespace must not be used.
+        (root / "cv2").mkdir()
+        name = "LICENSE-3RD-PARTY.txt"
+        (info / name).rename(root / "cv2" / name)
+
+
+def test_windows_backend_includes_both_pinned_opencv_notices(tmp_path, monkeypatch):
+    _opencv_wheel(tmp_path)
+    backend, electron = tmp_path / "backend", tmp_path / "electron"
+    _write_required_payload(backend)
+    electron.mkdir()
+    notices = []
+    for destination, source, _ in _windows_spec_data(tmp_path, monkeypatch):
+        if destination.startswith("notices/"):
+            target = backend / "_internal" / destination
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(Path(source).read_bytes())
+            notices.append((destination, target.read_bytes()))
+    assert notices == [
+        ("notices/opencv-python-headless/LICENSE.txt", b"fixture LICENSE.txt\r\n"),
+        (
+            "notices/opencv-python-headless/LICENSE-3RD-PARTY.txt",
+            b"fixture LICENSE-3RD-PARTY.txt\r\n",
+        ),
+    ]
+    assert verify_payload(backend, electron)["status"] == "pass"
+
+
+@pytest.mark.parametrize(
+    "problem", ["absent", "wrong-version", "missing", "empty", "unrecorded", "changed"]
+)
+def test_windows_backend_refuses_incomplete_opencv_evidence(
+    tmp_path, monkeypatch, problem
+):
+    _opencv_wheel(tmp_path, problem)
+    with pytest.raises(RuntimeError, match="opencv-python-headless"):
+        _windows_spec_data(tmp_path, monkeypatch)
 
 
 def test_source_tests_and_compiled_electron_tests_fail(tmp_path):
