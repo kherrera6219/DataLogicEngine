@@ -1,0 +1,187 @@
+"""Credential setup commands may disclose synthetic values only on a real terminal."""
+
+from contextlib import nullcontext
+from importlib.util import module_from_spec, spec_from_file_location
+from io import StringIO
+import os
+from pathlib import Path
+import subprocess
+import sys
+from types import SimpleNamespace
+from unittest.mock import Mock
+
+import pytest
+
+from scripts import generate_secrets
+
+
+SCRIPTS = Path(__file__).resolve().parents[2] / "scripts"
+MARKERS = tuple(f"synthetic-output-{index}" for index in range(7))
+COMMANDS = ("secrets", "admin", "key", "--all")
+
+
+def _load_script(name):
+    spec = spec_from_file_location(name, SCRIPTS / f"{name}.py")
+    assert spec and spec.loader
+    module = module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _prepare(monkeypatch, command, mode):
+    out = StringIO()
+    out.isatty = lambda: mode != "pipe"
+    out.fileno = lambda: 2 if mode == "wrong-fd" else 1
+    monkeypatch.setattr(sys, "stdout", out)
+    monkeypatch.setattr(sys, "__stdout__", StringIO() if mode == "replaced" else out)
+    monkeypatch.setattr(sys, "stderr", StringIO())
+    # argparse uses shutil.get_terminal_size to wrap help text before the
+    # command runs. Keep its layout query separate from the console check.
+    monkeypatch.setenv("COLUMNS", "80")
+    monkeypatch.setenv("LINES", "24")
+
+    def terminal_size(fd):
+        assert fd == 1
+        if mode == "device":
+            raise OSError("Not a console")
+        return os.terminal_size((80, 24))
+
+    monkeypatch.setattr(os, "get_terminal_size", terminal_size)
+    generate = Mock(side_effect=MARKERS)
+    db, user, key, provider = Mock(), Mock(), Mock(), Mock()
+    user.query.first.return_value = (
+        None if command == "admin" else SimpleNamespace(id=1)
+    )
+    user.query.filter_by.return_value.first.return_value = None
+    key.query.filter_by.return_value.first.return_value = None
+    key.generate_key.side_effect = lambda: (generate(), "prefix", "digest")
+    provider.query.count.return_value = 0
+    monkeypatch.setenv("OPENAI_API_KEY", "fixture-provider")
+    monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.setattr(sys, "argv", ["setup_gateway.py", command])
+    answers = iter(["owner_fixture", "owner@example.test", "yes", ""])
+    monkeypatch.setattr("builtins.input", lambda *_: next(answers))
+
+    # Both bootstrap modules import their dependencies at module scope.
+    with monkeypatch.context() as imports:
+        imports.setattr(sys, "path", sys.path.copy())
+        for name, stub in {
+            "app": SimpleNamespace(app=SimpleNamespace(app_context=nullcontext), db=db),
+            "extensions": SimpleNamespace(db=db),
+            "models": SimpleNamespace(
+                User=user, ExternalAPIKey=key, LLMProvider=provider
+            ),
+            "dotenv": SimpleNamespace(load_dotenv=Mock()),
+            "backend.security.password_security": SimpleNamespace(
+                PasswordSecurity=Mock()
+            ),
+            "backend.llm_gateway.model_defaults": SimpleNamespace(
+                GOOGLE_PRIMARY_MODEL="model", OPENAI_STANDARD_MODEL="model"
+            ),
+        }.items():
+            imports.setitem(sys.modules, name, stub)
+        admin = _load_script("create_admin_user")
+        gateway = _load_script("setup_gateway")
+    admin.generate_secure_password = generate
+    monkeypatch.setattr(
+        generate_secrets,
+        "secrets",
+        SimpleNamespace(token_hex=generate, token_urlsafe=generate),
+    )
+    run = {
+        "secrets": generate_secrets.main,
+        "admin": admin.create_admin_user,
+        "key": gateway.create_test_api_key,
+    }.get(command, gateway.main)
+    return run, generate, db.session, out
+
+
+@pytest.mark.parametrize("command", COMMANDS)
+@pytest.mark.parametrize("mode", ["pipe", "replaced", "wrong-fd", "device"])
+def test_reject_before_generation_or_any_write(monkeypatch, command, mode):
+    run, generate, session, out = _prepare(monkeypatch, command, mode)
+    with pytest.raises(SystemExit, match="terminal") as stopped:
+        run()
+    generate.assert_not_called()
+    session.add.assert_not_called()
+    session.commit.assert_not_called()
+    output = out.getvalue() + sys.stderr.getvalue() + str(stopped.value)
+    assert "synthetic-output-" not in output
+    assert "fixture-provider" not in output
+
+
+@pytest.mark.parametrize("command", COMMANDS)
+def test_console_displays_each_generated_value_once(monkeypatch, command):
+    run, generate, session, out = _prepare(monkeypatch, command, "console")
+    run()
+    count = len(MARKERS) if command == "secrets" else 1
+    assert generate.call_count == count
+    for marker in MARKERS[:count]:
+        assert out.getvalue().count(marker) == 1
+    assert "synthetic-output-" not in sys.stderr.getvalue()
+    assert "fixture-provider" not in out.getvalue()
+    writes = {"secrets": 0, "--all": 2}.get(command, 1)
+    assert session.add.call_count == session.commit.call_count == writes
+
+
+def test_provider_only_setup_still_works_with_redirected_output(monkeypatch):
+    run, generate, session, out = _prepare(monkeypatch, "--providers", "pipe")
+    run()
+    generate.assert_not_called()
+    session.add.assert_called_once()
+    session.commit.assert_called_once()
+    assert "fixture-provider" not in out.getvalue() + sys.stderr.getvalue()
+
+
+@pytest.mark.parametrize("command", ["admin", "key"])
+def test_stream_replacement_after_generation_blocks_display(monkeypatch, command):
+    run, generate, session, out = _prepare(monkeypatch, command, "console")
+    replacement = StringIO()
+
+    def switch_stream():
+        monkeypatch.setattr(sys, "stdout", replacement)
+        return MARKERS[0]
+
+    generate.side_effect = switch_stream
+    with pytest.raises(SystemExit, match="terminal"):
+        run()
+    generate.assert_called_once()
+    session.add.assert_not_called()
+    session.commit.assert_not_called()
+    assert (
+        MARKERS[0]
+        not in out.getvalue() + replacement.getvalue() + sys.stderr.getvalue()
+    )
+
+
+def test_generator_rejects_subprocess_pipe(tmp_path):
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-I",
+            "-B",
+            "-X",
+            "utf8",
+            "-c",
+            "import runpy, secrets, sys; "
+            "secrets.token_hex = secrets.token_urlsafe = lambda *_: 'synthetic-output'; "
+            "runpy.run_path(sys.argv[1], run_name='__main__')",
+            str(SCRIPTS / "generate_secrets.py"),
+        ],
+        cwd=tmp_path,
+        env={
+            key: os.environ[key]
+            for key in ("SYSTEMROOT", "WINDIR")
+            if key in os.environ
+        },
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=15,
+        check=False,
+    )
+    assert result.returncode != 0
+    assert "terminal" in result.stderr
+    assert "synthetic-output" not in result.stdout + result.stderr
