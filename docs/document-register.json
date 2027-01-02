@@ -1,7 +1,7 @@
 {
   "schema_version": "dle.document-register.v1",
   "product_version": "4.6.0",
-  "collection_release": "2027.01.01.11",
+  "collection_release": "2027.01.01.12",
   "sections": {
     "24": "Architecture decisions",
     "25": "Application change history",
@@ -1021,7 +1021,7 @@
       "id": "DLE-00-003",
       "path": "docs/document-register.json",
       "title": "Document register",
-      "revision": "1.0.65",
+      "revision": "1.0.66",
       "status": "Reference",
       "owner": "Platform Engineering",
       "last_updated": "2027-01-01",
@@ -1032,7 +1032,7 @@
       "id": "DLE-00-004",
       "path": "docs/MASTER_INDEX.md",
       "title": "Master documentation index",
-      "revision": "1.0.65",
+      "revision": "1.0.66",
       "status": "Reference",
       "owner": "Platform Engineering",
       "last_updated": "2027-01-01",
@@ -1043,7 +1043,7 @@
       "id": "DLE-00-005",
       "path": "docs/DOCUMENTATION_CHANGELOG.md",
       "title": "Documentation collection changelog",
-      "revision": "1.0.65",
+      "revision": "1.0.66",
       "status": "Reference",
       "owner": "Platform Engineering",
       "last_updated": "2027-01-01",
@@ -1054,7 +1054,7 @@
       "id": "DLE-00-006",
       "path": "docs/README.md",
       "title": "Documentation portal",
-      "revision": "1.0.65",
+      "revision": "1.0.66",
       "status": "Reference",
       "owner": "Platform Engineering",
       "last_updated": "2027-01-01",
@@ -1065,7 +1065,7 @@
       "id": "DLE-00-007",
       "path": "docs/DOCS_VERSION.json",
       "title": "Collection version",
-      "revision": "2.20.66",
+      "revision": "2.20.67",
       "status": "Reference",
       "owner": "Platform Engineering",
       "last_updated": "2027-01-01",
@@ -1160,7 +1160,7 @@
       "id": "DLE-00-008",
       "path": "config/documentation-authority.json",
       "title": "Documentation authority compatibility view",
-      "revision": "1.0.65",
+      "revision": "1.0.66",
       "status": "Reference",
       "owner": "Platform Engineering",
       "last_updated": "2027-01-01",
@@ -1183,7 +1183,7 @@
       "id": "DLE-90-002",
       "path": "docs/DOCUMENTATION_BOM.md",
       "title": "Documentation bill of materials",
-      "revision": "1.0.65",
+      "revision": "1.0.66",
       "status": "Reference",
       "owner": "Platform Engineering",
       "last_updated": "2027-01-01",
@@ -1194,7 +1194,7 @@
       "id": "DLE-90-003",
       "path": "docs/DOCUMENTATION_CROSSWALK.md",
       "title": "Documentation disposition crosswalk",
-      "revision": "1.0.65",
+      "revision": "1.0.66",
       "status": "Reference",
       "owner": "Platform Engineering",
       "last_updated": "2027-01-01",
@@ -1205,13 +1205,13 @@
       "id": "DLE-90-004",
       "path": "docs/FILE_INVENTORY.csv",
       "title": "File inventory",
-      "revision": "1.8.17",
+      "revision": "1.8.18",
       "status": "Reference",
       "owner": "Platform Engineering",
       "last_updated": "2027-01-01",
       "section": "90",
       "kind": "reference",
-      "sha256": "dd99672574916f0fcee3433ba5c543386d01bbd1586b8fc25f7d0e1becd56fbd"
+      "sha256": "910976e3074a520ff3f5b91d38219bd7447c80bf384785902d32ee4625858c61"
     },
     "DLE-90-005": {
       "id": "DLE-90-005",
@@ -1365,7 +1365,7 @@
       "id": "DLE-04-002",
       "path": "docs/atlas/index.html",
       "title": "Governed trace explorer",
-      "revision": "1.0.64",
+      "revision": "1.0.65",
       "status": "Reference",
       "assurance_status": "qualification_only",
       "owner": "Architecture",
@@ -4291,13 +4291,13 @@
       "id": "DLE-06-014",
       "path": "docs/VULNERABILITY_MANAGEMENT.md",
       "title": "Vulnerability management",
-      "revision": "1.2.0",
+      "revision": "1.2.1",
       "status": "In Review",
       "owner": "Security Engineering",
       "last_updated": "2027-01-01",
       "section": "06",
       "kind": "policy",
-      "sha256": "7fada84144273c61b246869f53d9d183b0636390f8475a59b1897b46bf91ffaf"
+      "sha256": "3549c6304c9b24d679b58695b8ce438261bfb4d91243dc9c779beb7a48cbca32"
     },
     "DLE-03-011": {
       "id": "DLE-03-011",
@@ -12497,6 +12497,79 @@
           "title": "Vulnerability management",
           "revision": "1.2.0",
           "fingerprint": "b088e649ceb5ddd95ca985e7d5cb46d4fca5793a93d9314f757399402c5522d7"
+        }
+      }
+    },
+    {
+      "release": "2027.01.01.12",
+      "product_version": "4.6.0",
+      "note": "Record the separate terminal device for credential display and the Windows output capture check.",
+      "changes": {
+        "DLE-00-003": {
+          "path": "docs/document-register.json",
+          "title": "Document register",
+          "revision": "1.0.66",
+          "fingerprint": "b8f116eea6251447a62f3a4ea7726a2ab1d4d827ab0c98e2be31bfdf26b11923"
+        },
+        "DLE-00-004": {
+          "path": "docs/MASTER_INDEX.md",
+          "title": "Master documentation index",
+          "revision": "1.0.66",
+          "fingerprint": "fe716c51df69728460a7a2cddddd5ac5cdcf45ea92962afcf3c31aca3821a7c8"
+        },
+        "DLE-00-005": {
+          "path": "docs/DOCUMENTATION_CHANGELOG.md",
+          "title": "Documentation collection changelog",
+          "revision": "1.0.66",
+          "fingerprint": "bfe7d941219eca939b01fc19eb6f78ff35ea2ceb49fc1689997ae1ce841fcc35"
+        },
+        "DLE-00-006": {
+          "path": "docs/README.md",
+          "title": "Documentation portal",
+          "revision": "1.0.66",
+          "fingerprint": "223b33218dc52743d860815977f7e3fc3cd7a536c1fa71c9376432ee12546732"
+        },
+        "DLE-00-007": {
+          "path": "docs/DOCS_VERSION.json",
+          "title": "Collection version",
+          "revision": "2.20.67",
+          "fingerprint": "53c2e46a40c8497589bea38d00e4b3bf3716ad22e3bb2a2af347b8bfa1494a1d"
+        },
+        "DLE-00-008": {
+          "path": "config/documentation-authority.json",
+          "title": "Documentation authority compatibility view",
+          "revision": "1.0.66",
+          "fingerprint": "5fdb2497fee9f6f02f3f4455cdfa74fbf52dd7e2831aba06718a5defb5df85da"
+        },
+        "DLE-90-002": {
+          "path": "docs/DOCUMENTATION_BOM.md",
+          "title": "Documentation bill of materials",
+          "revision": "1.0.66",
+          "fingerprint": "ec9f1a21a4c1574a6c35007187d4a97409d56e2a6bf19dd3cee6d85f6034a0f6"
+        },
+        "DLE-90-003": {
+          "path": "docs/DOCUMENTATION_CROSSWALK.md",
+          "title": "Documentation disposition crosswalk",
+          "revision": "1.0.66",
+          "fingerprint": "6e32ecce2f9b9e6ea681df1f42ea4e644cbc26ea6d6a6eb8deb8552b5ac30013"
+        },
+        "DLE-90-004": {
+          "path": "docs/FILE_INVENTORY.csv",
+          "title": "File inventory",
+          "revision": "1.8.18",
+          "fingerprint": "79502ea6c54b2f21d8f4b226b889de449123747e86b2de1cc04742b888300864"
+        },
+        "DLE-04-002": {
+          "path": "docs/atlas/index.html",
+          "title": "Governed trace explorer",
+          "revision": "1.0.65",
+          "fingerprint": "c1bf3e011a3200e61d34929a4a8579011e184f63f5b2b5e8b7ed652a24c95ce8"
+        },
+        "DLE-06-014": {
+          "path": "docs/VULNERABILITY_MANAGEMENT.md",
+          "title": "Vulnerability management",
+          "revision": "1.2.1",
+          "fingerprint": "e06e21837cbc4deac1f51ecc7ceb49953a4fb126c520e3e3675abf4c821b1d4a"
         }
       }
     }
