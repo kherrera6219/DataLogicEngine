@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-005 |
 | Title | Open production work and release blockers |
-| Document version | v1.44.0 |
+| Document version | v1.45.0 |
 | Last updated | 2027-01-01 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -1593,10 +1593,16 @@ November 16 sequencing decision and independent Phase B exit criteria.
       and signed artifact verification.
 - [x] **CR-E2.** Add [Gitleaks and offline license checks](.github/workflows/supply-chain.yml)
       on `remediation/phase-e` and document [security thresholds and review](docs/VULNERABILITY_MANAGEMENT.md).
-- [ ] **CR-E2.** Review the four controls on each change,
-      including CodeQL alerts and the existing dependency scans. Reconcile
-      the ten missing Python license files, conflicting metadata and
-      release notices. Obtain a separate decision on required checks.
+- [x] **CR-E2 · Repeat the Windows license inventory.** The
+      [offline scan](docs/VERIFICATION_VALIDATION_REPORT.md#python-license-and-backend-packaging-checks)
+      verified file evidence for 218 of 227 active pins in two environments.
+- [ ] **CR-E2.** Review the four controls on each change, including CodeQL
+      alerts and the existing dependency scans. Reconcile the nine Python
+      file gaps, conflicting declarations and release notices. Compare the
+      [hosted inventories](docs/VULNERABILITY_MANAGEMENT.md#installed-python-license-evidence)
+      on each target. Obtain a separate decision on required checks.
+- [x] **CR-E3 · Exclude unpinned backend imports.** The [freeze configuration](backend.spec)
+      excludes six optional packages that could vary with the build host.
 - [x] **CR-E3 · Stabilize the desktop frontend export.** Use the full
       source revision and compare [exported paths and bytes](docs/VERIFICATION_VALIDATION_REPORT.md#desktop-export-reproducibility)
       across two fresh build directories.

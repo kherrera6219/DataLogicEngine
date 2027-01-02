@@ -6,17 +6,39 @@
 |---|---|
 | Document ID | DLE-00-005 |
 | Title | Documentation collection changelog |
-| Document version | v1.0.61 |
+| Document version | v1.0.62 |
 | Last updated | 2027-01-01 |
 | Status | Reference |
 | Owner | Platform Engineering |
 | Audience | Readers, maintainers and reviewers |
 | Product version | 4.6.0 |
-| Collection release | 2027.01.01.7 |
+| Collection release | 2027.01.01.8 |
 
 Generated from the [document register](document-register.json).
 
 See the [application changelog](../CHANGELOG.md) for product changes.
+
+## 2027.01.01.8 · Application 4.6.0
+
+Reconcile Windows Python license evidence and document optional backend imports
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.62 | Document register |
+| DLE-00-004 | 1.0.62 | Master documentation index |
+| DLE-00-005 | 1.0.62 | Documentation collection changelog |
+| DLE-00-006 | 1.0.62 | Documentation portal |
+| DLE-00-007 | 2.20.63 | Collection version |
+| DLE-00-008 | 1.0.62 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.61 | Governed trace explorer |
+| DLE-06-014 | 1.1.0 | Vulnerability management |
+| DLE-90-002 | 1.0.62 | Documentation bill of materials |
+| DLE-90-003 | 1.0.62 | Documentation disposition crosswalk |
+| DLE-90-004 | 1.8.14 | File inventory |
+| DLE-ASR-002 | 1.15.0 | Verification and validation plan and report |
+| DLE-ROOT-002 | 1.17.15 | Product change log |
+| DLE-ROOT-005 | 1.45.0 | Open production work and release blockers |
+| DLE-ROOT-006 | 1.47.0 | Current checkpoint and next action |
 
 ## 2027.01.01.7 · Application 4.6.0
 

@@ -11,16 +11,18 @@ Path,Size_Bytes,Extension,Last_Modified
 .github\ISSUE_TEMPLATE\config.yml,545,.yml,2026-12-19 03:25:48 UTC
 .github\ISSUE_TEMPLATE\feature_request.yml,3006,.yml,2026-01-06 01:00:27 UTC
 .github\pull_request_template.md,922,.md,2026-12-31 20:41:43 UTC
-.github\workflows\ci.yml,29307,.yml,2027-01-01 10:23:18 UTC
+.github\workflows\ci.yml,30574,.yml,2027-01-02 00:09:43 UTC
 .github\workflows\code-signing-governance.yml,2446,.yml,2026-07-15 01:24:10 UTC
 .github\workflows\deploy.yml,6849,.yml,2026-12-31 21:09:13 UTC
 .github\workflows\license_inventory.py,14940,.py,2027-01-01 09:22:44 UTC
 .github\workflows\phase-b-network-observer-probe.yml,1594,.yml,2026-12-01 19:35:02 UTC
+.github\workflows\python_license_inventory.py,6838,.py,2027-01-02 00:07:01 UTC
 .github\workflows\release-checklist.yml,3486,.yml,2027-01-01 02:39:06 UTC
 .github\workflows\release-installer-signing.yml,14243,.yml,2027-01-01 02:39:06 UTC
 .github\workflows\security.yml,11379,.yml,2027-01-01 10:22:17 UTC
 .github\workflows\supply-chain.yml,3278,.yml,2027-01-01 02:39:06 UTC
 .github\workflows\test_license_inventory.py,16006,.py,2027-01-01 09:23:59 UTC
+.github\workflows\test_python_license_inventory.py,8533,.py,2027-01-02 00:08:29 UTC
 .gitignore,2470,,2026-12-31 21:09:42 UTC
 .well-known\security.txt,629,.txt,2027-01-01 01:40:14 UTC
 AGENTS.md,7645,.md,2026-12-31 05:34:52 UTC
@@ -69,7 +71,7 @@ archive\core_simulation\tools\verify_phase6_full_axes.md,3052,.md,2026-12-25 09:
 archive\core_simulation\tools\verify_truth_engine.md,2908,.md,2026-12-25 09:39:38 UTC
 archive\core_simulation\trace_system.py,18023,.py,2026-12-25 09:39:38 UTC
 archive\core_simulation\viewpoint_registry.py,26406,.py,2026-12-25 09:39:38 UTC
-backend.spec,6323,.spec,2027-01-01 03:06:14 UTC
+backend.spec,5885,.spec,2027-01-02 00:07:52 UTC
 backend\.dockerignore,97,,2026-01-09 00:01:01 UTC
 backend\.pylintrc,1395,,2026-01-11 05:35:52 UTC
 backend\__init__.py,5117,.py,2027-01-01 03:06:13 UTC
@@ -785,7 +787,7 @@ backend\utils\safe_path.py,603,.py,2026-12-24 08:49:24 UTC
 backend\utils\validation.py,10499,.py,2026-12-16 22:41:59 UTC
 backend\websocket.py,21824,.py,2027-01-01 00:40:07 UTC
 backend\worker_registry.py,2368,.py,2026-12-31 05:34:52 UTC
-CHANGELOG.md,165257,.md,2027-01-02 00:01:22 UTC
+CHANGELOG.md,165597,.md,2027-01-02 00:10:39 UTC
 CODE_OF_CONDUCT.md,9089,.md,2026-03-11 01:16:01 UTC
 COMMERCIAL_LICENSE.md,1725,.md,2026-10-30 17:08:35 UTC
 config.py,4838,.py,2027-01-01 01:40:14 UTC
@@ -1239,8 +1241,8 @@ docs\THIRD_PARTY_SOFTWARE_INDEX.md,12988,.md,2026-12-31 05:34:52 UTC
 docs\TROUBLESHOOTING_SUPPORT_GUIDE.md,13023,.md,2026-12-31 05:34:52 UTC
 docs\user\README.md,1322,.md,2026-12-26 08:39:00 UTC
 docs\USER_GUIDE.md,41843,.md,2027-01-01 23:48:34 UTC
-docs\VERIFICATION_VALIDATION_REPORT.md,146246,.md,2027-01-02 00:01:22 UTC
-docs\VULNERABILITY_MANAGEMENT.md,8811,.md,2027-01-01 02:10:41 UTC
+docs\VERIFICATION_VALIDATION_REPORT.md,148538,.md,2027-01-02 00:10:40 UTC
+docs\VULNERABILITY_MANAGEMENT.md,10429,.md,2027-01-02 00:10:40 UTC
 evals\__init__.py,85,.py,2026-12-26 06:43:53 UTC
 evals\__main__.py,5140,.py,2026-12-31 06:54:35 UTC
 evals\calibration.py,15011,.py,2027-01-01 02:52:56 UTC
@@ -1682,7 +1684,7 @@ frontend\types\electron.d.ts,4818,.ts,2026-07-14 09:25:11 UTC
 frontend\vitest.config.ts,953,.ts,2026-10-27 01:37:56 UTC
 frontend\vitest.setup.ts,1087,.ts,2026-05-22 06:33:58 UTC
 frontend\vitest.shims.d.ts,52,.ts,2026-01-28 18:00:50 UTC
-HANDOFF.md,82693,.md,2027-01-02 00:01:22 UTC
+HANDOFF.md,82912,.md,2027-01-02 00:10:40 UTC
 LICENSE,1103,,2026-10-30 17:08:35 UTC
 main.py,2187,.py,2026-12-28 04:24:30 UTC
 migrations\alembic.ini,857,.ini,2026-01-06 20:11:25 UTC
@@ -3324,5 +3326,5 @@ tests\windows\test_ocr_fetch.ps1,2009,.ps1,2027-01-01 10:22:17 UTC
 tests\windows\test_windows_platform.py,2039,.py,2026-12-16 22:42:00 UTC
 tests\windows\verify_registry.ps1,799,.ps1,2026-01-30 05:59:22 UTC
 THIRD-PARTY-NOTICES.txt,4620,.txt,2027-01-01 09:22:44 UTC
-TODO.md,146779,.md,2027-01-02 00:01:22 UTC
+TODO.md,147306,.md,2027-01-02 00:10:39 UTC
 wsgi.py,767,.py,2027-01-01 02:07:19 UTC

@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-002 |
 | Title | Product change log |
-| Document version | v1.17.14 |
+| Document version | v1.17.15 |
 | Last updated | 2027-01-01 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -21,6 +21,12 @@
 | Requirements and evidence | Commit history and `reports/production-readiness/2026/` |
 
 ## 4.6.0 pre-production source
+
+January 1, 2027 · Windows packaging and license review
+
+- The backend build excludes six optional libraries outside the runtime
+  lock, including the test-only Python Chroma client. An [offline inventory](docs/VULNERABILITY_MANAGEMENT.md#installed-python-license-evidence)
+  checks installed Python license files against recorded hashes.
 
 January 1, 2027 · Desktop builds
 

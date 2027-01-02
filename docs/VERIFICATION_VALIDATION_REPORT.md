@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ASR-002 |
 | Title | Verification and validation plan and report |
-| Document version | v1.14.0 |
+| Document version | v1.15.0 |
 | Last updated | 2027-01-01 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -481,6 +481,52 @@ about React 18 and static route headers and rewrites.
 These runs did not install packages, bundle the backend, build the
 installer or sign artifacts. The [three-build release check](RELEASE_SIGNING.md#deterministic-build-flags)
 remains open.
+
+### Python license and backend packaging checks
+
+**January 1, 2027 · CR-E2.** The [Python inventory](../.github/workflows/python_license_inventory.py)
+at `515ccc0c` produced identical reports in two Windows CPython 3.11.14
+environments. All 227 active requirements matched exactly one installed
+version. Platform markers excluded 24 more rows. The checker verified
+439 file digests across 218 packages. Nine pins lacked matching files.
+
+| Package | Version |
+|---|---|
+| flask-cors | 6.0.2 |
+| flask-graphql | 2.0.0 |
+| flatbuffers | 25.12.19 |
+| graphene-sqlalchemy | 2.1.0 |
+| graphql-server-core | 1.1.1 |
+| kernels | 0.19.1 |
+| ordered-set | 4.1.0 |
+| packageurl-python | 0.17.6 |
+| tokenizers | 0.23.3 |
+
+The [December check](VULNERABILITY_MANAGEMENT.md#december-30-engineering-checks)
+covered 257 active pins. Its tenth gap, `urlobject`, and the conflicting
+`qrcode` declaration are outside the current runtime lock. Verify any
+extras separately against the delivered artifact. The report still
+requires review. A third environment with two missing packages and four
+version mismatches failed as expected.
+
+All 11 installed-package tests and 14 existing license checks passed.
+The first duplicate-version fixture reused a cached Windows directory
+listing. Reproducing the unchanged directory timestamp demonstrated
+why the fixture needs to refresh the listing after creating packages.
+At `27222675`, the workflow pin check passed all 107 references. The
+three required backend and coverage jobs matched `c9a3f60c` after YAML
+parsing. Hosted Windows and Linux results remain open.
+
+**CR-E3.** At `a5f46fb0`, [backend packaging](../backend.spec) excludes
+`chromadb`, `eventlet`, `web3`, `eth_account`, `langchain_openai` and
+`langchain_community`. A local harness captured the PyInstaller configuration
+without building an executable. It simulated all 64 combinations of these
+packages. The earlier configuration selected 64 different sets of optional
+inputs. The revised configuration selected one set and retained all 40
+other direct imports and 11 data inputs. The 54 focused payload, release
+comparison, bind-address and module checks passed. The available build
+environment contained 30 extra packages. A clean backend build comparison
+and the signed installer checks remain open.
 
 ### Installer comparison and dependency checks
 
