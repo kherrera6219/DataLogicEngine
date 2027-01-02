@@ -71,7 +71,7 @@ archive\core_simulation\tools\verify_phase6_full_axes.md,3052,.md,2026-12-25 09:
 archive\core_simulation\tools\verify_truth_engine.md,2908,.md,2026-12-25 09:39:38 UTC
 archive\core_simulation\trace_system.py,18023,.py,2026-12-25 09:39:38 UTC
 archive\core_simulation\viewpoint_registry.py,26406,.py,2026-12-25 09:39:38 UTC
-backend.spec,5885,.spec,2027-01-02 00:07:52 UTC
+backend.spec,7966,.spec,2027-01-02 04:31:31 UTC
 backend\.dockerignore,97,,2026-01-09 00:01:01 UTC
 backend\.pylintrc,1395,,2026-01-11 05:35:52 UTC
 backend\__init__.py,5117,.py,2027-01-01 03:06:13 UTC
@@ -643,7 +643,7 @@ backend\security\desktop_ipc.py,2055,.py,2027-01-01 01:40:10 UTC
 backend\security\desktop_local_auth.py,15153,.py,2027-01-01 01:40:10 UTC
 backend\security\dpapi_store.py,3171,.py,2027-01-01 02:39:51 UTC
 backend\security\egress_audit_context.py,2102,.py,2027-01-01 01:40:10 UTC
-backend\security\encryption_manager.py,43003,.py,2027-01-02 00:46:32 UTC
+backend\security\encryption_manager.py,47979,.py,2027-01-02 04:35:26 UTC
 backend\security\export_integrity.py,3229,.py,2026-12-16 22:41:59 UTC
 backend\security\integrity.py,753,.py,2026-06-05 02:40:15 UTC
 backend\security\listener_policy.py,1301,.py,2026-12-16 22:41:59 UTC
@@ -695,7 +695,7 @@ backend\storage\knowledge_materialization.py,5436,.py,2027-01-01 01:48:43 UTC
 backend\storage\knowledge_ownership.py,5849,.py,2026-10-28 18:51:30 UTC
 backend\storage\legacy_neo4j_adoption.py,5168,.py,2026-12-16 22:41:59 UTC
 backend\storage\legacy_sqlite_adoption.py,21606,.py,2026-12-16 22:41:59 UTC
-backend\storage\managed_backup.py,34265,.py,2027-01-01 02:03:10 UTC
+backend\storage\managed_backup.py,36544,.py,2027-01-02 04:35:26 UTC
 backend\storage\managed_restore.py,12420,.py,2027-01-01 02:39:32 UTC
 backend\storage\materialization_dispatcher.py,20396,.py,2027-01-01 01:48:43 UTC
 backend\storage\migration_coordinator.py,7341,.py,2026-12-16 22:41:59 UTC
@@ -713,7 +713,7 @@ backend\storage\semantic_family_verification.py,10824,.py,2027-01-01 23:57:18 UT
 backend\storage\semantic_index_preparation.py,6921,.py,2027-01-01 02:06:36 UTC
 backend\storage\semantic_index_profile.py,9358,.py,2026-12-18 07:07:36 UTC
 backend\storage\semantic_retention_verification.py,6803,.py,2027-01-01 23:57:18 UTC
-backend\storage\semantic_sql_migration.py,25260,.py,2027-01-02 00:41:50 UTC
+backend\storage\semantic_sql_migration.py,26232,.py,2027-01-02 04:32:24 UTC
 backend\storage\semantic_sql_reconciliation.py,7881,.py,2027-01-01 23:57:18 UTC
 backend\storage\store_migration_adapters.py,14579,.py,2026-12-12 06:20:12 UTC
 backend\storage\uninstall_retention.py,3158,.py,2026-12-16 22:41:59 UTC
@@ -1188,7 +1188,7 @@ docs\compliance\remediation_tasks.json,63625,.json,2027-01-01 02:19:52 UTC
 docs\compliance\STANDARDS_BLUEPRINT.md,54168,.md,2027-01-01 01:40:12 UTC
 docs\compliance\US_PRODUCT_SECURITY_PACKAGE.md,22101,.md,2027-01-01 02:22:37 UTC
 docs\contracts\gateway-v1-compatibility.json,14035,.json,2027-01-01 01:40:14 UTC
-docs\CRYPTOGRAPHY.md,9664,.md,2027-01-02 00:51:13 UTC
+docs\CRYPTOGRAPHY.md,10397,.md,2027-01-02 04:36:51 UTC
 docs\DATA_ARCHITECTURE.md,12913,.md,2026-12-31 05:34:52 UTC
 docs\DATASET_EXPORT_HANDOFF.md,1956,.md,2026-08-27 02:41:55 UTC
 docs\DEPLOYMENT_HARDENING.md,10366,.md,2027-01-01 02:43:43 UTC
@@ -1241,8 +1241,8 @@ docs\THIRD_PARTY_SOFTWARE_INDEX.md,12988,.md,2026-12-31 05:34:52 UTC
 docs\TROUBLESHOOTING_SUPPORT_GUIDE.md,13023,.md,2026-12-31 05:34:52 UTC
 docs\user\README.md,1322,.md,2026-12-26 08:39:00 UTC
 docs\USER_GUIDE.md,41843,.md,2027-01-01 23:48:34 UTC
-docs\VERIFICATION_VALIDATION_REPORT.md,155391,.md,2027-01-02 00:51:13 UTC
-docs\VULNERABILITY_MANAGEMENT.md,12633,.md,2027-01-02 02:44:29 UTC
+docs\VERIFICATION_VALIDATION_REPORT.md,157873,.md,2027-01-02 04:37:21 UTC
+docs\VULNERABILITY_MANAGEMENT.md,14891,.md,2027-01-02 04:37:21 UTC
 evals\__init__.py,85,.py,2026-12-26 06:43:53 UTC
 evals\__main__.py,5140,.py,2026-12-31 06:54:35 UTC
 evals\calibration.py,15011,.py,2027-01-01 02:52:56 UTC
@@ -1684,7 +1684,7 @@ frontend\types\electron.d.ts,4818,.ts,2026-07-14 09:25:11 UTC
 frontend\vitest.config.ts,953,.ts,2026-10-27 01:37:56 UTC
 frontend\vitest.setup.ts,1087,.ts,2026-05-22 06:33:58 UTC
 frontend\vitest.shims.d.ts,52,.ts,2026-01-28 18:00:50 UTC
-HANDOFF.md,84214,.md,2027-01-02 00:51:13 UTC
+HANDOFF.md,85020,.md,2027-01-02 04:36:51 UTC
 LICENSE,1103,,2026-10-30 17:08:35 UTC
 main.py,2187,.py,2026-12-28 04:24:30 UTC
 migrations\alembic.ini,857,.ini,2026-01-06 20:11:25 UTC
@@ -3013,7 +3013,7 @@ tests\security\test_desktop_server.py,5096,.py,2027-01-01 01:40:14 UTC
 tests\security\test_dpapi_crypto.py,2406,.py,2027-01-01 02:40:00 UTC
 tests\security\test_egress_audit.py,8649,.py,2026-12-16 22:42:00 UTC
 tests\security\test_egress_audit_api.py,4312,.py,2026-12-16 22:42:00 UTC
-tests\security\test_egress_audit_durability.py,12782,.py,2026-12-01 19:35:02 UTC
+tests\security\test_egress_audit_durability.py,13421,.py,2027-01-02 04:26:30 UTC
 tests\security\test_egress_audit_restart.py,9711,.py,2027-01-02 00:36:51 UTC
 tests\security\test_egress_audit_writer.py,3500,.py,2026-11-24 07:05:05 UTC
 tests\security\test_egress_ci_harness.py,14051,.py,2027-01-02 00:42:38 UTC
@@ -3057,13 +3057,13 @@ tests\security\test_system_chaos.py,2835,.py,2026-12-16 22:42:00 UTC
 tests\security\test_truth_memory_chain_verification.py,5126,.py,2026-12-11 06:05:57 UTC
 tests\security\test_vector_egress.py,1104,.py,2026-11-17 05:41:56 UTC
 tests\security\test_websocket_auth.py,13870,.py,2027-01-01 10:22:58 UTC
-tests\security\test_windows_cng_provider.py,5728,.py,2027-01-02 00:46:32 UTC
+tests\security\test_windows_cng_provider.py,13003,.py,2027-01-02 04:34:47 UTC
 tests\security\test_windows_connection_probe.py,3774,.py,2026-12-01 19:35:02 UTC
 tests\security\windows_connection_probe.py,4681,.py,2026-12-01 19:35:02 UTC
 tests\simulation\test_e2e_simulation_pipeline.py,10298,.py,2026-12-25 09:39:38 UTC
 tests\simulation\test_sekre_wiring.py,4337,.py,2026-12-25 09:39:38 UTC
 tests\simulation\test_simulation_layers.py,14316,.py,2026-12-25 09:39:38 UTC
-tests\storage\qualify_semantic_services.py,18962,.py,2027-01-02 00:49:24 UTC
+tests\storage\qualify_semantic_services.py,21428,.py,2027-01-02 04:32:30 UTC
 tests\storage\semantic_disposable_services.py,9771,.py,2027-01-02 00:46:25 UTC
 tests\storage\test_chat_index_coordination.py,1542,.py,2026-10-28 18:51:30 UTC
 tests\storage\test_coordinated_backup_restore.py,12201,.py,2027-01-01 02:40:06 UTC
@@ -3072,7 +3072,7 @@ tests\storage\test_cross_store_reconciliation.py,3559,.py,2026-07-26 10:24:06 UT
 tests\storage\test_data_at_rest_protection.py,11009,.py,2027-01-01 10:21:33 UTC
 tests\storage\test_hybrid_rag_sota.py,38542,.py,2027-01-01 02:53:15 UTC
 tests\storage\test_ingested_owner_deletion.py,11722,.py,2026-10-28 18:51:30 UTC
-tests\storage\test_managed_backup_adapters.py,15462,.py,2026-12-16 22:42:00 UTC
+tests\storage\test_managed_backup_adapters.py,18097,.py,2027-01-02 04:29:05 UTC
 tests\storage\test_managed_restore_offline.py,4435,.py,2026-12-16 22:42:00 UTC
 tests\storage\test_memory_crash_fuzz.py,13147,.py,2027-01-01 02:41:00 UTC
 tests\storage\test_pr90_backup_admission.py,3320,.py,2026-12-31 05:34:52 UTC
@@ -3094,7 +3094,7 @@ tests\storage\test_semantic_index_preparation.py,6804,.py,2027-01-01 02:06:42 UT
 tests\storage\test_semantic_index_profile.py,10419,.py,2027-01-01 23:14:03 UTC
 tests\storage\test_semantic_profile_discovery.py,11220,.py,2027-01-02 00:11:19 UTC
 tests\storage\test_semantic_retention_verification.py,8248,.py,2027-01-01 23:57:18 UTC
-tests\storage\test_semantic_sql_migration.py,32749,.py,2027-01-02 00:41:46 UTC
+tests\storage\test_semantic_sql_migration.py,32834,.py,2027-01-02 04:32:24 UTC
 tests\storage\test_semantic_sql_reconciliation.py,13486,.py,2027-01-01 23:56:27 UTC
 tests\storage\test_semantic_sql_sources.py,5025,.py,2026-10-29 20:15:02 UTC
 tests\test_app_security.py,751,.py,2026-12-16 22:42:00 UTC
@@ -3276,7 +3276,7 @@ tests\unit\test_release_content_inventory.py,962,.py,2026-07-15 01:35:00 UTC
 tests\unit\test_release_governance.py,2574,.py,2026-07-25 06:44:14 UTC
 tests\unit\test_release_manifest.py,2028,.py,2026-12-16 22:42:00 UTC
 tests\unit\test_release_ownership.py,1449,.py,2026-12-16 22:42:00 UTC
-tests\unit\test_release_payload.py,4707,.py,2026-12-16 22:42:00 UTC
+tests\unit\test_release_payload.py,9022,.py,2027-01-02 04:32:12 UTC
 tests\unit\test_release_reproducibility.py,5099,.py,2026-12-31 05:34:52 UTC
 tests\unit\test_release_sboms.py,1886,.py,2026-12-16 22:42:00 UTC
 tests\unit\test_release_trust_policy.py,2572,.py,2026-07-15 01:28:20 UTC
@@ -3298,7 +3298,7 @@ tests\unit\test_stage2_web_grounding.py,6985,.py,2026-12-24 21:43:17 UTC
 tests\unit\test_startup_contract.py,605,.py,2026-08-12 07:59:14 UTC
 tests\unit\test_storage_hardening.py,3632,.py,2026-07-14 02:30:36 UTC
 tests\unit\test_structured_logging_resilience.py,6948,.py,2027-01-01 01:40:10 UTC
-tests\unit\test_support_bundle.py,19371,.py,2027-01-02 00:39:10 UTC
+tests\unit\test_support_bundle.py,23255,.py,2027-01-02 04:26:54 UTC
 tests\unit\test_trace_analytics.py,5200,.py,2026-12-16 22:42:00 UTC
 tests\unit\test_trace_export_lifecycle.py,4431,.py,2026-12-16 22:42:00 UTC
 tests\unit\test_trace_viewer_contract.py,7575,.py,2026-12-25 08:07:15 UTC
@@ -3332,5 +3332,5 @@ tests\windows\test_ocr_fetch.ps1,2009,.ps1,2027-01-01 10:22:17 UTC
 tests\windows\test_windows_platform.py,2039,.py,2026-12-16 22:42:00 UTC
 tests\windows\verify_registry.ps1,799,.ps1,2026-01-30 05:59:22 UTC
 THIRD-PARTY-NOTICES.txt,4620,.txt,2027-01-01 09:22:44 UTC
-TODO.md,148077,.md,2027-01-02 00:51:13 UTC
+TODO.md,149160,.md,2027-01-02 04:36:51 UTC
 wsgi.py,767,.py,2027-01-01 02:07:19 UTC
