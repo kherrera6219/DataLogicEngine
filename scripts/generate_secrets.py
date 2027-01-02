@@ -15,22 +15,12 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 import os
 import secrets
+import stat
 import sys
-from typing import TextIO
-
-
-def _open_console() -> TextIO:
-    """Open only the existing controlling terminal. Never create a file."""
-    device = "CONOUT$" if os.name == "nt" else "/dev/tty"
-
-    def open_existing(path: str, _flags: int) -> int:
-        return os.open(path, os.O_WRONLY | getattr(os, "O_NOCTTY", 0))
-
-    return open(device, "w", encoding="utf-8", opener=open_existing)
 
 
 @contextmanager
-def _credential_terminal() -> Iterator[TextIO]:
+def _credential_terminal() -> Iterator[int]:
     """Reject redirection and use a separate handle for private display."""
     stream = sys.stdout
     message = (
@@ -44,10 +34,17 @@ def _credential_terminal() -> Iterator[TextIO]:
             raise SystemExit(message)
         # A Windows character device such as NUL can pass isatty().
         os.get_terminal_size(1)
-        with _open_console() as console:
-            if not console.isatty():
+        # Open an existing device only, without creating or truncating a file.
+        # Check the same descriptor used for the unbuffered display below.
+        device = "CONOUT$" if os.name == "nt" else "/dev/tty"
+        flags = os.O_WRONLY | getattr(os, "O_NOCTTY", 0) | getattr(os, "O_BINARY", 0)
+        fd = os.open(device, flags)
+        try:
+            if not stat.S_ISCHR(os.fstat(fd).st_mode) or not os.isatty(fd):
                 raise SystemExit(message)
-            yield console
+            yield fd
+        finally:
+            os.close(fd)
     except (AttributeError, OSError, ValueError):
         raise SystemExit(message) from None
 
@@ -60,9 +57,13 @@ def require_credential_terminal() -> None:
 
 def display_credential(line: str) -> None:
     """Recheck the output destination at the point of disclosure."""
-    with _credential_terminal() as console:
-        console.write(line + "\n")
-        console.flush()
+    with _credential_terminal() as fd:
+        remaining = (line + os.linesep).encode("ascii")
+        while remaining:
+            written = os.write(fd, remaining)
+            if written <= 0:
+                raise SystemExit("Credential display failed on the terminal.")
+            remaining = remaining[written:]
 
 
 def generate_secret(length=32):
