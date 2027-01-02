@@ -511,7 +511,7 @@ class ChromaCollectionBackupAdapter(_ManagedAdapter):
         for item in manifest:
             if not isinstance(item, dict):
                 raise CoordinatedBackupError("chroma_restore_manifest_invalid")
-            name, count = item.get("name"), item.get("count")
+            name, count = item.get("name", ""), item.get("count")
             self._check_restore_collection(name, item.get("metadata"))
             if name in expected or type(count) is not int or count < 0:
                 raise CoordinatedBackupError("chroma_restore_manifest_invalid")
