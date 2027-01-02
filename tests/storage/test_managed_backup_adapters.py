@@ -3,8 +3,12 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+import json
 from pathlib import Path
 
+import pytest
+
+from backend.storage.coordinated_backup import CoordinatedBackupError
 from backend.storage.managed_backup import (
     ChromaCollectionBackupAdapter,
     MinIOPortableBackupAdapter,
@@ -399,6 +403,64 @@ def test_managed_restore_adapters_reproduce_store_native_exports(tmp_path):
     assert (
         chroma_target.verify_restore(restore_root, chroma_component)["status"] == "pass"
     )
+
+
+@pytest.mark.parametrize(
+    ("name", "metadata"),
+    [
+        ("dle_sem_0123456789abcdef_chat_history", {}),
+        ("dle_sem_0123456789abcdef_knowledge_nodes", {}),
+        ("renamed", {"dle_semantic_profile": "unknown"}),
+        ("renamed", {"dle_semantic_profile": None}),
+    ],
+)
+def test_restore_rejects_unverified_profile_before_import(tmp_path, name, metadata):
+    ChromaCollectionBackupAdapter(FakeChroma(), "1.5.9", "dle.chroma.v1").export(
+        tmp_path
+    )
+    manifest = tmp_path / "collections.json"
+    rows = json.loads(manifest.read_text(encoding="utf-8"))
+    rows.append({"name": name, "metadata": metadata, "count": 0, "pages": 0})
+    manifest.write_text(json.dumps(rows), encoding="utf-8")
+    target = FakeChromaRestore()
+    adapter = ChromaCollectionBackupAdapter(target, "1.5.9", "dle.chroma.v1")
+    with pytest.raises(
+        CoordinatedBackupError, match="chroma_restore_profile_unverified"
+    ):
+        adapter.restore(tmp_path, tmp_path / "isolated")
+    assert target.list_collections() == []
+
+
+@pytest.mark.parametrize("change", ["profile", "renamed", "substitution", "moved-row"])
+def test_restore_rechecks_each_collection_despite_equal_total(tmp_path, change):
+    component = ChromaCollectionBackupAdapter(
+        FakeChroma(), "1.5.9", "dle.chroma.v1"
+    ).export(tmp_path)
+    target = FakeChromaRestore()
+    adapter = ChromaCollectionBackupAdapter(target, "1.5.9", "dle.chroma.v1")
+    adapter.restore(tmp_path, tmp_path / "isolated")
+    nodes = target.get_collection("knowledge_nodes")
+    if change == "profile":
+        target.create_collection("dle_sem_0123456789abcdef_knowledge_nodes")
+    elif change == "renamed":
+        nodes.metadata["dle_semantic_profile"] = "unknown"
+    elif change == "substitution":
+        del target.collections["dle_schema_registry"]
+        target.create_collection("different")
+    else:
+        registry = target.get_collection("dle_schema_registry")
+        registry.records["node-1"] = nodes.records.pop("node-1")
+    assert sum(x.count() for x in target.list_collections()) == component.item_count
+    if change == "moved-row":
+        assert adapter.verify_restore(tmp_path, component) == {
+            "status": "fail",
+            "safe_reason": "chroma_restore_count_mismatch",
+        }
+    else:
+        with pytest.raises(
+            CoordinatedBackupError, match="chroma_restore_(catalog|profile)"
+        ):
+            adapter.verify_restore(tmp_path, component)
 
 
 def test_minio_and_retained_restore_preserve_hashes_and_exclude_secrets(tmp_path):
