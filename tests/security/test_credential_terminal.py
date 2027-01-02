@@ -47,6 +47,15 @@ def _prepare(monkeypatch, command, mode):
         return os.terminal_size((80, 24))
 
     monkeypatch.setattr(os, "get_terminal_size", terminal_size)
+    console = StringIO()
+    console.isatty = lambda: mode != "non-terminal-device"
+
+    def open_console():
+        if mode == "no-console":
+            raise OSError("No controlling terminal")
+        return nullcontext(console)
+
+    monkeypatch.setattr(generate_secrets, "_open_console", open_console)
     generate = Mock(side_effect=MARKERS)
     db, user, key, provider = Mock(), Mock(), Mock(), Mock()
     user.query.first.return_value = (
@@ -94,18 +103,22 @@ def _prepare(monkeypatch, command, mode):
         "admin": admin.create_admin_user,
         "key": gateway.create_test_api_key,
     }.get(command, gateway.main)
-    return run, generate, db.session, out
+    return run, generate, db.session, out, console
 
 
 @pytest.mark.parametrize("command", COMMANDS)
-@pytest.mark.parametrize("mode", ["pipe", "replaced", "wrong-fd", "device"])
+@pytest.mark.parametrize(
+    "mode",
+    ["pipe", "replaced", "wrong-fd", "device", "no-console", "non-terminal-device"],
+)
 def test_reject_before_generation_or_any_write(monkeypatch, command, mode):
-    run, generate, session, out = _prepare(monkeypatch, command, mode)
+    run, generate, session, out, console = _prepare(monkeypatch, command, mode)
     with pytest.raises(SystemExit, match="terminal") as stopped:
         run()
     generate.assert_not_called()
     session.add.assert_not_called()
     session.commit.assert_not_called()
+    assert not console.getvalue()
     output = out.getvalue() + sys.stderr.getvalue() + str(stopped.value)
     assert "synthetic-output-" not in output
     assert "fixture-provider" not in output
@@ -113,30 +126,32 @@ def test_reject_before_generation_or_any_write(monkeypatch, command, mode):
 
 @pytest.mark.parametrize("command", COMMANDS)
 def test_console_displays_each_generated_value_once(monkeypatch, command):
-    run, generate, session, out = _prepare(monkeypatch, command, "console")
+    run, generate, session, out, console = _prepare(monkeypatch, command, "console")
     run()
     count = len(MARKERS) if command == "secrets" else 1
     assert generate.call_count == count
     for marker in MARKERS[:count]:
-        assert out.getvalue().count(marker) == 1
+        assert console.getvalue().count(marker) == 1
+    assert "synthetic-output-" not in out.getvalue()
     assert "synthetic-output-" not in sys.stderr.getvalue()
-    assert "fixture-provider" not in out.getvalue()
+    assert "fixture-provider" not in out.getvalue() + console.getvalue()
     writes = {"secrets": 0, "--all": 2}.get(command, 1)
     assert session.add.call_count == session.commit.call_count == writes
 
 
 def test_provider_only_setup_still_works_with_redirected_output(monkeypatch):
-    run, generate, session, out = _prepare(monkeypatch, "--providers", "pipe")
+    run, generate, session, out, console = _prepare(monkeypatch, "--providers", "pipe")
     run()
     generate.assert_not_called()
     session.add.assert_called_once()
     session.commit.assert_called_once()
+    assert not console.getvalue()
     assert "fixture-provider" not in out.getvalue() + sys.stderr.getvalue()
 
 
 @pytest.mark.parametrize("command", ["admin", "key"])
 def test_stream_replacement_after_generation_blocks_display(monkeypatch, command):
-    run, generate, session, out = _prepare(monkeypatch, command, "console")
+    run, generate, session, out, console = _prepare(monkeypatch, command, "console")
     replacement = StringIO()
 
     def switch_stream():
@@ -149,6 +164,7 @@ def test_stream_replacement_after_generation_blocks_display(monkeypatch, command
     generate.assert_called_once()
     session.add.assert_not_called()
     session.commit.assert_not_called()
+    assert not console.getvalue()
     assert (
         MARKERS[0]
         not in out.getvalue() + replacement.getvalue() + sys.stderr.getvalue()
