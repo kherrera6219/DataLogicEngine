@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act, within, queryByAttribute } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ChatInterface } from './ChatInterface';
 import { FeatureFlagProvider } from '@/contexts/FeatureFlagContext';
@@ -450,7 +450,8 @@ describe('ChatInterface', () => {
     renderChatInterface();
     await screen.findByText('Answer 25');
     await sendTestQuestion('Pending question');
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel active request' }));
+    const composer = screen.getByRole('textbox', { name: 'Message composer' });
+    fireEvent.click(composerButton(composer, 'Cancel active request'));
     await act(async () => finish());
     expect(screen.getByRole('textbox', { name: 'Message composer' })).toHaveValue('Pending question');
     expect(api.chat.sendMessage).not.toHaveBeenCalled();
@@ -987,10 +988,21 @@ describe('ChatInterface', () => {
     await waitFor(() => expect(screen.getByTestId('trace-panel')).toHaveTextContent('saved-run'));
   });
 
+  function composerButton(composer: HTMLElement, name: string) {
+    // A document-wide role query computes every saved turn's button names in
+    // jsdom. Check the role beside the textbox and the label across the page.
+    const controls = composer.parentElement;
+    if (!controls) throw new Error('Message composer is detached');
+    const button = within(controls).getByRole('button', { name });
+    expect(queryByAttribute('aria-label', document.body, name)).toBe(button);
+    expect(button).toBeVisible();
+    return button;
+  }
+
   async function sendTestQuestion(question: string) {
     const composer = await screen.findByRole('textbox', { name: /message composer/i });
     fireEvent.change(composer, { target: { value: question } });
-    fireEvent.click(screen.getByRole('button', { name: /send message/i }));
+    fireEvent.click(composerButton(composer, 'Send message'));
   }
 
   it.each([
