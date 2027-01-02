@@ -95,6 +95,12 @@ _LOG_METADATA = {
     "state_transition",
 }
 _LOG_LABEL = re.compile(r"[A-Za-z0-9_.:+-]{1,128}")
+_HEALTH_FIELD = re.compile(
+    r"(?:patient[_ -]?)?(?:dob|date[_ -]?of[_ -]?birth|birth[_ -]?date|"
+    r"mrn|medical[_ -]?record(?:[_ -]?(?:number|no|id))?)",
+    re.IGNORECASE,
+)
+_PROBE_STATUSES = ("ok", "healthy", "ready", "not_ready", "degraded", "error")
 
 
 @dataclass(frozen=True)
@@ -385,6 +391,25 @@ def http_probe_snapshot() -> dict[str, Any]:
     }
 
 
+def _probe_body_preview(content: bytes) -> str:
+    """Keep public health state and correlation, never free text or metric labels."""
+    if len(content) > 20_000:
+        return REDACTED_CONTENT
+    text = content.decode("utf-8", errors="replace").strip()
+    if text in _PROBE_STATUSES:
+        return text
+    if not text.startswith("{"):
+        return REDACTED_CONTENT
+    try:
+        data = json.loads(text)
+    except (ValueError, RecursionError):
+        return REDACTED_CONTENT
+    summary = _correlation_fields(data)
+    if data.get("status") in _PROBE_STATUSES:
+        summary["status"] = data["status"]
+    return json.dumps(_redact_support_value(summary)) if summary else REDACTED_CONTENT
+
+
 def probe_http_endpoint(url: str, timeout_seconds: int = 5) -> dict[str, Any]:
     parsed = urlsplit(url)
     if (
@@ -402,11 +427,7 @@ def probe_http_endpoint(url: str, timeout_seconds: int = 5) -> dict[str, Any]:
         response = local_http_get(url, timeout=timeout_seconds)
     except GuardedHTTPError as exc:
         return {"ok": False, "error": exception_type(exc)}
-    preview = REDACTED_CONTENT
-    if len(response.content) <= 20_000:
-        preview = redact_support_text(
-            response.content.decode("utf-8", errors="replace")
-        )
+    preview = _probe_body_preview(response.content)
     if response.status_code >= 300:
         return {
             "ok": False,
@@ -551,8 +572,10 @@ def _scrub_json_tree(sanitized: Any, *, _depth: int = 0) -> Any:
         return _scrub_additional_layers(sanitized)
     if isinstance(sanitized, dict):
         return {
-            _scrub_additional_layers(str(key)): _scrub_json_tree(
-                item, _depth=_depth + 1
+            _scrub_additional_layers(str(key)): (
+                REDACTED_CONTENT
+                if _HEALTH_FIELD.fullmatch(str(key))
+                else _scrub_json_tree(item, _depth=_depth + 1)
             )
             for key, item in sanitized.items()
         }
@@ -581,11 +604,21 @@ def redact_support_text(value: str) -> str:
 
 
 def safe_http_headers(headers: dict[str, str]) -> dict[str, str]:
-    return {
-        key.lower(): redact_support_text(value)
-        for key, value in headers.items()
-        if key.lower() in SAFE_HTTP_HEADERS
-    }
+    safe = {}
+    for key, value in headers.items():
+        name = key.lower()
+        if name not in SAFE_HTTP_HEADERS:
+            continue
+        if name == "content-type":
+            media_type = value.partition(";")[0].strip().lower()
+            if media_type in {"application/json", "text/plain"}:
+                safe[name] = media_type
+        elif name == "retry-after":
+            if re.fullmatch(r"[0-9]{1,6}", value):
+                safe[name] = value
+        elif _LOG_LABEL.fullmatch(value):
+            safe[name] = redact_support_text(value)
+    return safe
 
 
 def write_file_inventory(bundle_root: Path) -> list[dict[str, Any]]:
@@ -719,20 +752,22 @@ def _public_status(value: object, allowed: tuple[str, ...]) -> str:
     return next((label for label in allowed if label == value), "unknown")
 
 
+def _correlation_fields(data: dict[str, Any]) -> dict[str, str]:
+    return {
+        field: identifier
+        for field in ("request_id", "correlation_id", "trace_id")
+        if isinstance(identifier := data.get(field), str)
+        and _LOG_LABEL.fullmatch(identifier)
+    }
+
+
 def _diagnostic_summary(data: dict[str, Any]) -> dict[str, Any]:
     """Allow only health indicators, bounded metrics and request correlation.
 
     Runtime exceptions, service payloads, credential sources and arbitrary
     extensions are not part of the support copy.
     """
-    result: dict[str, Any] = {}
-    for field, identifier in (
-        ("request_id", data.get("request_id")),
-        ("correlation_id", data.get("correlation_id")),
-        ("trace_id", data.get("trace_id")),
-    ):
-        if isinstance(identifier, str) and _LOG_LABEL.fullmatch(identifier):
-            result[field] = identifier
+    result: dict[str, Any] = _correlation_fields(data)
     if data.get("schema_version") == "dle.diagnostics.v1":
         result["schema_version"] = "dle.diagnostics.v1"
     if "status" in data:
