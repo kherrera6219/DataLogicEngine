@@ -6,17 +6,35 @@
 |---|---|
 | Document ID | DLE-00-005 |
 | Title | Documentation collection changelog |
-| Document version | v1.0.66 |
+| Document version | v1.0.67 |
 | Last updated | 2027-01-01 |
 | Status | Reference |
 | Owner | Platform Engineering |
 | Audience | Readers, maintainers and reviewers |
 | Product version | 4.6.0 |
-| Collection release | 2027.01.01.12 |
+| Collection release | 2027.01.01.13 |
 
 Generated from the [document register](document-register.json).
 
 See the [application changelog](../CHANGELOG.md) for product changes.
+
+## 2027.01.01.13 · Application 4.6.0
+
+Record terminal device validation and synthetic checks for failed or partial credential writes.
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.67 | Document register |
+| DLE-00-004 | 1.0.67 | Master documentation index |
+| DLE-00-005 | 1.0.67 | Documentation collection changelog |
+| DLE-00-006 | 1.0.67 | Documentation portal |
+| DLE-00-007 | 2.20.68 | Collection version |
+| DLE-00-008 | 1.0.67 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.66 | Governed trace explorer |
+| DLE-06-014 | 1.2.2 | Vulnerability management |
+| DLE-90-002 | 1.0.67 | Documentation bill of materials |
+| DLE-90-003 | 1.0.67 | Documentation disposition crosswalk |
+| DLE-90-004 | 1.8.19 | File inventory |
 
 ## 2027.01.01.12 · Application 4.6.0
 

@@ -1242,7 +1242,7 @@ docs\TROUBLESHOOTING_SUPPORT_GUIDE.md,13023,.md,2026-12-31 05:34:52 UTC
 docs\user\README.md,1322,.md,2026-12-26 08:39:00 UTC
 docs\USER_GUIDE.md,41843,.md,2027-01-01 23:48:34 UTC
 docs\VERIFICATION_VALIDATION_REPORT.md,155391,.md,2027-01-02 00:51:13 UTC
-docs\VULNERABILITY_MANAGEMENT.md,12549,.md,2027-01-02 02:37:19 UTC
+docs\VULNERABILITY_MANAGEMENT.md,12633,.md,2027-01-02 02:44:29 UTC
 evals\__init__.py,85,.py,2026-12-26 06:43:53 UTC
 evals\__main__.py,5140,.py,2026-12-31 06:54:35 UTC
 evals\calibration.py,15011,.py,2027-01-01 02:52:56 UTC
@@ -2321,7 +2321,7 @@ scripts\generate_provider_manifest.py,3143,.py,2026-07-15 10:04:31 UTC
 scripts\generate_registry_yaml.py,1352,.py,2026-12-16 22:41:59 UTC
 scripts\generate_release_content_inventory.py,3958,.py,2026-12-16 22:41:59 UTC
 scripts\generate_release_manifest.py,13113,.py,2026-12-16 22:41:59 UTC
-scripts\generate_secrets.py,5244,.py,2027-01-02 02:36:09 UTC
+scripts\generate_secrets.py,5466,.py,2027-01-02 02:43:03 UTC
 scripts\generate_service_asset_sbom.py,4934,.py,2026-12-16 22:41:59 UTC
 scripts\generate_soc2_report.py,8668,.py,2027-01-01 02:19:22 UTC
 scripts\generate_spec_exports.py,7703,.py,2026-12-16 22:41:59 UTC
@@ -3005,7 +3005,7 @@ tests\security\test_configured_model_endpoint.py,7473,.py,2027-01-01 01:40:12 UT
 tests\security\test_connector_access_lease.py,11112,.py,2027-01-01 01:40:10 UTC
 tests\security\test_connector_acl_preservation.py,12859,.py,2026-12-01 19:38:27 UTC
 tests\security\test_crash_reporting_egress.py,976,.py,2027-01-01 02:31:11 UTC
-tests\security\test_credential_terminal.py,7593,.py,2027-01-02 02:36:21 UTC
+tests\security\test_credential_terminal.py,9659,.py,2027-01-02 02:43:38 UTC
 tests\security\test_cross_platform_coverage.py,1956,.py,2026-11-23 05:32:30 UTC
 tests\security\test_database_health_egress.py,2699,.py,2026-11-17 05:04:00 UTC
 tests\security\test_desktop_install_secret_storage.py,5404,.py,2027-01-01 10:22:37 UTC
