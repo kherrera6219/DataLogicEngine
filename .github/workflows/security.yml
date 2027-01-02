@@ -333,9 +333,17 @@ jobs:
     - name: Run CR-B5 egress harness and config parity tests
       shell: pwsh
       env:
-        DLE_EGRESS_ATTESTATION_PATH: ${{ runner.temp }}/egress-attestation-windows.json
+        DLE_EGRESS_ATTESTATION_PATH: ${{ runner.temp }}/local-paths-${{ github.sha }}.json
+        DLE_GOVERNED_EGRESS_ATTESTATION_PATH: ${{ runner.temp }}/egress-attestation-${{ github.sha }}.json
       run: |
-        python -m pytest tests/security/test_egress_ci_harness.py tests/security/test_egress_guard.py tests/security/test_fuzzing.py tests/unit/test_config_schema_parity.py --no-cov -q --tb=short -rE
+        python -m pytest tests/security/test_egress_ci_harness.py tests/security/test_airgap_mode.py tests/security/test_egress_guard.py tests/security/test_fuzzing.py tests/unit/test_config_schema_parity.py --no-cov -q --tb=short -rE
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        foreach ($path in @($env:DLE_EGRESS_ATTESTATION_PATH, $env:DLE_GOVERNED_EGRESS_ATTESTATION_PATH)) {
+          $report = Get-Content -Raw -LiteralPath $path -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+          if ($report.status -ne 'pass' -or $report.revision -ne $env:GITHUB_SHA) {
+            throw 'Missing or mismatched CR-B5 evidence'
+          }
+        }
 
     - name: Verify config schema parity
       shell: pwsh
@@ -345,6 +353,8 @@ jobs:
       if: success()
       uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
       with:
-        name: cr-b5-egress-attestation-windows
-        path: ${{ runner.temp }}/egress-attestation-windows.json
+        name: cr-b5-egress-attestation-windows-${{ github.sha }}
+        path: |
+          ${{ runner.temp }}/local-paths-${{ github.sha }}.json
+          ${{ runner.temp }}/egress-attestation-${{ github.sha }}.json
         if-no-files-found: error
