@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-006 |
 | Title | Current checkpoint and next action |
-| Document version | v1.47.0 |
+| Document version | v1.48.0 |
 | Last updated | 2027-01-01 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -178,6 +178,12 @@ exercise the disabled coordinator and read-only verifiers on disposable
 data. A saved cursor identifies the last verified family. Earlier rows can
 still change. Compare all authoritative records and all candidate IDs
 before any cutover. Deleting from one profile left records in another.
+
+The [embedded deletion drill](docs/VERIFICATION_VALIDATION_REPORT.md#inactive-profile-deletion-drill)
+recovered from partial cleanup across two inactive profiles in a disposable
+database. Test setup supplied the expected profiles and protected index
+independently. Collection names and model metadata alone cannot establish
+that a profile is inactive. Keep this procedure confined to tests.
 Next, qualify profile discovery, deletion propagation, bounded lock time,
 restart, SQL parity, concurrent writes and rollback on disposable managed
 services. The verifiers cannot perform cleanup or change routing.

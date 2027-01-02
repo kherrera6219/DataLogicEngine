@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-005 |
 | Title | Open production work and release blockers |
-| Document version | v1.45.0 |
+| Document version | v1.46.0 |
 | Last updated | 2027-01-01 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -64,9 +64,14 @@ do not authorize a contract change, data migration, live request or release.
       [checkpoint and reconciliation checks](docs/VERIFICATION_VALIDATION_REPORT.md#restart-and-inactive-index-checks)
       cover process exits, complete fixture inventories and remnants
       after a deletion reaches only one of two profiles.
+- [x] **R-3 · Exercise inactive profiles on embedded Chroma.** The
+      [disposable deletion drill](docs/VERIFICATION_VALIDATION_REPORT.md#inactive-profile-deletion-drill)
+      checked the full catalog and retried interruptions within and
+      between profiles. The old index and another owner remained intact.
 - [ ] **R-3 · Qualify migration.** Verify resume and complete SQL parity
-      against disposable managed services. Discover every inactive index,
-      propagate deletion and retention to each, and bound lock duration.
+      against disposable managed services. Establish which profiles are
+      inactive from authoritative runtime records, propagate deletion
+      and retention to each, and bound lock duration.
       Demonstrate safe cutover and rollback under concurrent writes, restart
       and cancellation. Keep staging disabled and existing data untouched
       until the [migration prerequisites](HANDOFF.md#local-document-search)

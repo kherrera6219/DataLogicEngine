@@ -1241,7 +1241,7 @@ docs\THIRD_PARTY_SOFTWARE_INDEX.md,12988,.md,2026-12-31 05:34:52 UTC
 docs\TROUBLESHOOTING_SUPPORT_GUIDE.md,13023,.md,2026-12-31 05:34:52 UTC
 docs\user\README.md,1322,.md,2026-12-26 08:39:00 UTC
 docs\USER_GUIDE.md,41843,.md,2027-01-01 23:48:34 UTC
-docs\VERIFICATION_VALIDATION_REPORT.md,148538,.md,2027-01-02 00:10:40 UTC
+docs\VERIFICATION_VALIDATION_REPORT.md,149893,.md,2027-01-02 00:11:59 UTC
 docs\VULNERABILITY_MANAGEMENT.md,10429,.md,2027-01-02 00:10:40 UTC
 evals\__init__.py,85,.py,2026-12-26 06:43:53 UTC
 evals\__main__.py,5140,.py,2026-12-31 06:54:35 UTC
@@ -1684,7 +1684,7 @@ frontend\types\electron.d.ts,4818,.ts,2026-07-14 09:25:11 UTC
 frontend\vitest.config.ts,953,.ts,2026-10-27 01:37:56 UTC
 frontend\vitest.setup.ts,1087,.ts,2026-05-22 06:33:58 UTC
 frontend\vitest.shims.d.ts,52,.ts,2026-01-28 18:00:50 UTC
-HANDOFF.md,82912,.md,2027-01-02 00:10:40 UTC
+HANDOFF.md,83304,.md,2027-01-02 00:11:59 UTC
 LICENSE,1103,,2026-10-30 17:08:35 UTC
 main.py,2187,.py,2026-12-28 04:24:30 UTC
 migrations\alembic.ini,857,.ini,2026-01-06 20:11:25 UTC
@@ -3087,6 +3087,7 @@ tests\storage\test_semantic_family_real_chroma.py,7622,.py,2027-01-01 23:58:34 U
 tests\storage\test_semantic_family_verification.py,8150,.py,2027-01-01 23:44:53 UTC
 tests\storage\test_semantic_index_preparation.py,6804,.py,2027-01-01 02:06:42 UTC
 tests\storage\test_semantic_index_profile.py,10419,.py,2027-01-01 23:14:03 UTC
+tests\storage\test_semantic_profile_discovery.py,11220,.py,2027-01-02 00:11:19 UTC
 tests\storage\test_semantic_retention_verification.py,8248,.py,2027-01-01 23:57:18 UTC
 tests\storage\test_semantic_sql_migration.py,23778,.py,2027-01-01 23:56:25 UTC
 tests\storage\test_semantic_sql_reconciliation.py,13486,.py,2027-01-01 23:56:27 UTC
@@ -3326,5 +3327,5 @@ tests\windows\test_ocr_fetch.ps1,2009,.ps1,2027-01-01 10:22:17 UTC
 tests\windows\test_windows_platform.py,2039,.py,2026-12-16 22:42:00 UTC
 tests\windows\verify_registry.ps1,799,.ps1,2026-01-30 05:59:22 UTC
 THIRD-PARTY-NOTICES.txt,4620,.txt,2027-01-01 09:22:44 UTC
-TODO.md,147306,.md,2027-01-02 00:10:39 UTC
+TODO.md,147670,.md,2027-01-02 00:11:59 UTC
 wsgi.py,767,.py,2027-01-01 02:07:19 UTC

@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ASR-002 |
 | Title | Verification and validation plan and report |
-| Document version | v1.15.0 |
+| Document version | v1.16.0 |
 | Last updated | 2027-01-01 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -237,6 +237,30 @@ There were no failures, skips or collection or setup errors. The checks
 used disposable data and left staging disabled. Managed PostgreSQL and
 Chroma, discovery and deletion across all profiles, lock duration, changes
 behind a saved cursor, concurrent cutover and rollback remain open.
+
+## Inactive profile deletion drill
+
+**January 1, 2027 · R-3.** The [embedded Chroma tests](../tests/storage/test_semantic_profile_discovery.py)
+enumerated 15 collections in a private, in-memory database. Two inactive
+profiles each had seven collections. Setup separately identified the
+protected old index, expected profile IDs and physical collection IDs.
+The drill compared the complete catalog with that inventory before
+calling the existing chat and knowledge deletion methods.
+
+An interruption after one profile left matching records in the second.
+A separate interruption between chat and knowledge removal left a partial
+profile. Retrying removed all eight target vectors. Repeating the operation
+preserved the other owner's four vectors and all three protected records.
+Missing, unexpected, replaced or incompletely listed collections and
+changed ownership or eligibility stopped the drill.
+
+On Windows CPython 3.13.15 with embedded Chroma 1.5.9, 168 focused
+checks passed, including 12 discovery and recovery cases. There were
+no failures, skips, setup errors or collection errors. Socket access
+was blocked during the drill. This test used a quiescent catalog and
+synthetic data. Runtime profile authority, managed deletion under
+concurrent writes, bounded lock duration, cutover and rollback remain
+open. No runtime cleanup path was enabled.
 
 ## Private evaluation intake
 
