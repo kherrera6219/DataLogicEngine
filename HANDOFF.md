@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-006 |
 | Title | Current checkpoint and next action |
-| Document version | v1.45.0 |
+| Document version | v1.46.0 |
 | Last updated | 2027-01-01 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -241,7 +241,9 @@ All ten scores were missing, so calibration remains unknown.
   Test missing, tampered and unapproved entries. Follow the
   [installer checklist](docs/RELEASE_READINESS_RECORD.md#installer-qualification-checklist)
   for independent builds, publisher trust, timestamp, recovery and rollback.
-  CR-E3 and CR-E5 require reproducibility and provenance evidence.
+  The [desktop export comparison](docs/VERIFICATION_VALIDATION_REPORT.md#desktop-export-reproducibility)
+  covers the static frontend only. CR-E3 and CR-E5 still require whole
+  installer reproducibility and verified provenance.
 - **CR-B3 to CR-B6.** The [egress guard](core/security/egress_guard.py)
   restricts model origins in experimental local mode. The
   [Windows probe](tests/security/windows_connection_probe.py) uses

@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ASR-002 |
 | Title | Verification and validation plan and report |
-| Document version | v1.13.0 |
+| Document version | v1.14.0 |
 | Last updated | 2027-01-01 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -453,6 +453,34 @@ checks passed. Three additional disposable cases exercised the real client
 and dashboard against simulated HTTP responses. Refusal started no download
 or automatic retry. Manual retry preserved the CSV for both observed MIME
 types. A one-day refusal directed the owner to support.
+
+### Desktop export reproducibility
+
+**January 1, 2027 · CR-E3.** Two Windows desktop exports at `dbadb569`
+differed in 30 HTML files and 87 text files. Three manifests changed
+paths. Replacing only the randomly generated build IDs in the comparison
+removed every difference. A Node network guard also blocked a framework
+upgrade lookup at the npm registry.
+
+At `ffee6fa5`, [Electron exports](../frontend/next.config.ts) used the
+full Git revision and disabled that lookup. Two fresh directories received
+the tracked frontend, product version file and separate copies of the
+existing dependencies. Both builds used Node 26.1.0, Next.js 16.5.2,
+Turbopack, UTC, `SOURCE_DATE_EPOCH=1798847994`, `BUILD_MODE=electron`
+and disabled telemetry. One read Git HEAD. The other received the same
+revision through `GITHUB_SHA` without Git metadata.
+
+Each built 31 pages. All 204 paths and 5,621,094 bytes under `out/`
+matched without normalization. The SHA-256 of the compact UTF-8 JSON
+list of sorted relative path and file SHA-256 pairs was
+`709a65e4c0b82d280d0a076d95b60538614b2ca2bbcc53c4368e3622b2b78734`.
+The guard observed no external Node fetch, DNS or TCP attempts in either
+run. It did not monitor all system traffic. The builds retained warnings
+about React 18 and static route headers and rewrites.
+
+These runs did not install packages, bundle the backend, build the
+installer or sign artifacts. The [three-build release check](RELEASE_SIGNING.md#deterministic-build-flags)
+remains open.
 
 ### Installer comparison and dependency checks
 

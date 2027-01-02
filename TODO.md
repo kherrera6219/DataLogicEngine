@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-005 |
 | Title | Open production work and release blockers |
-| Document version | v1.43.0 |
+| Document version | v1.44.0 |
 | Last updated | 2027-01-01 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -1597,7 +1597,10 @@ November 16 sequencing decision and independent Phase B exit criteria.
       including CodeQL alerts and the existing dependency scans. Reconcile
       the ten missing Python license files, conflicting metadata and
       release notices. Obtain a separate decision on required checks.
-- [ ] **CR-E3 and CR-E5.** Prove hermetic reproducibility, then verify
+- [x] **CR-E3 · Stabilize the desktop frontend export.** Use the full
+      source revision and compare [exported paths and bytes](docs/VERIFICATION_VALIDATION_REPORT.md#desktop-export-reproducibility)
+      across two fresh build directories.
+- [ ] **CR-E3 and CR-E5.** Prove [whole installer reproducibility](docs/RELEASE_SIGNING.md#deterministic-build-flags), then verify
       SLSA Build L3 provenance over the approved signing pipeline.
 - [ ] **CR-E6 — FIPS-capable crypto abstraction:** AES-256-GCM is a FIPS
       *approved algorithm*, but the default `cryptography` build is not a

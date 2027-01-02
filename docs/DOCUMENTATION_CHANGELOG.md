@@ -6,17 +6,39 @@
 |---|---|
 | Document ID | DLE-00-005 |
 | Title | Documentation collection changelog |
-| Document version | v1.0.60 |
+| Document version | v1.0.61 |
 | Last updated | 2027-01-01 |
 | Status | Reference |
 | Owner | Platform Engineering |
 | Audience | Readers, maintainers and reviewers |
 | Product version | 4.6.0 |
-| Collection release | 2027.01.01.6 |
+| Collection release | 2027.01.01.7 |
 
 Generated from the [document register](document-register.json).
 
 See the [application changelog](../CHANGELOG.md) for product changes.
+
+## 2027.01.01.7 · Application 4.6.0
+
+Record identical Electron static exports and remaining installer reproducibility work
+
+| ID | Revision | Title |
+|---|---|---|
+| DLE-00-003 | 1.0.61 | Document register |
+| DLE-00-004 | 1.0.61 | Master documentation index |
+| DLE-00-005 | 1.0.61 | Documentation collection changelog |
+| DLE-00-006 | 1.0.61 | Documentation portal |
+| DLE-00-007 | 2.20.62 | Collection version |
+| DLE-00-008 | 1.0.61 | Documentation authority compatibility view |
+| DLE-04-002 | 1.0.60 | Governed trace explorer |
+| DLE-09-029 | 1.2.0 | Release signing, SBOM, deterministic builds, and acceptance checklist |
+| DLE-90-002 | 1.0.61 | Documentation bill of materials |
+| DLE-90-003 | 1.0.61 | Documentation disposition crosswalk |
+| DLE-90-004 | 1.8.13 | File inventory |
+| DLE-ASR-002 | 1.14.0 | Verification and validation plan and report |
+| DLE-ROOT-002 | 1.17.14 | Product change log |
+| DLE-ROOT-005 | 1.44.0 | Open production work and release blockers |
+| DLE-ROOT-006 | 1.46.0 | Current checkpoint and next action |
 
 ## 2027.01.01.6 · Application 4.6.0
 

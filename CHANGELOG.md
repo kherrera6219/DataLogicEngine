@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-002 |
 | Title | Product change log |
-| Document version | v1.17.13 |
+| Document version | v1.17.14 |
 | Last updated | 2027-01-01 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -21,6 +21,12 @@
 | Requirements and evidence | Commit history and `reports/production-readiness/2026/` |
 
 ## 4.6.0 pre-production source
+
+January 1, 2027 · Desktop builds
+
+- Desktop exports derive their build ID from the Git revision and
+  disable the framework upgrade lookup. Source archives without Git
+  metadata require a [full commit ID](docs/RELEASE_SIGNING.md#desktop-export-identity).
 
 January 1, 2027 · Search migration checks
 
