@@ -6,8 +6,8 @@
 |---|---|
 | Document ID | DLE-USER-001 |
 | Title | User guide |
-| Document version | v4.6.9 |
-| Last updated | 2026-12-31 |
+| Document version | v4.9.0 |
+| Last updated | 2027-01-01 |
 | Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | release_blocked |
@@ -295,14 +295,26 @@ data classes and spending limit before sending any content.
    ceiling cannot be bypassed from the app.
 6. Use **Cancel request** to cancel an active client request. The request keeps
    one stable request/trace identity and finalizes as cancelled.
-7. Review the answer. Chat shows the start of the latest reply. If you
-   scroll up to read earlier messages, use **Jump to latest** to return
-   to the end. Expand **Usage and file limits** for the upload rules.
+7. Review the answer. Chat shows the start of the latest reply. Expand
+   **Usage and file limits** for the upload rules.
 8. Follow run/session links to inspect trace details.
 9. Open the **Sources** panel to see each cited source once. `[S#]` markers in
    the answer point to local sources or to web pages found by the provider's
    hosted web search. Web pages are marked provider-reported, open in your
    default browser, and cannot raise the governance score.
+
+**Read an earlier turn.** In the [January 1 source build](VERIFICATION_VALIDATION_REPORT.md#paged-chat-history),
+Chat opens the most recent 50 messages and includes the preceding question
+if the first message is an answer. At the top of the conversation, select
+**Load earlier messages**. A count appears once Chat knows how many remain.
+Your reading position stays on the same message. Scroll up or press
+**Page Up** to read the messages added above it. Select **Jump to latest**
+to return to the end. Reopening the conversation starts at the newest turns.
+
+If an earlier page fails to load, select **Load earlier messages** again.
+Before sending a follow-up, Chat retrieves any missing conversation context.
+If it cannot load the complete conversation, it keeps your draft and
+stops before sending. Check your connection to the local service and try again.
 
 **Answer withheld** means the app could not verify the proposed answer.
 Select **Review this trace** to see the reason and the original notice.
@@ -556,6 +568,30 @@ streaming and v1 does not resume a disconnected stream.
 5. Treat the resulting archive and hash sidecar as sensitive operational data.
    Store or share them only through an approved support channel. Use the CLI
    encryption option when an encrypted handoff is required.
+
+#### Check queued jobs and recovery evidence
+
+**Local operator checks** reads your queued jobs when you open the page or
+select **Refresh diagnostics**. The oldest wait is measured at check time.
+A job still queued at its execution deadline opens a warning. Check the
+local worker and the original job before retrying to avoid duplicate work.
+**Acknowledge warning** records that you saw it. Refresh after the queue
+drains to record recovery. A partial check or a queue with pending jobs
+keeps an existing warning open.
+
+The browser remembers the last complete check and the latest warning's
+timestamps separately for each account. Clearing local storage removes
+that history. **Unknown** means the check could not establish the current
+state. A queue check stops after five seconds or five pages of 200 jobs.
+
+- **Protected backup** stays **Unknown** here. Ask the recovery owner to
+  check the [protected backup receipt](MAINTENANCE_DISASTER_RECOVERY.md)
+  against the installation, six verified encrypted components and separate
+  protected storage. The scheduled backup target is 24 hours.
+- **Audit replica** stays **Unknown** here. An authorized operator can
+  [verify the audit log locally](ADMINISTRATOR_OPERATIONS_GUIDE.md#verifying-the-audit-log).
+  Confirm replica verification was enabled. Preserve the logs and escalate
+  any integrity failure.
 
 External crash reporting and outbound diagnostics are not approved product behavior and
 must remain disabled. A DSN or other setting does not authorize egress. Local

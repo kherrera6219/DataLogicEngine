@@ -5,6 +5,7 @@ export function useMessageViewport(messages: ChatMessage[], currentSessionId: st
   const viewport = useRef<HTMLDivElement>(null);
   const openingTail = useRef<string | null>(null);
   const bottomTail = useRef<string | null>(null);
+  const readingAnchor = useRef<{ row: HTMLElement; offset: number } | null>(null);
   const [scrollback, setScrollback] = useState<{ session: string | null } | null>(null);
   if (scrollback && scrollback.session !== currentSessionId) setScrollback(null);
   const showJumpToLatest = scrollback !== null;
@@ -12,21 +13,43 @@ export function useMessageViewport(messages: ChatMessage[], currentSessionId: st
   const jumpToLatest = () => {
     const pane = viewport.current;
     if (!pane) return;
+    readingAnchor.current = null;
     bottomTail.current = messages.at(-1)?.id ?? null;
     pane.scrollTop = Math.max(0, pane.scrollHeight - pane.clientHeight);
     setScrollback(null);
   };
 
+  const preserveReadingPosition = (trigger: HTMLButtonElement) => {
+    const pane = viewport.current;
+    if (!pane) return;
+    const top = pane.getBoundingClientRect().top + pane.clientTop;
+    const rows = pane.querySelectorAll<HTMLElement>('[data-testid="message-item"]');
+    const row = Array.from(rows).find(item => item.getBoundingClientRect().bottom > top) ?? rows[0];
+    if (!row) return;
+    readingAnchor.current = { row, offset: row.getBoundingClientRect().top - top };
+    bottomTail.current = null;
+    setScrollback({ session: currentSessionId });
+    // The control moves above the viewport and disappears on the last page.
+    if (document.activeElement === trigger) row.focus({ preventScroll: true });
+  };
+
   useLayoutEffect(() => {
     bottomTail.current = null;
     openingTail.current = null;
+    readingAnchor.current = null;
   }, [currentSessionId]);
 
   useLayoutEffect(() => {
     const pane = viewport.current;
     if (!pane) return;
 
-    if (!showJumpToLatest && messages.length && pane.clientHeight) {
+    const anchor = readingAnchor.current;
+    if (anchor && pane.contains(anchor.row)) {
+      // Measure the row itself. A reply can also append below it, and older
+      // messages may grow when their trace details arrive after the prepend.
+      const top = pane.getBoundingClientRect().top + pane.clientTop;
+      pane.scrollTop += anchor.row.getBoundingClientRect().top - top - anchor.offset;
+    } else if (!showJumpToLatest && messages.length && pane.clientHeight) {
       // A saved conversation may end with an unanswered question. Keep
       // the same target when its saved model metadata arrives a little later.
       const latest = messages[messages.length - 1];
@@ -57,6 +80,7 @@ export function useMessageViewport(messages: ChatMessage[], currentSessionId: st
     let position = pane.scrollTop;
     const onScroll = () => {
       if (position === pane.scrollTop) return;
+      readingAnchor.current = null;
       position = pane.scrollTop;
       const awayFromBottom = pane.scrollHeight - pane.clientHeight - position > 1;
       bottomTail.current = awayFromBottom ? null : messages.at(-1)?.id ?? null;
@@ -68,5 +92,5 @@ export function useMessageViewport(messages: ChatMessage[], currentSessionId: st
     return () => pane.removeEventListener('scroll', onScroll);
   }, [messages, currentSessionId, showJumpToLatest]);
 
-  return { viewport, showJumpToLatest, jumpToLatest };
+  return { viewport, showJumpToLatest, jumpToLatest, preserveReadingPosition };
 }

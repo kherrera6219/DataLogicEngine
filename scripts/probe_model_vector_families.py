@@ -10,6 +10,7 @@ from pathlib import Path
 from backend.services.local_sentence_embedding import LocalSentenceEmbedding
 from backend.services.rag_service import RAGService
 from backend.storage.chroma_security import safe_create_collection, safe_get_collection
+from backend.storage.semantic_family_verification import verify_semantic_inventory
 from backend.storage.vector_store import ChromaDBBackend, VectorStore
 from backend.storage.semantic_index_profile import (
     SemanticIndexProfile,
@@ -102,6 +103,15 @@ def main():
         "persona_profiles", "synthetic-persona", text, {"user_id": "one"}
     )
     if profile is not None:
+        # Derive expected membership from the fixture independently of the store.
+        long_chunks = len(embed.chunk_spans(text, max_tokens=512))
+        for logical, parent, chunks in (
+            ("documents", "synthetic-doc", 1),
+            ("knowledge_nodes", "retained-node", 1),
+            ("chat_history", "retained-message", 1),
+            ("persona_profiles", "synthetic-persona", long_chunks),
+        ):
+            verify_semantic_inventory(collection(logical), families=[(parent, chunks)])
         assert all(
             safe_get_collection(backend.client, name=name).count() == 0
             for name in (
@@ -144,6 +154,7 @@ def main():
                         "scripts/probe_model_vector_families.py",
                         "backend/services/rag_service.py",
                         "backend/storage/vector_store.py",
+                        "backend/storage/semantic_family_verification.py",
                         "backend/services/local_sentence_embedding.py",
                         "backend/services/model_text_chunking.py",
                     )

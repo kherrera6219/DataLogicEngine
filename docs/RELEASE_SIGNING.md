@@ -6,8 +6,8 @@
 |---|---|
 | Document ID | DLE-09-029 |
 | Title | Release signing and supply-chain verification |
-| Document version | v1.1.0 |
-| Last updated | 2026-12-31 |
+| Document version | v1.2.0 |
+| Last updated | 2027-01-01 |
 | Product version | 4.6.0 |
 | Status | Reference |
 | Assurance status | qualification_only |
@@ -146,8 +146,25 @@ settings to reduce environment-driven variance across clean builds:
 | Shared environment | `SOURCE_DATE_EPOCH` | UTC Unix timestamp derived from `git log -1 --format=%ct` when unset (fail-closed in `release-installer-signing.yml`) |
 | Shared environment | `TZ=UTC` | Eliminates local timezone drift in embedded timestamps |
 | PyInstaller (`scripts/build_backend.py`) | `PYTHONHASHSEED=0`, `PYTHONUTF8=1`, `backend.spec --noconfirm`, pinned `requirements.lock` | Stabilizes Python hash ordering, text encoding, and dependency inputs |
-| Next.js (`frontend/next.config.ts`) | `BUILD_MODE=electron`, `NEXT_TELEMETRY_DISABLED=1`, `npm ci` | Produces static export (`out/`) with no telemetry egress and locked packages |
+| Next.js (`frontend/next.config.ts`) | `BUILD_MODE=electron`, `NEXT_TELEMETRY_DISABLED=1`, `experimental.agentUpgrade=false` | Uses the Git revision for the static export ID and disables the framework upgrade lookup during desktop builds |
 | NSIS / `electron-builder` (`frontend/electron-builder.yml`) | `asar: true`, `compression: normal`, `-c.compression=normal --publish never`, `electronFuses`, `win.verifyUpdateCodeSignature: true`, `nsis.deleteAppDataOnUninstall: false` | Pins archive format/compression, prevents accidental publish egress, enforces embedded ASAR integrity fuses, and preserves user data on uninstall |
+
+### Desktop export identity
+
+Prepare locked dependencies before the offline build. For an Electron
+export, the [Next.js configuration](../frontend/next.config.ts) uses
+`dle-` followed by the lowercase full commit ID. Set `GITHUB_SHA` to
+the exact 40- or 64-character hexadecimal source revision in CI. If it
+is absent, the build reads the checkout's `git rev-parse --verify HEAD`.
+A supplied empty or malformed value fails the build. An exported source
+archive with no Git metadata needs the explicit revision.
+
+Keep the clean-checkout check. A commit ID cannot distinguish uncommitted
+changes or validate an environment variable against the source. Leave
+`__NEXT_AGENT_UPGRADE` unset during offline verification. The
+[desktop comparison](VERIFICATION_VALIDATION_REPORT.md#desktop-export-reproducibility)
+covers only `frontend/out/`. Standalone web builds retain their existing
+settings. Continue the separate dependency and vulnerability checks.
 
 ### 3/3 reproducible-build verification gate (open)
 

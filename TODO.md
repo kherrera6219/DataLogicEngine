@@ -6,8 +6,8 @@
 |---|---|
 | Document ID | DLE-ROOT-005 |
 | Title | Open production work and release blockers |
-| Document version | v1.39.22 |
-| Last updated | 2026-12-31 |
+| Document version | v1.46.0 |
+| Last updated | 2027-01-01 |
 | Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | release_blocked |
@@ -29,11 +29,11 @@
 This file contains current open work only. Detailed requirements, stop
 conditions, and exit gates remain authoritative in the active root plan.
 
-## December 31 coding backlog
+## Coding backlog
 
 Kevin assigned the next development work to **Gemini Orchestrator / Neon
 Swarm**. Kevin remains the sole human reviewer. Start with the
-[handoff](HANDOFF.md#december-31-development-handoff) for build identity,
+[handoff](HANDOFF.md#development-handoff) for build identity,
 prior decisions and safe starting points. This is a prioritized index of
 existing work. Check [scope and dependencies](docs/compliance/remediation_tasks.json)
 and [approval rules](AGENTS.md) before implementation. These priorities
@@ -41,31 +41,53 @@ do not authorize a contract change, data migration, live request or release.
 
 ### User-facing work
 
-- [ ] **PER-02 and CON-06 · Open long conversations quickly.** Measure
-      first display, response size, rendered messages and trace lookups with
-      50, 500 and 5,000 synthetic question and answer pairs. Load the newest
-      messages first and older messages on demand. Keep the same visible
-      message when prepending history. Verify tied timestamps, rapid session
-      switches, new replies during loading, interrupted reads, retries and
-      reopening. Preserve citations, withheld-answer explanations, keyboard
-      focus and account isolation. Get Kevin’s approval before any API change.
-      [Code and test starting points](HANDOFF.md#long-conversations)
-- [ ] **R-3 · Improve local document search safely.** Compare retrieval
-      quality and latency against the current projection using approved
-      paraphrases, exact matches and unrelated documents. Complete resumable
-      indexing, destination verification, deletion and retention across
-      inactive indexes, bounded lock duration and orphan reconciliation.
+- [x] **PER-02 and CON-06 · Open long conversations quickly.** At
+      `507ab89d`, Chat shows recent turns first and preserves the reading
+      position when loading earlier messages. [Measurements and checks](docs/VERIFICATION_VALIDATION_REPORT.md#opening-long-conversations)
+      cover 50, 500 and 5,000 synthetic pairs.
+- [x] **PER-02 and CON-06 · Reduce history transfer size.** Kevin approved
+      [optional paging](HANDOFF.md#long-conversations) on January 1.
+      `365d157d` requests recent messages first and preserves complete
+      follow-up context. At 5,000 synthetic pairs the [first response](docs/VERIFICATION_VALIDATION_REPORT.md#paged-chat-history)
+      fell from 3,321,633 to 16,693 bytes. Unpaged requests are unchanged.
+- [x] **R-3 · Compare search methods and check the candidate store.**
+      [Synthetic results](docs/VERIFICATION_VALIDATION_REPORT.md#local-search-screen)
+      cover paraphrases, exact copies and unrelated queries. Profiled
+      stores now resolve their own collection names. Family checks reject
+      incomplete inventories and changes in row count.
+- [x] **R-3 · Check competing revisions and interrupted batches.** The
+      [new synthetic cases](docs/VERIFICATION_VALIDATION_REPORT.md#search-revisions-and-migration-checks)
+      cover long documents and two owners. The disabled prototype checks
+      destination changes, cancellation and retries. A separate inventory
+      check detects unexpected parent IDs, including equal-count substitutions.
+- [x] **R-3 · Verify restart and deletion on disposable data.** The
+      [checkpoint and reconciliation checks](docs/VERIFICATION_VALIDATION_REPORT.md#restart-and-inactive-index-checks)
+      cover process exits, complete fixture inventories and remnants
+      after a deletion reaches only one of two profiles.
+- [x] **R-3 · Exercise inactive profiles on embedded Chroma.** The
+      [disposable deletion drill](docs/VERIFICATION_VALIDATION_REPORT.md#inactive-profile-deletion-drill)
+      checked the full catalog and retried interruptions within and
+      between profiles. The old index and another owner remained intact.
+- [ ] **R-3 · Qualify migration.** Verify resume and complete SQL parity
+      against disposable managed services. Establish which profiles are
+      inactive from authoritative runtime records, propagate deletion
+      and retention to each, and bound lock duration.
       Demonstrate safe cutover and rollback under concurrent writes, restart
       and cancellation. Keep staging disabled and existing data untouched
       until the [migration prerequisites](HANDOFF.md#local-document-search)
       and owner decisions are satisfied.
-- [ ] **OBS-06 · Make local problems actionable.** Show an overdue or
-      unverified backup, stalled work and a lagging audit copy. Include
-      the last successful check, how long the problem has lasted, the next
-      safe action, acknowledgement and recovery. Verify unknown, degraded
-      and recovered states with synthetic faults. An acknowledgement alone
-      must never clear an active fault. Keep alerts local.
-      [Existing diagnostics](HANDOFF.md#local-operator-warnings)
+- [x] **OBS-06 · Warn about overdue queued jobs.** Diagnostics at
+      `d97e4e49` shows the signed-in owner's queue, the last complete check,
+      warning duration, acknowledgement and recovery. A complete empty
+      reading closes an incident. [Checks](docs/VERIFICATION_VALIDATION_REPORT.md#local-queue-warnings)
+- [ ] **OBS-06 · Qualify remaining signals.** Kevin chose to keep backup
+      and audit replica status unknown with local verification instructions.
+      Automated readings require approved evidence sources. Agree on
+      thresholds for pre-deadline stalls and audit delay before reporting
+      either. [Operator workflow](HANDOFF.md#local-operator-warnings)
+- [x] **CR-F2 · Prepare private review.** The [loader](evals/datasets/README.md)
+      checks the bytes bound to the manifest and counts coverage on held-out
+      examples only. The private workspace starts with zero reviewed cases.
 - [ ] **CR-F2 to CR-F5 · Measure answer quality.** Kevin supplies or approves
       source rights, human labels, rubric and held-out split first. Then
       measure score availability, calibration and unsupported claims,
@@ -125,8 +147,8 @@ entries. The remaining qualification work below still applies.
 
 ## PR90 follow-up
 
-**December 31, 2026 · 4.6.0 · Source integration authorized. Release blocked.** Start at the
-[latest handoff](HANDOFF.md#december-31-development-handoff). The [full report](reports/production-readiness/2026/pr90/README.md)
+**January 1, 2027 · 4.6.0 · Release blocked.** Start at the
+[latest handoff](HANDOFF.md#development-handoff). The [full report](reports/production-readiness/2026/pr90/README.md)
 contains all 14 areas, evidence, recommendations and acceptance checks.
 The [register at `a8aa70ec`](reports/production-readiness/2026/pr90/Remediation-status-4.6.0.csv) records 25 locally
 verified cases, 49 partial responses, 3 recorded decisions and 13 items
@@ -1576,11 +1598,20 @@ November 16 sequencing decision and independent Phase B exit criteria.
       and signed artifact verification.
 - [x] **CR-E2.** Add [Gitleaks and offline license checks](.github/workflows/supply-chain.yml)
       on `remediation/phase-e` and document [security thresholds and review](docs/VULNERABILITY_MANAGEMENT.md).
-- [ ] **CR-E2.** Review the four controls on each change,
-      including CodeQL alerts and the existing dependency scans. Reconcile
-      the ten missing Python license files, conflicting metadata and
-      release notices. Obtain a separate decision on required checks.
-- [ ] **CR-E3 and CR-E5.** Prove hermetic reproducibility, then verify
+- [x] **CR-E2 · Repeat the Windows license inventory.** The
+      [offline scan](docs/VERIFICATION_VALIDATION_REPORT.md#python-license-and-backend-packaging-checks)
+      verified file evidence for 218 of 227 active pins in two environments.
+- [ ] **CR-E2.** Review the four controls on each change, including CodeQL
+      alerts and the existing dependency scans. Reconcile the nine Python
+      file gaps, conflicting declarations and release notices. Compare the
+      [hosted inventories](docs/VULNERABILITY_MANAGEMENT.md#installed-python-license-evidence)
+      on each target. Obtain a separate decision on required checks.
+- [x] **CR-E3 · Exclude unpinned backend imports.** The [freeze configuration](backend.spec)
+      excludes six optional packages that could vary with the build host.
+- [x] **CR-E3 · Stabilize the desktop frontend export.** Use the full
+      source revision and compare [exported paths and bytes](docs/VERIFICATION_VALIDATION_REPORT.md#desktop-export-reproducibility)
+      across two fresh build directories.
+- [ ] **CR-E3 and CR-E5.** Prove [whole installer reproducibility](docs/RELEASE_SIGNING.md#deterministic-build-flags), then verify
       SLSA Build L3 provenance over the approved signing pipeline.
 - [ ] **CR-E6 — FIPS-capable crypto abstraction:** AES-256-GCM is a FIPS
       *approved algorithm*, but the default `cryptography` build is not a

@@ -6,8 +6,8 @@
 |---|---|
 | Document ID | DLE-ROOT-002 |
 | Title | Product change log |
-| Document version | v1.17.9 |
-| Last updated | 2026-12-30 |
+| Document version | v1.17.15 |
+| Last updated | 2027-01-01 |
 | Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | active |
@@ -21,6 +21,58 @@
 | Requirements and evidence | Commit history and `reports/production-readiness/2026/` |
 
 ## 4.6.0 pre-production source
+
+January 1, 2027 · Windows packaging and license review
+
+- The backend build excludes six optional libraries outside the runtime
+  lock, including the test-only Python Chroma client. An [offline inventory](docs/VULNERABILITY_MANAGEMENT.md#installed-python-license-evidence)
+  checks installed Python license files against recorded hashes.
+
+January 1, 2027 · Desktop builds
+
+- Desktop exports derive their build ID from the Git revision and
+  disable the framework upgrade lookup. Source archives without Git
+  metadata require a [full commit ID](docs/RELEASE_SIGNING.md#desktop-export-identity).
+
+January 1, 2027 · Search migration checks
+
+- The disabled migration prototype can save progress and recheck the
+  last verified record on restart. Read-only checks on disposable data
+  detect differences from SQL and records left in inactive indexes.
+  [Verification results](docs/VERIFICATION_VALIDATION_REPORT.md#restart-and-inactive-index-checks)
+
+January 1, 2027 · Conversation paging and evaluation safeguards
+
+- Chat now loads saved conversations in pages. Earlier turns keep their
+  position, and a failed context read preserves the draft. Existing
+  clients can still request the complete transcript. See the
+  [response sizes and timing](docs/VERIFICATION_VALIDATION_REPORT.md#paged-chat-history).
+- The disabled search migration prototype checks the managed destination,
+  supports cancellation between families and detects unexpected records
+  during a complete inventory check. No index was switched.
+- Private dataset validation now checks the same bytes it hashed. Only
+  held-out cases count toward required evaluation coverage.
+
+January 1, 2027 · Local diagnostics and search checks
+
+- **Admin → Diagnostics** shows queued jobs past their deadline. Refresh
+  to check progress. Acknowledgement leaves the warning open until the
+  queue drains. Backup and audit replica status remain **Unknown** with
+  [local verification steps](docs/USER_GUIDE.md#14-review-diagnostics-and-export-a-support-bundle).
+- Fixed collection naming for explicitly configured search profiles and
+  rejected incomplete or changing inventories during family verification.
+  The [offline comparison](docs/VERIFICATION_VALIDATION_REPORT.md#local-search-screen)
+  used synthetic records. The default search method is unchanged and
+  migration staging remains disabled.
+
+January 1, 2027 · Chat history at `507ab89d`
+
+- Long conversations open with the most recent 50 messages. Chat includes
+  one extra question when needed to keep it with its answer. Use
+  **Load earlier messages** to read back without losing your place.
+- Chat requests missing model details for the displayed messages first.
+  The [source measurements](docs/VERIFICATION_VALIDATION_REPORT.md#opening-long-conversations)
+  cover synthetic conversations. At that revision the gateway sent the complete transcript.
 
 December 30, 2026. [Verified on the source branch](docs/VERIFICATION_VALIDATION_REPORT.md#december-30-source-checks).
 

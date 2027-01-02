@@ -21,11 +21,6 @@ def runtime_submodule(name):
     return not any(part.lower() in {"test", "tests", "testing"} for part in name.split("."))
 
 
-def chroma_runtime_submodule(name):
-    """Keep Chroma client internals while excluding server/developer entry points."""
-    return runtime_submodule(name) and not name.startswith(("chromadb.cli", "chromadb.server"))
-
-
 def runtime_data(entries):
     """Remove test/cache/source-only package data from the frozen payload."""
     output = []
@@ -61,7 +56,7 @@ a = Analysis(
         ('backend/knowledge_algorithms/ka_manifest.v1.generated.json', 'backend/knowledge_algorithms'),
         ('core/persona/quad/config', 'core/persona/quad/config'),
         ('docs/evaluation', 'docs/evaluation'),
-    ] + collect_data_files('rfc3987_syntax') + collect_data_files('ukg_sdk') + collect_data_files('chromadb', excludes=['test/**', 'tests/**', '**/test/**', '**/tests/**']),
+    ] + collect_data_files('rfc3987_syntax') + collect_data_files('ukg_sdk'),
     hiddenimports=[
         # Alembic loads migrations/env.py dynamically after freeze analysis;
         # keep its standard-library configuration module in the executable.
@@ -86,22 +81,17 @@ a = Analysis(
         'celery.fixups',
         'celery.fixups.django',
         'kombu.transport.redis',
-        'eventlet',
         'engineio.async_drivers.threading',
         'simple_websocket',
         'wsproto',
         'h11',
         'dns',
         'cv2',
-        'web3',
-        'eth_account',
         'pypdf',
         'docx',
         'openai',
         'anthropic',
         'httpx2',
-        'langchain_openai',
-        'langchain_community',
         'dotenv',
         # Runtime lazy/dynamic imports missed by static top-level analysis.
         'boto3',
@@ -111,15 +101,20 @@ a = Analysis(
         'graphql.error',
         'sqlalchemy.dialects.postgresql',
         'sqlalchemy.pool',
-    ] + collect_submodules('chromadb', filter=chroma_runtime_submodule) + collect_submodules('ukg_sdk', filter=runtime_submodule) + collect_submodules('backend.desktop', filter=runtime_submodule) + collect_submodules('backend.ingestion', filter=runtime_submodule) + collect_submodules('backend.dsqp', filter=runtime_submodule) + collect_submodules('backend.dmrf', filter=runtime_submodule) + collect_submodules('backend.knowledge_algorithms', filter=runtime_submodule) + collect_submodules('core.self_evolving', filter=runtime_submodule),
+    ] + collect_submodules('ukg_sdk', filter=runtime_submodule) + collect_submodules('backend.desktop', filter=runtime_submodule) + collect_submodules('backend.ingestion', filter=runtime_submodule) + collect_submodules('backend.dsqp', filter=runtime_submodule) + collect_submodules('backend.dmrf', filter=runtime_submodule) + collect_submodules('backend.knowledge_algorithms', filter=runtime_submodule) + collect_submodules('core.self_evolving', filter=runtime_submodule),
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    # The app uses Chroma only as a supervised HTTP client and always supplies
-    # embedding_function=None. Chroma's generic embedding-function registry has
-    # optional imports for this entire local-ML stack; do not freeze those unused
-    # implementations into the production desktop payload.
     excludes=[
+        # The application uses its own Chroma HTTP client. The Python SDK is
+        # isolated in requirements-test-chroma.lock. None of these optional
+        # packages is in the runtime lock, even if present on a build host.
+        'chromadb',
+        'eventlet',
+        'web3',
+        'eth_account',
+        'langchain_openai',
+        'langchain_community',
         # OCR runs in a separate native process. Keep optional imaging
         # imports out even if the build host has extra packages installed.
         'PIL',

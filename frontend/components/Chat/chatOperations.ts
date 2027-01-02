@@ -38,6 +38,12 @@ export function uploadResult(data: unknown, video: boolean): string | null {
   return typeof data.message === 'string' ? data.message.trim() || null : null;
 }
 
+// Reuse the locale data when a saved conversation contains thousands of rows.
+const messageClock = new Intl.DateTimeFormat([], {
+  year: 'numeric', month: 'numeric', day: 'numeric',
+  hour: 'numeric', minute: '2-digit', timeZoneName: 'shortOffset',
+});
+
 export function formatMessageTimestamp(value?: string | null): string {
   if (!value) return 'Time unavailable';
   // Older gateways returned a clock reading with no date or offset.
@@ -45,21 +51,44 @@ export function formatMessageTimestamp(value?: string | null): string {
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return 'Time unavailable';
   // A local clock reading can occur twice when daylight saving time ends.
-  return parsed.toLocaleString([], {
-    year: 'numeric', month: 'numeric', day: 'numeric',
-    hour: 'numeric', minute: '2-digit', timeZoneName: 'shortOffset',
-  });
+  return messageClock.format(parsed);
+}
+
+export const historyPageSize = 50;
+
+export function historyPageStart(history: ChatMessage[], end: number): number {
+  const start = Math.max(0, end - historyPageSize);
+  // An unanswered question or a notice can put the cut between a pair.
+  return start > 0 && history[start].role === 'assistant' && history[start - 1].role === 'user'
+    ? start - 1 : start;
 }
 
 export function reconcileHistory(history: ChatMessage[], current: ChatMessage[]): ChatMessage[] {
   const key = (message: ChatMessage) => message.role + ':' + (message.runId ?? message.id);
   if (!current.length) return history;
-  const existing = new Set(current.map(key));
-  const saved = new Map(history.map(message => [key(message), message]));
-  // Preserve the order of optimistic turns when a late snapshot contains only
-  // the response. Prefer the durable copy for every shared identity.
-  return [...history.filter(message => !existing.has(key(message))),
-    ...current.map(message => saved.get(key(message)) ?? message)];
+  // Keep the server's order (including timestamp ties). A snapshot can contain
+  // the saved answer before its optimistic question has been persisted.
+  const saved = new Set(history.map(key));
+  const before = new Map<string, ChatMessage[]>();
+  let pending: ChatMessage[] = [];
+  for (const message of current) {
+    const identity = key(message);
+    if (!saved.has(identity)) pending.push(message);
+    else if (pending.length) {
+      before.set(identity, pending);
+      pending = [];
+    }
+  }
+  const merged: ChatMessage[] = [];
+  for (const message of history) {
+    const preceding = before.get(key(message));
+    if (preceding) {
+      merged.push(...preceding);
+      before.delete(key(message));
+    }
+    merged.push(message);
+  }
+  return merged.concat(pending);
 }
 
 export function quotaMessage(code?: string, retryAfter?: string): string {

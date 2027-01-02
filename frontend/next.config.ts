@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import type { NextConfig } from "next";
 import { readFileSync } from "node:fs";
 
@@ -38,8 +39,31 @@ if (normalizedCdnUrl) {
   cdnConfig.images = { unoptimized: true };
 }
 
+function electronBuildId(): string {
+  let revision = process.env.GITHUB_SHA;
+  if (revision === undefined) {
+    try {
+      revision = execFileSync("git", ["rev-parse", "--verify", "HEAD"], {
+        cwd: new URL(".", import.meta.url),
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "pipe"],
+      }).trim();
+    } catch {
+      throw new Error("Electron export requires a Git checkout or a full GITHUB_SHA.");
+    }
+  }
+  if (!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i.test(revision)) {
+    throw new Error("Electron export requires a full Git commit ID.");
+  }
+  return "dle-" + revision.toLowerCase();
+}
+
 const nextConfig: NextConfig = {
   ...cdnConfig,
+  ...(process.env.BUILD_MODE === "electron" ? {
+    generateBuildId: electronBuildId,
+    experimental: { agentUpgrade: false as const },
+  } : {}),
   env: {
     NEXT_PUBLIC_APP_VERSION: versionAuthority.product.version,
   },

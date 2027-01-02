@@ -6,8 +6,8 @@
 |---|---|
 | Document ID | DLE-ROOT-006 |
 | Title | Current checkpoint and next action |
-| Document version | v1.41.21 |
-| Last updated | 2026-12-31 |
+| Document version | v1.48.0 |
+| Last updated | 2027-01-01 |
 | Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | active |
@@ -28,25 +28,30 @@
 | Release verdict | Production/public release: **NO-GO** |
 | Historical handoff | `docs/archive/session-history/HANDOFF_2026-12-11_through_2026-12-13.md`, `docs/archive/session-history/HANDOFF_2026-07-13_through_2026-12-10.md` and `docs/archive/session-history/HANDOFF_through_2026-07-12.md` |
 
-## December 31 development handoff
+## Development handoff
 
-**Gemini Orchestrator / Neon Swarm** takes the next development work
-at Kevin Herrera’s request. Kevin is the sole maintainer, human reviewer
-and release approver. The product is **4.6.0 for engineering evaluation**.
-Production and public release remain **NO-GO**.
+**January 1, 2027.** [PR #169](https://github.com/kherrera6219/DataLogicEngine/pull/169)
+integrated the work from PRs #162 through #168 at `707359fb`.
+The [post-merge pipeline](https://github.com/kherrera6219/DataLogicEngine/actions/runs/53135078735)
+passed with 6,185 Windows tests and 6,174 Linux tests. These results
+predate the local Chat, retrieval and Diagnostics commits. Kevin remains the sole
+maintainer, human reviewer and release approver. Version **4.6.0** is
+for engineering evaluation. Production and public release remain **NO-GO**.
 
-Start with the [coding checklist](TODO.md#december-31-coding-backlog).
-For the first user-facing improvement, measure long conversations with
-synthetic data. For the compliance program, the next evaluation decision
-is CR-F2. Neither task requires opening the installed app.
+Start with the [coding checklist](TODO.md#coding-backlog). Optional Chat
+paging is approved and implemented in source. Continue migration checks
+with disposable stores. CR-F2 needs human-reviewed cases in the private
+workspace. Keep backup and audit replica status
+unknown in Diagnostics per Kevin's January 1 decision. The installed app
+can stay closed during source verification.
 
 [Which build to test](#which-build-to-test) · [Chat checks](#installed-chat-checks) · [Long conversations](#long-conversations) · [Search](#local-document-search) · [Diagnostics](#local-operator-warnings) · [Evaluation](#answer-quality) · [Production](#production-and-optional-work)
 
 ### Before starting
 
 1. Check the current branch, working tree, open PRs and `main` and
-   `backup` tips. Preserve unrelated local files. The product code used
-   for this review is [`68e714b4`](https://github.com/kherrera6219/DataLogicEngine/commit/68e714b4f8a7752d9a0e3566497fe5b74a30002c).
+   `backup` tips. Preserve unrelated local files. The earlier desktop review
+   used [`68e714b4`](https://github.com/kherrera6219/DataLogicEngine/commit/68e714b4f8a7752d9a0e3566497fe5b74a30002c).
    [PR #158](https://github.com/kherrera6219/DataLogicEngine/pull/158)
    merged at `e07f30bd` after [22 checks passed](https://github.com/kherrera6219/DataLogicEngine/pull/158/checks).
    Only documentation and images changed. The
@@ -125,23 +130,20 @@ browser checks leave installed behavior and live provider quality open.
 
 ### Long conversations
 
-[PER-02 and CON-06](docs/VERIFICATION_VALIDATION_REPORT.md#job-admission-and-history)
-already fixed inconsistent ordering. The
-[session endpoint](backend/llm_gateway/api.py) still fetches all messages
-and batches trace metadata in groups of 400 IDs. The
-[client](frontend/lib/api/chat.ts) requests the full transcript and
-[ChatInterface](frontend/components/Chat/ChatInterface.tsx) normalizes
-and renders it. The job-list pagination decision applies only to jobs.
+Kevin approved optional history paging on January 1. At `365d157d`,
+[Chat](frontend/components/Chat/ChatInterface.tsx) opens with `?limit=50`.
+If a page starts with an answer it can read another page to display the
+preceding question. The [session endpoint](backend/llm_gateway/api.py)
+accepts `limit` from 1 to 200 and an exclusive `before` message ID.
+Only paged requests return `next_cursor`. The [OpenAPI contract](docs/openapi.yaml)
+and SDK copy retain the original messages-only response for unpaged reads.
 
-Start with [the history regression](tests/integration/test_pr90_chat_history.py)
-and [Chat tests](frontend/components/Chat/ChatInterface.test.tsx). Measure
-time to the newest complete turn, transfer size, rendered rows and trace
-lookups as history grows. Consider bounded rendering first. For server
-pagination, present Kevin with the proposed opt-in request and existing
-default response before changing the contract. Retain chronological
-`created_at` and message ID ordering, session ownership and live turn
-reconciliation. Check page boundaries for duplicates, missing messages
-and scroll jumps when timestamps tie or a reply arrives during a read.
+Incomplete history triggers a complete read before sending a follow-up.
+Private sessions and offline replay can depend on the submitted messages.
+If the read fails, Chat keeps the draft and sends nothing. The
+[source checks](docs/VERIFICATION_VALIDATION_REPORT.md#paged-chat-history)
+cover session isolation, tied timestamps, concurrent appends, retry,
+keyboard navigation and reopening. Installed acceptance remains open.
 
 ### Local document search
 
@@ -152,28 +154,62 @@ projection by default. Earlier work checked SQL source identity and
 [Migration staging](backend/storage/semantic_sql_migration.py) deliberately
 refuses to run. Preserve that refusal until the protections are in place.
 
-Compare the local MiniLM candidate with the baseline on approved held-out
-queries. Measure ranking, recall, latency and resource use. Keep revisions
-and vector dimensions separate. With disposable stores, prove authorized
-SQL ownership, exact spans, managed destinations, complete family counts,
-safe deletion in inactive collections, bounded locking, restart, concurrent
-writes and rollback. Extend the [migration tests](tests/storage/test_semantic_sql_migration.py).
+The [January 1 screen](docs/VERIFICATION_VALIDATION_REPORT.md#local-search-screen)
+found the right source among MiniLM's first four results for 32 of 32
+held-out queries. The default projection found it for 10 of 32.
+`2f01e514` gives the profiled store responsibility for physical collection
+names and rejects mismatched models. `b037c252` checks that the inventory
+accounts for every row and the count stays stable during verification.
+Neither check establishes full SQL-to-index parity.
+
+The [additional search screen](docs/VERIFICATION_VALIDATION_REPORT.md#search-revisions-and-migration-checks)
+found the answer among four results for all 24 owner-scoped queries after
+eligibility checks. Raw similarity favored an ineligible revision in all 24.
+Preserve source authorization and freshness checks.
+
+At `3d886d65` a batch pins its installation, profile, revision and managed
+Chroma destination. The [migration tests](tests/storage/test_semantic_sql_migration.py)
+at `46177132` exercise cancellation, retry and changes between families.
+The lock covers one family at a time. Its duration still depends on
+the model and store.
+
+The [restart and inactive-index checks](docs/VERIFICATION_VALIDATION_REPORT.md#restart-and-inactive-index-checks)
+exercise the disabled coordinator and read-only verifiers on disposable
+data. A saved cursor identifies the last verified family. Earlier rows can
+still change. Compare all authoritative records and all candidate IDs
+before any cutover. Deleting from one profile left records in another.
+
+The [embedded deletion drill](docs/VERIFICATION_VALIDATION_REPORT.md#inactive-profile-deletion-drill)
+recovered from partial cleanup across two inactive profiles in a disposable
+database. Test setup supplied the expected profiles and protected index
+independently. Collection names and model metadata alone cannot establish
+that a profile is inactive. Keep this procedure confined to tests.
+Next, qualify profile discovery, deletion propagation, bounded lock time,
+restart, SQL parity, concurrent writes and rollback on disposable managed
+services. The verifiers cannot perform cleanup or change routing.
 Keep the old index available for recovery. Obtain separate approval before
 activating a different index or touching retained records.
 
 ### Local operator warnings
 
-[OBS-06](reports/production-readiness/2026/pr90/README.md#obs-06) calls for
-a local warning and recovery workflow. Review the
-[Diagnostics page](frontend/app/admin/diagnostics/page.tsx) and
-[operator recovery fixtures](tests/integration/test_pr90_operator_recovery.py).
-The existing checks cover a lagging replica and a draining queue. Compare
-last verified backup time, oldest pending job and replica progress with
-agreed thresholds. Missing measurements must stay unknown. Use synthetic
-clock advances, missing receipts, a stalled worker and a delayed replica.
-Verify acknowledgement, persistence through refresh and recovery only
-after a healthy reading. Record detection and recovery times without
-sending diagnostics off the host.
+[OBS-06](reports/production-readiness/2026/pr90/README.md#obs-06) is partly
+implemented at `d97e4e49`. [Diagnostics](frontend/app/admin/diagnostics/OperatorWarnings.tsx)
+checks the signed-in owner's queued jobs on open and manual refresh.
+Expired deadlines open a warning. Only a complete empty reading closes
+it. [Local checks](docs/VERIFICATION_VALIDATION_REPORT.md#local-queue-warnings)
+cover acknowledgement, recovery, incomplete reads and account changes.
+Pending work alone cannot establish a stalled worker. This page does
+not monitor other owners or run a background poll.
+
+Kevin chose **Unknown** with local instructions for protected backups and
+audit replicas on January 1. No status API change is approved. A service
+health check cannot prove a verified protected copy. The
+[recovery owner](docs/MAINTENANCE_DISASTER_RECOVERY.md) checks the receipt.
+For the [audit copy](docs/ADMINISTRATOR_OPERATIONS_GUIDE.md#verifying-the-audit-log),
+verify the chain and ordinary record membership with replication enabled.
+Replica-only events can make raw counts differ. The
+[operator recovery fixtures](tests/integration/test_pr90_operator_recovery.py)
+cover a lagging copy and recovery independently of the page.
 
 ### Answer quality
 
@@ -181,10 +217,12 @@ sending diagnostics off the host.
 passed 111 tests. The ten mock outcomes and 54 synthetic controls matched.
 All ten scores were missing, so calibration remains unknown.
 
-1. **CR-F2.** The [private dataset loader](evals/datasets/README.md)
-   exists. Kevin must approve usage rights, questions, human labels,
-   review rubric and split. Keep source families apart across development
-   and held-out cases. Validate the private snapshot locally.
+1. **CR-F2.** The [private review workspace](evals/datasets/README.md#prepare-a-held-out-directory)
+   was created outside Git on January 1 with a blank question template,
+   an empty case file and a draft manifest. The validator at `7950c363`
+   rejected the draft. Human-reviewed questions, source rights, labels,
+   review rubric and split still need approval. Keep source families apart
+   across development and held-out cases. Validate the private snapshot locally.
 2. **CR-F3 and CR-F4.** Report measured and missing counts before computing
    expected calibration error, Brier score and a reliability diagram on
    eligible examples. Define the denominator for unsupported claims and
@@ -209,7 +247,11 @@ All ten scores were missing, so calibration remains unknown.
   Test missing, tampered and unapproved entries. Follow the
   [installer checklist](docs/RELEASE_READINESS_RECORD.md#installer-qualification-checklist)
   for independent builds, publisher trust, timestamp, recovery and rollback.
-  CR-E3 and CR-E5 require reproducibility and provenance evidence.
+  The [desktop export comparison](docs/VERIFICATION_VALIDATION_REPORT.md#desktop-export-reproducibility)
+  covers the static frontend only. The [backend and license checks](docs/VERIFICATION_VALIDATION_REPORT.md#python-license-and-backend-packaging-checks)
+  identified nine outstanding Python file gaps. Use a clean runtime-only
+  environment for packaging. CR-E3 and CR-E5 still require whole installer
+  reproducibility and verified provenance.
 - **CR-B3 to CR-B6.** The [egress guard](core/security/egress_guard.py)
   restricts model origins in experimental local mode. The
   [Windows probe](tests/security/windows_connection_probe.py) uses

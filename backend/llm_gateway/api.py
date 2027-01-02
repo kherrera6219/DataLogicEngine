@@ -3098,25 +3098,78 @@ def dsqp_persona_profiles():
 @gateway_bp.route("/sessions/<session_id>/messages", methods=["GET"])
 @api_key_required
 def get_session_messages(session_id):
-    """Retrieve message history for a session."""
+    """Return the full transcript, or a chronological page before a message."""
     if getattr(g, "api_key", None):
         return _external_control_plane_error()
-    import uuid
 
     try:
         session_uuid = uuid.UUID(session_id)
     except (ValueError, TypeError):
         return jsonify({"error": "Invalid session_id"}), 400
 
+    paged = "limit" in request.args or "before" in request.args
+    raw_limit = request.args.get("limit", "50")
+    if (
+        len(request.args.getlist("limit")) > 1
+        or len(raw_limit) > 3
+        or not raw_limit.isascii()
+        or not raw_limit.isdecimal()
+        or not 1 <= int(raw_limit) <= 200
+    ):
+        return jsonify({"error": "Invalid limit"}), 400
+    limit = int(raw_limit)
+    before = request.args.get("before")
+    if before is not None:
+        try:
+            before_id = uuid.UUID(before)
+        except ValueError:
+            return jsonify({"error": "Invalid before"}), 400
+        if len(request.args.getlist("before")) > 1 or str(before_id) != before.lower():
+            return jsonify({"error": "Invalid before"}), 400
+
     session = ChatSession.query.filter_by(id=session_uuid, user_id=g.user_id).first()
     if session is None:
         return jsonify({"error": "Session not found"}), 404
 
-    messages = (
-        ChatMessage.query.filter_by(session_id=session.id)
-        .order_by(ChatMessage.created_at.asc(), ChatMessage.id.asc())
-        .all()
-    )
+    query = ChatMessage.query.filter_by(session_id=session.id)
+    next_cursor = None
+    if paged:
+        if before is not None:
+            anchor = (
+                query.with_entities(ChatMessage.created_at)
+                .filter(ChatMessage.id == before_id)
+                .first()
+            )
+            if anchor is None:
+                return jsonify({"error": "Message not found"}), 404
+            # Undated legacy messages precede dated ones on both supported stores.
+            undated = ChatMessage.created_at.is_(None)
+            if anchor.created_at is None:
+                query = query.filter(undated, ChatMessage.id < before_id)
+            else:
+                query = query.filter(
+                    undated
+                    | (ChatMessage.created_at < anchor.created_at)
+                    | (
+                        (ChatMessage.created_at == anchor.created_at)
+                        & (ChatMessage.id < before_id)
+                    )
+                )
+        rows = (
+            query.order_by(
+                ChatMessage.created_at.desc().nulls_last(), ChatMessage.id.desc()
+            )
+            .limit(limit + 1)
+            .all()
+        )
+        messages = list(reversed(rows[:limit]))
+        if len(rows) > limit:
+            next_cursor = str(messages[0].id)
+    else:
+        messages = query.order_by(
+            ChatMessage.created_at.asc(), ChatMessage.id.asc()
+        ).all()
+
     run_ids = list({m.run_id for m in messages if m.role == "assistant" and m.run_id})
     trace_metadata_by_run = {}
     for start in range(0, len(run_ids), 400):
@@ -3155,6 +3208,7 @@ def get_session_messages(session_id):
 
     return jsonify(
         {
+            **({"next_cursor": next_cursor} if paged else {}),
             "messages": [
                 {
                     "id": str(m.id),
@@ -3211,7 +3265,7 @@ def get_session_messages(session_id):
                     ),
                 }
                 for m in messages
-            ]
+            ],
         }
     )
 

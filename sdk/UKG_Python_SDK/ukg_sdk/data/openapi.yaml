@@ -861,6 +861,25 @@ components:
         generative_locality: {type: string, enum: [cloud_byok]}
         local_model_acceleration: {type: boolean, enum: [false]}
       additionalProperties: false
+    GatewaySessionMessages:
+      type: array
+      description: Saved messages in chronological order with available trace metadata.
+      items:
+        type: object
+        required: [id, role, content, timestamp, created_at, run_id]
+        properties:
+          id: {type: string, format: uuid}
+          role: {type: string}
+          content: {type: string}
+          timestamp: {type: string}
+          created_at: {type: string, format: date-time, nullable: true}
+          run_id: {type: string, format: uuid, nullable: true}
+          is_enhanced: {type: boolean, nullable: true}
+          mode: {type: string}
+          model_used: {type: string, nullable: true}
+          provider_used: {type: string, nullable: true}
+          unsupported_claim_count: {type: integer, minimum: 0}
+        additionalProperties: true
     GatewayJob:
       type: object
       required:
@@ -4428,31 +4447,69 @@ paths:
   /gateway/sessions/{session_id}/messages:
     get:
       operationId: get_gateway_get_session_messages
+      description: >
+        Omit both query parameters to retrieve the complete transcript with
+        only messages in the response. Either parameter requests a page,
+        starting with the newest messages when before is omitted. Each page
+        is ordered by creation time and then message ID, with undated rows
+        first. Prepend each earlier page. Pass next_cursor as before for the
+        same session. Stop at null. Newer arrivals do not shift the boundary.
+        If a cursor disappears, reopen the session to obtain a fresh page.
       parameters:
       - in: path
         name: session_id
         required: true
         schema:
           type: string
+      - in: query
+        name: limit
+        description: Maximum number of messages. A request with only before uses 50.
+        schema: {type: integer, minimum: 1, maximum: 200}
+      - in: query
+        name: before
+        description: Exclude this message and all later messages in this session.
+        schema: {type: string, format: uuid}
       responses:
         '200':
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/StandardResponse'
-          description: Successful JSON response (canonical v1 envelope where applicable).
+                oneOf:
+                  - title: Complete transcript
+                    type: object
+                    required: [messages]
+                    properties:
+                      messages: {$ref: '#/components/schemas/GatewaySessionMessages'}
+                    additionalProperties: false
+                  - title: History page
+                    type: object
+                    required: [messages, next_cursor]
+                    properties:
+                      messages: {$ref: '#/components/schemas/GatewaySessionMessages'}
+                      next_cursor:
+                        type: string
+                        format: uuid
+                        nullable: true
+                        description: Oldest returned message ID if earlier rows exist, otherwise null.
+                    additionalProperties: false
+          description: Saved messages for the authenticated session owner.
         '400':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Invalid request payload or parameters.
+          description: Invalid session ID, malformed page parameter or repeated page parameter.
         '401':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Authentication required.
+        '404':
+          description: The session or cursor is unavailable to this owner in this session.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
       security:
       - sessionCookie: []
       summary: Retrieve message history for a session

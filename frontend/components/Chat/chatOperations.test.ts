@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import policy from '@/lib/chat-upload-policy.json';
-import { chatUpload, formatMessageTimestamp, quotaMessage, reconcileHistory, uploadHints, uploadResult } from './chatOperations';
+import { chatUpload, formatMessageTimestamp, historyPageStart, quotaMessage, reconcileHistory, uploadHints, uploadResult } from './chatOperations';
 
 describe('Chat upload contracts', () => {
   for (const [kind, { max_bytes, mime_by_extension }] of Object.entries(policy)) {
@@ -25,6 +25,35 @@ describe('Chat upload contracts', () => {
 });
 
 describe('Chat history', () => {
+  it.each([50, 500, 5000])('preserves every tied turn when reading back through %i pairs', pairs => {
+    const history = Array.from({ length: pairs * 2 + 1 }, (_, index) => ({
+      id: String(index), content: String(index), timestamp: '12:00',
+      role: index % 2 ? 'assistant' as const : 'user' as const,
+    }));
+    const pages = [];
+    for (let end = history.length; end > 0;) {
+      const start = historyPageStart(history, end);
+      expect(history[start].role).toBe('user');
+      expect(end - start).toBeGreaterThan(0);
+      expect(end - start).toBeLessThanOrEqual(51);
+      pages.unshift(history.slice(start, end));
+      end = start;
+    }
+    expect(pages.at(-1)?.at(-1)).toBe(history.at(-1));
+    expect(pages.flat().map(message => message.id)).toEqual(history.map(message => message.id));
+  });
+
+  it('keeps a newly saved reply after the last saved question on refresh', () => {
+    const question = { id: 'q1', content: 'first', role: 'user' as const, timestamp: '12:00' };
+    const answer = { ...question, id: 'a1', role: 'assistant' as const };
+    const next = { ...question, id: 'q2', content: 'second' };
+    const latest = { ...answer, id: 'a2', content: 'new answer' };
+    const snapshot = [question, answer, next, latest];
+    expect(reconcileHistory(snapshot, [question, answer, next])).toEqual(snapshot);
+    expect(reconcileHistory(snapshot, [question, answer, next, latest])).toEqual(snapshot);
+    expect(reconcileHistory([question, answer, latest], [question, answer, next, latest])).toEqual(snapshot);
+  });
+
   it('shows the local offset for each occurrence of a repeated hour', () => {
     const zone = new Intl.DateTimeFormat([], { timeZoneName: 'shortOffset' });
     const labels = ['2026-11-01T01:30:00-07:00', '2026-11-01T01:30:00-08:00'].map(value => {

@@ -6,8 +6,8 @@
 |---|---|
 | Document ID | DLE-ASR-002 |
 | Title | Verification and validation plan and report |
-| Document version | v1.9.16 |
-| Last updated | 2026-12-30 |
+| Document version | v1.16.0 |
+| Last updated | 2027-01-01 |
 | Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | release_blocked |
@@ -19,6 +19,297 @@
 | Last reviewed | 2026-11-25 |
 | Next-review trigger | Requirement, test method/result, candidate artifact, finding, risk acceptance, or release decision change |
 | Requirements and evidence | Requirements traceability, test suites, CI/release workflows, Phase 0-16 reports, and final release record |
+
+## Opening long conversations
+
+**January 1, 2027 · PER-02 and CON-06.** The [Chat client](../frontend/components/Chat/ChatInterface.tsx)
+at `507ab89d` renders recent turns first. The baseline `f19f266e` has the
+same source tree as [the merge at `707359fb`](https://github.com/kherrera6219/DataLogicEngine/pull/169).
+Both runs used Windows, Chrome 159 at 1920 × 1080 and a local Next.js
+development server. Each case used a synthetic session with tied timestamps.
+
+| Question and answer pairs | Browser response bytes | Rows before → after | Median first display before → after | Trace requests with missing metadata before → after |
+|---:|---:|---:|---:|---:|
+| 50 | 46,688 | 100 → 50 | 205 → 96 ms | 52 → 27 |
+| 500 | 468,191 | 1,000 → 50 | 709 → 101 ms | 502 → 27 |
+| 5,000 | 4,696,694 | 10,000 → 50 | 3,330 → 150 ms | 5,002 → 27 |
+
+The size and time columns use inline model metadata. Time is the median of
+three runs from selecting a saved session in a ready Chat page to the next
+animation frame after both parts of the newest turn were visible. The
+browser supplied uncompressed JSON in memory and released trace responses
+after first display. This excludes app startup, backend work and transport.
+The client still receives the same bytes at each size.
+
+With inline metadata the open trace pane made two requests at every size.
+The last column removes that metadata and counts all requests including the
+pane. At 5,000 pairs the original run reached the 55-second observation
+limit after 422 requests. A separate run released the synthetic responses
+in batches to confirm the full count. The updated client requested details
+for 25 distinct visible answers plus two calls for the selected trace.
+
+In a separate [Flask and SQLite fixture](../tests/integration/test_pr90_chat_history.py)
+at `707359fb`, the three response sizes were 32,783, 330,133 and 3,321,633
+bytes. Median times for five warm reads were 12.5, 35.5 and 340.7 ms.
+The endpoint issued 1, 2 and 13 trace queries. A different owner received
+HTTP 404 before any message or trace lookup. These fixtures have different
+payloads from the browser cases. The two sets of timings cannot be added.
+
+All four backend cases and 110 focused frontend tests passed. Twelve
+keyboard and pointer checks covered the three sizes with and without
+metadata. After earlier messages appeared, the previous first visible
+row retained focus and moved less than one pixel. Reopening displayed
+50 rows. The [component tests](../frontend/components/Chat/ChatInterface.test.tsx)
+also cover retries, switching sessions, sources and saved explanations.
+The paging decision was pending at that revision. The approved change
+and its measurements follow.
+
+## Paged Chat history
+
+**January 1, 2027 · PER-02 and CON-06.** Kevin approved optional paging.
+At `365d157d`, [Chat](../frontend/components/Chat/sessionHistory.ts)
+requests 50 messages and uses the oldest returned ID to obtain earlier
+messages. An initial answer can require another page to include its
+question. [Unpaged requests](openapi.yaml) retain the original response.
+
+The Windows [Flask fixture](../tests/integration/test_pr90_chat_history.py)
+used disposable SQLite sessions with tied timestamps and saved trace
+metadata. Each mode had one warm-up and five timed reads in alternating
+order with separate authenticated clients and SQL sessions. The intervals
+cover the GET through body generation and exclude login, transport, JSON
+parsing and rendering. Each page matched the last 50 unpaged messages.
+
+| Question and answer pairs | Full bytes | First page bytes | Full median | First page median | Trace queries, full / page |
+|---:|---:|---:|---:|---:|---:|
+| 50 | 32,783 | 16,493 | 16.2 ms | 15.3 ms | 1 / 1 |
+| 500 | 330,133 | 16,593 | 37.2 ms | 11.9 ms | 2 / 1 |
+| 5,000 | 3,321,633 | 16,693 | 388.1 ms | 24.6 ms | 13 / 1 |
+
+Chrome 159 at 1920 × 1080 used a separate synthetic API with a 75 ms
+delay for earlier pages. Six cases covered the same three conversation
+sizes with and without saved model metadata. Each opened with one paged
+history request. All 12 keyboard and pointer checks preserved focus and
+moved the first visible question by 0.125 pixels. Page Up, Jump to latest
+and reopening worked. These browser runs did not submit prompts.
+
+Seven backend history cases and 46 contract, citation and replay cases
+passed. The focused frontend run passed 189 cases across Chat, Diagnostics
+and the request client. The checks included owner and session separation,
+deleted cursors, new replies between reads, retries, repeated follow-ups,
+cancellation and switching conversations. OpenAPI compatibility and SDK
+copy parity passed. The test browser emulator emitted its navigation
+warning during the frontend run.
+
+**Scope.** These savings apply to opening history. A follow-up can
+still trigger a complete read when earlier messages are missing. This
+preserves submitted context for private sessions and offline replay.
+An incomplete context read stops dispatch and preserves the draft.
+Installed acceptance and live-provider qualification remain open.
+
+## Local search screen
+
+**January 1, 2027 · R-3.** The [offline screen](../scripts/evaluate_retrieval_qualification.py)
+at `507ab89d` used the existing [16 synthetic documents](evaluation/retrieval_qualification_v1.json)
+and locally cached all-MiniLM-L6-v2 weights. The full model manifest
+matched `8c4ccf957588dbe5df32048c58a29a8e81fd46e3fa8d940e8d7777b348b0c979`
+before and after the run. The harness blocked a local IPv6 capability
+probe. It recorded no outbound connection attempts.
+
+| Method | Held-out target first | Held-out target in first four | Exact copy first | Warm p95 with sort |
+|---|---:|---:|---:|---:|
+| Current hash projection | 2/32 | 10/32 | 16/16 | 1.27 ms |
+| Lexical overlap | 16/32 | 21/32 | 16/16 | 0.46 ms |
+| Local MiniLM | 29/32 | 32/32 | 16/16 | 16.11 ms |
+
+At the previously selected cosine threshold of 0.25, MiniLM retained
+16/16 calibration and 32/32 held-out targets in the first four and
+matched 0/12 unrelated queries. The script measured 14.06 ms warm p95
+through encoding and cosine scoring, before sorting. Loading the model
+and encoding 16 documents took 6.60 s. The Windows process peaked at
+601.4 MiB of resident memory. These results meet the three
+[screening criteria](evaluation/RETRIEVAL_QUALIFICATION_CANDIDATE_2026-10-28.md).
+
+The table's timing column comes from a separate CPU comparison using
+Python 3.11.14. After one warm-up per method, five passes rotated method
+order across the 60 original queries. Each timing included query processing,
+16 similarity scores and the complete sort. Precomputed document vectors
+were reused. The 95th percentile uses 300 samples per method and Python's
+exclusive quantiles. Exact copies were separate controls. The measurements
+exclude database and UI work. This repeated small corpus cannot establish
+quality on new documents or installed latency.
+
+Two defects were reproduced with disposable stores.
+
+- Retrieval added the legacy cosine suffix before a profiled store could
+  resolve its own name. Ten cases failed before `2f01e514`. The
+  [profile regressions](../tests/storage/test_semantic_index_profile.py)
+  at `d5458421` cover direct and wrapped stores, mismatched providers,
+  writes, search and deletion.
+- A short final inventory page could hide an extra chunk. Five invalid
+  inventories passed verification before `b037c252`. The verifier now
+  requires unique IDs covering the reported count and a stable final
+  count. [Regression cases](../tests/storage/test_semantic_family_verification.py)
+  at `3709cc9d` and the [disposable Chroma test](../tests/storage/test_semantic_family_real_chroma.py)
+  passed together on Windows with Python 3.13.15 (22 tests, zero errors).
+  The Python 3.11 environment lacked Chroma. No packages were installed.
+
+The caller still needs a mutation lock because a replacement can preserve
+the row count. SQL parity, inactive-index retention, safe cutover and
+rollback remain open. Staging remains disabled. No model or index was
+activated and no retained records were used.
+
+## Search revisions and migration checks
+
+**January 1, 2027 · R-3.** A separate synthetic fixture at `83747996`
+paired 24 long current documents with 24 competing revisions. Twelve
+paraphrases were repeated for two owners in one tenant. The frozen input
+digest was `acb6b936e5632c2f13f79fd4771a87627191ce0bb337f9e55211f26808997ab5`.
+The run used the same pinned local model as the earlier screen, Python
+3.13.15, sentence-transformers 5.5.1, torch 2.13.0 and disposable embedded
+Chroma 1.5.9. The SDK's default embedding configuration failed the guard.
+Provisioning the vector-only cosine configuration through the embedded
+Rust interface passed the existing checks. Network access was blocked.
+
+The documents had 471 to 619 tokens, with answers beginning at token
+positions 454 to 601. The 90 chunks spanned 48 families whose source
+spans and vectors were reverified. Raw similarity favored an ineligible
+revision in 24/24 queries. With explicit principal, eligibility and
+freshness checks at cosine 0.25, the correct document ranked first for
+22/24 queries and the answer-bearing chunk ranked first for 20/24. The
+answer appeared among the first four in all 24. A heading outranked the
+answer for two ferry queries. A cello policy outranked a guitar policy
+for two queries. No returned item crossed owners. Wrong-tenant and
+absent-owner lookups returned no results and missing scope was rejected.
+Twelve unrelated queries returned no hits.
+
+After the raw lookup, the screened search had a 20.03 ms median and
+24.50 ms p95 across 24 calls. This screen exercised local retrieval
+without SQL authority checks, a managed HTTP service or an installation.
+It cannot establish production accuracy or latency.
+
+The [disabled migration prototype](../backend/storage/semantic_sql_migration.py)
+at `3d886d65` checks the managed Chroma origin, namespace and ledger.
+A changed installation, store, profile, model revision or destination
+prevents the batch from returning a progress cursor. Cancellation yields
+between families. A completed write still goes through verification.
+The [inventory check](../backend/storage/semantic_family_verification.py)
+compares the complete ID set to independently supplied parent and chunk
+counts. It detects an unrelated orphan even when one family verifies.
+
+At `46177132`, 79 focused Windows checks passed on Python 3.11, including
+destination drift, cancellation, replay and deletion between families.
+Thirty checks passed separately on Python 3.13 with disposable Chroma.
+The two runs share the inventory tests. Injected coordinator fixtures
+exercise the dormant logic. The normal entry point still refuses staging
+before reading the runtime. No retained data, live destination, installed
+service or index cutover was used. One family per lock does not bound
+elapsed time. Durable checkpoint recovery, inactive-index deletion, full
+SQL parity, concurrent cutover and rollback remain open.
+
+## Restart and inactive-index checks
+
+**January 1, 2027 · R-3.** The [disabled coordinator](../backend/storage/semantic_sql_migration.py)
+at `7f52a45e` uses a 48-byte checkpoint for each source kind. A checksum
+binds the last SQL UUID to the installation, model, profile and collection.
+It detects accidental corruption. An interrupted child process left the
+previous UUID before replacement and the new UUID after replacement.
+In both cases the next process acquired the lock and advanced again.
+The simulated coordinator rechecked the last source and vector family
+on resume. A changed destination or missing source stopped the batch.
+
+The [read-only comparison](../backend/storage/semantic_sql_reconciliation.py)
+checked the complete in-memory SQLite fixture against disposable embedded
+Chroma 1.5.9. One knowledge record produced one vector. Twenty messages
+produced 60 vectors. Both cases rejected a changed owner, a substituted
+vector and an orphan that left the total count unchanged. The test used
+synthetic embeddings and the embedded Rust interface for vector-only
+provisioning. The Python creation helper adds a legacy embedding setting
+that the existing profile check rejects.
+
+The [deletion check](../backend/storage/semantic_retention_verification.py)
+found remaining chat and knowledge records in a second synthetic profile
+after deletion in the first. It also detected a mislabeled child by its
+independent message ID. It checks only supplied profiles and targets.
+
+On Windows, 153 focused checks passed with Python 3.11. The Python 3.13
+run passed the same checks plus three embedded Chroma cases, 156 total.
+There were no failures, skips or collection or setup errors. The checks
+used disposable data and left staging disabled. Managed PostgreSQL and
+Chroma, discovery and deletion across all profiles, lock duration, changes
+behind a saved cursor, concurrent cutover and rollback remain open.
+
+## Inactive profile deletion drill
+
+**January 1, 2027 · R-3.** The [embedded Chroma tests](../tests/storage/test_semantic_profile_discovery.py)
+enumerated 15 collections in a private, in-memory database. Two inactive
+profiles each had seven collections. Setup separately identified the
+protected old index, expected profile IDs and physical collection IDs.
+The drill compared the complete catalog with that inventory before
+calling the existing chat and knowledge deletion methods.
+
+An interruption after one profile left matching records in the second.
+A separate interruption between chat and knowledge removal left a partial
+profile. Retrying removed all eight target vectors. Repeating the operation
+preserved the other owner's four vectors and all three protected records.
+Missing, unexpected, replaced or incompletely listed collections and
+changed ownership or eligibility stopped the drill.
+
+On Windows CPython 3.13.15 with embedded Chroma 1.5.9, 168 focused
+checks passed, including 12 discovery and recovery cases. There were
+no failures, skips, setup errors or collection errors. Socket access
+was blocked during the drill. This test used a quiescent catalog and
+synthetic data. Runtime profile authority, managed deletion under
+concurrent writes, bounded lock duration, cutover and rollback remain
+open. No runtime cleanup path was enabled.
+
+## Private evaluation intake
+
+**January 1, 2027 · CR-F2.** A synthetic file with 200 held-out records
+and two development records previously passed when only the development
+records carried the required tags. A second fixture changed the file after
+the digest check and the validator parsed different bytes. At `7950c363`,
+the [validator](../evals/datasets/heldout.py) counts only held-out tags
+and categories and parses the bytes matched to the manifest. Mixed
+files remain supported. All 78 dataset checks passed on Windows.
+
+The [private workspace](../evals/datasets/README.md#prepare-a-held-out-directory)
+was initialized outside the checkout with zero records, a blank template
+and a draft manifest. The validator rejected the draft. No human baseline,
+calibration result or unsupported-claim rate can be reported from it.
+
+## Local queue warnings
+
+**January 1, 2027 · OBS-06.** [Diagnostics](../frontend/app/admin/diagnostics/OperatorWarnings.tsx)
+at `d97e4e49` samples the existing signed-in owner's queued jobs on open
+and manual refresh. The [reader](../frontend/app/admin/diagnostics/queueReading.ts)
+uses a five-second budget and up to five 200-row pages. A queued job at
+or past its own expiry opens an incident. Invalid timestamps, inconsistent
+pagination, timeouts and partial reads yield unknown. Acknowledgement and
+pending jobs leave the incident open. A later complete empty reading
+records recovery. No wait-time threshold was introduced.
+
+The [warning scenarios](../frontend/app/admin/diagnostics/OperatorWarnings.test.tsx)
+advanced a synthetic clock from detection through acknowledgement at one
+minute, a failed read at two minutes, pending work at five minutes and
+recovery at ten minutes. A new fault reopened without acknowledgement.
+Other cases checked reload, a different owner, interrupted requests,
+backward clock changes and unavailable or malformed local history. The
+account-specific history stores only four timestamps. A
+[client check](../frontend/tests/unit/lib/api/client.test.ts) verified
+that a failed request's cursor stays out of its local error report.
+
+On Windows, 70 focused frontend tests passed across Diagnostics, API
+client and local error handling. The Python 3.11 run passed 94 tests
+across search, [gateway paging](../tests/integration/test_pr90_gateway.py)
+and [operator recovery](../tests/integration/test_pr90_operator_recovery.py)
+with zero collection or setup errors. These counts overlap the separate
+Chroma run. The frontend cases use simulated requests. Installed operation
+and fresh evidence of pre-deadline stalls remain unverified.
+
+Kevin chose to keep protected backup and audit replica status unknown
+with [local verification instructions](USER_GUIDE.md#check-queued-jobs-and-recovery-evidence).
+The fixture for a delayed replica checks offline verification independently.
+The page has no source for a verified protected receipt or replica progress.
 
 ## Phase F offline evaluation
 
@@ -186,6 +477,80 @@ checks passed. Three additional disposable cases exercised the real client
 and dashboard against simulated HTTP responses. Refusal started no download
 or automatic retry. Manual retry preserved the CSV for both observed MIME
 types. A one-day refusal directed the owner to support.
+
+### Desktop export reproducibility
+
+**January 1, 2027 · CR-E3.** Two Windows desktop exports at `dbadb569`
+differed in 30 HTML files and 87 text files. Three manifests changed
+paths. Replacing only the randomly generated build IDs in the comparison
+removed every difference. A Node network guard also blocked a framework
+upgrade lookup at the npm registry.
+
+At `ffee6fa5`, [Electron exports](../frontend/next.config.ts) used the
+full Git revision and disabled that lookup. Two fresh directories received
+the tracked frontend, product version file and separate copies of the
+existing dependencies. Both builds used Node 26.1.0, Next.js 16.5.2,
+Turbopack, UTC, `SOURCE_DATE_EPOCH=1798847994`, `BUILD_MODE=electron`
+and disabled telemetry. One read Git HEAD. The other received the same
+revision through `GITHUB_SHA` without Git metadata.
+
+Each built 31 pages. All 204 paths and 5,621,094 bytes under `out/`
+matched without normalization. The SHA-256 of the compact UTF-8 JSON
+list of sorted relative path and file SHA-256 pairs was
+`709a65e4c0b82d280d0a076d95b60538614b2ca2bbcc53c4368e3622b2b78734`.
+The guard observed no external Node fetch, DNS or TCP attempts in either
+run. It did not monitor all system traffic. The builds retained warnings
+about React 18 and static route headers and rewrites.
+
+These runs did not install packages, bundle the backend, build the
+installer or sign artifacts. The [three-build release check](RELEASE_SIGNING.md#deterministic-build-flags)
+remains open.
+
+### Python license and backend packaging checks
+
+**January 1, 2027 · CR-E2.** The [Python inventory](../.github/workflows/python_license_inventory.py)
+at `515ccc0c` produced identical reports in two Windows CPython 3.11.14
+environments. All 227 active requirements matched exactly one installed
+version. Platform markers excluded 24 more rows. The checker verified
+439 file digests across 218 packages. Nine pins lacked matching files.
+
+| Package | Version |
+|---|---|
+| flask-cors | 6.0.2 |
+| flask-graphql | 2.0.0 |
+| flatbuffers | 25.12.19 |
+| graphene-sqlalchemy | 2.1.0 |
+| graphql-server-core | 1.1.1 |
+| kernels | 0.19.1 |
+| ordered-set | 4.1.0 |
+| packageurl-python | 0.17.6 |
+| tokenizers | 0.23.3 |
+
+The [December check](VULNERABILITY_MANAGEMENT.md#december-30-engineering-checks)
+covered 257 active pins. Its tenth gap, `urlobject`, and the conflicting
+`qrcode` declaration are outside the current runtime lock. Verify any
+extras separately against the delivered artifact. The report still
+requires review. A third environment with two missing packages and four
+version mismatches failed as expected.
+
+All 11 installed-package tests and 14 existing license checks passed.
+The first duplicate-version fixture reused a cached Windows directory
+listing. Reproducing the unchanged directory timestamp demonstrated
+why the fixture needs to refresh the listing after creating packages.
+At `27222675`, the workflow pin check passed all 107 references. The
+three required backend and coverage jobs matched `c9a3f60c` after YAML
+parsing. Hosted Windows and Linux results remain open.
+
+**CR-E3.** At `a5f46fb0`, [backend packaging](../backend.spec) excludes
+`chromadb`, `eventlet`, `web3`, `eth_account`, `langchain_openai` and
+`langchain_community`. A local harness captured the PyInstaller configuration
+without building an executable. It simulated all 64 combinations of these
+packages. The earlier configuration selected 64 different sets of optional
+inputs. The revised configuration selected one set and retained all 40
+other direct imports and 11 data inputs. The 54 focused payload, release
+comparison, bind-address and module checks passed. The available build
+environment contained 30 extra packages. A clean backend build comparison
+and the signed installer checks remain open.
 
 ### Installer comparison and dependency checks
 

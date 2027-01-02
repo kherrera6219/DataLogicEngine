@@ -14,11 +14,12 @@ from __future__ import annotations
 
 from collections import Counter
 from hashlib import sha256
+from io import BytesIO
 import json
 from pathlib import Path
 from typing import Any, Literal
 
-from .loader import DatasetError, load_dataset
+from .loader import DatasetError, _load_records
 from .record import _timestamp
 
 
@@ -78,14 +79,14 @@ def _require_nonempty_str(mapping: dict[str, Any], key: str, label: str) -> str:
 
 def _validate_trap_categories(
     manifest: dict[str, Any],
-    case_ids: set[str],
+    case_splits: dict[str, str],
 ) -> dict[str, int]:
     trap_map = manifest.get("trap_categories")
     if not isinstance(trap_map, dict):
         raise DatasetError("manifest.trap_categories: mapping required")
     counts: Counter[str] = Counter()
     for case_id, tags in trap_map.items():
-        if not isinstance(case_id, str) or case_id not in case_ids:
+        if not isinstance(case_id, str) or case_id not in case_splits:
             raise DatasetError("manifest.trap_categories: unknown case identifier")
         if not isinstance(tags, list) or not all(
             isinstance(tag, str) and tag.strip() for tag in tags
@@ -95,12 +96,12 @@ def _validate_trap_categories(
             )
         if len(tags) != len(set(tags)):
             raise DatasetError("manifest.trap_categories: duplicate tag for case")
-        for tag in tags:
-            counts[tag] += 1
+        if case_splits[case_id] == "held_out":
+            counts.update(tags)
     missing = sorted(REQUIRED_TRAP_CATEGORIES - set(counts))
     if missing:
         raise DatasetError(
-            f"manifest.trap_categories: missing required categories {missing}"
+            f"manifest.trap_categories: missing required categories {missing} in held_out"
         )
     declared = manifest.get("trap_counts")
     if not isinstance(declared, dict):
@@ -123,7 +124,7 @@ def validate_heldout_directory(
 
     Checks manifest schema, honest human-labeled flags, SHA-256 binding to
     ``cases.jsonl``, provenance fields, record schema and cross-split leakage
-    via ``evals.datasets.loader.load_dataset``, trap-category coverage
+    via the shared dataset loader, held-out trap-category coverage
     (``negation`` and ``numeric_trap``), and minimum held-out size
     (``>=200`` for GA, ``>=500`` for SOTA).
     """
@@ -179,13 +180,18 @@ def validate_heldout_directory(
         or any(ch not in "0123456789abcdef" for ch in expected_sha256)
     ):
         raise DatasetError("manifest.cases_sha256: lowercase hex SHA-256 required")
-    actual_sha256 = sha256(cases_path.read_bytes()).hexdigest()
+    cases_bytes = cases_path.read_bytes()
+    actual_sha256 = sha256(cases_bytes).hexdigest()
     if actual_sha256 != expected_sha256:
         raise DatasetError("manifest.cases_sha256: digest mismatch against cases.jsonl")
 
-    records = load_dataset(cases_path)
-    case_ids = {row["id"] for row in records}
-    held_out_count = sum(1 for row in records if row["split"] == "held_out")
+    # Validate the exact snapshot bound to the manifest, even if the path changes.
+    records = _load_records(BytesIO(cases_bytes))
+    case_splits = {row["id"]: row["split"] for row in records}
+    category_counts = Counter(
+        row["category"] for row in records if row["split"] == "held_out"
+    )
+    held_out_count = sum(category_counts.values())
     if manifest.get("total_cases") != len(records):
         raise DatasetError("manifest.total_cases: mismatch against cases.jsonl")
     if manifest.get("held_out_cases") != held_out_count:
@@ -196,8 +202,7 @@ def validate_heldout_directory(
             f"got {held_out_count}, require >= {min_cases}"
         )
 
-    trap_counts = _validate_trap_categories(manifest, case_ids)
-    category_counts = Counter(row["category"] for row in records)
+    trap_counts = _validate_trap_categories(manifest, case_splits)
     return {
         "schema_version": HELDOUT_MANIFEST_SCHEMA,
         "dataset_kind": "human_labeled_heldout",

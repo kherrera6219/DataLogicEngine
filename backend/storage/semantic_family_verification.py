@@ -20,6 +20,97 @@ _INVENTORY_PAGE_SIZE = 500
 _INVENTORY_LIMIT = 100_000
 
 
+class _CheckedCollectionReads:
+    """Recheck fixture eligibility before each read, including between pages."""
+
+    def __init__(self, collection, check_binding):
+        self._collection = collection
+        self._check_binding = check_binding
+
+    def count(self):
+        self._check_binding()
+        return self._collection.count()
+
+    def get(self, **kwargs):
+        self._check_binding()
+        return self._collection.get(**kwargs)
+
+
+def _bounded_inventory_count(collection) -> int:
+    count = collection.count()
+    if isinstance(count, bool) or not isinstance(count, int) or count < 0:
+        raise SemanticFamilyVerificationError("semantic_inventory_count_invalid")
+    if count > _INVENTORY_LIMIT:
+        raise SemanticFamilyVerificationError("semantic_inventory_over_limit")
+    return count
+
+
+def _inventory_ids(collection) -> set[str]:
+    # Metadata cannot identify an orphaned family member after corruption. Scan
+    # IDs independently while the caller holds the shared mutation lock.
+    # Refuse an over-limit or unstable inventory rather than claiming parity.
+    initial_count = _bounded_inventory_count(collection)
+    offset = 0
+    seen_ids: set[str] = set()
+    while True:
+        # Request one extra ID at the boundary to detect an underreported count.
+        count = min(_INVENTORY_PAGE_SIZE, initial_count + 1 - offset)
+        inventory = collection.get(limit=count, offset=offset, include=[])
+        batch = inventory.get("ids") if isinstance(inventory, dict) else None
+        if (
+            not isinstance(batch, list)
+            or len(batch) > count
+            or any(not isinstance(value, str) or not value for value in batch)
+            or len(set(batch)) != len(batch)
+            or seen_ids.intersection(batch)
+        ):
+            raise SemanticFamilyVerificationError("semantic_inventory_invalid")
+        seen_ids.update(batch)
+        if len(seen_ids) > _INVENTORY_LIMIT:
+            raise SemanticFamilyVerificationError("semantic_inventory_over_limit")
+        if len(seen_ids) > initial_count:
+            raise SemanticFamilyVerificationError("semantic_inventory_count_mismatch")
+        if len(batch) < count:
+            break
+        offset += len(batch)
+    if len(seen_ids) != initial_count:
+        raise SemanticFamilyVerificationError("semantic_inventory_count_mismatch")
+    return seen_ids
+
+
+def verify_semantic_inventory(collection, *, families) -> int:
+    """Check all vector IDs against independent (parent ID, chunk count) pairs.
+
+    Supply complete, authoritative families under the mutation lock or on an
+    isolated, quiescent fixture. This detects orphan parents, including cases
+    where a missing family masks an orphan in the total count. Each family's
+    metadata, content and vectors still need verify_semantic_family.
+    """
+    expected: set[str] = set()
+    for parent, count in families:
+        if (
+            not isinstance(parent, str)
+            or not parent.strip()
+            or ":chunk:" in parent
+            or parent in expected
+            or isinstance(count, bool)
+            or not isinstance(count, int)
+            or not 1 <= count <= 10000
+        ):
+            raise SemanticFamilyVerificationError(
+                "semantic_inventory_authority_invalid"
+            )
+        if len(expected) + count > _INVENTORY_LIMIT:
+            raise SemanticFamilyVerificationError("semantic_inventory_over_limit")
+        expected.add(parent)
+        expected.update(f"{parent}:chunk:{i}" for i in range(1, count))
+    if _inventory_ids(collection) != expected:
+        raise SemanticFamilyVerificationError("semantic_inventory_membership_mismatch")
+    if _bounded_inventory_count(collection) != len(expected):
+        raise SemanticFamilyVerificationError("semantic_inventory_unstable")
+    return len(expected)
+
+
 def verify_semantic_family(
     collection,
     *,
@@ -35,6 +126,30 @@ def verify_semantic_family(
     ``spans`` must be generated from the authoritative text with the bound
     tokenizer. Extra, missing, stale, or malformed records fail closed.
     """
+    return _verify_family(
+        collection,
+        parent_id=parent_id,
+        source_text=source_text,
+        spans=spans,
+        expected_metadata=expected_metadata,
+        dimensions=dimensions,
+        expected_vectors=expected_vectors,
+        verified_inventory_size=None,
+    )
+
+
+def _verify_family(
+    collection,
+    *,
+    parent_id,
+    source_text,
+    spans,
+    expected_metadata,
+    dimensions,
+    expected_vectors,
+    verified_inventory_size,
+):
+    """Share row checks with a quiescent batch bracketed by full inventory checks."""
     if (
         not isinstance(parent_id, str)
         or not parent_id
@@ -77,38 +192,23 @@ def verify_semantic_family(
             "source_span_sha256": sha256(text.encode("utf-8")).hexdigest(),
             "source_parent_sha256": parent_hash,
         }
+        if verified_inventory_size is not None and not parent_id.startswith("ki_"):
+            # The local writer preserves ingestion positions for knowledge and
+            # supplies per-vector positions for chat.
+            metadata.update(chunk_index=index, chunk_count=len(spans))
         expected[item_id] = (text, metadata, expected_vectors[index])
-    # Metadata cannot identify an orphaned family member after corruption. Scan
-    # IDs independently while the caller holds the shared mutation lock.
-    # Refuse an over-limit or unstable inventory rather than claiming parity.
-    offset = 0
-    seen_ids = set()
-    family_ids = set()
-    while True:
-        count = min(_INVENTORY_PAGE_SIZE, _INVENTORY_LIMIT + 1 - offset)
-        inventory = collection.get(limit=count, offset=offset, include=[])
-        batch = inventory.get("ids") if isinstance(inventory, dict) else None
-        if (
-            not isinstance(batch, list)
-            or len(batch) > count
-            or any(not isinstance(value, str) for value in batch)
-            or len(set(batch)) != len(batch)
-            or seen_ids.intersection(batch)
-        ):
-            raise SemanticFamilyVerificationError("semantic_inventory_invalid")
-        seen_ids.update(batch)
-        if len(seen_ids) > _INVENTORY_LIMIT:
-            raise SemanticFamilyVerificationError("semantic_inventory_over_limit")
-        family_ids.update(
+    if verified_inventory_size is None:
+        inventory = _inventory_ids(collection)
+        initial_count = len(inventory)
+        family_ids = {
             value
-            for value in batch
+            for value in inventory
             if value == parent_id or value.startswith(f"{parent_id}:chunk:")
-        )
-        if len(batch) < count:
-            break
-        offset += len(batch)
-    if family_ids != set(expected):
-        raise SemanticFamilyVerificationError("semantic_family_membership_mismatch")
+        }
+        if family_ids != set(expected):
+            raise SemanticFamilyVerificationError("semantic_family_membership_mismatch")
+    else:
+        initial_count = verified_inventory_size
     page = collection.get(
         where={"vector_parent_id": {"$eq": parent_id}},
         limit=len(spans) + 1,
@@ -140,6 +240,18 @@ def verify_semantic_family(
             text != wanted_text
             or not isinstance(metadata, dict)
             or any(metadata.get(key) != value for key, value in wanted_metadata.items())
+            # Reconciliation has the complete SQL metadata. Reject additional
+            # ownership aliases and values such as True in place of user ID 1.
+            or (
+                verified_inventory_size is not None
+                and (
+                    metadata.keys() != wanted_metadata.keys()
+                    or any(
+                        type(metadata[key]) is not type(value)
+                        for key, value in wanted_metadata.items()
+                    )
+                )
+            )
         ):
             raise SemanticFamilyVerificationError("semantic_family_content_mismatch")
         try:
@@ -158,4 +270,6 @@ def verify_semantic_family(
             valid_vector = False
         if not valid_vector:
             raise SemanticFamilyVerificationError("semantic_family_vector_invalid")
+    if _bounded_inventory_count(collection) != initial_count:
+        raise SemanticFamilyVerificationError("semantic_inventory_unstable")
     return len(expected)

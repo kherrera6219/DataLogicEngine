@@ -404,6 +404,27 @@ class ChromaHttpClient:
             },
         )
 
+    def matches_managed_destination(self, host: object, port: object) -> bool:
+        """Compare the actual request origin and default namespace without I/O."""
+        if (
+            not isinstance(host, str)
+            or not isinstance(port, int)
+            or isinstance(port, bool)
+            or not 1 <= port <= 65535
+        ):
+            return False
+        try:
+            address = ipaddress.ip_address(host)
+        except ValueError:
+            return False
+        rendered_host = f"[{address}]" if address.version == 6 else str(address)
+        return (
+            address.is_loopback
+            and self._base_url == f"http://{rendered_host}:{port}/api/v2"
+            and self.tenant == DEFAULT_TENANT
+            and self.database == DEFAULT_DATABASE
+        )
+
     def __enter__(self) -> "ChromaHttpClient":
         return self
 

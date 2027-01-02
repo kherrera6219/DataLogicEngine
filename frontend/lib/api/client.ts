@@ -520,10 +520,15 @@ export async function request<T>(endpoint: string, options: RequestInit = {}): P
 
     return parseResponse<T>(response);
   } catch (error) {
-    reportClientError(error, {
+    // Neither a continuation nor an echoed URL should identify a job,
+    // chat session or message in a local error report.
+    const safeRoute = endpoint.startsWith('/gateway/runs?') ? '/gateway/runs'
+      : /^\/gateway\/sessions\/[^/?]+\/messages(?:\?|$)/.test(endpoint)
+        ? '/gateway/sessions/{session_id}/messages' : null;
+    reportClientError(safeRoute ? new Error('Gateway list request failed') : error, {
       module: 'api.request',
       action: 'fetch',
-      endpoint,
+      endpoint: safeRoute ?? endpoint,
     });
     if (
       error instanceof TypeError &&

@@ -57,6 +57,19 @@ jobs:
     - name: Run mypy baseline gate
       run: python scripts/dev/check_mypy_baseline.py
 
+    - name: Check active Python pins and record Linux license evidence
+      run: |
+        python .github/workflows/test_python_license_inventory.py -v
+        python .github/workflows/python_license_inventory.py --json-report "$RUNNER_TEMP/python-licenses-linux.json"
+    - name: Retain Linux Python license evidence
+      if: always()
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      with:
+        name: python-licenses-linux
+        path: ${{ runner.temp }}/python-licenses-linux.json
+        if-no-files-found: error
+        retention-days: 14
+
   # Windows is the shipping platform. Keep this isolated from packaging: the
   # additional Chroma dependency is approved for synthetic tests only.
   windows-backend-test:
@@ -550,11 +563,27 @@ jobs:
 
     - name: Check OCR download and failure handling offline
       run: ./tests/windows/test_ocr_fetch.ps1
+    - name: Install locked backend build dependencies
+      run: python -m pip install --require-hashes -r requirements.lock
+    - name: Check active Python pins and record Windows license evidence
+      shell: pwsh
+      run: |
+        python .github/workflows/test_python_license_inventory.py -v
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        python .github/workflows/python_license_inventory.py --json-report "$env:RUNNER_TEMP\python-licenses-windows.json"
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    - name: Retain Windows Python license evidence
+      if: always()
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      with:
+        name: python-licenses-windows
+        path: ${{ runner.temp }}/python-licenses-windows.json
+        if-no-files-found: error
+        retention-days: 14
     - name: Build backend executable
       run: |
         $ErrorActionPreference = 'Stop'
         $PSNativeCommandUseErrorActionPreference = $true
-        python -m pip install --require-hashes -r requirements.lock
         ./scripts/windows/prepare_ocr.ps1 -Fetch
         python scripts/build_backend.py
 
