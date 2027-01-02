@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-02-002 |
 | Title | Cryptography and Key Management |
-| Document version | v1.1.0 |
+| Document version | v1.2.0 |
 | Last updated | 2027-01-01 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -122,7 +122,17 @@ was migrated.
   `dek_registry.json` before mutating state, generates a fresh 32-byte salt
   (`kek.salt`), re-wraps every DEK under the derived Fernet KEK, reapplies
   `_restrict_key_file_permissions()`, and logs a `deks_rewrapped` audit event.
-  Reloading with the old KEK fails loudly rather than regenerating keys.
+  Reloading with the old KEK fails before automatic rotation.
+- **Interrupted re-wrap.** The manager stages the new salt under
+  `kek.salt.<registry-digest>.pending` with restricted permissions.
+  Atomic replacement of the encrypted registry commits the new version.
+  Before that replacement, the old secret and salt still open the old keys.
+  After replacement, restart with the new secret. If the final salt rename
+  was interrupted, recovery checks every wrapped key before promoting the
+  matching pending salt. An incorrect secret or damaged salt stops recovery.
+  Preserve the complete directory. Do not rename or remove individual files.
+  [Disposable process checks](../tests/security/test_windows_cng_provider.py)
+  cover this interruption. Power-loss recovery on an installed host remains open.
 - **Automated rotation drill (`EncryptionManager.run_rotation_rewrap_drill`):**
   encrypts a canary payload, rotates the active DEK via `force_rotation()`,
   verifies the previous-version ciphertext stays readable, migrates it to the

@@ -418,6 +418,23 @@ class ChromaCollectionBackupAdapter(_ManagedAdapter):
         self.client = client
         self.service_version = service_version
         self.schema_version = schema_version
+        self._restored_counts: dict[str, int] = {}
+
+    @staticmethod
+    def _check_restore_collection(name, metadata) -> None:
+        if (
+            not isinstance(name, str)
+            or not name.strip()
+            or (metadata is not None and not isinstance(metadata, dict))
+        ):
+            raise CoordinatedBackupError("chroma_restore_manifest_invalid")
+        # SQL receipts cover the original collections. Until there is an
+        # authoritative routing record, neither a name nor embedded model
+        # metadata can prove a profiled copy is safe to reactivate.
+        if name.casefold().startswith("dle_sem_") or "dle_semantic_profile" in (
+            metadata or {}
+        ):
+            raise CoordinatedBackupError("chroma_restore_profile_unverified")
 
     def export(self, destination: Path) -> BackupComponent:
         manifest: list[dict[str, Any]] = []
@@ -479,12 +496,26 @@ class ChromaCollectionBackupAdapter(_ManagedAdapter):
         return values if isinstance(values, list) else None
 
     def restore(self, source: Path, isolated_root: Path) -> None:
+        self._restore_result = None
+        self._restored_counts = {}
         try:
             manifest = json.loads(
                 (source / "collections.json").read_text(encoding="utf-8")
             )
         except (OSError, TypeError, ValueError) as exc:
             raise CoordinatedBackupError("chroma_restore_manifest_invalid") from exc
+        # Preflight the complete catalog before creating even the first collection.
+        if not isinstance(manifest, list):
+            raise CoordinatedBackupError("chroma_restore_manifest_invalid")
+        expected = {}
+        for item in manifest:
+            if not isinstance(item, dict):
+                raise CoordinatedBackupError("chroma_restore_manifest_invalid")
+            name, count = item.get("name", ""), item.get("count")
+            self._check_restore_collection(name, item.get("metadata"))
+            if name in expected or type(count) is not int or count < 0:
+                raise CoordinatedBackupError("chroma_restore_manifest_invalid")
+            expected[name] = count
         if self.client.list_collections():
             raise CoordinatedBackupError("chroma_restore_target_not_empty")
         restored = 0
@@ -523,22 +554,31 @@ class ChromaCollectionBackupAdapter(_ManagedAdapter):
                         arguments[target_key] = values
                 collection.upsert(**arguments)
                 restored += len(ids)
+        self._restored_counts = expected
         self._restore_result = {"status": "pass", "item_count": restored}
 
     def verify_restore(self, isolated_root: Path, component: BackupComponent):
         result = self._verified_result(component)
         if result.get("status") != "pass":
             return result
-        observed = sum(
-            int(
-                safe_get_collection(
-                    self.client,
-                    name=(item if isinstance(item, str) else item.name),
-                ).count()
-            )
-            for item in self.client.list_collections()
-        )
-        if observed != component.item_count:
+        observed = {}
+        for item in self.client.list_collections():
+            name = item if isinstance(item, str) else item.name
+            self._check_restore_collection(name, getattr(item, "metadata", None))
+            if name in observed or name not in self._restored_counts:
+                raise CoordinatedBackupError("chroma_restore_catalog_mismatch")
+            collection = safe_get_collection(self.client, name=name)
+            self._check_restore_collection(collection.name, collection.metadata)
+            if collection.name != name:
+                raise CoordinatedBackupError("chroma_restore_catalog_mismatch")
+            count = collection.count()
+            if type(count) is not int or count < 0:
+                raise CoordinatedBackupError("chroma_restore_count_invalid")
+            observed[name] = count
+        if (
+            observed != self._restored_counts
+            or sum(observed.values()) != component.item_count
+        ):
             return {"status": "fail", "safe_reason": "chroma_restore_count_mismatch"}
         try:
             registry = safe_get_collection(self.client, name="dle_schema_registry")

@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ASR-002 |
 | Title | Verification and validation plan and report |
-| Document version | v1.17.0 |
+| Document version | v1.18.0 |
 | Last updated | 2027-01-01 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -19,6 +19,45 @@
 | Last reviewed | 2026-11-25 |
 | Next-review trigger | Requirement, test method/result, candidate artifact, finding, risk acceptance, or release decision change |
 | Requirements and evidence | Requirements traceability, test suites, CI/release workflows, Phase 0-16 reports, and final release record |
+
+## Pre-rebuild checks
+
+**January 1, 2027.** The following focused Windows runs used temporary
+keys and synthetic data. All three completed with zero test, setup or
+collection errors. No installed application, customer record, live provider
+or active search route was changed.
+
+- **126 search checks.** At `aac36d8b` the [service drill](../tests/storage/qualify_semantic_services.py)
+  used an isolated PostgreSQL and Chroma pair. PostgreSQL canceled a
+  blocked read without checkpoint advancement and retained a stricter
+  session limit. Competing writers could not replace the uncommitted
+  fixture route. Cancellation and connection loss preserved the previous
+  route during both cutover and rollback. Connection acquisition, Chroma
+  I/O and filesystem calls still need hard bounds. Production staging is
+  disabled pending authoritative profile selection and retention proof.
+- **177 restore, key and packaging checks.** The [restore adapter](../backend/storage/managed_backup.py)
+  rejects unverified profile collections before import and compares the
+  restored catalog and per-collection counts. At `18c87654` the
+  [key tests](../tests/security/test_windows_cng_provider.py) stopped a child
+  process after registry replacement. A new manager recovered both key
+  versions using the new secret. Incorrect credentials and damaged staged
+  salt could not complete recovery. The [packaging tests](../tests/unit/test_release_payload.py)
+  checked OpenCV notice selection and refusal. Inspect the
+  [license review](VULNERABILITY_MANAGEMENT.md#pre-rebuild-license-review)
+  and verify the actual installer separately.
+- **160 network, audit and privacy checks.** The
+  [loopback interruption test](../tests/security/test_egress_audit_durability.py)
+  covered HTTPX sync and async plus HTTPX2. Each interrupted request left
+  one pending intent and no automatic replay. The [support export check](../tests/unit/test_support_bundle.py)
+  verified the encrypted archive digest, recovered it in memory and
+  inspected member names and content for synthetic private values.
+  Installed audit custody, child-process traffic and support exports
+  remain open.
+
+The [hosted Windows evidence](https://github.com/kherrera6219/DataLogicEngine/actions/runs/53241608986)
+for the earlier `d2dffd90` matched the GitHub archive digest and commit.
+Both reports passed. The governed request used one loopback connection
+with correlated journal entries. This was a synthetic Python observation.
 
 ## Disposable search services
 

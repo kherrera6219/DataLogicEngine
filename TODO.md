@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-005 |
 | Title | Open production work and release blockers |
-| Document version | v1.47.0 |
+| Document version | v1.48.0 |
 | Last updated | 2027-01-01 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -72,6 +72,10 @@ do not authorize a contract change, data migration, live request or release.
       [PostgreSQL and Chroma drill](docs/VERIFICATION_VALIDATION_REPORT.md#disposable-search-services)
       at `e7748fea` verified resume, complete fixture parity, conflicting
       writes, a test routing switch and rollback, and owner deletion retry.
+- [x] **R-3 · Protect restore and interrupt a route change.** The
+      [pre-rebuild checks](docs/VERIFICATION_VALIDATION_REPORT.md#pre-rebuild-checks)
+      cover profile refusal, catalog changes, PostgreSQL statement limits,
+      and loss of a connection during a fixture switch and rollback.
 - [ ] **R-3 · Qualify migration.** Establish which profiles are
       inactive from authoritative runtime records. Verify all retention
       and restore paths across them and bound blocking calls under the lock.
@@ -101,6 +105,14 @@ do not authorize a contract change, data migration, live request or release.
 
 ### Production engineering and optional features
 
+- [x] **CR-E2 and CR-E3 · Compare license inventories and select OpenCV notices.**
+      [Evidence review](docs/VULNERABILITY_MANAGEMENT.md#pre-rebuild-license-review)
+      covers both hosted inventories, the nine shared gaps and the Windows
+      build rule for both notices.
+- [ ] **CR-E2 and CR-E3 · Verify the actual payload.** Check the installed
+      notices, native components and corresponding source. Resolve missing
+      evidence, review Windows OCR support and obtain redistribution decisions.
+
 - [ ] **OPS-01 and OPS-02 · Qualify a trusted installation.** After owner
       approval, implement a separate authorization path for the five
       production services. Keep the engineering manifest unable to authorize
@@ -122,6 +134,10 @@ do not authorize a contract change, data migration, live request or release.
 - [x] **CR-E6 · Select a provider and report startup status.** Kevin
       chose [Windows CNG](docs/CRYPTOGRAPHY.md#pluggable-crypto-provider-interface).
       Cross-provider reads, rotation and rewrapping used disposable keys.
+- [x] **CR-E6 · Recover interrupted key updates.** The
+      [synthetic checks](docs/VERIFICATION_VALIDATION_REPORT.md#pre-rebuild-checks)
+      exercised registry write failure, process exit, historical keys,
+      wrong secrets, a damaged pending salt and a stale writer.
 - [ ] **CR-E6 · Qualify the module and full key lifecycle.** Verify the
       exact installed Windows build and approved operating mode. Keep
       validation claims open.

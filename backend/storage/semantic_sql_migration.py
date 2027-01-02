@@ -19,6 +19,7 @@ import tempfile
 from time import monotonic
 from uuid import UUID
 
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from backend.storage.chat_index_coordination import chat_index_guard
@@ -273,7 +274,7 @@ class _BatchCheckpoint:
 
 
 class _Budget:
-    """Cooperative deadlines. A running SQL, HTTP, model or OS call cannot be preempted."""
+    """Bound SQL statements on the server. Model, HTTP and OS calls are cooperative."""
 
     def __init__(self, cancel_event):
         self.cancel_event = cancel_event
@@ -291,6 +292,30 @@ class _Budget:
 
     def start_family(self):
         self.deadline = min(self.batch_end, monotonic() + _FAMILY_SECONDS)
+        self.check()
+
+    def bound_sql(self, session):
+        """Limit SQL execution and lock waits for this transaction only."""
+        self.check()
+        connection = session.connection()
+        if connection.get_isolation_level() != "READ COMMITTED":
+            raise SemanticMigrationError("semantic_migration_isolation_invalid")
+        remaining_ms = int(1000 * min(_GUARD_SECONDS, self.deadline - monotonic()))
+        # Zero disables PostgreSQL statement_timeout. Never extend a shorter
+        # timeout already in effect or leave settings behind on pooled sessions.
+        if remaining_ms < 1:
+            raise SemanticMigrationError("semantic_migration_deadline_exceeded")
+        applied = connection.scalar(
+            text(
+                "SELECT set_config('statement_timeout', "
+                "CAST(LEAST(NULLIF(CAST(setting AS bigint), 0), :ms) AS text), true) "
+                "FROM pg_catalog.pg_settings "
+                "WHERE name = 'statement_timeout' AND unit = 'ms'"
+            ),
+            {"ms": remaining_ms},
+        )
+        if not applied:
+            raise SemanticMigrationError("semantic_migration_timeout_unavailable")
         self.check()
 
     @contextmanager
@@ -547,8 +572,7 @@ def stage_semantic_sql_batch(
     def read_source(record_id):
         budget.check_time()
         with Session(engine) as session:
-            if session.connection().get_isolation_level() != "READ COMMITTED":
-                raise SemanticMigrationError("semantic_migration_isolation_invalid")
+            budget.bound_sql(session)
             source = _source(session, kind, record_id, deletion_key)
         budget.check_time()
         return source
@@ -605,8 +629,7 @@ def stage_semantic_sql_batch(
 
     budget.check()
     with Session(engine) as session:
-        if session.connection().get_isolation_level() != "READ COMMITTED":
-            raise SemanticMigrationError("semantic_migration_isolation_invalid")
+        budget.bound_sql(session)
         query = session.query(entity.id).order_by(entity.id)
         if after is not None:
             query = query.filter(entity.id > after)

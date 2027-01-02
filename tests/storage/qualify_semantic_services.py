@@ -195,7 +195,9 @@ def _rehearse_switch(engine, runtime, rag, client, old):
         assert target.id == uid
         return target
 
-    def switch(source, target):
+    def switch(source, target, *, interrupt=None):
+        cancelled = Event()
+        budget = migration._Budget(cancelled)
         with chat_index_guard(runtime.runtime_root), engine.begin() as conn:
             conn.exec_driver_sql(
                 "LOCK TABLE chat_messages, chat_sessions, data_deletion_tombstones, "
@@ -223,14 +225,42 @@ def _rehearse_switch(engine, runtime, rag, client, old):
             )
             assert changed.rowcount == 1
             assert read_route().id == source.id
+            # A second writer must not replace an uncommitted route, even
+            # during rollback. Ordinary readers still see the previous route.
+            with pytest.raises(OperationalError) as exc, engine.begin() as other:
+                other.exec_driver_sql("SELECT uid FROM fixture_route FOR UPDATE NOWAIT")
+            assert exc.value.orig.pgcode == "55P03"
+            if interrupt == "disconnect":
+                # Discard the physical connection with the UPDATE in flight.
+                # PostgreSQL, not a compensating UPDATE, rolls the change back.
+                conn.invalidate()
+                raise ConnectionAbortedError("fixture connection lost")
+            if interrupt == "cancel":
+                cancelled.set()
+            budget.check()
         engine.dispose()
         assert read_route().id == target.id
+
+    def rehearse_interruptions(source, target):
+        with pytest.raises(
+            migration.SemanticMigrationError, match="migration_cancelled"
+        ):
+            switch(source, target, interrupt="cancel")
+        engine.dispose()
+        assert read_route().id == source.id
+        with pytest.raises(ConnectionAbortedError, match="fixture connection lost"):
+            switch(source, target, interrupt="disconnect")
+        engine.dispose()
+        assert read_route().id == source.id
+        catalog()
 
     with engine.begin() as conn:
         conn.exec_driver_sql("CREATE TABLE fixture_route (uid text PRIMARY KEY)")
         conn.execute(text("INSERT INTO fixture_route VALUES (:uid)"), {"uid": old.id})
+    rehearse_interruptions(old, candidate)
     switch(old, candidate)
     assert read_route().count() >= 3
+    rehearse_interruptions(candidate, old)
     switch(candidate, old)
     assert read_route().get(include=[])["ids"] == ["sentinel"]
 
@@ -328,6 +358,25 @@ def _exercise(engine, runtime, provider, port, monkeypatch):
         rag = service(client)
         patch.setattr(migration, "_require_staging_prerequisites", lambda: None)
         original = provider.chunk_spans
+
+        # Prove the server cancels a blocked source read, and the transaction
+        # cannot leak a less restrictive timeout back into the connection pool.
+        with Session(engine) as session:
+            session.execute(text("SET LOCAL statement_timeout = '100ms'"))
+            migration._Budget(None).bound_sql(session)
+            assert session.scalar(text("SHOW statement_timeout")) == "100ms"
+        with engine.begin() as blocker, monkeypatch.context() as limits:
+            blocker.exec_driver_sql(
+                "SET LOCAL idle_in_transaction_session_timeout = '10s'"
+            )
+            blocker.exec_driver_sql(
+                "LOCK TABLE chat_messages IN ACCESS EXCLUSIVE MODE NOWAIT"
+            )
+            limits.setattr(migration, "_GUARD_SECONDS", 0.4)
+            with pytest.raises(OperationalError) as interrupted:
+                stage(rag)
+            assert interrupted.value.orig.pgcode == "57014"
+        assert checkpoint.read_bytes() == previous
 
         def change_during_planning(text, **kwargs):
             if text.startswith("Message 2"):

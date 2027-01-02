@@ -15,6 +15,7 @@ from abc import ABC, abstractmethod
 import base64
 import binascii
 import ctypes
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta, UTC
 from enum import Enum
@@ -22,8 +23,12 @@ import hashlib
 import json
 import logging
 import os
+from pathlib import Path
 import platform
 import secrets
+import sys
+import tempfile
+import threading
 from typing import Any, Dict, Optional
 
 from cryptography.exceptions import InvalidTag
@@ -450,6 +455,41 @@ class KeyType(Enum):
     FIELD = "field_encryption_key"  # Field-level encryption
 
 
+def _replace_key_file(target: Path, payload: bytes) -> None:
+    """Publish a complete owner-only file without truncating the live copy."""
+    fd, temporary = tempfile.mkstemp(dir=target.parent, prefix=".key-")
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            _restrict_key_file_permissions(temporary)
+            stream.write(payload)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, target)
+    finally:
+        Path(temporary).unlink(missing_ok=True)
+
+
+@contextmanager
+def _registry_writer(directory):
+    """Serialize registry replacement and restart recovery across processes."""
+    # The lock must survive replacement of either key file. Closing the
+    # descriptor (including on process exit) releases the OS lock.
+    with (Path(directory) / "dek_registry.lock").open("a+b") as stream:
+        stream.seek(0)
+        try:
+            if sys.platform == "win32":
+                import msvcrt
+
+                msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(stream.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as exc:
+            raise RuntimeError("Key registry busy or lock unavailable") from exc
+        yield
+
+
 class EncryptionManager:
     """
     Enterprise encryption manager with key rotation and versioning.
@@ -511,11 +551,11 @@ class EncryptionManager:
         # Create key directory if it doesn't exist
         os.makedirs(key_dir, exist_ok=True)
 
-        # Initialize or load KEK
-        self._kek = self._load_or_create_kek()
-
-        # Load DEK registry
+        # Bind recovery to the exact bytes committed by the previous writer.
+        self._key_lock = threading.RLock()
+        self._registry_digest: str | None = None
         self.dek_registry = self._load_dek_registry()
+        self._kek = self._load_or_create_kek()
 
         # Initialize current DEK
         self._current_dek = self._get_current_dek()
@@ -542,8 +582,16 @@ class EncryptionManager:
                 "Generated temporary KEK secret. Set ENCRYPTION_KEK_SECRET in production!"
             )
 
-        # Derive KEK from secret using PBKDF2
         salt = self._get_or_create_salt()
+        kek = self._derive_kek(kek_secret, salt)
+        if self._registry_digest is not None:
+            pending = self._pending_salt(self._registry_digest)
+            if pending.exists():
+                kek = self._recover_rewrap(kek, kek_secret, pending)
+        return kek
+
+    @staticmethod
+    def _derive_kek(kek_secret: str, salt: bytes) -> Fernet:
         kdf = PBKDF2HMAC(
             algorithm=hashes.SHA256(),
             length=32,
@@ -557,23 +605,72 @@ class EncryptionManager:
 
     def _get_or_create_salt(self) -> bytes:
         """Get or create salt for KEK derivation."""
-        salt_file = os.path.join(self.key_dir, "kek.salt")
+        path = Path(self.key_dir) / "kek.salt"
+        with _registry_writer(self.key_dir):
+            self._check_saved_registry()
+            if not path.exists():
+                if self._registry_digest is not None:
+                    raise RuntimeError("Existing key registry is missing its salt")
+                _replace_key_file(path, secrets.token_bytes(32))
+            return path.read_bytes()
 
-        if os.path.exists(salt_file):
-            with open(salt_file, "rb") as f:
-                return f.read()
-        else:
-            salt = secrets.token_bytes(32)
-            with open(salt_file, "wb") as f:
-                f.write(salt)
-            _restrict_key_file_permissions(salt_file)
-            return salt
+    def _check_saved_registry(self) -> None:
+        path = Path(self.dek_registry_file)
+        observed = (
+            hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else None
+        )
+        if observed != self._registry_digest:
+            raise RuntimeError("Key registry changed, reload before writing")
+
+    def _pending_salt(self, digest: str) -> Path:
+        return Path(self.key_dir) / f"kek.salt.{digest}.pending"
+
+    def _recover_rewrap(self, current: Fernet, secret: str, pending: Path) -> Fernet:
+        """Promote only a salt that authenticates every committed key version."""
+        with _registry_writer(self.key_dir):
+            self._check_saved_registry()
+            keys = [
+                base64.b64decode(entry["encrypted_key"], validate=True)
+                for entry in self.dek_registry["keys"]
+            ]
+            try:
+                for key in keys:
+                    current.decrypt(key)
+                return current
+            except InvalidToken:
+                # The registry commit may have preceded the final salt rename.
+                if pending.is_symlink() or not pending.is_file():
+                    raise RuntimeError(
+                        "Unable to decrypt existing key registry"
+                    ) from None
+            salt = pending.read_bytes()
+            if len(salt) != 32:
+                raise RuntimeError("Invalid pending key salt")
+            candidate = self._derive_kek(secret, salt)
+            try:
+                for key in keys:
+                    candidate.decrypt(key)
+            except InvalidToken:
+                raise RuntimeError(
+                    "Unable to decrypt the existing DEK registry; restore the correct ENCRYPTION_KEK_SECRET"
+                ) from None
+            _restrict_key_file_permissions(str(pending))
+            os.replace(pending, Path(self.key_dir) / "kek.salt")
+            return candidate
 
     def _load_dek_registry(self) -> Dict[str, Any]:
         """Load DEK registry from disk."""
         if os.path.exists(self.dek_registry_file):
-            with open(self.dek_registry_file, "r") as f:
-                return json.load(f)
+            raw = Path(self.dek_registry_file).read_bytes()
+            registry = json.loads(raw)
+            if (
+                not isinstance(registry, dict)
+                or not isinstance(registry.get("keys"), list)
+                or not registry["keys"]
+            ):
+                raise RuntimeError("Existing DEK registry has no usable keys")
+            self._registry_digest = hashlib.sha256(raw).hexdigest()
+            return registry
         else:
             return {
                 "keys": [],
@@ -582,17 +679,40 @@ class EncryptionManager:
                 "last_rotation": datetime.now(UTC).isoformat(),
             }
 
-    def _save_dek_registry(self):
-        """Save DEK registry to disk."""
-        with open(self.dek_registry_file, "w") as f:
-            json.dump(self.dek_registry, f, indent=2)
-        _restrict_key_file_permissions(self.dek_registry_file)
+    def _save_dek_registry(self, registry=None, *, new_salt=None):
+        """A registry replacement commits the change. Its salt stays recoverable."""
+        updated = self.dek_registry if registry is None else registry
+        raw = json.dumps(updated, indent=2).encode("utf-8")
+        digest = hashlib.sha256(raw).hexdigest()
+        with _registry_writer(self.key_dir):
+            self._check_saved_registry()
+            pending = self._pending_salt(digest)
+            if new_salt is not None:
+                _replace_key_file(pending, new_salt)
+            _replace_key_file(Path(self.dek_registry_file), raw)
+            if new_salt is not None:
+                os.replace(pending, Path(self.key_dir) / "kek.salt")
+            self._registry_digest = digest
+            self.dek_registry = updated
 
     def _get_current_dek(self) -> bytes:
         """Get or create current DEK."""
         if not self.dek_registry["keys"]:
             # Create first DEK
             return self._rotate_dek()
+
+        # Authenticate before an overdue rotation can change the registry.
+        try:
+            current_key_entry = self.dek_registry["keys"][-1]
+            encrypted_dek = base64.b64decode(current_key_entry["encrypted_key"])
+            dek = self._kek.decrypt(encrypted_dek)
+        except Exception as exc:
+            logger.error(
+                "Failed to decrypt the existing DEK registry; refusing destructive key regeneration"
+            )
+            raise RuntimeError(
+                "Unable to decrypt the existing DEK registry; restore the correct ENCRYPTION_KEK_SECRET"
+            ) from exc
 
         # Check if rotation is needed
         last_rotation = datetime.fromisoformat(self.dek_registry["last_rotation"])
@@ -609,19 +729,7 @@ class EncryptionManager:
             )
             return self._rotate_dek()
 
-        # Load current DEK
-        try:
-            current_key_entry = self.dek_registry["keys"][-1]
-            encrypted_dek = base64.b64decode(current_key_entry["encrypted_key"])
-            dek = self._kek.decrypt(encrypted_dek)
-            return dek
-        except Exception as exc:
-            logger.error(
-                "Failed to decrypt the existing DEK registry; refusing destructive key regeneration"
-            )
-            raise RuntimeError(
-                "Unable to decrypt the existing DEK registry; restore the correct ENCRYPTION_KEK_SECRET"
-            ) from exc
+        return dek
 
     def _rotate_dek(self) -> bytes:
         """
@@ -646,16 +754,19 @@ class EncryptionManager:
             "status": "active",
         }
 
-        # Mark previous keys as archived (but keep for decryption)
-        for key in self.dek_registry["keys"]:
-            key["status"] = "archived"
+        archived = [dict(key, status="archived") for key in self.dek_registry["keys"]]
+        self._save_dek_registry(
+            {
+                **self.dek_registry,
+                "keys": [*archived, key_entry],
+                "current_version": version + 1,
+                "last_rotation": datetime.now(UTC).isoformat(),
+            }
+        )
 
-        self.dek_registry["keys"].append(key_entry)
-        self.dek_registry["current_version"] = version + 1
-        self.dek_registry["last_rotation"] = datetime.now(UTC).isoformat()
-
-        self._save_dek_registry()
-
+        # An audit sink failure must not leave this instance encrypting under
+        # the previous key with the newly committed version number.
+        self._current_dek = new_dek
         self._log_audit(
             "dek_rotated",
             {
@@ -685,6 +796,19 @@ class EncryptionManager:
         """Return the encryption algorithm registered for a DEK version."""
         key_entry = self._get_dek_entry_by_version(version)
         return key_entry.get("algorithm", FERNET_ALGORITHM)
+
+    def _key_snapshot(self, version: int | None = None) -> tuple[int, bytes, str]:
+        """Take the version, key and algorithm from the same registry state."""
+        with self._key_lock:
+            current = self.dek_registry["current_version"] - 1
+            if version is None:
+                version = current
+            dek = (
+                self._current_dek
+                if version == current
+                else self._get_dek_by_version(version)
+            )
+            return version, dek, self._get_algorithm_by_version(version)
 
     @staticmethod
     def _build_aad(version: int, field_name: Optional[str] = None) -> bytes:
@@ -785,19 +909,16 @@ class EncryptionManager:
         if not data:
             return data
 
-        version = self.dek_registry["current_version"] - 1
-        algorithm = self._get_algorithm_by_version(version)
+        version, dek, algorithm = self._key_snapshot()
         if algorithm == AES_256_GCM_ALGORITHM:
             aad = self._build_aad(version, field_name)
-            encrypted = self._encrypt_with_dek(
-                data, self._current_dek, algorithm, aad=aad
-            )
+            encrypted = self._encrypt_with_dek(data, dek, algorithm, aad=aad)
             encrypted_with_version = (
                 f"v{version}:{AAD_PAYLOAD_MARKER}:"
                 f"{base64.b64encode(encrypted).decode('utf-8')}"
             )
         else:
-            encrypted = self._encrypt_with_dek(data, self._current_dek, algorithm)
+            encrypted = self._encrypt_with_dek(data, dek, algorithm)
             encrypted_with_version = (
                 f"v{version}:{base64.b64encode(encrypted).decode('utf-8')}"
             )
@@ -840,13 +961,7 @@ class EncryptionManager:
                 encrypted_b64 = remainder
             encrypted = base64.b64decode(encrypted_b64)
 
-            # Get appropriate DEK
-            if version == self.dek_registry["current_version"] - 1:
-                dek = self._current_dek
-            else:
-                dek = self._get_dek_by_version(version)
-
-            algorithm = self._get_algorithm_by_version(version)
+            version, dek, algorithm = self._key_snapshot(version)
             if has_aad:
                 if algorithm != AES_256_GCM_ALGORITHM:
                     raise ValueError(
@@ -886,14 +1001,12 @@ class EncryptionManager:
             except binascii.Error as exc:
                 raise ValueError("Invalid legacy encrypted payload") from exc
 
-            version = self.dek_registry["current_version"] - 1
-            algorithm = self._get_algorithm_by_version(version)
+            _, dek, algorithm = self._key_snapshot()
             try:
-                return self._decrypt_with_dek(
-                    encrypted, self._current_dek, algorithm, aad=None
-                )
+                return self._decrypt_with_dek(encrypted, dek, algorithm, aad=None)
             except Exception as exc:
-                return self._decrypt_legacy_unversioned(encrypted, exc)
+                with self._key_lock:
+                    return self._decrypt_legacy_unversioned(encrypted, exc)
 
     def encrypt_dict(
         self, data: Dict[str, Any], fields_to_encrypt: list
@@ -948,6 +1061,10 @@ class EncryptionManager:
         Decrypts and verifies every registered DEK before mutating state so a
         corrupt entry aborts without losing existing key material.
         """
+        with self._key_lock:
+            return self._rewrap_deks(new_kek_secret)
+
+    def _rewrap_deks(self, new_kek_secret: str) -> Dict[str, Any]:
         if (
             not isinstance(new_kek_secret, str)
             or len(new_kek_secret.encode("utf-8")) < 16
@@ -961,14 +1078,7 @@ class EncryptionManager:
             decrypted_deks.append((entry, dek))
 
         new_salt = secrets.token_bytes(32)
-        kdf = PBKDF2HMAC(
-            algorithm=hashes.SHA256(),
-            length=32,
-            salt=new_salt,
-            iterations=600000,
-            backend=default_backend(),
-        )
-        new_kek = Fernet(base64.urlsafe_b64encode(kdf.derive(new_kek_secret.encode())))
+        new_kek = self._derive_kek(new_kek_secret, new_salt)
 
         updated_entries: list[Dict[str, Any]] = []
         for entry, dek in decrypted_deks:
@@ -978,14 +1088,10 @@ class EncryptionManager:
             )
             updated_entries.append(new_entry)
 
-        salt_file = os.path.join(self.key_dir, "kek.salt")
-        with open(salt_file, "wb") as f:
-            f.write(new_salt)
-        _restrict_key_file_permissions(salt_file)
-
+        self._save_dek_registry(
+            {**self.dek_registry, "keys": updated_entries}, new_salt=new_salt
+        )
         self._kek = new_kek
-        self.dek_registry["keys"] = updated_entries
-        self._save_dek_registry()
 
         rotated_at = datetime.now(UTC).isoformat()
         self._log_audit(
@@ -1088,9 +1194,10 @@ class EncryptionManager:
         Returns:
             Status of rotation operation
         """
-        old_version = self.dek_registry["current_version"] - 1
-        self._current_dek = self._rotate_dek()
-        new_version = self.dek_registry["current_version"] - 1
+        with self._key_lock:
+            old_version = self.dek_registry["current_version"] - 1
+            self._current_dek = self._rotate_dek()
+            new_version = self.dek_registry["current_version"] - 1
 
         self._log_audit(
             "forced_key_rotation",

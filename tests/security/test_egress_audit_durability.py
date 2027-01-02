@@ -87,14 +87,16 @@ async def test_start_write_failure_prevents_outbound_attempt(
                 client.post("https://example.com", content=b"private prompt")
 
 
-@pytest.mark.parametrize("is_async", [False, True])
+@pytest.mark.parametrize("mode", ["sync", "async", "httpx2"])
 def test_process_killed_after_real_loopback_send_leaves_verified_pending_record(
-    tmp_path, is_async
+    tmp_path, mode
 ):
     received, release = threading.Event(), threading.Event()
+    calls = []
 
     class Handler(BaseHTTPRequestHandler):
         def do_POST(self):
+            calls.append(self.path)
             if (
                 self.rfile.read(int(self.headers["Content-Length"]))
                 == b"private prompt"
@@ -112,14 +114,18 @@ def test_process_killed_after_real_loopback_send_leaves_verified_pending_record(
     code = """
 import asyncio, sys, httpx
 from backend.security.audit_logger import AuditLogger
-from core.security.egress_guard import EgressPolicy, GuardedHTTPTransport, GuardedAsyncHTTPTransport
+from core.security.egress_guard import EgressPolicy, GuardedHTTPTransport, GuardedAsyncHTTPTransport, model_async_httpx2_client
 endpoint, root, mode = sys.argv[1:]
 logger = AuditLogger({'log_dir':root+'/ordinary','immutable_replica_dir':root+'/replica','immutable_replica_enabled':True,'immutable_hmac_secret':'test-only-key'}, auto_start=False)
 binding = lambda: (logger.log_egress_event, 'request-123', logger.log_egress_start)
 async def run():
+    if mode == 'httpx2':
+        async with model_async_httpx2_client(EgressPolicy.for_endpoint(endpoint), timeout=20, audit_resolver=binding) as client:
+            await client.post(endpoint, content=b'private prompt')
+        return
     async with httpx.AsyncClient(transport=GuardedAsyncHTTPTransport(EgressPolicy.for_endpoint(endpoint), audit_resolver=binding), trust_env=False) as client:
         await client.post(endpoint, content=b'private prompt', timeout=20)
-if mode == 'async':
+if mode in ('async', 'httpx2'):
     asyncio.run(run())
 else:
     with httpx.Client(transport=GuardedHTTPTransport(EgressPolicy.for_endpoint(endpoint), audit_resolver=binding), trust_env=False) as client:
@@ -132,7 +138,7 @@ else:
             code,
             f"http://127.0.0.1:{server.server_port}",
             str(tmp_path),
-            "async" if is_async else "sync",
+            mode,
         ],
         cwd=Path(__file__).resolve().parents[2],
         env={**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[2])},
@@ -159,6 +165,12 @@ else:
         assert len(pending) == 1
         assert pending[0]["attempt_id"] == events[0]["id"]
         assert pending[0]["request_id"] == "request-123"
+        # The server received the body, but the client never saw a reply.
+        # A second recovery must neither infer success nor resend the body.
+        reopened = _logger(tmp_path)
+        assert reopened.pending_egress_attempts() == pending
+        assert _records(reopened) == events
+        assert calls == ["/"]
     finally:
         if child.poll() is None:
             child.kill()

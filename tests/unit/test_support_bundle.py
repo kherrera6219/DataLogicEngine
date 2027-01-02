@@ -1,5 +1,7 @@
 import hashlib
+import io
 import json
+import secrets
 import sys
 import urllib.request
 import zipfile
@@ -385,6 +387,97 @@ def test_cli_preview_and_all_members_exclude_private_probe_and_log_data(
         assert endpoints["metrics"]["ok"] is True
         for name in ("ready", "metrics"):
             assert endpoints[name]["body_preview"] == bundle.REDACTED_CONTENT
+
+
+def test_encrypted_cli_export_redacts_ordinary_and_replicated_audit_logs(
+    tmp_path, monkeypatch, capsys
+):
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+    from backend.security.audit_logger import AuditLogger
+    from scripts import generate_support_bundle as cli
+
+    logs = tmp_path / "logs"
+    request_id = "req-support-audit-17"
+    chart = "FictionalChartQ912"
+    passphrase = secrets.token_urlsafe(32)
+    audit = AuditLogger(
+        {
+            "log_dir": str(logs / "audit"),
+            "immutable_replica_dir": str(logs / "audit_immutable"),
+            "immutable_replica_enabled": True,
+            "immutable_hmac_secret": secrets.token_hex(32),
+        },
+        auto_start=False,
+    )
+    audit.log_audit_event(
+        "provider.failure",
+        request_id=request_id,
+        user_id=EMAIL,
+        details={"chart": chart, "mrn": "HOSP-987654", "prompt": CONTENT},
+    )
+    originals = {path: path.read_bytes() for path in logs.rglob("*.jsonl")}
+    assert len(originals) == 2
+    assert all(chart.encode() in data for data in originals.values())
+    assert audit.verify_immutable_replica_integrity()["verified"] is True
+
+    output = tmp_path / "output"
+    monkeypatch.setattr(cli, "ROOT", tmp_path)
+    monkeypatch.setattr(cli.getpass, "getpass", lambda _prompt: passphrase)
+    monkeypatch.setattr(bundle, "run_command", lambda *a, **kw: "unavailable")
+    monkeypatch.setattr(bundle, "resource_snapshot", lambda root: {})
+    monkeypatch.setattr(bundle, "system_snapshot", lambda **kw: {})
+    monkeypatch.setattr(bundle, "safe_environment", lambda: {})
+    monkeypatch.setattr(bundle.socket, "gethostname", lambda: "fixture")
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "generate_support_bundle.py",
+            "--output-dir",
+            str(output),
+            "--encrypt",
+            "--skip-http",
+            "--skip-runtime-precheck",
+        ],
+    )
+    assert cli.main() == 0
+    captured = capsys.readouterr()
+    encrypted, sidecar = map(Path, captured.out.splitlines())
+    assert set(output.iterdir()) == {encrypted, sidecar}
+    assert encrypted.name.endswith(".zip.enc")
+    ciphertext = encrypted.read_bytes()
+    digest = hashlib.sha256(ciphertext).hexdigest()
+    checksum = sidecar.read_text(encoding="ascii")
+    assert checksum == f"{digest}  {encrypted.name}\n"
+
+    # Inspect the authenticated contents in memory. Encryption alone cannot
+    # establish that the support recipient receives only redacted records.
+    magic, header, payload = ciphertext.split(b"\n", 2)
+    assert magic == b"DLE-SUPPORT-BUNDLE-ENC-V1"
+    envelope = json.loads(header)
+    assert envelope["iterations"] == 600_000
+    key = hashlib.pbkdf2_hmac(
+        "sha256", passphrase.encode(), bytes.fromhex(envelope["salt_hex"]), 600_000
+    )
+    archive_bytes = AESGCM(key).decrypt(
+        bytes.fromhex(envelope["nonce_hex"]), payload, header
+    )
+    with zipfile.ZipFile(io.BytesIO(archive_bytes)) as archive:
+        members = {item.filename: archive.read(item) for item in archive.infolist()}
+        assert "files.json" in members
+        assert any(
+            request_id.encode() in data
+            for name, data in members.items()
+            if name.startswith("logs/")
+        )
+        for sample in (passphrase, chart, "HOSP-987654", EMAIL, CONTENT):
+            assert sample not in captured.out + captured.err + checksum
+            assert sample.encode() not in header
+            for name, data in members.items():
+                assert sample not in name and sample.encode() not in data, name
+    assert all(path.read_bytes() == data for path, data in originals.items())
+    assert audit.verify_immutable_replica_integrity()["verified"] is True
 
 
 def test_generated_bundle_has_zero_phi_or_secret_leaks_and_declares_redactors(tmp_path):

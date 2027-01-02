@@ -1,6 +1,10 @@
 """CR-E6. Interoperate across providers using only disposable key directories."""
 
+import hashlib
+import json
+import multiprocessing
 import os
+from pathlib import Path
 import secrets
 
 import pytest
@@ -19,6 +23,175 @@ def key_dir(tmp_path, monkeypatch):
     monkeypatch.delenv("DLE_REQUIRE_FIPS", raising=False)
     monkeypatch.setenv("ENCRYPTION_KEK_SECRET", secrets.token_hex(32))
     return tmp_path / "disposable-keys"
+
+
+def _key_file_digests(key_dir):
+    """Check file preservation without exposing any key material on failure."""
+    return {
+        path.name: hashlib.sha256(path.read_bytes()).hexdigest()
+        for path in key_dir.iterdir()
+        if path.name == "dek_registry.json" or path.name.startswith("kek.salt")
+    }
+
+
+def _exit_before_salt_promotion(key_dir, new_secret):
+    manager = EncryptionManager(key_dir=str(key_dir))
+    replace = os.replace
+
+    def interrupt(source, destination, **kwargs):
+        if Path(destination).name == "kek.salt":
+            os._exit(73)
+        return replace(source, destination, **kwargs)
+
+    os.replace = interrupt
+    manager.rewrap_deks(new_secret)
+
+
+def test_failed_registry_replace_preserves_live_and_reopened_keys(key_dir, monkeypatch):
+    manager = EncryptionManager(key_dir=str(key_dir))
+    historical = manager.encrypt("historical", field_name="record")
+    manager.force_rotation()
+    before = _key_file_digests(key_dir)
+    replace = os.replace
+    attempted = []
+
+    def fail_commit(source, destination, **kwargs):
+        if Path(destination).name == "dek_registry.json":
+            attempted.append(True)
+            raise OSError("synthetic registry replacement failure")
+        return replace(source, destination, **kwargs)
+
+    with monkeypatch.context() as fault:
+        fault.setattr(os, "replace", fail_commit)
+        with pytest.raises((OSError, RuntimeError)):
+            manager.rewrap_deks(secrets.token_hex(32))
+    assert attempted
+    after = _key_file_digests(key_dir)
+    for name in ("kek.salt", "dek_registry.json"):
+        assert after[name] == before[name]
+    assert manager.decrypt(historical, field_name="record") == "historical"
+    current = manager.encrypt("current", field_name="record")
+    reopened = EncryptionManager(key_dir=str(key_dir))
+    assert reopened.decrypt(historical, field_name="record") == "historical"
+    assert reopened.decrypt(current, field_name="record") == "current"
+
+
+@pytest.mark.parametrize("damage_pending_salt", [False, True])
+def test_recover_after_registry_commit_before_salt_promotion(
+    key_dir, monkeypatch, damage_pending_salt
+):
+    manager = EncryptionManager(key_dir=str(key_dir))
+    historical = manager.encrypt("historical", field_name="record")
+    manager.force_rotation()
+    current = manager.encrypt("current", field_name="record")
+    before = _key_file_digests(key_dir)
+    new_secret = secrets.token_hex(32)
+    if os.name == "nt":
+        monkeypatch.setenv("DLE_CRYPTO_PROVIDER", "windows-cng")
+    child = multiprocessing.get_context("spawn").Process(
+        target=_exit_before_salt_promotion, args=(key_dir, new_secret)
+    )
+    child.start()
+    try:
+        child.join(timeout=30)
+        assert child.exitcode == 73
+    finally:
+        if child.is_alive():
+            child.kill()
+            child.join(timeout=5)
+        child.close()
+
+    interrupted = _key_file_digests(key_dir)
+    digest = interrupted["dek_registry.json"]
+    assert digest != before["dek_registry.json"]
+    assert interrupted["kek.salt"] == before["kek.salt"]
+    pending = key_dir / f"kek.salt.{digest}.pending"
+    assert pending.is_file()
+    with pytest.raises(RuntimeError, match="Unable to decrypt"):
+        EncryptionManager(key_dir=str(key_dir))
+    assert _key_file_digests(key_dir) == interrupted
+
+    monkeypatch.setenv("ENCRYPTION_KEK_SECRET", new_secret)
+    if damage_pending_salt:
+        damaged = bytearray(pending.read_bytes())
+        damaged[0] ^= 1
+        pending.write_bytes(damaged)
+        corrupted = _key_file_digests(key_dir)
+        with pytest.raises(RuntimeError):
+            EncryptionManager(key_dir=str(key_dir))
+        assert _key_file_digests(key_dir) == corrupted
+        return
+
+    recovered = EncryptionManager(key_dir=str(key_dir))
+    assert recovered.decrypt(historical, field_name="record") == "historical"
+    assert recovered.decrypt(current, field_name="record") == "current"
+    assert not pending.exists()
+    assert _key_file_digests(key_dir)["kek.salt"] == interrupted[pending.name]
+    reopened = EncryptionManager(key_dir=str(key_dir))
+    assert reopened.decrypt(historical, field_name="record") == "historical"
+    assert reopened.decrypt(current, field_name="record") == "current"
+
+
+def test_stale_manager_cannot_overwrite_committed_registry(key_dir, monkeypatch):
+    current = EncryptionManager(key_dir=str(key_dir))
+    stale = EncryptionManager(key_dir=str(key_dir))
+    old = current.encrypt("original", field_name="record")
+    current.force_rotation()
+    fresh = current.encrypt("rotated", field_name="record")
+    replacement = secrets.token_hex(32)
+    current.rewrap_deks(replacement)
+    protected = _key_file_digests(key_dir)
+    with pytest.raises(RuntimeError, match="registry changed"):
+        stale.force_rotation()
+    with pytest.raises(RuntimeError, match="registry changed"):
+        stale.rewrap_deks(secrets.token_hex(32))
+    assert _key_file_digests(key_dir) == protected
+    monkeypatch.setenv("ENCRYPTION_KEK_SECRET", replacement)
+    recovered = EncryptionManager(key_dir=str(key_dir))
+    assert recovered.decrypt(old, field_name="record") == "original"
+    assert recovered.decrypt(fresh, field_name="record") == "rotated"
+
+
+def test_failed_rotation_audit_cannot_mix_old_key_with_new_version(key_dir):
+    class FaultyAudit:
+        def log_audit_event(self, *, event_type, details):
+            if event_type == "dek_rotated":
+                raise OSError("synthetic audit interruption")
+
+    manager = EncryptionManager(key_dir=str(key_dir))
+    manager.audit_logger = FaultyAudit()
+    with pytest.raises(OSError, match="audit interruption"):
+        manager.force_rotation()
+    ciphertext = manager.encrypt("after interruption", field_name="record")
+    reopened = EncryptionManager(key_dir=str(key_dir))
+    assert reopened.decrypt(ciphertext, field_name="record") == "after interruption"
+
+
+def test_missing_salt_is_not_regenerated_for_existing_registry(key_dir):
+    EncryptionManager(key_dir=str(key_dir))
+    (key_dir / "kek.salt").unlink()
+    before = _key_file_digests(key_dir)
+    with pytest.raises(RuntimeError, match="missing its salt"):
+        EncryptionManager(key_dir=str(key_dir))
+    assert _key_file_digests(key_dir) == before
+
+
+def test_wrong_secret_cannot_trigger_overdue_key_rotation(key_dir, monkeypatch):
+    manager = EncryptionManager(key_dir=str(key_dir))
+    current = manager.encrypt("before rotation", field_name="record")
+    registry = key_dir / "dek_registry.json"
+    data = json.loads(registry.read_bytes())
+    data["last_rotation"] = "2000-01-01T00:00:00+00:00"
+    registry.write_text(json.dumps(data), encoding="utf-8")
+    overdue = _key_file_digests(key_dir)
+    with monkeypatch.context() as wrong:
+        wrong.setenv("ENCRYPTION_KEK_SECRET", secrets.token_hex(32))
+        with pytest.raises(RuntimeError, match="Unable to decrypt"):
+            EncryptionManager(key_dir=str(key_dir))
+    assert _key_file_digests(key_dir) == overdue
+    reopened = EncryptionManager(key_dir=str(key_dir))
+    assert reopened.get_key_status()["current_version"] == 2
+    assert reopened.decrypt(current, field_name="record") == "before rotation"
 
 
 @pytest.mark.parametrize(

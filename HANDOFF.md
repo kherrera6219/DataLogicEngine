@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-006 |
 | Title | Current checkpoint and next action |
-| Document version | v1.49.0 |
+| Document version | v1.50.0 |
 | Last updated | 2027-01-01 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -30,16 +30,24 @@
 
 ## Development handoff
 
-**January 1, 2027.** [PR #169](https://github.com/kherrera6219/DataLogicEngine/pull/169)
-integrated the work from PRs #162 through #168 at `707359fb`.
-The [post-merge pipeline](https://github.com/kherrera6219/DataLogicEngine/actions/runs/53135078735)
-passed with 6,185 Windows tests and 6,174 Linux tests. These results
-predate the 25 Chat, retrieval and Diagnostics commits through `99d26f24`
-in [PR #172](https://github.com/kherrera6219/DataLogicEngine/pull/172).
-Check GitHub for the merged revision and the CI result on that revision.
+**January 1, 2027.** PRs [#172](https://github.com/kherrera6219/DataLogicEngine/pull/172),
+[#173](https://github.com/kherrera6219/DataLogicEngine/pull/173),
+[#174](https://github.com/kherrera6219/DataLogicEngine/pull/174) and
+[#175](https://github.com/kherrera6219/DataLogicEngine/pull/175) merged.
+The [pipeline at d2dffd90](https://github.com/kherrera6219/DataLogicEngine/actions/runs/53241609056)
+passed with 6,406 Windows and 6,395 Linux tests. The
+[subsequent checks](docs/VERIFICATION_VALIDATION_REPORT.md#pre-rebuild-checks)
+use disposable databases, synthetic records and temporary keys.
 Kevin remains the sole
 maintainer, human reviewer and release approver. Version **4.6.0** is
 for engineering evaluation. Production and public release remain **NO-GO**.
+
+Before replacing the installed app, confirm a verified encrypted recovery
+point, app closure and a usable rollback installer. Keep the application
+profile and its keys intact. The unsigned builds below predate this work.
+Record the chosen source revision and new installer digest separately.
+Check both OpenCV notices in the new payload and verify Windows OCR on the
+installed host. Keep live-provider checks and production release separate.
 
 Start with the [coding checklist](TODO.md#coding-backlog). Optional Chat
 paging is approved and implemented in source. Continue migration checks
@@ -191,8 +199,12 @@ The [disposable PostgreSQL and Chroma run](docs/VERIFICATION_VALIDATION_REPORT.m
 at `e7748fea` checked both SQL source types, rollback with a test-only
 pointer and deletion retry. An incomplete deletion kept both cursors
 unchanged. The Chroma user deletion adapter searched the complete catalog.
-The [restore verifier](backend/storage/restore_relationships.py) still
-checks knowledge receipts against the original collection. Require proof
+The [restore verifier](backend/storage/restore_relationships.py) checks
+knowledge receipts against the original collection. The [managed adapter](backend/storage/managed_backup.py)
+rejects unverified profile collections before import and rechecks catalog
+membership and individual counts. Migration now limits PostgreSQL statement
+time. The fixture route survived cancellation and loss of its transaction
+connection in both directions. Require proof
 for every inactive profile on restore, retention and withdrawal. Verify
 runtime profile identity, hard bounds on blocking calls, durable routing
 and synchronized rollback through service and process restarts.
