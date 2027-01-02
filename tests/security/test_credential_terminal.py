@@ -5,6 +5,7 @@ from importlib.util import module_from_spec, spec_from_file_location
 from io import StringIO
 import os
 from pathlib import Path
+import stat
 import subprocess
 import sys
 from types import SimpleNamespace
@@ -46,16 +47,45 @@ def _prepare(monkeypatch, command, mode):
             raise OSError("Not a console")
         return os.terminal_size((80, 24))
 
-    monkeypatch.setattr(os, "get_terminal_size", terminal_size)
     console = StringIO()
-    console.isatty = lambda: mode != "non-terminal-device"
+    console.active = set()
 
-    def open_console():
+    def open_console(path, flags):
+        assert path == ("CONOUT$" if os.name == "nt" else "/dev/tty")
+        assert not flags & (os.O_CREAT | os.O_TRUNC)
         if mode == "no-console":
             raise OSError("No controlling terminal")
-        return nullcontext(console)
+        assert not console.active
+        console.active.add(101)
+        return 101
 
-    monkeypatch.setattr(generate_secrets, "_open_console", open_console)
+    def write_console(fd, data):
+        assert fd in console.active
+        if mode == "write-error":
+            raise OSError(MARKERS[0])
+        if mode == "no-progress":
+            return 0
+        if mode == "short-write":
+            data = data[:3]
+        return console.write(data.decode("ascii"))
+
+    # Keep the simulated device local to the setup scripts. Other processes
+    # and pytest retain their real OS descriptors.
+    device_type = stat.S_IFREG if mode == "regular-file" else stat.S_IFCHR
+    terminal_os = SimpleNamespace(
+        name=os.name,
+        linesep=os.linesep,
+        O_WRONLY=os.O_WRONLY,
+        O_NOCTTY=getattr(os, "O_NOCTTY", 0),
+        O_BINARY=getattr(os, "O_BINARY", 0),
+        get_terminal_size=terminal_size,
+        open=open_console,
+        isatty=lambda fd: fd in console.active and mode != "non-terminal-device",
+        fstat=lambda fd: SimpleNamespace(st_mode=device_type),
+        write=write_console,
+        close=console.active.remove,
+    )
+    monkeypatch.setattr(generate_secrets, "os", terminal_os)
     generate = Mock(side_effect=MARKERS)
     db, user, key, provider = Mock(), Mock(), Mock(), Mock()
     user.query.first.return_value = (
@@ -109,7 +139,15 @@ def _prepare(monkeypatch, command, mode):
 @pytest.mark.parametrize("command", COMMANDS)
 @pytest.mark.parametrize(
     "mode",
-    ["pipe", "replaced", "wrong-fd", "device", "no-console", "non-terminal-device"],
+    [
+        "pipe",
+        "replaced",
+        "wrong-fd",
+        "device",
+        "no-console",
+        "non-terminal-device",
+        "regular-file",
+    ],
 )
 def test_reject_before_generation_or_any_write(monkeypatch, command, mode):
     run, generate, session, out, console = _prepare(monkeypatch, command, mode)
@@ -119,6 +157,7 @@ def test_reject_before_generation_or_any_write(monkeypatch, command, mode):
     session.add.assert_not_called()
     session.commit.assert_not_called()
     assert not console.getvalue()
+    assert not console.active
     output = out.getvalue() + sys.stderr.getvalue() + str(stopped.value)
     assert "synthetic-output-" not in output
     assert "fixture-provider" not in output
@@ -130,6 +169,7 @@ def test_console_displays_each_generated_value_once(monkeypatch, command):
     run()
     count = len(MARKERS) if command == "secrets" else 1
     assert generate.call_count == count
+    assert not console.active
     for marker in MARKERS[:count]:
         assert console.getvalue().count(marker) == 1
     assert "synthetic-output-" not in out.getvalue()
@@ -137,6 +177,24 @@ def test_console_displays_each_generated_value_once(monkeypatch, command):
     assert "fixture-provider" not in out.getvalue() + console.getvalue()
     writes = {"secrets": 0, "--all": 2}.get(command, 1)
     assert session.add.call_count == session.commit.call_count == writes
+
+
+@pytest.mark.parametrize("mode", ["write-error", "no-progress"])
+def test_terminal_failure_closes_device_without_logging_data(monkeypatch, mode):
+    _, _, _, out, console = _prepare(monkeypatch, "secrets", mode)
+    with pytest.raises(SystemExit, match="terminal") as stopped:
+        generate_secrets.display_credential(MARKERS[0])
+    assert not console.active
+    assert not console.getvalue()
+    assert MARKERS[0] not in out.getvalue() + sys.stderr.getvalue() + str(stopped.value)
+
+
+def test_short_writes_complete_the_line_once_on_the_same_device(monkeypatch):
+    _, _, _, out, console = _prepare(monkeypatch, "secrets", "short-write")
+    generate_secrets.display_credential(MARKERS[0])
+    assert console.getvalue() == MARKERS[0] + os.linesep
+    assert not console.active
+    assert not out.getvalue() + sys.stderr.getvalue()
 
 
 def test_provider_only_setup_still_works_with_redirected_output(monkeypatch):
