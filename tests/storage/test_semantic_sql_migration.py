@@ -10,6 +10,8 @@ from uuid import UUID
 
 import pytest
 
+from backend.services.local_sentence_embedding import LocalSentenceEmbedding
+from backend.services.rag_service import RAGService
 from backend.storage import semantic_sql_migration as migration
 from backend.storage.chroma_http import ChromaHttpClient
 from backend.storage.semantic_index_profile import ProfiledChromaBackend
@@ -44,12 +46,51 @@ class FakeSession:
         pass
 
 
-class FakeProvider:
+class FakeProvider(LocalSentenceEmbedding):
+    def __init__(self):
+        self.expected_weights_sha256 = "1" * 64
+        self.expected_manifest_sha256 = "2" * 64
+        self.dimensions = 2
+
     def chunk_spans(self, *_args, **_kwargs):
         return [("hello", 0, 5)]
 
     def __call__(self, _text):
         return [0.6, 0.8]
+
+
+class Candidate:
+    def __init__(self):
+        self.id = "disposable-candidate"
+        self.rows = {}
+
+    def count(self):
+        return len(self.rows)
+
+    def get(self, *, include, ids=None, where=None, offset=0, limit=None):
+        selected = list(self.rows)
+        if ids is not None:
+            selected = [mid for mid in selected if mid in ids]
+        if where is not None:
+            parent = where["vector_parent_id"]["$eq"]
+            selected = [
+                mid
+                for mid in selected
+                if self.rows[mid]["metadatas"]["vector_parent_id"] == parent
+            ]
+        selected = selected[offset:][:limit]
+        return {
+            "ids": selected,
+            **{k: [self.rows[mid][k] for mid in selected] for k in include},
+        }
+
+    def delete(self, *, where):
+        for mid in self.get(where=where, include=[])["ids"]:
+            del self.rows[mid]
+
+    def upsert(self, *, ids, **columns):
+        for i, mid in enumerate(ids):
+            self.rows[mid] = {k: values[i] for k, values in columns.items()}
 
 
 @pytest.fixture
@@ -59,20 +100,22 @@ def setup(monkeypatch, tmp_path):
     monkeypatch.setattr(migration, "_require_staging_prerequisites", lambda: None)
     monkeypatch.setattr(migration, "_require_managed_runtime", lambda *_: None)
     monkeypatch.setattr(migration, "chat_index_guard", lambda _root: nullcontext())
-    target = object.__new__(ProfiledChromaBackend)
-    target.profile = SimpleNamespace(
-        record_metadata={}, dimensions=2, profile_id="profile"
-    )
-    monkeypatch.setattr(ProfiledChromaBackend, "_get_collection", lambda *_: object())
     provider = FakeProvider()
-    rag = SimpleNamespace(
-        _uses_local_model=lambda: True,
-        _get_vector_store=lambda: target,
-        _embedding_provider=provider,
-        COLLECTION_CHAT_HISTORY="chat_history",
-        COLLECTION_KNOWLEDGE="knowledge_nodes",
+    profile = SimpleNamespace(
+        record_metadata={},
+        dimensions=2,
+        profile_id="profile",
+        weights_sha256=provider.expected_weights_sha256,
+        manifest_sha256=provider.expected_manifest_sha256,
+    )
+    target = ProfiledChromaBackend(None, profile)
+    candidate = Candidate()
+    monkeypatch.setattr(target, "_get_collection", lambda *_: candidate)
+    rag = RAGService(
+        vector_store=target,
+        embedding_provider=provider,
         embedding_revision="revision",
-        store_chat_message=lambda *_args, **_kwargs: True,
+        embedding_dimensions=2,
     )
     runtime = SimpleNamespace(
         runtime_root=tmp_path,
@@ -130,33 +173,19 @@ def test_bounded_batch_requires_profile_and_returns_cursor(setup, monkeypatch):
 
 def test_drift_after_write_rejects_batch_without_cursor(setup, monkeypatch):
     _ids, rag, runtime, engine, _calls = setup
-    states = iter(
-        [
-            {
-                "kind": "chat",
-                "id": "p",
-                "text": "hello",
-                "session_id": "s",
-                "user_id": "u",
-                "role": "user",
-            },
-            {
-                "kind": "chat",
-                "id": "p",
-                "text": "changed",
-                "session_id": "s",
-                "user_id": "u",
-                "role": "user",
-            },
-        ]
-    )
-    monkeypatch.setattr(migration, "_source", lambda *_args: next(states))
+    candidate = rag._get_vector_store()._get_collection("chat_history")
+
+    def source(*args):
+        return {**_chat_source(*args), "text": "changed" if candidate.rows else "hello"}
+
+    monkeypatch.setattr(migration, "_source", source)
     with pytest.raises(
         migration.SemanticMigrationError, match="semantic_source_changed"
     ):
         migration.stage_semantic_sql_batch(
             engine=engine, runtime=runtime, rag=rag, kind="chat", limit=1
         )
+    assert len(candidate.rows) == 1
 
 
 def test_rejects_sqlite_and_invalid_bounds(setup):
@@ -261,14 +290,15 @@ def test_cancelled_batch_replays_from_previous_cursor_with_one_family_per_lock(
         finally:
             active = False
 
-    def write(_session, message_id, _role, text, **kwargs):
+    def write(_store, _logical, family):
         assert active
+        message_id, text = family.parent_id, family.chunks[0]
         locks[-1].append(message_id)
         writes.append(message_id)
         destination[message_id] = text
         if len(writes) == 1:
             cancel.set()
-        return True
+        return len(family.ids)
 
     class CursorSession(FakeSession):
         def filter(self, clause):
@@ -278,7 +308,7 @@ def test_cancelled_batch_replays_from_previous_cursor_with_one_family_per_lock(
     monkeypatch.setattr(migration, "Session", lambda _engine: CursorSession(ids))
     monkeypatch.setattr(migration, "chat_index_guard", guard)
     monkeypatch.setattr(migration, "_source", _chat_source)
-    monkeypatch.setattr(rag, "store_chat_message", write)
+    monkeypatch.setattr(rag, "_write_local_family", write)
     options = dict(
         engine=engine,
         runtime=runtime,
@@ -320,13 +350,13 @@ def test_delete_between_families_stops_staging_without_writing_deleted_source(
 
     writes = []
 
-    def write(_session, message_id, *_args, **_kwargs):
-        writes.append(message_id)
-        return True
+    def write(_store, _logical, family):
+        writes.append(family.parent_id)
+        return len(family.ids)
 
     monkeypatch.setattr(migration, "chat_index_guard", guard)
     monkeypatch.setattr(migration, "_source", source)
-    monkeypatch.setattr(rag, "store_chat_message", write)
+    monkeypatch.setattr(rag, "_write_local_family", write)
     with pytest.raises(migration.SemanticMigrationError, match="source_missing"):
         migration.stage_semantic_sql_batch(
             engine=engine, runtime=runtime, rag=rag, kind="chat"
@@ -363,11 +393,11 @@ def test_final_family_cannot_acknowledge_destination_drift(setup, monkeypatch, p
             runtime.instance_id = "replacement"
         return _chat_source(*args)
 
-    def write(*_args, **_kwargs):
+    def write(_store, _logical, family):
         writes.append(True)
         if phase == "write":
             rag._get_vector_store().profile.profile_id = "replacement"
-        return True
+        return len(family.ids)
 
     def verify(*_args, **_kwargs):
         if phase == "verify":
@@ -385,7 +415,7 @@ def test_final_family_cannot_acknowledge_destination_drift(setup, monkeypatch, p
     monkeypatch.setattr(migration, "_source", source)
     monkeypatch.setattr(migration, "chat_index_guard", guard)
     monkeypatch.setattr(migration, "verify_semantic_family", verify)
-    monkeypatch.setattr(rag, "store_chat_message", write)
+    monkeypatch.setattr(rag, "_write_local_family", write)
     with pytest.raises(migration.SemanticMigrationError, match="destination_changed"):
         migration.stage_semantic_sql_batch(
             engine=engine, runtime=runtime, rag=rag, kind="chat", limit=1
@@ -422,7 +452,7 @@ def resumable(setup, monkeypatch):
     ids, rag, runtime, engine, verified = setup
     root = runtime.runtime_root / "migrations"
     root.mkdir()
-    collection = SimpleNamespace(id="disposable-candidate")
+    collection = Candidate()
     destination = [object(), "127.0.0.1", 18000]
     writes = []
 
@@ -431,9 +461,9 @@ def resumable(setup, monkeypatch):
             self.ids = [item for item in self.ids if item > clause.right.value]
             return self
 
-    def write(_session, message_id, *_args, **_kwargs):
-        writes.append(message_id)
-        return True
+    def write(_store, _logical, family):
+        writes.append(family.parent_id)
+        return len(family.ids)
 
     monkeypatch.setattr(migration, "Session", lambda _engine: OrderedSession(ids))
     monkeypatch.setattr(migration, "_source", _chat_source)
@@ -443,7 +473,7 @@ def resumable(setup, monkeypatch):
     monkeypatch.setattr(
         rag._get_vector_store(), "_get_collection", lambda *_: collection
     )
-    monkeypatch.setattr(rag, "store_chat_message", write)
+    monkeypatch.setattr(rag, "_write_local_family", write)
     return SimpleNamespace(
         options=dict(
             engine=engine, runtime=runtime, rag=rag, kind="chat", limit=1, resume=True
@@ -658,3 +688,208 @@ def test_empty_cursor_cannot_silently_restart_batch(setup):
             engine=engine, runtime=runtime, rag=rag, kind="chat", cursor=""
         )
     assert not calls
+
+
+@pytest.fixture
+def checked(resumable, monkeypatch):
+    """Exercise the real writer and verifier against an in-memory candidate."""
+    from backend.storage.semantic_family_verification import verify_semantic_family
+
+    rag = resumable.options["rag"]
+    monkeypatch.setattr(rag, "_write_local_family", RAGService._write_local_family)
+    monkeypatch.setattr(migration, "verify_semantic_family", verify_semantic_family)
+    return resumable
+
+
+@pytest.mark.parametrize("kind", ["chat", "knowledge"])
+def test_all_model_work_outside_lock_and_real_writes_serialized(
+    checked, monkeypatch, kind
+):
+    active = False
+    calls = []
+    writes = []
+    upsert = checked.collection.upsert
+
+    @contextmanager
+    def guard(_root):
+        nonlocal active
+        assert not active
+        active = True
+        try:
+            yield
+        finally:
+            active = False
+
+    def source(*args):
+        if kind == "chat":
+            return _chat_source(*args)
+        return {
+            "kind": kind,
+            "id": f"ki_{args[2]}",
+            "text": "hello",
+            "node_type": "document",
+            "metadata": {
+                "user_id": 7,
+                "tenant_id": "team",
+                "chunk_index": 4,
+                "chunk_count": 5,
+            },
+        }
+
+    def spans(_provider, _text, *, max_tokens):
+        assert not active
+        return [("he", 0, 2), ("llo", 2, 5)]
+
+    def embed(_provider, text):
+        assert not active
+        calls.append(text)
+        return [0.6, 0.8]
+
+    def write(**kwargs):
+        assert active
+        writes.append(kwargs["ids"])
+        upsert(**kwargs)
+
+    monkeypatch.setattr(migration, "_source", source)
+    monkeypatch.setattr(migration, "chat_index_guard", guard)
+    monkeypatch.setattr(FakeProvider, "chunk_spans", spans)
+    monkeypatch.setattr(FakeProvider, "__call__", embed)
+    monkeypatch.setattr(checked.collection, "upsert", write)
+    options = {**checked.options, "kind": kind}
+    for cursor in checked.ids[:2]:
+        assert migration.stage_semantic_sql_batch(**options)["cursor"] == cursor
+    assert not active
+    assert (
+        calls == ["he", "llo"] * 6
+    )  # Two writes and a resume anchor, each recomputed.
+    parents = [("" if kind == "chat" else "ki_") + mid for mid in checked.ids[:2]]
+    assert writes == [[mid, mid + ":chunk:1"] for mid in parents]
+    child = checked.collection.rows[parents[0] + ":chunk:1"]["metadatas"]
+    assert child["chunk_index"] == (1 if kind == "chat" else 4)
+    assert child["user_id"] == ("u" if kind == "chat" else 7)
+
+
+@pytest.mark.parametrize(
+    "fault",
+    ["source_limit", "metadata_limit", "span_limit", "span_invalid", "inventory_limit"],
+)
+def test_per_family_limits_fail_before_any_mutation(checked, monkeypatch, fault):
+    def source(*args):
+        row = _chat_source(*args)
+        if fault == "source_limit":
+            row["text"] = "x" * 65_537
+        if fault == "metadata_limit":
+            row["metadata"] = {"note": "x" * 65_537}
+        return row
+
+    if fault.startswith("span"):
+        spans = [("hello", 0, 5)] * 101 if fault == "span_limit" else [("ello", 1, 5)]
+        monkeypatch.setattr(FakeProvider, "chunk_spans", lambda *_a, **_kw: spans)
+    if fault == "inventory_limit":
+        monkeypatch.setattr(checked.collection, "count", lambda: 1_000)
+    monkeypatch.setattr(migration, "_source", source)
+    with pytest.raises(migration.SemanticMigrationError, match=fault):
+        migration.stage_semantic_sql_batch(**checked.options)
+    assert not checked.collection.rows and not checked.path.exists()
+
+
+@pytest.mark.parametrize("fault", ["source", "tombstone", "provider", "candidate"])
+def test_plan_cannot_outlive_its_authority_or_destination(checked, monkeypatch, fault):
+    @contextmanager
+    def guard(_root):
+        if fault == "source":
+            monkeypatch.setattr(
+                migration,
+                "_source",
+                lambda *a: {**_chat_source(*a), "user_id": "different"},
+            )
+        elif fault == "tombstone":
+
+            def deleted(*_args):
+                raise migration.SemanticMigrationError("semantic_source_owner_deleted")
+
+            monkeypatch.setattr(migration, "_source", deleted)
+        elif fault == "provider":
+            checked.options["rag"]._embedding_provider = FakeProvider()
+        else:
+            checked.collection.id = "replacement"
+        yield
+
+    monkeypatch.setattr(migration, "chat_index_guard", guard)
+    with pytest.raises(migration.SemanticMigrationError, match="changed|owner_deleted"):
+        migration.stage_semantic_sql_batch(**checked.options)
+    assert not checked.collection.rows and not checked.path.exists()
+
+
+@pytest.mark.parametrize("fault", ["extra", "boolean", "missing"])
+def test_metadata_drift_stops_publication_and_unsafe_retry(checked, monkeypatch, fault):
+    target = checked.collection
+    upsert = target.upsert
+
+    def corrupt(**kwargs):
+        upsert(**kwargs)
+        metadata = target.rows[checked.ids[0]]["metadatas"]
+        if fault == "extra":
+            metadata["owner_user_id"] = "another"
+        elif fault == "boolean":
+            metadata["vector_chunk_index"] = False  # Equal to 0 but not the same type.
+        else:
+            metadata.pop("role")
+
+    monkeypatch.setattr(target, "upsert", corrupt)
+    with pytest.raises(migration.SemanticMigrationError, match="metadata_mismatch"):
+        migration.stage_semantic_sql_batch(**checked.options)
+    monkeypatch.setattr(target, "delete", lambda **_: pytest.fail("unsafe delete"))
+    with pytest.raises(migration.SemanticMigrationError, match="metadata_mismatch"):
+        migration.stage_semantic_sql_batch(**checked.options)
+    assert not checked.path.exists()
+
+
+def test_inconsistent_model_results_never_replace_a_family(checked, monkeypatch):
+    vectors = iter([[0.6, 0.8], [0.8, 0.6]])
+    monkeypatch.setattr(FakeProvider, "__call__", lambda *_args: next(vectors))
+    with pytest.raises(migration.SemanticMigrationError, match="embedding_changed"):
+        migration.stage_semantic_sql_batch(**checked.options)
+    assert not checked.collection.rows and not checked.path.exists()
+
+
+@pytest.mark.parametrize("phase", ["plan", "write", "fsync", "cancel"])
+def test_uncertain_work_never_advances_prior_checkpoint(checked, monkeypatch, phase):
+    stage = migration.stage_semantic_sql_batch
+    stage(**checked.options)
+    original = checked.path.read_bytes()
+    clock = [0.0]
+    cancel = Event()
+    monkeypatch.setattr(migration, "monotonic", lambda: clock[0])
+    if phase == "plan":
+
+        def slow_model(*_args):
+            clock[0] += 31
+            return [0.6, 0.8]
+
+        monkeypatch.setattr(FakeProvider, "__call__", slow_model)
+    elif phase == "write":
+        upsert = checked.collection.upsert
+
+        def slow_write(**kwargs):
+            upsert(**kwargs)
+            clock[0] += 3
+
+        monkeypatch.setattr(checked.collection, "upsert", slow_write)
+    else:
+        fsync = migration.os.fsync
+
+        def before_replace(fd):
+            fsync(fd)
+            if phase == "cancel":
+                cancel.set()
+            else:
+                clock[0] += 3
+
+        monkeypatch.setattr(migration.os, "fsync", before_replace)
+    reason = "cancelled" if phase == "cancel" else "deadline_exceeded"
+    with pytest.raises(migration.SemanticMigrationError, match=reason):
+        stage(**checked.options, cancel_event=cancel)
+    assert checked.path.read_bytes() == original
+    assert list(checked.path.parent.iterdir()) == [checked.path]
+    assert len(checked.collection.rows) == (1 if phase == "plan" else 2)
