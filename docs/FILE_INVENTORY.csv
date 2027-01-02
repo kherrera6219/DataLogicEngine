@@ -1,7 +1,7 @@
 Path,Size_Bytes,Extension,Last_Modified
 .bandit-baseline.json,250928,.json,2026-07-06 19:18:15 UTC
 .dockerignore,840,,2026-12-31 21:09:13 UTC
-.env.template,11714,.template,2026-12-31 21:09:13 UTC
+.env.template,11769,.template,2027-01-02 02:28:23 UTC
 .eslintrc.json,43,.json,2026-01-06 01:00:27 UTC
 .git-blame-ignore-revs,167,,2026-12-16 22:41:59 UTC
 .githooks\pre-commit,82,,2026-02-16 18:33:33 UTC
@@ -1242,7 +1242,7 @@ docs\TROUBLESHOOTING_SUPPORT_GUIDE.md,13023,.md,2026-12-31 05:34:52 UTC
 docs\user\README.md,1322,.md,2026-12-26 08:39:00 UTC
 docs\USER_GUIDE.md,41843,.md,2027-01-01 23:48:34 UTC
 docs\VERIFICATION_VALIDATION_REPORT.md,155391,.md,2027-01-02 00:51:13 UTC
-docs\VULNERABILITY_MANAGEMENT.md,10429,.md,2027-01-02 00:10:40 UTC
+docs\VULNERABILITY_MANAGEMENT.md,12185,.md,2027-01-02 02:31:03 UTC
 evals\__init__.py,85,.py,2026-12-26 06:43:53 UTC
 evals\__main__.py,5140,.py,2026-12-31 06:54:35 UTC
 evals\calibration.py,15011,.py,2027-01-01 02:52:56 UTC
@@ -2263,7 +2263,7 @@ scripts\check_exception_boundaries.py,5138,.py,2026-12-16 22:41:59 UTC
 scripts\check_gateway_openapi_compatibility.py,7107,.py,2026-12-31 05:34:52 UTC
 scripts\compare_release_content_inventories.py,5556,.py,2026-12-31 05:34:52 UTC
 scripts\consolidate_phase17_history.py,13008,.py,2027-01-01 02:06:30 UTC
-scripts\create_admin_user.py,7987,.py,2026-12-16 22:41:59 UTC
+scripts\create_admin_user.py,8154,.py,2027-01-02 02:28:34 UTC
 scripts\create_missing_kas.py,2930,.py,2026-12-16 22:41:59 UTC
 scripts\create_simulation_database.py,250,.py,2026-12-25 09:39:38 UTC
 scripts\custom_start.sh,527,.sh,2026-01-06 01:00:29 UTC
@@ -2321,7 +2321,7 @@ scripts\generate_provider_manifest.py,3143,.py,2026-07-15 10:04:31 UTC
 scripts\generate_registry_yaml.py,1352,.py,2026-12-16 22:41:59 UTC
 scripts\generate_release_content_inventory.py,3958,.py,2026-12-16 22:41:59 UTC
 scripts\generate_release_manifest.py,13113,.py,2026-12-16 22:41:59 UTC
-scripts\generate_secrets.py,3399,.py,2026-12-16 22:41:59 UTC
+scripts\generate_secrets.py,4466,.py,2027-01-02 02:28:23 UTC
 scripts\generate_service_asset_sbom.py,4934,.py,2026-12-16 22:41:59 UTC
 scripts\generate_soc2_report.py,8668,.py,2027-01-01 02:19:22 UTC
 scripts\generate_spec_exports.py,7703,.py,2026-12-16 22:41:59 UTC
@@ -2362,7 +2362,7 @@ scripts\runtime_precheck.py,17777,.py,2026-12-16 22:41:59 UTC
 scripts\scan_orphan_pyc.py,9396,.py,2026-12-16 22:41:59 UTC
 scripts\seed_neo4j.py,9051,.py,2027-01-01 02:07:07 UTC
 scripts\setup_database.sh,6221,.sh,2026-01-15 04:08:49 UTC
-scripts\setup_gateway.py,4754,.py,2026-12-16 22:41:59 UTC
+scripts\setup_gateway.py,5184,.py,2027-01-02 02:29:40 UTC
 scripts\setup_local_databases.ps1,11124,.ps1,2026-02-07 11:43:43 UTC
 scripts\setup_local_databases.py,12938,.py,2026-12-16 22:41:59 UTC
 scripts\setup_ssl_letsencrypt.sh,9036,.sh,2026-01-15 04:08:49 UTC
@@ -3005,6 +3005,7 @@ tests\security\test_configured_model_endpoint.py,7473,.py,2027-01-01 01:40:12 UT
 tests\security\test_connector_access_lease.py,11112,.py,2027-01-01 01:40:10 UTC
 tests\security\test_connector_acl_preservation.py,12859,.py,2026-12-01 19:38:27 UTC
 tests\security\test_crash_reporting_egress.py,976,.py,2027-01-01 02:31:11 UTC
+tests\security\test_credential_terminal.py,7015,.py,2027-01-02 02:29:40 UTC
 tests\security\test_cross_platform_coverage.py,1956,.py,2026-11-23 05:32:30 UTC
 tests\security\test_database_health_egress.py,2699,.py,2026-11-17 05:04:00 UTC
 tests\security\test_desktop_install_secret_storage.py,5404,.py,2027-01-01 10:22:37 UTC
