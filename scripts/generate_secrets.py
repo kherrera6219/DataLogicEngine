@@ -10,6 +10,8 @@ Output:
     Displays credentials on an interactive terminal. Do not record the session.
 """
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime
 import os
 import secrets
@@ -17,8 +19,19 @@ import sys
 from typing import TextIO
 
 
-def require_credential_terminal() -> TextIO:
-    """Reject pipes, files and replaced streams before creating credentials."""
+def _open_console() -> TextIO:
+    """Open only the existing controlling terminal. Never create a file."""
+    device = "CONOUT$" if os.name == "nt" else "/dev/tty"
+
+    def open_existing(path: str, _flags: int) -> int:
+        return os.open(path, os.O_WRONLY | getattr(os, "O_NOCTTY", 0))
+
+    return open(device, "w", encoding="utf-8", opener=open_existing)
+
+
+@contextmanager
+def _credential_terminal() -> Iterator[TextIO]:
+    """Reject redirection and use a separate handle for private display."""
     stream = sys.stdout
     message = (
         "Credential display requires an interactive terminal. "
@@ -31,16 +44,25 @@ def require_credential_terminal() -> TextIO:
             raise SystemExit(message)
         # A Windows character device such as NUL can pass isatty().
         os.get_terminal_size(1)
+        with _open_console() as console:
+            if not console.isatty():
+                raise SystemExit(message)
+            yield console
     except (AttributeError, OSError, ValueError):
         raise SystemExit(message) from None
-    return stream
+
+
+def require_credential_terminal() -> None:
+    """Verify console access before generating or saving new credentials."""
+    with _credential_terminal():
+        return
 
 
 def display_credential(line: str) -> None:
     """Recheck the output destination at the point of disclosure."""
-    terminal = require_credential_terminal()
-    terminal.write(line + "\n")
-    terminal.flush()
+    with _credential_terminal() as console:
+        console.write(line + "\n")
+        console.flush()
 
 
 def generate_secret(length=32):
