@@ -231,9 +231,17 @@ def test_cr_b5_local_startup_governance_observability_ocr_make_zero_outbound_soc
             json.dumps(
                 {
                     "schema_version": "dle.cr-b5-egress-attestation.v1",
+                    "revision": os.environ.get("GITHUB_SHA"),
                     "generated_at": datetime.now(UTC).isoformat(),
                     "status": "pass",
                     "platform": os.name,
+                    "scope": "Non-loopback Python socket connection attempts on the listed synthetic paths",
+                    "excluded_surfaces": [
+                        "loopback and DNS activity",
+                        "native and child-process network activity",
+                        "installed desktop and operating system traffic",
+                        "model calls",
+                    ],
                     "blocked_outbound_attempts": len(attempts),
                     "paths_verified": [
                         "startup_production_profile",

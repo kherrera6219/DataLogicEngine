@@ -26,6 +26,7 @@ import platform
 import secrets
 from typing import Any, Dict, Optional
 
+from cryptography.exceptions import InvalidTag
 from cryptography.fernet import Fernet, InvalidToken
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
@@ -128,6 +129,202 @@ class CryptographyAESGCMProvider(CryptoProvider):
         return AESGCM(key).decrypt(nonce, ciphertext, associated_data)
 
 
+class _CngAuthInfo(ctypes.Structure):
+    """bcrypt.h BCRYPT_AUTHENTICATED_CIPHER_MODE_INFO for one-shot GCM."""
+
+    _fields_ = [
+        ("cbSize", ctypes.c_uint32),
+        ("dwInfoVersion", ctypes.c_uint32),
+        ("pbNonce", ctypes.c_void_p),
+        ("cbNonce", ctypes.c_uint32),
+        ("pbAuthData", ctypes.c_void_p),
+        ("cbAuthData", ctypes.c_uint32),
+        ("pbTag", ctypes.c_void_p),
+        ("cbTag", ctypes.c_uint32),
+        ("pbMacContext", ctypes.c_void_p),
+        ("cbMacContext", ctypes.c_uint32),
+        ("cbAAD", ctypes.c_uint32),
+        ("cbData", ctypes.c_uint64),
+        ("dwFlags", ctypes.c_uint32),
+    ]
+
+
+def _check_cng(status: int, operation: str) -> None:
+    if status:
+        raise OSError(f"Windows CNG {operation} failed (0x{status & 0xFFFFFFFF:08X})")
+
+
+class WindowsCngAESGCMProvider(CryptoProvider):
+    """Windows CNG data-key provider using the existing ciphertext + tag format."""
+
+    name = "windows-cng-aes-256-gcm"
+    # A local policy bit cannot establish the validation of a deployment.
+    fips_validated = False
+    _TAG_BYTES = 16
+
+    def __init__(self) -> None:
+        if os.name != "nt":
+            raise RuntimeError("Windows CNG requires Windows")
+        # Load from System32. Each instance owns its ctypes function bindings.
+        loader = getattr(ctypes, "WinDLL", None)
+        if loader is None:
+            raise RuntimeError("Windows CNG loader unavailable")
+        self._dll = loader("bcrypt.dll", winmode=0x00000800)
+        ptr, size, wide = ctypes.c_void_p, ctypes.c_uint32, ctypes.c_wchar_p
+        out_handle = ctypes.POINTER(ptr)
+        transform = [
+            ptr,
+            ptr,
+            size,
+            ctypes.POINTER(_CngAuthInfo),
+            ptr,
+            size,
+            ptr,
+            size,
+            ctypes.POINTER(size),
+            size,
+        ]
+        for function, arguments in (
+            ("BCryptOpenAlgorithmProvider", [out_handle, wide, wide, size]),
+            ("BCryptSetProperty", [ptr, wide, ptr, size, size]),
+            (
+                "BCryptGenerateSymmetricKey",
+                [ptr, out_handle, ptr, size, ptr, size, size],
+            ),
+            ("BCryptGenRandom", [ptr, ptr, size, size]),
+            ("BCryptEncrypt", transform),
+            ("BCryptDecrypt", transform),
+            ("BCryptDestroyKey", [ptr]),
+            ("BCryptCloseAlgorithmProvider", [ptr, size]),
+        ):
+            native = getattr(self._dll, function)
+            native.argtypes = arguments
+            native.restype = ctypes.c_int32
+        # Verify availability before the manager opens or creates its key files.
+        key = self.generate_key()
+        nonce = os.urandom(AES_GCM_NONCE_BYTES)
+        probe = self.encrypt_aead(key, nonce, b"startup", b"CR-E6")
+        if self.decrypt_aead(key, nonce, probe, b"CR-E6") != b"startup":
+            raise RuntimeError("Windows CNG startup self-check failed")
+
+    def generate_key(self, bit_length: int = 256) -> bytes:
+        if bit_length != 256:
+            raise ValueError("Windows CNG provider requires a 256-bit data key")
+        buf = ctypes.create_string_buffer(32)
+        try:
+            # BCRYPT_USE_SYSTEM_PREFERRED_RNG
+            _check_cng(self._dll.BCryptGenRandom(None, buf, len(buf), 2), "RNG")
+            return buf.raw
+        finally:
+            ctypes.memset(buf, 0, len(buf))
+
+    def encrypt_aead(self, key, nonce, plaintext, associated_data) -> bytes:
+        return self._transform(key, nonce, plaintext, associated_data, decrypt=False)
+
+    def decrypt_aead(self, key, nonce, ciphertext, associated_data) -> bytes:
+        return self._transform(key, nonce, ciphertext, associated_data, decrypt=True)
+
+    def _transform(
+        self,
+        key: bytes,
+        nonce: bytes,
+        data: bytes,
+        aad: Optional[bytes],
+        *,
+        decrypt: bool,
+    ) -> bytes:
+        if not all(isinstance(value, bytes) for value in (key, nonce, data)) or (
+            aad is not None and not isinstance(aad, bytes)
+        ):
+            raise TypeError("Windows CNG inputs must be bytes")
+        if len(key) != 32 or len(nonce) != AES_GCM_NONCE_BYTES:
+            raise ValueError("Invalid AES-256-GCM key or nonce length")
+        if len(data) > 0x7FFFFFFF or (aad and len(aad) > 0x7FFFFFFF):
+            raise OverflowError("Windows CNG input too large")
+        if decrypt and len(data) < self._TAG_BYTES:
+            raise InvalidTag
+
+        tag = ctypes.create_string_buffer(self._TAG_BYTES)
+        if decrypt:
+            tag.raw = data[-self._TAG_BYTES :]
+            data = data[: -self._TAG_BYTES]
+        nonce_buf = ctypes.create_string_buffer(nonce)
+        aad_buf = ctypes.create_string_buffer(aad) if aad else None
+        info = _CngAuthInfo(
+            cbSize=ctypes.sizeof(_CngAuthInfo),
+            dwInfoVersion=1,
+            pbNonce=ctypes.addressof(nonce_buf),
+            cbNonce=len(nonce),
+            pbAuthData=ctypes.addressof(aad_buf) if aad_buf is not None else None,
+            cbAuthData=len(aad) if aad else 0,
+            pbTag=ctypes.addressof(tag),
+            cbTag=len(tag),
+        )
+        algorithm = ctypes.c_void_p()
+        handle = ctypes.c_void_p()
+        dll = self._dll
+        _check_cng(
+            dll.BCryptOpenAlgorithmProvider(
+                ctypes.byref(algorithm), "AES", "Microsoft Primitive Provider", 0
+            ),
+            "open AES",
+        )
+        try:
+            mode = ctypes.create_unicode_buffer("ChainingModeGCM")
+            _check_cng(
+                dll.BCryptSetProperty(
+                    algorithm, "ChainingMode", mode, ctypes.sizeof(mode), 0
+                ),
+                "set GCM",
+            )
+            _check_cng(
+                dll.BCryptGenerateSymmetricKey(
+                    algorithm, ctypes.byref(handle), None, 0, key, len(key), 0
+                ),
+                "import key",
+            )
+            try:
+                output = ctypes.create_string_buffer(len(data)) if data else None
+                written = ctypes.c_uint32()
+                transform = dll.BCryptDecrypt if decrypt else dll.BCryptEncrypt
+                try:
+                    status = transform(
+                        handle,
+                        data or None,
+                        len(data),
+                        ctypes.byref(info),
+                        None,
+                        0,
+                        output,
+                        len(data),
+                        ctypes.byref(written),
+                        0,
+                    )
+                    if decrypt and status & 0xFFFFFFFF == 0xC000A002:
+                        raise InvalidTag
+                    _check_cng(status, "decrypt" if decrypt else "encrypt")
+                    if written.value != len(data):
+                        raise RuntimeError("Unexpected Windows CNG output length")
+                    result = output.raw if output is not None else b""
+                    return result if decrypt else result + tag.raw
+                finally:
+                    if output is not None:
+                        ctypes.memset(output, 0, len(output))
+            finally:
+                _check_cng(dll.BCryptDestroyKey(handle), "destroy key")
+        finally:
+            _check_cng(dll.BCryptCloseAlgorithmProvider(algorithm, 0), "close AES")
+
+
+def _configured_crypto_provider() -> CryptoProvider:
+    choice = os.environ.get("DLE_CRYPTO_PROVIDER", "cryptography").strip().lower()
+    if choice == "cryptography":
+        return CryptographyAESGCMProvider()
+    if choice == "windows-cng":
+        return WindowsCngAESGCMProvider()
+    raise ValueError("Invalid DLE_CRYPTO_PROVIDER")
+
+
 def check_windows_cng_fips_mode(
     provider: Optional[CryptoProvider] = None,
 ) -> FipsStatus:
@@ -136,7 +333,7 @@ def check_windows_cng_fips_mode(
     On non-Windows hosts or if the OS query fails, reports an honest non-FIPS
     status without claiming compliance.
     """
-    active_provider = provider or CryptographyAESGCMProvider()
+    active_provider = provider if provider is not None else CryptographyAESGCMProvider()
     host_platform = platform.system() or os.name
     if os.name != "nt":
         return FipsStatus(
@@ -285,13 +482,28 @@ class EncryptionManager:
         self.key_dir = key_dir
         self.audit_logger = audit_logger
         self.crypto_provider: CryptoProvider = (
-            crypto_provider or CryptographyAESGCMProvider()
+            crypto_provider
+            if crypto_provider is not None
+            else _configured_crypto_provider()
         )
         self.fips_status: FipsStatus = check_windows_cng_fips_mode(self.crypto_provider)
-        if self.fips_status.effective_fips_compliant:
-            logger.info("Crypto FIPS self-check: %s", self.fips_status.detail)
-        else:
-            logger.warning("Crypto FIPS self-check: %s", self.fips_status.detail)
+        required = os.environ.get("DLE_REQUIRE_FIPS", "false").strip().lower()
+        if required not in {"true", "false", "1", "0"}:
+            raise ValueError("Invalid DLE_REQUIRE_FIPS")
+        status = self.fips_status
+        logger.log(
+            logging.INFO if status.effective_fips_compliant else logging.WARNING,
+            "Crypto FIPS self-check: provider=%s validated=%s mode_queried=%s effective=%s. %s",
+            status.provider_name,
+            status.provider_fips_validated,
+            status.mode_queried,
+            status.effective_fips_compliant,
+            status.detail,
+        )
+        if required in {"true", "1"} and not status.effective_fips_compliant:
+            raise RuntimeError(
+                "DLE_REQUIRE_FIPS requires a verified provider and OS mode"
+            )
 
         self.kek_file = os.path.join(key_dir, "kek.enc")
         self.dek_registry_file = os.path.join(key_dir, "dek_registry.json")
@@ -797,8 +1009,6 @@ class EncryptionManager:
         field_name: str = "rotation_drill",
     ) -> Dict[str, Any]:
         """Run an automated DEK rotation, migration, and AAD tamper drill."""
-        from cryptography.exceptions import InvalidTag
-
         if not sample_plaintext:
             raise ValueError("sample_plaintext must be non-empty")
 

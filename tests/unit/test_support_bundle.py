@@ -1,8 +1,10 @@
 import hashlib
 import json
+import sys
 import urllib.request
 import zipfile
 from pathlib import Path
+from types import SimpleNamespace
 
 import httpx
 
@@ -279,6 +281,110 @@ def test_redact_support_text_and_json_zero_leak_on_phi_secret_corpus():
             json.dumps({"event": "diag", "detail": sample})
         )
         assert sample not in redacted_json, f"{label} leaked in JSON redaction"
+
+
+def test_support_redacts_structured_health_fields_even_without_inline_labels():
+    nested = {
+        "request_id": "req-chart-08",
+        "details": [
+            {"dateOfBirth": "1984-03-17", "medical_record_number": "HOSP-987654"},
+            {"DOB": "03/17/1984", "MRN": 765432},
+        ],
+    }
+    result = bundle.redact_support_text(json.dumps(nested))
+    assert json.loads(result)["request_id"] == "req-chart-08"
+    for sample in ("1984-03-17", "HOSP-987654", "03/17/1984", "765432"):
+        assert sample not in result
+
+
+def test_cli_preview_and_all_members_exclude_private_probe_and_log_data(
+    tmp_path, monkeypatch, capsys
+):
+    from scripts import generate_support_bundle as cli
+
+    request_id = "req-chart-08"
+    private = "FictionalChartQ912"
+    nested = {"details": [{"dob": "1984-03-17", "mrn": "HOSP-987654", "note": private}]}
+    record = {
+        "request_id": request_id,
+        "event": "provider.failure",
+        "exception": f"ValueError: {private}",
+        **nested,
+    }
+    logs = tmp_path / "logs"
+    logs.mkdir()
+    (logs / "app.log").write_text(json.dumps(record) + "\n", encoding="utf-8")
+    (logs / "app.log.1").write_text(f"rotated {private}\n", encoding="utf-8")
+    (logs / f"{private}.txt").write_text(f"Traceback: {private}\n", encoding="utf-8")
+    responses = {
+        "health": (
+            200,
+            json.dumps({"status": "ok", "correlation_id": request_id, **nested}),
+        ),
+        "ready": (503, f"RuntimeError: {private}"),
+        "metrics": (200, f'visits{{patient="{private}"}} 1'),
+    }
+
+    def fake_response(url, **_kwargs):
+        code, body = responses[url.rsplit("/", 1)[-1]]
+        return SimpleNamespace(
+            status_code=code,
+            content=body.encode(),
+            headers={
+                "X-Request-ID": request_id,
+                "Content-Type": f"application/json; name={private}",
+                "Retry-After": private,
+            },
+        )
+
+    monkeypatch.setattr(cli, "ROOT", tmp_path)
+    monkeypatch.setattr(bundle, "local_http_get", fake_response)
+    monkeypatch.setattr(bundle, "run_command", lambda *a, **kw: "unavailable")
+    monkeypatch.setattr(bundle, "resource_snapshot", lambda root: {})
+    monkeypatch.setattr(bundle, "system_snapshot", lambda **kw: {})
+    monkeypatch.setattr(bundle, "safe_environment", lambda: {})
+    monkeypatch.setattr(bundle.socket, "gethostname", lambda: "fixture")
+    output = tmp_path / "output"
+    args = ["generate_support_bundle.py", "--output-dir", str(output)]
+    monkeypatch.setattr(sys, "argv", [*args, "--preview"])
+    assert cli.main() == 0
+    preview = capsys.readouterr().out
+    assert not output.exists()
+    monkeypatch.setattr(sys, "argv", args)
+    assert cli.main() == 0
+    archive_path, sidecar_path = capsys.readouterr().out.splitlines()
+
+    forbidden = (private, "1984-03-17", "HOSP-987654")
+    with zipfile.ZipFile(archive_path) as archive:
+        names = archive.namelist()
+        assert set(names) == {item["path"] for item in json.loads(preview)["files"]} | {
+            "files.json"
+        }
+        assert "logs/app.log.1" not in names
+        for sample in forbidden:
+            assert (
+                sample not in preview and sample not in Path(sidecar_path).read_text()
+            )
+            for name in names:
+                assert sample not in name and sample.encode() not in archive.read(
+                    name
+                ), name
+        log = json.loads(archive.read("logs/app.log"))
+        assert log["request_id"] == request_id and log["exception"] == "Exception"
+        endpoints = json.loads(archive.read("http_probe.json"))["endpoints"]
+        health = endpoints["health"]
+        assert health["headers"] == {
+            "x-request-id": request_id,
+            "content-type": "application/json",
+        }
+        assert json.loads(health["body_preview"]) == {
+            "correlation_id": request_id,
+            "status": "ok",
+        }
+        assert endpoints["ready"]["status_code"] == 503
+        assert endpoints["metrics"]["ok"] is True
+        for name in ("ready", "metrics"):
+            assert endpoints[name]["body_preview"] == bundle.REDACTED_CONTENT
 
 
 def test_generated_bundle_has_zero_phi_or_secret_leaks_and_declares_redactors(tmp_path):

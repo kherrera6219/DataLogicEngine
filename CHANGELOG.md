@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-002 |
 | Title | Product change log |
-| Document version | v1.17.15 |
+| Document version | v1.17.16 |
 | Last updated | 2027-01-01 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -21,6 +21,20 @@
 | Requirements and evidence | Commit history and `reports/production-readiness/2026/` |
 
 ## 4.6.0 pre-production source
+
+January 1, 2027 · Search, support exports and Windows encryption
+
+- Support bundles redact nested birth dates and medical record numbers.
+  Diagnostic previews retain recognized health states and correlation IDs
+  while excluding free text, arbitrary response headers and metric labels.
+- Windows users can opt into [CNG for field encryption](docs/CRYPTOGRAPHY.md#pluggable-crypto-provider-interface).
+  The default provider and record format are unchanged. Neither provider
+  has been qualified for a FIPS claim.
+- The disabled search migration prepares vectors outside the write lock
+  and rechecks the source before saving progress. [Disposable service checks](docs/VERIFICATION_VALIDATION_REPORT.md#disposable-search-services)
+  cover cancellation, conflicting edits, deletion and rollback.
+- The Windows network job now checks a loopback request against its
+  audit events and binds both evidence files to the tested revision.
 
 January 1, 2027 · Windows packaging and license review
 
