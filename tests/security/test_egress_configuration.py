@@ -344,6 +344,49 @@ def test_reported_origin_matches_real_provider_policy(
 # --- CLI ------------------------------------------------------------------
 
 
+def test_owner_endpoint_and_cli_agree_after_provider_change(
+    app, authenticated_client, monkeypatch
+):
+    from extensions import db
+
+    _owner(app, monkeypatch)
+    provider = _add_provider(
+        "Local fixture", "anthropic", endpoint="http://127.0.0.1:9002/v1"
+    )
+
+    def read_both():
+        response = authenticated_client.get(URL)
+        assert response.status_code == 200
+        out, err = io.StringIO(), io.StringIO()
+        status = egress_configuration_cli.run(
+            [egress_configuration_cli.FLAG],
+            app_factory=lambda: app,
+            stdout=out,
+            stderr=err,
+        )
+        assert status == egress_configuration_cli.EXIT_OK
+        assert err.getvalue() == ""
+        for raw in (response.get_data(as_text=True), out.getvalue()):
+            assert SECRET_KEY not in raw
+            assert ENDPOINT_SECRET not in raw
+        running = response.get_json()
+        cli = json.loads(out.getvalue())
+        assert running.pop("source") == "running_instance"
+        assert cli.pop("source") == "cli"
+        assert running == cli
+        return running
+
+    before = read_both()
+    assert before["allowed_model_origins"] == ["http://127.0.0.1:9002"]
+    provider.endpoint = f"https://models.example.test/v1?key={ENDPOINT_SECRET}"
+    db.session.commit()
+    after = read_both()
+    assert after["allowed_model_origins"] == []
+    (rejected,) = after["model_endpoints"]
+    assert rejected["denial_reason"] == "invalid_endpoint"
+    assert rejected["origin"] is None
+
+
 def test_cli_prints_same_secret_free_report(app):
     _add_provider("CLI OpenAI", "openai", endpoint="http://127.0.0.1:8000/v1")
     out, err = io.StringIO(), io.StringIO()
