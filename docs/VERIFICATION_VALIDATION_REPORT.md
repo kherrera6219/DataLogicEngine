@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ASR-002 |
 | Title | Verification and validation plan and report |
-| Document version | v1.16.0 |
+| Document version | v1.17.0 |
 | Last updated | 2027-01-01 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -19,6 +19,95 @@
 | Last reviewed | 2026-11-25 |
 | Next-review trigger | Requirement, test method/result, candidate artifact, finding, risk acceptance, or release decision change |
 | Requirements and evidence | Requirements traceability, test suites, CI/release workflows, Phase 0-16 reports, and final release record |
+
+## Disposable search services
+
+**January 1, 2027 · R-3.** On Windows, 187 focused search and storage
+tests passed with zero errors. At `020767d4` the [coordinator](../backend/storage/semantic_sql_migration.py)
+prepares both sets of vectors before locking. It pins the model and
+destination, rechecks source authority, limits a family to 100 spans and
+checks an inventory of at most 1,000 vectors. The 120-second batch,
+30-second family and two-second lock-held budgets are cooperative.
+Blocking I/O and an in-progress atomic file replacement can overrun them.
+The staging entry point still refuses every production call.
+
+The additional [service drill](../tests/storage/qualify_semantic_services.py)
+at `e7748fea` passed on Windows with Python 3.11 and Docker Desktop.
+Run it explicitly with `python -m pytest tests/storage/qualify_semantic_services.py --no-cov -q --tb=short -rE`.
+It requires the cached Linux amd64 images in the [candidate lock](../deploy/internal-data-plane.candidate-lock.json).
+The [fixture](../tests/storage/semantic_disposable_services.py) checks their
+digests, starts disposable PostgreSQL 18.4 and Rust Chroma 1.5.9 on an
+internal network and uses loopback relays through the local Docker pipe.
+The Chroma version endpoint returned `1.0.0`. The image digest identifies
+the build. Both containers and the network were removed.
+
+The fixture supplied the destination, a synthetic embedding provider and
+three chat messages plus one knowledge source. Only the test substituted
+the staging guard, with refusal asserted before and after the exercise.
+
+- Reopening connections resumed the checkpoint. Cancellation and an
+  independent SQL update during preparation each left it unchanged. A
+  full comparison verified IDs, text, spans, metadata and vectors in both
+  collections. A later edit behind the cursor passed the resume check
+  and failed the full comparison as expected.
+- PostgreSQL refused a competing update while the source tables were
+  locked. A fixture-only routing row switched to the verified collection
+  and back. Fresh connections saw each committed route. The original
+  collection retained its identifier and sentinel.
+- Simulated deletion failure left a committed tombstone. Both resumes
+  and both comparisons rejected the owner. Retrying the same request
+  through the real Chroma adapter removed the owner's vectors across both
+  candidate collections and preserved a second owner's rows. SQL deletion
+  was deliberately unavailable, so the receipt remained incomplete.
+
+Separately, 126 Windows backup, deletion, retention and recovery checks
+passed with synthetic fixtures and zero errors. The six-store restore
+fixture uses substitutes. The [knowledge restore checks](../backend/storage/restore_relationships.py)
+still address the original collection. Authoritative profile discovery,
+all-profile retention and restore, installed service restarts and live
+routing remain open. No customer data or active index was changed.
+
+## Audit and network evidence
+
+**January 1, 2027 · CR-B3, CR-B5 and CR-B6.** A Windows run of the
+egress, loopback, fuzz and configuration checks passed 141 tests with
+zero errors. The [guard](../core/security/egress_guard.py) already enables
+auditing when the setting is absent. The [restart cases](../tests/security/test_egress_audit_restart.py)
+at `f2995167` cover HTTPX and HTTPX2 doubles, including abrupt process
+exit before send and after body consumption. Both leave a pending attempt
+with unknown outcome. Reopening the journal caused no automatic replay.
+At `15b1c45f` the [owner endpoint and CLI](../tests/security/test_egress_configuration.py)
+agreed after synthetic provider changes.
+
+The Windows [security job](../.github/workflows/security.yml) at `e1971193`
+checks two reports against the tested SHA before upload. In the 70-test
+local job the [governed request](../tests/security/test_airgap_mode.py) made
+one TCP connection to its configured loopback mock and no denied attempts.
+The correlated audit records matched 18,860 request and 356 response body
+bytes. The test used the in-memory bus. These reports cover selected Python
+operations. Native code, child processes, Redis, the installed desktop,
+live providers and hosted search still require separate evidence.
+
+## Support exports and provider selection
+
+**January 1, 2027 · CR-G9 and CR-E6.** Kevin approved synthetic support
+checks before installed audit qualification and Windows CNG testing with
+disposable keys only.
+
+- Two new cases exposed nested health identifiers and free-form probe
+  data. The [exporter](../backend/observability/support_bundle.py) at
+  `8cfb2c92` redacts birth dates and medical record fields and limits
+  preview data to recognized states and correlation IDs. The [CLI and
+  member scans](../tests/unit/test_support_bundle.py) at `0f2b9fec` and
+  related privacy checks passed 52 Windows tests with zero errors.
+  Repeat with the installed audit configuration.
+- At `af0748b5` the [provider selection](CRYPTOGRAPHY.md#pluggable-crypto-provider-interface)
+  keeps the portable default. The [interoperability checks](../tests/security/test_windows_cng_provider.py)
+  at `0029b4d1` and the existing AES-GCM suite passed 29 Windows tests
+  with zero errors, including alternate-provider reads, rotation, KEK
+  rewrapping, invalid tags, field mismatch and strict refusal before key
+  access. The host reported FIPS mode disabled. Neither provider claims
+  validation. The installed key registry was outside the exercise.
 
 ## Opening long conversations
 

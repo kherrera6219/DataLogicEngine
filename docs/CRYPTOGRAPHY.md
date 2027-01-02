@@ -6,8 +6,8 @@
 |---|---|
 | Document ID | DLE-02-002 |
 | Title | Cryptography and Key Management |
-| Document version | v1.0.2 |
-| Last updated | 2026-12-31 |
+| Document version | v1.1.0 |
+| Last updated | 2027-01-01 |
 | Product version | 4.6.0 |
 | Status | In Review |
 | Assurance status | draft |
@@ -18,7 +18,7 @@
 | Confidentiality | Public |
 | Last reviewed | pending |
 | Next-review trigger | Any change to encryption algorithms, AAD format, key storage ACLs, crypto provider, or FIPS status handling |
-| Requirements and evidence | `tests/security/test_encryption_manager_aes_gcm.py`, `tests/security/test_dpapi_crypto.py`, `tests/security/test_phase1_secret_boundaries.py` |
+| Requirements and evidence | `tests/security/test_encryption_manager_aes_gcm.py`, `tests/security/test_windows_cng_provider.py`, `tests/security/test_dpapi_crypto.py`, `tests/security/test_phase1_secret_boundaries.py` |
 
 ## Overview
 
@@ -97,9 +97,23 @@ material files (`kek.salt` and `dek_registry.json`) are protected by
 `CryptographyAESGCMProvider`, backed by
 `cryptography.hazmat.primitives.ciphers.aead.AESGCM`.
 
-`EncryptionManager` accepts an optional `crypto_provider` argument so a
-validated provider (for example, a FIPS 140-3 CMVP module) can be supplied
-without changing callers or wire formats.
+`EncryptionManager` reads these settings when it starts. An explicit
+`crypto_provider` argument takes precedence over the provider setting.
+
+| Setting | Default | Effect |
+|---|---|---|
+| `DLE_CRYPTO_PROVIDER` | `cryptography` | `windows-cng` selects the Microsoft Primitive Provider on Windows. A missing native library or unsupported platform fails explicitly. |
+| `DLE_REQUIRE_FIPS` | `false` | `true` or `1` requires both a positive Windows mode check and a validated provider. Both shipped choices currently refuse this setting before opening the key directory. `false` and `0` allow ordinary operation. |
+
+Unknown or empty settings are invalid. Startup logs identify the provider,
+validation flag, OS query result and effective status. CNG generates data
+keys and performs [authenticated encryption](https://learn.microsoft.com/en-us/windows/win32/api/bcrypt/nf-bcrypt-bcryptencrypt)
+and [decryption](https://learn.microsoft.com/en-us/windows/win32/api/bcrypt/nf-bcrypt-bcryptdecrypt)
+using the existing AES-GCM envelope. KEK derivation, Fernet wrapping, legacy
+reads and DPAPI are separate. Removing the provider setting restores the
+default at the next initialization. [Interoperability tests](../tests/security/test_windows_cng_provider.py)
+used only disposable keys. No installed registry or retained ciphertext
+was migrated.
 
 ## Key rotation, re-wrap drill, and NTFS DACL verification (UP-7.2 / SEC-13)
 
@@ -149,10 +163,8 @@ the result in `self.fips_status` (exposed through `get_fips_status()`,
 - **Effective compliance rule:**
   `effective_fips_compliant = os_fips_mode_enabled and provider_fips_validated`.
 
-> **Honest FIPS claim:** DataLogicEngine is **not** currently FIPS 140-3
-> validated. Even when Windows CNG OS FIPS mode is enabled on the host, the
-> default `CryptographyAESGCMProvider` wraps the standard bundled `cryptography`
-> OpenSSL wheel, which is not a CMVP-validated FIPS module, so
-> `provider_fips_validated` and `effective_fips_compliant` both honestly report
-> `False`. Claiming FIPS compliance requires plugging in a validated
-> `CryptoProvider` and verifying on a FIPS-enabled Windows host.
+**Qualification remains open.** Both built-in providers report
+`provider_fips_validated=False`. Windows CNG selection alone cannot
+establish a validated module, operating environment or complete key
+lifecycle. Verify the exact module, scope, mode and installed build
+before making a compliance claim.

@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-005 |
 | Title | Open production work and release blockers |
-| Document version | v1.46.0 |
+| Document version | v1.47.0 |
 | Last updated | 2027-01-01 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -68,10 +68,13 @@ do not authorize a contract change, data migration, live request or release.
       [disposable deletion drill](docs/VERIFICATION_VALIDATION_REPORT.md#inactive-profile-deletion-drill)
       checked the full catalog and retried interruptions within and
       between profiles. The old index and another owner remained intact.
-- [ ] **R-3 · Qualify migration.** Verify resume and complete SQL parity
-      against disposable managed services. Establish which profiles are
-      inactive from authoritative runtime records, propagate deletion
-      and retention to each, and bound lock duration.
+- [x] **R-3 · Rehearse migration on disposable services.** The
+      [PostgreSQL and Chroma drill](docs/VERIFICATION_VALIDATION_REPORT.md#disposable-search-services)
+      at `e7748fea` verified resume, complete fixture parity, conflicting
+      writes, a test routing switch and rollback, and owner deletion retry.
+- [ ] **R-3 · Qualify migration.** Establish which profiles are
+      inactive from authoritative runtime records. Verify all retention
+      and restore paths across them and bound blocking calls under the lock.
       Demonstrate safe cutover and rollback under concurrent writes, restart
       and cancellation. Keep staging disabled and existing data untouched
       until the [migration prerequisites](HANDOFF.md#local-document-search)
@@ -104,20 +107,24 @@ do not authorize a contract change, data migration, live request or release.
       itself. Reject absent, mismatched or unapproved components. Verify
       signed upgrade, repair, rollback and recovery on clean hosts. Track
       reproducible builds and provenance separately under CR-E3 and CR-E5.
-- [ ] **CR-B3 to CR-B6 · Complete network controls and evidence.** Resolve
-      the model audit default with Kevin. Check crash recovery and every
-      transport, finish local-only operation, extend the Windows observer
-      to product traffic and verify the installed configuration endpoint
-      and CLI. Retain the [Phase B exit criteria](#phase-b-open-work).
-- [ ] **CR-G9 · Protect support exports.** After CR-B3, check the preview
-      and every generated archive member with synthetic personal and health
-      information. Cover rotated logs, structured fields, plain text and
-      exceptions. Verify that correlation identifiers remain useful. Resolve
-      the permitted edit paths with Kevin before changing the exporter.
-- [ ] **CR-E6 · Make the encryption provider selectable.** Kevin must first
-      select the module. Preserve access to existing encrypted records,
-      report the active provider at startup and verify failure handling.
-      Keep module validation claims tied to evidence.
+- [x] **CR-B3, CR-B5 and CR-B6 · Verify source behavior.** The
+      [audit and network checks](docs/VERIFICATION_VALIDATION_REPORT.md#audit-and-network-evidence)
+      cover interrupted transports, a governed loopback request, its
+      journal entries and configuration agreement after policy changes.
+- [ ] **CR-B3 to CR-B6 · Qualify the installed build.** Complete the
+      [Phase B exit criteria](#phase-b-open-work). Local generative
+      providers remain deferred under ADR-0012.
+- [x] **CR-G9 · Check synthetic support exports.** Kevin approved
+      the source review and redaction fixes. [Bundle checks](docs/VERIFICATION_VALIDATION_REPORT.md#support-exports-and-provider-selection)
+      include the CLI preview, every archive member and rotated logs.
+- [ ] **CR-G9 · Verify installed exports.** Repeat after installed
+      audit qualification using only authorized synthetic material.
+- [x] **CR-E6 · Select a provider and report startup status.** Kevin
+      chose [Windows CNG](docs/CRYPTOGRAPHY.md#pluggable-crypto-provider-interface).
+      Cross-provider reads, rotation and rewrapping used disposable keys.
+- [ ] **CR-E6 · Qualify the module and full key lifecycle.** Verify the
+      exact installed Windows build and approved operating mode. Keep
+      validation claims open.
 - [ ] **Optional saved-trace replay.** Leave the current HTTP 501 contract
       intact until Kevin approves a linked rerun design. A future replay
       must recheck permissions and policy, avoid duplicate charges, create
@@ -508,9 +515,9 @@ checkpoint is archived in
 
 ## Phase B open work
 
-- [ ] CR-B3: decide whether model egress auditing is on by default, and
-      qualify crash recovery and the remaining transports in an installed
-      build. A pending start record does not prove that a request was sent.
+- [ ] **CR-B3.** The [guard](core/security/egress_guard.py) already enables
+      auditing by default. Qualify crash recovery and transport coverage in
+      an installed build. A pending start leaves the send outcome unknown.
 - [ ] CR-B4/CR-B5: whole-product air-gap proof, then run the observer on a
       disposable Windows runner against real product traffic and produce the
       dated egress attestation.
@@ -1549,8 +1556,8 @@ November 16 sequencing decision and independent Phase B exit criteria.
       exists (CR-B5, prototype); and the effective configuration is readable
       through `GET /api/v1/admin/gateway/egress-configuration` and
       `--print-egress-configuration` (CR-B6). Open: whole-product air-gap
-      proof, real-traffic observation and the dated attestation, the default
-      for model egress auditing, and installed verification. See
+      proof, real-traffic observation, the dated product attestation and
+      installed verification. See
       [Phase B open work](#phase-b-open-work).
 - [x] **CR-C1 – CR-C4 — local API hardening (PR #119):** loopback-only packaged
       listener, an anonymous GET allowlist of seven recorded routes, audit-chain
@@ -1613,11 +1620,9 @@ November 16 sequencing decision and independent Phase B exit criteria.
       across two fresh build directories.
 - [ ] **CR-E3 and CR-E5.** Prove [whole installer reproducibility](docs/RELEASE_SIGNING.md#deterministic-build-flags), then verify
       SLSA Build L3 provenance over the approved signing pipeline.
-- [ ] **CR-E6 — FIPS-capable crypto abstraction:** AES-256-GCM is a FIPS
-      *approved algorithm*, but the default `cryptography` build is not a
-      FIPS-*validated module*; same question for Windows DPAPI as used here.
-      Make the provider pluggable, report it at startup, document without
-      overclaiming. **Owner decision required: which validated module.**
+- [ ] **CR-E6 · Verify effective compliance.** The Windows CNG selection
+      and startup report are implemented. Verify module coverage including
+      key wrapping, legacy formats and DPAPI before any validation claim.
 - [x] **CR-F1.** Verify the [clean Windows evaluation](docs/VERIFICATION_VALIDATION_REPORT.md#phase-f-offline-evaluation),
       including commit, tree, configuration, file digests and missing scores.
 - [ ] **CR-F2 through CR-F5**. The [offline evaluation harness](evals/README.md)
@@ -2107,7 +2112,7 @@ before further Algorithms, manifest, security-wiring, API-contract, or axis work
 
 ## Owner decisions still open
 
-- The FIPS module choice (CR-E6).
+- Approval of evidence for the exact Windows CNG environment (CR-E6).
 - Evaluation-set ground truth (CR-F2).
 - Disposition of the January standards assessment (CR-D6).
 - Approval before any test is retired (CR-A3, CR-D3).

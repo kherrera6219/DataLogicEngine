@@ -6,7 +6,7 @@
 |---|---|
 | Document ID | DLE-ROOT-006 |
 | Title | Current checkpoint and next action |
-| Document version | v1.48.0 |
+| Document version | v1.49.0 |
 | Last updated | 2027-01-01 |
 | Product version | 4.6.0 |
 | Status | In Review |
@@ -34,7 +34,10 @@
 integrated the work from PRs #162 through #168 at `707359fb`.
 The [post-merge pipeline](https://github.com/kherrera6219/DataLogicEngine/actions/runs/53135078735)
 passed with 6,185 Windows tests and 6,174 Linux tests. These results
-predate the local Chat, retrieval and Diagnostics commits. Kevin remains the sole
+predate the 25 Chat, retrieval and Diagnostics commits through `99d26f24`
+in [PR #172](https://github.com/kherrera6219/DataLogicEngine/pull/172).
+Check GitHub for the merged revision and the CI result on that revision.
+Kevin remains the sole
 maintainer, human reviewer and release approver. Version **4.6.0** is
 for engineering evaluation. Production and public release remain **NO-GO**.
 
@@ -170,8 +173,8 @@ Preserve source authorization and freshness checks.
 At `3d886d65` a batch pins its installation, profile, revision and managed
 Chroma destination. The [migration tests](tests/storage/test_semantic_sql_migration.py)
 at `46177132` exercise cancellation, retry and changes between families.
-The lock covers one family at a time. Its duration still depends on
-the model and store.
+At `020767d4` both vector passes run before locking. A cooperative deadline
+limits work under the lock. A blocking call can still overrun it.
 
 The [restart and inactive-index checks](docs/VERIFICATION_VALIDATION_REPORT.md#restart-and-inactive-index-checks)
 exercise the disabled coordinator and read-only verifiers on disposable
@@ -184,9 +187,15 @@ recovered from partial cleanup across two inactive profiles in a disposable
 database. Test setup supplied the expected profiles and protected index
 independently. Collection names and model metadata alone cannot establish
 that a profile is inactive. Keep this procedure confined to tests.
-Next, qualify profile discovery, deletion propagation, bounded lock time,
-restart, SQL parity, concurrent writes and rollback on disposable managed
-services. The verifiers cannot perform cleanup or change routing.
+The [disposable PostgreSQL and Chroma run](docs/VERIFICATION_VALIDATION_REPORT.md#disposable-search-services)
+at `e7748fea` checked both SQL source types, rollback with a test-only
+pointer and deletion retry. An incomplete deletion kept both cursors
+unchanged. The Chroma user deletion adapter searched the complete catalog.
+The [restore verifier](backend/storage/restore_relationships.py) still
+checks knowledge receipts against the original collection. Require proof
+for every inactive profile on restore, retention and withdrawal. Verify
+runtime profile identity, hard bounds on blocking calls, durable routing
+and synchronized rollback through service and process restarts.
 Keep the old index available for recovery. Obtain separate approval before
 activating a different index or touching retained records.
 
@@ -253,7 +262,9 @@ All ten scores were missing, so calibration remains unknown.
   environment for packaging. CR-E3 and CR-E5 still require whole installer
   reproducibility and verified provenance.
 - **CR-B3 to CR-B6.** The [egress guard](core/security/egress_guard.py)
-  restricts model origins in experimental local mode. The
+  enables model audit by default and restricts origins in experimental
+  local mode. The [source checks](docs/VERIFICATION_VALIDATION_REPORT.md#audit-and-network-evidence)
+  include process exit, policy parity and one governed loopback request. The
   [Windows probe](tests/security/windows_connection_probe.py) uses
   synthetic connections. Verify actual application and child-process
   traffic in an authorized isolated environment, including denied calls,
@@ -263,13 +274,13 @@ All ten scores were missing, so calibration remains unknown.
   [ADR-0012](docs/adr/ADR-0012-cloud-byok-only-generative-boundary.md)
   (`G-GEN=B0`, accepted 2026-12-31), Cloud-BYOK-only is authoritative and
   `CR-B4` local Ollama/vLLM/LM Studio models are deferred out of scope.
-- **CR-G9 and CR-E6.** Review [redaction](backend/observability/redaction.py),
-  [bundle generation](backend/observability/support_bundle.py) and
-  [rotated log tests](tests/integration/test_pr90_support_rotation.py).
-  CR-G9 depends on CR-B3 and its task record omits edit paths. Confirm
-  scope before implementation. For [encryption](backend/security/encryption_manager.py),
-  await Kevin’s module choice before adding provider selection and startup
-  reporting. Exercise existing encrypted fixtures and unreadable-key errors.
+- **CR-G9 and CR-E6.** Kevin approved synthetic support-bundle checks and
+  redaction fixes ahead of installed audit qualification. [Source evidence](docs/VERIFICATION_VALIDATION_REPORT.md#support-exports-and-provider-selection)
+  covers CLI output and archives. Repeat on the installed build after
+  CR-B3. Kevin approved [Windows CNG](docs/CRYPTOGRAPHY.md#pluggable-crypto-provider-interface)
+  with disposable keys only. The default remains unchanged. Both providers
+  refuse a strict FIPS requirement. No release qualification follows from
+  the interoperability tests.
 - **Optional features.** [Saved trace replay](backend/tracing/api.py)
   returns non-retryable HTTP 501 for an accessible run. Preserve the
   [existing contract](tests/integration/test_trace_replay_contract.py)
